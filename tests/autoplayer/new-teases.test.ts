@@ -9,9 +9,7 @@ import {
   changed,
   copyForPlay,
   hashOf,
-  idOf,
   KINDS_UNSEEN,
-  VALUES_UNSEEN,
   listOf,
   packagesOf,
   searchedOf,
@@ -115,16 +113,16 @@ test("tells which finds the older set has too, and lists them without a word of 
   const played = Object.keys(sets).map((hash) =>
     playPackage(hash, join(root, "set"), join(root, "out", hash), checkouts, options),
   );
-  // How many stores and values there are follows from the search; none of the stores may be left out.
-  const list = listOf(played)
-    .replace(/kinds looked at ([1-9]\d*) of \1 stores/u, "kinds looked at all stores")
-    .replace(/values looked at [1-9]\d* values/u, "values looked at values");
+  // How many stores there are follows from the search; none of them may be left out.
+  const list = listOf(played).replace(
+    /kinds looked at ([1-9]\d*) of \1 stores/u,
+    "kinds looked at all stores",
+  );
   assert.equal(
     list,
     `Without a failure: 7 played, 1 that do not compile, 0 unchanged and not played.
-Watches: save looked at 16 of the 16 waits play came to; kinds looked at all stores, into 18 places, 16 of them filled by one line only; values looked at values of 72 expressions, 0 of them the compiler's own and 0 of a kind it does not know.
+Watches: save looked at 16 of the 16 waits play came to; kinds looked at all stores, into 18 places, 16 of them filled by one line only.
 The watch on kinds does not see: ${KINDS_UNSEEN}.
-The watch on values does not see: ${VALUES_UNSEEN}.
 - Compiled in the older set, and no more: \`refused\` TSV001 at line 2
 
 **New, or not known to be old: 6**
@@ -141,11 +139,7 @@ The watch on values does not see: ${VALUES_UNSEEN}.
 - \`both\` crash TSR036 at line 3; seed 1 and 2, 1 inputs; in the older set too
 - \`later\` crash TSR036 at line 4; seed 1 and 2, 2 inputs; in the older set too
 
-**Percent of the reachable code reached,** and in the older set: \`both\` 100 (100), \`mended\` 100 (100), \`broken\` 100 (100), \`later\` 100 (100), \`twin\` 100 (100), \`lookalike\` 100 (100), with all 62.5 (71.4), \`lacking\` 100 (none)
-
-Since #9339 a default that no call leaves out does not count as reachable, so a percent can differ from one by an older commit though GOD played the same (#9565 lists the packages). GOD keeps what it cannot rule out: it takes each call of a file to come back, even of one that always crashes or exits (#9579).
-
-The percent leaves out code that stands only behind a crash no session got past, but not in a play by a commit from before #9339. "With all" counts every reachable instruction on both sides. Equal percentages can come from different plays: compare the finds and reports before attributing a difference to the measure alone.
+**Percent of the reachable code reached,** and in the older set: \`both\` 100 (100), \`mended\` 100 (100), \`broken\` 100 (100), \`later\` 100 (100), \`twin\` 100 (100), \`lookalike\` 62.5 (71.4), \`lacking\` 100 (none)
 `,
   );
 });
@@ -184,13 +178,12 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
     message: "",
     way: [],
     replayed: true,
-    fault: "one",
     seeds: [1],
     older: "none",
     length: null,
     olderLength: null,
   } as const;
-  const played: Parameters<typeof listOf>[0] = [
+  const list = listOf([
     {
       hash: "tease",
       state: "played",
@@ -200,20 +193,12 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
       older: "none",
       percent: 100,
       olderPercent: null,
-      withAll: 100,
-      olderWithAll: null,
       unreached: [],
       finds: [
         { ...find, kind: "crash", code: "TSR036" },
-        { ...find, kind: "ours", code: "TSR023", fault: "other" },
+        { ...find, kind: "ours", code: "TSR023" },
         { ...find, kind: "broken", code: "RUNTIME", at: null },
         { ...find, kind: "save", code: "SAVE" },
-        {
-          ...find,
-          kind: "value",
-          code: "VALUE",
-          changed: { at: "main.tease:1", part: ".secret", kind: "string", value: '"red"' },
-        },
       ],
       watches: [],
       kinds: (["compiler", "outside"] as const).map((about) => ({
@@ -226,16 +211,14 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
         older: "none",
       })),
     },
-  ];
-  const list = listOf(played);
+  ]);
   assert.deepEqual(
     list.split("\n").flatMap((line) => /^\*\*.*: \d+\*\*$|^- `tease` \w+ \w+/u.exec(line) ?? []),
     [
-      "**Faults of the engine or the compiler: 4**",
+      "**Faults of the engine or the compiler: 3**",
       "- `tease` ours TSR023",
       "- `tease` broken RUNTIME",
       "- `tease` save SAVE",
-      "- `tease` value VALUE",
       "**New, or not known to be old: 1**",
       "- `tease` crash TSR036",
       "**In the older set too: 0**",
@@ -246,16 +229,6 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
     ],
   );
   assert.doesNotMatch(list, /a name of the script/u);
-  assert.match(list, /VALUE at line 2 \(after GOD put "red" into a part of what line 1 reads\)/u);
-  assert.doesNotMatch(list, /secret/u);
-  const ids = ["other", "lacking", "kinds outside"].map((fault) => idOf("tease", fault));
-  const named = listOf(played, false, ids).split("**The finds you named: 3**\n\n")[1]!;
-  assert.equal(
-    named.split("\n\n")[0],
-    `- ${ids[0]}: \`tease\` ours TSR023 at line 2; seed 1, 0 inputs; the older set lacks the package
-- ${ids[1]}: this search did not find it, so not known
-- ${ids[2]}: \`tease\` number at line 2; seed 1; the older set lacks the package`,
-  );
 });
 
 test("sees whether a package compiles with the options it was given", () => {

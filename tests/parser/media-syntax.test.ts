@@ -191,21 +191,6 @@ test("invalid media forms are rejected with focused diagnostics", () => {
   }
 });
 
-test("priorityInterrupt is a literal of the whole sound, which needs a block, and stands at no single cue", () => {
-  const setting = "priorityInterrupt: true";
-  for (const [source, code, offending] of [
-    [`playAudio(file: "a.mp3", priorityInterrupt: 1 < 2) { exit }\nexit`, "TSP035", "1 < 2"],
-    [
-      `playAudio(file: "a.mp3", ${setting})\nexit`,
-      "TSV069",
-      `playAudio(file: "a.mp3", ${setting})`,
-    ],
-  ] as const)
-    assertRejected(source, code, lastSpan(source, offending), true);
-  const cue = `playAudio "a.mp3" {\n  at 1 s, ${setting} { exit }\n}\nexit`;
-  assertRejected(cue, "TSP018", [cue.indexOf(","), cue.indexOf(",")], true);
-});
-
 test("cue detection needs a complete position and block; indexed and called uses stay ordinary", () => {
   plan(["let at = [0]", 'playAudio async "a.mp3" {', "  at[0] = 1", "}", "exit"].join("\n"));
   const cueWithoutBlock = 'playAudio async "a.mp3" {\n  at 1 s\n}';

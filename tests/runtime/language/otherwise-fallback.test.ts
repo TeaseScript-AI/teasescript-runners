@@ -1290,7 +1290,7 @@ test("a value the compiler knows is never null gets TSV062, which names the fall
   // An element read by index fails instead of giving null, so the warning names get with a default.
   assert.deepEqual(
     diagnostics(
-      'let items = [1, 2]\nlet toys = dict{ a: "rope" }\nlet key = "a"\nsay items[5] otherwise 0\nsay toys[key] otherwise "none"\nexit',
+      'let items = [1, 2]\nlet toys = dict{ a: "rope" }\nlet key = "b"\nsay items[5] otherwise 0\nsay toys[key] otherwise "none"\nexit',
     ).map((diagnostic) => diagnostic[2]),
     [
       unused(
