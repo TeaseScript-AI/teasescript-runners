@@ -232,7 +232,7 @@ test("every member a receiver kind has answers its declared result to a consumer
       [
         "result",
         (use) =>
-          `function make {\nlet r = ${seed}\nif askBoolean "pick" { return ${read} }\nreturn ${read}\n}\nlet v = make()\n${use}\nexit`,
+          `function make {\nlet r = ${seed}\nif askChoice "pick" { return ${read} }\nreturn ${read}\n}\nlet v = make()\n${use}\nexit`,
         "v",
       ],
     ];

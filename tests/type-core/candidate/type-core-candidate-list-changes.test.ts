@@ -165,7 +165,7 @@ const RECEIVERS: Record<
     ["let xs = [3, 1, 2]"],
     "xs",
     "xs",
-    (b) => [...inside('if askBoolean "c?" {', [b[0]!]), ...b.slice(1)],
+    (b) => [...inside('if askChoice "c?" {', [b[0]!]), ...b.slice(1)],
     "maybe list",
     {},
   ],

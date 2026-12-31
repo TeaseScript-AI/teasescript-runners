@@ -13,20 +13,17 @@ import { recordDifferences, type CompactSite } from "../../helpers/type-core-rec
 import { records } from "../../helpers/type-core/type-core-cells-setup.js";
 
 /**
- * V30 §13 (a loop's start accounts for the values an earlier round left; a write in the body drops a check only when the
- * written value can make the check false): `cp9-cells/3b/loop/break/changed`'s write of `null` is followed by an
- * unconditional `break`, so no round starts with it and the use is valid, as its corrected record says (#2025). Its two
- * controls: without the `break`, and with the `break` under a condition, a later round can start with the `null`, which
- * nothing in the round checks before the use: the route rule's error, its writer that `null` (ADR 0021 rule 5.6; the
- * accepted record's r4-451).
+ * V30 §13: a loop's start accounts for the values an earlier round left. The `null` of `cp9-cells/3b/loop/break/changed`
+ * is followed by an unconditional `break`, so no round starts with it and the use is valid (#2025). Without the `break`,
+ * or with it under a condition, a round can: the route rule's error, its writer that `null` (ADR 0021 rule 5.6, r4-451).
  */
 test("a loop's write that an unconditional break follows leaves no value for a later round, and its controls are errors (#2025)", () => {
   const head =
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n {}\n n = null\n';
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n {}\n n = null\n';
   const rows: readonly (readonly [string, string, boolean])[] = [
     ["an unconditional break (the corrected record)", `${head} break } }\nexit\n`, false],
     ["no break", `${head}} }\nexit\n`, true],
-    ["a conditional break", `${head} if askBoolean "b" { break } } }\nexit\n`, true],
+    ["a conditional break", `${head} if askChoice "b" { break } } }\nexit\n`, true],
   ];
   const writer = head.lastIndexOf("null");
   const wrong: string[] = [];
@@ -378,10 +375,10 @@ test("dead code keeps its intrinsic type errors and drops its flow facts, in bot
 test("a warning names the earliest admitted store of its offending kind, after a rejection too (F28)", () => {
   // the set's writer evidence (`provenance.writers`), which the compact fixture leaves out, by the writer's site
   for (const [name, site, writer] of [
-    ["cp9-cells/provenance/earliest-number", 108, 49],
-    ["cp9-cells/provenance/prefix-admitted", 192, 64],
+    ["cp9-cells/provenance/earliest-number", 106, 48],
+    ["cp9-cells/provenance/prefix-admitted", 189, 63],
     // the store of 1.5 into the whole record is rejected (A6): the first admitted number is `state.n = 2.5`
-    ["cp9-cells/provenance/prefix-rejected", 196, 133],
+    ["cp9-cells/provenance/prefix-rejected", 193, 131],
   ] as const) {
     const record = records.find((candidate) => candidate.name === name);
     assert.ok(record !== undefined, name);
@@ -539,8 +536,8 @@ const CONTROLS: readonly (readonly [string, string, string, string])[] = [
   ],
   // V30 §19: askChoice gives a label's kind, or a button's value: a whole choice object's or an element's `value`, or
   // its `text` where it has no `value`
-  ["a name label", "let r = askChoice back: 5\nlet n: integer = r", "compile-error", "-"],
-  ["a number label", 'let r = askChoice 1: "One"\nlet t: string = r', "compile-error", "-"],
+  ["a name label", "let r = askChoice back: [5]\nlet n: integer = r", "compile-error", "-"],
+  ["a number label", 'let r = askChoice 1: ["One"]\nlet t: string = r', "compile-error", "-"],
   [
     "an element without its value",
     'let xs = [{text: "Corner"}]\nlet r = askChoice xs\nlet n: integer = r',
@@ -549,13 +546,13 @@ const CONTROLS: readonly (readonly [string, string, string, string])[] = [
   ],
   [
     "a whole choice object",
-    'let r = askChoice {text: "A", value: {payload: 2}}\nlet t: string = r.payload',
+    'let r = askChoice [{text: "A", value: {payload: 2}}]\nlet t: string = r.payload',
     "compile-error",
     "-",
   ],
   [
     "a bound choice object",
-    'let o = {text: "A", value: 3}\nlet r = askChoice o\nrepeat r {}',
+    'let o = {text: "A", value: 3}\nlet r = askChoice [o]\nrepeat r {}',
     "valid",
     "",
   ],

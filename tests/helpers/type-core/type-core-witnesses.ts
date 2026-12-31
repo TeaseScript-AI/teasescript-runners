@@ -20,8 +20,8 @@ const conditional = `outcome warning-runtime-check
     B copy-type raw [unknown] 10:19`;
 const use = "function use(r) {\n  let n: integer = r.f\n  return true\n}\n";
 const choices = (call: string): string =>
-  `let root = {f: 1}\nfunction bump {\n  root.f = null\n}\nlet a = askChoice {text: "a", value: root.f}\n${call}` +
-  'let b = askChoice {text: "b", value: root.f}\nrepeat a {}\nrepeat b {}\n';
+  `let root = {f: 1}\nfunction bump {\n  root.f = null\n}\nlet a = askChoice [{text: "a", value: root.f}]\n${call}` +
+  'let b = askChoice [{text: "b", value: root.f}]\nrepeat a {}\nrepeat b {}\n';
 
 /*
  * The carrier witnesses, each a name, its program before its final `exit` and its exact record: the cells
@@ -132,7 +132,7 @@ export const CARRIER_WITNESSES: readonly (readonly [string, string, string])[] =
     [
       "F3, two choice reads around an effectful call",
       choices("bump()\n"),
-      "outcome warning-runtime-check\nD integer-use warning 168:169 call\nC null-check b [integer] 168:169",
+      "outcome warning-runtime-check\nD integer-use warning 172:173 call\nC null-check b [integer] 172:173",
     ],
     ["F3, two choice reads, no call between", choices(""), "outcome valid"],
     [
@@ -776,7 +776,7 @@ export const BOUNDED_ADMISSION_WITNESSES: readonly (readonly [string, string, st
   ],
   [
     "A5: copies of one preset, each storing its own property",
-    'let flag=askBoolean "flag"\n' +
+    'let flag=askChoice "flag"\n' +
       "let initial={nest:{p0:0,p1:0,p2:0}}\n" +
       "let state=initial\n" +
       "let c0=initial\n" +
@@ -792,13 +792,13 @@ export const BOUNDED_ADMISSION_WITNESSES: readonly (readonly [string, string, st
       "let sink1:integer=state.nest.p1\n" +
       "let sink2:integer=state.nest.p2\n",
     `outcome compile-error
-    D written-target error 107:112 -
-    D written-target error 158:163 -
-    D written-target error 209:214 -`,
+    D written-target error 106:111 -
+    D written-target error 157:162 -
+    D written-target error 208:213 -`,
   ],
   [
     "A5: copies storing one property and the object above it",
-    'let flag=askBoolean "flag"\n' +
+    'let flag=askChoice "flag"\n' +
       "let initial={nest:{p0:0,p1:0}}\n" +
       "let state=initial\n" +
       "let c0=initial\n" +
@@ -814,12 +814,12 @@ export const BOUNDED_ADMISSION_WITNESSES: readonly (readonly [string, string, st
       "let sink1:integer=state.nest.p1\n" +
       "let whole=state.nest\n",
     `outcome compile-error
-    D written-target error 102:107 -
-    D written-target error 201:205 -`,
+    D written-target error 101:106 -
+    D written-target error 200:204 -`,
   ],
   [
     "A5: a chain of preset copies joined again",
-    'let flag=askBoolean "flag"\n' +
+    'let flag=askChoice "flag"\n' +
       "let initial={nest:{p0:0,p1:0}}\n" +
       "let c0=initial\n" +
       'c0.nest.p1="bad"\n' +
@@ -831,7 +831,7 @@ export const BOUNDED_ADMISSION_WITNESSES: readonly (readonly [string, string, st
       "let sink0:integer=other.nest.p0\n" +
       "let sink1:integer=other.nest.p1\n",
     `outcome compile-error
-    D written-target error 84:89 -
-    D written-target error 127:132 -`,
+    D written-target error 83:88 -
+    D written-target error 126:131 -`,
   ],
 ];

@@ -424,7 +424,7 @@ export const NARROWING_FAMILIES: readonly WorkFamily[] = [
       main(
         lines(
           "function inspect(n = null) {",
-          'let gate = askBoolean "gate"',
+          'let gate = askChoice "gate"',
           rows(k, (i) => `if gate { n = ${i} }`),
           rows(k, () => "repeat n {}"),
           "}",
