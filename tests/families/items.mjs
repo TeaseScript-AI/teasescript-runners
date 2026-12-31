@@ -45,7 +45,11 @@ const SUBMIT_OPTIONS = new Map([
   ["--needs-baseline", true],
   ["--data", true],
   ["--alone", true],
+  ["--write", true],
   ["--target", true],
+  ["--big", false],
+  ["--writable-trees", false],
+  ["--sandbox", false],
   ["--dry", false],
 ]);
 const SHARD = /^(0|[1-9]\d*)\/([1-9]\d*)$/;

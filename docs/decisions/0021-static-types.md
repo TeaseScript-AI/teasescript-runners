@@ -638,7 +638,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
     **Where the story goes next may still be open, on strict too: a warning** (owner, 2026-12-30). A scene that is
     missing, empty or without an end is no error, also where the compiler is sure that the play stops there; publishing
-    is refused while one is left. [ADR 0022](0022-multi-file-scripts.md) §4.5 has it, with what of it is not built.
+    is refused while one is left. [ADR 0022](0022-multi-file-scripts.md) §4.5 has it. The scene without an end is built
+    (#9418); a missing or empty one (#9564) and publishing are not.
 
     **It says what strict is for:** "Want dan zit je op strikt omdat je de types goed wilt hebben" (for then you are on
     strict because you want to have the types right), and not to hear that the story is unfinished: "denk je van ja, dat
@@ -951,9 +952,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
       until #7927 builds rule 1.10, a property written twice in one object;
     - syntax, with it a regex that does not parse, a `case` value that is invalid or, until #7927 builds rule 1.10, that
       repeats or overlaps an earlier one (V30 §32), and a `from:` pattern that is no path of the package;
-    - transfers, but for a `goto` or `call` of a missing file, which is a warning (ADR 0022 §4.5), and with the `from:`
-      of a `goto tagged` or `call tagged` that matches no file. When #9564 builds the rest of §4.5, only those stay that
-      no new file or label can make right, such as a path that leaves the package.
+    - transfers, with the `from:` of a `goto tagged` or `call tagged` that matches no file. When #9564 builds ADR 0022
+      §4.5, only those stay that no new file or label can make right, such as a path that leaves the package.
 
     The counts, the property, the regex, the `case` value and the pattern are the compiler coordinator's reading
     (decision 142993 on #7728): they are found before anything knows what can run, or no plan can hold them.

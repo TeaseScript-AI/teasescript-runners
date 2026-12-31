@@ -52,8 +52,6 @@ const isInput = (value: unknown): value is DebugAnswerInput | null =>
   value === null || (typeof value === "string" && Object.hasOwn(INPUT_SET, value));
 const isDraft = (value: unknown): value is string | null =>
   value === null || typeof value === "string";
-const isOption = (value: unknown): value is number | null =>
-  value === null || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
 
 /** What an adapter op returns: a session and its outcome, or `null` when it answers nothing there. */
 type Answer<T> = { readonly session: PlayerRuntimeSession; readonly outcome: T } | null;
@@ -150,17 +148,12 @@ export function inputOps() {
     ),
     activateButton: interactionOp([], none, (session) => activatePlayerRuntimeButton(session)),
     stepFormField: interactionOp(
-      ["fieldId", "draft", "option"],
-      (
-        args,
-      ): args is {
-        readonly fieldId: string;
-        readonly draft: string | null;
-        readonly option: number | null;
-      } => typeof args.fieldId === "string" && isDraft(args.draft) && isOption(args.option),
+      ["fieldId", "draft"],
+      (args): args is { readonly fieldId: string; readonly draft: string | null } =>
+        typeof args.fieldId === "string" && isDraft(args.draft),
       (session, args) => {
-        const { fieldId, draft, option } = args;
-        return stepPlayerRuntimeFormField(session, fieldId, draft ?? undefined, option);
+        const { fieldId, draft } = args;
+        return stepPlayerRuntimeFormField(session, fieldId, draft ?? undefined);
       },
       false,
     ),

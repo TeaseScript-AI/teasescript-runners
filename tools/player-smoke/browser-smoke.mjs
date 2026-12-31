@@ -74,14 +74,12 @@ import {
   hostedPlayroomScenario,
   hostedRewindScenario,
   hostedTabsScenario,
-  hostedRefusedSessionScenario,
   hostedUnansweredReadsScenario,
   themeModeKeptScenario,
 } from "./scenarios/hosted.mjs";
 import { releaseKeepsSessionScenario } from "./scenarios/releases.mjs";
 import { publishedFilesScenario } from "./scenarios/published-files.mjs";
 import { prefillsScenario } from "./scenarios/prefills.mjs";
-import { formChoiceListScenario } from "./scenarios/form-choice-list.mjs";
 import { formLayoutScenario } from "./scenarios/form-layout.mjs";
 import { rootMarksScenario, tapRestyleScenario } from "./scenarios/restyle.mjs";
 import { PHOTO_ASPECT_FILES, photoAspectScenario } from "./scenarios/photo-aspect.mjs";
@@ -307,7 +305,6 @@ async function main() {
         ["hostedTabs", () => hostedTabsScenario(cdp, debugPort)],
         ["hostedFrameLoss", () => hostedFrameLossScenario(cdp, debugPort)],
         ["hostedFrameReload", () => hostedFrameReloadScenario(cdp, debugPort)],
-        ["hostedRefusedSession", () => hostedRefusedSessionScenario(cdp)],
         ["hostedUnansweredReads", () => hostedUnansweredReadsScenario(cdp)],
         ["themeModeKept", () => themeModeKeptScenario(cdp, origin)],
         [
@@ -515,7 +512,6 @@ async function main() {
         ["softKeyboardComposerGrowth", () => softKeyboardComposerGrowthScenario(cdp, origin)],
         ["softKeyboardPrefilled", () => softKeyboardPrefilledScenario(cdp, origin)],
         ["formLayout", () => formLayoutScenario(cdp, origin)],
-        ["formChoiceList", () => formChoiceListScenario(cdp, origin)],
         ["tapRestyle", () => tapRestyleScenario(cdp, origin)],
         [
           "photoAspect",

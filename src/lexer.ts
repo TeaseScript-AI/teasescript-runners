@@ -19,7 +19,7 @@ import {
   isIdentifierStart,
   KEYWORD_TOKENS,
 } from "./language-facts.js";
-import { createToken, TokenKind, type Token, type WrittenLastingId } from "./token.js";
+import { createToken, TokenKind, type Token } from "./token.js";
 import {
   type StringScanTextPart,
   type StringScanPart,
@@ -48,8 +48,6 @@ import {
   writtenEnd,
 } from "./lexer-open-text.js";
 import { mayLeadValue, PRESENTATION_MODES } from "./parser/tokens.js";
-import { damagedIdEnd } from "./lexer-damaged-id.js";
-import type { IdEnds } from "./parser/damaged-ids.js";
 import { readHeader, type HeaderLexer, type HeaderReading } from "./script-header.js";
 
 export interface LexResult {
@@ -77,18 +75,13 @@ const diagnosticCodes = {
 /**
  * Tokenizes the accepted core-language milestone. A `/` at an offset of `regexStarts` starts a regex literal, as one does
  * wherever the token before shows that the grammar expects a value there; the parser finds the other places (V30 §8).
- * `idEnds` are the ends of damaged lasting IDs that the parser found.
  */
-export function lex(
-  source: string,
-  regexStarts: ReadonlySet<number> = new Set(),
-  idEnds: IdEnds | null = null,
-): LexResult {
+export function lex(source: string, regexStarts: ReadonlySet<number> = new Set()): LexResult {
   if (typeof source !== "string") {
     throw new TypeError("source must be a string.");
   }
 
-  return new Lexer(source, regexStarts, idEnds).scan();
+  return new Lexer(source, regexStarts).scan();
 }
 
 /**
@@ -99,11 +92,10 @@ export function lexWithEndedTexts(
   source: string,
   regexStarts: ReadonlySet<number>,
   strict: FailedReading,
-  idEnds: IdEnds | null,
 ): LexResult {
-  const lexed = new Lexer(source, regexStarts, idEnds, noTextEdits(strict)).scan();
+  const lexed = new Lexer(source, regexStarts, noTextEdits(strict)).scan();
   const edits = planTextEdits(source, lexed.tokens, strict);
-  return edits === null ? lexed : new Lexer(source, regexStarts, idEnds, edits).scan();
+  return edits === null ? lexed : new Lexer(source, regexStarts, edits).scan();
 }
 
 /** The quote of text: `"`, the backtick of another language, or a copied quote (`COPIED_QUOTES`). */
@@ -146,7 +138,6 @@ class Lexer implements HeaderLexer {
   public constructor(
     private readonly source: string,
     private readonly regexStarts: ReadonlySet<number>,
-    private readonly idEnds: IdEnds | null,
     /** The edits with which texts are ended at their line, or `null` in the strict reading. */
     private readonly edits: TextEdits | null = null,
   ) {
@@ -362,39 +353,11 @@ class Lexer implements HeaderLexer {
 
     const lexeme = this.source.slice(startOffset, this.#offset);
     const kind = KEYWORD_TOKENS.get(lexeme);
-    const lastingId = this.#takeLastingId(lexeme);
-    const parts = { lexeme, span: createSourceSpan(start, this.#position()), ...lastingId };
-    this.#tokens.push(
-      createToken(
-        kind === undefined
-          ? { kind: TokenKind.Identifier, value: lexeme, ...parts }
-          : { kind, ...parts },
-      ),
-    );
-  }
-
-  /**
-   * Passes a `~` right behind the word `name` and the signs behind it, with any further `~` and signs, and in the head of
-   * a declaration also the signs that no ID has (`damagedIdEnd`, `idEnds`).
-   */
-  #takeLastingId(name: string): { readonly lastingId?: WrittenLastingId } {
-    if (this.#peek() !== "~") return {};
-    const from = this.#offset;
-    const start = this.#position();
-    while (this.#peek() === "~" && isIdentifierPart(this.#peek(1))) {
-      this.#advanceCodeUnit();
-      while (isIdentifierPart(this.#peek())) this.#advanceCodeUnit();
+    if (kind === undefined) {
+      this.#emitValuedToken(TokenKind.Identifier, startOffset, start, this.#position(), lexeme);
+    } else {
+      this.#emitToken(kind, startOffset, start, this.#position());
     }
-    const damaged =
-      damagedIdEnd(this.source, from, this.#tokens.at(-1)?.lexeme ?? "") ??
-      this.idEnds?.get(from) ??
-      null;
-    if (damaged !== null && damaged <= this.#end)
-      while (this.#offset < damaged) this.#advanceCodeUnit();
-    if (this.#offset === from) return {};
-    const id = this.source.slice(from + 1, this.#offset);
-    const span = createSourceSpan(start, this.#position());
-    return { lastingId: Object.freeze({ name, id, span }) };
   }
 
   #scanNumber(): void {

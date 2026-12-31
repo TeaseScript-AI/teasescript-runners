@@ -28,6 +28,7 @@ import {
   digestOf,
   keepCandidate,
   Refused,
+  type SaveAdmission,
   stageCandidate,
   valueCandidate,
 } from "./candidate.js";
@@ -55,7 +56,7 @@ import { randomUuid } from "../../media/captured-media.js";
 interface Bound {
   readonly scope: Scope;
   readonly lifetime: Lifetime;
-  readonly build: BuildAuthority;
+  readonly build: BuildAuthority & SaveAdmission;
   readonly data: PlayerData;
   readonly admit: () => void;
   readonly page: ParentPage;
@@ -128,8 +129,8 @@ const NO_PAGE: ParentPage = {
 };
 
 /**
- * A write as it arrived: its claims, what its transaction needs prepared (a stage's bytes), the transaction, and what
- * ends with its answer.
+ * A write as it arrived: its claims, what its transaction needs prepared (a stage's bytes, a keep's save check, which
+ * may read the debug table), the transaction, and what ends with its answer.
  */
 interface Prepared {
   readonly claims: Claims;
@@ -155,7 +156,7 @@ const WRITES: { readonly [M in Mutation]: (bound: Bound, payload: Payload<M>) =>
         session: true,
         selects: [...candidate.required, ...candidate.named],
       }),
-      ready: Promise.resolve(),
+      ready: candidate.checked,
       async write() {
         const expected = admitted(bound, payload.kind);
         // An append names the revision it follows, which must be the one the lifetime owns.
@@ -282,7 +283,7 @@ export async function clearConfirmed(
   data: PlayerData,
   scope: Scope,
   lifetime: Lifetime,
-  build: BuildAuthority,
+  build: BuildAuthority & SaveAdmission,
   operationId: string,
   digest: string,
   review: ClearReviewed,
@@ -303,18 +304,16 @@ export async function clearConfirmed(
 
 /**
  * Clear's review of `scope` (78852 on #5800): its revisions, and whether the Playroom offers Continue for the session
- * selected now, as it decides it on `build` (`keptOffer`).
+ * selected now, as it decides it on `build`: one of this build, not ended by its events, whose save `build` admits as
+ * a restore and whose session did not end there.
  */
 export async function clearReview(
   data: PlayerData,
   scope: Scope,
-  build: BuildAuthority,
+  build: BuildAuthority & SaveAdmission,
 ): Promise<ClearReviewed> {
   const { reviewed, session } = await data.selectedForClear(scope);
-  return {
-    ...reviewed,
-    continueOffered: continuable(build, scope.room, reviewed.keptRevision, session),
-  };
+  return { ...reviewed, continueOffered: await continuable(build, session) };
 }
 
 export interface FramePort {
@@ -389,7 +388,7 @@ export function admitFrame(
   frameOrigin: string,
   scope: Scope,
   epoch: number,
-  build: BuildAuthority,
+  build: BuildAuthority & SaveAdmission,
   data: PlayerData,
   lifetime: FrameLifetime,
   page: ParentPage = NO_PAGE,
