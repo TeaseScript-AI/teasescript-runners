@@ -69,7 +69,6 @@ import { run as pullRequest } from "./pull-request.mjs";
 import {
   GitError,
   isAncestor,
-  LINE_LISTS,
   mergeTree,
   numbersText,
   sameNumbers,
@@ -229,9 +228,7 @@ check     before the approval, writing nothing; a change may list no "approval" 
           on from what has
 assemble  squash each head onto main's tip as one commit "<title> (#N)" (a title's "WIP:" or "[WIP]" prefix left
           out), refuse two changes touching one path unless the later one's head descends from the earlier one's (a
-          stack: it adds what it holds beyond that head and the main it holds) or Git joins them in one of
-          ${Object.keys(LINE_LISTS).join(", ")}
-          (lists, which check judges as joined), and two changes, or one and main,
+          stack: it adds what it holds beyond that head and the main it holds), and two changes, or one and main,
           that give one number of the accepted record to two entries or leave a pointer or index row of it wrong (drop
           too: its pages merge by union, so git calls it no conflict; check's quick checks judge it on the same
           commits), push the branch, open the pull
@@ -573,8 +570,8 @@ function numbersAt(ctx, rev, paths) {
 /**
  * Checks each change against the forge and `main`: its pull request and approval, its head, the paths it touches.
  * Fills in each change's pull request (readChange), author and `overLimit` (`roundsOverLimit` of its own files);
- * returns the refusals, a path that two changes touch (none of `LINE_LISTS`: `build` refuses a conflict there) with
- * whether they conflict there, by `stacks()` (`stackOrder`) if given.
+ * returns the refusals, a path that two changes touch with whether they conflict there, by `stacks()` (`stackOrder`) if
+ * given.
  */
 async function inspect(ctx, changes, main, stacks) {
   const refusals = [];
@@ -659,7 +656,7 @@ async function inspect(ctx, changes, main, stacks) {
         );
     }
     for (const path of paths) {
-      if (path === "" || Object.hasOwn(LINE_LISTS, path)) continue;
+      if (path === "") continue;
       const other = owners.get(path);
       // A change stacked on another of the list was built and checked on top of it, so it may touch its files.
       if (other !== undefined && !isAncestor(ctx, other.head, head))
@@ -1139,8 +1136,7 @@ function pullBody(list, commits) {
     "## Verification",
     "",
     "Each commit is its approved head merged onto the commit before it (`git merge-tree`), and no two changes touch " +
-      "one path unless the later one is stacked on the earlier or the path is a list with a check of its own. The full " +
-      "check is this pull request's CI.",
+      "one path unless the later one is stacked on the earlier. The full check is this pull request's CI.",
     "",
     `Rounds: ${Math.max(...commits.map(({ change }) => change.rounds))} (the most of its changes')`,
     "",

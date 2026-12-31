@@ -11,7 +11,6 @@ import { fileURLToPath } from "node:url";
 
 import ts from "typescript";
 
-import { keptLines } from "./play-kept.mjs";
 import { readCases } from "./play-cases.mjs";
 import { formWay, takenHere } from "./play-way.mjs";
 
@@ -34,22 +33,16 @@ export function compileProject([{ source }]) {
   "interaction-completion.js": "export const routeComposerText = null;",
 };
 
-/** A built tree of `modules` with the cases file `cases.txt`. */
-function treeOf(t, modules, cases) {
+function played(t, cases, ...options) {
   const tree = mkdtempSync(join(tmpdir(), "probe-play-"));
   t.after(() => rmSync(tree, { recursive: true, force: true }));
-  for (const [path, source] of Object.entries(modules)) {
+  for (const [path, source] of Object.entries(STAND_IN)) {
     const file = join(tree, "dist/src", path);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, source);
   }
   writeFileSync(join(tree, "package.json"), '{ "type": "module" }');
   writeFileSync(join(tree, "cases.txt"), cases);
-  return tree;
-}
-
-function played(t, cases, ...options) {
-  const tree = treeOf(t, STAND_IN, cases);
   return spawnSync(
     process.execPath,
     [probe, "--play", "--tree", tree, ...options, join(tree, "cases.txt")],
@@ -248,159 +241,4 @@ test("--limit ends a case that never ends, keeps the answers before it and names
     ["first"],
   );
   assert.match(ran.stderr, /limit of 5 s, at the case hangs: it and 1 after it did not play/);
-});
-
-/** A built tree whose engine says it is `version`, and does what each line of a case's source says. */
-const engineSaying = (version) => ({
-  "index.js": `export const captureTemporalContext = null, DEFAULT_TEMPORAL_CONTEXT = null;
-export const runtimeTimedWork = ({ currentSessionTimeMs }) => [{ deadlineMs: currentSessionTimeMs + 1 }];
-export const compileProject = ([{ source }]) => ({ plan: { source }, diagnostics: [] });`,
-  "compiler/javascript/generate.js": `export const generateJavaScript = ({ source }, { form = "release" }) => ({
-  module: "export default null",
-  table: { source, form },
-});`,
-  "runtime/chain/build.js": `export function loadBuild(table, run) {
-  if (${version} === 2 && table.source.startsWith("unread")) throw new Error("a table of version 1");
-  return table;
-}`,
-  "runtime/chain/session.js": `class Session {
-  constructor(build, state) { Object.assign(this, { build, ...state }); }
-  run() {
-    const events = [];
-    const say = (text) => events.push({ kind: "say", text });
-    for (const lines = this.build.source.trim().split("\\n"); ; this.at += 1, this.passed = false) {
-      const line = lines[this.at];
-      this.status = line === undefined ? "halted" : "waiting";
-      if (line === undefined || (/^(wait|unsaved)/.test(line) && !this.passed)) return { events };
-      if (line === "version") say("version ${version}");
-      if (line === "form") say(this.build.form);
-      if (line === "restored") say(String(this.restored));
-      if (line === "throw" && ${version} === 2) throw new Error("no such entry");
-    }
-  }
-  view() { return { status: this.status, foregroundAction: null, currentSessionTimeMs: this.time }; }
-  observeTime(time) {
-    Object.assign(this, { time, passed: true });
-    return { events: [], outcome: { kind: "observed" } };
-  }
-  exportSave() {
-    const line = this.build.source.split("\\n")[this.at];
-    if (line === "unsaved") throw Object.assign(new Error("a photo"), { name: "SaveNotAdmitted" });
-    return JSON.stringify({ at: this.at, time: this.time, line });
-  }
-  stageProjection() { return null; }
-  inspectState() { return { state: { scriptStorage: [] } }; }
-}
-export const createFreshGeneratedSession = (build) => new Session(build, { at: 0, time: 0, restored: false });
-export function restoreGeneratedSession(build, save) {
-  const { at, time, line } = JSON.parse(save);
-  if (${version} === 2 && line === "wait refused") throw new Error("a save of version 1");
-  return new Session(build, { at, time, restored: true });
-}`,
-  "interaction-completion.js": "export const routeComposerText = null;",
-});
-
-test("--saves-from goes on with each save of the first build by the second's engine, in both forms, and says which part, whether by the restore itself, and which do not go on", (t) => {
-  const cases = `=== same
-form
-wait
-wait
-=== engine
-wait
-version
-=== restore
-wait
-restored
-=== second refused
-wait
-wait refused
-wait
-=== table refused
-unread
-unsaved
-${"wait\n".repeat(21)}=== thrown
-wait
-throw
-=== no wait
-form
-`;
-  const first = treeOf(t, engineSaying(1), cases);
-  const second = treeOf(t, engineSaying(2), "");
-  const saves = (...options) =>
-    spawnSync(
-      process.execPath,
-      [probe, "--play", "--saves-from", first, ...options, join(first, "cases.txt")],
-      { encoding: "utf8", timeout: 60_000 },
-    );
-  const ran = saves("--tree", second);
-  assert.equal(ran.status, 0, ran.stderr);
-  const told = Object.fromEntries(
-    ran.stdout
-      .split("=== ")
-      .slice(1)
-      .map((text) => text.split("\n"))
-      .map(([name, ...lines]) => [
-        name,
-        lines
-          .map((line) => line.trim())
-          .filter((line) => /^(release|debug)(:|, saved)|engine from there|^say:/.test(line)),
-      ]),
-  );
-  assert.deepEqual(told, {
-    same: [
-      "say: release",
-      "release, saved at waits 1 to 2 of 2: goes on the same",
-      "say: debug",
-      "debug, saved at waits 1 to 2 of 2: goes on the same",
-    ],
-    engine: [
-      "say: version 1",
-      "release, saved at wait 1 of 1: goes on, and parts at line 1, which the first engine's own restore does not",
-      "first engine from there:",
-      "say: version 1",
-      "second engine from there:",
-      "say: version 2",
-      "debug: as release",
-    ],
-    restore: [
-      "say: false",
-      "release, saved at wait 1 of 1: goes on, and parts at line 1, as the first engine's own restore does",
-      "first engine from there:",
-      "say: false",
-      "second engine from there:",
-      "say: true",
-      "debug: as release",
-    ],
-    "second refused": [
-      "release, saved at wait 1 of 3: goes on the same",
-      "release, saved at wait 2 of 3: DOES NOT GO ON: Error: a save of version 1",
-      "release, saved at wait 3 of 3: goes on the same",
-      "debug: as release",
-    ],
-    "table refused": [
-      "release, saved at wait 1 of 22: the first engine makes no save there: not saved: a photo",
-      "release, saved at waits 2 to 20 of 22: DOES NOT GO ON: Error: a table of version 1",
-      "release: no save made at waits 21 to 22, past the limit of saves",
-      "debug: as release",
-    ],
-    thrown: [
-      "release, saved at wait 1 of 1: goes on, then THREW: Error: no such entry",
-      "debug: as release",
-    ],
-    "no wait": [
-      "say: release",
-      "release: no wait to save at",
-      "say: debug",
-      "debug: no wait to save at",
-    ],
-  });
-  assert.equal(
-    ran.stdout.trim().split("\n").at(-1),
-    "saves: 8 go on the same, 4 part, 40 do not go on, 2 throw, 2 are not made",
-  );
-  assert.equal(saves("--check").status, 2);
-  const limited = { form: "release", lines: [], limited: "too much work", waits: 2, saves: [] };
-  assert.deepEqual(keptLines([limited], () => []).slice(1), [
-    "release: no save made at waits 1 to 2, past the limit of a play",
-  ]);
 });

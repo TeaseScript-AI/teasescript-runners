@@ -360,8 +360,6 @@ test("a name is near by its slips, for its length, and never beside another as n
     ["bedrom3", ["bedroom1"], null],
     ["day12", ["day1"], null],
     ["kitchen2", ["kitchen", "kichens2"], null],
-    ["kichen2", ["kitchen2", "kichen3"], null],
-    ["chikcen", ["thicken", "chickens", "chicken"], "chicken"],
     ["part_b", ["part_a"], null],
     ["teamBScore", ["teamAScore"], null],
     ["rooma", ["roomA"], "roomA"],

@@ -1,7 +1,7 @@
 // One measurement of a built tree for the baseline (`baseline.mjs`): the page-timed pass (`pass.mjs`) under
 // `phone-run.mjs`, read back as `{ failure, browser, battery, kinds }`, and `loaded`, what a player's browser loads from
 // the tree, hashed: sha256 over each file of its `dist/player-app` but source maps (path and content) and its generated
-// build of the fixture, by the manifest its server gives, which holds the hash of each file of it. The build writes its commit into the bundle and names each
+// build of the fixture as its server gives it, decompressed. The build writes its commit into the bundle and names each
 // chunk by its content's hash, so the commit and those names' hashes are left out first: `loaded` moves with what the
 // code does, not with each commit.
 import { spawnSync } from "node:child_process";
@@ -37,13 +37,13 @@ export async function loadedHash(tree, commit) {
   const server = await startPageTimedServer(tree, () => {});
   try {
     const reply = await fetch(
-      `http://127.0.0.1:${server.address().port}/dev-package/${PACKAGE}/manifest.json`,
+      `http://127.0.0.1:${server.address().port}/dev-package/${PACKAGE}/generated-build.json`,
     );
     if (!reply.ok)
       throw new Error(
         `the tree's server gave ${reply.status} for the fixture's build: ${await reply.text()}`,
       );
-    lines.push(`manifest.json\0${sha256(Buffer.from(await reply.arrayBuffer()))}`);
+    lines.push(`generated-build.json\0${sha256(Buffer.from(await reply.arrayBuffer()))}`);
   } finally {
     server.close();
   }
