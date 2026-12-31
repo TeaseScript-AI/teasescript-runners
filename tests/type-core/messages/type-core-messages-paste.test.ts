@@ -21,7 +21,7 @@ const test = skipping(baseTest, import.meta.url);
 /**
  * Sources whose diagnostic suggests code, `⟦…⟧` around the code the fix replaces: atomic and composed operands, scalar
  * and structured values, each fix's family once, and for an example of a property shown the lines the repaired source
- * says. A declaration gets a type, and a parameter is whole (#1268).
+ * says. A declaration is whole, with its start value (#1268).
  */
 const REPAIRS: readonly (readonly [string, RegExp, (readonly string[])?])[] = [
   // date and time operators, composed operands grouped, also as a warning
@@ -84,51 +84,30 @@ const REPAIRS: readonly (readonly [string, RegExp, (readonly string[])?])[] = [
     'let x: integer? = null\nlet y: integer? = null\nif askBoolean "x" { x = 1 }\nrepeat (⟦x otherwise y⟧) {}\nexit\n',
     /fallback, as in '([^']*)'/,
   ],
-  // the declarations a union or null widens (ADR 0021 rules 1.1, 1.2, 1.3, 1.7, 7.3), by the type before its `=`, a
-  // parameter whole: a literal (#1273), a call, a global's `default:`, a parameter's default, a list literal, a fallback
+  // the declarations a union or null widens (ADR 0021 rules 1.1, 1.2, 1.3, 1.7, 7.3), each start value as written, the
+  // author's own, which the declaration adds no read of: a literal (#1273), a call, a
+  // global's `default:`, a parameter's default, a list literal, a fallback
+  ['⟦let mood = 1⟧\nmood = "happy"\nsay mood\nexit\n', /as '([^']*)'/, ["happy"]],
   [
-    'let mood⟦⟧ = 1\nmood = "happy"\nsay mood\nexit\n',
-    /before '=' in the declaration, as in '([^']*)'/,
+    'function make { return 1 }\n⟦let mood = make()⟧\nmood = "happy"\nsay mood\nexit\n',
+    /as '([^']*)'/,
     ["happy"],
   ],
-  [
-    'function make { return 1 }\nlet mood⟦⟧ = make()\nmood = "happy"\nsay mood\nexit\n',
-    /before '=' in the declaration, as in '([^']*)'/,
-    ["happy"],
-  ],
-  [
-    'global g⟦⟧ = 1, default: 2\ng = "x"\nsay g\nexit\n',
-    /before '=' in the declaration, as in '([^']*)'/,
-    ["x"],
-  ],
-  [
-    'let d⟦⟧ = dict{a: 1}\nd["b"] = "x"\nsay d["b"]\nexit\n',
-    /before '=' in the declaration, as in '([^']*)'/,
-    ["x"],
-  ],
-  [
-    'let a⟦⟧ = [1, "x"]\nsay a.length\nexit\n',
-    /before '=' in the declaration, as in '([^']*)'/,
-    ["2"],
-  ],
+  ['⟦global g = 1, default: 2⟧\ng = "x"\nsay g\nexit\n', /as '([^']*)'/, ["x"]],
+  ['⟦let d = dict{a: 1}⟧\nd["b"] = "x"\nsay d["b"]\nexit\n', /as '([^']*)'/, ["x"]],
+  ['⟦let a = [1, "x"]⟧\nsay a.length\nexit\n', /as '([^']*)'/, ["2"]],
   ['function use(⟦n: integer⟧) { say n }\nuse("x")\nexit\n', /as '([^']*)'/, ["x"]],
   ['function use(⟦n: integer = [1][0]⟧) { say n }\nuse("x")\nexit\n', /as '([^']*)'/, ["x"]],
+  ["let n = null\n⟦let whole: integer = n⟧\nexit\n", /as '([^']*)'/],
+  ['let source = ["s"]\n⟦let copy = source.removeAt(0)⟧\ncopy = 2\nexit\n', /as '([^']*)'/],
   [
-    "let n = null\nlet whole⟦: integer⟧ = n\nexit\n",
-    /before '=' in the declaration, as in '([^']*)'/,
-  ],
-  [
-    'let source = ["s"]\nlet copy⟦⟧ = source.removeAt(0)\ncopy = 2\nexit\n',
-    /before '=' in the declaration, as in '([^']*)'/,
-  ],
-  [
-    'let result⟦: integer⟧ = load("count", default: ["bad"].last)\nsay result\nexit\n',
-    /before '=' in the declaration, as in '([^']*)'/,
+    '⟦let result: integer = load("count", default: ["bad"].last)⟧\nsay result\nexit\n',
+    /as '([^']*)'/,
   ],
   [
     // (a text fallback fits its `string?` left; the store into the written `integer` is the error)
-    'let y: string? = null\nlet x⟦: integer⟧ = y otherwise "a"\nsay x\nexit\n',
-    /before '=' in the declaration, as in '([^']*)'/,
+    'let y: string? = null\n⟦let x: integer = y otherwise "a"⟧\nsay x\nexit\n',
+    /as '([^']*)'/,
     ["a"],
   ],
   // #1241: each code form a fix offers, pasted whole at the site its diagnostic sits on, where its

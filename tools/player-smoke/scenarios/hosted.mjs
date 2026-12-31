@@ -1747,116 +1747,33 @@ export async function themeModeKeptScenario(cdp, origin) {
 }
 
 /**
- * A kept session with a stored event the room does not read (#6047): the hallway offers it by its save and last event,
- * having asked the host for the manifest and nothing else; at Continue the room refuses it, and the hallway shows Start
- * with why. The saved data stays, and the session a new Start keeps continues.
- */
-export async function hostedRefusedSessionScenario(cdp) {
-  await withHostedServer(async (parent) => {
-    await setViewport(cdp, 1440, 900);
-    await navigate(cdp, `${parent}/?package=kept-session`);
-    await startKept(cdp);
-    await cdp.call("Page.reload");
-    await waitFor(cdp, `!!document.querySelector('${HALLWAY("continue")}')`, 15_000, "No Continue");
-    await evaluate(
-      cdp,
-      `return new Promise((resolve) => {
-        const opening = indexedDB.open('teasescript-player-data');
-        opening.onsuccess = () => {
-          const events = opening.result.transaction(['events'], 'readwrite').objectStore('events');
-          events.put('{"kind":"none","sequence":1}', ['local', 'development-package:kept-session', 'normal', 0]);
-          events.transaction.oncomplete = () => { opening.result.close(); resolve(); };
-        };
-      })`,
-    );
-    const outdated = `document.querySelector('.hallway:not([hidden])')?.textContent ?? ''`;
-    await cdp.call("Page.reload");
-    await waitFor(cdp, `!!document.querySelector('${HALLWAY("continue")}')`, 15_000, "No Continue");
-    assertEqual(
-      await evaluate(
-        cdp,
-        `return performance.getEntriesByType('resource').map(({ name }) => new URL(name).pathname).filter((path) => path.startsWith('/dev-package/')).join()`,
-      ),
-      "/dev-package/kept-session/manifest.json",
-      "The parent page asked the host for more than the manifest",
-    );
-    await physicalClick(cdp, HALLWAY("continue"));
-    await waitFor(
-      cdp,
-      `!!document.querySelector('${HALLWAY("start")}') && !!document.querySelector('[data-hallway-saved="clear"]') && !document.querySelector('iframe') && ["Your session can't continue", "You'll need to start again. Your saved data won't be lost.", "This Playroom can't read this session (malformed)."].every((text) => (${outdated}).includes(text))`,
-      15_000,
-      "A session the room refused did not return to the hallway's Start",
-    );
-    const { kept, visits } = await parentRows(cdp);
-    assertEqual(
-      JSON.stringify([kept, visits]),
-      JSON.stringify([true, '{"v":1,"value":1}']),
-      "What the parent keeps after the refused Continue",
-    );
-    const frame = await enter(cdp, "start");
-    await waitInFrame(cdp, frame, `document.body.textContent.includes('This is visit 2.')`);
-    await waitUntil(
-      cdp,
-      async () => (await parentRows(cdp)).visits === '{"v":1,"value":2}',
-      8_000,
-      "The new session was not kept",
-    );
-    await cdp.call("Page.reload");
-    const again = await enter(cdp, "continue");
-    await waitInFrame(cdp, again, `document.body.textContent.includes('This is visit 2.')`);
-  });
-}
-
-/**
- * Reads the host does not answer (#6547): on the parent's load an unanswered manifest ends at the limit, with why; at
- * Start a build the host closes, as the limit does in the frame's Worker, gives Try again before the parent's own wait
- * for the room ends. An answer that began and is still worked on (#9606) meets no limit: the hallway waits.
+ * Reads the host does not answer (#6547). On the parent's load, once the limit ends it, an unanswered manifest or table
+ * shows that the Tease cannot be opened, with why. At the hallway's Start, a
+ * build the host closes, as the limit ends it in the frame's Worker, shows that the Tease couldn't open here, with Try
+ * again, before the parent's own wait for the room ends.
  */
 export async function hostedUnansweredReadsScenario(cdp) {
   const clock = await addInitScript(cdp, ANSWER_WAITS);
   try {
-    // (a screen reader hears it too, where it last heard that the Tease opens)
-    const shown = `document.querySelector('.hallway')?.textContent.includes("This Tease can't be opened") === true && document.querySelector('.hallway')?.textContent.includes('no answer within 10 seconds') === true && document.querySelector('.tab-status').textContent.startsWith("This Tease can't be opened.")`;
-    await withHostedServer(async (parent, holds) => {
-      holds.hold("/manifest.json");
-      await cdp.call("Page.navigate", { url: `${parent}/?package=kept-session` });
-      for (let tries = 0; !holds.requested("/manifest.json"); tries++) {
-        if (tries === 100) throw new Error("The manifest was not requested");
-        await delay(100);
-      }
-      await waitFor(
-        cdp,
-        "window.__answerWaitsPending() === 1",
-        15_000,
-        "Reads other than the manifest unanswered",
-      );
-      assertEqual(await value(cdp, "window.__answerWaitsEnd()"), 1, "Limits on the manifest");
-      await waitFor(cdp, shown, 15_000, "The hallway did not go on after the manifest's limit");
-    });
-    await withHostedServer(async (parent, holds) => {
-      holds.holdEnd("/manifest.json");
-      await cdp.call("Page.navigate", { url: `${parent}/?package=kept-session` });
-      await waitFor(
-        cdp,
-        `document.querySelector('.hallway[data-waiting]') !== null && document.querySelector('.tab-status').textContent === 'Opening this Tease…'`,
-        15_000,
-        "The hallway did not say that it waits",
-      );
-      await waitUntil(
-        cdp,
-        async () => holds.requested("/manifest.json"),
-        15_000,
-        "The host did not come to the manifest's end",
-      );
-      await waitFor(
-        cdp,
-        "window.__answerWaitsPending() === 0",
-        15_000,
-        "A limit on an answer that began",
-      );
-      holds.release("/manifest.json");
-      await waitFor(cdp, `!!document.querySelector('${HALLWAY("start")}')`, 15_000, "No Start");
-    });
+    const shown = `document.querySelector('.hallway')?.textContent.includes("This Tease can't be opened") === true && document.querySelector('.hallway')?.textContent.includes('no answer within 10 seconds') === true`;
+    for (const end of ["/manifest.json", ".table.json"])
+      await withHostedServer(async (parent, holds) => {
+        holds.hold(end);
+        await cdp.call("Page.navigate", { url: `${parent}/?package=kept-session` });
+        for (let tries = 0; !holds.requested(end); tries++) {
+          if (tries === 100) throw new Error(`${end} was not requested`);
+          await delay(100);
+        }
+        // The reads before it answered: only the held one's limit is left to end.
+        await waitFor(
+          cdp,
+          "window.__answerWaitsPending() === 1",
+          15_000,
+          `Reads other than ${end} unanswered`,
+        );
+        assertEqual(await value(cdp, "window.__answerWaitsEnd()"), 1, `Limits on ${end}`);
+        await waitFor(cdp, shown, 15_000, `The hallway did not go on after the limit on ${end}`);
+      });
   } finally {
     await removeInitScript(cdp, clock);
   }

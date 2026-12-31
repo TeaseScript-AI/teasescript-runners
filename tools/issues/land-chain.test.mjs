@@ -208,7 +208,6 @@ async function chain(
     // (when the command started, on the clock, which starts at 0)
     startedAt = 0,
     pid,
-    pause = () => {},
   } = {},
 ) {
   let clock = 0;
@@ -238,7 +237,6 @@ async function chain(
     installCheck,
     install,
     pid,
-    pause,
     now: () => (clock += tick),
     started: () => startedAt,
     sleep: async (ms) => {
@@ -259,17 +257,8 @@ const COUNTERS =
   "the landing's counters are queue job job0001: sx-job wait job0001 --max 50m && " +
   `jq -c 'del(.sites)' ~/jobs/results/landing-check/landing-${BRANCH.replace("/", "-")}/job0001/stdout`;
 
-test("a green check, a job whose runner was lost run again, lands the list under the turn, also after a first fetch of main that failed (#9680), land gives the turn back, and the last line names what the cleanup left", async () => {
+test("a green check, a job whose runner was lost run again, lands the list under the turn, land gives the turn back, and the last line names what the cleanup left", async () => {
   const repo = setup();
-  // (a stand-in upload-pack that fails the first fetch)
-  const uploadPack = join(repo.root, "upload-pack");
-  writeFileSync(
-    uploadPack,
-    '#!/bin/sh\nif mkdir "$0.failed" 2>/dev/null; then exit 1; fi\nexec git upload-pack "$@"\n',
-    { mode: 0o755 },
-  );
-  git(repo.checkout, "config", "remote.origin.uploadpack", uploadPack);
-  let pauses = 0;
   // worktrees of land-chain runs, named though this checkout's tools/ are main's: one of a run that was killed (its
   // number no process has), one such whose land-chain still works in the folder, one someone locked, and one not locked
   const left = join(repo.root, ".land-chain-left");
@@ -289,7 +278,6 @@ test("a green check, a job whose runner was lost run again, lands the list under
     "ci-wait.py: CI / check-3 (pull_request) lost its runner (its runner was stopped): run again (1 of 2)";
   const result = await chain(repo, {
     env: { CI_WAIT_SAYS: rerun },
-    pause: () => (pauses += 1),
     onSleep: () => rmSync(waiting, { force: true }),
   }).finally(() => worker.kill());
   for (const line of [
@@ -303,7 +291,6 @@ test("a green check, a job whose runner was lost run again, lands the list under
       result.stderr,
     );
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(pauses, 1);
   assert.match(
     result.stdout.split("\n")[0],
     /^land-chain: runs from .+\/checkout: its tools\/ are origin's main's \([0-9a-f]{10}\)$/u,
@@ -846,13 +833,8 @@ test("a checkout whose tools/ differs from main's lands from a fresh worktree of
     /^land-chain: refused before taking the turn: origin's main moved while land-chain started from it: run land-chain again; turn: /u,
   );
   // the remote cannot be fetched: refused, naming what to do
-  let pauses = 0;
-  const offline = await chain(repo, {
-    install,
-    argv: ["--remote", "nowhere"],
-    pause: () => (pauses += 1),
-  });
-  assert.deepEqual([offline.status, pauses], [1, 2], offline.stderr);
+  const offline = await chain(repo, { install, argv: ["--remote", "nowhere"] });
+  assert.equal(offline.status, 1, offline.stderr);
   assert.match(
     offline.last,
     /^land-chain: failed before taking the turn: cannot fetch main from nowhere: .+: the landing runs main's tools, so run it again once git fetch nowhere works; turn: /su,

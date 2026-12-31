@@ -580,7 +580,7 @@ export const NAMED: Readonly<Record<string, Source>> = {
     },
     schedule: [],
     expected: [],
-    names: ["req:permanentButton", "fault:TSR073"],
+    names: ["req:permanentButton", "fault:TSR069"],
   },
   // A file call ending each construct: the hold stands on the call's line (#4476 comment 44200), not the construct's.
   callEndsIfArm: {

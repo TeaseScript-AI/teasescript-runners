@@ -1,6 +1,6 @@
 # ADR 0041: Enums
 
-**Status:** Accepted; built is only the declaration
+**Status:** Accepted; not built
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant: the word (about 17:15Z), an
 entry as text (18:28Z), the form as a whole in seven points (18:54Z), an entry as a choice (19:43Z), and `.next`
 (23:51Z). Dutch in quotation marks is their own wording (speech to text, which writes "inum" for enum and "0" for
@@ -8,7 +8,7 @@ entry as text (18:28Z), the form as a whole in seven points (18:54Z), an entry a
 *(Told)* marks what their assistant told them with the points, *(Assistant)* its reading of their words, and *(Record)*
 what this record adds.
 
-Built: the declaration, with the errors on its names and its data. Not built: every use of an enum (#9514).
+Not built: #7581 lists it; no issue builds it yet.
 
 ## Context
 
@@ -22,7 +22,7 @@ They came to this form after others that pressed an object and an enum into one,
 measure: "Hoe minder uitzonderingen en hoe minder unieke dingen, hoe mooier. […] Dat dingen gewoon logisch werken."
 ("The fewer exceptions and the fewer unique things, the better. That things simply work logically.")
 
-The example does not compile until the rest is built:
+The example does not compile until this is built:
 
 ```text
 enum Exercise {
@@ -85,33 +85,8 @@ otherwise you go back again. You can never go round unnoticed.")
   Whoever forgets it hears from the compiler that `null` can come.
 - *(Told)* `.previous` does the same before the first entry.
 - *(Told)* Neither has parentheses, since each only reads ([ADR 0042](0042-parentheses.md)).
-
-**What is about one entry stands on the entry, what is about all of them on the list.** *(Told)* `next` and `previous`
-stand on the entry, and all else goes through `toList()`. So the first and the last entry are `Exercise.toList().first`
-and `.last`, and the length and `random()` stand there too. There is no `Exercise.first` and no `Exercise.last`: behind
-`Exercise.` stand the names that the creator chooses, and `enum Place { first, second, third }` must stay possible.
-
-- *(Told)* The price: no field of an enum's data may be called `next` or `previous`. The compiler says so and proposes
-  another name, such as `nextRoom`. An ordinary object may have such a field.
-- "In het geval dat jouw bevindingen positief zijn, mag het gewoon, vind ik het prima, dan ben ik akkoord." ("If your
-  findings are positive, it may simply go ahead, I am fine with it, then I agree.", 31 December 2026, about 14:55Z.)
-  The findings are about reserved words in other languages. *(Assistant)* They are positive. In Kotlin and Dart people
-  meet such a word when it is very common or the names come from generated code, and then rename the field. None of the
-  74 enums that the prototypes wrote has a field `next` or `previous`.
-- *(The compiler coordinator's)* What is added later follows the same rule: about one entry, it stands on the entry and
-  takes its word from the fields of the data. About all of them, it goes through `toList()`, `toSet()` and the like, and
-  takes no word from the names of the entries.
-
-Not built: `next` and `previous` on an entry, #9514; the error for a field with such a name, #9616.
-
-**The data of an entry is worked out where the entry is used.** A mistake in it that the compiler did not catch stops
-the play there. A story that never uses the entry plays to its end. "Ja, optie C is prima." ("Yes, option C is fine.",
-31 December 2026, about 12:55Z.) *(Told)* The other two readings were a stop at the start of the session and one at the
-first use of the enum, whichever entry that is of. Under each, the compiler tells a mistake that it sees while the
-creator writes. *(The compiler coordinator's, with the runtime and Playroom coordinator's line)* The message stands at
-the mistake in the declaration and says where the entry was used.
-
-Not built: #9616.
+- *(Told)* The first and the last entry are `Exercise.toList().first` and `Exercise.toList().last`, by the rules there
+  are.
 
 **An entry can be a button,** and comes back as the entry, at `askChoice`, `askChoices` and `askForm` ([ADR
 0018](0018-first-standard-library-poc-contract.md#askchoice)).
@@ -124,5 +99,8 @@ writes by hand, with `lastVersion` ([ADR 0043](0043-the-version-of-a-tease-and-o
 
 ## Not decided
 
+- **Whether `Exercise.first` and `Exercise.last` come beside `Exercise.toList().first` and `.last`.** The owner asked
+  for something like it, and has not answered yet. *(Told)* Their assistant advises against it: behind `Exercise.` stand
+  the names that the creator chooses, and an ordinary `enum Place { first, second, third }` would then not be possible.
 - *(Told)* Named to them as still open, or shown in passing: a warning for a `switch` that leaves an entry out; what
   stands on the buttons that an enum makes; how an enum is used in all files (`global enum`).

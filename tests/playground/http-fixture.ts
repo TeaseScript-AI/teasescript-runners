@@ -71,24 +71,18 @@ function portOf(server: Server): number {
   return address.port;
 }
 
-/**
- * A GET of `path` from `server` with `headers`: the status, the content encoding and type, and the body, whose first
- * bytes call `begun`.
- */
+/** A GET of `path` from `server` with `headers`: the status, the content encoding and type, and the body. */
 export function get(
   server: Server,
   path: string,
   headers: Record<string, string> = {},
-  begun: () => void = () => {},
 ): Promise<{ status: number; encoding: string | undefined; contentType: string; body: Buffer }> {
   return new Promise((resolve, reject) => {
     const outgoing = request(
       { host: "127.0.0.1", port: portOf(server), path, headers },
       (response) => {
         const chunks: Buffer[] = [];
-        response.once("data", begun);
         response.on("data", (chunk: Buffer) => chunks.push(chunk));
-        response.on("error", reject);
         response.on("end", () =>
           resolve({
             status: response.statusCode ?? 0,

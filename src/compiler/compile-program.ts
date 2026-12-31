@@ -13,7 +13,6 @@ import {
   type InstructionPlan,
   type PlanFile,
   type PlanImage,
-  type PlanMissing,
   type PlanRelease,
   type PlanTag,
   type TypeCheckPlan,
@@ -48,8 +47,6 @@ export interface StableProjectFile {
   readonly program: Program;
   /** The files each glob target may pick, from semantic validation. */
   readonly picks?: ReadonlyMap<FileTarget, readonly string[]>;
-  /** The targets that the project does not have yet, from semantic validation. */
-  readonly missing?: ReadonlyMap<FileTarget, PlanMissing>;
   /** The variables each timer, media, or button block shares with the code that created it. */
   readonly captures?: ReadonlyMap<Block, readonly string[]>;
   /** The tags of the file's header, in name order; `null` for a file of declarations only. */
@@ -93,10 +90,7 @@ export function compileStableProject(
   const globalIds = new Map<string, number>();
   const files: PlanFile[] = [];
   const destinations: PendingDestination[] = [];
-  for (const [
-    fileIndex,
-    { path, program, picks, missing, captures, tags },
-  ] of projectFiles.entries()) {
+  for (const [fileIndex, { path, program, picks, captures, tags }] of projectFiles.entries()) {
     const declarations = program.statements.filter(
       (statement): statement is FunctionDeclaration => statement.kind === "functionDeclaration",
     );
@@ -112,7 +106,6 @@ export function compileStableProject(
       formShapes,
       trace,
       coreChecks ?? NO_CORE_CHECKS,
-      missing,
     );
     const startInstruction = instructions.length;
     if (fileIndex === 0)

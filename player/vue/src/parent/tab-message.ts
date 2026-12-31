@@ -86,13 +86,13 @@ function statusOf(view: Shown, card: Card | null): string {
 /**
  * Shows `view`'s card in `place` and its button, calling `act`, in `actionPlace` under it, and nothing for a passing
  * state (the hallway shows its waiting state). `status`, a region present from the page's start, announces each state's
- * words; the hallway's own it writes itself.
+ * words.
  */
 export function showTabMessage(
   place: HTMLElement,
   actionPlace: HTMLElement,
   status: HTMLElement,
-  view: Exclude<Shown, { readonly kind: "hallway" }>,
+  view: Shown,
   act: () => void,
 ): void {
   const card = cardOf(view);

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import files, { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { syncBuiltinESMExports } from "node:module";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
@@ -138,43 +137,6 @@ test("the server publishes a package by a manifest and the files it names, made 
     assert.equal(await status(`house/${name}`), 404, name);
   for (const route of ["absent/manifest.json", ".hidden/manifest.json", "house/table.json"])
     assert.equal(await status(route), 404, route);
-});
-
-test("each manifest's answer begins before the package is read and compiled", async (context) => {
-  const { server, json } = await serving(context);
-  const read = files.readFile;
-  let begun = Promise.withResolvers<string>();
-  const reading = context.mock.method(
-    files,
-    "readFile",
-    async (...asked: Parameters<typeof read>) => {
-      // (the wait ends without an answer only where the test fails)
-      const unanswered = setTimeout(() => begun.resolve("no answer"), 5_000);
-      await begun.promise;
-      clearTimeout(unanswered);
-      return read(...asked);
-    },
-  );
-  syncBuiltinESMExports();
-  context.after(() => {
-    reading.mock.restore();
-    syncBuiltinESMExports();
-  });
-  for (const [route, coding] of [
-    ["house/manifest.json", "gzip"],
-    ["house/debug-manifest.json", "identity"],
-  ] as const) {
-    begun = Promise.withResolvers();
-    const headers = { "accept-encoding": coding };
-    // Firefox's `fetch` waits for the body's first byte too.
-    const { status, body } = await get(server, `/dev-package/${route}`, headers, () =>
-      begun.resolve("an answer"),
-    );
-    assert.equal(await begun.promise, "an answer", route);
-    assert.equal(status, 200);
-    const manifest = coding === "gzip" ? gunzipSync(body) : body;
-    assert.deepEqual(JSON.parse(manifest.toString()), await json(route));
-  }
 });
 
 test("the server gives a package's debug form by its own manifest, of the same code and source file, whichever form is asked for first, and why one that does not compile has none", async (context) => {

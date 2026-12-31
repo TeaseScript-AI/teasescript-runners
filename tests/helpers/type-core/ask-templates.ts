@@ -41,7 +41,6 @@ export const ASK_OPERANDS: Readonly<Record<string, readonly string[]>> = {
   ],
   "askBoolean.yesText": ['let r = askBoolean("q", yesText: hostValue)'],
   "askBoolean.noText": ['let r = askBoolean("q", noText: hostValue)'],
-  "askChoice.question": ['let r = askChoice("A", "B", message: hostValue)'],
   "askChoice.option": ["let r = askChoice hostValue"],
   "askChoice.element": ["let r = askChoice [hostValue]"],
   "askChoice.label": ["let r = askChoice a: hostValue"],

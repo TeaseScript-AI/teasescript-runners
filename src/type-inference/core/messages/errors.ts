@@ -116,7 +116,7 @@ function undeclaredField(
     );
   if (more.length === 0)
     return missingSpeakerPropertyMessage(
-      { speaker: speaker!, name: property, sources: [] },
+      { speaker: speaker!, name: property, sources: [], example: speaker! },
       { kind: "never", properties, names },
     );
   const none = more.length === 1 ? "neither" : "none of them";
@@ -616,12 +616,9 @@ function mixedSentence(
       .filter((step) => step !== "element" && step !== "entry")
       .map(propertyName)
       .join(".");
-    const first = nested(rule.type, rule.optional?.type, rule.shown?.type);
-    const other = nested(kinds, rule.optional?.kinds, rule.shown?.kinds);
-    if (rule.ofEnum !== undefined)
-      return `The entries of the enum '${rule.ofEnum}' mix types: '${name}' holds ${first} in one and ${other} in another. Give '${name}' one type in every entry.`;
     return (
-      `${mixes} objects whose property '${name}' holds ${first} in one and ${other} in another. ${holds} Give '${name}' one type in every ` +
+      `${mixes} objects whose property '${name}' holds ${nested(rule.type, rule.optional?.type, rule.shown?.type)} in one and ` +
+      `${nested(kinds, rule.optional?.kinds, rule.shown?.kinds)} in another. ${holds} Give '${name}' one type in every ` +
       `${collection === "dict" ? "value" : "element"}.`
     );
   }
@@ -636,8 +633,6 @@ function mixedSentence(
           "value, where the values have one type, as in '{ text: \"None\", value: 0 }'.")
     );
   const first = `${sides}. ${holds}`;
-  if (rule.inEnum === true)
-    return `${first} Use values of one type in ${rule.operator === undefined ? "it" : `both ${collection}s`}.`;
   if (rule.operator !== undefined) return `${first}${mixedJoinFix(rule, source, diagnosed)}`;
   const both = path.length === 0 ? typeText([...rule.type, ...kinds]) : null;
   if (both === null) return `${first} Use values of one type in it.`;
@@ -653,10 +648,10 @@ function mixedSentence(
 }
 
 /**
- * An `askChoice` whose buttons return more than one type, stored where its type would be inferred (V30 §19, #1352):
- * their union as the type for its root's declaration (`declaration`), as its elements' type where the choice is an
- * element of a collection, or as a function's result type, each beside buttons of one type; else buttons of one type in
- * words, where no written type holds the answer.
+ * An `askChoice` whose buttons return more than one type, stored where its type would be inferred (V30 §19, #1352): the
+ * declaration of its root with their union (`declaration`, the author's own start value, where `codeAt` proves it), a
+ * collection's root with the union as its elements' type where the choice is its element, or a function's result type,
+ * each beside buttons of one type; else buttons of one type in words, where no written type holds the answer.
  */
 function mixedChoiceSentence(
   rule: Extract<DiagnosticRule, { rule: "mixed-choice" }>,
@@ -691,7 +686,8 @@ function mixedChoiceSentence(
         ? type === null
           ? null
           : `declare the result type of function '${root.name}' as '${type}'`
-        : ((subject) => declaration(root, written, source, diagnosed, `${subject} '${root.name}'`))(
+        : ((subject) =>
+            declaration(root, written, source, diagnosed, subject, `${subject} '${root.name}'`))(
             collection === undefined ? "the variable" : `the ${collection}`,
           );
   if (declared === null)
