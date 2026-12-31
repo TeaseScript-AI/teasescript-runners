@@ -1,4 +1,5 @@
 import type { BinaryExpression, Expression, InteractionExpression, Program } from "../../../ast.js";
+import { askArguments, isAsk } from "../../../capture-call.js";
 import { expressionParts } from "../../../expression-children.js";
 import { someNode } from "../../../project-globals.js";
 import type { SourceSpan } from "../../../source.js";
@@ -11,8 +12,6 @@ export interface CompactAsk {
   /** The comparison, type test, `and` or `or` it took into its question, an option or a named argument, if any. */
   readonly took: SourceSpan | null;
   readonly kind: AskKind;
-  /** Where that is all a choice has: its first operand, the question or the buttons of the ask in parentheses. */
-  readonly question?: SourceSpan;
 }
 
 type AskKind = InteractionExpression["interactionKind"];
@@ -49,7 +48,7 @@ const COMPARED: Readonly<Partial<Record<AskKind, string>>> = {
 export const comparedAsk = (ask: CompactAsk): string | null => COMPARED[ask.kind] ?? null;
 /** The same for an ask that `operator` joins with another: only an answer of true or false can be joined as it is. */
 export const joinedAsks = (ask: CompactAsk, operator: string): string | null =>
-  ask.kind === "boolean" ? `(askChoice "Ready?") ${operator} (askChoice "Sure?")` : null;
+  ask.kind === "boolean" ? `(askBoolean "Ready?") ${operator} (askBoolean "Sure?")` : null;
 
 /** The operators whose result is true or false; any other, as in `"Hi " + name`, can make the question itself. */
 const CONDITIONS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=", ">", ">=", "and", "or"]);
@@ -63,41 +62,28 @@ const siteKey = ({ start, end }: SourceSpan): string => `${start.offset}:${end.o
 export function programAsks(program: Program): ProgramAsks {
   const found = new Map<string, CompactAsk>();
   const places = new Map<string, AskPlace>();
-  // (an ask in another's question, whose own question was read with that one)
-  const nested = new Set<object>();
   someNode(program, (node) => {
-    if (node.kind !== "interactionExpression") return false;
-    // EVIDENCE: invariant: a parser-owned node whose kind is `interactionExpression` is one.
-    const ask = node as InteractionExpression;
+    // EVIDENCE: invariant: a parser-owned node is read here only by the kind of an ask, which names its interface.
+    const ask = node as Expression;
+    if (!isAsk(ask)) return false;
+    for (const { value } of askArguments(ask).filter(({ name }) => name === "message"))
+      for (const { span } of operationsIn(value)) places.set(siteKey(span), "inside");
+    // (an `askImage(...)` has its parentheses)
+    if (ask.kind !== "interactionExpression") return false;
     const { question } = ask;
-    if (question !== null && !nested.has(ask))
-      someNode(question, (part) => {
-        if (part.kind === "interactionExpression") nested.add(part);
-        if (part.kind === "binaryExpression") {
-          // EVIDENCE: invariant: a parser-owned node whose kind is `binaryExpression` is one.
-          places.set(siteKey((part as BinaryExpression).span), "inside");
-        }
-        return false;
-      });
     const parts = expressionParts(ask);
     let end = (ask.speaker?.span ?? ask.commandSpan).end.offset;
     for (const part of parts) end = Math.max(end, part.span.end.offset);
     // (a `)` ends it after its last part)
     if (end < ask.span.end.offset) return false;
+    const kind = ask.interactionKind;
     const taken = parts.filter(
       (part) =>
         part.kind === "typeTestExpression" ||
         (part.kind === "binaryExpression" && CONDITIONS.has(part.operator)),
     );
-    // (a choice of one option that took a condition, into it or into a setting, is told of as a yes/no question)
-    const kind =
-      ask.interactionKind === "choice" && ask.options.length === 1 && taken.length > 0
-        ? "boolean"
-        : ask.interactionKind;
     found.set(siteKey(ask.span), { took: taken[0]?.span ?? null, kind });
     for (const part of taken) {
-      if (parts.length === 1 && ask.options[0]?.value === null)
-        found.set(siteKey(part.span), { took: part.span, kind, question: firstOperand(part).span });
       let first = part;
       while (
         first.kind === "binaryExpression" &&
@@ -119,12 +105,16 @@ export function programAsks(program: Program): ProgramAsks {
   return { asks: found, places };
 }
 
-/** The operand a condition starts with: of `"Ready?" == true and late`, `"Ready?"`. */
-function firstOperand(condition: Expression): Expression {
-  let first = condition;
-  for (;;)
-    if (first.kind === "typeTestExpression") first = first.value;
-    else if (first.kind === "binaryExpression" && CONDITIONS.has(first.operator))
-      first = first.left;
-    else return first;
+/**
+ * The operations that make `question`, the question of one ask: those of the values it evaluates, so none in a block,
+ * as a timer's, and none of another ask within it.
+ */
+function operationsIn(question: Expression): readonly BinaryExpression[] {
+  const operations: BinaryExpression[] = [];
+  const pending = [question];
+  for (let value = pending.pop(); value !== undefined; value = pending.pop()) {
+    if (value.kind === "binaryExpression") operations.push(value);
+    if (!isAsk(value)) for (const part of expressionParts(value)) pending.push(part);
+  }
+  return operations;
 }

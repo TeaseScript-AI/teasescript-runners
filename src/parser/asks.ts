@@ -11,6 +11,7 @@ import type {
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "./statement-parser.js";
+import { askArguments } from "../capture-call.js";
 import {
   askOptionAt,
   mayGiveGlobalStart,
@@ -154,7 +155,7 @@ export function* parseInteractionExpression(
               ? "any"
               : recognized,
           );
-        // A form names every argument, as does askBooleans, so another `name:` after a comma is read as
+        // A form names every argument, as do askBoolean and askBooleans, so another `name:` after a comma is read as
         // theirs wherever the ask stands, although it may belong to what surrounds the ask.
         const misspelled =
           offset !== null &&
@@ -233,7 +234,7 @@ export function* parseInteractionExpression(
 
 /**
  * `askChoice [as speaker] [mode] options`, compact or in parentheses, with its question named `message:` before or after
- * them, or as its only text, and its `prefill:` after them: both forms give the same interaction.
+ * them and its `prefill:` after them: both forms give the same interaction.
  */
 function* parseChoiceAsk(
   parser: Parser,
@@ -245,7 +246,7 @@ function* parseChoiceAsk(
   const command = parser.tokens[commandIndex]!;
   const bounded = parser.check(TokenKind.LeftParenthesis);
   const needsQuestion = presentation !== null;
-  const { options, question, prefill, yesNo, end, failed } = yield* parseChild(
+  const { options, question, prefill, end, failed } = yield* parseChild(
     bounded
       ? parser.withinDelimiters(parseBoundedChoiceParts(parser, commandIndex, needsQuestion))
       : parseChoiceParts(parser, commandIndex, needsQuestion),
@@ -259,7 +260,7 @@ function* parseChoiceAsk(
     );
   return Object.freeze({
     kind: "interactionExpression",
-    interactionKind: yesNo ? "boolean" : "choice",
+    interactionKind: "choice",
     commandSpan: copySpan(command.span),
     asSpan,
     speaker,
@@ -443,7 +444,7 @@ function noteOptionWithEquals(
 }
 
 /**
- * A basic ask, `askForm`, or `askBooleans` from its question and named options in written order. A basic
+ * A basic ask, `askForm`, `askBoolean`, or `askBooleans` from its question and named options in written order. A basic
  * ask keeps `hint:` and `prefill:`; the others keep every option, and a form needs `fields:`, or `texts:` and
  * `prefill:` for `askBooleans`.
  */
@@ -609,11 +610,7 @@ export function* parseAskImageForm(parser: Parser): ParseTask<CallExpression | n
     parser.withinDelimiters(parser.finishCall(parser.identifier(command), parser.advance())),
   );
   if (presentation === null) return Object.freeze({ ...call, ...asked });
-  if (
-    !call.arguments.some(
-      (argument) => argument.kind === "positionalArgument" || argument.name.name === "message",
-    )
-  )
+  if (!askArguments(call).some(({ name }) => name === "message"))
     reportQuestionlessPresentation(parser, command, presentation);
   return Object.freeze({ ...call, ...asked, presentation });
 }

@@ -1,4 +1,5 @@
 import { entryDraws } from "./instruction-draws.js";
+import { lastingIdOf } from "../lasting-id.js";
 import { callsFunction, hasRole, playsMedia } from "./instruction-roles.js";
 import {
   type DebugRows,
@@ -138,6 +139,7 @@ function programFacts(
     mainSpan: fileSpan(numbered, 0),
     startup,
     images: table.images,
+    release: table.release,
     storageTypes: table.storageTypes,
     draws: allDraws(table, sites, places),
     files,
@@ -192,7 +194,8 @@ function declarations(
     const place = `.variables[${id}]`;
     const { name, kind } = row;
     const scope = scopeOf(row, place, numbered);
-    const variable: Variable = { id, name, kind, scope };
+    const lastingId = row.kind === "root" ? lastingIdOf(row) : {};
+    const variable: Variable = { id, name, ...lastingId, kind, scope };
     const key = `${scope.kind} ${scope.at} ${name}`;
     if (names.has(key)) refuse(`${place}.name`, "is in its scope already");
     names.add(key);
@@ -315,7 +318,8 @@ function functionRows(
   };
   return bodies.map((body, at) => {
     const id = at + 1;
-    const { name, higherLevel = false } = rows[at]!;
+    const row = rows[at]!;
+    const { name, higherLevel = false } = row;
     const creator = creators.get(id) ?? null;
     if (higherLevel && creator === null)
       refuse(`${body.place}.higherLevel`, "has no meaning of a function no instruction creates");
@@ -325,6 +329,7 @@ function functionRows(
     return {
       id,
       name,
+      ...lastingIdOf(row),
       creator,
       handler: site !== null && "captures" in site ? BLOCK_HANDLERS[site.kind] : null,
       higherLevel,

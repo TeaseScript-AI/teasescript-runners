@@ -403,6 +403,8 @@ const CASES = {
   "N11 two quick toggles": TOPOLOGIES,
   "N12 a toggle, then Submit": TOPOLOGIES,
   "N13 a second press on the field left": TOPOLOGIES,
+  "N14 a choice behind a step": TOPOLOGIES,
+  "N14 a list opened from an edited field": TOPOLOGIES,
   "notice clearers": TOPOLOGIES,
 } as const;
 const RERUN = rerunRegistry(CASES);
@@ -1118,7 +1120,7 @@ RERUN.rows(
       script(
         'let go = askText "Go?"',
         'repeat 100 {\n    say "A line of the continuation.", instant\n}',
-        'let next = askChoice ["On"]',
+        'let next = askChoice "On"',
       ),
     );
     const list = modules.displayedList();
@@ -1450,6 +1452,51 @@ RERUN.rows(
       answers.map((entry) => ("formSummary" in entry ? entry.formSummary : undefined)),
       [[{ kind: "toggle", label: "rope", on: true }]],
     );
+    return end();
+  },
+);
+
+// N14: an option chosen from a cycle's list (#9554).
+
+const PACE_FORM =
+  'let answers = askForm fields: { laps: { value: 3, max: 5 }, pace: ["Low", "Medium", "High", "Top"] }\nsay "${answers.laps}/${answers.pace}", instant';
+
+RERUN.rows(
+  "N14 a choice behind a step",
+  "an option chosen while a step is on its way is the one the form shows, and Submit right after it carries it",
+  async (context, topology, end) => {
+    const p = await page(context, topology, script(PACE_FORM));
+    p.connection.hold("stepFormField");
+    p.forms.stepField("pace");
+    await p.connection.held();
+    // The page still shows Low, the option chosen here; at its turn the form has Medium.
+    p.forms.stepField("pace", false, 0);
+    p.submission.submitForm();
+    const record = p.submission.pending.value!;
+    p.connection.release();
+    await until(() => record.stage === "settled", "settled", "host");
+    assert.ok(said(p).includes("3/Low"));
+    assert.equal(p.submission.notice.value, "");
+    return end();
+  },
+);
+
+RERUN.rows(
+  "N14 a list opened from an edited field",
+  "opening a list commits the edited field, and stays closed with a notice where the form refuses its text",
+  async (context, topology, end) => {
+    const p = await page(context, topology, script(PACE_FORM));
+    p.forms.stepField("laps");
+    await shows(p, "form", "the editor");
+    p.drafts.held = true;
+    type(p.composer, "9");
+    assert.equal(p.forms.openList(), false);
+    assert.notEqual(p.submission.notice.value, "");
+    assert.equal(ops(p, "submitComposer").length, 0);
+    type(p.composer, "4");
+    assert.equal(p.forms.openList(), true);
+    await shows(p, "chat", "the field closed");
+    assert.deepEqual(action(p)!.form, { values: [4, 0], editor: null });
     return end();
   },
 );

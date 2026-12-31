@@ -1,6 +1,7 @@
 import {
-  loadGeneratedBuild,
-  loadHallwayFacts,
+  buildNamed,
+  loadManifest,
+  loadPublishedFile,
   MissingPackage,
 } from "../../../../playground/package-catalog.js";
 import { randomUuid } from "../../../media/captured-media.js";
@@ -24,6 +25,7 @@ import {
   type Reservation,
 } from "../../../persistence/player-data/parent-port.js";
 import { succession, type Turn } from "../../../succession.js";
+import type { TransferHost } from "../../../persistence/player-data/parent-transfers.js";
 import { pageMagnified } from "../interaction/pageMagnified";
 import { type Choices, type Chosen, hallway, type RoomOffer, type SavedData } from "./hallway";
 import { parentLaunch } from "./launch";
@@ -35,65 +37,90 @@ import { cardOf, showTabMessage, SLOW_MS, UNREAD } from "./tab-message";
 const launch = await parentLaunch(new URLSearchParams(window.location.search));
 /** The scope of the Tease's `room`: the Playroom's, or the Debug room's beside it. */
 const scopeOf = (room: Room): Scope => ({ ...launch.scope, room });
-// What the hallway shows of the Tease before any room opens: its title and author, and the errors that keep it from
-// starting; `missing` where the host has no such Tease, `null` where it could not say.
-const readFacts = () =>
-  loadHallwayFacts(launch.packageId).catch((error: unknown) =>
-    error instanceof MissingPackage ? ("missing" as const) : null,
-  );
-const facts = readFacts();
-// Why the build could not be read, which the hallway shows where its facts do not say more.
-let buildFailure: string | null = null;
-const readBuild = () =>
-  loadGeneratedBuild(launch.packageId).then((loaded) => {
-    if ("kind" in loaded) throw new Error(loaded.reason);
-    return buildAuthority(loaded.table, async () => {
-      const debug = await loadGeneratedBuild(launch.packageId, "debug");
-      return "kind" in debug ? null : debug.table;
-    });
-  });
-// The build this page binds for each frame's lifetime: the welcome names its kept identity, and the frame plays only
-// that build. One the parent cannot read refuses every keep, and its empty identity opens no Tease in the frame.
-let build: Awaited<ReturnType<typeof readBuild>> = await readBuild().catch(
-  (error: unknown): Awaited<ReturnType<typeof readBuild>> => {
-    buildFailure = error instanceof Error ? error.message : String(error);
-    return {
-      identity: "",
-      openSave: () => ({ refusal: "wrongBuild" }),
-      openKeep: () => ({ refusal: "wrongBuild" }),
-      admitSave: async () => ({ refusal: "wrongBuild" }),
-    };
-  },
-);
-let known = await facts;
-let identity = known === null || known === "missing" ? null : known.identity;
+/**
+ * The Tease's manifest: the build this page reads saves by, and that build's table, which only the review of an imported
+ * session loads (`parent-transfers.ts`).
+ */
+async function readTease() {
+  const id = launch.packageId;
+  const manifest = await loadManifest(id);
+  if (manifest === null) throw new Error("The server's published Tease is malformed.");
+  if ("incompatible" in manifest) throw new Error(manifest.incompatible);
+  const { identity } = manifest;
+  if (manifest.kind === "errors") return { kind: manifest.kind, identity, errors: manifest.errors };
+  if (manifest.kind === "unavailable") throw new Error(`Package '${id}': ${manifest.reason}`);
+  const release = manifest.build;
+  const tableOf: TransferHost["tableOf"] = async (form) => {
+    const named = form === "release" ? release : await buildNamed(id, form);
+    if ("reason" in named) return null;
+    return { code: named.code, table: await loadPublishedFile(id, named.table) };
+  };
+  return { kind: manifest.kind, identity, bound: { build: buildAuthority(release.code), tableOf } };
+}
+/** The Tease as `readTease` gives it, or why it could not be read: `missing` where the host has no such Tease. */
+const teaseRead = () =>
+  readTease().catch((error: unknown) => ({
+    kind: "unread" as const,
+    identity: null,
+    missing: error instanceof MissingPackage,
+    failure: error instanceof Error ? error.message : String(error),
+  }));
+type TeaseRead = Awaited<ReturnType<typeof teaseRead>>;
 /** What stops every way in, whatever the tabs do: the hallway shows it in place of its choices. */
-const stopsOf = (facts: typeof known): Choices | null =>
-  facts === "missing"
-    ? { kind: "cannotOpen", missing: true, reason: null }
-    : facts !== null && facts.errors.length > 0
-      ? { kind: "cannotStart", errors: facts.errors }
-      : buildFailure !== null
-        ? { kind: "cannotOpen", missing: false, reason: buildFailure }
-        : null;
-let stopped = stopsOf(known);
+function stopsOf(read: TeaseRead): Choices | null {
+  switch (read.kind) {
+    case "playable":
+      return null;
+    case "errors":
+      return { kind: "cannotStart", errors: read.errors };
+    case "unread":
+      return {
+        kind: "cannotOpen",
+        missing: read.missing,
+        reason: read.missing ? null : read.failure,
+      };
+  }
+}
+/** One the parent cannot read refuses every keep, and its empty identity opens no Tease in the frame. */
+const UNREAD_BUILD: Extract<TeaseRead, { readonly kind: "playable" }>["bound"] = {
+  build: { identity: "", openSave: () => ({ refusal: "wrongBuild" }), refusedAt: new Map() },
+  tableOf: async () => null,
+};
+// Present from the start, so that a screen reader announces each message's words as they change.
+const status = document.createElement("div");
+status.className = "tab-status";
+status.setAttribute("role", "status");
+// Kept open to a screen reader under this page's dialogs, which hide what has no `aria-live` of its own.
+status.setAttribute("aria-live", "polite");
+const hall = hallway(status);
+document.body.append(hall.layer, status);
+// A server that still compiles the Tease keeps the page waiting (#9606), which then waits as for a room that opens.
+const slowRead = setTimeout(() => {
+  hall.show(null, { kind: "waiting" }, () => {});
+  showTabMessage(hall.cardPlace, hall.cardAction, status, { kind: "opening" }, () => {});
+}, SLOW_MS);
+const opened = await teaseRead();
+clearTimeout(slowRead);
+// The build this page binds for each frame's lifetime: the welcome names its kept identity, and the frame plays only
+// that build.
+let bound = opened.kind === "playable" ? opened.bound : UNREAD_BUILD;
+let identity = opened.identity;
+let stopped = stopsOf(opened);
 /**
  * Whether the hallway shows anew: a build published since this page read its own is served now, which the page then
  * binds with the Tease's facts for the next room (report 1 clause 2, 85146 on #5853; 91624 on #6099); or the build is
- * not served and the facts say the Tease cannot start or is gone, which the page shows over its own build (91824). Any
- * other failed request leaves the page's build.
+ * not served and the Tease cannot start or is gone, which the page shows over its own build (91824). Any other failed
+ * request is a passing one: it leaves the page's build, and the choice is tried again.
  */
 async function rebound(): Promise<boolean> {
-  const next = await readBuild().catch(() => null);
-  if (next !== null && next.identity === build.identity) return false;
-  // A build the host no longer serves stops the hallway only where the Tease's facts say so, as on load (it does not
-  // compile, or it is gone); any other failed request is a passing one, and the choice is tried again.
-  const facts = await readFacts();
-  if (next === null && stopsOf(facts) === null) return false;
-  if (next !== null) build = next;
-  known = facts;
-  identity = known === null || known === "missing" ? null : known.identity;
-  stopped = stopsOf(known);
+  const next = await teaseRead();
+  if (next.kind === "unread" && !next.missing) return false;
+  if (next.kind === "playable") {
+    if (next.bound.build.identity === bound.build.identity) return false;
+    bound = next.bound;
+  }
+  identity = next.identity;
+  stopped = stopsOf(next);
   showTitle();
   return true;
 }
@@ -112,15 +139,7 @@ const data = new PlayerData({
     return result;
   },
 });
-// Present from the start, so that a screen reader announces each message's words as they change.
-const status = document.createElement("div");
-status.className = "tab-status";
-status.setAttribute("role", "status");
-// Kept open to a screen reader under this page's dialogs, which hide what has no `aria-live` of its own.
-status.setAttribute("aria-live", "polite");
-const hall = hallway(status);
 const press = (choice: Chosen, room: Room) => void enter(choice, room);
-document.body.append(hall.layer, status);
 // The ports whose room the tabs let begin: the grant's phase starts there.
 const readyPorts = new WeakSet<FramePort>();
 // A leave under way, waiting for an import's commit (`leaveRoom`): until it ends, the room takes neither the page nor
@@ -336,7 +355,7 @@ function reserved(port: FramePort): Reservation {
         await leaving;
         const { showTransfer } = await import("./dialogs");
         if (!current()) return false;
-        close = showTransfer(asked, build, {
+        close = showTransfer(asked, bound, {
           current,
           closed: release,
           committing(work) {
@@ -418,6 +437,11 @@ let offered: {
 } | null = null;
 // Whether that read offered the Playroom's Continue.
 let offersContinue = false;
+/** What the hallway offers for `session`, read in `room` at the `reviewed` kept revision, on the build the page binds. */
+const offerOf = (
+  room: Room,
+  { reviewed, session }: Awaited<ReturnType<typeof data.selectedForClear>>,
+) => keptOffer(bound.build, room, reviewed.keptRevision, session);
 // The room the tenure's frame plays, or played last: its title names it, and the hallway after it takes the focus to its
 // group.
 let shownRoom: Room = "normal";
@@ -433,7 +457,7 @@ function showTitle() {
 }
 /** How long a welcomed room may take to say it prepared the player's choice. A proposal: the owner sets it. */
 const PREPARE_MS = 30_000;
-/** How long the hallway waits for its read of the selection and its admission (92775 on #5853, point 7). */
+/** How long the hallway waits for its read of the selection (92775 on #5853, point 7). */
 const OFFER_MS = 10_000;
 // The tabs' check, as when the page is shown again (`onWake`).
 let recheck = () => {};
@@ -444,10 +468,10 @@ const tabs = teaseTabs(
     claim: () => data.claim(launch.scope),
     keptRevision: async (room) => (await data.revisions(scopeOf(room))).keptRevision,
     async sourceCut() {
-      const { session, reviewed } = await data.selectedForClear(launch.scope);
+      const found = await data.selectedForClear(launch.scope);
+      const { reviewed } = found;
       // The hallway's Continue rule, for the build the Debug room opens.
-      const offer = await keptOffer(build, session);
-      return offer.entry === "continue"
+      return offerOf("normal", found).entry === "continue"
         ? { kept: reviewed.keptRevision, saved: reviewed.savedRevision }
         : null;
     },
@@ -464,6 +488,7 @@ const tabs = teaseTabs(
           throw error;
         },
       ),
+    refused: ({ room = "normal", kept }) => void bound.build.refusedAt.set(room, kept),
     mount(epoch, { room = "normal", entry, kept }, live, events) {
       const next = document.createElement("iframe");
       next.title = room === "debug" ? "TeaseScript Debug room" : "TeaseScript Playroom";
@@ -492,7 +517,7 @@ const tabs = teaseTabs(
         launch.frameOrigin,
         scopeOf(room),
         epoch,
-        build,
+        bound.build,
         data,
         {
           admits: live,
@@ -582,31 +607,29 @@ const tabs = teaseTabs(
     const room = view.kind === "playing" || view.kind === "ending";
     hall.layer.hidden = room;
     showTitle();
-    if (stopped !== null && view.kind === "hallway")
-      hall.show(identity, stopped, press, undefined, shownRoom);
-    else
+    // The hallway announces its own words, as why it offers no way in.
+    if (view.kind === "hallway")
+      hall.show(identity, stopped ?? { kind: "reading" }, press, undefined, shownRoom);
+    else {
       hall.show(
         identity,
-        cardOf(view) !== null
-          ? { kind: "card" }
-          : view.kind === "hallway"
-            ? { kind: "reading" }
-            : { kind: "waiting" },
+        cardOf(view) !== null ? { kind: "card" } : { kind: "waiting" },
         press,
         undefined,
         shownRoom,
       );
-    showTabMessage(hall.cardPlace, hall.cardAction, status, view, () => {
-      // Try again after a room did not open is a press of its own, unless a build was published since: then the
-      // hallway offers anew on it.
-      void (async () => {
-        if (view.kind === "failed") {
-          if (await rebound()) return tabs.act(null);
-          await mark();
-        }
-        tabs.act();
-      })();
-    });
+      showTabMessage(hall.cardPlace, hall.cardAction, status, view, () => {
+        // Try again after a room did not open is a press of its own, unless a build was published since: then the
+        // hallway offers anew on it.
+        void (async () => {
+          if (view.kind === "failed") {
+            if (await rebound()) return tabs.act(null);
+            await mark();
+          }
+          tabs.act();
+        })();
+      });
+    }
     if (view.kind === "hallway" && stopped === null) void showOffer(hallwayReads);
     // A check may still go on with the press (its take found the Tease let go meanwhile): its marker stays until then.
     if (!["opening", "playing", "ending", "checking"].includes(view.kind)) retire();
@@ -625,14 +648,16 @@ const tabs = teaseTabs(
 );
 /**
  * Shows what the hallway offers, each room's group by one rule, while `read` is its latest read: a choice only from a
- * read that succeeded; a read refused, or an admission it could not decide, offers none, and its card's Try again reads
- * again (91351 on #5853, clause 1). A session kept with another build is judged by the build the host serves now, which
- * the page then binds (`rebound`, 92047 on #6099).
+ * read that succeeded; a read refused offers none, and its card's Try again reads again (91351 on #5853, clause 1). A
+ * session kept with another build is judged by the build the host serves now, which the page then binds (`rebound`,
+ * 92047 on #6099).
  */
 async function showOffer(read: number) {
   let deadline: ReturnType<typeof setTimeout> | undefined;
   const otherBuild = (found: Awaited<ReturnType<typeof data.selectedForClear>> | null) =>
-    found?.session != null && !found.session.ended && found.session.identity !== build.identity;
+    found?.session != null &&
+    !found.session.ended &&
+    found.session.identity !== bound.build.identity;
   const observed = await Promise.race([
     // After a leave the read sees the room's last writes: the database starts it only after every write transaction
     // begun before it ended, and the retired port refuses a write not yet in one (93306 on #6099).
@@ -641,9 +666,9 @@ async function showOffer(read: number) {
       const debugRoom = launch.debug ? await data.selectedForClear(scopeOf("debug")) : null;
       const stored = launch.debug ? await data.reviewOf(scopeOf("debug")) : null;
       if (otherBuild(playroom) || otherBuild(debugRoom)) await rebound();
-      const debugOffer = debugRoom === null ? null : await keptOffer(build, debugRoom.session);
+      const debugOffer = debugRoom === null ? null : offerOf("debug", debugRoom);
       return {
-        offer: await keptOffer(build, playroom.session),
+        offer: offerOf("normal", playroom),
         kept: playroom.reviewed.keptRevision,
         debug:
           debugRoom === null || debugOffer === null || stored === null
@@ -665,7 +690,7 @@ async function showOffer(read: number) {
               },
       };
     })().catch(() => null),
-    // A read or an admission with no answer by then, as a reply lost, offers none either.
+    // A read with no answer by then offers none either.
     new Promise<null>((ended) => (deadline = setTimeout(() => ended(null), OFFER_MS))),
   ]);
   clearTimeout(deadline);
@@ -754,7 +779,7 @@ async function openSaved(action: SavedData, room: Room, button: HTMLButtonElemen
             scope: launch.scope,
             data,
           },
-          build,
+          bound,
           {
             current,
             closed,
@@ -797,7 +822,7 @@ async function clearHere(
   dark: boolean,
   current: () => boolean,
 ): Promise<boolean> {
-  const review = await clearReview(data, launch.scope, build);
+  const review = await clearReview(data, launch.scope, bound.build);
   if (review.continueOffered) {
     recheck();
     return false;
@@ -813,7 +838,7 @@ async function clearHere(
     data,
     launch.scope,
     { id: randomUuid(), epoch },
-    build,
+    bound.build,
     operationId,
     digestOf(["saved.clear", review.savedRevision]),
     review,

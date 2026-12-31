@@ -212,8 +212,8 @@ test("items = items + more, and += on a speaker's list through any name, join wi
   );
 });
 
-test("items = items + more reads a place that selects anew, as .random does, on each side", () => {
-  // Each `.random` draws (V30 §13: it is no stable path), so the target and the joined list may be different rows.
+test("items = items + more reads a place that selects anew, as .random() does, on each side", () => {
+  // Each `.random()` draws (V30 §13: it is no stable path), so the target and the joined list may be different rows.
   // Adding an empty list changes neither the values nor the draws, but makes the left operand a join of its own.
   const run = (assignment: string): string[] =>
     playValid(
@@ -227,10 +227,10 @@ test("items = items + more reads a place that selects anew, as .random does, on 
       ].join("\n"),
       { seed: 0x12345678 },
     ).said;
-  const joined = run("rows.random.items = (rows.random.items + []) + [same(99)]");
-  assert.deepEqual(run("rows.random.items = rows.random.items + [same(99)]"), joined);
+  const joined = run("rows.random().items = (rows.random().items + []) + [same(99)]");
+  assert.deepEqual(run("rows.random().items = rows.random().items + [same(99)]"), joined);
   // With this seed, reading the place once, as `+=` does, gives another result.
-  assert.notDeepEqual(run("rows.random.items += [same(99)]"), joined);
+  assert.notDeepEqual(run("rows.random().items += [same(99)]"), joined);
 });
 
 test("+= on a list in a variable, property, element, dict or speaker field, and items = items + more and a call or an ask on the right on a variable's list, copy no whole list", async () => {
@@ -403,7 +403,7 @@ test("+ does not convert: text or a list with another kind is a compile error th
   ]);
   // Today's text drops the holder's name (#6410).
   assert.deepEqual(message('let name = "Ann"\nname += 5'), [
-    "'+' joins text only with other text, not with a whole number (integer). To add numbers, ask with askInteger or askNumber if the text is an answer, or convert the text, with a default for text that is not a number, as in 'let amount = toNumber(text, default: 0)', or with toInteger for a whole number. To join text, put the value in the text as '${5}' instead.",
+    "'+' joins text only with other text, not with a whole number (integer). To add numbers, ask with askInteger or askNumber if the text is an answer, or convert the text, with a default for text that is not a number, as in 'toNumber(text, default: 0)', or with toInteger for a whole number. To join text, put the value in the text as '${5}' instead.",
   ]);
   assert.deepEqual(message('let names = ["Ann"]\nlet more = names + "Bo"'), [
     "'+' cannot combine a list and text (string). Write 'names + [\"Bo\"]' for a new list.",

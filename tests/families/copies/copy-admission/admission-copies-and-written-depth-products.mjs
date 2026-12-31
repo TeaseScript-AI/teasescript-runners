@@ -12,11 +12,11 @@ export const cases = [
   ],
   [
     "nested-choice-variable-4.tease",
-    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice [seed]),"other"]),"other"]),"other"]\nsay out\nexit\n',
+    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice seed),"other"]),"other"]),"other"]\nsay out\nexit\n',
   ],
   [
     "nested-choice-variable-8.tease",
-    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [seed]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]\nsay out\nexit\n',
+    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice seed),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]\nsay out\nexit\n',
   ],
   [
     "nested-selection-literal-4.tease",
@@ -28,11 +28,11 @@ export const cases = [
   ],
   [
     "nested-choice-literal-4.tease",
-    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice ["origin"]),"other"]),"other"]),"other"]\nsay out\nexit\n',
+    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice "origin"),"other"]),"other"]),"other"]\nsay out\nexit\n',
   ],
   [
     "nested-choice-literal-8.tease",
-    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice ["origin"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]\nsay out\nexit\n',
+    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice "origin"),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]\nsay out\nexit\n',
   ],
   [
     "ring-member-stores-4.tease",
@@ -224,7 +224,7 @@ export const cases = [
   ],
   [
     "nested-choice-variable-16.tease",
-    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [seed]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]\nsay out\nexit\n',
+    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice seed),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]\nsay out\nexit\n',
   ],
   [
     "nested-selection-literal-16.tease",
@@ -232,7 +232,7 @@ export const cases = [
   ],
   [
     "nested-choice-literal-16.tease",
-    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice ["origin"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]\nsay out\nexit\n',
+    'let seed="origin"\nlet out=askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice [(askChoice "origin"),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]),"other"]\nsay out\nexit\n',
   ],
   [
     "ring-member-stores-16.tease",
@@ -326,5 +326,5 @@ export const recorded = {
     ],
   ],
   sources: 83,
-  sha256: "cc598cfe53c58e8e9eee8feddfca274d84b98f680ead8fa2aee4ed058325b376",
+  sha256: "5e0f1ad5941da96529303dc5dd9e4eb22452ae915bfdf94b8769e2e1307372eb",
 };

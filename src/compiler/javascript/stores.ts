@@ -31,7 +31,7 @@ import { writeCode } from "./visits.js";
 
 /**
  * A prepared reference: the parts of its path in their order (`referencePath`), whose last call ends it. On a tested
- * path (`answer`) they stand in a block, left where nothing is there with no reference and the test's answer.
+ * path (`reached`) they stand in a block, left where nothing is there with no reference and `null` as the path's value.
  */
 export function referenceCode(
   generation: Generation,
@@ -39,17 +39,16 @@ export function referenceCode(
   index: number,
   depth: number,
 ): string[] {
-  const { destinationTemporary, answer } = instruction;
+  const { destinationTemporary, reached } = instruction;
   const { keepsRoot, currentValue } = generation.handles.get(destinationTemporary)!;
   // A `+=` reads its current value before its right side runs (V30 §5): where that side may change it, a copy is kept.
   const keep = currentValue && changesBeforeJoin(generation, index, destinationTemporary);
   const handle = temporarySlot(generation, destinationTemporary, index);
   const test =
-    answer === undefined
+    reached === undefined
       ? null
       : {
-          answer: temporarySlot(generation, answer.temporaryId, index),
-          nothing: answer.nothing,
+          value: temporarySlot(generation, reached, index),
           label: expressionContext(generation, index, depth).label(),
         };
   let rooted = false;
@@ -118,12 +117,12 @@ export function referenceCode(
   }
   if (test === null) return ["{", ...lines.map((line) => `  ${line}`), "}"];
   return [
-    `${test.answer} = ${test.nothing};`,
+    `${test.value} = null;`,
     `${test.label}: {`,
     ...lines.map((line) => `  ${line}`),
-    `  ${test.answer} = ${!test.nothing};`,
+    `  ${test.value} = true;`,
     "}",
-    ...resultWrite(generation, answer?.temporaryId, index, "answer"),
+    ...resultWrite(generation, reached, index, "reached"),
   ];
 }
 

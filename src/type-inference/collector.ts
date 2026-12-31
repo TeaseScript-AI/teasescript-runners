@@ -14,6 +14,7 @@ import type {
   Statement,
   TypeAnnotation,
 } from "../ast.js";
+import { isCalledProperty } from "../list-methods.js";
 import { isAskImageCall, isTakePhotoCall } from "../capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "../compile-continuation.js";
 import { isConversion } from "../conversions.js";
@@ -1039,7 +1040,7 @@ class Collector {
       case "propertyAccessExpression": {
         const name = expression.property.name;
         const speaker = this.#speakerName(expression.object, scope);
-        if (speaker != null) {
+        if (speaker != null && !isCalledProperty(name)) {
           this.#speakerReceivers.add(unwrap(expression.object));
           yield* compileChild(this.#expression(expression.object, scope));
           const place = this.#value(expression, "target");

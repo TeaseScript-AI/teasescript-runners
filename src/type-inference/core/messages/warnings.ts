@@ -62,7 +62,6 @@ import { codeAt, type Diagnosed, unlike, UNPROVED } from "./code-forms.js";
 import { defaultsToNull, readByType } from "./name-uses.js";
 import {
   declaration,
-  declaredBy,
   stepsBelow,
   handleDomain,
   storeFix,
@@ -884,8 +883,10 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
   const { rule, text, kinds, site } = warned;
   // (a copy of a union whose member the compiler cannot see: the fix declares the union, V30 §12)
   const union = rule.rule === "store" && rule.union !== undefined ? typeText(rule.union) : null;
-  if (union !== null && rule.rule === "store" && rule.root?.kind === "let")
-    return `To allow either, declare the union: '${declaredBy(rule.root, source)} ${rule.root.name}: ${union} = ${text}'.`;
+  if (union !== null && rule.rule === "store" && rule.root?.kind === "let") {
+    const declared = declaration(rule.root, union, source, diagnosed);
+    if (declared !== null) return `To allow either, ${declared}.`;
+  }
   // (made first whatever is said: a kept value's name is charged work, which a message may not save)
   const fix = valueFix(warned, source, diagnosed);
   return nullDefaultFix(rule, kinds, text, site, source, diagnosed) ?? fix;
@@ -1001,7 +1002,7 @@ function valueFix(warned: WarnedUse, source: MessageSource, diagnosed: Diagnosed
   switch (rule.rule) {
     case "selection": {
       // (a check of the collection itself only where reading it again gives the same one; any other is kept first, as
-      // `groups.random` or a call, so the check and the read see one selection; around the read's statement
+      // `groups.random()` or a call, so the check and the read see one selection; around the read's statement
       // where it holds there, #1268, the kept value's `let` with it)
       const { collection } = rule;
       const stable = stablePath(collection);

@@ -344,6 +344,31 @@ const TEMPLATES: Readonly<Record<string, Template>> = {
     lines: bound("r"),
     request: { kind: "image", asked: true, shows: (action, text) => action.ui?.hint === text },
   },
+  "interactionExpression:askBoolean.question": {
+    operation: (x) => `askBoolean(${x})`,
+    lines: bound("r"),
+    request: { kind: "choice", says: asIs },
+  },
+  "interactionExpression:askBoolean.yesText": {
+    operation: (x) => `askBoolean("q", yesText: ${x})`,
+    lines: bound("r"),
+    request: {
+      kind: "choice",
+      asked: true,
+      shows: (action, text) =>
+        action.ui?.options?.find((option) => option.value === true)?.text === text,
+    },
+  },
+  "interactionExpression:askBoolean.noText": {
+    operation: (x) => `askBoolean("q", noText: ${x})`,
+    lines: bound("r"),
+    request: {
+      kind: "choice",
+      asked: true,
+      shows: (action, text) =>
+        action.ui?.options?.find((option) => option.value === false)?.text === text,
+    },
+  },
   "interactionExpression:askChoice.question": {
     operation: (x) => `askChoice("A", "B", message: ${x})`,
     lines: bound("r"),
@@ -1232,7 +1257,7 @@ function divisionCase(
     return {
       ...base,
       answer: {
-        erred: /^ask(Text|Number|Integer|Choice)\.prefill$/.test(position.slot)
+        erred: /^ask(Text|Number|Integer|Boolean)\.prefill$/.test(position.slot)
           ? "TSV039"
           : "TSV043",
         at: operand,
@@ -1613,8 +1638,8 @@ const CONTROLS: readonly Case[] = [
     answer: { refused: OPERAND, at: "${«v»}" },
   },
   {
-    key: "T2 random",
-    source: "let o = { a: 1 }\nlet v = o.random\nsay round(v)\nexit",
+    key: "T2 last",
+    source: "let o = { a: 1 }\nlet v = o.last\nsay round(v)\nexit",
     answer: { refused: ARGUMENT, at: "round(«v»)" },
   },
   {

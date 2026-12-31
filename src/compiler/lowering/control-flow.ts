@@ -11,6 +11,7 @@ import type {
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
 import type { InstructionCompiler, LoopStatement, LoweredExpression } from "./compiler.js";
 import { planSpan, typeTestPlan, withFallbackCheck } from "./expression-plans.js";
+import { lowerTestedTask } from "./tested-paths.js";
 import { unwrap } from "../../expression-children.js";
 
 export function* compileIf(
@@ -62,7 +63,7 @@ export function* compileSwitch(
   compiler: InstructionCompiler,
   statement: SwitchStatement,
 ): CompileTask<void> {
-  const subject = compiler.lowerExpression(statement.subject);
+  const subject = yield* compileChild(lowerTestedTask(compiler, statement.subject));
   const subjectTemporary = compiler.allocateTemporary();
   compiler.instructions.push({
     kind: "storeTemporary",

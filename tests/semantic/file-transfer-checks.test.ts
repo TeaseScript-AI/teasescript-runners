@@ -201,9 +201,9 @@ test("an end warns or fails only where the ways into its file decide it, for eve
             entry === "call"
               ? `${caller}call ${target}\nexit`
               : entry === "goto"
-                ? `let stop = askChoice "Stop?"\nif stop { exit }\n${caller}goto ${target}`
-                : `let pick = askChoice "Call it?"\n${caller}if pick { call ${target} } else { goto ${target} }\nexit`;
-          const again = count === 2 ? 'let again = askChoice "Again?"\n' : "";
+                ? `let stop = askBoolean "Stop?"\nif stop { exit }\n${caller}goto ${target}`
+                : `let pick = askBoolean "Call it?"\n${caller}if pick { call ${target} } else { goto ${target} }\nexit`;
+          const again = count === 2 ? 'let again = askBoolean "Again?"\n' : "";
           const scene =
             (kind === "tagged" ? '---\ntags: "scene"\n---\n' : "") +
             (where === "top"
@@ -214,27 +214,22 @@ test("an end warns or fails only where the ways into its file decide it, for eve
                 ? `${again}${block(blockKind, ends(count, "again"))}\nwait 5 s\nexit`
                 : 'say "scene"\nwait 2 s\nend');
           const main = `call "far.tease"\nlet data = load "data", default: { count: 0 }\n${prelude}${transfer}`;
-          // The oracle. Called, the file's ends have a call to return to. Entered by a goto with none, an end of its top
-          // level fails for certain when the goto names the file, also when a call reaches it too; a computed target
-          // hides that. A block of the file may run while no call waits, so its end warns. A block of the calling file
-          // runs only while the called file runs, or never, as a goto leaves the entry that created it.
+          // The oracle. An end of the top level fails for certain where only a goto that names the file leads there: where
+          // a call does too, a block may leave the file first (V30 §30). A block of the file may run while no call waits,
+          // so its end warns. The caller's runs only while the called file does: a goto leaves the entry that made it.
           const scenes = where === "top" ? count : 1;
           const named = kind === "literal" || kind === "tagged";
           const expected: string[] = [];
           if (entry !== "call" && where !== "scene")
             for (let index = 0; index < scenes; index += 1)
-              expected.push(`scene.tease ${named ? "TSV070" : "TSV071"}`);
-          // A loaded reference may name any file: the declarations of lib.tease, far.tease, which ends, or main.tease,
-          // which may then start again, as the checks see it, with a second copy of a block that outlives its file
-          // entry: one of main.tease, or a media block.
-          const copies = kind === "load" && entry !== "goto";
-          if (where === "scene" && (entry !== "call" || (copies && blockKind === "media")))
+              expected.push(`scene.tease ${named && entry === "goto" ? "TSV070" : "TSV071"}`);
+          if (where === "scene" && entry !== "call")
             for (let index = 0; index < count; index += 1) expected.push("scene.tease TSV071");
-          if (where === "caller" && copies)
-            for (let index = 0; index < count; index += 1) expected.push("main.tease TSV071");
+          // A loaded reference may name any file: the declarations of lib.tease, far.tease, which ends, or main.tease,
+          // whose call fails then, so no second copy of a block comes of it (V30 §29).
           if (kind === "load" && entry !== "call")
             expected.push("main.tease TSV074", "far.tease TSV071");
-          if (copies) expected.push("main.tease TSV073");
+          if (kind === "load" && entry !== "goto") expected.push("main.tease TSV073");
           const label = `${where} ${where === "top" ? "" : blockKind}, ${entry}, ${count} end(s), ${kind}`;
           assert.deepEqual(
             compileProject(project(main, { ...noise, "scene.tease": scene }))
@@ -318,7 +313,7 @@ test("a function is no target of a call or goto", () => {
   );
 });
 
-test("a goto or call names a file that exists", () => {
+test("a goto or call of a file that is not there yet warns, and a goto to one of declarations only is an error", () => {
   const codes = (main: string, others: Record<string, string> = {}): [string, string][] =>
     compileProject(project(main, others)).diagnostics.map((diagnostic) => [
       diagnostic.code,
@@ -328,16 +323,12 @@ test("a goto or call names a file that exists", () => {
     "rooms/hall.tease": "label start\nexit",
     "helpers.tease": 'function greet { say "hi" }',
   };
-  assert.deepEqual(codes('goto "rooms/yard.tease"', others), [
+  assert.deepEqual(codes('call "rooms/main.tease"\ngoto "rooms/yard.tease"', others), [
+    ["TSV082", "There is no scene 'rooms/main.tease' yet. If the story gets here, it stops."],
+    ["TSV082", "There is no scene 'rooms/yard.tease' yet. If the story gets here, it stops."],
     [
-      "TSV057",
-      "The project has no file 'rooms/yard.tease'. Paths start at the package root, such as \"rooms/hall.tease\".",
-    ],
-  ]);
-  assert.deepEqual(codes('call "rooms/main.tease"\nexit', others), [
-    [
-      "TSV057",
-      "The project has no file 'rooms/main.tease'. Paths start at the package root, such as \"rooms/hall.tease\".",
+      "TSV065",
+      "The code of 'rooms/hall.tease' never runs, because no 'goto' or 'call' that can run starts the file. Remove the file, or start the file with a 'goto' or 'call'.",
     ],
   ]);
   assert.deepEqual(codes('goto "helpers.tease"', others), [

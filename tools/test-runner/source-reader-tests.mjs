@@ -314,7 +314,7 @@ export const SOURCE_READER_TESTS = {
  */
 export const UNSELECTED_READERS = {
   "tests/helpers/generated-waiting/waiting-side.ts":
-    "the .tease and .mjs modules under tests/helpers/generated-waiting/modules/; the generated-build tool it names, it imports",
+    "the .tease and .mjs modules under tests/helpers/generated-waiting/modules/",
   "tests/helpers/expected-play/expected-play.ts":
     "the expected-play records under tests/ its callers name",
   "tests/helpers/families-runner/families-runner-stand-ins.ts":

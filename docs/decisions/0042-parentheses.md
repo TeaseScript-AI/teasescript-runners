@@ -1,6 +1,6 @@
 # ADR 0042: What does something or makes something new has parentheses
 
-**Status:** Accepted; not built where it changes a form
+**Status:** Accepted; built
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant: `toys.random()` (about 14:58Z;
 also in #9486), the general rule (their own proposal of about 16:50Z, their yes of 18:54Z), and a dict's `keys` and
 `values` (20:47Z and 22:23Z; comment 200369 on #9534); and given to the compiler coordinator, that the old form goes at
@@ -8,7 +8,7 @@ once (20:25Z to 20:28Z; comment 200167 on #9486). Dutch in quotation marks is th
 English after it is this record's rendering. *(Told)* marks what their assistant told them, and *(Record)* what this
 record adds.
 
-Not built: #9486 (`toys.random()`).
+Built: `toys.random()`, and an error that names it for the old form `toys.random` (#9486).
 
 ## Decision
 
@@ -46,6 +46,5 @@ change, which a program can do.
 random aangepast dat het met haakjes is, er is niet beide" ("we did change random so that it has parentheses, there are
 not both"). There are no users, so it does not matter that converted scripts do not compile for a few hours, until the
 importer has followed; keeping both for a while is only double work. *(Record)* The compiler coordinator makes the old
-form an error that names the new one. The forms that #1111 replaces, such as `askBoolean`, go in the same way (comment
-200177 there), but without an error of their own ([V30
-§20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)).
+form an error that names the new one, and reads the same into the forms that #1111 replaces, such as `askBoolean`
+(comment 200177 there).

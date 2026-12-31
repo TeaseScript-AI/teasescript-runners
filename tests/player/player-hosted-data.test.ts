@@ -8,7 +8,6 @@ import {
   digestOf,
   keepCandidate,
   Refused,
-  type SaveAdmission,
   stageCandidate,
   valueCandidate,
 } from "../../player/persistence/player-data/candidate.js";
@@ -54,8 +53,8 @@ import {
  * the parent's admission of a keep against the host's build, and the one transaction shape of its player data.
  */
 
-const SCRIPT = 'say "One."\nsay "Two."\nlet next = askChoice ["Next"]\nsay "Three."\nexit\n';
-const OTHER = 'say "Other."\nlet next = askChoice ["Next"]\nexit\n';
+const SCRIPT = 'say "One."\nsay "Two."\nlet next = askChoice "Next"\nsay "Three."\nexit\n';
+const OTHER = 'say "Other."\nlet next = askChoice "Next"\nexit\n';
 const NO_MARKS = { editedWhileDebugging: null, rewoundWhileDebugging: null };
 const REFERENCE = "captured-media:12345678-1234-4234-8234-123456789abc:1";
 const OTHER_REFERENCE = "captured-media:12345678-1234-4234-8234-123456789abd:1";
@@ -202,7 +201,7 @@ async function played() {
   const runner = held.fresh({ scriptStorage: [{ key: "note", value: "plain" }] });
   const early = saveOf(runner);
   const { events } = runner.run();
-  const authority = buildAuthority(build.table, async () => null);
+  const authority = buildAuthority(build.named.code);
   return {
     held,
     authority,
@@ -234,14 +233,12 @@ const startOf = (
 /** A keep's files where the frame carries none. */
 const NO_FILES: readonly string[] = [];
 
-/** `payload`'s keep candidate once its save's state is checked. */
+/** `payload`'s keep candidate, its refusal a rejection. */
 async function checkedKeep(
   payload: Parameters<typeof keepCandidate>[0],
   authority: BuildAuthority,
 ) {
-  const candidate = keepCandidate(payload, authority);
-  await candidate.checked;
-  return candidate;
+  return keepCandidate(payload, authority);
 }
 
 /** `event` with a sequence no save of the run has reached. */
@@ -475,7 +472,7 @@ test("a saved value selects the stored files it names, which only their staging 
 
 /**
  * A parent page and its frame sharing one window, the parent's port to the frame retired with the test, and a Start
- * keep whose save check waits until `open`, as for the debug table. The data is kept in `backend`.
+ * keep of the build's session. The data is kept in `backend`.
  */
 async function framed(
   context: TestContext,
@@ -527,19 +524,6 @@ async function framed(
   const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
   Object.defineProperty(globalThis, "window", { configurable: true, value: page });
   const { authority, save, events } = await played();
-  let open = () => {};
-  const gate = new Promise<void>((resolve) => (open = resolve));
-  const held: BuildAuthority & SaveAdmission = {
-    identity: authority.identity,
-    openSave: () => assert.fail("A keep is read as a live capture."),
-    openKeep: (text) => {
-      const opened = authority.openKeep(text);
-      return "refusal" in opened
-        ? opened
-        : { ...opened, check: async () => (await gate, opened.check()) };
-    },
-    admitSave: (text) => authority.admitSave(text),
-  };
   const data = new PlayerData(backend);
   await data.claim(scope("tease-a"));
   const frame = { contentWindow: page, addEventListener: () => {} };
@@ -548,14 +532,13 @@ async function framed(
     FRAME,
     scope("tease-a", at),
     1,
-    held,
+    authority,
     data,
     { admits: () => true, entry, kept, granted, retired, ...room },
     ...(parentPage === undefined ? [] : [parentPage]),
   );
   // Retired, which closes the port, before the window goes.
   context.after(() => {
-    open();
     parent.retire();
     if (previous) Object.defineProperty(globalThis, "window", previous);
     else Reflect.deleteProperty(globalThis, "window");
@@ -564,11 +547,17 @@ async function framed(
   assert.ok(framePort !== undefined);
   // The room's writes count from the parent's begin, as after its `ready`.
   if (begun) parent.begin();
-  return { port, parent, data, open, start: startOf(save, events, held.identity), framePort, held };
+  const start = startOf(save, events, authority.identity);
+  return { port, parent, data, start, framePort, held: authority };
 }
 
 test("a hosted frame's writes go out at once: a saved value commits past a held keep and its lost answer settles by its status, never a second write, and a discard follows the keep", async (context) => {
-  const { port, data, open, start } = await framed(context);
+  const { port, data, start } = await framed(context);
+  // The keep is held at its transaction, until `open`.
+  let open = () => {};
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  const committing = data.keep.bind(data);
+  data.keep = async (...args) => (await gate, committing(...args));
   // The parent's replies, of which the test drops those `dropped` names, and the frame's saved-value requests.
   const dropped = new Set<string>();
   let valueWrites = 0;
@@ -757,11 +746,11 @@ test("the welcome names the player's choice and that the launch offers Debug; th
     },
   );
   assert.deepEqual([port.entry, port.debug], ["restart", true]);
+  port.prepared("refused");
   port.prepared("ready");
-  port.prepared("failed");
   parent.begin();
   await port.read("deletion.owed", {});
-  assert.deepEqual(prepared, ["ready"]);
+  assert.deepEqual(prepared, ["refused"]);
   let begun = 0;
   port.onBegin(() => (begun += 1));
   assert.equal(begun, 1);
@@ -780,13 +769,7 @@ const outcomeOf = (work: Promise<unknown>) =>
   );
 
 test("a Restart's first keep after another tab kept a session is stale: the other tab's selection stays (90632 on #6099)", async (context) => {
-  const { port, data, open, start, held } = await framed(
-    context,
-    undefined,
-    {},
-    { entry: "restart" },
-  );
-  open();
+  const { port, data, start, held } = await framed(context, undefined, {}, { entry: "restart" });
   await data.keep(
     scope(),
     life("other tab"),
@@ -800,13 +783,12 @@ test("a Restart's first keep after another tab kept a session is stale: the othe
 });
 
 test("a Restart protects the selection it replaces until its first keep: a capture's discard and an append before it are refused and change nothing, and the first keep then replaces it (91262 on #6099)", async (context) => {
-  const { port, data, open, start, held } = await framed(
+  const { port, data, start, held } = await framed(
     context,
     undefined,
     {},
     { entry: "restart", kept: 1 },
   );
-  open();
   // The session Restart replaces, kept before at revision 1.
   await data.keep(
     scope(),
@@ -830,13 +812,7 @@ test("a Restart protects the selection it replaces until its first keep: a captu
 });
 
 test("a room reads only the selection its choice was offered at: once another tab moved it, the read is refused as stale (91262 on #6099)", async (context) => {
-  const { port, data, open, start, held } = await framed(
-    context,
-    undefined,
-    {},
-    { entry: "continue" },
-  );
-  open();
+  const { port, data, start, held } = await framed(context, undefined, {}, { entry: "continue" });
   assert.equal((await port.read("session.read", {})).keptRevision, 0);
   await data.keep(
     scope(),
@@ -849,8 +825,7 @@ test("a room reads only the selection its choice was offered at: once another ta
 });
 
 test("before the parent's begin the room writes nothing of its session and opens no Clear or transfer (91351 on #5853, clause 2)", async (context) => {
-  const { port, parent, open, start } = await framed(context, undefined, {}, { begun: false });
-  open();
+  const { port, parent, start } = await framed(context, undefined, {}, { begun: false });
   assert.equal(await outcomeOf(port.mutate("keep", start)), "declined");
   assert.equal(await outcomeOf(port.mutate("session.discard", {})), "declined");
   assert.equal(await outcomeOf(port.read("saved.revision", { clearId: "early" })), "declined");
@@ -892,7 +867,7 @@ async function attempt(data: PlayerData, current = () => true) {
 async function keeping(
   data: PlayerData,
   at: Scope,
-  held: BuildAuthority & SaveAdmission,
+  held: BuildAuthority,
   start: ReturnType<typeof startOf>,
   key: string,
   record: typeof RECORD,
@@ -1065,13 +1040,12 @@ test("the Playroom's cut read as its lifetime retires comes after a keep already
 
 test("Restart session keeps the Debug room's session until its first keep and its saved data throughout; the Playroom is untouched", async (context) => {
   const backend = memoryBackend(STORES);
-  const { port, data, open, start, held } = await framed(
+  const { port, data, start, held } = await framed(
     context,
     undefined,
     { backend },
     { entry: "restart", kept: 1, at: "debug" },
   );
-  open();
   const before = { ...start, operationId: "before", events: start.events.slice(0, 1) };
   await data.keep(DEBUG, life("before"), "before", held.identity, await checkedKeep(before, held));
   await data.writeValue(

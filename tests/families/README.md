@@ -222,8 +222,8 @@ whole list, and `submit <file> <options…> -- <command>` checks it, then runs `
 items option and the rest, so the items the check accepted are exactly the items the queue receives: it forwards only
 the options that cannot change or multiply them, by full name (`--name`, `--owner`, `--campaign`, `--priority`,
 `--for`, `--mem`, `--class`, `--timeout`, `--host`, `--node`, `--commit`, `--checkout`, `--patch`, `--in`, `--after`,
-`--in-result`, `--needs-baseline`, `--data`, `--alone`, `--write`, `--target`, `--big`, `--writable-trees`,
-`--sandbox`, `--dry`), and refuses any other, as `--shards` or another `--items`. A job reads its batch from
+`--in-result`, `--needs-baseline`, `--data`, `--alone`, `--target`, `--dry`), and refuses any other, as `--shards` or
+another `--items`. A job reads its batch from
 `$SX_ITEMS`, one item a line, its shard last. A pool can also hand out sources (#1826): `items.mjs sources <area>
 [--full-sizes]` prints one place a line (`[generator, name, key]`, a repeated source once), `check <file> --area <area>
 [--full-sizes]` asks it to hold the area's every source once, and a job runs its batch with `run.mjs <area> <base>
@@ -755,7 +755,9 @@ repository, whose folders are named for the work they hold.
 `node tests/families/check.mjs [area...]` checks every module against its record, and CI runs it
 (`pnpm run test:families`); `--list` prints each module's commands and the count and set key of its sources. A record
 comes from the capture of its run's commands (what each call passed), never from the module's own sources, so the
-check also fails a module assembled wrongly; a module changes only together with its record.
+check also fails a module assembled wrongly; a module changes only together with its record. When a form leaves the
+language for another, the programs that hold it take the new form and their records are made again from them, since a
+program that stops at the old form tests nothing (#9486: `.random` is written `random()`).
 
 A module reproduces what its run passed to the compiler, at the run's arguments, and nothing it did not:
 

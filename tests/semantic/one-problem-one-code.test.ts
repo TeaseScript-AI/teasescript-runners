@@ -74,6 +74,10 @@ test("a missing speaker after 'as' is TSP029 in every form", () => {
       source,
     );
   assert.deepEqual(diagnostics("speaker")[0]?.[0], "TSP003");
+  // The parser rejects a choice without options before the name pass runs.
+  assert.deepEqual(diagnostics("let pick = askChoice"), [
+    ["TSP030", "Expected at least one choice option."],
+  ]);
 });
 
 test("a name that a literal gives twice has one text in both passes", () => {
@@ -303,11 +307,14 @@ test("a value of a type the compiler does not know fails with the compiler's tex
     [`${D}say randomWeighted(dynamic(set[1]))`, "say randomWeighted(set[1])"],
     [`${D}say randomWeighted(dynamic(/x/))`, "say randomWeighted(/x/)"],
     // A start value, which may not select at random, of a key that the compiler cannot read.
-    ['global pick = (load "pi" + "cks", default: [1, 2]).random', "global pick = [1, 2].random"],
+    [
+      'global pick = (load "pi" + "cks", default: [1, 2]).random()',
+      "global pick = [1, 2].random()",
+    ],
     ['global shown = "${load "pi" + "cks", default: [1, 2]}"', 'global shown = "${[1, 2]}"'],
     [
-      'speaker anna { mood: (load "pi" + "cks", default: [1, 2]).random }',
-      "speaker anna { mood: [1, 2].random }",
+      'speaker anna { mood: (load "pi" + "cks", default: [1, 2]).random() }',
+      "speaker anna { mood: [1, 2].random() }",
     ],
     // Tags from a value that the compiler does not know.
     [
@@ -355,7 +362,7 @@ test("min or max of one value that is not a list fails at run time with the comp
 
 test("a speaker property that a read may miss has one text", () => {
   // Its block does not declare it, on a way that may run: the type checker.
-  assert.deepEqual(diagnostics('speaker anna { }\nif askChoice("Talk?") { say anna.mood }'), [
+  assert.deepEqual(diagnostics('speaker anna { }\nif askBoolean("Talk?") { say anna.mood }'), [
     [
       "TSV043",
       "Speaker 'anna' has no custom properties, so it has no 'mood'. Give 'mood' a start value in the 'global speaker anna' block.",
@@ -364,7 +371,7 @@ test("a speaker property that a read may miss has one text", () => {
   const copy =
     "'player' may not have property 'firstName' here. If it does not, the Tease stops with an error at this line. Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.firstName' first.";
   assert.deepEqual(
-    diagnostics('if askChoice("Talk?") { player.firstName = "Sam" }\nsay player.firstName'),
+    diagnostics('if askBoolean("Talk?") { player.firstName = "Sam" }\nsay player.firstName'),
     [["TSV043", copy]],
   );
   // Given through a value that may be one of two, which no assignment before the line makes certain for each (#6576).
@@ -390,19 +397,19 @@ test("a start value problem has one text in both passes", () => {
   const plain =
     "Use literals, globals declared before it, operators, and 'load' with a 'default:'.";
   const assigned =
-    "Give 'g' a start value that suits every place that reads it before its new value comes. Declare it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
+    "Give 'g' a start value that suits every place that reads it before its new value comes. Declare it with that value, as in '= 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
   const pick = "Pick the element in the story instead.";
   for (const [source, message] of [
     // A call, by the name pass; a random selection, which needs the value's type, by the type checker.
     [`${H}global g = h()`, `${global} call a function: ${set} ${assigned}`],
     [
-      "global g = [1, 2].random",
-      `${global} select a random element with '.random': ${set} ${pick}`,
+      "global g = [1, 2].random()",
+      `${global} select a random element with 'random()': ${set} ${pick}`,
     ],
     [`${H}speaker anna { mood: h() }`, `${speaker} call a function: ${setUp} ${plain}`],
     [
-      "speaker anna { mood: [1, 2].random }",
-      `${speaker} select a random element with '.random': ${setUp} ${pick}`,
+      "speaker anna { mood: [1, 2].random() }",
+      `${speaker} select a random element with 'random()': ${setUp} ${pick}`,
     ],
   ])
     assert.deepEqual(diagnostics(source!), [["TSV055", message]], source);

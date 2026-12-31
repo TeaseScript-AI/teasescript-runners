@@ -151,7 +151,7 @@ const selectionAnswer = (...lines: readonly string[]): string => {
 
 test("a stored selection takes its element's narrowing as an index does, never its emptiness (U4a, N1)", () => {
   const answer = selectionAnswer;
-  const choice = 'let choice = askChoice "change?"';
+  const choice = 'let choice = askBoolean "change?"';
   const xs = [choice, "let xs: integer?[] = [1]", "if choice { xs = [null] }"];
   const rows = [choice, "let rows: integer?[][] = [[1]]", "if choice { rows = [[null]] }"];
   // each program read at `@` by an index and by selections: a selection answers as the index does (#1228),
@@ -207,7 +207,7 @@ test("a stored selection takes its element's narrowing as an index does, never i
   ];
   const indexes = scenarios.map(([name, lines]) => {
     const index = answer(...lines.map((line) => line.replaceAll("@", "[0]")));
-    for (const selection of [".first", ".last", ".random"])
+    for (const selection of [".first", ".last", ".random()"])
       assert.equal(
         answer(...lines.map((line) => line.replaceAll("@", selection))),
         index,
@@ -216,16 +216,16 @@ test("a stored selection takes its element's narrowing as an index does, never i
     return index;
   });
   assert.equal(indexes[0], "valid");
-  // a selected path's own test narrows it as an index's does; `.random` selects anew, so it is no path, and a test of
+  // a selected path's own test narrows it as an index's does; `.random()` selects anew, so it is no path, and a test of
   // one path says nothing of another
   const tested = (test: string, read: string): string =>
     answer(...xs, `if ${test} != null { let sink: integer = ${read} }`);
   const untested = (read: string): string => answer(...xs, `let sink: integer = ${read}`);
   assert.equal(tested("xs.first", "xs.first"), tested("xs[0]", "xs[0]"));
-  // (`.random`'s test is a check the compiler cannot keep, the warning; with none, its `null` is the route rule's error,
-  // AD-1)
-  assert.match(tested("xs.random", "xs.random"), /^warning-runtime-check/);
-  assert.match(untested("xs.random"), /^compile-error/);
+  // (`random()`'s test is a check the compiler cannot keep, the warning; with none, its `null` is the route rule's
+  // error, AD-1)
+  assert.match(tested("xs.random()", "xs.random()"), /^warning-runtime-check/);
+  assert.match(untested("xs.random()"), /^compile-error/);
   // (a test of `.first` is one of the element key `.last` reads too: the warning, the proof limit of a corridor that
   // follows keys, not locations, #1938; with no test, `.last`'s `null` is the route rule's error)
   assert.match(tested("xs.first", "xs.last"), /^warning-runtime-check/);
@@ -257,10 +257,10 @@ test("a stored selection takes its element's narrowing as an index does, never i
 
 test("a read below a selection takes its narrowing, each selected owner's own selection beside it (#1073, F11)", () => {
   const answer = selectionAnswer;
-  const choice = 'let choice = askChoice "change?"';
+  const choice = 'let choice = askBoolean "change?"';
   const rows = [choice, "let rows: integer?[][] = [[1]]", "if choice { rows = [[null]] }"];
   const cube = [choice, "let cube: integer?[][][] = [[[1]]]", "if choice { cube = [[[null]]] }"];
-  // each program read at `@` two element steps down, by indexes and by selections at either step (`.random` in the
+  // each program read at `@` two element steps down, by indexes and by selections at either step (`.random()` in the
   // middle included): a selection answers as the index does where G holds, where it fails and where a nearer
   // definition answers
   const scenarios: readonly (readonly [string, readonly string[]])[] = [
@@ -325,7 +325,7 @@ test("a read below a selection takes its narrowing, each selected owner's own se
   ];
   const indexes = scenarios.map(([name, lines]) => {
     const index = answer(...lines.map((line) => line.replaceAll("@", "[0][0]")));
-    for (const selection of [".first.last", ".random.first", ".first[0]", ".last.random"])
+    for (const selection of [".first.last", ".random().first", ".first[0]", ".last.random()"])
       assert.equal(
         answer(...lines.map((line) => line.replaceAll("@", selection))),
         index,
@@ -334,7 +334,7 @@ test("a read below a selection takes its narrowing, each selected owner's own se
     return index;
   });
   assert.deepEqual([indexes[0], indexes[7], indexes[9]], ["valid", "valid", "valid"]);
-  // a descendant path's own test narrows it as an index path's does; `.random` selects anew, so a path through it is no
+  // a descendant path's own test narrows it as an index path's does; `random()` selects anew, so a path through it is no
   // path, and a test of one path says nothing of another
   const rs = [choice, "let rs = [{f: 1}]", "if choice { rs = [{f: null}] }"];
   const tested = (base: readonly string[], test: string, read: string): string =>
@@ -345,10 +345,10 @@ test("a read below a selection takes its narrowing, each selected owner's own se
   assert.equal(tested(rs, "rs.last.f", "rs.last.f"), tested(rs, "rs[0].f", "rs[0].f"));
   assert.equal(tested(rows, "rows.first.last", "rows.first.last"), "valid");
   assert.equal(tested(rs, "rs.first.f", "rs.last.f"), untested(rs, "rs.last.f"));
-  assert.equal(tested(rs, "rs.random.f", "rs.random.f"), untested(rs, "rs.random.f"));
-  // (a selection through `.random` is read anew: its test is a check the compiler cannot keep, the warning; with none,
+  assert.equal(tested(rs, "rs.random().f", "rs.random().f"), untested(rs, "rs.random().f"));
+  // (a selection through `random()` is read anew: its test is a check the compiler cannot keep, the warning; with none,
   // its `null` is the route rule's error, AD-1)
-  for (const read of ["rows.random.first", "rows.first.random"]) {
+  for (const read of ["rows.random().first", "rows.first.random()"]) {
     assert.match(tested(rows, read, read), /^warning-runtime-check/, read);
     assert.match(untested(rows, read), /^compile-error/, read);
   }
@@ -461,7 +461,7 @@ test("a consumer reads the narrowing as a store does, in the same order (#1073 P
       ...checks.map((c) => `${c.kind}${c.boundary === true ? " boundary" : ""}`),
     ].join(", ");
   };
-  const flag = 'let flag = askChoice "?"';
+  const flag = 'let flag = askBoolean "?"';
   // G holds at a consumer: a fitting kind is quiet, as at a store
   for (const [test, use] of [
     ["n != null", "repeat n {}"],
@@ -573,7 +573,7 @@ test("a test that holds removes kinds, not the read's cause: its read's warning 
         const body =
           word === "loop"
             ? `repeat 2 {\n    say ${read}\n    xs = []\n}`
-            : `if askChoice "b" { xs = [] }\nsay ${read}`;
+            : `if askBoolean "b" { xs = [] }\nsay ${read}`;
         const twin = `let xs = [1]\n${body}\nexit\n`;
         const tested = `let xs = [1]\nif ${form} {\n${body}\n}\nexit\n`;
         const name = `${form}, ${event}, ${read}`;
@@ -583,7 +583,7 @@ test("a test that holds removes kinds, not the read's cause: its read's warning 
   // two reads under one test whose reads without it name different words keep their own: a narrowed read's class is
   // keyed by its read's snapshot (`readSnapshot`: the exact path's signature at its node), which fixes that read's word
   const both =
-    'let xs = [1]\nif xs != null {\n    if askChoice "b" { xs = [] }\n    say xs.first\n    repeat 2 {\n        say xs.last\n        xs = []\n    }\n}\nexit\n';
+    'let xs = [1]\nif xs != null {\n    if askBoolean "b" { xs = [] }\n    say xs.first\n    repeat 2 {\n        say xs.last\n        xs = []\n    }\n}\nexit\n';
   const [first, last] = [both.indexOf("xs.first"), both.indexOf("xs.last")];
   assert.equal(
     answer(both),

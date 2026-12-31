@@ -290,11 +290,11 @@ test("a store's random key draws before its receiver fails, as one written draw 
 });
 
 test("a random selector after such a key draws once, as one written draw does", async () => {
-  // V30 §5: `random` draws once when the path is resolved; the number drawn next is the same as after one written
+  // V30 §5: `random()` draws once when the path is resolved; the number drawn next is the same as after one written
   // draw from a range of two.
   const said: string[][] = [];
   for (const head of [
-    "let x = [[[1], [1]], [[2], [2]]]\nx[x.removeFirst().length - 2].random[0] = 0",
+    "let x = [[[1], [1]], [[2], [2]]]\nx[x.removeFirst().length - 2].random()[0] = 0",
     "let one = randomInteger(0..=1)",
   ]) {
     const source = lines(head, "say randomInteger(0..=1000000), instant", "exit");

@@ -546,12 +546,14 @@ test("a prefix of closed objects read once has main's counters, in either order,
 
 /**
  * #1221: a search of a sorted list of event positions charges each comparison it makes, so its charge grows with the
- * list's logarithm. The second query of X6's first event of `n` after k conditional stores charges at least what a
- * binary search over k + 1 positions compares.
+ * list's logarithm (before, two flat units a pair of searches whatever the list's length: a warmed X6 query read a list
+ * of 1,025 events 22 times). X6's first event of `n` in a span after k conditional stores of it, its list built by a
+ * first query: the second query's charge is at least the comparisons a binary search over k + 1 positions makes; and
+ * its one search a range finds an event at the range's end, none between two events and none past the last.
  */
 test("a search of a key's events charges each comparison it makes (#1221)", () => {
   for (const k of [64, 1024]) {
-    const source = `let flag = askChoice "Change it?"\nlet n = 1\n${many(k, (i) => `if flag { n = ${i + 2} }`)}\nsay n\nexit`;
+    const source = `let flag = askBoolean "Change it?"\nlet n = 1\n${many(k, (i) => `if flag { n = ${i + 2} }`)}\nsay n\nexit`;
     const request = coreRequest([{ path: "main.tease", source }]);
     assert.ok(request !== null);
     const { definitions, lists, program } = narrowingPass(request);

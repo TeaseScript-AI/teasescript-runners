@@ -305,7 +305,8 @@ test("`switch` answers alike in every mode: each literal kind, a range, a type t
 
 /**
  * The subjects of the never-matching case's family: where each origin stands, the subject, and its known type
- * (V30 §13, §18; a parse has its default's, as V30 §13's `fromJson`): `?` adds `null`, `unknown` is any value.
+ * (V30 §13, §18; a parse has its default's, as V30 §13's `fromJson`): `?` adds `null`, as a path does, where what is
+ * missing counts as `null`; `unknown` is any value.
  */
 const SUBJECTS: Readonly<Record<string, readonly [string, string, string]>> = {
   "an integer literal": ["", "1", "integer"],
@@ -325,9 +326,9 @@ const SUBJECTS: Readonly<Record<string, readonly [string, string, string]>> = {
   "the host": ["", "hostValue", "unknown"],
   "a load": ['let s = load "k", default: 1\n', "s", "integer"],
   "a conversion": ["", "toInteger(hostValue, default: 0)", "integer"],
-  "an element": ["let s = [1, 2]\n", "s[0]", "integer"],
+  "an element": ["let s = [1, 2]\n", "s[0]", "integer?"],
   "a get": ["let s = [1, 2]\n", "s.get(0, default: 0)", "integer"],
-  "a property": ["let s = {v: 1}\n", "s.v", "integer"],
+  "a property": ["let s = {v: 1}\n", "s.v", "integer?"],
   "a parse": ["", "fromJson(hostValue, default: 1)", "integer"],
   "a for loop's variable": ["for s in [1, 2] {\n", "s", "integer"],
 };
@@ -449,7 +450,7 @@ test("a case value whose type can never match the subject's is warned of there, 
 const OR_SKIPS_EXIT =
   'function stop: boolean {\n  exit\n}\nlet xs = [1]\nif xs is list or stop() {\n  goto "main.tease"\n}\n';
 const OTHER_SPEAKER =
-  'speaker dom { firstName: "Dom" }\nswitch dom {\n  case player {\n    exit\n  }\n  case dom {\n    let again = askChoice "Again?"\n    goto "main.tease"\n  }\n}\n';
+  'speaker dom { firstName: "Dom" }\nswitch dom {\n  case player {\n    exit\n  }\n  case dom {\n    let again = askBoolean "Again?"\n    goto "main.tease"\n  }\n}\n';
 
 test("a `switch` whose cases take every value its subject holds, or a test that takes the whole type, plans alike in every mode (#2660)", (t) => {
   check(

@@ -19,7 +19,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
   [
     [
       "set computed-integer",
-      'let result: integer = askChoice [{text:"A", value:dict{k:7}.values.first}]\nsay [result]\nexit\n',
+      'let result: integer = askChoice {text:"A", value:dict{k:7}.values.first}\nsay [result]\nexit\n',
       (at) => [
         "warning-runtime-check",
         `member-read warning-runtime-check @${at("dict")}`,
@@ -28,7 +28,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     ],
     [
       "set computed-string",
-      'let result = askChoice [{text:0, value:dict{k:"bad"}.values.first}]\nrepeat result {}\nexit\n',
+      'let result = askChoice {text:0, value:dict{k:"bad"}.values.first}\nrepeat result {}\nexit\n',
       (at) => [
         "compile-error",
         `integer-use compile-error @${at("result {}")}`,
@@ -38,7 +38,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     ],
     [
       "set bound-integer",
-      'let v = dict{k:7}.values.first\nlet result: integer = askChoice [{text:"A", value:v}]\nsay [result]\nexit\n',
+      'let v = dict{k:7}.values.first\nlet result: integer = askChoice {text:"A", value:v}\nsay [result]\nexit\n',
       (at) => [
         "warning-runtime-check",
         `member-read warning-runtime-check @${at("dict")}`,
@@ -67,7 +67,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     ],
     [
       "set external-written",
-      'let result: integer = askChoice [{text:"A", value:hostValue}]\nsay [result]\nexit\n',
+      'let result: integer = askChoice {text:"A", value:hostValue}\nsay [result]\nexit\n',
       (at) => [
         "warning-runtime-check",
         `written-target warning-runtime-check @${at("hostValue")}`,
@@ -87,18 +87,18 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     // a value computed in a solver component: the choice's own result, whichever member the solve enters
     [
       "a value from its own component",
-      'function pick(n) {\n  if n > 0 { return askChoice [{text: 0, value: pick(n - 1)}] }\n  return "bad"\n}\nlet r: string = pick(1)\nexit',
+      'function pick(n) {\n  if n > 0 { return askChoice {text: 0, value: pick(n - 1)} }\n  return "bad"\n}\nlet r: string = pick(1)\nexit',
       () => ["valid"],
     ],
     [
       "a wrong value from its own component",
-      'function pick(n) {\n  if n > 0 { return askChoice [{text: "zero", value: pick(n - 1)}] }\n  return 5\n}\nlet r: string = pick(1)\nexit',
+      'function pick(n) {\n  if n > 0 { return askChoice {text: "zero", value: pick(n - 1)} }\n  return 5\n}\nlet r: string = pick(1)\nexit',
       (at) => ["compile-error", `written-target compile-error @${at("pick(1)")}`],
     ],
     // the contract: a function's result (F20)
     [
       "a computed value through a result",
-      'function pick { return askChoice [{text: "A", value: dict{k: 7}.values.first}] }\nlet n: integer = pick()\nexit',
+      'function pick { return askChoice {text: "A", value: dict{k: 7}.values.first} }\nlet n: integer = pick()\nexit',
       (at) => [
         "warning-runtime-check",
         `member-read warning-runtime-check @${at("dict")}`,
@@ -107,7 +107,7 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     ],
     [
       "a wrong computed value through a result",
-      'function pick { return askChoice [{text: 0, value: dict{k: "bad"}.values.first}] }\nrepeat pick() {}\nexit',
+      'function pick { return askChoice {text: 0, value: dict{k: "bad"}.values.first} }\nrepeat pick() {}\nexit',
       (at) => [
         "compile-error",
         `integer-use compile-error @${at("pick() {}")}`,
@@ -118,12 +118,12 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     // a present value that may be a missing member is that value, never the text beside it
     [
       "a value that may be missing",
-      'let flag = askChoice "f"\nfunction pick(f) {\n  if f { return {maybe: "s"} }\n  return {other: 1}\n}\nlet r: string = askChoice [{text: 1, value: pick(flag).maybe}]\nexit',
+      'let flag = askBoolean "f"\nfunction pick(f) {\n  if f { return {maybe: "s"} }\n  return {other: 1}\n}\nlet r: string = askChoice {text: 1, value: pick(flag).maybe}\nexit',
       (at) => [
         "warning-runtime-check",
         `member-read warning-runtime-check @${at("pick(flag)")}`,
-        `written-target warning-runtime-check @${at("askChoice [")}`,
-        `copy-type r [string] @${at("askChoice [")}`,
+        `written-target warning-runtime-check @${at("askChoice")}`,
+        `copy-type r [string] @${at("askChoice")}`,
         `null-check pick.result [non-null] @${at("pick(flag)")}`,
         `operator warning-runtime-check @${at("pick(flag)")}`,
         `operand pick(flag).maybe [integer, number, string, boolean, duration, calendarDuration, angle, date, time, datetime, absoluteDateTime, null] @${at("pick(flag)")}`,
@@ -154,13 +154,13 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     // (the two returns' records share `text`, of one kind: ADR 0021 1.4, 1.5)
     [
       "a held record from a result",
-      "function make(n) {\n  if n > 0 { return {text: 0, value: n} }\n  return {text: 2}\n}\nrepeat askChoice [make(1)] {}\nexit",
+      "function make(n) {\n  if n > 0 { return {text: 0, value: n} }\n  return {text: 2}\n}\nrepeat askChoice make(1) {}\nexit",
       () => ["valid"],
     ],
     // under a test of the record's `value` the button value is marked, as the read of the `value` is
     [
       "a held record under a test of its value",
-      'let o = {text: "A", value: 1.5}\nif o.value is integer { let n: integer = askChoice [o] }\nexit',
+      'let o = {text: "A", value: 1.5}\nif o.value is integer { let n: integer = askChoice o }\nexit',
       (at) => [
         "warning-runtime-check",
         `written-target warning-runtime-check @${at("askChoice")}`,
@@ -171,14 +171,14 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     // there would be admission's error and be ignored, A6)
     [
       "a held record whose value is stored",
-      'let o = {text: "A", value: 1}\no.value = 2.5\nlet n: integer = askChoice [o]\nexit',
+      'let o = {text: "A", value: 1}\no.value = 2.5\nlet n: integer = askChoice o\nexit',
       (at) => ["compile-error", `written-target compile-error @${at("askChoice")}`],
     ],
     // and a record's `text` stored after it is made (a number widens the place); a key without a store below it stays
     // per record (#1027), the options' texts of one kind (ADR 0021 1.4)
     [
       "a held record whose text is stored",
-      "let o = {text: 1}\no.text = 2.5\nlet n: integer = askChoice [o]\nexit",
+      "let o = {text: 1}\no.text = 2.5\nlet n: integer = askChoice o\nexit",
       (at) => ["compile-error", `written-target compile-error @${at("askChoice")}`],
     ],
     [
@@ -194,12 +194,12 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
     // a choice object held in a variable, whose value may be a missing member: possibly its text, never certainly
     [
       "a held choice object whose value may be missing",
-      'let flag = askChoice "f"\nfunction pick(f) {\n  if f { return {maybe: "s"} }\n  return {other: 1}\n}\nlet o = {text: 1, value: pick(flag).maybe}\nlet r: string = askChoice [o]\nexit',
+      'let flag = askBoolean "f"\nfunction pick(f) {\n  if f { return {maybe: "s"} }\n  return {other: 1}\n}\nlet o = {text: 1, value: pick(flag).maybe}\nlet r: string = askChoice o\nexit',
       (at) => [
         "warning-runtime-check",
         `member-read warning-runtime-check @${at("pick(flag)")}`,
-        `written-target warning-runtime-check @${at("askChoice [")}`,
-        `copy-type r [string] @${at("askChoice [")}`,
+        `written-target warning-runtime-check @${at("askChoice")}`,
+        `copy-type r [string] @${at("askChoice")}`,
         `null-check pick.result [non-null] @${at("pick(flag)")}`,
       ],
     ],
@@ -434,7 +434,7 @@ test("a held choice object's button value is marked by a test of its selected ke
     [
       "a test of its value",
       'let o = {text: "unused", value: 2.0}\nif o.value is integer { repeat READ {} }\nexit',
-      "askChoice [o]",
+      "askChoice o",
       "o.value",
       "warning-runtime-check",
       "valid",
@@ -442,7 +442,7 @@ test("a held choice object's button value is marked by a test of its selected ke
     [
       "a test of its text, without a value",
       "let o = {text: 2.0}\nif o.text is integer { repeat READ {} }\nexit",
-      "askChoice [o]",
+      "askChoice o",
       "o.text",
       "warning-runtime-check",
       "valid",
@@ -450,7 +450,7 @@ test("a held choice object's button value is marked by a test of its selected ke
     [
       "a copy of a copy in the tested branch",
       'let o = {text: "unused", value: 2.0}\nif o.value is integer {\nlet p = o\nlet q = p\nrepeat READ {}\n}\nexit',
-      "askChoice [q]",
+      "askChoice q",
       "q.value",
       "warning-runtime-check",
       // (#3844, V30 §§12–13: a copy of a copy made under the test holds the tested kind, as the tested read does)
@@ -467,7 +467,7 @@ test("a held choice object's button value is marked by a test of its selected ke
     [
       "a parameter",
       'function pick(o) {\nif o.value is integer { repeat READ {} }\n}\npick({text: "unused", value: 2.0})\nexit',
-      "askChoice [o]",
+      "askChoice o",
       "o.value",
       "warning-runtime-check",
       "valid",
@@ -475,7 +475,7 @@ test("a held choice object's button value is marked by a test of its selected ke
     [
       "a test of the other key",
       "let o = {text: 2.0, value: 2.5}\nif o.text is integer { repeat READ {} }\nexit",
-      "askChoice [o]",
+      "askChoice o",
       "o.value",
       "compile-error",
       "compile-error",
@@ -593,12 +593,8 @@ test("a selection consumes only its own emptiness mark below get, a loop's visit
 
 /**
  * #1303: host data may be an empty list whatever a written type or a collection test says of its elements (V30 §16;
- * a test proves no element, #1245), so C6 keeps a selection's `empty-check` and its warning at the selection. #1303's
- * two witnesses as exact records; then its matrix: `first`, `last` and `random`, with and without a collection test, on
- * a host list written, with nullable elements, copied, nested, below a property or untyped, beside the `fromJson`,
- * `load` and literal controls, where only a literal with an element is quiet; and beside it the same data through a
- * computed key's load, a parameter, loops and an interpolation, with an opaque and a literal control. Every program
- * alike forward, with the sharing of answers off, and with the consumers' and solver's orders reversed.
+ * a test proves no element, #1245), so C6 keeps a selection's `empty-check` and its warning at the selection: only a
+ * literal with an element is quiet.
  */
 test("a host list's selection keeps its empty-check under a written type or a collection test (#1303)", () => {
   const modes: readonly (readonly [string, (run: () => CompactRecord) => CompactRecord])[] = [
@@ -688,7 +684,7 @@ test("a host list's selection keeps its empty-check under a written type or a co
   ];
   for (const [carrier, owner] of carriers)
     for (const tested of [false, true])
-      for (const selection of ["first", "last", "random"]) {
+      for (const selection of ["first", "last", "random()"]) {
         const read = `${owner}.${selection}`;
         const body = tested
           ? `if ${owner} is integer[] {\n    let out = ${read}\n    say "AFTER"\n}`
@@ -698,12 +694,9 @@ test("a host list's selection keeps its empty-check under a written type or a co
           carrier === "let xs: integer[] = [1]" ? [] : [[owner, read]],
         );
       }
-  // a computed key's load is host data (F19), below a property, written or tested, and gathered in a literal too (one
-  // answer for every path below its root, whose mark is the path's, in either order); so is a written parameter's host
-  // argument; a loop over a host list may not run, so the list it fills may stay empty (F5a); a loop's variable over a
-  // host list, nested and written, tested or copied to a written place, may be empty; so may an interpolated written
-  // host list (C11); an opaque value stored after `[]` keeps its check, selected or looped over (F5a); a literal with a
-  // host element holds one
+  // a computed key's load is host data (F19), and so is a written parameter's host argument; a loop over a host list
+  // may not run, so the list it fills may stay empty (F5a); an interpolated written host list may be empty (C11); an
+  // opaque value stored after `[]` keeps its check (F5a); a literal with a host element holds one
   const computed = 'let k = askText "key?"\n';
   const raw = "let key: string = hostValue\nlet raw = load(key, default: {items: [1]})\n";
   const loads = `${computed}let rows = [load(k, default: [1]), load(k, default: [2])]\n`;

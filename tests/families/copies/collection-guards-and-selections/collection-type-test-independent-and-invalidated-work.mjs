@@ -1,8 +1,8 @@
 // complete width/independent/computed/invalidated programs at 16/32.
 const corpus = (() => {
   const lines = (n, f, sep = "\n") => Array.from({ length: n }, (_, i) => f(i)).join(sep);
-  const select = (i) => ["first", "last", "random"][i % 3];
-  const pre = 'let c = askChoice "change?"';
+  const select = (i) => ["first", "last", "random()"][i % 3];
+  const pre = 'let c = askBoolean "change?"';
   const families = {
     width: (k) =>
       `${pre}\nlet xs: integer?[] = [${lines(k, () => "7", ",")}]\nif c { xs = [null] }\nif xs is integer[] {\n${lines(k, (i) => `let take${i}: integer = xs.${select(i)}`)}\n}\nexit\n`,
@@ -52,5 +52,5 @@ export const recorded = {
     ],
   ],
   sources: 16,
-  sha256: "b5fe82093c15abce28fd548792048f32662b6e07808617338ce1d6ea52ccf51f",
+  sha256: "517e8d0584df634037e686c24af3ce9b5947881c36f8c5eac4166bcaaf23cdf1",
 };

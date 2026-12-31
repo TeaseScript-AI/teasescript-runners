@@ -26,17 +26,17 @@ const call = "function f(p) {\n  say p\n}\n";
 const cases: readonly (readonly [string, string | null, readonly [string, string] | null])[] = [
   [
     `let value = ${C}\nif value is integer {\n  say value + 1\n}\nexit\n`,
-    `To keep both, declare the variable as 'let value: integer | string = ${C}', ${BUTTONS}`,
+    `To keep both, put the type of the variable 'value' before '=' in the declaration, as in ': integer | string', ${BUTTONS}`,
     ["let value =", "let value: integer | string ="],
   ],
   [
     `let other = ${S}\nexit\n`,
-    `To keep both, declare the variable as 'let other: integer | string = ${S}', ${BUTTONS}`,
+    `To keep both, put the type of the variable 'other' before '=' in the declaration, as in ': integer | string', ${BUTTONS}`,
     ["let other =", "let other: integer | string ="],
   ],
   [
     `let opts = [{text: "A", value: 1}, {text: "B"}]\nlet value = askChoice opts\nexit\n`,
-    `To keep both, declare the variable as 'let value: integer | string = askChoice opts', ${BUTTONS}`,
+    `To keep both, put the type of the variable 'value' before '=' in the declaration, as in ': integer | string', ${BUTTONS}`,
     ["let value =", "let value: integer | string ="],
   ],
   [
@@ -51,37 +51,37 @@ const cases: readonly (readonly [string, string | null, readonly [string, string
   ],
   [
     `let xs = [${S}]\nexit\n`,
-    `To keep both, declare the list as 'let xs: (integer | string)[] = [${S}]', ${BUTTONS}`,
+    `To keep both, put the type of the list 'xs' before '=' in the declaration, as in ': (integer | string)[]', ${BUTTONS}`,
     ["let xs =", "let xs: (integer | string)[] ="],
   ],
   [
     `let xs = []\nxs.add(${S})\nexit\n`,
-    `To keep both, declare the list as 'let xs: (integer | string)[] = []', ${BUTTONS}`,
+    `To keep both, put the type of the list 'xs' before '=' in the declaration, as in ': (integer | string)[]', ${BUTTONS}`,
     ["let xs =", "let xs: (integer | string)[] ="],
   ],
   [
     'let v = askChoice "None", 1, null\nexit\n',
-    `This askChoice returns a whole number (integer), text (string), or null. To keep both, declare the variable as 'let v: integer | string | null = askChoice "None", 1, null', ${BUTTONS}`,
+    `This askChoice returns a whole number (integer), text (string), or null. To keep both, put the type of the variable 'v' before '=' in the declaration, as in ': integer | string | null', ${BUTTONS}`,
     ["let v =", "let v: integer | string | null ="],
   ],
   [
     `let v = null\nv = ${S}\nexit\n`,
-    `To keep both, declare the variable as 'let v: integer | string | null = null', ${BUTTONS}`,
+    `To keep both, put the type of the variable 'v' before '=' in the declaration, as in ': integer | string | null', ${BUTTONS}`,
     ["let v =", "let v: integer | string | null ="],
   ],
   [
     `let v = hostValue\nv = ${S}\nexit\n`,
-    `To keep both, declare the variable as 'let v: integer | string = hostValue', ${BUTTONS}`,
+    `To keep both, put the type of the variable 'v' before '=' in the declaration, as in ': integer | string', ${BUTTONS}`,
     ["let v =", "let v: integer | string ="],
   ],
   [
     'let v = (askChoice "None", 1, null) otherwise 1\nexit\n',
-    `This askChoice returns a whole number (integer), text (string), or null. To keep both, declare the variable as 'let v: integer | string = (askChoice "None", 1, null) otherwise 1', ${BUTTONS}`,
+    `This askChoice returns a whole number (integer), text (string), or null. To keep both, put the type of the variable 'v' before '=' in the declaration, as in ': integer | string', ${BUTTONS}`,
     ["let v =", "let v: integer | string ="],
   ],
   [
     `let xs = null\nxs = [${S}]\nexit\n`,
-    `To keep both, declare the list as 'let xs: (integer | string)[]? = null', ${BUTTONS}`,
+    `To keep both, put the type of the list 'xs' before '=' in the declaration, as in ': (integer | string)[]?', ${BUTTONS}`,
     ["let xs =", "let xs: (integer | string)[]? ="],
   ],
   [
@@ -92,7 +92,7 @@ const cases: readonly (readonly [string, string | null, readonly [string, string
   ],
   [
     `let xs = []\nlet v = xs.get(0, default: ${S})\nexit\n`,
-    `To keep both, declare the variable as 'let v: integer | string = xs.get(0, default: ${S})', ${BUTTONS}`,
+    `To keep both, put the type of the variable 'v' before '=' in the declaration, as in ': integer | string', ${BUTTONS}`,
     ["let v =", "let v: integer | string ="],
   ],
   [
@@ -101,9 +101,9 @@ const cases: readonly (readonly [string, string | null, readonly [string, string
     ["f(p)", "f(p: integer | string | boolean)"],
   ],
   [
-    // (a declaration on more than one line: the type in words, the variable named)
+    // (a declaration on more than one line)
     'let v = askChoice [\n  {text: "A", value: 1},\n  {text: "B"}\n]\nexit\n',
-    `To keep both, declare the variable 'v' with the type 'integer | string', ${BUTTONS}`,
+    `To keep both, put the type of the variable 'v' before '=' in the declaration, as in ': integer | string', ${BUTTONS}`,
     ["let v =", "let v: integer | string ="],
   ],
   [
@@ -381,7 +381,7 @@ test("a kept value's variable takes a name free in the project, and the fix comp
   const uses = [
     { setup: "let xs = [7, null]", use: "say xs[0] + 1" },
     { setup: "let v = 1", use: 'v = askChoice "None", [5, 10]' },
-    { setup: "let groups: integer[][] = [[], [21]]", use: "say groups.random.last" },
+    { setup: "let groups: integer[][] = [[], [21]]", use: "say groups.random().last" },
   ];
   const taken: readonly (readonly [string, readonly string[], readonly string[], string])[] = [
     ["free", [], [], "value"],

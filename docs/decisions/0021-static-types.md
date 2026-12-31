@@ -4,14 +4,14 @@
 The V30 specification update lands with its build. Not built: #8964, what `fromJson` gives (rule 2.6); #7927, one rule
 for data from outside and what the `let` line says of it (rule 1.7), one rule for every copy (rule 1.3), a call that
 skips a side of a test, what a followed variable leaves out, and following into calls and between two variables (rule
-1.11), `== null` on something missing (rule 4.6), a test for a speaker, in a helper, or kept in a variable (rule 5.1), a
-`default:` under a computed key (rule 6.2), a warning for a possible `null` or a written union without a test (rules
+1.11), a test for a speaker, in a helper, or kept in a variable (rule 5.1), a `default:` under a computed key (rule 6.2),
+a warning for a possible `null` or a written union without a test (rules
 1.9, 3.5, and 5.6), the value of a `number` where a whole number is needed (rules 1.2 and 2.2), and what became of the
 small exceptions of 2026-11-29 (rules 1.5, 1.10, and 1.11), a value that perhaps does not fit though its type does
-(rule 1.10), comparing something missing, the error at a use of a missing key through a variable, and a misspelled name
-in a dict that travels (rule 4.6), and `default: null` without a written type (rule 6.2); #9308, a value from outside in
-a sentence (rule 1.7); #9359, only the odd part of a save or JSON is lost,
-and a list that fits no side of a union (rules 2.6 and 6.5); #9564, a scene that is missing or empty (rules 1.10 and
+(rule 1.10), the error at a use of a missing key through a variable, and a misspelled name in a dict that travels
+(rule 4.6), and `default: null` without a written type (rule 6.2); #9308, a value from outside in a sentence (rule
+1.7); #9359, only the odd part of a save or JSON is lost, and a list that fits no side of a union (rules 2.6 and 6.5);
+#9564, a scene that is missing or empty (rules 1.10 and
 1.11); #9550, what a timer or button block knows (rules 1.3 and 5.5); and the strict setting with its categories and
 levels (rule 1.10).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
@@ -638,8 +638,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
     **Where the story goes next may still be open, on strict too: a warning** (owner, 2026-12-30). A scene that is
     missing, empty or without an end is no error, also where the compiler is sure that the play stops there; publishing
-    is refused while one is left. [ADR 0022](0022-multi-file-scripts.md) §4.5 has it. The scene without an end is built
-    (#9418); a missing or empty one (#9564) and publishing are not.
+    is refused while one is left. [ADR 0022](0022-multi-file-scripts.md) §4.5 has it, with what of it is not built.
 
     **It says what strict is for:** "Want dan zit je op strikt omdat je de types goed wilt hebben" (for then you are on
     strict because you want to have the types right), and not to hear that the story is unfinished: "denk je van ja, dat
@@ -726,7 +725,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     that makes a value unfit for a later use is an error only where the run can really happen and the compiler proves
     it, as for `copy.add(3)` after `let backpack = []`, an unconditional `backpack.add("key")`, and
     `let copy = backpack`. So it is where only one answer adds the key, as after
-    `if askChoice "Key?" { backpack.add("key") }`: the first store into `backpack` in source order is text, and the
+    `if askBoolean "Key?" { backpack.add("key") }`: the first store into `backpack` in source order is text, and the
     copy takes its source's type (owner decision, 2026-11-29). Which cases the compiler proves is its quality, not a
     language rule: the checker starts as a coarse sound core that gives an exact answer only where it has a simple
     proof, and precision rules are added one at a time, each with its own review and performance check, so that a
@@ -756,7 +755,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     the code runs is written with literals and switch names alone, with no other name, no call, and no entry of a list
     or dict anywhere in it (owner decision 140125 on #7663, 21 December 2026): the condition of an `if`, `while`, or
     `switch`, the count of a `repeat`, the collection of a `for`, and, for the right side of `and` and `or`, the left
-    side. So by that decision, in `if false and askChoice("go") { … }` the call cannot run, and the block still counts
+    side. So by that decision, in `if false and askBoolean("go") { … }` the call cannot run, and the block still counts
     as code that may run, because its whole condition holds a call. By the decision of 29 December on following
     variables, below, the block does not count either. A switch name is a name declared with a written `true` or
     `false`, by `const` or `global const` (`global const` is the compiler coordinator's reading, ruling 136092 on
@@ -893,7 +892,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
       ```text
       let bag: string? = null
-      let hasKey = askChoice "Take the key?"
+      let hasKey = askBoolean "Take the key?"
       if hasKey { bag = "key" }
       say "You go on."
       if hasKey { say bag.length }     // nothing when it sees that, and otherwise a warning
@@ -907,7 +906,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
     With option B they were told:
     - it goes a step beyond "only visibly dead" of 20 December, with a fixed limit;
-    - it changes their answer of 21 December (#7663) on `if askChoice("go") and false { … }`: a wrong kind in that
+    - it changes their answer of 21 December (#7663) on `if askBoolean("go") and false { … }`: a wrong kind in that
       block becomes a warning;
     - their condition stands: one logic says which code runs. Where this only works with a second one beside it, it goes
       back to them;
@@ -952,8 +951,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
       until #7927 builds rule 1.10, a property written twice in one object;
     - syntax, with it a regex that does not parse, a `case` value that is invalid or, until #7927 builds rule 1.10, that
       repeats or overlaps an earlier one (V30 §32), and a `from:` pattern that is no path of the package;
-    - transfers, with the `from:` of a `goto tagged` or `call tagged` that matches no file. When #9564 builds ADR 0022
-      §4.5, only those stay that no new file or label can make right, such as a path that leaves the package.
+    - transfers, but for a `goto` or `call` of a missing file, which is a warning (ADR 0022 §4.5), and with the `from:`
+      of a `goto tagged` or `call tagged` that matches no file. When #9564 builds the rest of §4.5, only those stay that
+      no new file or label can make right, such as a path that leaves the package.
 
     The counts, the property, the regex, the `case` value and the pattern are the compiler coordinator's reading
     (decision 142993 on #7728): they are found before anything knows what can run, or no plan can hold them.
@@ -1244,10 +1244,10 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    each other, the one name loaded and never saved, the other saved and never loaded, and otherwise a hint that asks (V30
    §25).
 
-   In Debug, `is`, `contains`, `get`, and `load` give their message ([Debugger](../DEBUGGER.md#playroom-debug), **Log**).
-   Not built: #9435, and until then `==`, `!=`, and `switch` stop the script at something missing; #7927, the compile
-   error at a use of such a key through a variable, where the line can run (#9455, comment 198279), and a message about a
-   name in a dict that is a parameter, part of another value, or a copy; and the autoplayer's report.
+   In Debug, `is`, `==`, `!=`, `switch`, `contains`, `get`, and `load` give their message
+   ([Debugger](../DEBUGGER.md#playroom-debug), **Log**). Not built: #7927, the compile error at a use of such a key
+   through a variable, where the line can run (#9455, comment 198279), and a message about a name in a dict that is a
+   parameter, part of another value, or a copy; and the autoplayer's report.
 
    The assistant reads from the words "gewoon true of false" that `s.a.volume is integer` is `false` also where `a` is a
    text or a number; on 2026-12-29 the owner was told so for a text, and not asked. `s.a.volume is null` is `true`

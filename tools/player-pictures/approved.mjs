@@ -129,19 +129,23 @@ export const mayChangePictures = (path) =>
   !path.startsWith(`${APPROVED}/`) && !NO_PICTURE.some((pattern) => pattern.test(path));
 
 /**
- * Which line of `body` lets a change whose approved screens change land at `head`: `owner` for "Owner decision: screens
- * approved at <head>", `repair` for the coordinator's "Screens: visibly broken on main, repaired at <head>", each at a
- * line's start (Markdown's `*` and `_` aside), `<head>` its SHA or a prefix of 8 hex digits or more, which may stand
- * in backticks; else undefined.
+ * Which line of `body` lets a change of approved screens land at `head` (its SHA or 8 hex digits or more of it, also in
+ * backticks), at a line's start but for Markdown's `*` and `_`: `owner` for "Owner decision: screens approved at <head>",
+ * `repair` for "Screens: visibly broken on main, repaired at <head>", and for "Screens: script text only, by <address of
+ * the owner's decision>, at <head>" that address, an issue's or a comment's; else undefined.
  */
 export function screensLine(body, head) {
   const lines = (body ?? "").split("\n").map((line) => line.replace(/[*_]/gu, "").trim());
   const forms = [
-    ["owner", /^Owner decision: screens approved at `?([0-9a-f]{8,40})\b/iu],
-    ["repair", /^Screens: visibly broken on main, repaired at `?([0-9a-f]{8,40})\b/iu],
+    ["owner", /^Owner decision: screens approved at `?(?<at>[0-9a-f]{8,40})\b/iu],
+    ["repair", /^Screens: visibly broken on main, repaired at `?(?<at>[0-9a-f]{8,40})\b/iu],
+    [
+      undefined,
+      /^Screens: script text only, by (?<by>https?:\/\/\S+\/(?:issues\/\d+|(?:issues|pulls)\/\d+#issuecomment-\d+)), at `?(?<at>[0-9a-f]{8,40})\b/iu,
+    ],
   ];
   for (const [kind, form] of forms)
-    if (lines.some((line) => head.startsWith(form.exec(line)?.[1]?.toLowerCase() ?? "-")))
-      return kind;
+    for (const { at, by } of lines.map((line) => form.exec(line)?.groups ?? {}))
+      if (head.startsWith(at?.toLowerCase() ?? "-")) return kind ?? by;
   return undefined;
 }

@@ -19,7 +19,7 @@ import {
   isIdentifierStart,
   KEYWORD_TOKENS,
 } from "./language-facts.js";
-import { createToken, TokenKind, type Token } from "./token.js";
+import { createToken, TokenKind, type Token, type WrittenLastingId } from "./token.js";
 import {
   type StringScanTextPart,
   type StringScanPart,
@@ -48,12 +48,17 @@ import {
   writtenEnd,
 } from "./lexer-open-text.js";
 import { mayLeadValue, PRESENTATION_MODES } from "./parser/tokens.js";
+import { damagedIdEnd } from "./lexer-damaged-id.js";
+import type { IdEnds } from "./parser/damaged-ids.js";
+import { readHeader, type HeaderLexer, type HeaderReading } from "./script-header.js";
 
 export interface LexResult {
   readonly tokens: readonly Token[];
   /** The line and block comments, in source order; inside a block comment only its line breaks are tokens. */
   readonly comments: readonly SourceSpan[];
   readonly diagnostics: readonly Diagnostic[];
+  /** The file's header, or `null` where it does not begin with one. */
+  readonly header: HeaderReading | null;
 }
 
 const diagnosticCodes = {
@@ -72,13 +77,18 @@ const diagnosticCodes = {
 /**
  * Tokenizes the accepted core-language milestone. A `/` at an offset of `regexStarts` starts a regex literal, as one does
  * wherever the token before shows that the grammar expects a value there; the parser finds the other places (V30 §8).
+ * `idEnds` are the ends of damaged lasting IDs that the parser found.
  */
-export function lex(source: string, regexStarts: ReadonlySet<number> = new Set()): LexResult {
+export function lex(
+  source: string,
+  regexStarts: ReadonlySet<number> = new Set(),
+  idEnds: IdEnds | null = null,
+): LexResult {
   if (typeof source !== "string") {
     throw new TypeError("source must be a string.");
   }
 
-  return new Lexer(source, regexStarts).scan();
+  return new Lexer(source, regexStarts, idEnds).scan();
 }
 
 /**
@@ -89,16 +99,17 @@ export function lexWithEndedTexts(
   source: string,
   regexStarts: ReadonlySet<number>,
   strict: FailedReading,
+  idEnds: IdEnds | null,
 ): LexResult {
-  const lexed = new Lexer(source, regexStarts, noTextEdits(strict)).scan();
+  const lexed = new Lexer(source, regexStarts, idEnds, noTextEdits(strict)).scan();
   const edits = planTextEdits(source, lexed.tokens, strict);
-  return edits === null ? lexed : new Lexer(source, regexStarts, edits).scan();
+  return edits === null ? lexed : new Lexer(source, regexStarts, idEnds, edits).scan();
 }
 
 /** The quote of text: `"`, the backtick of another language, or a copied quote (`COPIED_QUOTES`). */
 type Quote = string;
 
-class Lexer {
+class Lexer implements HeaderLexer {
   readonly #tokens: Token[] = [];
   readonly #comments: SourceSpan[] = [];
   readonly #diagnostics: Diagnostic[] = [];
@@ -129,10 +140,13 @@ class Lexer {
   #strayQuoteLine = -1;
   /** For `:]` and `\E` in a regex literal, where the last search began and what it found: an offset, or -1 before `end`. */
   readonly #markerSearches = new Map<string, { from: number; found: number; end: number }>();
+  /** Whether what is read now may be taken back (`attempt`). */
+  #attempting = false;
 
   public constructor(
     private readonly source: string,
     private readonly regexStarts: ReadonlySet<number>,
+    private readonly idEnds: IdEnds | null,
     /** The edits with which texts are ended at their line, or `null` in the strict reading. */
     private readonly edits: TextEdits | null = null,
   ) {
@@ -140,18 +154,83 @@ class Lexer {
   }
 
   public scan(): LexResult {
+    const header = readHeader(this);
     while (!this.#isAtEnd()) {
       runParse(this.#scanNormalToken());
     }
-
-    const position = this.#position();
-    this.#emitToken(TokenKind.EndOfFile, this.#offset, position, position);
+    this.token(this.#tokens.length);
 
     return Object.freeze({
       tokens: Object.freeze([...this.#tokens]),
       comments: Object.freeze([...this.#comments]),
       diagnostics: Object.freeze([...this.#diagnostics]),
+      header,
     });
+  }
+
+  public get tokens(): readonly Token[] {
+    return this.#tokens;
+  }
+
+  public token(index: number): Token {
+    while (this.#tokens.length <= index && this.#tokens.at(-1)?.kind !== TokenKind.EndOfFile) {
+      if (this.#isAtEnd()) this.#emitEmptyToken(TokenKind.EndOfFile);
+      else if (this.#attempting && !this.#opensNothing())
+        this.#emitEmptyToken(TokenKind.HeaderVersion);
+      else runParse(this.#scanNormalToken());
+    }
+    return this.#tokens[Math.min(index, this.#tokens.length - 1)]!;
+  }
+
+  public attempt<Result>(read: () => Result | null): Result | null {
+    const { offset, line, column } = this.#position();
+    const [tokens, comments, diagnostics] = [this.#tokens, this.#comments, this.#diagnostics];
+    const lengths = [tokens.length, comments.length, diagnostics.length] as const;
+    this.#attempting = true;
+    const result = read();
+    this.#attempting = false;
+    if (result === null) {
+      [this.#offset, this.#line, this.#column] = [offset, line, column];
+      [tokens.length, comments.length, diagnostics.length] = lengths;
+    }
+    return result;
+  }
+
+  public skipTrivia(): boolean {
+    while (!this.#isAtEnd() && (/\s/u.test(this.#peek()) || this.#startsComment()))
+      runParse(this.#scanNormalToken());
+    return !this.#isAtEnd();
+  }
+
+  public takeVersion(): boolean {
+    const startOffset = this.#offset;
+    const start = this.#position();
+    this.#advanceOnLine(readVersionLine(this.source, startOffset, this.#lineEnd()).end);
+    this.#emitToken(TokenKind.HeaderVersion, startOffset, start, this.#position());
+    return (
+      this.source.startsWith('"""', startOffset) &&
+      readVersionLine(this.source, startOffset + 3, this.#lineEnd()).close === null
+    );
+  }
+
+  public skipBlockLine(): boolean {
+    const { close, stop } = readVersionLine(this.source, this.#offset, this.#lineEnd());
+    this.#advanceOnLine(close ?? stop);
+    return close !== null;
+  }
+
+  #advanceOnLine(offset: number): void {
+    this.#column += offset - this.#offset;
+    this.#offset = offset;
+  }
+
+  /** Whether what stands here is a comment, or reads as a word, a number or an operator: no text, regex or bracket. */
+  #opensNothing(): boolean {
+    return /[\s\w.:,?|&*%+\-=!<>]/u.test(this.#peek()) || this.#startsComment();
+  }
+
+  #startsComment(): boolean {
+    return this.#peek() === "/" && (this.#peek(1) === "/" || this.#peek(1) === "*");
   }
 
   *#scanNormalToken(): ParseTask<void> {
@@ -283,11 +362,39 @@ class Lexer {
 
     const lexeme = this.source.slice(startOffset, this.#offset);
     const kind = KEYWORD_TOKENS.get(lexeme);
-    if (kind === undefined) {
-      this.#emitValuedToken(TokenKind.Identifier, startOffset, start, this.#position(), lexeme);
-    } else {
-      this.#emitToken(kind, startOffset, start, this.#position());
+    const lastingId = this.#takeLastingId(lexeme);
+    const parts = { lexeme, span: createSourceSpan(start, this.#position()), ...lastingId };
+    this.#tokens.push(
+      createToken(
+        kind === undefined
+          ? { kind: TokenKind.Identifier, value: lexeme, ...parts }
+          : { kind, ...parts },
+      ),
+    );
+  }
+
+  /**
+   * Passes a `~` right behind the word `name` and the signs behind it, with any further `~` and signs, and in the head of
+   * a declaration also the signs that no ID has (`damagedIdEnd`, `idEnds`).
+   */
+  #takeLastingId(name: string): { readonly lastingId?: WrittenLastingId } {
+    if (this.#peek() !== "~") return {};
+    const from = this.#offset;
+    const start = this.#position();
+    while (this.#peek() === "~" && isIdentifierPart(this.#peek(1))) {
+      this.#advanceCodeUnit();
+      while (isIdentifierPart(this.#peek())) this.#advanceCodeUnit();
     }
+    const damaged =
+      damagedIdEnd(this.source, from, this.#tokens.at(-1)?.lexeme ?? "") ??
+      this.idEnds?.get(from) ??
+      null;
+    if (damaged !== null && damaged <= this.#end)
+      while (this.#offset < damaged) this.#advanceCodeUnit();
+    if (this.#offset === from) return {};
+    const id = this.source.slice(from + 1, this.#offset);
+    const span = createSourceSpan(start, this.#position());
+    return { lastingId: Object.freeze({ name, id, span }) };
   }
 
   #scanNumber(): void {
@@ -1086,6 +1193,11 @@ class Lexer {
     return true;
   }
 
+  #emitEmptyToken(kind: TokenKind): void {
+    const position = this.#position();
+    this.#emitToken(kind, this.#offset, position, position);
+  }
+
   #emitToken(
     kind: TokenKind,
     startOffset: number,
@@ -1217,6 +1329,32 @@ function unclosedText(parts: readonly Token[]): string {
 
 /** The next line that is neither blank nor a `//` comment, where it begins with a text or a value's name, as `no:`. */
 const LIST_ITEM = /(?:\s|\/\/[^\n]*(?![^\n]))*(?:"|[^\s:"/]+\s*:)/uy;
+
+/**
+ * The rest of a line that is no TeaseScript, from `offset` to `lineEnd`: the end of what is written, where the comment
+ * that ends the line or the line itself ends it, and the end of the first `"""` in no comment, or `null`.
+ */
+function readVersionLine(
+  source: string,
+  offset: number,
+  lineEnd: number,
+): { readonly end: number; readonly stop: number; readonly close: number | null } {
+  let end = offset;
+  let close: number | null = null;
+  let at = offset;
+  while (at < lineEnd && !source.startsWith("//", at)) {
+    if (source.startsWith("/*", at)) {
+      const commentEnd = source.indexOf("*/", at + 2);
+      if (commentEnd < 0 || commentEnd >= lineEnd) break;
+      at = commentEnd + 2;
+      continue;
+    }
+    if (close === null && source.startsWith('"""', at)) close = at + 3;
+    if (/\S/u.test(source[at]!)) end = at + 1;
+    at += 1;
+  }
+  return { end, stop: at, close };
+}
 
 const singleCharacterKinds: Readonly<Record<string, TokenKind>> = {
   "{": TokenKind.LeftBrace,
