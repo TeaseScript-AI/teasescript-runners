@@ -208,13 +208,10 @@ function playWhatLacks(
 function command(): void {
   const asked = askedFor();
   const { set, owner, steps, checkouts } = asked;
-  const { base, head, tool } = checkouts;
   const { hashes, packages, folder } = chosenFrom(set, asked);
   const names = hashes.flatMap((hash) => SEEDS.map((seed) => `${hash}-${seed}`));
-  const question = questionOf(folder, owner, "equal-plays", { set, base, head, hashes, steps });
-  let run = lastRun(question, tool);
-  // What another commit's command judged can be read, and does not count for this one's.
-  if (!asked.read && run !== null && run.by !== null) run = null;
+  const question = questionOf(folder, owner, "equal-plays", { set, checkouts, hashes, steps });
+  let run = lastRun(question);
   // Asked before the results are read, so that what ends in between is not played again.
   const open = run === null || asked.read || asked.size ? [] : openJobs(run);
   let pairs = judged(collect<Pair>(run, "pairs", names));
@@ -227,7 +224,7 @@ function command(): void {
     return;
   }
   if (!asked.read && lacking.length > 0) {
-    run ??= newRun(question, tool);
+    run ??= newRun(question);
     layOut(folder, hashes, { plays: packages });
     if (open !== null) playWhatLacks(run, open, lacking, asked, folder);
     pairs = judged(collect<Pair>(run, "pairs", names));
@@ -241,7 +238,7 @@ function command(): void {
       ? "\nThe queue does not say whether jobs of this run are open, so none was queued."
       : "";
   const about = `${size} ${reused}${unasked}
-Base: ${set} on ${base}. Head: the same on ${head}. Every field of a pair's two reports is compared, with a clock that stands still: this says nothing of time.
+Base: ${set} on ${checkouts.base}. Head: the same on ${checkouts.head}. Every field of a pair's two reports is compared, with a clock that stands still: this says nothing of time.
 `;
   tellWhatCame(run, pairs, about);
 }

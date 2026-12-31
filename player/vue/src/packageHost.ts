@@ -2,15 +2,12 @@ import {
   developmentPackageFileUrl,
   isReleaseName,
   loadLatestRelease,
-  loadManifest,
-  loadPublishedFile,
+  loadPublishedScript,
   MissingPackage,
   releasePackagePath,
   type ReleaseName,
 } from "../../../playground/package-catalog.js";
 import type { Entry } from "../../persistence/player-data/contract.js";
-import type { PlayableManifest } from "../../publication/manifest.js";
-import { loadSourceDebugSidecar } from "../../../src/source-sidecar.js";
 import { DEMO_PLAYER_PROFILE } from "../../demo-player-profile.js";
 import { type HostScript, MissingTease, RefusedPublishedScript } from "./hostedScript";
 
@@ -41,26 +38,6 @@ export function importRelease(
 
 type Opened = { readonly loaded: HostScript; readonly adopt: () => void };
 
-/**
- * The text of the script's file at `path`, from the source file that package `id`'s manifest names, read as Debug reads
- * it; `null` where there is none, or it is another plan's.
- */
-async function sourceText(
-  id: string,
-  { build, scripts }: PlayableManifest,
-  path: string,
-): Promise<string | null> {
-  const text = await loadPublishedFile(id, build.source).catch(() => null);
-  const loaded = loadSourceDebugSidecar(
-    text,
-    build.code.plan,
-    scripts.map((file) => file.path),
-  );
-  return loaded.kind === "valid"
-    ? (loaded.sidecar.files.find((file) => file.path === path)?.source ?? null)
-    : null;
-}
-
 // The trusted host for a package of the playground server's development package root (#570), opened with
 // `?package=<id>`: it loads the package as the server published it, with its files, and resolves the script's references
 // to them only. Of a package with releases (#6334) it opens the one `entryRelease` gives for the page's `kept` session,
@@ -81,30 +58,30 @@ export function developmentPackageHost(
     // An id with a `/` names no package of the server, and so no release of one.
     if (id.includes("/")) throw new MissingTease("");
     const path = releasePackagePath(id, name);
-    const manifest = await loadManifest(path, opening).catch((error: unknown) => {
+    const script = await loadPublishedScript(path, opening).catch((error: unknown) => {
       throw error instanceof MissingPackage ? new MissingTease(error.message) : error;
     });
-    if (manifest === null)
+    if (script === null)
       throw new RefusedPublishedScript("The server's published Tease is malformed.");
     const adopt = () => {
       files.clear();
-      if ("kind" in manifest && manifest.kind === "playable")
-        for (const file of [...manifest.images, ...manifest.media]) files.add(file.path);
+      if ("catalog" in script) {
+        for (const image of script.catalog.images) files.add(image.path);
+        for (const path of script.catalog.media) files.add(path);
+      }
       release = name;
       keptAdopted = false;
     };
-    if ("incompatible" in manifest) return { loaded: manifest, adopt };
-    const { identity } = manifest;
-    if (manifest.kind === "unavailable") throw new Error(`Package '${path}': ${manifest.reason}`);
-    if (manifest.kind === "errors")
-      return { loaded: { published: { identity, errors: manifest.errors } }, adopt };
+    if ("incompatible" in script) return { loaded: script, adopt };
+    if (script.result.kind === "notCompiled")
+      return { loaded: { published: { identity: script.identity, result: script.result } }, adopt };
     return {
       loaded: {
         generated: {
-          identity,
-          source: (file) => sourceText(path, manifest, file),
+          identity: script.identity,
+          files: script.catalog.sources,
           packageId: path,
-          named: manifest.build,
+          plan: script.result.planSha256,
         },
       },
       adopt,

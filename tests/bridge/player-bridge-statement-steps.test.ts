@@ -482,13 +482,14 @@ test("the debug form is fetched once per held plan, again after a failed fetch, 
     kind: "unavailable",
     reason: "The package changed since this page loaded it.",
   });
-  // EVIDENCE: a generated table is a JSON object (`GeneratedTable`).
-  const table = JSON.parse(MAIN.debug.table) as object;
-  const { named } = MAIN.debug;
-  const { code } = named;
-  for (const other of [{ generator: code.generator + 1 }, { runtimeAbi: code.runtimeAbi + 1 }])
+  // EVIDENCE: a generated table is JSON with a numeric `generator` and `runtimeAbi` (`GeneratedTable`).
+  const table = JSON.parse(MAIN.debug.table) as {
+    readonly generator: number;
+    readonly runtimeAbi: number;
+  };
+  for (const other of [{ generator: table.generator + 1 }, { runtimeAbi: table.runtimeAbi + 1 }])
     assert.deepEqual(
-      await form({ ...MAIN.debug, named: { ...named, code: { ...code, ...other } } }),
+      await form({ ...MAIN.debug, table: JSON.stringify({ ...table, ...other }) }),
       { kind: "unavailable", reason: "The server's debug form is of other code." },
       JSON.stringify(other),
     );

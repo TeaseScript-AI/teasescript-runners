@@ -42,10 +42,10 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 
 ## Compiler
 
-- `probe.mjs`: `pnpm run probe`, plays a source or project; `--route`, in held modes; `--play`, cases
-  and kept saves; `--syntax`, cases' syntax; `--time`, times; `--promises`, checks' warnings.
+- `probe.mjs`: `pnpm run probe`, compiles and plays a source or project; `--route`, in held modes;
+  `--play`, cases; `--syntax`, their syntax; `--time`, times; `--promises`, checks' warnings.
 - `time-compile.mjs`: a compile's or function's cost on two trees.
-- `profile.mjs`: where a compile or function is slow.
+- `profile.mjs`: where a compile or function takes long.
 - `compiler-replay.mjs`: a change's or landing's replay; parser crossings.
 - `corpus/`: `baseline.sh`, the stored corpus baselines.
 - `protected-names.mjs`: the names no case may declare.
@@ -68,7 +68,8 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 - `player-browser-smoke.mjs`: `pnpm run test:player:browser` (queue).
 - `player-smoke/`: whole run `queue-smoke.mjs`, own scenarios `three-engines.mjs`, review `clips/`,
   `phone-run.mjs`, timings, Pixel `page-timed/`: `baseline.mjs`; helpers: `driver.mjs`.
-- `player-pictures/`: Playroom states pictured, measured; `sheet.mjs` (queue).
+- `player-pictures/`: the hosted Playroom's states pictured and measured (queue).
 - `player-preview-checks.mjs`: `pnpm run test:player:preview`.
 - `player-firefox-camera.mjs`: `pnpm run test:player:firefox-camera`.
 - `player-gate/`: the Worker activation gate kit's measurements.
+- `generated-build/`: a waiting fixture as a development package (`write-package.mjs`).
