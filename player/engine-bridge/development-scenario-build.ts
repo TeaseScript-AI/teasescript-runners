@@ -1,11 +1,12 @@
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { compilePlayerProject } from "../runtime/compile-project.js";
 import type { HeldBuild } from "../runtime/generated-runner.js";
-import { playNeeds } from "../runtime/plan-metadata.js";
 import type { PlayerScriptDiagnostic } from "../runtime/runtime-adapter.js";
 import type { ScriptIdentity } from "../runtime/script-identity.js";
 import { loadBuildSource } from "./build-source.js";
-import { ArtifactReference } from "./artifact-reference.js";
+import { type ArtifactReference, artifactReference } from "./artifact-reference.js";
+import { buildOf, publishedFile } from "../publication/publish-build.js";
+import { playNeeds } from "../runtime/plan-metadata.js";
 import type { DevelopmentScenario } from "./player-ops.js";
 
 /*
@@ -166,13 +167,12 @@ export async function developmentScenarioBuild(
       diagnostics: compilation.diagnostics,
       identity: { title: null, author: null },
     };
-  const program = generateJavaScript(compilation.plan);
-  const made = {
-    needs: playNeeds(compilation.plan),
-    table: JSON.stringify(program.table),
-    module: program.module,
-  };
+  const { plan } = compilation;
+  const made = buildOf(name, "release", generateJavaScript(plan), {
+    needs: playNeeds(plan),
+    source: publishedFile(name, "source.json", source),
+  });
   const build = await loadBuildSource(made);
-  const artifact = new ArtifactReference({ kind: "scenario", name }, "release", made);
+  const artifact = artifactReference({ kind: "scenario", name }, "release", made);
   return { kind: "built", build, artifact };
 }

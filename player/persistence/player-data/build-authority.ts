@@ -1,66 +1,34 @@
-import { readGeneratedSave, readSaveOnce } from "../../../src/generated-route.js";
+import { readSaveOnce, refuseOtherInterface } from "../../../src/generated-route.js";
 import { CheckpointError } from "../../../src/playback.js";
-import {
-  loadBuildData,
-  type PlayerBuild,
-  UNCALLED_PROGRAM,
-} from "../../engine-bridge/build-data.js";
-import { keptIdentityOf } from "../kept-build-identity.js";
-import { DebugUnavailable } from "../session-transfer-read.js";
-import type { BuildAuthority, SaveAdmission } from "./candidate.js";
+import { type KeptBuildIdentity, keptBuildIdentityText } from "../kept-build-identity.js";
+import type { BuildAuthority } from "./candidate.js";
 
 /**
- * The parent's build authority from the host's release table, and on demand its debug table (`null`: none), read with no
- * program, so the package's module never loads here. A save at a debug stop is read by the debug form
- * (`readSaveOnce`'s `atDebugStop`) of the same build. A save is parsed once (`readSaveOnce`): an Import's review admits
- * the keep's read (`OpenedSave.admit`).
+ * The parent's build authority from the code the host's manifest names, and no table: a save is opened by its envelope,
+ * identity and checksum. Whether its state can be used is the room's to say (`refusedAt`), or an import's review, which
+ * loads the table (`parent-transfers.ts`). Throws for the code of another engine interface.
  */
-export function buildAuthority(
-  tableText: string,
-  debugTable: () => Promise<string | null>,
-): BuildAuthority & SaveAdmission {
-  const release = loadBuildData(tableText, "release", UNCALLED_PROGRAM);
-  const identity = keptIdentityOf(release);
-  let debug: Promise<PlayerBuild | DebugUnavailable> | null = null;
-  // Without that form, a save at a debug stop is refused as `malformed` with a `DebugUnavailable` (`restoreRefusal`);
-  // a rejected load is asked again, as `debugFormOf` does, and so is a form of other files, which that keeps as
-  // unavailable. An admission on either rejects (`admitSave`).
-  const debugForm = () => {
-    const loading = (debug ??= debugTable().then((table) => {
-      if (table === null)
-        return new DebugUnavailable("The host has no debug form of this package.");
-      const form = loadBuildData(table, "debug", UNCALLED_PROGRAM, release.code.plan);
-      return keptIdentityOf(form) === identity
-        ? form
-        : new DebugUnavailable("The host's debug form is of other code.");
-    }));
-    return loading.catch((error: unknown) => {
-      if (debug === loading) debug = null;
-      return { unloaded: new DebugUnavailable("The debug form did not load.", { cause: error }) };
-    });
-  };
-  /**
-   * The form that reads a save, by whether it was saved at a debug stop; the refusal of a debug form unavailable; or
-   * `unloaded`, a load that failed.
-   */
-  const formOf = async (atDebugStop: boolean) => {
-    const form = atDebugStop ? await debugForm() : release;
-    if ("unloaded" in form) return form;
-    return form instanceof DebugUnavailable ? { refusal: "malformed" as const, error: form } : form;
-  };
-  const open = (save: string): ReturnType<BuildAuthority["openSave"]> => {
+export function buildAuthority(code: KeptBuildIdentity): BuildAuthority {
+  refuseOtherInterface(code);
+  const openSave: BuildAuthority["openSave"] = (save) => {
     let read;
     try {
-      read = readSaveOnce(save, release.code);
+      read = readSaveOnce(save, code);
     } catch (error) {
-      return refusalOf(error);
+      return {
+        refusal:
+          error instanceof CheckpointError && OTHER_CODE.has(error.info.code)
+            ? "wrongBuild"
+            : "malformed",
+        error,
+      };
     }
-    // The state's next event sequence and the files it knows as stored; its check asks only for the form that reads it.
-    const { state, atDebugStop } = read;
     // Refused with an error of its own, as the reader's refusals carry theirs, so that an import's review classifies it
     // as the direct Playroom's restore does (`restoreRefusal`: damage).
+    const damaged = (why: string) => ({ refusal: "malformed", error: new TypeError(why) }) as const;
+    const { state } = read;
     if (typeof state !== "object" || state === null)
-      return { refusal: "malformed", error: new TypeError("The save's state is not an object.") };
+      return damaged("The save's state is not an object.");
     const next = "nextEventSequence" in state ? state.nextEventSequence : null;
     const files = "storedFiles" in state ? state.storedFiles : null;
     if (
@@ -68,62 +36,16 @@ export function buildAuthority(
       !Array.isArray(files) ||
       !files.every((file) => typeof file === "string")
     )
-      return {
-        refusal: "malformed",
-        error: new TypeError("The save's state has no next event sequence or stored files."),
-      };
+      return damaged("The save's state has no next event sequence or stored files.");
     return {
+      ...read,
       nextEventSequence: next,
       storedFiles: files,
-      state,
-      checksum: read.checksum,
-      async check() {
-        try {
-          const form = await formOf(atDebugStop);
-          if ("unloaded" in form) return { refusal: "malformed", error: form.unloaded };
-          if ("refusal" in form) return form;
-          return null;
-        } catch (error) {
-          return refusalOf(error);
-        }
-      },
-      async admit() {
-        const form = await formOf(atDebugStop);
-        // A debug form that did not load decides nothing: the admission rejects, and no offer stands on it (91624 on
-        // #6099).
-        if ("unloaded" in form) throw form.unloaded;
-        try {
-          if ("refusal" in form) return form;
-          // The decoding a restore runs, so that a save whose state the build cannot decode is refused before an
-          // import commits it.
-          readGeneratedSave(form, read);
-          return {
-            ended: "status" in state && (state.status === "halted" || state.status === "failed"),
-          };
-        } catch (error) {
-          return refusalOf(error);
-        }
-      },
+      ended: "status" in state && (state.status === "halted" || state.status === "failed"),
     };
   };
-  return {
-    identity,
-    openSave: (save) => open(save),
-    openKeep: (save) => open(save),
-    async admitSave(save) {
-      const opened = typeof save === "string" ? open(save) : save;
-      return "refusal" in opened ? opened : opened.admit();
-    },
-  };
+  return { identity: keptBuildIdentityText(code), openSave, refusedAt: new Map() };
 }
 
 /** The save reader's refusals of a save of other code, or of another engine interface. */
 const OTHER_CODE: ReadonlySet<string> = new Set(["TSK005", "TSK006"]);
-
-const refusalOf = (error: unknown) => ({
-  refusal:
-    error instanceof CheckpointError && OTHER_CODE.has(error.info.code)
-      ? ("wrongBuild" as const)
-      : ("malformed" as const),
-  error,
-});

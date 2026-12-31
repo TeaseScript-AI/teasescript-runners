@@ -26,7 +26,8 @@ export const PARENT_GRANT = "teasescript-parent-grant";
 export const FRAME_GRANTED = "teasescript-frame-granted";
 /**
  * The room's answer to its welcome once it prepared what the player chose (`decodePrepared`): `ready`, its shell shown
- * and nothing of the session begun; `changed`, the kept session no longer allows that choice; `failed`, it cannot begin.
+ * and nothing of the session begun; `changed`, the kept session no longer allows that choice; `refused`, the room cannot
+ * go on with that session for good, and the hallway shows Start; `failed`, it cannot begin now.
  */
 export const FRAME_PREPARED = "teasescript-frame-prepared";
 /** The parent's acceptance of the room's `ready`: the room begins what the player chose (`isParentBegin`). */
@@ -47,7 +48,7 @@ export const FRAME_DEBUG = "teasescript-frame-debug";
  */
 export type Entry = "start" | "continue" | "restart";
 /** How the room prepared the player's choice (`FRAME_PREPARED`). */
-export type RoomPrepared = "ready" | "changed" | "failed";
+export type RoomPrepared = "ready" | "changed" | "refused" | "failed";
 
 /**
  * Why the parent refused an operation; `unknown` is no refusal but a transport outcome (`frame-port.ts`). `superseded`:
@@ -689,10 +690,16 @@ export function decodeMagnified(value: unknown): boolean | null {
 export function decodePrepared(value: unknown): RoomPrepared | null {
   const found = exact(value, ["kind", "outcome"]);
   const outcome = found?.["outcome"];
-  return found?.["kind"] === FRAME_PREPARED &&
-    (outcome === "ready" || outcome === "changed" || outcome === "failed")
-    ? outcome
-    : null;
+  if (found?.["kind"] !== FRAME_PREPARED) return null;
+  switch (outcome) {
+    case "ready":
+    case "changed":
+    case "refused":
+    case "failed":
+      return outcome;
+    default:
+      return null;
+  }
 }
 
 /**

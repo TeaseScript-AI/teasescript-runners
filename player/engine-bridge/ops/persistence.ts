@@ -1,3 +1,4 @@
+import { CheckpointError } from "../../../src/canonical-json.js";
 import type { PlayerEvent } from "../../runtime/runtime-adapter.js";
 import type { HeldBuild } from "../../runtime/generated-runner.js";
 import { keptOf, sameBuildPlan } from "../../persistence/kept-build-identity.js";
@@ -8,6 +9,7 @@ import {
 } from "../../runtime/runtime-adapter.js";
 import { exactly, isEventLog, isRecord } from "../argument-checks.js";
 import type { HeldPlan, PlayerOpsContext } from "../player-ops.js";
+import { ProgramFailure } from "../program-failure.js";
 import type { BridgeOp, BridgeOps, HostSessions } from "../worker-host.js";
 import { isHistoryMarks, parseHistoryMarks } from "../../debug/debug-history-marks.js";
 import type { HistoryMarks } from "../../debug/debug-history-marks.js";
@@ -64,6 +66,25 @@ export interface RestoreKeptArguments {
 }
 
 const isSessionId = (value: unknown): value is string => typeof value === "string";
+
+/**
+ * What `read` makes of a kept session, or its refusal as a `CheckpointError`: the save's reader's own, or one for what
+ * else a state gives that no writer wrote, which only its checksum vouches for (ADR 0028 point 5). The build's program
+ * failing is no refusal of the session (`ProgramFailure`). A room says by a refusal that the session cannot continue
+ * (`teasescript-frame-prepared`), so `read` waits for nothing and loads nothing.
+ */
+function keptRead<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof CheckpointError || error instanceof ProgramFailure) throw error;
+    throw new CheckpointError({
+      code: "TSK002",
+      message: `The save's state could not be read: ${error instanceof Error ? error.message : String(error)}`,
+      path: "$.state",
+    });
+  }
+}
 
 /** A read of a session the host no longer holds, such as one released meanwhile: there is nothing to read. */
 class SessionGoneError extends Error {
@@ -171,8 +192,8 @@ function keptStateOps(context: PlayerOpsContext) {
     } satisfies BridgeOp<{ readonly session: string }, CheckpointCapture, "none">,
     // A kept session, restored against the build of the held plan `plan` at the point it was kept: its program is made
     // again, and the script does not go on. A keep of this build is read by the build its save names (`restoringBuild`);
-    // the reader's refusal of the state is the op's error; a plan no longer held is an `Error`. An ended one is not
-    // introduced.
+    // the refusal of the kept session is a `CheckpointError`, and no other error of the op is one: a plan no longer held
+    // is an `Error`, the build's program failing a `ProgramFailure`. An ended one is not introduced.
     restoreKept: {
       session: "none",
       checkArguments: (args): args is RestoreKeptArguments =>
@@ -201,16 +222,19 @@ function keptStateOps(context: PlayerOpsContext) {
           const result: KeptRestore = { kind: "unavailable", reason: build.reason };
           return { result };
         }
-        // A `CheckpointError` here is the save's reader's refusal of the kept state, or the program factory's after it.
-        const restored = restoreGeneratedPlayerSession(build.restore(snapshotJson), events);
-        if (restored.state.status === "halted" || restored.state.status === "failed") {
+        const found = keptRead(() => {
+          const restored = restoreGeneratedPlayerSession(build.restore(snapshotJson), events);
+          if (restored.state.status === "halted" || restored.state.status === "failed") return null;
+          // The kept session's marks, as it was kept: validated above, read again into frozen data.
+          const held = new HeldSession(restored, plan, context, parseHistoryMarks(marks));
+          return { held, view: introduction(held, context, false) };
+        });
+        if (found === null) {
           const result: KeptRestore = { kind: "ended" };
           return { result };
         }
-        // The kept session's marks, as it was kept: validated above, read again into frozen data.
-        const held = new HeldSession(restored, plan, context, parseHistoryMarks(marks));
+        const { held, view } = found;
         const id = sessions.add(held);
-        const view = introduction(held, context, false);
         const result: KeptRestore = { kind: "restored" };
         return { result, session: id, eventsThrough: view.eventsThrough, view };
       },

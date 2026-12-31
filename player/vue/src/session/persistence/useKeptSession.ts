@@ -71,7 +71,7 @@ import type {
   DebugEditedWhileDebugging,
 } from "../../../../debug/debug-history-marks.js";
 import type { Problem } from "../../start-and-end/ProblemCard.vue";
-import type { PlayerSessionStart } from "../sessionStart.js";
+import type { PlayerSessionStart, ScriptSource } from "../sessionStart.js";
 import type { useRuntimeSceneClock } from "../useRuntimeSceneClock";
 import type { useStorageRoute } from "./useStorageRoute.js";
 
@@ -118,8 +118,8 @@ interface KeptSessionHost {
   readonly prepareRestore: (given: PlayerSession, keep?: ContinuedKeep) => void;
   /** The latest Start, read when used. */
   readonly lastStart: () => Readonly<Ref<PlayerSessionStart | null>>;
-  /** Remembers the Start a preparation of the script offers, and the source text of its files. */
-  readonly remember: (create: PlayerSessionStart, sources?: ReadonlyMap<string, string>) => void;
+  /** Remembers the Start a preparation of the script offers, and who gives the source text of its files. */
+  readonly remember: (create: PlayerSessionStart, source?: ScriptSource) => void;
   /** The scene clock, read when used. */
   readonly clock: () => ReturnType<typeof useRuntimeSceneClock>;
   /** A failed store call's fallback, unless the call was refused as stale (`useSavedValues`). */
@@ -560,7 +560,7 @@ export function useKeptSession({
   async function prepareScript(
     plan: string,
     create: PlayerSessionStart,
-    sources?: ReadonlyMap<string, string>,
+    source?: ScriptSource,
     refused?: { readonly release: string | null; readonly problem: Problem },
   ): Promise<void> {
     // The host holds the plan, under the token `prepare` gave it.
@@ -571,7 +571,7 @@ export function useKeptSession({
     planPrepared(plan);
     scriptPlan = plan;
     refusedRelease = refused ?? null;
-    remember(create, sources);
+    remember(create, source);
     await prepareKept(owner);
   }
   /**
@@ -696,7 +696,7 @@ export function useKeptSession({
     });
     return ran && goesOn;
   }
-  const boundRead = ref<"changed" | "failed" | null>(null);
+  const boundRead = ref<"changed" | "refused" | "failed" | null>(null);
   // A hosted room's parent binds its selection to the player's choice (`boundReadRefused`).
   let parentBinds = false;
   /**
@@ -708,6 +708,13 @@ export function useKeptSession({
     if (error instanceof StaleOperation) throw error;
     boundRead.value = refusalOf(error) === "stale" ? "changed" : "failed";
     throw new StaleOperation();
+  }
+  /**
+   * The reader of that selection's record, or of its save (`restoreKept`'s `CheckpointError`), refused it: this room
+   * never goes on with it. Only these say so, as the player's Start then replaces the session.
+   */
+  function boundSessionRefused() {
+    if (parentBinds) boundRead.value = "refused";
   }
   /**
    * The kept session, restored in the host, when it runs the held plan `plan` and has not ended; else, for Start, the
@@ -740,6 +747,7 @@ export function useKeptSession({
         .catch(normalRoom && parentBinds ? boundReadRefused : rejectedUnlessStale(null));
       ctx.check();
       const found = stored === null ? null : keptSession(stored);
+      if (stored !== null && found === null) boundSessionRefused();
       return found === null ? {} : restoreFound(plan, ctx, bound, normalRoom, found, () => {});
     }
     const held = ctx.imports(sessionImports);
@@ -849,6 +857,8 @@ export function useKeptSession({
     } catch (error) {
       if (error instanceof StaleOperation) throw error;
       ctx.check();
+      if (error instanceof BridgeRequestError && error.name === "CheckpointError")
+        boundSessionRefused();
       // Kept at a Debug statement stop or an author's draw while the required debug form is unavailable or fails to load
       // (#3027, #4740): Start, with why, on both Start paths (preparation and recovery); the keep stays, and Continue
       // comes back once the form loads.
@@ -1113,7 +1123,10 @@ export function useKeptSession({
   let moments: ReturnType<typeof useKeepMoments> | null = null;
   return {
     retireStaleOperations,
-    /** How a hosted room's read of its bound selection was refused (`boundReadRefused`); `null` while it was not. */
+    /**
+     * How a hosted room's read of its bound selection, or that session itself, was refused (`boundReadRefused`,
+     * `boundSessionRefused`); `null` while neither was.
+     */
     boundRead: readonly(boundRead),
     nextPreparation,
     persistenceOwnership,

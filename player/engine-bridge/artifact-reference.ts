@@ -1,4 +1,5 @@
 import { textSha256 } from "../../src/text-hash.js";
+import type { PublishedBuild } from "../publication/manifest.js";
 import type { PackageBuild } from "./player-ops.js";
 
 /** Where a held plan's build came from: a development package by its ID, or a development scenario by its name. */
@@ -7,40 +8,42 @@ export type ArtifactOrigin =
   | { readonly kind: "scenario"; readonly name: string };
 
 /**
- * The content reference of one load of a generated build (#3040 design round 10): SHA-256 of its form and all that the
- * trusted loader gave, as one JSON array, so that loads of other builds never share it.
+ * The content reference of a generated build (#3040 design round 10): SHA-256 of its form, its code, its needs and the
+ * hash of each of its files, as one JSON array, so that other builds never share it.
  */
-export function artifactDigest(form: "release" | "debug", source: PackageBuild): string {
-  const { needs, table, module, sidecar = null } = source;
+function artifactDigest(
+  form: "release" | "debug",
+  { code, needs, table, module, source }: PublishedBuild,
+): string {
+  const { plan, planVersion, generator, runtimeAbi } = code;
   return textSha256(
-    JSON.stringify(["teasescript-artifact", 2, form, needs, table, module, sidecar]),
+    JSON.stringify([
+      "teasescript-artifact",
+      3,
+      form,
+      [plan, planVersion, generator, runtimeAbi],
+      needs,
+      [table.sha256, module.sha256, source.sha256],
+    ]),
   );
 }
 
-/**
- * One load of a generated build at the trusted loader, as Debug's recording names it (`artifactDigest`): hashed the
- * first time it is read, at a save or a recorded load rather than on the load's own path, then without its source.
- */
-export class ArtifactReference {
+/** One load of a generated build at the trusted loader, as Debug's recording names it (`artifactDigest`). */
+export interface ArtifactReference {
+  readonly origin: ArtifactOrigin;
+  readonly form: "release" | "debug";
+  readonly digest: string;
   /** Whether a debug sidecar came with the load. */
   readonly sidecar: boolean;
-  #source: PackageBuild | null;
-  #digest: string | null = null;
-
-  constructor(
-    readonly origin: ArtifactOrigin,
-    readonly form: "release" | "debug",
-    source: PackageBuild,
-  ) {
-    this.sidecar = source.sidecar !== undefined;
-    this.#source = source;
-  }
-
-  get digest(): string {
-    if (this.#digest === null) {
-      this.#digest = artifactDigest(this.form, this.#source!);
-      this.#source = null;
-    }
-    return this.#digest;
-  }
 }
+
+export const artifactReference = (
+  origin: ArtifactOrigin,
+  form: "release" | "debug",
+  { named, sidecar }: PackageBuild,
+): ArtifactReference => ({
+  origin,
+  form,
+  digest: artifactDigest(form, named),
+  sidecar: sidecar !== undefined,
+});
