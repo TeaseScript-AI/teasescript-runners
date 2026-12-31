@@ -1104,7 +1104,7 @@ say sin(30 deg) // 0.5
 
 - **Takes:** a percentage 0–100; a whole-number range; weights of at least 0, one above 0.
 - **Gives:** `random` a `number` from 0 up to 1; `chance` a `boolean`; `randomWeighted` a key or an element. All
-  draws, also `list.random` and `"${list}"`, come from the session's deterministic random source.
+  draws, also `list.random()` and `"${list}"`, come from the session's deterministic random source.
 - **Fails:** invalid percentages, ranges or weights; an empty source.
 - **Status:** Implemented · [randomness](specifications/accepted-syntaxes-v30.md#randomness),
   [weighted](specifications/accepted-syntaxes-v30.md#weighted-choice),
@@ -1293,15 +1293,15 @@ say original.items // [1, 2]
 
 ### Lists: `[a, b]`
 
-**Syntax:** `[a, b]` · `T[]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random`
+**Syntax:** `[a, b]` · `T[]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random()`
 
 - **Takes:** one element type or a declared union; a zero-based `integer` index.
 - **Gives:** an ordered list (at most 1,000,000 elements). Write `items.last`, not `items[items.length - 1]`.
-- **Fails:** mixed types without a union; an index past the end; `first` of an empty list; a list, a set, a saved
+  `items.random()` draws an element again at each use; without its parentheses it is an error.
+- **Fails:** mixed types without a union; an index past the end; `first` or `random()` of an empty list; a list, a set, a saved
   value or a typed default whose type nests more than 255 levels, when the checker follows its type (`TSC012`:
   [`compiler.core-value-depth`](RESOURCE-LIMITS.md#coarse-type-core-bounds)).
-- **Status:** Implemented. Not built: `.random()` with parentheses, in place of `.random` (#9486) ·
-  [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+- **Status:** Implemented · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let items = ["key", "map", "rope"]
@@ -1357,14 +1357,13 @@ say deck.take(2).join(" / ")
 
 ### Sets: `set[a, b]`
 
-**Syntax:** `set[a, b]` · `T set` · `.length` `.first` `.last` `.random` · `.add(v)` `.remove(v)` `.clear()`
+**Syntax:** `set[a, b]` · `T set` · `.length` `.first` `.last` `.random()` · `.add(v)` `.remove(v)` `.clear()`
 `.contains(v)` `.toList()` · `.union(c)` `.intersection(c)` `.difference(c)`
 
 - **Gives:** a set without duplicates (by `==`) in insertion order; `==` between sets ignores order. `union`,
   `intersection` and `difference` accept a list or set and return the kind they are called on, each element once.
 - **Fails:** indexing; list-only methods such as `sort`, `get`, `join` and `+`.
-- **Status:** Implemented. Not built: `.random()` with parentheses, in place of `.random` (#9486) ·
-  [ADR 0013](decisions/0013-set-collection.md)
+- **Status:** Implemented · [ADR 0013](decisions/0013-set-collection.md)
 
 ```tease
 let names = set["Ada", "Bo", "Ada"]

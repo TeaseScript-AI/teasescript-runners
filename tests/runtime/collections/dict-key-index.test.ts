@@ -97,7 +97,7 @@ test("a lookup evaluates the default only for a missing key and fails for a key 
     "}",
     'let d = dict{ a: "kept" }',
     // (a key the compiler does not know, so that it says nothing of the names below)
-    'd[["a"].random] = "kept"',
+    'd[["a"].random()] = "kept"',
   ].join("\n");
   assert.deepEqual(
     says(

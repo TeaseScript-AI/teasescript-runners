@@ -46,7 +46,7 @@ const KINDS = {
   chance: (name: string) => `let ${name} = chance(50)`,
   number: (name: string) => `let ${name} = random()`,
   shuffle: (name: string) => `let ${name} = ["a", "b", "c"]\n${name}.shuffle()`,
-  list: (name: string) => `let ${name} = ["a", "b", "c"].random`,
+  list: (name: string) => `let ${name} = ["a", "b", "c"].random()`,
 } as const;
 const KIND_NAMES = ["chance", "number", "shuffle", "list"] as const;
 /** What the player did in the picker before the replacement. */

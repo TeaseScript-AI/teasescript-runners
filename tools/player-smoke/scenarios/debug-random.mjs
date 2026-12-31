@@ -400,7 +400,7 @@ export async function debugRandomKindsScenario(cdp, origin) {
       "collectionRandom",
       { outcomes: ['"red"', '"green"', '"blue"'] },
       '"blue"',
-      [14, "colours.random"],
+      [14, "colours.random()"],
     ],
     // Weight 0 has no button.
     [
