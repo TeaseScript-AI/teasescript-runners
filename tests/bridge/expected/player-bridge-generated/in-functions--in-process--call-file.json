@@ -8,6 +8,10 @@
   "node": "v26.13.0",
   "job": "11240154569b74"
  },
+ "recorded": {
+  "how": "node tools/test-runner/record-frozen.mjs dist/tests/bridge/player-bridge-generated.test.js, after a build",
+  "commit": "a57e51d3a3df617a52b6e2db75a3e5d340e2773b"
+ },
  "omitted": [
   "events",
   "revision",
@@ -139,7 +143,8 @@
       "incident": null,
       "history": [],
       "metadata": null,
-      "liveEventSequence": 0
+      "liveEventSequence": 0,
+      "keys": []
      }
     },
     "held": {
@@ -164,7 +169,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -275,7 +281,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -423,7 +430,8 @@
       "incident": null,
       "history": [],
       "metadata": null,
-      "liveEventSequence": 2
+      "liveEventSequence": 2,
+      "keys": []
      }
     },
     "held": {
@@ -448,7 +456,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -559,7 +568,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -892,7 +902,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -1135,7 +1146,8 @@
       "incident": null,
       "history": [],
       "metadata": null,
-      "liveEventSequence": 5
+      "liveEventSequence": 5,
+      "keys": []
      }
     },
     "held": {
@@ -1197,7 +1209,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -1345,7 +1358,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -1586,7 +1600,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -1865,7 +1880,8 @@
       "incident": null,
       "history": [],
       "metadata": null,
-      "liveEventSequence": 7
+      "liveEventSequence": 7,
+      "keys": []
      }
     },
     "held": {
@@ -1927,7 +1943,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -2025,7 +2042,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -2299,7 +2317,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -2648,7 +2667,8 @@
       "incident": null,
       "history": [],
       "metadata": null,
-      "liveEventSequence": 9
+      "liveEventSequence": 9,
+      "keys": []
      }
     },
     "held": {
@@ -2710,7 +2730,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -2858,7 +2879,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -3141,7 +3163,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,

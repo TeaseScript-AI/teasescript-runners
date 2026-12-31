@@ -1322,7 +1322,7 @@ function locateCompactCommand(
     },
   });
   // Only the reading with ended texts ends a text that has no closing quote.
-  if (best !== null && parsed.endedTexts === null) return best;
+  if (best !== null && parsed.ownTokens === null) return best;
   const tokens = lexDocument(document.text, parsed).tokens;
   // Where a text is still open at the cursor, as in `say "${askText("Q", hint: `, the program may hold only its start.
   const textIsOpen = tokens.some(
@@ -1886,7 +1886,7 @@ export function regexStartsWithin(
  * for the last document, since a text with a parse of its own may be a session's.
  */
 export function lexDocument(text: string, parsed: ParseResult): LexResult {
-  if (parsed.endedTexts !== null) return parsed.endedTexts;
+  if (parsed.ownTokens !== null) return parsed.ownTokens;
   if (lastReading?.parsed !== parsed) return lex(text, parsed.regexStarts);
   return (lastReading.lexed ??= lex(text, parsed.regexStarts));
 }
@@ -1902,7 +1902,7 @@ function tokensWithin(
   start: number,
   end: number,
 ): readonly Token[] {
-  if (parsed.endedTexts === null)
+  if (parsed.ownTokens === null)
     return lex(text.slice(start, end), regexStartsWithin(parsed.regexStarts, start, end)).tokens;
   const tokens: Token[] = [];
   const add = (token: Token, by: number) => {
@@ -1913,7 +1913,7 @@ function tokensWithin(
     );
     tokens.push({ ...token, span });
   };
-  for (const token of parsed.endedTexts.tokens) {
+  for (const token of parsed.ownTokens.tokens) {
     const { offset } = token.span.start;
     if (offset < start) continue;
     if (offset >= end) break;

@@ -46,8 +46,8 @@ const cases: readonly (readonly [source: string, site: string, message: string])
   [
     'let n:integer?=1\nlet xs=[n,"x"]\nexit\n',
     '"x"',
-    "This list mixes a whole number (integer) and text (string). A list holds one type. To allow both, declare it " +
-      "as 'let xs: (integer | string)[] =[n,\"x\"]'.",
+    "This list mixes a whole number (integer) and text (string). A list holds one type. To allow both, put the type before '=' in the declaration, " +
+      "as in ': (integer | string)[]'.",
   ],
   [
     "let d:integer? dict=dict {}\nd=hostValue\nexit\n",

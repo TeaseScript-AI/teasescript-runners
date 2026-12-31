@@ -1,4 +1,4 @@
-import type { Program, Statement } from "../ast.js";
+import type { EnumDeclaration, Program, Statement } from "../ast.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "../diagnostics.js";
 import type { Parser } from "./statement-parser.js";
 import { createSourceSpan } from "../source.js";
@@ -14,12 +14,13 @@ import {
   type Accounted,
   type Told,
 } from "./accounted.js";
-import { repairAlone } from "./blocks.js";
+import { bracesOf, repairAlone } from "./blocks.js";
 import { withoutClosedBrackets } from "./closed-brackets.js";
 import { nonFiniteDiagnostics } from "./finite-literals.js";
 import {
   blockSlips,
   CLOSER_MEANINGS,
+  enumSlips,
   firstAtLeast,
   isBrace,
   isBeforeList,
@@ -114,7 +115,7 @@ const WIDER = 4;
 /** The longest line of the creator that a message shows. */
 const SHOWN_LINE = 80;
 
-const offsetOf = ({ span }: Diagnostic | Token) => span.start.offset;
+const offsetOf = ({ span }: Diagnostic | Token | EnumDeclaration) => span.start.offset;
 const byOffset = (errors: readonly Diagnostic[]) =>
   errors.toSorted((left, right) => offsetOf(left) - offsetOf(right));
 const errorsOf = ({ diagnostics, shared }: Parser) =>
@@ -134,7 +135,50 @@ export function readPastSlips(
   readAgain: (tokens: Token[]) => Parser,
 ): (lists: boolean) => SlipReading | null {
   const written = asWritten(parser, program, shown, readAgain);
-  return (lists) => readAs(written, source, shown, lists);
+  return (lists) =>
+    readAs(written, source, shown, lists) ??
+    (lists ? null : withWholeEnum(parser, program, shown, readAgain));
+}
+
+/**
+ * The file read with one token changed in the data of an enum that a wrong brace there ends early or late, or `null`.
+ * It counts only where the enum then reaches as far as it did, has no error left and more entries or fewer errors for
+ * it, and where every report outside it stays the same. So a file with a second mistake may keep the errors it had.
+ */
+function withWholeEnum(
+  parser: Parser,
+  program: Program,
+  shown: readonly Diagnostic[],
+  readAgain: Written["readAgain"],
+): SlipReading | null {
+  const { unclosed, stray } = bracesOf(parser);
+  const [error] = shown;
+  if (error === undefined || (unclosed === undefined && !stray)) return null;
+  const read = program.enums?.findLast((each) => offsetOf(each) < offsetOf(error));
+  if (read === undefined) return null;
+  for (const slip of enumSlips(parser, error, read)) {
+    const again = readAgain(repaired(parser.tokens, [slip]));
+    const whole = again.parseProgram();
+    const found = whole.enums?.find((each) => offsetOf(each) === offsetOf(read));
+    if (found === undefined || !readsAsWritten(again)) continue;
+    const end = read.span.end.offset;
+    if (found.span.end.offset < Math.max(end, slip.span.end.offset)) continue;
+    const isMore = found.entries.length > read.entries.length;
+    if (!isMore && slip.leavesOut[0]?.span.end.offset === end) continue;
+    const others = shown.filter(
+      (each) => offsetOf(each) < offsetOf(read) || offsetOf(each) >= found.span.end.offset,
+    );
+    if (others.length + (isMore ? 0 : 1) >= shown.length) continue;
+    const left = [
+      ...withoutClosedBrackets(again, errorsOf(again)),
+      ...nonFiniteDiagnostics(whole, again.shared.nonFiniteLiterals),
+    ];
+    if (JSON.stringify(left) !== JSON.stringify(others)) continue;
+    const report = createDiagnostic(DiagnosticSeverity.Error, slip.code, slip.message, slip.span);
+    const diagnostics = byOffset([...others, report]);
+    return { parser: again, program: whole, diagnostics, repair: null };
+  }
+  return null;
 }
 
 /** What the file is told where a `[` apart may start a command with `lists`, and may not without it. */

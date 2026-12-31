@@ -51,10 +51,10 @@ export interface StorageWriteSpans {
 }
 
 /**
- * A `save` or `delete` on any session's state once its operands ran, `value` copied before the key ran: the key
- * (`TSR054`), the value persistable (`TSV043`) and of the key's type, then session-local storage changes at once and
- * `write` is `null`; persistent storage gives the write, `owner`'s fields after its number, leaving room for its
- * request and completions and those of the state's actions and of `parked()` (`TSR051` when out of action numbers).
+ * A `save` or `delete` once its operands ran, `value` copied before the key ran: the key's text (`storageKey`), the value
+ * persistable (`TSV043`) and of its type; then session-local storage changes at once and `write` is `null`, or the write
+ * to the slot waits, `owner`'s fields after its number (`TSR051` when out of numbers), with room for its events and those
+ * of the state's actions and of `parked()`.
  */
 export function requestStorageWrite<Owner extends object>(
   state: StorageWriteState,
@@ -65,7 +65,8 @@ export function requestStorageWrite<Owner extends object>(
   owner: () => Owner,
   parked: () => ParkedActions,
 ): { readonly key: string; readonly write: (StorageWriteActionCore & Owner) | null } {
-  const key = storageKey(keyValue, spans.value === null ? "delete" : "save", spans.key);
+  const use = spans.value === null ? "delete" : "save";
+  const { text: key, slot } = storageKey(keyValue, use, spans.key, facts.keys);
   assertPersistable(value, spans.instruction);
   // A saved value has to fit the key's type, which every load of the key relies on (V30 §25).
   const type = value === null ? undefined : storageKeyType(facts, key);
@@ -73,7 +74,7 @@ export function requestStorageWrite<Owner extends object>(
     assertValueType(value, { type, place: storageKeyPlace(key) }, spans.value!);
   if (!state.scriptStoragePersistent) {
     // The value was copied before the key ran, so storage takes that copy.
-    writeOwnedScriptStorage(state, key, value);
+    writeOwnedScriptStorage(state, slot, value);
     return { key, write: null };
   }
   if (!Number.isSafeInteger(state.nextActionId) || state.nextActionId >= Number.MAX_SAFE_INTEGER) {
@@ -93,7 +94,7 @@ export function requestStorageWrite<Owner extends object>(
   };
   const tail: Omit<StorageWriteActionCore, "kind" | "actionId"> = {
     createdAtMs: state.currentSessionTimeMs,
-    key,
+    key: slot,
     value,
     requestEventSequence,
   };

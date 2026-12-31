@@ -10,7 +10,7 @@
  },
  "recorded": {
   "how": "node tools/test-runner/record-frozen.mjs dist/tests/bridge/player-bridge-generated.test.js, after a build",
-  "commit": "2390e5941616f186aeeeb53f3b8b202659e70302"
+  "commit": "f81fa330fb8ac5c00886dd9fd3a593942b21ce34"
  },
  "omitted": [
   "events",
@@ -159,7 +159,8 @@
       "incident": null,
       "history": [],
       "metadata": null,
-      "liveEventSequence": 0
+      "liveEventSequence": 0,
+      "keys": []
      }
     },
     "held": {
@@ -184,7 +185,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -245,7 +247,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
@@ -392,7 +395,8 @@
       "incident": null,
       "history": [],
       "metadata": null,
-      "liveEventSequence": 2
+      "liveEventSequence": 2,
+      "keys": []
      }
     },
     "held": {
@@ -417,7 +421,8 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     }
+     },
+     "keys": []
     },
     "read": {
      "foreground": null,
