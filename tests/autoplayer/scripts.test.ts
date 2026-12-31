@@ -844,6 +844,13 @@ exit
     ['say "${"abc".substring(n)}"', 1],
     ['prices.remove("tea")', 1],
     ['cards.remove("ace")', 0],
+    // What is only tested goes on where nothing is there, also before a key that waits; a use of it stops, as the last.
+    [
+      'function later(key) {\n  wait 1 ms\n  return key\n}\nif prices["milk"] == 2 or cards[n] != "ace" { say "a" }\nif prices[cards[n]] is number { say "b" }\nif [cards][n][later(5)] == "ace" or 3 == prices[later("milk")] { say "c" }\nswitch cards[n] {\n  case "ace" { say "d" }\n  default { say "e" }\n}\nsay "${prices["milk"]}"',
+      1,
+    ],
+    ['if prices["milk"] > 2 { say "a" }', 1],
+    ['if cards[n].length == 3 or prices["old " + cards[n]] == 2 { say "a" }', 1],
     ["wait (4..longest) s", 1],
     ['say "${randomInteger(1..=top)}"', 1],
     ["wait (4..9) s", 0],

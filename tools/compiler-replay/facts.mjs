@@ -19,8 +19,9 @@
 //   `run-results.mjs`) against its stored hash: `agrees`, `disagrees` (with `got`) or `failed` (with `error`); else
 //   `store` is `null`.
 // A child that passes its heap or time, or ends otherwise, is that tree's `{ failed }`. No child or `sx-tree` starts
-// past `--within` seconds from the start (none unless given): a source reached then is `{ skipped: "time" }`, a base
-// left then its `{ failed }`. Each source is one JSON line of `--out`, `{ part, place, records, head, base, store }`,
+// past `--within` seconds from the start (none unless given), and one that runs is ended then: a source not done by then is
+// `{ skipped: "time" }`, as the step's time says nothing of it (#9638), and no failure of the job (`submit.mjs`'
+// `resultEnding`); but one whose head failed or threw by itself keeps that, its base `{ failed }` for want of time. Each source is one JSON line of `--out`, `{ part, place, records, head, base, store }`,
 // appended as it ends; `place` is `rowPlace`'s: an area's `[generator, case, key]`, the set's `[name, key]`, `key` the
 // source's `sourceKey`, the sha256 of the JSON of its files' paths and texts, in order, and its globals, never of a
 // text alone. With no differing source it writes nothing and takes no tree. An `--out` that exists, a link to nothing
@@ -111,8 +112,12 @@ function failure(ran, { memory, seconds }) {
   return `${ran.signal ?? `exit ${ran.status}`}${last === "" ? "" : `: ${last.slice(0, 200)}`}`;
 }
 
-/** A task compiled on `tree` in a child of the step's heap and time: its reply, or `{ failed }` for each part asked. */
-function compiled(task, limits, seconds) {
+/**
+ * A task compiled on `tree` in a child of the step's heap and time, `left` seconds of it: its reply, or `{ failed }` for
+ * each part asked, or undefined where the step's time ended it.
+ */
+function compiled(task, limits, left) {
+  const seconds = Math.min(limits.timeout, left);
   const entry = path.join(ROOT, "tools", "compiler-replay.mjs");
   const ran = spawnSync(
     process.execPath,
@@ -122,6 +127,7 @@ function compiled(task, limits, seconds) {
   const line =
     ran.status === 0 ? ran.stdout.split("\n").findLast((l) => l.startsWith("{")) : undefined;
   if (line !== undefined) return JSON.parse(line);
+  if (ran.error?.code === "ETIMEDOUT" && seconds < limits.timeout) return undefined;
   const failed = { failed: failure(ran, { memory: limits.memory, seconds }) };
   return { route: failed, run: failed };
 }
@@ -159,8 +165,10 @@ async function differingOf(kind, part, read, head) {
 /** The step (`facts`), its arguments parsed by the entry; `baseTree(sha, ms)` gives a stored base's tree (`sxTree`). */
 export async function facts({ positional: [kind, record], options }, baseTree = sxTree) {
   const { head, out, base, "base-commit": commit } = options;
-  const limits = { memory: Number(options.memory ?? 2048) };
-  const timeout = Number(options.timeout ?? 900);
+  const limits = {
+    memory: Number(options.memory ?? 2048),
+    timeout: Number(options.timeout ?? 900),
+  };
   const within = Number(options.within ?? Infinity);
   const until = Date.now() + within * 1000;
   if (
@@ -169,7 +177,7 @@ export async function facts({ positional: [kind, record], options }, baseTree = 
     [record, head, out].includes(undefined) ||
     (base === undefined) === (commit === undefined) ||
     (kind === "set" && base === undefined) ||
-    !(limits.memory > 0 && timeout > 0)
+    !(limits.memory > 0 && limits.timeout > 0)
   )
     throw usage("facts");
   const taken = new Usage(
@@ -196,34 +204,28 @@ export async function facts({ positional: [kind, record], options }, baseTree = 
   } catch (error) {
     throw error.code === "EEXIST" ? taken : error;
   }
+  const late = { failed: "no time left within --within" };
   let tree = base;
   // (the whole seconds left within `--within`: none starts a child, nor `sx-tree`)
   const left = () => Math.floor((until - Date.now()) / 1000);
-  const late = { failed: "no time left within --within" };
   for (const source of sources) {
     const line = { part, place: source.place, records: source.records };
-    if (left() <= 0) {
+    const task = { files: source.files, globals: source.globals ?? ["hostValue"] };
+    const h = left() > 0 ? compiled({ ...task, tree: head, run: null }, limits, left()) : undefined;
+    if (h !== undefined && tree === undefined && left() > 0) tree = baseTree(commit, left() * 1000);
+    const stored = commit !== undefined;
+    const run = stored ? { mode: source.first.mode, check: source.first.check } : null;
+    let b;
+    if (h !== undefined && typeof tree === "object") b = { route: tree, run: tree };
+    else if (h !== undefined && tree !== undefined && left() > 0)
+      b = compiled({ ...task, tree, run }, limits, left());
+    // (the head's own failure stands without a base: no time left takes it away)
+    if (b === undefined && h !== undefined && (h.route.failed ?? h.route.threw) !== undefined)
+      b = { route: late, run: late };
+    if (b === undefined) {
       appendFileSync(out, `${JSON.stringify({ ...line, skipped: "time" })}\n`);
       continue;
     }
-    const task = { files: source.files, globals: source.globals ?? ["hostValue"] };
-    const h = compiled({ ...task, tree: head, run: null }, limits, Math.min(timeout, left()));
-    if (tree === undefined && left() > 0) tree = baseTree(commit, left() * 1000);
-    const stored = commit !== undefined;
-    const b =
-      typeof tree === "object"
-        ? { route: tree, run: tree }
-        : tree === undefined || left() <= 0
-          ? { route: late, run: late }
-          : compiled(
-              {
-                ...task,
-                tree,
-                run: stored ? { mode: source.first.mode, check: source.first.check } : null,
-              },
-              limits,
-              Math.min(timeout, left()),
-            );
     const result =
       b.run?.got === undefined
         ? "failed"
@@ -239,7 +241,7 @@ export async function facts({ positional: [kind, record], options }, baseTree = 
         store: !stored
           ? null
           : {
-              run: { mode: source.first.mode, check: source.first.check },
+              run,
               stored: source.first.stored,
               result,
               ...(result === "disagrees" ? { got: b.run.got } : {}),
@@ -251,7 +253,7 @@ export async function facts({ positional: [kind, record], options }, baseTree = 
   return 0;
 }
 
-/** A stored base's tree: the job's `$SX_TREE_base`, else `sx-tree <sha>`'s folder within `ms` milliseconds, or `{ failed }`. */
+/** A stored base's tree: the job's `$SX_TREE_base`, else `sx-tree <sha>`'s folder, `{ failed }`, or undefined after `ms` milliseconds. */
 function sxTree(commit, ms) {
   if (process.env.SX_TREE_base) return process.env.SX_TREE_base;
   const ran = spawnSync("sx-tree", [commit], {
@@ -259,6 +261,7 @@ function sxTree(commit, ms) {
     timeout: Math.min(ms, 2 ** 31 - 1),
   });
   if (ran.status === 0 && ran.stdout.trim() !== "") return ran.stdout.trim().split("\n").at(-1);
+  if (ran.error?.code === "ETIMEDOUT") return undefined;
   return {
     failed: `sx-tree ${commit}: ${ran.error?.message ?? `exit ${ran.status}: ${ran.stderr.trim().split("\n").at(-1)}`}`,
   };

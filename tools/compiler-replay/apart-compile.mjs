@@ -14,8 +14,9 @@
 //   ended        the word before the colon of each, and `refused` for a throw at a limit of the compiler
 //   apart        what differs, by part: `{ lost, gained }` for the published errors and warnings, each `<severity> <code>
 //                <path>:<line>:<column> <message>`, and for the checks, each its JSON; for every other part `{ places,
-//                more }`, the first `PLACES` places as `[path, base, head]`, and how many more there are. A value's JSON is
-//                cut to `SHOWN` characters, around the first that differs. Of two lists of other lengths, each item that
+//                more }`, the first `PLACES` places as `[path, base, head]`, and how many more there are; for the plan also `fields`, the
+//                names of the fields that differ at all of them (`fieldsOf`, #9638). A value's JSON is
+//                cut to `SHOWN` characters, around the first that differs, and a longer path in its middle. Of two lists of other lengths, each item that
 //                one holds more often than the other, and whether the rest stand in another order; of two objects, also
 //                keys in another order, as the replay compares their text
 //   unasked      where the oracle left nodes unanswered (`unanswered`), each tree's count and why: what they hold is not
@@ -45,7 +46,8 @@ function cutBoth(a, b) {
 }
 const jsonOf = (value) => (value === undefined ? "none" : JSON.stringify(value));
 /** A place as it is shown, `[path, base, head]`; an item that one tree alone has is cut against the one `beside` it. */
-function placeShown([at, a, b, beside]) {
+function placeShown([path, a, b, beside]) {
+  const at = path.length > SHOWN ? `${path.slice(0, 60)}…${path.slice(60 - SHOWN)}` : path;
   if (beside === undefined) return [at, ...cutBoth(jsonOf(a), jsonOf(b))];
   const [own] = cutBoth(jsonOf(a ?? b), jsonOf(beside));
   return a === undefined ? [at, "none", own] : [at, own, "none"];
@@ -147,13 +149,28 @@ function* untoldApart(lists, alone) {
   );
   if (reworded.size > 0 && was.some((text, i) => text !== is[i])) yield ["(order)", was, is];
 }
-/** Every check a plan holds (`typeCheck`), as its JSON, in the plan's order. */
-function checksOf(value) {
-  if (value === null || typeof value !== "object") return [];
-  return Object.entries(value).flatMap(([key, held]) => [
-    ...(key === "typeCheck" ? [JSON.stringify(held)] : []),
-    ...checksOf(held),
-  ]);
+/** The fields of `places`, each once and by its name; with its values where both are none or a word of JSON's. */
+function fieldsOf(places) {
+  const isWord = (value) => value === undefined || value === null || typeof value === "boolean";
+  const names = new Set(
+    places.map(([, was, is, , field]) =>
+      isWord(was) && isWord(is) ? `${field} ${jsonOf(was)} | ${jsonOf(is)}` : field,
+    ),
+  );
+  return [...names].sort();
+}
+
+/** Every check a plan holds (`typeCheck`), as its JSON, in the plan's order, however deep the plan is (#9639). */
+function checksOf(plan) {
+  const checks = [];
+  const left = [["", plan]];
+  while (left.length > 0) {
+    const [key, held] = left.pop();
+    if (key === "typeCheck") checks.push(JSON.stringify(held));
+    if (held !== null && typeof held === "object")
+      for (const member of Object.entries(held).reverse()) left.push(member);
+  }
+  return checks;
 }
 
 /** What two runs' parts differ in, by part, as the header gives it. */
@@ -172,6 +189,7 @@ function partsApart(base, head) {
       apart[name] = {
         places: places.slice(0, PLACES).map(placeShown),
         more: Math.max(0, places.length - PLACES),
+        ...(name === "plan" ? { fields: fieldsOf(places) } : {}),
       };
   };
   const diagnostics = both("diagnostics").map((list) => list ?? []);

@@ -1018,7 +1018,10 @@ function* parsePrimary(parser: Parser): ParseTask<Expression | null> {
         `'${command}' is now called '${renamed}', like the other asks that wait for the player's answer. Write '${renamed}' instead.`,
         token,
       );
-    return yield* parseChild(parseInteractionExpression(parser, COMMANDS[command].interaction));
+    const { interaction } = COMMANDS[command];
+    const ask = parseInteractionExpression(parser, interaction);
+    // A mode before a list of buttons is found by reading ahead, so a choice in that list is read once.
+    return yield* parseChild(interaction === "choice" ? parser.parseOnce("choice", ask) : ask);
   }
   if (
     parser.checkIdentifier("askImage") &&

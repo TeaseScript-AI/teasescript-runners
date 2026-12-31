@@ -286,7 +286,9 @@ export async function cleanupBuild(
     ...(change.extra?.(plan) ?? []),
   ];
   const table =
-    own === undefined ? generated.table : { ...generated.table, debug: { ...own, events: kept } };
+    own === undefined
+      ? generated.table
+      : ({ ...generated.table, debug: { ...own, events: kept } } satisfies GeneratedTable);
   const imported: unknown = await import(
     `data:text/javascript;base64,${Buffer.from(generated.module).toString("base64")}`
   );

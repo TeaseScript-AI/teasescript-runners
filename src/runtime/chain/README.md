@@ -331,7 +331,8 @@ change of its own list lies between the left's read and the join; otherwise it k
 and joins and stores the ordinary way.
 
 **The build load** (`loadBuild`, and `loadBuildText` for a host, which parses the table's JSON itself) refuses, as
-`GeneratedBuildRefused`, a table of another engine interface or table version, in whatever format it is, and a table that says
+`GeneratedBuildRefused`, a table of an engine interface this runtime does not run (`meetsInterface`, `../entries/abi.ts`)
+or of another table version, in whatever format it is, and a table that says
 `unadmitted: "stop"` (`unadmitted form`), unless the caller asks for it by the option of that name, as only a test does
 (`loadPlay`, for a table that says so); any other value of the field is a malformed table. The load reads the field with
 the table, before the runtime calls the module's program; it reads
@@ -423,10 +424,9 @@ failed or halted,
 as terminal state that runs nothing. Its
 envelope names the build's code: the plan's hash and the table's `generator` and `runtimeAbi`, which the build load
 requires before it calls the module's program. `generator` is the compiler side's, bumped when the same plan can give
-other code, so a save does not survive its bump, intended until a migration is decided. `RUNTIME_ABI`
-(`../entries/library.ts`) is the runtime's, bumped when an entry's contract changes so that code generated before
-cannot meet it, or code generated after relies on what an earlier runtime refuses (`../entries/abi.ts`); adding an entry
-alone does not. The tests show the program is not called before the table is checked,
+other code, so a save does not survive its bump, intended until a migration is decided. `runtimeAbi` is the runtime's
+level the code was generated for; `../entries/abi.ts` says when it moves and which older levels the engine still runs. The
+tests show the program is not called before the table is checked,
 not that a module's own top-level code did not run: a host must check the table before it imports the module's text.
 
 The state's keys are the save format's, in its order: a `GeneratedState`'s fields without

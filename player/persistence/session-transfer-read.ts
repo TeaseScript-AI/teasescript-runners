@@ -7,22 +7,15 @@ import {
   identifiesSave,
   saveEnvelopeRefusal,
 } from "../../src/playback.js";
-import {
-  positiveSafeInteger,
-  RUNTIME_ABI,
-  SAVE_FORMAT,
-  SAVE_VERSION,
-} from "../../src/session-formats.js";
+import { positiveSafeInteger, SAVE_FORMAT, SAVE_VERSION } from "../../src/session-formats.js";
 import {
   isWellFormedCapturedMediaReference,
   validCapturedMediaRecord,
 } from "../media/captured-media.js";
 import { capturedMediaReferences } from "../media/captured-media-persistence.js";
 import { capturedMediaReferencesIn, sessionEvents } from "./kept-sessions.js";
-import { changedKeys, storedTexts, type StoredValues } from "./script-storage.js";
 import type { HeldBuild } from "../runtime/generated-runner.js";
 import {
-  playerRuntimeSavedValues,
   restoreGeneratedPlayerSession,
   type PlayerRuntimeSession,
 } from "../runtime/runtime-adapter.js";
@@ -298,20 +291,7 @@ export async function restoreSessionTransfer(
   }
   if (restored.state.status === "halted" || restored.state.status === "failed")
     throw new StorageTransferError("This session has ended, so there is nothing to continue.");
-  refuseOtherValues(transfer.entries, storedTexts(playerRuntimeSavedValues(restored)));
   return restored;
-}
-
-/**
- * Refuses an exported session whose saved values, `entries`, are not those its save holds, `held`: the review would show
- * values its Continue does not play with (155917 on #8059).
- */
-export function refuseOtherValues(
-  entries: readonly RuntimeScriptStorageEntrySnapshot[],
-  held: StoredValues,
-): void {
-  if (changedKeys(storedTexts(entries), held).length > 0)
-    throw damaged("The saved values of this session are not the ones its save holds.");
 }
 
 /**
@@ -347,17 +327,17 @@ export function restoreRefusal(error: unknown, checkpointJson: string): StorageT
  */
 function revisionRefused({ code, path }: CheckpointErrorInfo, checkpoint: unknown): boolean {
   if (!isRecord(checkpoint)) return false;
-  const other = (value: unknown, own: number) => positiveSafeInteger(value) && value !== own;
   // A checkpoint naming another format as text is taken as another version's, whatever renamed it.
   if (code === "TSK001" && path === "$.format") return typeof checkpoint["format"] === "string";
-  if (code === "TSK001" && path === "$.version") return other(checkpoint["version"], SAVE_VERSION);
-  const saved = checkpoint["code"];
+  const { version, code: saved } = checkpoint;
+  if (code === "TSK001" && path === "$.version")
+    return positiveSafeInteger(version) && version !== SAVE_VERSION;
   return (
     code === "TSK005" &&
     path === "$.code.runtimeAbi" &&
-    checkpoint["version"] === SAVE_VERSION &&
+    version === SAVE_VERSION &&
     isRecord(saved) &&
-    other(saved["runtimeAbi"], RUNTIME_ABI)
+    positiveSafeInteger(saved["runtimeAbi"])
   );
 }
 

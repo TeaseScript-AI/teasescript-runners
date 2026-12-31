@@ -82,6 +82,7 @@ src/parser/asks.ts
 src/parser/before-comments.ts
 src/parser/blocks.ts
 src/parser/buttons-and-popups.ts
+src/parser/choice-ask.ts
 src/parser/closed-brackets.ts
 src/parser/control-flow.ts
 src/parser/damaged-ids.ts
@@ -210,7 +211,6 @@ src/semantic/enums.ts
 src/semantic/expressions.ts
 src/semantic/header-version.ts
 src/semantic/initialization.ts
-src/semantic/key-ids.ts
 src/semantic/lasting-ids.ts
 src/semantic/missing-scenes.ts
 src/semantic/nearest-file.ts

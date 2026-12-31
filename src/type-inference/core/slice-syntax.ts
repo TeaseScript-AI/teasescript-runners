@@ -19,7 +19,7 @@ import type { SourceSpan } from "../../source.js";
 import type { PlaceId } from "../graph.js";
 import type { RunCheckRecord } from "../../diagnostics.js";
 import {
-  askParts,
+  askOperands,
   expressionChildren,
   expressionParts,
   handlerBlocks,
@@ -582,12 +582,11 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   interactionExpression: {
     row: "modelled",
     // (the asks of `SLICE_ASKS`, with a prefill `askPrefillAdmitted` admits and an `askForm`'s fields as their check
-    // admits; its parts in evaluation order, `askParts`: options, presentation, question, `hint:` and `prefill:` as
-    // written, or the named arguments; `as` names its speaker by an identifier, not walked)
+    // admits; its operands in evaluation order; `as` names its speaker by an identifier, not walked)
     visit: (node) =>
       !SLICE_ASKS.has(node.interactionKind) || !askPrefillAdmitted(node)
         ? refuse(node.span, "this ask")
-        : (formRefusal(node) ?? walk([...askParts(node)])),
+        : (formRefusal(node) ?? walk([...askOperands(node)])),
   },
   // (a say value's operands as the statement's; its value, the message handle, the analysis takes only where the route
   // answers it, `HANDLE_POSITIONS`)

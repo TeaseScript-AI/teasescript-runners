@@ -722,11 +722,14 @@ export interface InteractionExpression {
    * speaker's default. Only an ask with a question has one.
    */
   readonly presentation: ObjectLiteral | null;
-  /** The question of a basic ask, said in the chat by its speaker before the field opens. */
+  /**
+   * The question, said in the chat by its speaker before the field or the buttons open: `askChoice`'s from `message:`,
+   * another ask's written first, without a name.
+   */
   readonly question: Expression | null;
   /** The `hint:` text shown in the field only; its position against `prefill:` gives their evaluation order. */
   readonly hint: Expression | null;
-  /** The `prefill:` answer that a basic ask's field starts with. */
+  /** The `prefill:` answer that a basic ask's field starts with, or the value of `askChoice`'s preselected button. */
   readonly prefill: Expression | null;
   readonly options: readonly InteractionChoiceOption[];
   /**
@@ -850,20 +853,6 @@ export interface StringLiteral {
   readonly kind: "stringLiteral";
   readonly form: "singleLine" | "block";
   readonly parts: readonly StringPart[];
-  /** Of the key of a `load`, `save` or `delete` alone: the lasting IDs in it, which its parts' values leave out. */
-  readonly keyIds?: readonly KeyLastingId[];
-  readonly span: SourceSpan;
-}
-
-/** A lasting ID in the text of a storage key, as in `"points~k3x9m"` and `"dish~m4q8t.${name}"`. */
-export interface KeyLastingId {
-  readonly id: string;
-  /**
-   * Whether the ID of a key stands there: at the end of one without `${…}`, else the first behind a name before the
-   * first `${`. Which use of the key has it, `keysWithIds` knows.
-   */
-  readonly right: boolean;
-  /** Of the `~` and the signs. */
   readonly span: SourceSpan;
 }
 
@@ -871,7 +860,6 @@ export type StringPart = StringText | StringInterpolation;
 
 export interface StringText {
   readonly kind: "stringText";
-  /** As the source has it, also with a lasting ID that `value` leaves out. */
   readonly raw: string;
   readonly value: string;
   readonly span: SourceSpan;

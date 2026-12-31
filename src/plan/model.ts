@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 119;
+export const INSTRUCTION_PLAN_VERSION = 118;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -42,8 +42,6 @@ export interface InstructionPlan {
    * load of the key accepts, which each value saved under the key has to fit (ADR 0021 §6, V30 §25).
    */
   readonly storageTypes: readonly StorageTypePlan[];
-  /** The storage keys that have a lasting ID, unique and in name order, a whole key before a family. */
-  readonly keys: readonly StorageKeyPlan[];
 }
 
 /** The Tease's version and how a script signals an update (#9524). */
@@ -58,14 +56,6 @@ export interface PlanRelease {
 export interface StorageTypePlan {
   readonly key: string;
   readonly type: TypePlan;
-}
-
-/** A storage key that is stored under its lasting ID (V30 §14). */
-export interface StorageKeyPlan {
-  /** The key's text, or the text that each key of the family starts with, `dish.` for `"dish~m4q8t.${name}"`. */
-  readonly name: string;
-  readonly lastingId: string;
-  readonly family?: true;
 }
 
 /**
