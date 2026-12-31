@@ -244,7 +244,7 @@ const LISTED: readonly Held[] = [
   { file: "tests/runtime/presentation/message-markup-integration.test.ts", test: "runs escapeMarkup through the protected Platform Standard Library prelude", issue: 2720 },
   { file: "tests/runtime/scripts/script-references.test.ts", test: "a script(...) with literal text is checked like a file target, and a computed target needs a reference", issue: 2720 },
   { file: "tests/runtime/scripts/script-tags.test.ts", test: "a file of declarations only is never picked or listed, as for globs", issue: 2720, kind: "differs" },
-  { file: "tests/runtime/scripts/script-tags.test.ts", test: "a pick whose literal tags match no file is a compile error; one that only may match fails at runtime", issue: 2720, kind: "differs" },
+  { file: "tests/runtime/scripts/script-tags.test.ts", test: "a pick whose literal tags match no file is a compile error", issue: 2720, kind: "differs" },
   { file: "tests/runtime/scripts/script-tags.test.ts", test: "a script query yields script references, which only transfers and script values accept", issue: 2720 },
   { file: "tests/runtime/time/blocking-timer-runtime.test.ts", test: "timer diagnostic TSV034: let t = timer async 5 s (t).bogus()", issue: 2720 },
   { file: "tests/runtime/time/blocking-timer-runtime.test.ts", test: "timer diagnostic TSV034: let t = timer async 5 s t.pause(1)", issue: 2720 },
