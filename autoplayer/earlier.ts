@@ -3,7 +3,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { type Done, type Drawn, exact, isWhole, printOf, type Site } from "./acts.js";
-import type { Change } from "./kinds-watch.js";
 import type { Input } from "./world.js";
 
 /** The lines of a script by what they say, since their numbers change with every edit above them. */
@@ -99,18 +98,16 @@ export interface Witness extends Partial<Done>, Partial<Site> {
 /**
  * A fault, by all that tells it from another one in this script and in a later version of it. `ours`: a session that
  * failed by a fault of the engine or the compiler (`isOwnFault`); `slow`: a freeze that ends after all; `long`: a session
- * of days; `save`: a save that the engine does not write, refuses or reads back as another session; `value`: an expression
- * that left a value of a kind that the compiler had ruled out.
+ * of days; `save`: a save that the engine does not write, refuses or reads back as another session.
  */
 export interface Fault extends Omit<Partial<Site>, "line"> {
-  readonly kind:
-    "crash" | "ours" | "frozen" | "stuck" | "broken" | "slow" | "long" | "save" | "value";
+  readonly kind: "crash" | "ours" | "frozen" | "stuck" | "broken" | "slow" | "long" | "save";
   readonly code: string;
   readonly message: string;
   readonly at: string | null;
   /** The text of the line at `at`; the rest of its `Site` is where in it the fault is, with `by` only for a `long` one. */
   readonly line?: string | null;
-  /** For a failed session: the expression that failed, and how far into its statement it stands. For a watch: `Lost.what`. */
+  /** For a failed session: the expression that failed, and how far into its statement it stands. For a save: `Lost.what`. */
   readonly part?: string;
   readonly within?: number;
   /** What a value can break there (`Risk.what`), or `null`. */
@@ -118,15 +115,8 @@ export interface Fault extends Omit<Partial<Site>, "line"> {
   /** For a failure inside a function: what called it; `null` where many others do. */
   readonly calledAt?: string | null;
   readonly caller?: Site | null;
-  /** For what a watch found: which look showed it, of a watch that looks each time. */
+  /** For a save: which look showed it, of a watch that looks at every wait. */
   readonly look?: Look;
-  /** For a value: what GOD had put in from outside, where only such a play showed it. */
-  readonly changed?: Changed;
-}
-
-/** A `Change` as a report tells it, by the line that reads the value. */
-export interface Changed extends Omit<Change, "at"> {
-  readonly at: string;
 }
 
 /**
@@ -230,12 +220,10 @@ export const exactSite = ({
     : JSON.stringify([line, column, twin, by]);
 
 /**
- * Which look of a watch it was: at the save of which wait, or at the value of which expression, in which step, by which
- * calls, and the how manieth there since the start of play; `null` where the watch did not look each time.
+ * Which look at a save it was: at which wait, in which step, and the how manieth at that line since the start of play;
+ * `null` where the watch did not look each time.
  */
 export interface Look extends Site {
-  /** For a value: a print of the whole text of the expression that begins there. */
-  readonly of?: string;
   readonly step: number;
   readonly nth: number | null;
 }
@@ -244,7 +232,7 @@ export interface Look extends Site {
 export function lookOf(look: Look | undefined): string | null {
   if (look === undefined || look.nth === null) return null;
   const site = exactSite(look);
-  return site === null ? null : JSON.stringify([look.of ?? "save", site, look.step, look.nth]);
+  return site === null ? null : JSON.stringify(["save", site, look.step, look.nth]);
 }
 
 /** Whether `steps` say what was done and drawn, so that a player can do it again. */
@@ -317,12 +305,8 @@ export const said = (message: string): string =>
 
 /** Whether a find is a session that failed, by a fault of the script or by one of ours. */
 export const isFailure = (kind: Found["kind"]): boolean => kind === "crash" || kind === "ours";
-
-/** The name by which `--off` knows the watch that finds each kind. */
-export const WATCH_OF = { save: "save", value: "values" } as const;
 /** Whether a find is a watch's. */
-export const isWatched = (kind: Found["kind"]): kind is keyof typeof WATCH_OF =>
-  Object.hasOwn(WATCH_OF, kind);
+export const isWatched = (kind: Found["kind"]): boolean => kind === "save";
 
 /** What two versions of this tool, or two plays, both call one kind: a freeze is `slow` where a longer wait ended it. */
 export const kindOfFault = ({ kind, code }: Fault): string =>
@@ -330,13 +314,10 @@ export const kindOfFault = ({ kind, code }: Fault): string =>
 
 /** Which fault it is, the same for each way that leads to it in one version of a script. */
 export function faultOf(fault: Fault): string {
-  const { kind, at, line = at, column, twin, message, part, within, caller, look, changed } = fault;
+  const { kind, at, line = at, column, twin, message, part, within, caller } = fault;
   if (kind === "long") return kind;
   // The engine's fault, whichever line shows it.
   if (kind === "save") return `${kind} ${part}`;
-  // The expression's, whichever call led there. One that only a value of GOD's own brings is another one: it can be right.
-  if (kind === "value")
-    return JSON.stringify([kind, line, column, twin, look?.of, part, changed !== undefined]);
   const [first] = said(message).split("\n");
   const failed = isFailure(kind) ? [part, within, caller] : [];
   return JSON.stringify([
@@ -457,7 +438,7 @@ export function askedAgain(past: readonly Past[], findings: readonly Found[]): P
 /** What became of one fault that earlier reports found, told from all of its finds. */
 export interface Outcome extends Pick<
   Past,
-  "kind" | "code" | "at" | "calledAt" | "changed" | "message" | "state" | "why"
+  "kind" | "code" | "at" | "calledAt" | "message" | "state" | "why"
 > {
   readonly fault: string;
   /** Of how many of its finds nothing is known. The rest of this is of the first of those, if there is one. */
@@ -469,18 +450,8 @@ export function outcomesOf(past: readonly Past[]): Outcome[] {
   for (const each of past) faults.set(faultOf(each), [...(faults.get(faultOf(each)) ?? []), each]);
   return [...faults].map(([fault, all]) => {
     const open = all.filter(({ state }) => state === "unsure");
-    const { kind, code, at, calledAt, changed, message, state, why } = open[0] ?? all.at(-1)!;
-    return {
-      ...(calledAt !== undefined && { calledAt }),
-      ...(changed && { changed }),
-      fault,
-      kind,
-      code,
-      at,
-      message,
-      state,
-      why,
-      open: open.length,
-    };
+    const { kind, code, at, calledAt, message, state, why } = open[0] ?? all.at(-1)!;
+    const outcome = { fault, kind, code, at, message, state, why, open: open.length };
+    return calledAt === undefined ? outcome : { ...outcome, calledAt };
   });
 }

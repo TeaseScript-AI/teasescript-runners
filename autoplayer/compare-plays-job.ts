@@ -1,14 +1,14 @@
 // A job of `compare-plays.ts`: plays its part of the units, each on the base, on the head and on the base again.
-//   node compare-plays-job.js PACKAGES OUT BASE_CHECKOUT HEAD_CHECKOUT WATCH SEEDS SECONDS ROUNDS PER_JOB PART
+//   node compare-plays-job.js PACKAGES OUT BASE_CHECKOUT HEAD_CHECKOUT WATCH SECONDS ROUNDS PER_JOB PART
 // WATCH is what the base plays without, or `-`. OUT/units/HASH-SEED-ROUND.json is a `Unit`; the autoplayer's own
 // reports lie beside it in OUT/plays.
 import { spawn } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { commandOf, type Ended, isReport, kindsOf, outcomeOf, PLAY_SECONDS } from "./both-sets.js";
+import { commandOf, type Ended, isReport, kindsOf, outcomeOf, PLAY_MS } from "./both-sets.js";
 import { faultOf, type Found } from "./earlier.js";
-import { putIn } from "./new-teases.js";
+import { SEEDS } from "./new-teases.js";
 import type { KindPlace, Report } from "./report.js";
 import { publish } from "./runs.js";
 import { nameOf, type TimedUnit, unitsOf } from "./timed-units.js";
@@ -29,8 +29,6 @@ export interface Play extends Pick<Report, "steps" | "curve" | "watches"> {
   readonly reachable: number;
   readonly finds: readonly (Pick<Found, "code" | "at" | "message" | "way" | "replayed"> & {
     readonly kind: Found["kind"] | "kinds";
-    /** What GOD had put in from outside, by `putIn`, where only such a play showed it. */
-    readonly after?: string;
     /** `faultOf`, by which two plays have the same find. */
     readonly fault: string;
   })[];
@@ -41,7 +39,7 @@ export interface Play extends Pick<Report, "steps" | "curve" | "watches"> {
 /** A place that held several kinds, as a find; its way is the last one that the report has for a kind. */
 function findOf({ id, about, place, written, seen }: KindPlace): Play["finds"][number] {
   const kinds = seen.map(({ kind, at, changed }) => {
-    const after = changed === null ? "" : ` after ${putIn(changed)}`;
+    const after = changed === null ? "" : ` after a ${changed.kind} into what ${changed.at} reads`;
     return `${kind} ${at ?? "stood there"}${after}`;
   });
   return {
@@ -77,7 +75,7 @@ async function inTurn(commands: readonly (readonly string[])[]): Promise<Ended[]
     const [stdout, stderr]: [Buffer[], Buffer[]] = [[], []];
     child.stdout.on("data", (data: Buffer) => stdout.push(data));
     child.stderr.on("data", (data: Buffer) => stderr.push(data));
-    const each = { child, left: PLAY_SECONDS * 1000, live: true };
+    const each = { child, left: PLAY_MS, live: true };
     const ended = new Promise<Ended>((done) => {
       child.on("exit", () => (each.live = false));
       child.on("close", (status, signal) => {
@@ -102,9 +100,8 @@ async function inTurn(commands: readonly (readonly string[])[]): Promise<Ended[]
 function playOf(report: Report): Play {
   const { steps, curve, watches, instructions, findings } = report;
   const finds = findings.map((found) => {
-    const { kind, code, at, changed, message, way, replayed } = found;
-    const after = changed && { after: putIn(changed) };
-    return { kind, code, at, message, way, replayed, ...after, fault: faultOf(found) };
+    const { kind, code, at, message, way, replayed } = found;
+    return { kind, code, at, message, way, replayed, fault: faultOf(found) };
   });
   const places = kindsOf(report);
   const isOutside = ({ about }: KindPlace): boolean => about === "outside";
@@ -175,14 +172,12 @@ export async function playUnit(
 }
 
 if (import.meta.main) {
-  const [packages, out, base, head, watch, seeds, seconds, rounds, perJob, part] =
-    process.argv.slice(2);
+  const [packages, out, base, head, watch, seconds, rounds, perJob, part] = process.argv.slice(2);
   const options = ["--seconds", seconds!, "--cache", join(process.env.SX_SCRATCH ?? out!, "cache")];
   const checkouts = { base: base!, head: head! };
   const off = watch === "-" ? null : watch!;
   const from = Number(part) * Number(perJob);
-  const each = seeds!.split(",").map(Number);
-  const units = unitsOf(readdirSync(packages!).sort(), each, Number(rounds));
+  const units = unitsOf(readdirSync(packages!).sort(), SEEDS, Number(rounds));
   for (const unit of units.slice(from, from + Number(perJob)))
     publish(
       out!,

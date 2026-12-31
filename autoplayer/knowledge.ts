@@ -2,10 +2,8 @@
 // instructions give a condition the value it waits for. Values and reach grow together from nothing. A value this file
 // does not know can be anything, so it errs only toward reachable; a report's `contradictions` must stay 0.
 import type { PlanControlFlow } from "../src/plan/control-flow.js";
-import { beforePlace } from "../src/plan/instruction-places.js";
 import type { BinaryExpressionPlan, ExpressionPlan, InstructionPlan } from "../src/plan/model.js";
 import { type PlanNames, planNames } from "../src/plan/names.js";
-import type { ProgramFacts } from "../src/plan/program-facts.js";
 import { listMethod, receiverChangingMethodNames } from "../src/list-methods.js";
 
 type Scalar = string | number | boolean | null;
@@ -27,25 +25,6 @@ interface Write {
 const MOST = 128;
 const NONE: Values = new Set();
 const JUST_NULL: Source = { kind: "oneOf", values: [null] };
-
-/** The start of a function, where defaults are worked out, as it runs for the calls that supply the same arguments. */
-interface Prologue {
-  readonly functionId: number;
-  readonly supplied: readonly number[];
-  /** Where the body starts, which all calls share. */
-  readonly body: number;
-  readonly ran: Set<number>;
-  /** Where the calls go on that cannot come back yet. */
-  readonly after: Step[];
-  /** Whether a run can come to the body. */
-  isOver: boolean;
-}
-
-/** An instruction that a run can come to, in `prologue` or outside each. */
-interface Step {
-  readonly at: number;
-  readonly prologue: Prologue | null;
-}
 
 const COMPARES = new Set(["==", "!=", "<", "<=", ">", ">="]);
 
@@ -130,7 +109,6 @@ function union(left: Values, right: Values): Values {
 export class Knowledge {
   readonly #plan: InstructionPlan;
   readonly #flow: PlanControlFlow;
-  readonly #calls: ProgramFacts["calls"];
   readonly #names: PlanNames;
   readonly #writes = new Map<string, Write[]>();
   readonly #values = new Map<string, Values>();
@@ -142,19 +120,14 @@ export class Knowledge {
   #shrinksUnnamed = false;
   readonly reachable: Uint8Array;
 
-  /**
-   * `stops` are instructions no run gets past, such as one that crashes in each session: such an instruction leads on to
-   * nothing, starts no block and writes nothing.
-   */
+  /** `stops` are instructions no run gets past, such as one that crashes in each session. */
   constructor(
     plan: InstructionPlan,
     flow: PlanControlFlow,
-    calls: ProgramFacts["calls"],
     stops: ReadonlySet<number> = new Set(),
   ) {
     this.#plan = plan;
     this.#flow = flow;
-    this.#calls = calls;
     this.#names = planNames(plan, flow);
     this.#collect();
     for (const slot of this.#shrunk)
@@ -493,67 +466,35 @@ export class Knowledge {
 
   #solve(stops: ReadonlySet<number>): void {
     const { instructions, files } = this.#plan;
-    const open: Step[] = [];
-    const waiting = new Set<Step>();
+    const open: number[] = [files[0]!.startInstruction, files[0]!.entryInstruction];
+    const add = (index: number | null): void => {
+      if (index !== null && index < instructions.length && this.reachable[index] === 0)
+        open.push(index);
+    };
+    const waiting = new Set<number>();
+    /** The functions that can return, and where the calls of the others would go on. */
     const returns = new Set<number>();
-    /** The prologues of each function, by the arguments that their calls supply. */
-    const prologues = new Map<number, Map<string, Prologue>>();
-    const add = (at: number, prologue: Prologue | null): void => {
-      if (prologue !== null && at === prologue.body) {
-        if (!prologue.isOver) {
-          prologue.isOver = true;
-          comeBack(prologue);
-        }
-        add(at, null);
-      } else if (prologue === null ? this.reachable[at] === 0 : !prologue.ran.has(at))
-        open.push({ at, prologue });
-    };
-    /** Goes on after the calls, once a run can both come to the body and return from it. */
-    const comeBack = ({ functionId, isOver, after }: Prologue): void => {
-      if (!isOver || !returns.has(functionId)) return;
-      for (const { at, prologue } of after.splice(0)) add(at, prologue);
-    };
-    const call = (functionId: number, at: number, after: Step): void => {
-      const { entryInstruction, bodyEntryInstruction } = this.#flow.functionById(functionId)!;
-      const { supplied } = this.#calls.get(beforePlace(at))!;
-      const known = prologues.get(functionId) ?? new Map<string, Prologue>();
-      prologues.set(functionId, known);
-      const key = supplied.join();
-      const callee = known.get(key) ?? {
-        functionId,
-        supplied,
-        body: bodyEntryInstruction,
-        ran: new Set(),
-        after: [],
-        isOver: false,
-      };
-      known.set(key, callee);
-      callee.after.push(after);
-      add(entryInstruction, callee);
-      comeBack(callee);
-    };
-    const leave = (step: Step): void => {
-      const { at, prologue } = step;
-      const instruction = instructions[at]!;
+    const calls = new Map<number, number[]>();
+    const leave = (index: number): void => {
+      if (stops.has(index)) return;
+      const instruction = instructions[index]!;
       if (instruction.kind === "returnValue" || instruction.kind === "returnVoid") {
-        const inside = this.#flow.functionOf(at);
+        const inside = this.#flow.functionOf(index);
         if (inside === null || returns.has(inside.id)) return;
         returns.add(inside.id);
-        for (const each of prologues.get(inside.id)?.values() ?? []) comeBack(each);
+        for (const target of calls.get(inside.id) ?? []) add(target);
         return;
       }
-      if (instruction.kind === "callFunction")
-        return call(instruction.functionId, at, { at: instruction.returnInstruction, prologue });
       const condition =
         instruction.kind === "jumpIfFalse"
           ? instruction.condition
           : instruction.kind === "loopStart" && instruction.loopKind === "while"
             ? instruction.expression
             : null;
-      const values = condition === null ? null : this.#valuesOf(condition, at);
-      if (values !== null && !(values.has(true) && values.has(false))) waiting.add(step);
-      else waiting.delete(step);
-      for (const { edge, target } of this.#flow.successors(at)) {
+      const values = condition === null ? null : this.#valuesOf(condition, index);
+      if (values !== null && !(values.has(true) && values.has(false))) waiting.add(index);
+      else waiting.delete(index);
+      for (const { edge, target } of this.#flow.successors(index)) {
         const way =
           edge.kind === "true" || edge.kind === "iterate"
             ? true
@@ -561,28 +502,25 @@ export class Knowledge {
               ? false
               : undefined;
         if (values !== null && way !== undefined && !values.has(way)) continue;
-        if (prologue !== null && (edge.kind === "supplied" || edge.kind === "omitted")) {
-          const isSupplied = prologue.supplied.includes(edge.parameterIndex);
-          if (isSupplied !== (edge.kind === "supplied")) continue;
+        if (edge.kind === "resume" && instruction.kind === "callFunction") {
+          const { functionId } = instruction;
+          if (!returns.has(functionId)) {
+            calls.set(functionId, [...(calls.get(functionId) ?? []), target!]);
+            continue;
+          }
         }
-        // The call of a file always goes on: whether the file can come back is not worked out (#9579).
-        if (edge.kind === "computed") for (const file of files) add(file.entryInstruction, null);
-        if (target !== null) add(target, prologue);
+        if (edge.kind === "computed") for (const file of files) add(file.entryInstruction);
+        add(target);
       }
     };
-    // The start values run first and lead on to the entry.
-    add(files[0]!.startInstruction, null);
     for (let changed = true; changed;) {
       while (open.length > 0) {
-        const step = open.pop()!;
-        const { at, prologue } = step;
-        if (prologue === null ? this.reachable[at] === 1 : prologue.ran.has(at)) continue;
-        prologue?.ran.add(at);
-        this.reachable[at] = 1;
-        if (stops.has(at)) continue;
-        leave(step);
-        for (const handler of this.#flow.handlersOf(at))
-          add(this.#flow.functionById(handler)!.entryInstruction, null);
+        const index = open.pop()!;
+        if (this.reachable[index] === 1) continue;
+        this.reachable[index] = 1;
+        leave(index);
+        for (const handler of this.#flow.handlersOf(index))
+          add(this.#flow.functionById(handler)!.entryInstruction);
       }
       changed = false;
       for (const [slot, writes] of this.#writes) {
@@ -590,7 +528,7 @@ export class Knowledge {
         if (before === null) continue;
         let values: Values = before ?? NONE;
         for (const { at, value } of writes) {
-          if (this.reachable[at] === 0 || stops.has(at) || values === null) continue;
+          if (this.reachable[at] === 0 || values === null) continue;
           values = value === null ? null : union(values, this.#valuesOf(value, at));
         }
         if (values === null || values.size > (before?.size ?? 0)) {
@@ -598,7 +536,7 @@ export class Knowledge {
           changed = true;
         }
       }
-      for (const step of waiting) leave(step);
+      for (const index of waiting) leave(index);
       if (open.length > 0) changed = true;
     }
   }
