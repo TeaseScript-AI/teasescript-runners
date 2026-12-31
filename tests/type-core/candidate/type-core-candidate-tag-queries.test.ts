@@ -122,7 +122,7 @@ test("a pick is no TST002 where an image's tags are unknown, for they may match:
     [{ images: [{ path: "images/z*.jpg", ...unread }] }, ["TSC009"]],
     [{ images: IMAGES, unreadableFiles: [{ path: "images/z.jpg", reason }] }, ["TSC011"]],
     [{ images: IMAGES, unreadableFiles: [{ path: "z.tease", folder: true, reason }] }, ["TSV065"]],
-    [{ images: IMAGES, unreadableFiles: [{ path: "z.tease", reason }] }, ["TSC011", "TST002"]],
+    [{ images: IMAGES, unreadableFiles: [{ path: "z.tease", reason }] }, ["TSV065", "TST002"]],
   ] as const)
     for (const { mode, result } of compiled(files, options))
       assert.deepEqual(

@@ -23,7 +23,7 @@ import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-d
 import { parse } from "./parser.js";
 import type { ScriptRepair } from "./parser/slip-reading.js";
 import type { ScriptHeader } from "./script-header.js";
-import { runsOnItsOwn } from "./project-globals.js";
+import { capturesTaggedPhotos, runsOnItsOwn } from "./project-globals.js";
 import type { Tag } from "./tags.js";
 import { type PlanValidationError, validateCapturedInstructionPlan } from "./plan/validation.js";
 import {
@@ -45,7 +45,6 @@ import {
   type TypeCheckPlan,
 } from "./plan/model.js";
 import { imageCatalog, type CatalogImage, type ProjectImageFile } from "./image-catalog.js";
-import { capturesTaggedPhotos } from "./capture-call.js";
 import {
   compareProjectPaths,
   liesIn,
@@ -56,7 +55,11 @@ import {
 import { CORE_RUNTIME_BUILTINS, PROTECTED_NAME_CODE } from "./language-facts.js";
 import { PlanControlFlow } from "./plan/control-flow.js";
 import { Reachability, unusedUnreadableMessage, type ComputedTarget } from "./reachability.js";
-import { validateProjectSemantics, type SemanticValidationOptions } from "./semantic.js";
+import {
+  validateProjectSemantics,
+  type ProjectProgram,
+  type SemanticValidationOptions,
+} from "./semantic.js";
 import { stopsTypeCheck } from "./semantic/diagnostics.js";
 import { speakerFlowDiagnostics } from "./speaker-flow.js";
 import {
@@ -527,10 +530,8 @@ function namesStayWrong(
     return (repair === undefined ? file : parseFile(file.result.path, repair.source)).result;
   });
   try {
-    return validateProjectSemantics(
-      read.map((file) => ({ path: file.path, program: file.program, tags: scriptTags(file) })),
-      options,
-      (index) => others.has(read[index]!.path),
+    return validateProjectSemantics(read.map(namedFile), options, (index) =>
+      others.has(read[index]!.path),
     ).some(({ diagnostics }) => hasErrors(diagnostics));
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
@@ -586,11 +587,7 @@ function checkProject(
   };
   try {
     const names = validateProjectSemantics(
-      files.map((file) => ({
-        path: file.result.path,
-        program: file.result.program,
-        tags: scriptTags(file.result),
-      })),
+      files.map((file) => namedFile(file.result)),
       options,
       (index) =>
         files[index]!.parsed !== null && !hasErrors(files[index]!.result.parserDiagnostics),
@@ -908,6 +905,7 @@ function lowerProject(
         ...(file.picks === undefined ? {} : { picks: file.picks }),
         ...(file.captures === undefined ? {} : { captures: file.captures }),
         tags: scriptTags(file.result),
+        version: file.result.header?.version?.text ?? null,
       })),
       typeChecks,
       (fileIndex) => {
@@ -1091,6 +1089,15 @@ function problemKey({ code, span }: Diagnostic): string {
 
 function hasErrors(diagnostics: readonly Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === DiagnosticSeverity.Error);
+}
+
+function namedFile(file: ProjectFileCompilation): ProjectProgram {
+  return {
+    path: file.path,
+    program: file.program,
+    tags: scriptTags(file),
+    version: file.header?.version ?? null,
+  };
 }
 
 /**

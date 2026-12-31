@@ -156,7 +156,7 @@ for (const [name, source] of [
     "rounds",
     [
       "function pick(value: integer = 2): integer {",
-      "    return value + [1, 2, 3, 4, 5, 6].random",
+      "    return value + [1, 2, 3, 4, 5, 6].random()",
       "}",
       "repeat 3 {",
       '    let answer = askChoice "left", "right"',

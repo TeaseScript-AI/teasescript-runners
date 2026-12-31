@@ -1208,7 +1208,7 @@ function keepsElements(owners: readonly Item[]): boolean {
 }
 
 /**
- * The collector reads an object's own `first`, `last` or `random` as an element selection; the core makes it
+ * The collector reads an object's own `first` or `last` as an element selection; the core makes it
  * opaque, beside the element where the owner may also be a collection.
  */
 export function withOwnSelection(

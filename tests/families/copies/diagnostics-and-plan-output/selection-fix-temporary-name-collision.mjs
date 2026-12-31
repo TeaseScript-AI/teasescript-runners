@@ -2,7 +2,7 @@
 const generated = [
   [
     "original-2",
-    "let groups: integer[][] = [[], [21]]\nif groups.random.length > 0 { say groups.random.last }\nexit\n",
+    "let groups: integer[][] = [[], [21]]\nif groups.random().length > 0 { say groups.random().last }\nexit\n",
   ],
 ];
 
@@ -30,5 +30,5 @@ export const recorded = {
     ],
   ],
   sources: 2,
-  sha256: "beae05a88c5ca58ce069c1baf8fd2a1cc5daf13841bedda5a47555c3fa5ce3b3",
+  sha256: "13145e14e36726ed67f0ee1fc55dd30614f6703016e9bc20d70e8820273f271d",
 };

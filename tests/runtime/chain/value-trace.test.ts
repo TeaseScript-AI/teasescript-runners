@@ -179,10 +179,10 @@ test("a rejected say inside a branch leaves no output, draw, link or decision be
 });
 
 test("a receiver kept for the rest of its statement is explained by the value it selects, where its key changes the list", async () => {
-  // `random` draws a position once, the first of two at this seed, before the key removes the first list. The path is
+  // `random()` draws a position once, the first of two at this seed, before the key removes the first list. The path is
   // followed after the key (V30 §5): the receiver is `[2]`, not the `[0]` that stood there at the draw.
   const source =
-    "let rows = [[[[0]], [[5]]], [[[2]], [[3]]]]\nfunction pick(value) {\n    return value\n}\nrows[0].random[rows.removeFirst().length - 2].add(pick(7))\nexit";
+    "let rows = [[[[0]], [[5]]], [[[2]], [[3]]]]\nfunction pick(value) {\n    return value\n}\nrows[0].random()[rows.removeFirst().length - 2].add(pick(7))\nexit";
   const item = { name: "a kept receiver", source };
   const plan = tracePlan(source);
   const [debug, release] = [await debugBuild(plan), await releaseBuild(plan)];

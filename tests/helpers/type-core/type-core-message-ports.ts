@@ -61,15 +61,13 @@ const oneOf = (...forms: readonly RegExp[]): RegExp =>
 
 /**
  * Whether a subject is a stable path as written, the only subject a fix's example names:
- * a variable, then properties other than `random`, fixed indexes or keys, or indexes held in plain variables; a literal
- * word such as `true` is none. And whether its own text may stand in code: on one line, without a comment.
+ * a variable, then properties, fixed indexes or keys, or indexes held in plain variables; a literal word such as `true`
+ * is none. And whether its own text may stand in code: on one line, without a comment.
  */
 const NAME = "(?!(?:true|false|null)\\b)[A-Za-z_]\\w*";
 /** A key written as text without `${...}`: with escapes, and a `$` only before no `{`. */
 const KEY = '"(?:[^"\\\\$]|\\\\.|\\$(?!\\{))*"';
-const STABLE = new RegExp(
-  `^${NAME}(?:\\.(?!random\\b)[A-Za-z_]\\w*|\\[\\s*(?:-?\\d+|${NAME}|${KEY})\\s*\\])*$`,
-);
+const STABLE = new RegExp(`^${NAME}(?:\\.[A-Za-z_]\\w*|\\[\\s*(?:-?\\d+|${NAME}|${KEY})\\s*\\])*$`);
 export const stablePath = (text: string): boolean => STABLE.test(text);
 const ownText = (text: string): boolean => !/[\n\r]|\/\/|\/\*/.test(text);
 /** A literal beside a named value in a date and time example: a number or a quantity, `true` or `false`. */
@@ -365,7 +363,7 @@ export const PORTS: readonly Port[] = [
   {
     from: /^Use length, first, last, or random\.$/,
     // (in words: each has its own type, which the read's use may not take)
-    to: () => exact("Use one of its properties instead: length, first, last, or random."),
+    to: () => exact("Use one of its properties instead: length, first, last, or random()."),
   },
   {
     from: /^Use months, days, or exactOffset\.$/,

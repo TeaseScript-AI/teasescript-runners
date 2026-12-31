@@ -85,7 +85,7 @@ export const cases = [
   ["applied-38", applied("text", 'if rack[0] != "" { say "selected" }')],
   ["applied-39", applied("list", 'if sample.length > 0 { say "selected" }')],
   ["applied-40", applied("list", 'if rack[position].length > 0 { say "selected" }')],
-  ["applied-41", 'let marks = [8,9]\nsay "Count: ${marks.random}"\nexit\n'],
+  ["applied-41", 'let marks = [8,9]\nsay "Count: ${marks.random()}"\nexit\n'],
 ];
 
 // the globals the recorded run passed
@@ -95,5 +95,5 @@ export const globals = [];
 export const recorded = {
   commands: [["node applied.mjs <root>", "R/astra-m4-s8d-review-r3.md:66"]],
   sources: 41,
-  sha256: "f9c8c4f5630db18a53583d4ec68dff4242330fa4b3ef661375d492604151ff0b",
+  sha256: "27f0817fca34d72e8c6308cc39bb9505d3fbffd3a9c4b32049d57d098db8cc5e",
 };

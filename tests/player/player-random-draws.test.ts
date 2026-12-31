@@ -220,7 +220,7 @@ test("the picker offers engine outcomes through buttons, number fields and shuff
       2: { kind: "number", value: 2 },
       3: { kind: "number", value: 3 },
     },
-    'let x = ["a", "b", "c"].random': {
+    'let x = ["a", "b", "c"].random()': {
       '"a"': { kind: "index", index: 0 },
       '"b"': { kind: "index", index: 1 },
       '"c"': { kind: "index", index: 2 },
@@ -281,7 +281,7 @@ test("the picker offers engine outcomes through buttons, number fields and shuff
         { kind: "number", value: 4 },
       ],
     ],
-    ['let x = ["a", "b", "c"].random', ['"a"', '"b"', '"c"'], [{ kind: "index", index: 3 }]],
+    ['let x = ["a", "b", "c"].random()', ['"a"', '"b"', '"c"'], [{ kind: "index", index: 3 }]],
     [
       'let x = randomWeighted(dict{ "x": 3, "y": 0, "z": 1 })',
       ['"x"', '"z"'],

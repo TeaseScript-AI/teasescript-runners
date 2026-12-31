@@ -27,7 +27,7 @@ export interface PathSpeaker {
 /**
  * The fault of a saved `step` where the path is used (V30 §5), when the value before it, of kind `holder`, cannot take
  * it: resolving's error on such a value, or for a position or key that is gone, that it no longer exists. A property is
- * asked only for `first`, `last` or `random` on a list or set: such a saved step was a field, which neither has, and no
+ * asked only for `first` or `last` on a list or set: such a saved step was a field, which neither has, and no
  * selector is resolved again (`TSR017`).
  */
 export function stalePathStepFault(

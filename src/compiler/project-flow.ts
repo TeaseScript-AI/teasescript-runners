@@ -100,6 +100,7 @@ export function referencedFiles(
           case "unit":
           case "angleUnit":
           case "typeTest":
+          case "testedPath":
           case "binary":
           case "range":
           case "tagQuery":

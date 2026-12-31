@@ -42,6 +42,7 @@ export function expressionPlanChildren(expression: ExpressionPlan): readonly Exp
     case "angleUnit":
       return [expression.operand];
     case "typeTest":
+    case "testedPath":
       return [expression.value];
     case "binary":
       return [expression.left, expression.right];
@@ -83,6 +84,7 @@ export function pathStep(expression: ExpressionPlan): PathStepPlan | null {
     case "unit":
     case "angleUnit":
     case "typeTest":
+    case "testedPath":
     case "binary":
     case "range":
     case "storageLoad":
@@ -124,6 +126,7 @@ export function heldRoot(
     case "unit":
     case "angleUnit":
     case "typeTest":
+    case "testedPath":
     case "binary":
     case "range":
     case "storageLoad":
@@ -168,6 +171,7 @@ export function temporaryRead(expression: ExpressionPlan): number | null {
     case "unit":
     case "angleUnit":
     case "typeTest":
+    case "testedPath":
     case "binary":
     case "range":
     case "storageLoad":
@@ -212,6 +216,7 @@ export function callTarget(callee: ExpressionPlan): CallTarget {
     case "unit":
     case "angleUnit":
     case "typeTest":
+    case "testedPath":
     case "binary":
     case "range":
     case "storageLoad":
@@ -264,6 +269,7 @@ export function conditionalExpressionPlanChildren(
     case "unit":
     case "angleUnit":
     case "typeTest":
+    case "testedPath":
     case "range":
     case "tagQuery":
       return [];
@@ -326,6 +332,7 @@ export function storedLoad(expression: ExpressionPlan): StorageLoadExpressionPla
     case "unit":
     case "angleUnit":
     case "typeTest":
+    case "testedPath":
     case "binary":
     case "range":
     case "tagQuery":
@@ -366,6 +373,7 @@ export function methodReceiver(expression: ExpressionPlan): PreparedReferenceExp
     case "unit":
     case "angleUnit":
     case "typeTest":
+    case "testedPath":
     case "binary":
     case "range":
     case "storageLoad":

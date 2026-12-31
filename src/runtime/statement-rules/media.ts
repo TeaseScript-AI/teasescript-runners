@@ -56,8 +56,9 @@ import { copySpan } from "../../plan/source-location.js";
 
 // Stage images, audio, and video.
 
-/** `TSW011`'s text: a `showImage` whose value is `null`. */
-export const NULL_STAGE_IMAGE = "showImage received null, so the Stage shows no image.";
+/** `TSW011`'s text: a `showImage` whose value is `null`, as a `tagged` pick's is where no image matches. */
+export const NO_STAGE_IMAGE =
+  "showImage got no image, so the Stage shows none: its value is null, or no image matches its tags.";
 
 /** The image `showImage` shows: text, or `null`, which clears the Stage; anything else fails `TSR050` at `span`. */
 export function stageImageOf(image: SerializableRuntimeValue, span: SourceSpan): string | null {
