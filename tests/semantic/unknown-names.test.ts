@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { compileProject } from "../../src/compiler.js";
-import { nearestName } from "../../src/nearest-name.js";
+import { likelyName, nearestName } from "../../src/nearest-name.js";
 import { misspelledPropertyHint } from "../../src/object-properties.js";
 import { skipping } from "../helpers/core-refusals.js";
 import { playValid } from "../helpers/runtime/emitted-play.js";
@@ -357,9 +357,11 @@ test("a name is near by its slips, for its length, and never beside another as n
     ["roms", ["rooms", "rooms"], "rooms"],
     ["kitchem", ["kitchen"], "kitchen"],
     ["bedrom2", ["bedroom1", "bedroom2"], "bedroom2"],
+    ["photo-1-03", ["photos-1-03"], "photos-1-03"],
     ["bedrom3", ["bedroom1"], null],
     ["day12", ["day1"], null],
     ["kitchen2", ["kitchen", "kichens2"], null],
+    ["kichen2", ["kitchen2", "kichen3"], null],
     ["part_b", ["part_a"], null],
     ["teamBScore", ["teamAScore"], null],
     ["rooma", ["roomA"], "roomA"],
@@ -367,6 +369,10 @@ test("a name is near by its slips, for its length, and never beside another as n
   assert.deepEqual(
     cases.map(([name, known]) => [name, known, nearestName(name, known)]),
     cases,
+  );
+  assert.deepEqual(
+    cases.map(([name, known]) => likelyName(name, known)),
+    cases.map(([, , near]) => near ?? null),
   );
 });
 
