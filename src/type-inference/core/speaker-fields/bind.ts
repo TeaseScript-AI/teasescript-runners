@@ -5,7 +5,6 @@ import {
   SPEAKER_FIELD_TAKES,
   SPEAKER_TEXT_PROPERTIES,
 } from "../../../speaker-terms.js";
-import { isCalledProperty } from "../../../list-methods.js";
 import type {
   Constraint,
   ConstraintGraph,
@@ -171,7 +170,6 @@ export class FieldBinder {
     // (in a block, whether a field reached through a value is there yet is the runtime's to say)
     if (c.kind !== "project" || typeof c.step === "string" || c.declaring === true) return;
     const { property } = c.step;
-    if (isCalledProperty(property)) return;
     const below = this.#below.has(c.into);
     const stored = this.#stores.has(c.into);
     const receiver = this.receiverOf(c);

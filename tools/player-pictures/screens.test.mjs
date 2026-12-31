@@ -137,18 +137,6 @@ test("a line names the head at a line's start in either form; another head or a 
     undefined,
   );
   assert.equal(screensLine(`Not yet: ${repair} 0123456789ab`, head), undefined);
-  // (the coordinator's for a pictured script's spelling gives the address of the owner's decision, which it needs)
-  const at = "http://forge.test/owner/repo/pulls/1#issuecomment-2";
-  const spelled = (by, sha = "0123456789ab") =>
-    screensLine(`Screens: script text only, by ${by}, at ${sha}`, head);
-  assert.equal(spelled(at), at);
-  assert.equal(
-    spelled("http://forge.test/owner/repo/issues/3"),
-    "http://forge.test/owner/repo/issues/3",
-  );
-  for (const by of ["the owner", "http://forge.test/owner/repo/pulls/1"])
-    assert.equal(spelled(by), undefined, by);
-  assert.equal(spelled(at, "01234568"), undefined);
 });
 
 test("a picture touches an approved one where the commit's parent or main has it, so one that an earlier change of the landing removed is not new", () => {

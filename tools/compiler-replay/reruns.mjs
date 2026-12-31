@@ -64,6 +64,7 @@ export function stallsSubmission(prefix, base, head, index, { owner, memory, hos
     // heap)
     "--mem",
     `${Math.ceil(Number(memory) / 1024) + 2}G`,
+    "--big",
     "--timeout",
     "3h",
     ...(host === undefined ? [] : ["--host", host]),

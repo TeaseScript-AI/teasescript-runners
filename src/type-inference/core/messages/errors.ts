@@ -6,7 +6,7 @@ import { unwritableJsonMessage, WRITABLE_JSON_FIX } from "../../../conversions.j
 import { DICT_METHODS, DICT_PROPERTIES, dictMethod } from "../../../dict-operations.js";
 import { elapsedDurationUnit } from "../../../duration.js";
 import { assignedTypeMessage, handleMemberMessage } from "../../../handle-members.js";
-import { listMethod, listPropertyNames } from "../../../list-methods.js";
+import { listMethod } from "../../../list-methods.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import {
   alternatives,
@@ -116,7 +116,7 @@ function undeclaredField(
     );
   if (more.length === 0)
     return missingSpeakerPropertyMessage(
-      { speaker: speaker!, name: property, sources: [] },
+      { speaker: speaker!, name: property, sources: [], example: speaker! },
       { kind: "never", properties, names },
     );
   const none = more.length === 1 ? "neither" : "none of them";
@@ -326,12 +326,8 @@ export function memberFix(
     return name === "get"
       ? " Use the contains method instead."
       : ` Copy '${receiver}' into a list with the toList method first.`;
-  if (!method && (kind === "list" || kind === "set") && name === "random")
-    return named
-      ? ` Write '${receiver}.random()' with parentheses.`
-      : " Write 'random()' with parentheses.";
   if (!method && kind === "list" && rule.use === "read")
-    return ` Use one of its properties instead: ${listPropertyNames()}.`;
+    return " Use one of its properties instead: length, first, last, or random.";
   return "";
 }
 
@@ -616,12 +612,9 @@ function mixedSentence(
       .filter((step) => step !== "element" && step !== "entry")
       .map(propertyName)
       .join(".");
-    const first = nested(rule.type, rule.optional?.type, rule.shown?.type);
-    const other = nested(kinds, rule.optional?.kinds, rule.shown?.kinds);
-    if (rule.ofEnum !== undefined)
-      return `The entries of the enum '${rule.ofEnum}' mix types: '${name}' holds ${first} in one and ${other} in another. Give '${name}' one type in every entry.`;
     return (
-      `${mixes} objects whose property '${name}' holds ${first} in one and ${other} in another. ${holds} Give '${name}' one type in every ` +
+      `${mixes} objects whose property '${name}' holds ${nested(rule.type, rule.optional?.type, rule.shown?.type)} in one and ` +
+      `${nested(kinds, rule.optional?.kinds, rule.shown?.kinds)} in another. ${holds} Give '${name}' one type in every ` +
       `${collection === "dict" ? "value" : "element"}.`
     );
   }
@@ -636,8 +629,6 @@ function mixedSentence(
           "value, where the values have one type, as in '{ text: \"None\", value: 0 }'.")
     );
   const first = `${sides}. ${holds}`;
-  if (rule.inEnum === true)
-    return `${first} Use values of one type in ${rule.operator === undefined ? "it" : `both ${collection}s`}.`;
   if (rule.operator !== undefined) return `${first}${mixedJoinFix(rule, source, diagnosed)}`;
   const both = path.length === 0 ? typeText([...rule.type, ...kinds]) : null;
   if (both === null) return `${first} Use values of one type in it.`;
@@ -653,10 +644,10 @@ function mixedSentence(
 }
 
 /**
- * An `askChoice` whose buttons return more than one type, stored where its type would be inferred (V30 §19, #1352):
- * their union as the type for its root's declaration (`declaration`), as its elements' type where the choice is an
- * element of a collection, or as a function's result type, each beside buttons of one type; else buttons of one type in
- * words, where no written type holds the answer.
+ * An `askChoice` whose buttons return more than one type, stored where its type would be inferred (V30 §19, #1352): the
+ * declaration of its root with their union (`declaration`, the author's own start value, where `codeAt` proves it), a
+ * collection's root with the union as its elements' type where the choice is its element, or a function's result type,
+ * each beside buttons of one type; else buttons of one type in words, where no written type holds the answer.
  */
 function mixedChoiceSentence(
   rule: Extract<DiagnosticRule, { rule: "mixed-choice" }>,
@@ -691,7 +682,8 @@ function mixedChoiceSentence(
         ? type === null
           ? null
           : `declare the result type of function '${root.name}' as '${type}'`
-        : ((subject) => declaration(root, written, source, diagnosed, `${subject} '${root.name}'`))(
+        : ((subject) =>
+            declaration(root, written, source, diagnosed, subject, `${subject} '${root.name}'`))(
             collection === undefined ? "the variable" : `the ${collection}`,
           );
   if (declared === null)

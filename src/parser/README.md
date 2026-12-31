@@ -16,8 +16,7 @@ hands each construct to, and the command tables the language tooling and the nam
   The option names and tables also have the readers below.
 - **Files:**
   - `say.ts`, `asks.ts`, `buttons-and-popups.ts`, `media.ts`, `timers.ts`, `storage.ts`, `tag-queries.ts`: commands.
-  - `control-flow.ts`, `declarations.ts`, `enums.ts`: statements, and the `enum`, which is a declaration of the file and
-    no statement (`Program.enums`).
+  - `control-flow.ts`, `declarations.ts`: statements.
   - `blocks.ts`: where a statement block starts and ends after a mistake, and what the error says there. Where the
     braces leave open which block lacks its `}`, `parse` lets the indentation name it, in the words of the result alone.
   - `closed-brackets.ts`: which reports of a missing closer `parse` leaves out, as they are certainly wrong.
@@ -47,8 +46,7 @@ hands each construct to, and the command tables the language tooling and the nam
   - `src/semantic/call-arguments.ts`: those of `buttons-and-popups.ts`;
   - `syntaxNodes` (`syntax-nodes.ts`): the warnings of `src/day-waits.ts` and `src/short-circuit-warnings.ts`, the
     errors of `src/authored-presentation.ts`, `src/static-evaluation.ts`, `src/source-debug-sidecar.ts` and
-    `src/language-tooling/token-classification.ts`, and `someNode` in `src/project-globals.ts`, through which the name
-    pass and the type checker ask;
+    `src/language-tooling/token-classification.ts`;
   - `tests/language-tooling/language-tooling.test.ts`: those of `buttons-and-popups.ts`, `media.ts` and `timers.ts`.
 
   For ask option names and required options, start at `src/ask-options.ts`; both grammar and editor read it.
