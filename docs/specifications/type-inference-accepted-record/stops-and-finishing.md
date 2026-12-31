@@ -277,7 +277,7 @@ frozen keys took their place, until [r4-488](#r4-488) ended it.
 
 **Rule.** `Contract` retains ask records per place while an admission-group decision can still stop it, opening before
 `admittedStores`, updating after each `decide` and dropping records at the last decision through `closeDecisions`, also
-called from `finish`. Keep every place open while a pass decides receivers before its walk; `Solver` records readers only into
+called from `finish`. Keep every place open while pass targets decide receivers; `Solver` records readers only into
 demands a stop may forget, at every handoff to a parent frame including abandonment. Store one key or reader directly,
 up to eight readers as a list and more as a set; forgetting after closure throws. Forgettable status is sticky, abort
 cleanup retains reader handoffs, and a budget stop closes forgetting.

@@ -1841,7 +1841,8 @@ This section describes the normal setting.
 Where the story goes next may still be open while the creator writes: a scene that is missing, empty or without an end
 is a warning, on the strict setting too, and the play stops there
 ([ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5; owner decision, 2026-12-30). Publishing, which is not built,
-is refused while one is left. A missing or empty scene is a compile error until #9564 builds it.
+is refused while one is left. Until #9564 builds them, an empty scene, a missing label, a pattern without a file and a
+missing file in `script(...)` are compile errors.
 
 Valid code always compiles. The one exception is the analysis limit of the new type checker (O4): an analysis that
 exceeds its work limit, its statement nesting, its read depth or its value depth (a type nested more than 255 levels in
@@ -2456,6 +2457,36 @@ if secondCondition {
 }
 ```
 
+### Lasting IDs
+
+A name can have a lasting ID behind it where it is made: `~` and five signs. A save is to find a thing by its ID, so that
+a creator can rename the thing and no player loses anything (owner decisions 61 and 70 of 2026-12-30, #9513).
+
+```text
+global level~w5n3c = 1
+let score~k3x9m = 0
+function praise~a7k2p {
+    say "You have ${score} points."
+}
+
+score += level
+praise()
+```
+
+- **Where:** behind the name of a function, a speaker, a global, and a variable or constant at the top level of a file.
+  Everywhere else, as at a use, a local variable, a parameter or a label, it is a compile error that says to leave it out.
+- **Form:** five signs, each a digit or a small letter other than `i`, `l`, `o` and `u`, right behind the `~`, which stands
+  right behind the name. Other signs there, also a sign that no name has, as in `score~k3x!m`, are a compile error that
+  says to put the original ID back.
+- **One thing, one ID:** the same ID on two things of a package is a compile error.
+- **The name is the part before the `~`.** The script uses that name, and messages show it. An ID changes nothing in how a
+  script runs, and a name without one is as good.
+- TeaseScript's tools are to give the IDs, so a creator never types one.
+
+Not built (#9513, #9512): an ID in the text of a storage key ([§25](#25-persistent-storage-and-keys)), where
+`"points~k3x9m"` is still a key of its own, and what a save does with an ID. Until it does, the compiler carries the IDs
+to the generated code, and the Playroom refuses to play a script that has one.
+
 ### Variables in timer, media, and button blocks
 
 **Status:** Accepted (Owner decision on #627, 2026-10-05; [ADR 0024](../decisions/0024-shared-block-variables.md))
@@ -2570,9 +2601,53 @@ object's properties, which a script may write and name ([§13](#13-explicit-type
 2026-12-30). Classes, with their data and functions in one, are accepted and not yet built (#9459): [ADR
 0036](../decisions/0036-what-is-made-from-a-class-is-a-reference.md) and [ADR
 0038](../decisions/0038-how-a-class-is-written-and-extended.md), by which a field with a `load` or `loadAndAutosave`
-goes on in the next session, for each thing by itself, and the others begin again. Enums, fixed lists of names with data
-at each where wanted, are accepted and not yet built (#7581): [ADR 0041](../decisions/0041-enums.md). Advanced
-developers may extend the engine through TypeScript libraries.
+goes on in the next session, for each thing by itself, and the others begin again. Advanced developers may extend the
+engine through TypeScript libraries.
+
+### Enums
+
+**Status:** Accepted ([ADR 0041](../decisions/0041-enums.md)). The declaration and its errors are built; every use of an
+enum is still a compile error (#9514).
+
+`enum` declares a fixed list of entries, each with a name and, if wanted, data written as an object literal:
+
+```text
+enum Exercise {
+  squats { text: "Squats", level: 1 }
+  plank { text: "Plank", level: 1 }
+}
+enum Mood { calm, angry }
+```
+
+- A line break or a comma separates the entries. An entry may have any word as its name, a keyword too, but not
+  `toObject`, `toDict`, `toList` or `toSet`, and each name stands once.
+- The enum is fixed: its data is what the start value of a `global` may be ([§12](#global-variables)) without reading
+  anything: no variable, global, speaker or `load`, and no text with `${...}`.
+- A property has one type in every entry that has it, as in the objects of one list ([§16](#16-lists)):
+
+```text
+enum Exercise {
+  squats { level: 1 }
+  plank { level: "high" }    // compile error: level holds an integer in one entry and text in another
+}
+```
+
+- The whole file knows the enum, also above its line. Its name is taken in the file as that of a function is: a label
+  may have it too, and so may a parameter or a variable inside a `global function`, which knows no name of the file.
+- So far, an enum stands at the outer level of a file, and only that file knows it. So where the file never runs, a
+  mistake that the type check finds in the data is a warning.
+
+Accepted and not yet built:
+
+- `let exercise = Exercise.squats` says which entry it is. The entry's data can be read through the variable and not
+  changed. `null`, with the type `Exercise?`, means that none is chosen.
+- `toObject()` and `toDict()` give data of the script's own for each entry, which may change; `toList()` and `toSet()`
+  give the entries themselves, in the order of the enum. After `let mine = Exercise.toObject()`, `mine.squats` is
+  always the data of `squats`, and `mine[exercise]` that of the entry in the variable. No other object is read with
+  brackets.
+- `${exercise}` shows the name of the entry.
+- `exercise.next` and `exercise.previous` give the entry after and before it, and `null` past the end.
+- An enum is a type wherever a type stands, also in a shape and in a union.
 
 ## 16. Lists
 
@@ -3318,7 +3393,7 @@ value is what `askChoice` returns. Options are comma-separated; the interaction 
 transcript) is defined in [ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice). It was named
 `choose` until the owner decision on #830 (2026-10-11), so that every request that waits for the player's answer starts
 with `ask`; `choose` stays protected, and each use is a compile error that names `askChoice`.
-This section describes `askChoice` as it compiles today; its accepted change is in
+Its question, its parentheses, and the accepted changes that are not built yet are in
 [§20](#askchoice-questions-askchoices-and-greyed-out-buttons).
 
 ```text
@@ -3395,7 +3470,7 @@ Rules:
 
 **Status:** Accepted (Owner decision on #512, 2026-10-08).
 
-A trailing `prefill:`, at most once and after the options, preselects the button whose value it gives:
+A `prefill:`, at most once, anywhere after the options, preselects the button whose value it gives:
 
 ```text
 let action = askChoice stay: "Stay", leave: "Leave", prefill: "leave"
@@ -3413,8 +3488,8 @@ let next = askChoice 6, 7, 8, 9, prefill: level
 - A preselected button is marked, and Space in the empty message field activates it
   ([playroom-ui/ANSWER-AND-USE-DIALOGS.md](../ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md#foreground-interaction-presentation)); it is never chosen by
   itself. Without `prefill:` no button is preselected.
-- `prefill` is reserved after the options of a compact `askChoice`, so no option can be labelled `prefill:`; write such
-  a button as `{ value: "prefill", text: "..." }`.
+- `prefill` and `message` are reserved in an `askChoice`, so no option can be labelled with them; write such a button as
+  `{ value: "prefill", text: "..." }`.
 
 ## 20. Input functions
 
@@ -3450,10 +3525,7 @@ question.
 An ask's question is shown as `say` shows a message (owner decision on #832, 2026-10-11): `bubble(options)` or
 `prose(options)` after `as speaker` and before the question chooses its mode, with the options of `say`
 ([§37](#message-presentation-defaults-and-overrides)), which are evaluated once, before the question. Without a mode
-the speaker's mode applies, a bubble by default. Today this holds for the asks that take a question: the basic asks,
-`askBoolean`, `askForm`, `askBooleans`, and `askImage`, also when an ask other than `askForm` names its question
-`message:`. The accepted change to `askChoice`, `askChoices` and `askForm` is
-[below](#askchoice-questions-askchoices-and-greyed-out-buttons).
+the speaker's mode applies, a bubble by default. This holds for every ask, also when it names its question `message:`.
 
 ```text
 let name = askText prose "What is your name?"
@@ -3468,8 +3540,11 @@ The mode is read as for `say`. The word is a mode when the question follows it, 
 parentheses of the ask follow them; otherwise it is part of the question, so `askText prose("Name?")` asks the value of
 a call to a function `prose`, and a variable `prose` stays a question. `askImage`, which always takes parentheses, also
 takes `askImage prose (...)`, with a speaker `askImage as mistress prose (...)`. A mode needs a question:
-`askText prose hint: "Help"` is a compile error. Today `askChoice` has no question, so it takes no mode; say the
-question before it, as in `say prose "Which one?"`.
+`askText prose hint: "Help"` and `askChoice prose "Yes", "No"` are compile errors.
+
+At `askChoice` the options or `message:` follow the mode. Before a `[` it is read as for `say`, too:
+`askChoice prose ["Yes", "No"], message: "Ready?"` has a mode and a list, and `askChoice prose[0], "No"` an element of a
+variable `prose`.
 
 ### Text input
 
@@ -3683,7 +3758,8 @@ two-button question that completes when either button is chosen.
 
 ### `askChoice` questions, `askChoices`, and greyed-out buttons
 
-**Status:** Accepted (Owner decisions, 2026-10-13 and 2026-11-29). Not built: #1111.
+**Status:** Accepted (Owner decisions, 2026-10-13 and 2026-11-29). Built: `message:` in `askChoice` and `askForm`, the
+modes with it, and the parenthesized form of `askChoice`. The rest is not built: #1111.
 
 `askChoices` replaces `askBooleans`. `askNumbers` and `askIntegers` go: `askForm` does their work, with one field per
 value, each with its own name, type and start value, and no parallel lists. `askChoice` replaces `askBoolean`.
@@ -3754,8 +3830,9 @@ let settings = askForm as mistress "Adjust your settings", hint: "Change values,
 say "${settings.name}: impact ${settings.impact}"
 ```
 
-As for a basic ask, the compact and parenthesized forms mean the same, the optional question is said once by the asking
-speaker before the form opens, and `hint:` is help shown in the composer only. `fields:` is an object or a dict of
+As for a basic ask, the compact and parenthesized forms mean the same, the optional question, written first or as
+`message:`, is said once by the asking speaker before the form opens, and `hint:` is help shown in the composer only.
+`fields:` is an object or a dict of
 fields. `submit:` (default `"OK"`) and `cancel:` take text or a button object `{ text, background? }`, and `outro:` takes
 text. The arguments are evaluated once, in written order, before the question is said; an edit or a restore does not
 evaluate them again.
@@ -5457,10 +5534,14 @@ Rules:
 - A `goto label` in a block of an entry other than the running one continues that entry at the label, with its own
   variables. If that entry called the running file, the calls above it are abandoned and its own callers stay; if the
   session had left that entry, it takes the place of the running one.
-- A path that leaves the package and a missing file are compile errors. When #9564 builds
-  [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5, a missing file is a warning, on the strict setting too, and
-  the play stops there with a message that names it (owner decision, 2026-12-30). That holds below too, for a glob
-  without a file, a missing file in `script(...)`, and a `goto` to a file that runs nothing.
+- A path that leaves the package is a compile error.
+- A `goto` or `call` of a file that is not there yet is a warning, on the strict setting too, so that a creator can play
+  what stands (owner decision, 2026-12-30, #9564; [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5). The play
+  stops there with a message that names the file (`TSR073`), also at a `call`. One missing file is one warning
+  (`TSV082`), at the first line that leads there; it names the other files that do, up to three by name, and asks "Did
+  you mean …?" where the project has a file of nearly that name. The lines behind such a `call` are checked as if the
+  file were there and came back. When #9564 builds the rest, that holds below too, for a glob without a file, a missing
+  file in `script(...)`, and a `goto` to a file that runs nothing.
 - In a glob, `*` stands for any characters within one folder or file name. Globs are expanded at compile time. A glob
   only picks files that do something: the matched files that do not hold declarations only. A glob with no such file
   is a compile error. A `goto` glob may pick the file it stands in.
@@ -5473,9 +5554,10 @@ Rules:
   must be a reference.
 - A `script(...)` whose path is literal, quoted text without `${...}`, is checked like a file target: a path that leaves
   the package, a missing file, a glob, and a `goto` to a file of declarations only are compile errors, also for another
-  reference whose target the compiler can see. Any other reference is checked when a transfer uses it: a missing file,
-  or a `goto` to a file of declarations only, is a runtime error, and a `goto` that may lead to such a file is a
-  warning (`TSV074`). A reference read back from storage is such a reference: it keeps the path it was saved with, also
+  reference whose target the compiler can see. Any other reference is checked when a transfer uses it: at a missing
+  file, or a `goto` to a file of declarations only, the play stops with a message that names it (`TSR073`), and a `goto`
+  that may lead to a file of declarations only is a warning (`TSV074`). A reference read back from storage is such a
+  reference: it keeps the path it was saved with, also
   when a later version of the package has no file at that path, and its file is checked only when a transfer uses it.
   [ADR 0040](../decisions/0040-lasting-ids-under-names.md) has a renamed file found by a lasting ID when #9512 builds it
   (owner decision, 2026-12-30).
@@ -5516,7 +5598,8 @@ Behavior:
     not say whether a play always comes there or only may, and can stand where none does, as after two `if`s that
     together cover every answer or beside a timer whose `exit` always comes first;
   - no way reaches an `exit` (`TSV053`, on the last statement of `main.tease`). Not where the story reaches a file's end
-    that `TSV052` tells of without entering a `call`: that is the ending it lacks.
+    that `TSV052` tells of without entering a `call`, or a file that is not there yet (`TSV082`): that is the ending it
+    lacks, or may hold it.
 - A play that runs past the end of a file stops there with a message (`TSR072`), below the file's last code or label,
   where the ending belongs. It does not go back to the file that called it: only `end` does that.
 - `end` ends the current file, also from inside a function or block, and returns to the file that `call`ed it.
@@ -5527,7 +5610,7 @@ Behavior:
   where the `end` fails whatever a block does.
   The message points to `call`, `goto`, or `exit`. Where the compiler cannot prove it, it is a warning (`TSV071`,
   [§13](#compile-errors-warnings-and-checks-when-the-script-runs)).
-- A file of declarations only (functions, global functions, speakers, globals without `default:`, and labels) runs
+- A file of declarations only (functions, global functions, speakers, enums, globals without `default:`, and labels) runs
   nothing on its own and needs no ending: a `call` of it comes back, and a `goto` into it is a compile error, until #9564
   makes it a warning ([§29](#29-script-files-and-paths)).
   ([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
@@ -5553,11 +5636,11 @@ Static analysis should warn, but not necessarily fail compilation, when:
 - statements are unreachable, also all of a file that no `goto` or `call` starts (`TSV065`)
   ([ADR 0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run, which this warning reports too; a
   fault there, of a type or of a known value, is a warning as well and does not stop compilation, but for what the rule
-  keeps a compile error there: written types, declarations, a storage key's type, names, syntax, and transfers; a wrong
-  default in a function that nothing calls is a warning too; by that rule, a value there that does not fit a written
-  type is a warning too, and the side of a test that no call can take is such code, both #7927; a fault in what a
-  followed variable leaves out is a warning too, and following it brings no warning of its own that the code never runs,
-  #7927);
+  keeps a compile error there: written types, declarations, a storage key's type, names, syntax, and transfers, but for
+  one to a file that is not there yet; a wrong default in a function that nothing calls is a warning too; by that rule,
+  a value there that does not fit a written type is a warning too, and the side of a test that no call can take is such
+  code, both #7927; a fault in what a followed variable leaves out is a warning too, and following it brings no warning
+  of its own that the code never runs, #7927);
 - an `exit` is declared but unreachable (`TSV066`);
 - a `wait` or timer has a length written in days or weeks, which counts only time while the Playroom is open (`TSV061`,
   [§27](#time));
@@ -7075,6 +7158,7 @@ call
 end
 exit
 global
+enum
 tagged
 save
 load
@@ -7336,7 +7420,7 @@ written, so no other error follows from it. `!=` stays the comparison, and `?` a
 TeaseScript writes 'and' with a space on each side instead of '&&': if a and b { say "both" }
 TeaseScript writes 'or' with a space on each side instead of '||': if a or b { say "one or both" }
 TeaseScript writes 'not' with a space on each side instead of '!': if not a { say "not a" }
-TeaseScript writes 'otherwise' with a space on each side instead of '??': let name = nickname otherwise "pet"
+TeaseScript writes 'otherwise' with a space on each side instead of '??': say nickname otherwise "pet"
 ```
 
 ### Reserved generic media controls

@@ -1209,15 +1209,14 @@ function keepsElements(owners: readonly Item[]): boolean {
 
 /**
  * The collector reads an object's own `first` or `last` as an element selection; the core makes it
- * opaque (`own`, what the tests of the read leave of it), beside the element where the owner may also be a collection.
+ * opaque, beside the element where the owner may also be a collection.
  */
 export function withOwnSelection(
   elements: readonly Item[],
   owners: readonly Item[],
   pass: CorePass,
-  own: readonly Item[] = [OWN_SELECTION],
 ): readonly Item[] {
   if (!owners.some((item) => item.tag === "object")) return elements;
-  if (owners.every((item) => item.tag === "object")) return own;
-  return mergeItems([...elements, ...own], pass.program.scope);
+  if (owners.every((item) => item.tag === "object")) return [OWN_SELECTION];
+  return mergeItems([...elements, OWN_SELECTION], pass.program.scope);
 }

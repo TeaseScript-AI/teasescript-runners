@@ -296,15 +296,21 @@ What it does not see, and why:
 
 - **A wrong value of the right kind,** as 3 for 4.
 - **What the compiler does not know the kind of.** Data from outside without a written type stays unknown, with its
-  parts. The checker also does not follow everything, as what a player chose. The report counts these expressions.
+  parts. The checker also does not follow everything, as what a player chose. It can lose track of a path through a key
+  of a dict, or through a worked-out number in a list, that the script tests with `is`, `case is` or a comparison with
+  `null`, as in `ages["ann"] is integer`. That can affect each read of the same path written the same way, also before
+  the test. The report counts all these expressions.
 - **What the compiler made for itself:** the parts of a `case`, of an ask or of a default, and the target of a `+=`. No
-  creator wrote those, and the checker answers only for what is written. An expression counts as one of them too where
-  the compiler made another at the same words, since the checker answers for one of the two. The report counts these.
+  creator wrote those, and the checker answers only for what is written. Where the compiler made another expression at the
+  same words of an instruction, the watch looks at neither, since the checker answers for one of the two; but it does
+  look at the last step of a tested path, as in `o["a"]["b"] == 2`. The report counts an expression as the compiler's
+  own only if that holds each time its words came by.
 - **What leaves no value of its own in the program:** a literal, whose kind is written in the program; what `+=` leaves
   in a variable or a part, or `x = x + ...`, which the runtime joins in its own store; whether a default is still to be
-  worked out; the steps of a path that is written to or whose method is called, and the name of what is called. A wrong
-  value there shows where an expression reads it. In `a otherwise b otherwise c otherwise d` where `a` is no `null`,
-  the watch looks at `a otherwise b` and at the whole, and not at the one between: it has the same value.
+  worked out; that the path in a test, as in `o["a"]["b"] == 2`, leads nowhere; the steps of a path that is written to or
+  whose method is called, and the name of what is called. A wrong value there shows where an expression reads it.
+  In `a otherwise b otherwise c otherwise d` where `a` is no `null`, the watch looks at `a otherwise b` and at the whole,
+  and not at the one between: it has the same value.
 - **Some rounds of a loop, for a value's parts and for a value such as a duration or a date:** see above.
 - **The parts of a value past the first 500,** those nearest to the whole first.
 

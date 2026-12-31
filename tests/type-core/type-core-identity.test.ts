@@ -641,6 +641,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: a tested operand (`#test`), an index' literal position; on the source, the call that the view has parentheses for, and the argument it gives back (`#placeRelays`)",
   ],
   "core/moments/walk.ts": [1, "a kind: parentheses hand a condition's two outcomes on (`passes`)"],
+  "core/named-forms.ts": [
+    1,
+    "a value, on the source: an `askForm`'s `fields:` through its parentheses (`namesSelectionField`)",
+  ],
   "core/narrowing/loop-exit-admission.ts": [
     6,
     "values: a literal's form, its sign's and unit's amounts, a text's parts, a tested operand, a condition's own parentheses",

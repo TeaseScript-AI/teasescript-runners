@@ -1,4 +1,5 @@
 import { DURATION_UNITS } from "../../language-facts.js";
+import { MISSING_KINDS } from "../model.js";
 import { isLazyDefaultOperation } from "../../lazy-defaults.js";
 import { lazyDefaultArgumentIndex, lazyDefaultCallOperation } from "../expression-children.js";
 import { expressionMayReferenceTemporary } from "../instruction-stream-analyses/instruction-facts.js";
@@ -19,6 +20,7 @@ import {
   validateTemporaryId,
 } from "../validation-support.js";
 import { PROPERTY_FIELDS, reportRepeatedNames, validateExpression } from "./expressions.js";
+import { validateOptionalLastingId } from "./lasting-ids.js";
 import {
   validateOptionalPartChecks,
   validateOptionalPlaceType,
@@ -36,8 +38,8 @@ import {
 } from "./file-store-lock-media.js";
 
 /**
- * A file and its entry, for a glob a non-empty list of them to pick from, or a computed target's expression. A
- * destination's file and target must also name that file's entry; the stream analysis checks that.
+ * A file and its entry, for a glob a non-empty list of them to pick from, a computed target's expression, or a missing
+ * scene. A destination's file and target must also name that file's entry; the stream analysis checks that.
  */
 function validateDestinationShape(
   value: unknown,
@@ -54,8 +56,15 @@ function validateDestinationShape(
     hasExactKeys(candidate, ["file", "target"]) &&
     nonNegativeSafeInteger(candidate.file) &&
     nonNegativeSafeInteger(candidate.target);
+  const missing = (candidate: unknown): boolean =>
+    isRecord(candidate) &&
+    hasExactKeys(candidate, ["what", "name"]) &&
+    MISSING_KINDS.some((what) => what === candidate.what) &&
+    typeof candidate.name === "string" &&
+    candidate.name !== "";
   if (
     !single(value) &&
+    !(isRecord(value) && hasExactKeys(value, ["missing"]) && missing(value.missing)) &&
     !(
       isRecord(value) &&
       hasExactKeys(value, ["pick"]) &&
@@ -70,8 +79,8 @@ function validateDestinationShape(
 
 /** Fields of instruction kinds whose case in validateInstruction does not already require exact keys. */
 const INSTRUCTION_FIELDS = fieldsByKind([
-  ["declareGlobal", "name", "value", "typeCheck", "placeType", "file"],
-  ["declareSpeaker", "name", "properties", "file"],
+  ["declareGlobal", "name", "lastingId", "value", "typeCheck", "placeType", "file"],
+  ["declareSpeaker", "name", "lastingId", "properties", "file"],
   ["setDefaultSpeaker", "name"],
   ["copyPlayerProfile"],
   ["enterScope"],
@@ -80,7 +89,7 @@ const INSTRUCTION_FIELDS = fieldsByKind([
   ["end"],
   ["goto", "target"],
   ["transfer", "mode", "destination"],
-  ["declareBinding", "name", "value", "typeCheck", "partChecks", "placeType"],
+  ["declareBinding", "name", "lastingId", "value", "typeCheck", "partChecks", "placeType"],
   ["prepareReference", "expression", "destinationTemporary", "reached"],
   ["validateAssignmentTarget", "target"],
   ["assign", "target", "value", "typeCheck", "requireExisting", "constantWrite", "partChecks"],
@@ -159,10 +168,12 @@ export function validateInstruction(
   switch (value.kind) {
     case "declareSpeaker":
       requireString(value.name, `${path}.name`, errors);
+      validateOptionalLastingId(value, path, errors);
       validateProperties(value.properties, `${path}.properties`, errors, temporaryCount);
       return;
     case "declareGlobal":
       requireString(value.name, `${path}.name`, errors);
+      validateOptionalLastingId(value, path, errors);
       validateExpression(value.value, `${path}.value`, errors, false, temporaryCount);
       validateOptionalTypeCheck(value, path, errors);
       validateOptionalPlaceType(value, path, errors);
@@ -189,6 +200,7 @@ export function validateInstruction(
       return;
     case "declareBinding":
       requireString(value.name, `${path}.name`, errors);
+      validateOptionalLastingId(value, path, errors);
       validateExpression(value.value, `${path}.value`, errors, false, temporaryCount);
       validateOptionalTypeCheck(value, path, errors);
       validateOptionalPartChecks(value, path, errors);

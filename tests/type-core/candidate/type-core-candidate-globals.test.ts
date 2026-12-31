@@ -456,10 +456,10 @@ test("a start value of operators, earlier globals, loads and host values has its
       'plan, checked at «global g: integer = (load("op." + "key", default: [1, 2])).random()»',
     ],
     [
-      "a custom field of the player, whose type the analysis does not know: no type a check gives (#4156 step 4)",
-      "global g = player.firstRank",
-      'refused "a part check of a start value" at «player.firstRank»',
-      "error at «player.firstRank»",
+      "an object's own field named like a selection, which the analysis reads as unknown (#5346): no type a check gives (#4156 step 4)",
+      "global g = { first: 7 }.first",
+      'refused "a part check of a start value" at «{ first: 7 }.first»',
+      "error at «{ first: 7 }.first»",
     ],
   ]);
 });
