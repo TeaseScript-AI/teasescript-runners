@@ -2,6 +2,7 @@ import type { CorePass } from "../answers.js";
 import { CapReached, joinParts, keep, keepText, keptParts, WorkLedger } from "../budget.js";
 import {
   keyPlace,
+  keptPath,
   type CallEvents,
   type Definition,
   type Key,
@@ -36,19 +37,14 @@ import {
   steps,
 } from "../charged-iteration.js";
 import { countIn, lowerBound } from "./statement-tree.js";
+import { propertyStep } from "../projection-steps.js";
 import type { Work } from "../solver.js";
 
 /*
- * Whether a narrowing definition G still answers a read at n (r4-403), taken over G's dependency keys with their
- * events: each dependency key's own events (the location's key with the keys below it, each prefix's own definitions,
- * each index or key variable's), the call sites where an owner of one of them, or a callable holding an invalidation of
- * a collection of the path, lies outside its activation, and the invalidation lists of the path's collections. Another
- * narrowing is never an event. Every event is counted in intervals of the dominator walk by binary search in those
- * existing lists, never in a copy per (key × node). For a read inside a loop that does not enclose G, and between G and
- * the read, a **preserving store** to the refined location itself is no event (r4-129): a store whose value keeps its
- * kinds within G's filtered kinds. A location's stores (its candidates, sorted) carry one tree of union demands, each
- * node the kinds of its range's values, whatever kind set asks: a query over a range checks O(log c) nodes, and a lost
- * fact re-runs only the nodes above its store and their readers.
+ * Whether a narrowing definition G still answers a read at n (r4-403): `README.md` gives its events. Each is counted in
+ * intervals of the dominator walk by binary search in the lists the stores have, never in a copy per (key × node); a
+ * location's stores carry one tree of union demands, so a query over a range checks O(log c) nodes, and a lost fact
+ * re-runs only the nodes above its store and their readers.
  */
 
 /** An event list of G with the word a first event in it gives. */
@@ -276,8 +272,9 @@ export class NarrowingEvents {
   /** The same, for a join outside #4251's bound, which the base policy judges (`#exact`). */
   readonly #baseWays = new Map<Narrowing, ContextWord | null>();
   readonly #statics = new Map<Narrowing, Map<number, Map<number, StaticEvents[]>>>();
-  /** Per narrowing, its event lists (by position), made once; per key, its prefixes' keys with definitions. */
+  /** Per narrowing, its event lists (by position) and its fields' keys; per key, its prefixes' keys with definitions. */
   readonly #eventsOf = new Map<Narrowing, readonly EventList[]>();
+  readonly #fieldsOf = new Map<Narrowing, readonly Key[]>();
   readonly #prefixesOf = new Map<Key, readonly Key[]>();
   /** Per loop head, its loop. */
   readonly #loops = new Map<FlowNode, FlowLoop>();
@@ -1025,6 +1022,8 @@ export class NarrowingEvents {
     ];
     for (const prefix of each(work, "eventSteps", this.#prefixes(g)))
       lists.push([this.#texts(prefix, false), "branch"]);
+    for (const field of each(work, "eventSteps", this.#fields(g)))
+      lists.push([this.#texts(field, false), "branch"]);
     for (const variable of each(work, "eventSteps", g.variables))
       lists.push([this.#texts(variable, true), "branch"]);
     // (a collection's invalidation changes the element read, the `member` word, as its own store's word is `branch`)
@@ -1151,6 +1150,32 @@ export class NarrowingEvents {
   }
 
   /**
+   * Where G's path reads a selection (`first`, `last`), which its key has as an element, the key of an object's own
+   * field of the name, if a store writes that field (r4-581): it ends G as a prefix's own store does, once per G. A
+   * store below the field stands at the element, or is of another receiver, and changes nothing here.
+   */
+  #fields(g: Narrowing): readonly Key[] {
+    this.#work.charge("eventSteps");
+    const known = this.#fieldsOf.get(g);
+    if (known !== undefined) return known;
+    const work = this.#work;
+    const { stored, byKey } = this.pass.definitions;
+    const names = mapped(work, "eventSteps", g.path.steps, (step) =>
+      step.kind === "property" && step.selects ? propertyStep(step.name) : null,
+    );
+    const fields = some(work, "eventSteps", names, (name) => name !== null)
+      ? passing(
+          work,
+          "eventSteps",
+          stored.beside(g.path.root, keptPath(work, g.key), names),
+          (key) => some(work, "eventSteps", byKey.get(key) ?? [], (d) => d.kind === "whole"),
+        )
+      : [];
+    this.#fieldsOf.set(g, fields);
+    return fields;
+  }
+
+  /**
    * G's event lists, once per G: its dependency keys' own events, the call sites that may store one of them
    * (`#callEvents`), the invalidations.
    */
@@ -1168,6 +1193,13 @@ export class NarrowingEvents {
         word: "branch",
         own: false,
         key: prefix,
+      });
+    for (const field of each(this.#work, "eventSteps", this.#fields(g)))
+      events.push({
+        positions: lists.definitionsOf(field).eventPositions,
+        word: "branch",
+        own: false,
+        key: field,
       });
     for (const variable of each(this.#work, "eventSteps", g.variables))
       events.push({
@@ -1189,9 +1221,9 @@ export class NarrowingEvents {
 
   /**
    * G's call events, once per G: the call sites that may run a callable that stores one of its dependency keys, a prefix
-   * or a key below (other than its declaring one), or an index variable, or that holds an invalidation of a collection
-   * of G's, ordinary code may run it and it is not the collection's activation. The callables are handed to
-   * `DefinitionIndex.callEvents` one by one, not copied, so its bound stops the walk.
+   * or a key below (other than its declaring one), an own field its path may lead through, or an index variable, or that
+   * holds an invalidation of a collection of G's, ordinary code may run it and it is not the collection's activation.
+   * The callables are handed to `DefinitionIndex.callEvents` one by one, not copied, so its bound stops the walk.
    */
   #callEvents(g: Narrowing): CallEvents {
     this.#work.charge("ownerSteps");
@@ -1199,7 +1231,8 @@ export class NarrowingEvents {
     if (known !== undefined) return known;
     const { definitions } = this.pass;
     const work = this.#work;
-    if (g.variables.length === 0 && g.collections.length === 0) {
+    const fields = this.#fields(g);
+    if (g.variables.length === 0 && g.collections.length === 0 && fields.length === 0) {
       const calls = definitions.callEventsOf(g.key);
       this.#callsOf.set(g, calls);
       return calls;
@@ -1207,6 +1240,7 @@ export class NarrowingEvents {
     const found: (readonly Callable[])[] = [];
     const keys = [g.key];
     for (const variable of each(work, "ownerSteps", g.variables)) keys.push(variable);
+    for (const field of each(work, "ownerSteps", fields)) keys.push(field);
     for (const key of each(work, "ownerSteps", keys)) {
       const storers = definitions.storersOf(key);
       if (storers === null) {
@@ -1269,6 +1303,7 @@ export class NarrowingEvents {
     return (
       handlers.handlerTouches(g.key) ||
       some(work, "eventSteps", g.variables, (variable) => handlers.handlerTouches(variable)) ||
+      some(work, "eventSteps", this.#fields(g), (field) => handlers.handlerTouches(field)) ||
       some(
         work,
         "eventSteps",
