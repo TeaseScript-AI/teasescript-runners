@@ -196,6 +196,7 @@ const INTRODUCTION_KEYS = {
   ...PUBLICATION_KEYS,
   planToken: true,
   metadata: true,
+  keys: true,
   liveEventSequence: true,
   historyKey: true,
 } as const satisfies Carried<Introduction>;
@@ -1237,9 +1238,9 @@ test("a session of generated code plays audio and video from the Playroom's load
 
 /** An outside edit of the stored value `key`; `value` may be one no storage holds, which the engine refuses. */
 const edit =
-  (key: string, value: unknown): Step =>
+  (key: string, value: unknown, expected: number): Step =>
   (recorder, session) =>
-    recorder.request(session, "applyStorageEdit", { key, value: asMalformed(value) });
+    recorder.request(session, "applyStorageEdit", { key, value: asMalformed(value), expected });
 
 /** The field `key` of a kept session's text as JSON, wherever its engine's format puts it: the first found. */
 function keptField(json: string, key: string): string | undefined {
@@ -1267,11 +1268,11 @@ test("a session of generated code starts with stored values, takes outside edits
     persistentScriptStorage: true,
   };
   // At the ask: an edit the session takes, and one whose value no storage holds.
-  const before = [edit("other", 11), edit("other", { kind: "unknown" })];
+  const before = [edit("other", 11, 9), edit("other", { kind: "unknown" }, 11)];
   const after: Step[] = [
     (recorder, session) => typed("7")(recorder, session, waitingFor(session).actionId),
     // `save level` waits for the host's write, which an edit does not pass.
-    edit("other", 12),
+    edit("other", 12, 11),
     (recorder, session) =>
       recorder.request(session, "completeStorageWrite", {
         actionId: pendingPlayerRuntimeStorageWrite(session.state)!.actionId,

@@ -91,7 +91,7 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     ["creation", ["BridgeClient.request"]],
   "player/vue/src/session/persistence/useSessionTransfer.ts useSessionTransfer > importSession > owned:callback > replaceSession > admit:callback#2":
     ["creation", ["BridgeClient.request"]],
-  // The import's stage, commit and first finish in the keep work slot, which ends by running a keep asked meanwhile.
+  // The import's transaction in the keep work slot, which ends by running a keep asked meanwhile.
   "player/vue/src/session/persistence/useSessionTransfer.ts useSessionTransfer > importSession > owned:callback > replaceSession > operationReplacement:callback":
     ["none", ["BridgeClient.request"]],
   // A session read for an import, released by the dialog that no longer imports it; a transfer's own, like its read.
@@ -222,7 +222,7 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
   ],
   "player/vue/src/development/scenarioStart.ts prepareScenario > then:callback#1": [
     "creation",
-    ["BridgeClient.signal"],
+    ["BridgeClient.request", "BridgeClient.signal"],
   ],
   "player/vue/src/development/scenarioStart.ts prepareScenario > then:callback#2": [
     "creation",
@@ -407,6 +407,17 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     ["none", ["BridgeClient.request"]],
   "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > keepSessionLater > function":
     ["none", ["BridgeClient.request"]],
+  // Clear and Debug's edit without a session, after which a keep asked meanwhile runs (`keepWork`); what Clear ends.
+  "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > clearRoom": [
+    "none",
+    ["BridgeClient.request"],
+  ],
+  "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > editValue": [
+    "none",
+    ["BridgeClient.request"],
+  ],
+  "player/vue/src/session/persistence/useSavedValues.ts useSavedValues > clearScriptStorage > clearRoom:callback":
+    ["lifecycle", ["BridgeClient.request", "BridgeClient.signal"]],
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > lock > cancel": [
     "own observation",
     ["BridgeClient.request"],
@@ -421,19 +432,14 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     ["creation", ["BridgeClient.request"]],
   "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > prepareKept > owned:callback > commit:callback":
     ["creation", ["BridgeClient.signal"]],
-  // A Start's recheck over an import whose result is unknown: the kept session's restore, and the Continue it offers.
-  "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > prepareKept > owned:callback > commit:callback > function":
-    ["creation", ["BridgeClient.request", "BridgeClient.signal"]],
-  "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > recheckImport > owned:callback":
-    ["creation", ["BridgeClient.request"]],
-  "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > recheckImport > owned:callback > commit:callback#1":
-    ["creation", ["BridgeClient.signal"]],
-  // The Start a recheck lets go on.
-  "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > beginClicked > then:callback":
-    ["creation", ["BridgeClient.request", "BridgeClient.signal"]],
   // The hosted room's begin, at the parent's acceptance of the choice it prepared: Start, Continue or Restart.
   "player/vue/src/shell/hostedRoom.ts hostedRoom > onBegin:callback": [
     "creation",
+    ["BridgeClient.request", "BridgeClient.signal"],
+  ],
+  // The hosted room's last keep, asked and observed (`keepCapture`) as the player leaves it, which ends its session.
+  "player/vue/src/shell/hostedRoom.ts hostedRoom > onLeave:callback": [
+    "lifecycle",
     ["BridgeClient.request", "BridgeClient.signal"],
   ],
   "player/vue/src/session/activation/work/continue.ts continueRestored > catch:callback": [
@@ -556,6 +562,17 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     "lifecycle",
     ["BridgeClient.request", "BridgeClient.signal"],
   ],
+  // Debug's Storage tab: a running session's keep is tried first, which stores the values it changed.
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession > readSavedData": [
+    "none",
+    ["BridgeClient.request"],
+  ],
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession > savedScripts": [
+    "none",
+    ["BridgeClient.request"],
+  ],
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession > openParentTransfer > function > heldForParent:callback":
+    ["none", ["BridgeClient.request"]],
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > tryOnScopeDispose:callback": [
     "lifecycle",
     ["BridgeClient.request", "BridgeClient.signal"],
@@ -565,13 +582,18 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     ["lifecycle", ["BridgeClient.request", "BridgeClient.signal"]],
   "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > startKeeping > useEventListener:callback.2":
     ["clock: keepCapture", ["BridgeClient.request"]],
-  // The save's time-driven moments (#5955): a long wait or a sound that begins, and the interval.
+  // The save's time-driven moments (#5955): a long wait or a sound that begins, and the interval, which observes only
+  // while time runs; and an error stop, whose frozen session takes no observation.
   "player/vue/src/session/persistence/keepMoments.ts useKeepMoments > useIntervalFn:callback": [
     "clock: keepCapture",
     ["BridgeClient.request"],
   ],
   "player/vue/src/session/persistence/keepMoments.ts useKeepMoments > watch:callback#1": [
     "clock: keepCapture",
+    ["BridgeClient.request"],
+  ],
+  "player/vue/src/session/persistence/keepMoments.ts useKeepMoments > watch:callback#3": [
+    "none",
     ["BridgeClient.request"],
   ],
   // An admitted answer's save, which the ledger renews; the section that sent the answer observed the clock (#6368).
@@ -585,11 +607,7 @@ export const ENTRIES: Readonly<Record<string, readonly [Policy, readonly string[
     "own observation",
     ["BridgeClient.request"],
   ],
-  "player/vue/src/session/persistence/useSavedValues.ts useSavedValues > watchWrites > watch:callback#1 > then:callback.1":
-    ["none", ["BridgeClient.request"]],
-  "player/vue/src/session/persistence/useSavedValues.ts useSavedValues > watchWrites > watch:callback#1 > then:callback.2":
-    ["none", ["BridgeClient.request"]],
-  "player/vue/src/session/persistence/useSavedValues.ts useSavedValues > watchWrites > watch:callback#1 > yieldThenReport > setTimeout:callback":
+  "player/vue/src/session/persistence/useSavedValues.ts useSavedValues > watchWrites > watch:callback > setTimeout:callback":
     ["none", ["BridgeClient.request"]],
   "player/vue/src/session/useRuntimeSceneClock.ts useRuntimeSceneClock > catchUp > function": [
     "clock scheduling",
@@ -626,24 +644,12 @@ export const ESCAPES: Readonly<Record<string, Policy>> = {
   // `settle`: its success is the creation.
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > startFrom {handoff}":
     "creation",
-  // A recovery's Start over an import whose result is unknown hands on the recheck its click runs first.
-  "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > recover {recheck}":
-    "creation",
-  // The recovery's offer, read over an import whose result is unknown, keeps the recheck its Start's click runs first.
-  "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > lose > then:callback {recheck}":
-    "creation",
-  // The Playroom's own restart, finding no save over an import whose result is unknown, keeps the recheck likewise.
-  "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > restartBySelf {recheck}":
-    "creation",
   // A Start with Choose outcomes on goes on once its plan's debug form is loaded.
   "player/vue/src/session/activation/useSessionActivation.ts useSessionActivation > startedSession > run {begin}":
     "creation",
   // A Continue's control, issued once the restored plan's debug form is loaded.
   "player/vue/src/session/useRandomControl.ts useRandomControl > prepareControl {given}":
     "clock: randomControl",
-  // A restored session the offer does not go on with is released in the host.
-  "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > restoreKept {releasing}":
-    "lifecycle",
   "player/vue/src/session/useCallView.ts useCallView {followCallView}": "lifecycle",
   "player/vue/src/session/useSessionMedia.ts useSessionMedia > watchMedia {catchUp}":
     "clock scheduling",
@@ -761,16 +767,24 @@ export const FOLLOWED: readonly string[] = [
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > adoptRandom {adoptRandom}",
 
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > showSession {showSession}",
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession > showSession {showGivenSession}",
 
   "player/vue/src/session/usePlayerSession.ts usePlayerSession {retireRewind}",
   "player/vue/src/session/persistence/useSavedValues.ts useSavedValues > clearScriptStorage {clearScriptStorage}",
   "player/vue/src/session/persistence/useSavedValues.ts useSavedValues > editSavedData {editSavedData}",
+  "player/vue/src/session/persistence/useSavedValues.ts useSavedValues {endSession}",
   "player/vue/src/session/persistence/useSavedValues.ts useSavedValues {inputSection}",
   "player/vue/src/session/persistence/useSavedValues.ts useSavedValues {retireRewind}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession > retireRewind {retireRewind}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession {clearScriptStorage}",
   "player/vue/src/session/usePlayerSession.ts usePlayerSession {editSavedData}",
   "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > keepSessionLater {keepSessionLater}",
+  "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > clearRoom {clearRoom}",
+  "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > editValue {editValue}",
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession > keep {keep}",
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession > leaveRoom {leaveRoom}",
+  "player/vue/src/session/useSessionRewind.ts useSessionRewind > keep {keep}",
+  "player/vue/src/session/useSessionRewind.ts useSessionRewind {keep}",
   "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > keepWork {keepWork}",
   "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > discardAtStop {discardAtStop}",
   "player/vue/src/session/persistence/useKeptSession.ts useKeptSession > prepareKept {prepareKept}",
@@ -790,6 +804,9 @@ export const FOLLOWED: readonly string[] = [
   "player/vue/src/session/usePlayerSession.ts usePlayerSession {toStartPage}",
   "player/vue/src/session/persistence/useSavedDataTransfer.ts useSavedDataTransfer > importSavedData {importSavedData}",
   "player/vue/src/session/persistence/useSavedDataTransfer.ts useSavedDataTransfer {endSession}",
+  "player/vue/src/session/persistence/useSavedDataTransfer.ts useSavedDataTransfer > savedScripts {savedScripts}",
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession > savedScripts {savedScripts}",
+  "player/vue/src/session/usePlayerSession.ts usePlayerSession {savedScripts}",
   "player/vue/src/session/persistence/useSavedDataTransfer.ts useSavedDataTransfer > importSavedData > importScripts > slot {keepWork}",
   "player/vue/src/session/persistence/useSavedDataTransfer.ts useSavedDataTransfer > replaceOwnInDebugRoom > slot {keepWork}",
   "player/vue/src/session/persistence/useSavedDataTransfer.ts useSavedDataTransfer {retireRewind}",

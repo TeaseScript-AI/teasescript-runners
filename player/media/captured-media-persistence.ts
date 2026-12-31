@@ -29,20 +29,20 @@ export function capturedMediaReferences(value: SerializableRuntimeValue): Set<st
   return found;
 }
 
-/** A script-storage provider that keeps saved captured media durable; `drain` waits for issued work and stops it. */
+/** A scope's saved values whose captured media are kept durable; `drain` waits for issued work and stops it. */
 export interface CapturedMediaStorage extends ScriptStorageProvider {
   /** Resolves once every operation issued so far finished; later operations still run. */
   flush(): Promise<void>;
   /** Rejects later operations and resolves once every issued operation finished. */
   drain(): Promise<void>;
   /**
-   * The same storage for one persistence operation (`persistence-ownership.ts`), in the same issue order: `owner` admits
-   * each call it makes of the provider and the media store, and applies what promotion stored.
+   * The same values for one persistence operation (`persistence-ownership.ts`), read in the same issue order: `owner`
+   * admits each read.
    */
   forOperation(owner: PersistenceOwnership): ScriptStorageProvider;
   /**
-   * For `owner`, in the same issue order: stores the media `entries` reference, as their `replace` would, then runs
-   * `replace`, which replaces the values itself, as a session import's commit does.
+   * For `owner`, in the same issue order: stores the media `entries` reference, then runs `replace`, which replaces the
+   * values, as an import's commit does.
    */
   replacingWith(
     owner: PersistenceOwnership,
@@ -67,29 +67,13 @@ export function withCapturedMedia(
     queue = next.catch(() => {});
     return next;
   };
-  // The operations on `values`, whose promotion stores through `promote`, in the one issue order.
-  const queued = (
-    values: ScriptStorageProvider,
-    promote: (references: Set<string>) => Promise<void>,
-  ): ScriptStorageProvider => ({
+  const queued = (values: ScriptStorageProvider): ScriptStorageProvider => ({
     scope: provider.scope,
     load: () => enqueue(() => values.load()),
-    write: (key, value) =>
-      enqueue(async () => {
-        await promote(capturedMediaReferences(value));
-        await values.write(key, value);
-      }),
-    replace: (entries) =>
-      enqueue(async () => {
-        for (const entry of entries) await promote(capturedMediaReferences(entry.value));
-        await values.replace(entries);
-      }),
-    clear: () => enqueue(() => values.clear()),
   });
   return {
-    ...queued(provider, (references) => media.promote(references)),
-    forOperation: (owner) =>
-      queued(owner.values(provider), (references) => media.promote(references, owner)),
+    ...queued(provider),
+    forOperation: (owner) => queued(owner.values(provider)),
     replacingWith: (owner, entries, replace) =>
       enqueue(async () => {
         for (const entry of entries)
@@ -187,8 +171,8 @@ export interface CapturedMediaPersistence extends CapturedMediaStorage {
 
 /**
  * Prepares captured-media persistence for a mounted Playroom in the only safe order: an opportunistic sweep while no
- * Playroom of the scope is live, then the shared live lock. Every `load()` and `write()` waits for that preparation, so a
- * Start reads its saved values fresh, and only under the live lock. Without the lock where locks exist, durable media
+ * Playroom of the scope is live, then the shared live lock. Every `load()` waits for that preparation, so a Start reads
+ * its saved values fresh, and only under the live lock. Without the lock where locks exist, durable media
  * writes are disabled so they can never race another Playroom's sweep.
  */
 export function capturedMediaStorage(
@@ -209,20 +193,11 @@ export function capturedMediaStorage(
   return {
     scope: provider.scope,
     load: async () => (await ready, storage.load()),
-    write: async (key, value) => (await ready, storage.write(key, value)),
-    replace: async (entries) => (await ready, storage.replace(entries)),
-    clear: async () => (await ready, storage.clear()),
     flush: async () => (await ready, storage.flush()),
     drain: () => storage.drain(),
     forOperation(owner) {
       const view = storage.forOperation(owner);
-      return {
-        scope: provider.scope,
-        load: async () => (await ready, view.load()),
-        write: async (key, value) => (await ready, view.write(key, value)),
-        replace: async (entries) => (await ready, view.replace(entries)),
-        clear: async () => (await ready, view.clear()),
-      };
+      return { scope: provider.scope, load: async () => (await ready, view.load()) };
     },
     replacingWith: async (owner, entries, replace) => (
       await ready,

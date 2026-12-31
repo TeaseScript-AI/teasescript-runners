@@ -1,4 +1,4 @@
-import type { InteractionAccessibleName } from "../../src/plan/model.js";
+import type { InteractionAccessibleName, StorageKeyPlan } from "../../src/plan/model.js";
 import { IMAGE_SKIP_TEXT } from "../../src/image-input.js";
 import { PLAYER } from "../../src/speaker-terms.js";
 import { DEFAULT_TEMPORAL_CONTEXT, type TemporalContext } from "../../src/temporal.js";
@@ -112,6 +112,8 @@ export interface PlayerSession extends PlayerSessionView {
   readonly missingNames: readonly MissingName[];
   /** The key Debug's rewind history names this session's event log by. */
   readonly historyKey: string;
+  /** The storage keys of its release that have a lasting ID (`storageSlots`). */
+  readonly keys: readonly StorageKeyPlan[];
   /**
    * What all publications of the session share (its store): while any of them is reachable, the host keeps the
    * session; once none is, the bridge releases it there.
@@ -553,6 +555,10 @@ export function playerRuntimeAwaitsHost(
     (pending !== null && actionAwaitsHost(pending))
   );
 }
+
+/** Whether `session` has nothing more to play; one paused at its first draw is `ready` and has. */
+export const hasEnded = ({ state }: { readonly state: Pick<PlayerRunnerView, "status"> }) =>
+  state.status === "halted" || state.status === "failed";
 
 /**
  * Whether the session waits for the player or for time, and for nothing else: the states at which Debug's rewind admits

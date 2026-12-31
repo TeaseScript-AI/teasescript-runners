@@ -598,6 +598,8 @@ field ends the list before that, also inside brackets.
 | `TSV085` | Unknown enum entry | error | name pass |
 | `TSV086` | Enum data that is not fixed | error | name pass |
 | `TSV087` | Storage key that the language keeps | error | name pass |
+| `TSV088` | Two lasting IDs for one storage key | error | name pass |
+| `TSV089` | `load` without the lasting ID that its key has | warning | name pass |
 | `TSV093` | Lasting ID where nothing is made that has one | error | name pass |
 
 ## Tags (TST)

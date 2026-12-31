@@ -194,20 +194,34 @@ say total // 10; step is not visible here
 
 **Syntax:** `global name~ID = value` · `global const name~ID = value` · `function name~ID { … }` · `speaker name~ID { … }` ·
 at the top level of a file `let name~ID = value` · `const name~ID = value`
+· in a key `load("key~ID", default: value)` · `load("part~ID.${name}", default: value)`
 
 The ID stays when a creator renames the thing, so that a save still finds it. The tools are to write it; never make one
 up. It stands once, where the name is made; everywhere else write the name alone.
 
+- **A storage key** has its ID at each `load`, and at its `save` only where nothing loads it. Write `save` and `delete`
+  with the key alone. In a key with `${`, the ID stands before the first one and is of every key with that fixed part.
 - **Fails:** an ID at a use, a local variable, a parameter or a label; signs other than five digits or small letters
-  without `i`, `l`, `o` and `u`; one ID on two things.
-- **Status:** Partly built: the compiler reads and checks the IDs, but the Playroom does not play a script with one yet
-  (#9512), and a storage key cannot have one (#9513) ·
+  without `i`, `l`, `o` and `u`; one ID on two things; two IDs for one key; when it runs, a key worked out in play that
+  ends on the ID of a storage key in this script and has none itself.
+- **What a new name still loses:** the value of a player who never played the release that first had the ID; a key worked
+  out wholly in play, and a saved list of key names. Going back to a release without the ID starts at the defaults.
+  For a player who skipped that release, load the old name too, in the code for an older `lastVersion` (not built).
+  What an older release saves in a second tab, open beside the new one, is lost where the key is renamed before the next
+  Start, and a value that it deletes comes back.
+  Where two fixed parts with an ID each come to name one key, as `a.` and `a.b.` that got theirs in releases apart, or
+  one renamed to the other, a Start can keep the older of its two values: that under the shorter part.
+  Before you move or remove an ID, look up what had it in your previous version: an error can say only where it is today.
+- **Status:** Built for storage keys. A session kept in the middle does not use the ID of a name yet (#9512) ·
   [§14](specifications/accepted-syntaxes-v30.md#lasting-ids)
 
 ```tease
 let score~k3x9m = 0
 score += 5
 say "You have ${score} points."
+
+let best = load("best~m4q8t", default: 0)
+if score > best { save score as "best" }
 ```
 
 ### Types
