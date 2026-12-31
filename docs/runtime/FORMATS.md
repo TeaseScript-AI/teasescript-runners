@@ -225,10 +225,7 @@ Fields of one kind:
 | `haltSession`; `halt`; `stopAllTimersForSessionEnd`; `stopAllMediaForSessionEnd` | `src/runtime/operations/session-end.ts`; `src/runtime/chain/session.ts`; `src/runtime/operations/timer-lifecycle.ts`; `src/runtime/operations/media-lifecycle.ts` | what `exit` clears: the generated session's `halt` stops the timers, with the queue, and the media, then calls `haltSession`, which clears the session's fields |
 | `QUEUE_USES` | `tests/plan/handle-operations.test.ts` | each file's uses of the queue, `pendingTimerHandlers` |
 
-The revisions. A change that raises one writes its pull request behind it, `= 119; // #9630`, so that two changes that
-take one number conflict in Git instead of sharing it. If your change alters the format too, settle that conflict with
-the next number and your own pull request, else two formats have one number; if it does not, as where it is stacked on
-the change that raised it, keep the line of `main`:
+The revisions:
 
 | Name | File | Holds |
 | --- | --- | --- |
