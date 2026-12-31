@@ -498,7 +498,7 @@ export const ADMISSION_FAMILIES: readonly WorkFamily[] = [
     program: (k) =>
       main(
         lines(
-          'let flag = askBoolean "F"',
+          'let flag = askChoice "F"',
           "let pool = hostValue",
           rows(k, () => "if flag { pool = hostValue }"),
           rows(k, (i) => (variant === "reads" ? "repeat pool {}" : `let out${i}: integer = pool`)),
@@ -666,7 +666,7 @@ export const ADMISSION_FAMILIES: readonly WorkFamily[] = [
     program: (k) =>
       main(
         lines(
-          `let box = [${Array.from({ length: k }, (_, i) => `(askChoice {text: "${i}", value: ${i}})`).join(", ")}]`,
+          `let box = [${Array.from({ length: k }, (_, i) => `(askChoice [{text: "${i}", value: ${i}}])`).join(", ")}]`,
           rows(k, (i) => `repeat box[${i}] {}`),
           "exit",
         ),
@@ -736,11 +736,11 @@ export const ADMISSION_FAMILIES: readonly WorkFamily[] = [
   // (`steepCounters`, `type-core-work-c.test.ts`).
   {
     name: "I1106-nested-choices",
-    measures: '`[askChoice "0", askChoice "1", …]` at k, k nested choices, its element read',
+    measures: '`[askChoice ["0"], askChoice ["1"], …]` at k, k nested choices, its element read',
     program: (k) =>
       main(
         lines(
-          `let box = [${Array.from({ length: k }, (_, i) => `askChoice "${i}"`).join(", ")}]`,
+          `let box = [${Array.from({ length: k }, (_, i) => `askChoice ["${i}"]`).join(", ")}]`,
           "say box[0]",
           "exit",
         ),
@@ -751,7 +751,7 @@ export const ADMISSION_FAMILIES: readonly WorkFamily[] = [
     measures:
       '`askChoice [(askChoice [(…), "alt"]), "alt"]` at k, k nested choices in lists of two, read',
     program: (k) => {
-      let expression = 'askChoice "seed"';
+      let expression = 'askChoice ["seed"]';
       for (let i = 1; i < k; i += 1) expression = `askChoice [(${expression}), "alt"]`;
       return main(lines(`let box = ${expression}`, "say box", "exit"));
     },
@@ -765,7 +765,7 @@ export const ADMISSION_FAMILIES: readonly WorkFamily[] = [
     name: `G3-nested-${shape}`,
     measures: `G3 2c: k nested ${shape} around one variable, read`,
     program: (k: number) => {
-      let value = shape === "choices" ? "askChoice seed" : "seed";
+      let value = shape === "choices" ? "askChoice [seed]" : "seed";
       for (let i = shape === "choices" ? 1 : 0; i < k; i += 1) value = wrap(value);
       return main(lines('let seed = "origin"', `let out = ${value}`, "say out", "exit"));
     },

@@ -7,5 +7,5 @@ say "Welcome", instant
 let opening = chance(50)
 say "opening ${opening}", instant
 save 1 as "opening.visits"
-let finish = askChoice end: "End"
+let finish = askChoice end: ["End"]
 exit

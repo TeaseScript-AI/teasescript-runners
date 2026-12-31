@@ -390,7 +390,11 @@ export const VALUE_CLASS_SITES: readonly WorkFamily[] = [
       ["removals", (i: number) => `[a${i}].removeFirst()`, "a removal's result"],
       ["copies", (i: number) => `[a${i}].take(1)[0]`, "an element of a copy"],
       ["sums", (i: number) => `([a${i}] + [a${i}])[0]`, "an element of a list `+`"],
-      ["choices", (i: number) => `askChoice {text: "a", value: a${i}}`, "a choice's answer"],
+      [
+        "choices",
+        (i: number) => `(askChoice {text: "a", value: a${i}}, {text: "b", value: a${i}})`,
+        "a choice's answer",
+      ],
     ] as const
   ).map(([family, member, what]): WorkFamily => ({
     name: `S6c-choice-${family}`,
