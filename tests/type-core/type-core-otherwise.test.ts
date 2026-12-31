@@ -143,8 +143,8 @@ const cells: readonly (readonly [string, string, string])[] = [
   ],
   [
     "otherwise/mixed-known-host",
-    'let choice = askBoolean "?"\nlet input: integer? = 1\nif choice { input = hostValue }\nlet result = input otherwise "bad"\nsay result',
-    "compile-error | written-target@72:W written-target@113:E | copy-type:input[integer,null] copy-typeB:input[integer,null]",
+    'let choice = askChoice "?"\nlet input: integer? = 1\nif choice { input = hostValue }\nlet result = input otherwise "bad"\nsay result',
+    "compile-error | written-target@71:W written-target@112:E | copy-type:input[integer,null] copy-typeB:input[integer,null]",
   ],
   [
     "otherwise/element",
@@ -273,8 +273,8 @@ const cells: readonly (readonly [string, string, string])[] = [
   // (a known value that may be null, unwritten: its kind decides, so a fallback of another kind is V30 §18's error)
   [
     "otherwise/known-or-null",
-    'let choice = askBoolean "?"\nlet a = 1\nif choice { a = null }\nsay a otherwise "bad"',
-    "compile-error | written-target@77:E |",
+    'let choice = askChoice "?"\nlet a = 1\nif choice { a = null }\nsay a otherwise "bad"',
+    "compile-error | written-target@76:E |",
   ],
   [
     "chain/unknown-link",

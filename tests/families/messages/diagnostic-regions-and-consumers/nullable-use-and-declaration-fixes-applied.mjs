@@ -476,11 +476,11 @@ const captured = [
   ],
   [
     "fixture-pasted/641",
-    'function f { if askBoolean("Value?") { return 1 } }\nlet value = f()\nif value != null { repeat value {} }\nexit\n',
+    'function f { if askChoice("Value?") { return 1 } }\nlet value = f()\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/642",
-    'function f { if askBoolean("Value?") { return 1 } }\nrepeat f() otherwise 0 {}\nexit\n',
+    'function f { if askChoice("Value?") { return 1 } }\nrepeat f() otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/650",
@@ -490,11 +490,11 @@ const captured = [
   ["fixture-pasted/670", 'let n: integer | string = 1\nn = "bad"\nrepeat n {}\nexit\n'],
   [
     "fixture-pasted/691",
-    'let x = "s"\nif askBoolean("Clear?") { x = null }\nif x != null { say x.length }\nexit\n',
+    'let x = "s"\nif askChoice("Clear?") { x = null }\nif x != null { say x.length }\nexit\n',
   ],
   [
     "fixture-pasted/692",
-    'let x = "s"\nif askBoolean("Clear?") { x = null }\nsay (x otherwise "").length\nexit\n',
+    'let x = "s"\nif askChoice("Clear?") { x = null }\nsay (x otherwise "").length\nexit\n',
   ],
   ["fixture-pasted/694", "let x = 1\nsay toString(x).length\nexit\n"],
   ["fixture-pasted/698", "let xs = []\nif xs.length > 0 { say xs.last }\nexit\n"],
@@ -542,7 +542,7 @@ const captured = [
   ["fixture-pasted/851", 'let a = 1\nlet b: integer | string = a\nb = "s"\nexit\n'],
   [
     "fixture-pasted/854",
-    'let xs = [1]\nif askBoolean("Change?") { xs = [] }\nif xs.length > 0 { say xs.first }\nexit\n',
+    'let xs = [1]\nif askChoice("Change?") { xs = [] }\nif xs.length > 0 { say xs.first }\nexit\n',
   ],
   [
     "fixture-pasted/863",
@@ -570,27 +570,27 @@ const captured = [
   ],
   [
     "fixture-pasted/982",
-    'let value: string | integer = "s"\nif askBoolean("Change?") { value = 1 }\nif value is string { say value.length }\nexit\n',
+    'let value: string | integer = "s"\nif askChoice("Change?") { value = 1 }\nif value is string { say value.length }\nexit\n',
   ],
   [
     "fixture-pasted/997",
-    'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nlet value = load(keyA, default: null)\nif value is integer { raw = value }\nif askBoolean("Second ingress?") { raw = load(keyB, default: null) }\nif askBoolean("Opaque source?") { raw = player.firstName }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
+    'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nlet value = load(keyA, default: null)\nif value is integer { raw = value }\nif askChoice("Second ingress?") { raw = load(keyB, default: null) }\nif askChoice("Opaque source?") { raw = player.firstName }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
   ],
   [
     "fixture-pasted/998",
-    'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askBoolean("Second ingress?") { let value = load(keyB, default: null)\nif value is integer { raw = value } }\nif askBoolean("Opaque source?") { raw = player.firstName }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
+    'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askChoice("Second ingress?") { let value = load(keyB, default: null)\nif value is integer { raw = value } }\nif askChoice("Opaque source?") { raw = player.firstName }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
   ],
   [
     "fixture-pasted/999",
-    'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askBoolean("Second ingress?") { raw = load(keyB, default: null) }\nif askBoolean("Opaque source?") { let value = player.firstName\nif value is integer { raw = value } }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
+    'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askChoice("Second ingress?") { raw = load(keyB, default: null) }\nif askChoice("Opaque source?") { let value = player.firstName\nif value is integer { raw = value } }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
   ],
   [
     "fixture-pasted/1000",
-    'player.copyFrom(playerProfile)\nlet keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askBoolean("Second ingress?") { raw = load(keyB, default: null) }\nif askBoolean("Opaque source?") { raw = player.firstName }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
+    'player.copyFrom(playerProfile)\nlet keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askChoice("Second ingress?") { raw = load(keyB, default: null) }\nif askChoice("Opaque source?") { raw = player.firstName }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
   ],
   [
     "fixture-pasted/1001",
-    'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askBoolean("Second ingress?") { raw = load(keyB, default: null) }\nif askBoolean("Opaque source?") { raw = player.firstName }\nif raw is integer { repeat raw {} }\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
+    'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askChoice("Second ingress?") { raw = load(keyB, default: null) }\nif askChoice("Opaque source?") { raw = player.firstName }\nif raw is integer { repeat raw {} }\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
   ],
   [
     "fixture-pasted/1004",
@@ -602,11 +602,11 @@ const captured = [
   ],
   [
     "fixture-pasted/1007",
-    'let value = "ok"\nif askBoolean("Clear?") { value = null }\nlet copied: string = value otherwise ""\nexit\n',
+    'let value = "ok"\nif askChoice("Clear?") { value = null }\nlet copied: string = value otherwise ""\nexit\n',
   ],
   [
     "fixture-pasted/1010",
-    'function result: string | integer { if askBoolean("Text?") { return "text" }\n return 1 }\nlet accepted: boolean | string | integer = result()\nexit\n',
+    'function result: string | integer { if askChoice("Text?") { return "text" }\n return 1 }\nlet accepted: boolean | string | integer = result()\nexit\n',
   ],
   [
     "fixture-pasted/1020",
@@ -634,7 +634,7 @@ const captured = [
   ],
   [
     "fixture-pasted/1042",
-    'let out = []\nfor item in [1] { if askBoolean("Add?") { out.add(1) } }\nif out.length > 0 { repeat out.first {} }\nexit\n',
+    'let out = []\nfor item in [1] { if askChoice("Add?") { out.add(1) } }\nif out.length > 0 { repeat out.first {} }\nexit\n',
   ],
   [
     "fixture-pasted/1047",
@@ -682,7 +682,7 @@ const captured = [
   ],
   [
     "fixture-pasted/1106",
-    'let flagHost = askBoolean "flag"\nlet target = {n: 1}\nif flagHost { if hostValue is object { target = hostValue } }\ntarget.other = 2\nexit\n',
+    'let flagHost = askChoice "flag"\nlet target = {n: 1}\nif flagHost { if hostValue is object { target = hostValue } }\ntarget.other = 2\nexit\n',
   ],
   [
     "fixture-pasted/1111",
@@ -708,7 +708,7 @@ const captured = [
   ],
   [
     "fixture-pasted/1139",
-    'let hasKey = askBoolean "Do you have the key?"\nlet backpack = []\nif hasKey {\n    backpack.add("key")\n}\nif not hasKey {\n    let copy: (integer | string)[] = backpack\n    copy.add(3)\n}\nexit\n',
+    'let hasKey = askChoice "Do you have the key?"\nlet backpack = []\nif hasKey {\n    backpack.add("key")\n}\nif not hasKey {\n    let copy: (integer | string)[] = backpack\n    copy.add(3)\n}\nexit\n',
   ],
   [
     "fixture-pasted/1141",
@@ -775,51 +775,51 @@ const captured = [
   ]),
   [
     "fixture-pasted/1196",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nif value is boolean { if value {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nif value is boolean { if value {} }\nexit\n',
   ],
   [
     "fixture-pasted/1198",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nif value is boolean { if value {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nif value is boolean { if value {} }\nexit\n',
   ],
   [
     "fixture-pasted/1200",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nif value is boolean { say not value }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nif value is boolean { say not value }\nexit\n',
   ],
   [
     "fixture-pasted/1202",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nif value is boolean { say not value }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nif value is boolean { say not value }\nexit\n',
   ],
   [
     "fixture-pasted/1208",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d[value] }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d[value] }\nexit\n',
   ],
   [
     "fixture-pasted/1210",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d[value] }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d[value] }\nexit\n',
   ],
   [
     "fixture-pasted/1212",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d.get(value, default: 0) }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d.get(value, default: 0) }\nexit\n',
   ],
   [
     "fixture-pasted/1214",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d.get(value, default: 0) }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d.get(value, default: 0) }\nexit\n',
   ],
   [
     "fixture-pasted/1216",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d.remove(value) }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d.remove(value) }\nexit\n',
   ],
   [
     "fixture-pasted/1218",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d.remove(value) }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { say d.remove(value) }\nexit\n',
   ],
   [
     "fixture-pasted/1220",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { d[value] = 2 }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string = false\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { d[value] = 2 }\nexit\n',
   ],
   [
     "fixture-pasted/1222",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { d[value] = 2 }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "word" }\nlet d = dict{a: 1}\nif value is string { d[value] = 2 }\nexit\n',
   ],
   [
     "fixture-pasted/1227",
@@ -831,7 +831,7 @@ const captured = [
   ],
   [
     "fixture-pasted/1237",
-    'let flagHost = askBoolean "flag"\nlet v = {n: 1}\nif flagHost { if hostValue is object { v = hostValue } }\nv.n = 2\nexit\n',
+    'let flagHost = askChoice "flag"\nlet v = {n: 1}\nif flagHost { if hostValue is object { v = hostValue } }\nv.n = 2\nexit\n',
   ],
   [
     "fixture-pasted/1261",
@@ -883,51 +883,51 @@ const captured = [
   ],
   [
     "fixture-pasted/1395",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string = true\nif flagHost { value = "bad" }\nif value is boolean { if value {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string = true\nif flagHost { value = "bad" }\nif value is boolean { if value {} }\nexit\n',
   ],
   [
     "fixture-pasted/1397",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "bad" }\nif value is boolean { if value {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "bad" }\nif value is boolean { if value {} }\nexit\n',
   ],
   [
     "fixture-pasted/1399",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string = true\nif flagHost { value = "bad" }\nif value is boolean { say not value }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string = true\nif flagHost { value = "bad" }\nif value is boolean { say not value }\nexit\n',
   ],
   [
     "fixture-pasted/1401",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "bad" }\nif value is boolean { say not value }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "bad" }\nif value is boolean { say not value }\nexit\n',
   ],
   [
     "fixture-pasted/1403",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string = true\nif flagHost { value = "bad" }\nif value is boolean { say value and true }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string = true\nif flagHost { value = "bad" }\nif value is boolean { say value and true }\nexit\n',
   ],
   [
     "fixture-pasted/1405",
-    'let flagHost = askBoolean "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "bad" }\nif value is boolean { say value and true }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: boolean | string | null = null\nif flagHost { value = "bad" }\nif value is boolean { say value and true }\nexit\n',
   ],
   [
     "fixture-pasted/1407",
-    'let flagHost = askBoolean "flag"\nlet d = dict{"ok": 1}\nlet value: string | integer = "ok"\nif flagHost { value = 4 }\nif value is string { say d[value] }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict{"ok": 1}\nlet value: string | integer = "ok"\nif flagHost { value = 4 }\nif value is string { say d[value] }\nexit\n',
   ],
   [
     "fixture-pasted/1409",
-    'let flagHost = askBoolean "flag"\nlet d = dict{"ok": 1}\nlet value: string | integer | null = null\nif flagHost { value = 4 }\nif value is string { say d[value] }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict{"ok": 1}\nlet value: string | integer | null = null\nif flagHost { value = 4 }\nif value is string { say d[value] }\nexit\n',
   ],
   [
     "fixture-pasted/1411",
-    'let flagHost = askBoolean "flag"\nlet value: integer | string = 1\nif flagHost { value = "bad" }\nif value is integer { repeat value {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: integer | string = 1\nif flagHost { value = "bad" }\nif value is integer { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/1413",
-    'let flagHost = askBoolean "flag"\nlet value: integer | string | null = null\nif flagHost { value = "bad" }\nif value is integer { repeat value {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: integer | string | null = null\nif flagHost { value = "bad" }\nif value is integer { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/1415",
-    'let flagHost = askBoolean "flag"\nlet value: integer | string = 1\nif flagHost { value = "bad" }\nif value is integer { say value + 1 }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: integer | string = 1\nif flagHost { value = "bad" }\nif value is integer { say value + 1 }\nexit\n',
   ],
   [
     "fixture-pasted/1417",
-    'let flagHost = askBoolean "flag"\nlet value: integer | string | null = null\nif flagHost { value = "bad" }\nif value is integer { say value + 1 }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value: integer | string | null = null\nif flagHost { value = "bad" }\nif value is integer { say value + 1 }\nexit\n',
   ],
   [
     "fixture-pasted/1430",
@@ -967,7 +967,7 @@ const captured = [
   ],
   [
     "fixture-pasted/1449",
-    'let flagHost = askBoolean "flag"\nlet v=player.count\nif flagHost { v=hostValue }\nif v is integer { repeat v {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet v=player.count\nif flagHost { v=hostValue }\nif v is integer { repeat v {} }\nexit\n',
   ],
   [
     "fixture-pasted/1454",
@@ -984,11 +984,11 @@ const captured = [
   ],
   [
     "fixture-pasted/1506",
-    'let flagHost = askBoolean "flag"\nlet value:integer|string|null=null\nif flagHost {value=4}\nif value is string { say value.length }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value:integer|string|null=null\nif flagHost {value=4}\nif value is string { say value.length }\nexit\n',
   ],
   [
     "fixture-pasted/1511",
-    'let flagHost = askBoolean "flag"\nlet value:object|integer={a:1}\nif flagHost {value=4}\nif value is object { value.missing=2 }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value:object|integer={a:1}\nif flagHost {value=4}\nif value is object { value.missing=2 }\nexit\n',
   ],
   [
     "fixture-pasted/1515",
@@ -1012,15 +1012,15 @@ const captured = [
   ],
   [
     "fixture-pasted/1537",
-    'let flagHost = askBoolean "flag"\nlet x:object|integer={a:1}\nif flagHost { x=4 }\nif x is object { x.a=2 }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet x:object|integer={a:1}\nif flagHost { x=4 }\nif x is object { x.a=2 }\nexit\n',
   ],
   [
     "fixture-pasted/1539",
-    'let flagHost = askBoolean "flag"\nlet x:object|boolean={a:1}\nif flagHost { x=true }\nif x is object { x.a=2 }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet x:object|boolean={a:1}\nif flagHost { x=true }\nif x is object { x.a=2 }\nexit\n',
   ],
   [
     "fixture-pasted/1541",
-    'let flagHost = askBoolean "flag"\nlet x:object|string={a:1}\nif flagHost { x="hi" }\nif x is object { x.a=2 }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet x:object|string={a:1}\nif flagHost { x="hi" }\nif x is object { x.a=2 }\nexit\n',
   ],
   [
     "fixture-pasted/1562",
@@ -1032,11 +1032,11 @@ const captured = [
   ],
   [
     "fixture-pasted/1571",
-    'let flagHost = askBoolean "flag"\nlet a:integer?=null\nlet b:integer?=null\nif flagHost {a=2\nb=3}\nsay (a otherwise 0)+b\nexit\n',
+    'let flagHost = askChoice "flag"\nlet a:integer?=null\nlet b:integer?=null\nif flagHost {a=2\nb=3}\nsay (a otherwise 0)+b\nexit\n',
   ],
   [
     "fixture-pasted/1572",
-    'let flagHost = askBoolean "flag"\nlet a:integer?=null\nlet b:integer?=null\nif flagHost {a=2\nb=3}\nsay a+(b otherwise 0)\nexit\n',
+    'let flagHost = askChoice "flag"\nlet a:integer?=null\nlet b:integer?=null\nif flagHost {a=2\nb=3}\nsay a+(b otherwise 0)\nexit\n',
   ],
   [
     "fixture-pasted/1574",
@@ -1070,31 +1070,31 @@ const captured = [
   ],
   [
     "fixture-pasted/1657",
-    'let flagHost = askBoolean "flag"\nlet v = 1\nif flagHost { if hostValue is integer { v = hostValue } }\nsay v.length\nexit\n',
+    'let flagHost = askChoice "flag"\nlet v = 1\nif flagHost { if hostValue is integer { v = hostValue } }\nsay v.length\nexit\n',
   ],
   [
     "fixture-pasted/1659",
-    'let flagHost = askBoolean "flag"\nlet v = 1\nif flagHost { if hostValue is integer { v = hostValue } }\nv.add(1)\nexit\n',
+    'let flagHost = askChoice "flag"\nlet v = 1\nif flagHost { if hostValue is integer { v = hostValue } }\nv.add(1)\nexit\n',
   ],
   [
     "fixture-pasted/1661",
-    'let flagHost = askBoolean "flag"\nlet v = 1\nif flagHost { if hostValue is integer { v = hostValue } }\nsay v.get(0, default: 0)\nexit\n',
+    'let flagHost = askChoice "flag"\nlet v = 1\nif flagHost { if hostValue is integer { v = hostValue } }\nsay v.get(0, default: 0)\nexit\n',
   ],
   [
     "fixture-pasted/1663",
-    'let flagHost = askBoolean "flag"\nlet v = 1\nif flagHost { if hostValue is integer { v = hostValue } }\nsay v.n\nexit\n',
+    'let flagHost = askChoice "flag"\nlet v = 1\nif flagHost { if hostValue is integer { v = hostValue } }\nsay v.n\nexit\n',
   ],
   [
     "fixture-pasted/1665",
-    'let flagHost = askBoolean "flag"\nlet v = null\nif flagHost { v = [1] }\nif v != null { say v.length }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet v = null\nif flagHost { v = [1] }\nif v != null { say v.length }\nexit\n',
   ],
   [
     "fixture-pasted/1667",
-    'let flagHost = askBoolean "flag"\nlet v = null\nif flagHost { v = [1] }\nif v != null { v.add(1) }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet v = null\nif flagHost { v = [1] }\nif v != null { v.add(1) }\nexit\n',
   ],
   [
     "fixture-pasted/1669",
-    'let flagHost = askBoolean "flag"\nlet v = null\nif flagHost { v = [1] }\nif v != null { say v.get(0, default: 0) }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet v = null\nif flagHost { v = [1] }\nif v != null { say v.get(0, default: 0) }\nexit\n',
   ],
   [
     "fixture-pasted/1687",
@@ -1114,39 +1114,39 @@ const captured = [
   ],
   [
     "fixture-pasted/1708",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = true }\nif v != null { if v { say "true" } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = true }\nif v != null { if v { say "true" } }\nexit\n',
   ],
   [
     "fixture-pasted/1709",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = true }\nif v otherwise false { say "true" }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = true }\nif v otherwise false { say "true" }\nexit\n',
   ],
   [
     "fixture-pasted/1711",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = true }\nlet out = not (v otherwise false)\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = true }\nlet out = not (v otherwise false)\nexit\n',
   ],
   [
     "fixture-pasted/1718",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nif v != null { say d[v] }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nif v != null { say d[v] }\nexit\n',
   ],
   [
     "fixture-pasted/1719",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nsay d[v otherwise ""]\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nsay d[v otherwise ""]\nexit\n',
   ],
   [
     "fixture-pasted/1721",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nif v != null { say d.get(v, default: 0) }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nif v != null { say d.get(v, default: 0) }\nexit\n',
   ],
   [
     "fixture-pasted/1722",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nsay d.get(v otherwise "", default: 0)\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nsay d.get(v otherwise "", default: 0)\nexit\n',
   ],
   [
     "fixture-pasted/1724",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nif v != null { say d.remove(v) }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nif v != null { say d.remove(v) }\nexit\n',
   ],
   [
     "fixture-pasted/1725",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nsay d.remove(v otherwise "")\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1}\nlet v = null\nif flagHost { v = "x" }\nsay d.remove(v otherwise "")\nexit\n',
   ],
   [
     "fixture-pasted/1727",
@@ -1187,11 +1187,11 @@ const captured = [
   ["fixture-pasted/1742", 'let value = 1\nif value > 0 { say "ok" }\nexit\n'],
   [
     "fixture-pasted/1744",
-    'let flagHost = askBoolean "flag"\nlet value = null\nif flagHost { value = true }\nif value != null { if value { say "ok" } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value = null\nif flagHost { value = true }\nif value != null { if value { say "ok" } }\nexit\n',
   ],
   [
     "fixture-pasted/1745",
-    'let flagHost = askBoolean "flag"\nlet value = null\nif flagHost { value = true }\nif value otherwise false { say "ok" }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet value = null\nif flagHost { value = true }\nif value otherwise false { say "ok" }\nexit\n',
   ],
   ["fixture-pasted/1750", "let n = null\nlet out: integer? = n\nexit\n"],
   ["fixture-pasted/1753", "let n = null\nlet out: integer? = 0\nout = n\nexit\n"],
@@ -1227,167 +1227,167 @@ const captured = [
   ["fixture-pasted/1850", 'let xs: (integer | string)[] = [1, 2]\nxs.add("bad")\nexit\n'],
   [
     "fixture-pasted/1874",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { if n != null { repeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1875",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1877",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nrepeat n otherwise 0 {}\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/1879",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n is not null { if n != null { repeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n is not null { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1880",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n is not null { repeat n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n is not null { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1882",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n is null) { if n != null { repeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n is null) { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1883",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n is null) { repeat n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n is null) { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1885",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { say "nil" } else { if n != null { repeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { say "nil" } else { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1886",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { say "nil" } else { repeat n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { say "nil" } else { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1888",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n is null { say "nil" } else { if n != null { repeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n is null { say "nil" } else { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1889",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n is null { say "nil" } else { repeat n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n is null { say "nil" } else { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1891",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n != null) { say "nil" } else { if n != null { repeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n != null) { say "nil" } else { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1892",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n != null) { say "nil" } else { repeat n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n != null) { say "nil" } else { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1903",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nwhile n != null { if n != null { repeat n {} }\n break }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nwhile n != null { if n != null { repeat n {} }\n break }\nexit\n',
   ],
   [
     "fixture-pasted/1904",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nwhile n != null { repeat n otherwise 0 {}\n break }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nwhile n != null { repeat n otherwise 0 {}\n break }\nexit\n',
   ],
   [
     "fixture-pasted/1906",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nwhile n != null { n = null }\nif n != null { repeat n {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nwhile n != null { n = null }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/1907",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nwhile n != null { n = null }\nrepeat n otherwise 0 {}\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nwhile n != null { n = null }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/1909",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null and (n otherwise 0) > 0 { say "ready" }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null and (n otherwise 0) > 0 { say "ready" }\nexit\n',
   ],
   [
     "fixture-pasted/1911",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null or (n otherwise 0) > 0 { say "ready" }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null or (n otherwise 0) > 0 { say "ready" }\nexit\n',
   ],
   [
     "fixture-pasted/1913",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { exit }\nif n != null { repeat n {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { exit }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/1914",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { exit }\nrepeat n otherwise 0 {}\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { exit }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/1916",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { goto done }\nif n != null { repeat n {} }\nlabel done\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { goto done }\nif n != null { repeat n {} }\nlabel done\nexit\n',
   ],
   [
     "fixture-pasted/1917",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { goto done }\nrepeat n otherwise 0 {}\nlabel done\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { goto done }\nrepeat n otherwise 0 {}\nlabel done\nexit\n',
   ],
   [
     "fixture-pasted/1920",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nrepeat 2 { if n == null { break }\n if n != null { repeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nrepeat 2 { if n == null { break }\n if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1921",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nrepeat 2 { if n == null { break }\n repeat n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nrepeat 2 { if n == null { break }\n repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1923",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nrepeat 2 { if n == null { continue }\n if n != null { repeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nrepeat 2 { if n == null { continue }\n if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1924",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nrepeat 2 { if n == null { continue }\n repeat n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nrepeat 2 { if n == null { continue }\n repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1930",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { say "nil" } default { if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { say "nil" } default { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/1931",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { say "nil" } default { repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { say "nil" } default { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1933",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { say "nil" } case 1 { if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { say "nil" } case 1 { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/1934",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { say "nil" } case 1 { repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { say "nil" } case 1 { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1936",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { if n != null { repeat n {} } } default { say "ok" } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { if n != null { repeat n {} } } default { say "ok" } }\nexit\n',
   ],
   [
     "fixture-pasted/1937",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { repeat n otherwise 0 {} } default { say "ok" } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nswitch n { case null { repeat n otherwise 0 {} } default { say "ok" } }\nexit\n',
   ],
   [
     "fixture-pasted/1939",
-    'let flagHost = askBoolean "flag"\nlet n: integer | null = 1\nif flagHost { n = null }\nswitch n { case null, 1 { if n != null { repeat n {} } } default { say "other" } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n: integer | null = 1\nif flagHost { n = null }\nswitch n { case null, 1 { if n != null { repeat n {} } } default { say "other" } }\nexit\n',
   ],
   [
     "fixture-pasted/1940",
-    'let flagHost = askBoolean "flag"\nlet n: integer | null = 1\nif flagHost { n = null }\nswitch n { case null, 1 { repeat n otherwise 0 {} } default { say "other" } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n: integer | null = 1\nif flagHost { n = null }\nswitch n { case null, 1 { repeat n otherwise 0 {} } default { say "other" } }\nexit\n',
   ],
   [
     "fixture-pasted/1942",
-    'let flagHost = askBoolean "flag"\nlet n: integer | null = 1\nif flagHost { n = null }\nswitch n { case 1..3 { if n != null { repeat n {} } } default { say "other" } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n: integer | null = 1\nif flagHost { n = null }\nswitch n { case 1..3 { if n != null { repeat n {} } } default { say "other" } }\nexit\n',
   ],
   [
     "fixture-pasted/1943",
-    'let flagHost = askBoolean "flag"\nlet n: integer | null = 1\nif flagHost { n = null }\nswitch n { case 1..3 { repeat n otherwise 0 {} } default { say "other" } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n: integer | null = 1\nif flagHost { n = null }\nswitch n { case 1..3 { repeat n otherwise 0 {} } default { say "other" } }\nexit\n',
   ],
   [
     "fixture-pasted/1945",
-    'let flagHost = askBoolean "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { let value = box.n\nif value != null { repeat value {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { let value = box.n\nif value != null { repeat value {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1946",
-    'let flagHost = askBoolean "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { repeat box.n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { repeat box.n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1948",
-    'let flagHost = askBoolean "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { if flagHost { box.n = null }\n let value = box.n\nif value != null { repeat value {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { if flagHost { box.n = null }\n let value = box.n\nif value != null { repeat value {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1949",
-    'let flagHost = askBoolean "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { if flagHost { box.n = null }\n repeat box.n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { if flagHost { box.n = null }\n repeat box.n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1951",
@@ -1399,11 +1399,11 @@ const captured = [
   ],
   [
     "fixture-pasted/1954",
-    'let flagHost = askBoolean "flag"\nlet xs = [1, null]\nif xs[0] != null { if flagHost { xs[0] = null }\n let value = xs[0]\nif value != null { repeat value {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet xs = [1, null]\nif xs[0] != null { if flagHost { xs[0] = null }\n let value = xs[0]\nif value != null { repeat value {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1955",
-    'let flagHost = askBoolean "flag"\nlet xs = [1, null]\nif xs[0] != null { if flagHost { xs[0] = null }\n repeat xs[0] otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet xs = [1, null]\nif xs[0] != null { if flagHost { xs[0] = null }\n repeat xs[0] otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1957",
@@ -1415,11 +1415,11 @@ const captured = [
   ],
   [
     "fixture-pasted/1960",
-    'let flagHost = askBoolean "flag"\nlet xs = [1, null]\nlet i = 0\nif xs[i] != null { if flagHost { i = 1 }\n let value = xs[i]\nif value != null { repeat value {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet xs = [1, null]\nlet i = 0\nif xs[i] != null { if flagHost { i = 1 }\n let value = xs[i]\nif value != null { repeat value {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1961",
-    'let flagHost = askBoolean "flag"\nlet xs = [1, null]\nlet i = 0\nif xs[i] != null { if flagHost { i = 1 }\n repeat xs[i] otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet xs = [1, null]\nlet i = 0\nif xs[i] != null { if flagHost { i = 1 }\n repeat xs[i] otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1963",
@@ -1431,11 +1431,11 @@ const captured = [
   ],
   [
     "fixture-pasted/1966",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1, "b": null}\nif d["a"] != null { if flagHost { d["a"] = null }\n let value = d["a"]\nif value != null { repeat value {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1, "b": null}\nif d["a"] != null { if flagHost { d["a"] = null }\n let value = d["a"]\nif value != null { repeat value {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1967",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1, "b": null}\nif d["a"] != null { if flagHost { d["a"] = null }\n repeat d["a"] otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1, "b": null}\nif d["a"] != null { if flagHost { d["a"] = null }\n repeat d["a"] otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1969",
@@ -1447,19 +1447,19 @@ const captured = [
   ],
   [
     "fixture-pasted/1972",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1, "b": null}\nlet key = "a"\nif d[key] != null { if flagHost { key = "b" }\n let value = d[key]\nif value != null { repeat value {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1, "b": null}\nlet key = "a"\nif d[key] != null { if flagHost { key = "b" }\n let value = d[key]\nif value != null { repeat value {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1973",
-    'let flagHost = askBoolean "flag"\nlet d = dict {"a": 1, "b": null}\nlet key = "a"\nif d[key] != null { if flagHost { key = "b" }\n repeat d[key] otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet d = dict {"a": 1, "b": null}\nlet key = "a"\nif d[key] != null { if flagHost { key = "b" }\n repeat d[key] otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1975",
-    'let flagHost = askBoolean "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { if flagHost { box = {n: null} }\n let value = box.n\nif value != null { repeat value {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { if flagHost { box = {n: null} }\n let value = box.n\nif value != null { repeat value {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1976",
-    'let flagHost = askBoolean "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { if flagHost { box = {n: null} }\n repeat box.n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet box = {n: 1}\nif flagHost { box.n = null }\nif box.n != null { if flagHost { box = {n: null} }\n repeat box.n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1978",
@@ -1479,11 +1479,11 @@ const captured = [
   ],
   [
     "fixture-pasted/1984",
-    'let flagHost = askBoolean "flag"\nfunction read { if flagHost { return null }\n return 2 }\nif read() != null { let value = read()\nif value != null { repeat value {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nfunction read { if flagHost { return null }\n return 2 }\nif read() != null { let value = read()\nif value != null { repeat value {} } }\nexit\n',
   ],
   [
     "fixture-pasted/1985",
-    'let flagHost = askBoolean "flag"\nfunction read { if flagHost { return null }\n return 2 }\nif read() != null { repeat read() otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nfunction read { if flagHost { return null }\n return 2 }\nif read() != null { repeat read() otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/1987",
@@ -1607,83 +1607,83 @@ const captured = [
   ],
   [
     "fixture-pasted/2036",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = null }\n if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = null }\n if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2037",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = null }\n repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = null }\n repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2039",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = n + 1 } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = n + 1 } }\nexit\n',
   ],
   [
     "fixture-pasted/2040",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = n + 1 } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = n + 1 } }\nexit\n',
   ],
   [
     "fixture-pasted/2042",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = null } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = null } }\nexit\n',
   ],
   [
     "fixture-pasted/2043",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = null } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = null } }\nexit\n',
   ],
   [
     "fixture-pasted/2045",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = n + 1\n continue }\n if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = n + 1\n continue }\n if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2046",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = n + 1\n continue }\n repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = n + 1\n continue }\n repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2048",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = null\n continue }\n if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = null\n continue }\n if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2049",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = null\n continue }\n repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if flagHost { n = null\n continue }\n repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2052",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat 2 { n = null }\n if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat 2 { n = null }\n if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2053",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat 2 { n = null }\n repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat 2 { n = null }\n repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2055",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = n + 1\n break } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = n + 1\n break } }\nexit\n',
   ],
   [
     "fixture-pasted/2056",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = n + 1\n break } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = n + 1\n break } }\nexit\n',
   ],
   [
     "fixture-pasted/2058",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = null\n break } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = null\n break } }\nexit\n',
   ],
   [
     "fixture-pasted/2059",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = null\n break } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = null\n break } }\nexit\n',
   ],
   [
     "fixture-pasted/2061",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { n = null\n if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { n = null\n if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2062",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { n = null\n repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { n = null\n repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2064",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2065",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2067",
@@ -1691,11 +1691,11 @@ const captured = [
   ],
   [
     "fixture-pasted/2069",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { save null as "n"\n if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { save null as "n"\n if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2070",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { save null as "n"\n repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat 2 { save null as "n"\n repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2072",
@@ -1715,71 +1715,71 @@ const captured = [
   ],
   [
     "fixture-pasted/2078",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nfunction use { if n != null { repeat n {} } }\nif n != null { use() }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nfunction use { if n != null { repeat n {} } }\nif n != null { use() }\nexit\n',
   ],
   [
     "fixture-pasted/2079",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nfunction use { repeat n otherwise 0 {} }\nif n != null { use() }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nfunction use { repeat n otherwise 0 {} }\nif n != null { use() }\nexit\n',
   ],
   [
     "fixture-pasted/2081",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { timer async 1 s { if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { timer async 1 s { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2082",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { timer async 1 s { repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { timer async 1 s { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2084",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { showPermanentButton "Go" { if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { showPermanentButton "Go" { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2085",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { showPermanentButton "Go" { repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { showPermanentButton "Go" { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2087",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { playVideo async "clip.mp4" { if n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { playVideo async "clip.mp4" { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2088",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { playVideo async "clip.mp4" { repeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { playVideo async "clip.mp4" { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2091",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { n = 1 }\nif n != null { repeat n {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { n = 1 }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2092",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { n = 1 }\nrepeat n otherwise 0 {}\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n == null { n = 1 }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2094",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif not ((n otherwise 0) > 3) { repeat n {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif not ((n otherwise 0) > 3) { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2095",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n > 3) { if n != null { repeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n > 3) { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2096",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n > 3) { repeat n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif not (n > 3) { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2099",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\ntimer async 1 s { n = null }\nif n != null { if n != null { repeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\ntimer async 1 s { n = null }\nif n != null { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2100",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\ntimer async 1 s { n = null }\nif n != null { repeat n otherwise 0 {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\ntimer async 1 s { n = null }\nif n != null { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2102",
-    'let n = 1\nif askBoolean "Reset?" {\n    n = null\n    n = 2\n}\nif n != null { say n + 1 }\nexit\n',
+    'let n = 1\nif askChoice "Reset?" {\n    n = null\n    n = 2\n}\nif n != null { say n + 1 }\nexit\n',
   ],
   [
     "fixture-pasted/2103",
-    'let n = 1\nif askBoolean "Reset?" {\n    n = null\n    n = 2\n}\nsay (n otherwise 0) + 1\nexit\n',
+    'let n = 1\nif askChoice "Reset?" {\n    n = null\n    n = 2\n}\nsay (n otherwise 0) + 1\nexit\n',
   ],
   [
     "fixture-pasted/2105",
@@ -1807,27 +1807,27 @@ const captured = [
   ],
   [
     "fixture-pasted/2116",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null {\n    while askBoolean "Again?" {\n        if askBoolean "Increment?" { n = n + 1 }\n        if n != null { say n + 1 }\n    }\n}\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null {\n    while askChoice "Again?" {\n        if askChoice "Increment?" { n = n + 1 }\n        if n != null { say n + 1 }\n    }\n}\nexit\n',
   ],
   [
     "fixture-pasted/2117",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null {\n    while askBoolean "Again?" {\n        if askBoolean "Increment?" { n = n + 1 }\n        say (n otherwise 0) + 1\n    }\n}\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null {\n    while askChoice "Again?" {\n        if askChoice "Increment?" { n = n + 1 }\n        say (n otherwise 0) + 1\n    }\n}\nexit\n',
   ],
   [
     "fixture-pasted/2119",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nif clear { n = null } else { if n != null { repeat n {} } }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nif clear { n = null } else { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2120",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nif clear { n = null } else { repeat n otherwise 0 {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nif clear { n = null } else { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2122",
-    'let n = 1\nif askBoolean "Reset?" { n = null\n n = 1 }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nif askChoice "Reset?" { n = null\n n = 1 }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2123",
-    'let n = 1\nif askBoolean "Reset?" { n = null\n n = 1 }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nif askChoice "Reset?" { n = null\n n = 1 }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2125",
@@ -1847,19 +1847,19 @@ const captured = [
   ],
   [
     "fixture-pasted/2131",
-    'let v: integer? = load("rounds", default: 1)\nif v != null {\n    repeat 2 {\n        if askBoolean "Advance?" { v += 1 }\n        if v != null { repeat v {} }\n    }\n}\nexit\n',
+    'let v: integer? = load("rounds", default: 1)\nif v != null {\n    repeat 2 {\n        if askChoice "Advance?" { v += 1 }\n        if v != null { repeat v {} }\n    }\n}\nexit\n',
   ],
   [
     "fixture-pasted/2132",
-    'let v: integer? = load("rounds", default: 1)\nif v != null {\n    repeat 2 {\n        if askBoolean "Advance?" { v += 1 }\n        repeat v otherwise 0 {}\n    }\n}\nexit\n',
+    'let v: integer? = load("rounds", default: 1)\nif v != null {\n    repeat 2 {\n        if askChoice "Advance?" { v += 1 }\n        repeat v otherwise 0 {}\n    }\n}\nexit\n',
   ],
   [
     "fixture-pasted/2134",
-    'let enabled = askBoolean "Enabled?"\nlet reset = askBoolean "Reset?"\nlet n = 1\nif enabled {\n    if reset { n = null }\n    n = 2\n}\nif n != null { say n + 1 }\nexit\n',
+    'let enabled = askChoice "Enabled?"\nlet reset = askChoice "Reset?"\nlet n = 1\nif enabled {\n    if reset { n = null }\n    n = 2\n}\nif n != null { say n + 1 }\nexit\n',
   ],
   [
     "fixture-pasted/2135",
-    'let enabled = askBoolean "Enabled?"\nlet reset = askBoolean "Reset?"\nlet n = 1\nif enabled {\n    if reset { n = null }\n    n = 2\n}\nsay (n otherwise 0) + 1\nexit\n',
+    'let enabled = askChoice "Enabled?"\nlet reset = askChoice "Reset?"\nlet n = 1\nif enabled {\n    if reset { n = null }\n    n = 2\n}\nsay (n otherwise 0) + 1\nexit\n',
   ],
   [
     "fixture-pasted/2137",
@@ -1899,19 +1899,19 @@ const captured = [
   ],
   [
     "fixture-pasted/2151",
-    'let clear = askBoolean "Clear?"\nlet repair = askBoolean "Repair?"\nlet n = 1\nif clear {\n    n = null\n    if repair { n = 2 } else { n = 3 }\n}\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet repair = askChoice "Repair?"\nlet n = 1\nif clear {\n    n = null\n    if repair { n = 2 } else { n = 3 }\n}\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2152",
-    'let clear = askBoolean "Clear?"\nlet repair = askBoolean "Repair?"\nlet n = 1\nif clear {\n    n = null\n    if repair { n = 2 } else { n = 3 }\n}\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet repair = askChoice "Repair?"\nlet n = 1\nif clear {\n    n = null\n    if repair { n = 2 } else { n = 3 }\n}\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2154",
-    'let clear = askBoolean "Clear?"\nlet box = { n: 1 }\nif clear {\n    box.n = null\n    box = { n: 2 }\n}\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet box = { n: 1 }\nif clear {\n    box.n = null\n    box = { n: 2 }\n}\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/2155",
-    'let clear = askBoolean "Clear?"\nlet box = { n: 1 }\nif clear {\n    box.n = null\n    box = { n: 2 }\n}\nrepeat box.n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet box = { n: 1 }\nif clear {\n    box.n = null\n    box = { n: 2 }\n}\nrepeat box.n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2157",
@@ -1939,95 +1939,95 @@ const captured = [
   ],
   [
     "fixture-pasted/2166",
-    'let clear = askBoolean "Clear?"\nlet use = askBoolean "Use?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nif clear { n = null }\nif use {\n    if pickFlag { n = 2 } else { n = 3 }\n    if n != null { say n + 1 }\n}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet use = askChoice "Use?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nif clear { n = null }\nif use {\n    if pickFlag { n = 2 } else { n = 3 }\n    if n != null { say n + 1 }\n}\nexit\n',
   ],
   [
     "fixture-pasted/2167",
-    'let clear = askBoolean "Clear?"\nlet use = askBoolean "Use?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nif clear { n = null }\nif use {\n    if pickFlag { n = 2 } else { n = 3 }\n    say (n otherwise 0) + 1\n}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet use = askChoice "Use?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nif clear { n = null }\nif use {\n    if pickFlag { n = 2 } else { n = 3 }\n    say (n otherwise 0) + 1\n}\nexit\n',
   ],
   [
     "fixture-pasted/2170",
-    'let clear = askBoolean "Clear?"\nlet enter = askBoolean "Enter?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nif clear { n = null }\nif enter {\n    if pickFlag { n = 2 } else { n = 3 }\n    if n != null { repeat n {} }\n}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet enter = askChoice "Enter?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nif clear { n = null }\nif enter {\n    if pickFlag { n = 2 } else { n = 3 }\n    if n != null { repeat n {} }\n}\nexit\n',
   ],
   [
     "fixture-pasted/2171",
-    'let clear = askBoolean "Clear?"\nlet enter = askBoolean "Enter?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nif clear { n = null }\nif enter {\n    if pickFlag { n = 2 } else { n = 3 }\n    repeat n otherwise 0 {}\n}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet enter = askChoice "Enter?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nif clear { n = null }\nif enter {\n    if pickFlag { n = 2 } else { n = 3 }\n    repeat n otherwise 0 {}\n}\nexit\n',
   ],
   [
     "fixture-pasted/2173",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nrestore()\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nrestore()\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2174",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nrestore()\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nrestore()\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2176",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear {\n    n = null\n    restore()\n}\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear {\n    n = null\n    restore()\n}\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2177",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear {\n    n = null\n    restore()\n}\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear {\n    n = null\n    restore()\n}\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2179",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag {\n    n = 2\n} else {\n    restore()\n}\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag {\n    n = 2\n} else {\n    restore()\n}\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2180",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag {\n    n = 2\n} else {\n    restore()\n}\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag {\n    n = 2\n} else {\n    restore()\n}\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2182",
-    'let clear = askBoolean "Clear?"\nlet fork = askBoolean "Which way?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nif fork { restore() } else { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet fork = askChoice "Which way?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nif fork { restore() } else { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2183",
-    'let clear = askBoolean "Clear?"\nlet fork = askBoolean "Which way?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nif fork { restore() } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet fork = askChoice "Which way?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nif fork { restore() } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2185",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction ready {\n    n = 2\n    return true\n}\nif clear { n = null }\nif ready() {\n    if n != null { repeat n {} }\n}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction ready {\n    n = 2\n    return true\n}\nif clear { n = null }\nif ready() {\n    if n != null { repeat n {} }\n}\nexit\n',
   ],
   [
     "fixture-pasted/2186",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction ready {\n    n = 2\n    return true\n}\nif clear { n = null }\nif ready() {\n    repeat n otherwise 0 {}\n}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction ready {\n    n = 2\n    return true\n}\nif clear { n = null }\nif ready() {\n    repeat n otherwise 0 {}\n}\nexit\n',
   ],
   [
     "fixture-pasted/2188",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nwhile true {\n    restore()\n    break\n}\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nwhile true {\n    restore()\n    break\n}\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2189",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nwhile true {\n    restore()\n    break\n}\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\nwhile true {\n    restore()\n    break\n}\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2191",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore {\n    n = 2\n    return true\n}\nif clear { n = null }\nif restore() {\n    if n != null { repeat n {} }\n}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore {\n    n = 2\n    return true\n}\nif clear { n = null }\nif restore() {\n    if n != null { repeat n {} }\n}\nexit\n',
   ],
   [
     "fixture-pasted/2192",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore {\n    n = 2\n    return true\n}\nif clear { n = null }\nif restore() {\n    repeat n otherwise 0 {}\n}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore {\n    n = 2\n    return true\n}\nif clear { n = null }\nif restore() {\n    repeat n otherwise 0 {}\n}\nexit\n',
   ],
   [
     "fixture-pasted/2194",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore {\n    n = 2\n    return 0\n}\nif clear { n = null }\nsay restore() + (n otherwise 0)\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore {\n    n = 2\n    return 0\n}\nif clear { n = null }\nsay restore() + (n otherwise 0)\nexit\n',
   ],
   [
     "fixture-pasted/2196",
-    'let b = askBoolean "Clear?"\n let n = 1\n if b { n = null }\n if not b { if n != null { say n + 1 } }\nexit\n',
+    'let b = askChoice "Clear?"\n let n = 1\n if b { n = null }\n if not b { if n != null { say n + 1 } }\nexit\n',
   ],
   [
     "fixture-pasted/2197",
-    'let b = askBoolean "Clear?"\n let n = 1\n if b { n = null }\n if not b { say (n otherwise 0) + 1 }\nexit\n',
+    'let b = askChoice "Clear?"\n let n = 1\n if b { n = null }\n if not b { say (n otherwise 0) + 1 }\nexit\n',
   ],
   [
     "fixture-pasted/2199",
-    'let c = askBoolean "Clear?"\n let n = 1\n if c { n = null }\n if not c { if n != null { repeat n {} } }\nexit\n',
+    'let c = askChoice "Clear?"\n let n = 1\n if c { n = null }\n if not c { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2200",
-    'let c = askBoolean "Clear?"\n let n = 1\n if c { n = null }\n if not c { repeat n otherwise 0 {} }\nexit\n',
+    'let c = askChoice "Clear?"\n let n = 1\n if c { n = null }\n if not c { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2202",
@@ -2100,27 +2100,27 @@ const captured = [
   ],
   [
     "fixture-pasted/2238",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nfunction clear { n = null\n return true }\nif n != null and clear() { if n != null { repeat n {} } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nfunction clear { n = null\n return true }\nif n != null and clear() { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2239",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nfunction clear { n = null\n return true }\nif n != null and clear() { repeat n otherwise 0 {} }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nfunction clear { n = null\n return true }\nif n != null and clear() { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2241",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { n = null\n if n != null { repeat n {} } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { n = null\n if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2242",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { n = null\n repeat n otherwise 0 {} }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { n = null\n repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2244",
-    'let n = 1\nif askBoolean "Enabled?" { n = null\n if askBoolean "Reset?" { n = 2 } else { n = 3 } }\nif n != null { say n + 1 }\nexit\n',
+    'let n = 1\nif askChoice "Enabled?" { n = null\n if askChoice "Reset?" { n = 2 } else { n = 3 } }\nif n != null { say n + 1 }\nexit\n',
   ],
   [
     "fixture-pasted/2245",
-    'let n = 1\nif askBoolean "Enabled?" { n = null\n if askBoolean "Reset?" { n = 2 } else { n = 3 } }\nsay (n otherwise 0) + 1\nexit\n',
+    'let n = 1\nif askChoice "Enabled?" { n = null\n if askChoice "Reset?" { n = 2 } else { n = 3 } }\nsay (n otherwise 0) + 1\nexit\n',
   ],
   [
     "fixture-pasted/2247",
@@ -2180,51 +2180,51 @@ const captured = [
   ],
   [
     "fixture-pasted/2269",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nfunction next { n = null\n return 1 }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = next() } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nfunction next { n = null\n return 1 }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = next() } }\nexit\n',
   ],
   [
     "fixture-pasted/2270",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nfunction next { n = null\n return 1 }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = next() } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nfunction next { n = null\n return 1 }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = next() } }\nexit\n',
   ],
   [
     "fixture-pasted/2273",
-    'let v = 8 / 4\nif askBoolean "Clear?" { v = null }\nif v != null { repeat 2 { if v != null { say v + 1 }\n v = v / 2 } }\nexit\n',
+    'let v = 8 / 4\nif askChoice "Clear?" { v = null }\nif v != null { repeat 2 { if v != null { say v + 1 }\n v = v / 2 } }\nexit\n',
   ],
   [
     "fixture-pasted/2274",
-    'let v = 8 / 4\nif askBoolean "Clear?" { v = null }\nif v != null { repeat 2 { say (v otherwise 0) + 1\n v = v / 2 } }\nexit\n',
+    'let v = 8 / 4\nif askChoice "Clear?" { v = null }\nif v != null { repeat 2 { say (v otherwise 0) + 1\n v = v / 2 } }\nexit\n',
   ],
   [
     "fixture-pasted/2276",
-    'let box = {n: 1}\nif askBoolean "Clear?" { box.n = null }\nif askBoolean "Enter?" { if askBoolean "Choose?" { box = {n: 2} } else { box.n = 3 }\n let value = box.n\nif value != null { say value + 1 } }\nexit\n',
+    'let box = {n: 1}\nif askChoice "Clear?" { box.n = null }\nif askChoice "Enter?" { if askChoice "Choose?" { box = {n: 2} } else { box.n = 3 }\n let value = box.n\nif value != null { say value + 1 } }\nexit\n',
   ],
   [
     "fixture-pasted/2277",
-    'let box = {n: 1}\nif askBoolean "Clear?" { box.n = null }\nif askBoolean "Enter?" { if askBoolean "Choose?" { box = {n: 2} } else { box.n = 3 }\n say (box.n otherwise 0) + 1 }\nexit\n',
+    'let box = {n: 1}\nif askChoice "Clear?" { box.n = null }\nif askChoice "Enter?" { if askChoice "Choose?" { box = {n: 2} } else { box.n = 3 }\n say (box.n otherwise 0) + 1 }\nexit\n',
   ],
   [
     "fixture-pasted/2279",
-    'let box = {n: 1}\nif askBoolean "Outer?" { if askBoolean "Inner?" { box.n = null }\n if askBoolean "Choose?" { box = {n: 2} } else { box.n = 3 } }\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
+    'let box = {n: 1}\nif askChoice "Outer?" { if askChoice "Inner?" { box.n = null }\n if askChoice "Choose?" { box = {n: 2} } else { box.n = 3 } }\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/2280",
-    'let box = {n: 1}\nif askBoolean "Outer?" { if askBoolean "Inner?" { box.n = null }\n if askBoolean "Choose?" { box = {n: 2} } else { box.n = 3 } }\nrepeat box.n otherwise 0 {}\nexit\n',
+    'let box = {n: 1}\nif askChoice "Outer?" { if askChoice "Inner?" { box.n = null }\n if askChoice "Choose?" { box = {n: 2} } else { box.n = 3 } }\nrepeat box.n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2283",
-    'let clear = askBoolean "Clear?"\nlet box = {a: 1, b: 1}\n if clear { box = {a: null, b: null}\n box.a = 2 }\n let value = box.a\nif value != null { repeat value {} }\n repeat box.b {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet box = {a: 1, b: 1}\n if clear { box = {a: null, b: null}\n box.a = 2 }\n let value = box.a\nif value != null { repeat value {} }\n repeat box.b {}\nexit\n',
   ],
   [
     "fixture-pasted/2284",
-    'let clear = askBoolean "Clear?"\nlet box = {a: 1, b: 1}\n if clear { box = {a: null, b: null}\n box.a = 2 }\n repeat box.a otherwise 0 {}\n repeat box.b {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet box = {a: 1, b: 1}\n if clear { box = {a: null, b: null}\n box.a = 2 }\n repeat box.a otherwise 0 {}\n repeat box.b {}\nexit\n',
   ],
   [
     "fixture-pasted/2285",
-    'let clear = askBoolean "Clear?"\nlet box = {a: 1, b: 1}\n if clear { box = {a: null, b: null}\n box.a = 2 }\n repeat box.a {}\n let value = box.b\nif value != null { repeat value {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet box = {a: 1, b: 1}\n if clear { box = {a: null, b: null}\n box.a = 2 }\n repeat box.a {}\n let value = box.b\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/2286",
-    'let clear = askBoolean "Clear?"\nlet box = {a: 1, b: 1}\n if clear { box = {a: null, b: null}\n box.a = 2 }\n repeat box.a {}\n repeat box.b otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet box = {a: 1, b: 1}\n if clear { box = {a: null, b: null}\n box.a = 2 }\n repeat box.a {}\n repeat box.b otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2290",
@@ -2260,11 +2260,11 @@ const captured = [
   ],
   [
     "fixture-pasted/2302",
-    'let groups = [[1, null]]\nfunction flip { groups[0].reverse() }\nfunction helper { flip() }\ntimer(duration: 1 s, async: true) { helper() }\nif groups[0][0] != null { let answered = askBoolean "Continue?"\n let value = groups[0][0]\nif value != null { repeat value {} } }\nexit\n',
+    'let groups = [[1, null]]\nfunction flip { groups[0].reverse() }\nfunction helper { flip() }\ntimer(duration: 1 s, async: true) { helper() }\nif groups[0][0] != null { let answered = askChoice "Continue?"\n let value = groups[0][0]\nif value != null { repeat value {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2303",
-    'let groups = [[1, null]]\nfunction flip { groups[0].reverse() }\nfunction helper { flip() }\ntimer(duration: 1 s, async: true) { helper() }\nif groups[0][0] != null { let answered = askBoolean "Continue?"\n repeat groups[0][0] otherwise 0 {} }\nexit\n',
+    'let groups = [[1, null]]\nfunction flip { groups[0].reverse() }\nfunction helper { flip() }\ntimer(duration: 1 s, async: true) { helper() }\nif groups[0][0] != null { let answered = askChoice "Continue?"\n repeat groups[0][0] otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2305",
@@ -2292,59 +2292,59 @@ const captured = [
   ],
   [
     "fixture-pasted/2315",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = n + 1 } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = n + 1 } }\nexit\n',
   ],
   [
     "fixture-pasted/2316",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = n + 1 } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = n + 1 } }\nexit\n',
   ],
   [
     "fixture-pasted/2318",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { if askBoolean "Advance?" { n = n + 1\n continue }\n if n != null { repeat n {} } } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { if askChoice "Advance?" { n = n + 1\n continue }\n if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2319",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { if askBoolean "Advance?" { n = n + 1\n continue }\n repeat n otherwise 0 {} } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { if askChoice "Advance?" { n = n + 1\n continue }\n repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2323",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { n = null\n if n != null { repeat n {} } } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { n = null\n if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2324",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { n = null\n repeat n otherwise 0 {} } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { n = null\n repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2326",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = null } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { if n != null { repeat n {} }\n n = null } }\nexit\n',
   ],
   [
     "fixture-pasted/2327",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = null } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { repeat n otherwise 0 {}\n n = null } }\nexit\n',
   ],
   [
     "fixture-pasted/2329",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { if askBoolean "Advance?" { n = null\n continue }\n if n != null { repeat n {} } } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { if askChoice "Advance?" { n = null\n continue }\n if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2330",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { if askBoolean "Advance?" { n = null\n continue }\n repeat n otherwise 0 {} } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { if askChoice "Advance?" { n = null\n continue }\n repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2332",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { repeat 2 { if n != null { repeat n {} }\n n = null } } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { repeat 2 { if n != null { repeat n {} }\n n = null } } }\nexit\n',
   ],
   [
     "fixture-pasted/2333",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { repeat 2 { repeat n otherwise 0 {}\n n = null } } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { repeat 2 { repeat n otherwise 0 {}\n n = null } } }\nexit\n',
   ],
   [
     "fixture-pasted/2335",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { if askBoolean "Leave?" { n = null\n break }\n if n != null { repeat n {} } } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { if askChoice "Leave?" { n = null\n break }\n if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2336",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat 2 { if askBoolean "Leave?" { n = null\n break }\n repeat n otherwise 0 {} } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat 2 { if askChoice "Leave?" { n = null\n break }\n repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2338",
@@ -2372,155 +2372,155 @@ const captured = [
   ],
   [
     "fixture-pasted/2347",
-    'let n = 1\nif askBoolean "Again?" { n = null\n if n == null { n = 2 } }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nif askChoice "Again?" { n = null\n if n == null { n = 2 } }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2348",
-    'let n = 1\nif askBoolean "Again?" { n = null\n if n == null { n = 2 } }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nif askChoice "Again?" { n = null\n if n == null { n = 2 } }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2350",
-    'let box = {n: 1}\nfunction restore { box = {n: 2} }\nif askBoolean "Outer?" { if askBoolean "Inner?" { box.n = null\n restore() } }\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
+    'let box = {n: 1}\nfunction restore { box = {n: 2} }\nif askChoice "Outer?" { if askChoice "Inner?" { box.n = null\n restore() } }\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/2351",
-    'let box = {n: 1}\nfunction restore { box = {n: 2} }\nif askBoolean "Outer?" { if askBoolean "Inner?" { box.n = null\n restore() } }\nrepeat box.n otherwise 0 {}\nexit\n',
+    'let box = {n: 1}\nfunction restore { box = {n: 2} }\nif askChoice "Outer?" { if askChoice "Inner?" { box.n = null\n restore() } }\nrepeat box.n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2353",
-    'let box = {n: 1}\nfunction restore { box = {n: 2} }\nif askBoolean "Clear?" { box.n = null }\nrestore()\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
+    'let box = {n: 1}\nfunction restore { box = {n: 2} }\nif askChoice "Clear?" { box.n = null }\nrestore()\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/2354",
-    'let box = {n: 1}\nfunction restore { box = {n: 2} }\nif askBoolean "Clear?" { box.n = null }\nrestore()\nrepeat box.n otherwise 0 {}\nexit\n',
+    'let box = {n: 1}\nfunction restore { box = {n: 2} }\nif askChoice "Clear?" { box.n = null }\nrestore()\nrepeat box.n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2356",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2357",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2359",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { n = 2 } else { restore() } }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { n = 2 } else { restore() } }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2360",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { n = 2 } else { restore() } }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { n = 2 } else { restore() } }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2362",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { n = 2 } else { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { n = 2 } else { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2363",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { n = 2 } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { n = 2 } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2365",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askBoolean "Enter?" { if pickFlag { n = 2 } else { restore() }\n if n != null { repeat n {} } }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askChoice "Enter?" { if pickFlag { n = 2 } else { restore() }\n if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2366",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askBoolean "Enter?" { if pickFlag { n = 2 } else { restore() }\n repeat n otherwise 0 {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askChoice "Enter?" { if pickFlag { n = 2 } else { restore() }\n repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2368",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { restore() } else { restore() } }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { restore() } else { restore() } }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2369",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { restore() } else { restore() } }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { restore() } else { restore() } }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2371",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { restore() } else { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { restore() } else { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2372",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { restore() } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { restore() } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2374",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askBoolean "Enter?" { if pickFlag { restore() } else { restore() }\n if n != null { repeat n {} } }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askChoice "Enter?" { if pickFlag { restore() } else { restore() }\n if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2375",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askBoolean "Enter?" { if pickFlag { restore() } else { restore() }\n repeat n otherwise 0 {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askChoice "Enter?" { if pickFlag { restore() } else { restore() }\n repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2377",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { n = 2 } else { n = 3 } }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { n = 2 } else { n = 3 } }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2378",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { n = 2 } else { n = 3 } }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null\n if pickFlag { n = 2 } else { n = 3 } }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2380",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { n = 2 } else { n = 3 }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { n = 2 } else { n = 3 }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2381",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { n = 2 } else { n = 3 }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif pickFlag { n = 2 } else { n = 3 }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2383",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askBoolean "Enter?" { if pickFlag { n = 2 } else { n = 3 }\n if n != null { repeat n {} } }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askChoice "Enter?" { if pickFlag { n = 2 } else { n = 3 }\n if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2384",
-    'let clear = askBoolean "Clear?"\nlet pickFlag = askBoolean "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askBoolean "Enter?" { if pickFlag { n = 2 } else { n = 3 }\n repeat n otherwise 0 {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet pickFlag = askChoice "Choose?"\nlet n = 1\nfunction restore { n = 3 }\nif clear { n = null }\nif askChoice "Enter?" { if pickFlag { n = 2 } else { n = 3 }\n repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2386",
-    'let box = {n: 1}\nfunction restore { box = {n: 3} }\nif askBoolean "Clear?" { box.n = null }\nif askBoolean "Choose?" { box = {n: 2} } else { restore() }\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
+    'let box = {n: 1}\nfunction restore { box = {n: 3} }\nif askChoice "Clear?" { box.n = null }\nif askChoice "Choose?" { box = {n: 2} } else { restore() }\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/2387",
-    'let box = {n: 1}\nfunction restore { box = {n: 3} }\nif askBoolean "Clear?" { box.n = null }\nif askBoolean "Choose?" { box = {n: 2} } else { restore() }\nrepeat box.n otherwise 0 {}\nexit\n',
+    'let box = {n: 1}\nfunction restore { box = {n: 3} }\nif askChoice "Clear?" { box.n = null }\nif askChoice "Choose?" { box = {n: 2} } else { restore() }\nrepeat box.n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2389",
-    'let clear = askBoolean "Clear?"\nlet fork = askBoolean "Which way?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\n if fork { restore() }\n if n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet fork = askChoice "Which way?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\n if fork { restore() }\n if n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2390",
-    'let clear = askBoolean "Clear?"\nlet fork = askBoolean "Which way?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\n if fork { restore() }\n repeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet fork = askChoice "Which way?"\nlet n = 1\nfunction restore { n = 2 }\nif clear { n = null }\n if fork { restore() }\n repeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2392",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { say "Present" }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { say "Present" }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2393",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { say "Present" }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { say "Present" }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2395",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n == null { n = 1 }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n == null { n = 1 }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2396",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n == null { n = 1 }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n == null { n = 1 }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2404",
-    'let x = 3\nif askBoolean "Clear?" { x = null }\nswitch x { case null {}\ncase 3 { if x != null { repeat x {} } }\ndefault { repeat x {} } }\nexit\n',
+    'let x = 3\nif askChoice "Clear?" { x = null }\nswitch x { case null {}\ncase 3 { if x != null { repeat x {} } }\ndefault { repeat x {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2405",
-    'let x = 3\nif askBoolean "Clear?" { x = null }\nswitch x { case null {}\ncase 3 { repeat x otherwise 0 {} }\ndefault { repeat x {} } }\nexit\n',
+    'let x = 3\nif askChoice "Clear?" { x = null }\nswitch x { case null {}\ncase 3 { repeat x otherwise 0 {} }\ndefault { repeat x {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2406",
-    'let x = 3\nif askBoolean "Clear?" { x = null }\nswitch x { case null {}\ncase 3 { repeat x {} }\ndefault { if x != null { repeat x {} } } }\nexit\n',
+    'let x = 3\nif askChoice "Clear?" { x = null }\nswitch x { case null {}\ncase 3 { repeat x {} }\ndefault { if x != null { repeat x {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2407",
-    'let x = 3\nif askBoolean "Clear?" { x = null }\nswitch x { case null {}\ncase 3 { repeat x {} }\ndefault { repeat x otherwise 0 {} } }\nexit\n',
+    'let x = 3\nif askChoice "Clear?" { x = null }\nswitch x { case null {}\ncase 3 { repeat x {} }\ndefault { repeat x otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2409",
@@ -2572,191 +2572,191 @@ const captured = [
   ],
   [
     "fixture-pasted/2425",
-    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nready()\nif askBoolean "Enter?" { if n != null { repeat n {} } }\nexit\n',
+    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nready()\nif askChoice "Enter?" { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2426",
-    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nready()\nif askBoolean "Enter?" { repeat n otherwise 0 {} }\nexit\n',
+    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nready()\nif askChoice "Enter?" { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2428",
-    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nswitch ready() { case true { if n != null { repeat n {} } } }\nexit\n',
+    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nswitch ready() { case true { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2429",
-    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nswitch ready() { case true { repeat n otherwise 0 {} } }\nexit\n',
+    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nswitch ready() { case true { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2431",
-    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nrepeat restoreCount() { if n != null { repeat n {} } }\nexit\n',
+    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nrepeat restoreCount() { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2432",
-    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nrepeat restoreCount() { repeat n otherwise 0 {} }\nexit\n',
+    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nrepeat restoreCount() { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2434",
-    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nwhile ready() { if n != null { repeat n {} }\n break }\nexit\n',
+    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nwhile ready() { if n != null { repeat n {} }\n break }\nexit\n',
   ],
   [
     "fixture-pasted/2435",
-    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nwhile ready() { repeat n otherwise 0 {}\n break }\nexit\n',
+    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nwhile ready() { repeat n otherwise 0 {}\n break }\nexit\n',
   ],
   [
     "fixture-pasted/2437",
-    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nif askBoolean "Enter?" { if ready() { if n != null { repeat n {} } } }\nexit\n',
+    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nif askChoice "Enter?" { if ready() { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2438",
-    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nif askBoolean "Enter?" { if ready() { repeat n otherwise 0 {} } }\nexit\n',
+    'let n = 1\nfunction ready { n = 2\n return true }\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nif askChoice "Enter?" { if ready() { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2440",
-    'let n = 1\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nlet total = restoreCount() + (n otherwise 0)\nexit\n',
+    'let n = 1\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nlet total = restoreCount() + (n otherwise 0)\nexit\n',
   ],
   [
     "fixture-pasted/2442",
-    'let n = 1\nfunction restoreCount { n = 2\n return 1 }\nif askBoolean "Clear?" { n = null }\nlet total = (n otherwise 0) + restoreCount()\nexit\n',
+    'let n = 1\nfunction restoreCount { n = 2\n return 1 }\nif askChoice "Clear?" { n = null }\nlet total = (n otherwise 0) + restoreCount()\nexit\n',
   ],
   [
     "fixture-pasted/2444",
-    'let box = {n: 1}\nfunction ready { box = {n: 2}\n return true }\nif askBoolean "Clear?" { box.n = null }\nif ready() { let value = box.n\nif value != null { repeat value {} } }\nexit\n',
+    'let box = {n: 1}\nfunction ready { box = {n: 2}\n return true }\nif askChoice "Clear?" { box.n = null }\nif ready() { let value = box.n\nif value != null { repeat value {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2445",
-    'let box = {n: 1}\nfunction ready { box = {n: 2}\n return true }\nif askBoolean "Clear?" { box.n = null }\nif ready() { repeat box.n otherwise 0 {} }\nexit\n',
+    'let box = {n: 1}\nfunction ready { box = {n: 2}\n return true }\nif askChoice "Clear?" { box.n = null }\nif ready() { repeat box.n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2447",
-    'let n = 1\nfunction restore { n = 2\n return 0 }\nfunction use(a: integer, b: integer) {}\nif askBoolean "Clear?" { n = null }\nuse(restore(), n otherwise 0)\nexit\n',
+    'let n = 1\nfunction restore { n = 2\n return 0 }\nfunction use(a: integer, b: integer) {}\nif askChoice "Clear?" { n = null }\nuse(restore(), n otherwise 0)\nexit\n',
   ],
   [
     "fixture-pasted/2449",
-    'let n = 1\nfunction restore { n = 2\n return 0 }\nfunction use(a: integer, b: integer) {}\nif askBoolean "Clear?" { n = null }\nif n != null { use(n, restore()) }\nexit\n',
+    'let n = 1\nfunction restore { n = 2\n return 0 }\nfunction use(a: integer, b: integer) {}\nif askChoice "Clear?" { n = null }\nif n != null { use(n, restore()) }\nexit\n',
   ],
   [
     "fixture-pasted/2450",
-    'let n = 1\nfunction restore { n = 2\n return 0 }\nfunction use(a: integer, b: integer) {}\nif askBoolean "Clear?" { n = null }\nuse(n otherwise 0, restore())\nexit\n',
+    'let n = 1\nfunction restore { n = 2\n return 0 }\nfunction use(a: integer, b: integer) {}\nif askChoice "Clear?" { n = null }\nuse(n otherwise 0, restore())\nexit\n',
   ],
   [
     "fixture-pasted/2452",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nrepeat 1 { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nrepeat 1 { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2453",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nrepeat 1 { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nrepeat 1 { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2455",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nrepeat 0 { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nrepeat 0 { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2456",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nrepeat 0 { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nrepeat 0 { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2458",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nlet times = askInteger "Times?"\nrepeat times { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nlet times = askInteger "Times?"\nrepeat times { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2459",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nlet times = askInteger "Times?"\nrepeat times { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nlet times = askInteger "Times?"\nrepeat times { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2461",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nwhile askBoolean "Again?" { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nwhile askChoice "Again?" { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2462",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nwhile askBoolean "Again?" { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nwhile askChoice "Again?" { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2464",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nif true { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nif true { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2465",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nif true { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nif true { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2467",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nwhile true { break }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nwhile true { break }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2468",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nwhile true { break }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nwhile true { break }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2470",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null\n while true { restore()\n break } }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null\n while true { restore()\n break } }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2471",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null\n while true { restore()\n break } }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null\n while true { restore()\n break } }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2473",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nif askBoolean "Enter?" { while true { restore()\n break }\n if n != null { repeat n {} } }\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nif askChoice "Enter?" { while true { restore()\n break }\n if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2474",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nif askBoolean "Enter?" { while true { restore()\n break }\n repeat n otherwise 0 {} }\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nif askChoice "Enter?" { while true { restore()\n break }\n repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2476",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nif askBoolean "Choose?" { exit } else { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nif askChoice "Choose?" { exit } else { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2477",
-    'let n = 1\nfunction restore { n = 2 }\nif askBoolean "Clear?" { n = null }\nif askBoolean "Choose?" { exit } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nfunction restore { n = 2 }\nif askChoice "Clear?" { n = null }\nif askChoice "Choose?" { exit } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2479",
-    'let n = 1\nwhile askBoolean "Again?" { if n != null { repeat n {} }\n n = null }\nexit\n',
+    'let n = 1\nwhile askChoice "Again?" { if n != null { repeat n {} }\n n = null }\nexit\n',
   ],
   [
     "fixture-pasted/2480",
-    'let n = 1\nwhile askBoolean "Again?" { repeat n otherwise 0 {}\n n = null }\nexit\n',
+    'let n = 1\nwhile askChoice "Again?" { repeat n otherwise 0 {}\n n = null }\nexit\n',
   ],
   [
     "fixture-pasted/2482",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif askBoolean "Jump?" { goto again }\nlabel again\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif askChoice "Jump?" { goto again }\nlabel again\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2483",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif askBoolean "Jump?" { goto again }\nlabel again\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif askChoice "Jump?" { goto again }\nlabel again\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2485",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nlabel again\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nlabel again\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2486",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nlabel again\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nlabel again\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2488",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nfunction unused { n = 2 }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nfunction unused { n = 2 }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2489",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nfunction unused { n = 2 }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nfunction unused { n = 2 }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2491",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nfunction use { if n != null { repeat n {} } }\nif n != null { use() }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nfunction use { if n != null { repeat n {} } }\nif n != null { use() }\nexit\n',
   ],
   [
     "fixture-pasted/2492",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nfunction use { repeat n otherwise 0 {} }\nif n != null { use() }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nfunction use { repeat n otherwise 0 {} }\nif n != null { use() }\nexit\n',
   ],
   [
     "fixture-pasted/2494",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { timer(duration: 1 s, async: true) { if n != null { repeat n {} } } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { timer(duration: 1 s, async: true) { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2495",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n != null { timer(duration: 1 s, async: true) { repeat n otherwise 0 {} } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n != null { timer(duration: 1 s, async: true) { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2497",
@@ -2768,11 +2768,11 @@ const captured = [
   ],
   [
     "fixture-pasted/2501",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nwhile n == null { n = 1 }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nwhile n == null { n = 1 }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2502",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nwhile n == null { n = 1 }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nwhile n == null { n = 1 }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2504",
@@ -2784,35 +2784,35 @@ const captured = [
   ],
   [
     "fixture-pasted/2507",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nswitch n { case null, 1 { if n != null { repeat n {} } } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nswitch n { case null, 1 { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2508",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nswitch n { case null, 1 { repeat n otherwise 0 {} } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nswitch n { case null, 1 { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2510",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nswitch n { case 1..3 { if n != null { repeat n {} } } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nswitch n { case 1..3 { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2511",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nswitch n { case 1..3 { repeat n otherwise 0 {} } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nswitch n { case 1..3 { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2513",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nswitch n { case is integer { if n != null { repeat n {} } } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nswitch n { case is integer { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2514",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nswitch n { case is integer { repeat n otherwise 0 {} } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nswitch n { case is integer { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2516",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nswitch n { case is not null { if n != null { repeat n {} } } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nswitch n { case is not null { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2517",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nswitch n { case is not null { repeat n otherwise 0 {} } }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nswitch n { case is not null { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2520",
@@ -2828,27 +2828,27 @@ const captured = [
   ],
   [
     "fixture-pasted/2528",
-    'let n: integer | string = 1\nif askBoolean "Text?" { n = "two" }\nif n is integer { repeat n {} }\nexit\n',
+    'let n: integer | string = 1\nif askChoice "Text?" { n = "two" }\nif n is integer { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2531",
-    'let hasKey = askBoolean "Do you have the key?"\nlet backpack = []\nif hasKey { backpack.add("key") }\nif not hasKey { let copy: (integer | string)[] = backpack\n copy.add(3) }\nexit\n',
+    'let hasKey = askChoice "Do you have the key?"\nlet backpack = []\nif hasKey { backpack.add("key") }\nif not hasKey { let copy: (integer | string)[] = backpack\n copy.add(3) }\nexit\n',
   ],
   [
     "fixture-pasted/2533",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n == null { exit }\nif n != null { repeat n {} }\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n == null { exit }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2534",
-    'let n = 1\nif askBoolean "Clear?" { n = null }\nif n == null { exit }\nrepeat n otherwise 0 {}\nexit\n',
+    'let n = 1\nif askChoice "Clear?" { n = null }\nif n == null { exit }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2536",
-    'let pickFlag = askBoolean "Choose?"\nfunction use(n = null) { if pickFlag { n = 4 }\n if n != null { repeat n {} } }\nuse()\nexit\n',
+    'let pickFlag = askChoice "Choose?"\nfunction use(n = null) { if pickFlag { n = 4 }\n if n != null { repeat n {} } }\nuse()\nexit\n',
   ],
   [
     "fixture-pasted/2537",
-    'let pickFlag = askBoolean "Choose?"\nfunction use(n = null) { if pickFlag { n = 4 }\n repeat n otherwise 0 {} }\nuse()\nexit\n',
+    'let pickFlag = askChoice "Choose?"\nfunction use(n = null) { if pickFlag { n = 4 }\n repeat n otherwise 0 {} }\nuse()\nexit\n',
   ],
   [
     "fixture-pasted/2542",
@@ -2868,19 +2868,19 @@ const captured = [
   ],
   [
     "fixture-pasted/2549",
-    'function rounds(enabled: boolean) { if enabled { return 3 } }\nlet count = rounds(askBoolean "Enabled?")\nif count != null { repeat count {} }\nexit\n',
+    'function rounds(enabled: boolean) { if enabled { return 3 } }\nlet count = rounds(askChoice "Enabled?")\nif count != null { repeat count {} }\nexit\n',
   ],
   [
     "fixture-pasted/2550",
-    'function rounds(enabled: boolean) { if enabled { return 3 } }\nlet count = rounds(askBoolean "Enabled?")\nrepeat count otherwise 0 {}\nexit\n',
+    'function rounds(enabled: boolean) { if enabled { return 3 } }\nlet count = rounds(askChoice "Enabled?")\nrepeat count otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2555",
-    'function chooseCount(flag: boolean) { if flag { return }\n return 2 }\nlet count = chooseCount(askBoolean "Void?")\nif count != null { repeat count {} }\nexit\n',
+    'function chooseCount(flag: boolean) { if flag { return }\n return 2 }\nlet count = chooseCount(askChoice "Void?")\nif count != null { repeat count {} }\nexit\n',
   ],
   [
     "fixture-pasted/2556",
-    'function chooseCount(flag: boolean) { if flag { return }\n return 2 }\nlet count = chooseCount(askBoolean "Void?")\nrepeat count otherwise 0 {}\nexit\n',
+    'function chooseCount(flag: boolean) { if flag { return }\n return 2 }\nlet count = chooseCount(askChoice "Void?")\nrepeat count otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2558",
@@ -2892,103 +2892,103 @@ const captured = [
   ],
   [
     "fixture-pasted/2561",
-    'function use(n = null) { if askBoolean "Again?" { use(2) }\n if n != null { repeat n {} } }\nuse()\nexit\n',
+    'function use(n = null) { if askChoice "Again?" { use(2) }\n if n != null { repeat n {} } }\nuse()\nexit\n',
   ],
   [
     "fixture-pasted/2562",
-    'function use(n = null) { if askBoolean "Again?" { use(2) }\n repeat n otherwise 0 {} }\nuse()\nexit\n',
+    'function use(n = null) { if askChoice "Again?" { use(2) }\n repeat n otherwise 0 {} }\nuse()\nexit\n',
   ],
   [
     "fixture-pasted/2564",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nif source != null { repeat source {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nif source != null { repeat source {} }\nexit\n',
   ],
   [
     "fixture-pasted/2565",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nrepeat source otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nrepeat source otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2567",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nif saved != null { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2568",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nrepeat saved otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2571",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nfunction restore { source = 2 }\nrestore()\nlet saved = source\nif saved != null { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nfunction restore { source = 2 }\nrestore()\nlet saved = source\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2572",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nfunction restore { source = 2 }\nrestore()\nlet saved = source\nrepeat saved otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nfunction restore { source = 2 }\nrestore()\nlet saved = source\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2574",
-    'let change = askBoolean "Change?"\nlet source: integer | string = 1\nif change { source = "text"\n source = 2 }\nlet saved = source\nif saved is integer { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source: integer | string = 1\nif change { source = "text"\n source = 2 }\nlet saved = source\nif saved is integer { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2576",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet box = { count: source }\nlet value = box.count\nif value != null { repeat value {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet box = { count: source }\nlet value = box.count\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/2577",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet box = { count: source }\nrepeat box.count otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet box = { count: source }\nrepeat box.count otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2579",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet saved = source\nlet twice = saved\nif twice != null { repeat twice {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet saved = source\nlet twice = saved\nif twice != null { repeat twice {} }\nexit\n',
   ],
   [
     "fixture-pasted/2580",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet saved = source\nlet twice = saved\nrepeat twice otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet saved = source\nlet twice = saved\nrepeat twice otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2582",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nlet twice = saved\nif twice != null { repeat twice {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nlet twice = saved\nif twice != null { repeat twice {} }\nexit\n',
   ],
   [
     "fixture-pasted/2583",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nlet twice = saved\nrepeat twice otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nlet twice = saved\nrepeat twice otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2586",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nsource = 2\nif saved != null { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nsource = 2\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2587",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nsource = 2\nrepeat saved otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source\nsource = 2\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2589",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nfunction restore { source = 2 }\nlet saved = source\nrestore()\nif saved != null { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nfunction restore { source = 2 }\nlet saved = source\nrestore()\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2590",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nfunction restore { source = 2 }\nlet saved = source\nrestore()\nrepeat saved otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nfunction restore { source = 2 }\nlet saved = source\nrestore()\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2592",
-    'let change = askBoolean "Change?"\nlet box = { count: 1 }\nif change { box.count = null\n box.count = 2 }\nlet saved = box.count\nlet twice = saved\nif twice != null { repeat twice {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet box = { count: 1 }\nif change { box.count = null\n box.count = 2 }\nlet saved = box.count\nlet twice = saved\nif twice != null { repeat twice {} }\nexit\n',
   ],
   [
     "fixture-pasted/2593",
-    'let change = askBoolean "Change?"\nlet box = { count: 1 }\nif change { box.count = null\n box.count = 2 }\nlet saved = box.count\nlet twice = saved\nrepeat twice otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet box = { count: 1 }\nif change { box.count = null\n box.count = 2 }\nlet saved = box.count\nlet twice = saved\nrepeat twice otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2595",
-    'let change = askBoolean "Change?"\nlet box = { count: 1 }\nif change { box.count = null }\nlet saved = box.count\nlet twice = saved\nif twice != null { repeat twice {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet box = { count: 1 }\nif change { box.count = null }\nlet saved = box.count\nlet twice = saved\nif twice != null { repeat twice {} }\nexit\n',
   ],
   [
     "fixture-pasted/2596",
-    'let change = askBoolean "Change?"\nlet box = { count: 1 }\nif change { box.count = null }\nlet saved = box.count\nlet twice = saved\nrepeat twice otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet box = { count: 1 }\nif change { box.count = null }\nlet saved = box.count\nlet twice = saved\nrepeat twice otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2600",
-    'let box = { count: 1 }\nif askBoolean "Clear?" { box = { count: null }\n box.count = 2 }\nlet value = box.count\nif value != null { repeat value {} }\nexit\n',
+    'let box = { count: 1 }\nif askChoice "Clear?" { box = { count: null }\n box.count = 2 }\nlet value = box.count\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/2601",
-    'let box = { count: 1 }\nif askBoolean "Clear?" { box = { count: null }\n box.count = 2 }\nrepeat box.count otherwise 0 {}\nexit\n',
+    'let box = { count: 1 }\nif askChoice "Clear?" { box = { count: null }\n box.count = 2 }\nrepeat box.count otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2603",
@@ -3008,19 +3008,19 @@ const captured = [
   ],
   [
     "fixture-pasted/2609",
-    'let source = 1\nif askBoolean "Clear?" { source = null }\nlet box = { n: source }\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
+    'let source = 1\nif askChoice "Clear?" { source = null }\nlet box = { n: source }\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/2610",
-    'let source = 1\nif askBoolean "Clear?" { source = null }\nlet box = { n: source }\nrepeat box.n otherwise 0 {}\nexit\n',
+    'let source = 1\nif askChoice "Clear?" { source = null }\nlet box = { n: source }\nrepeat box.n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2612",
-    'let source = { n: 1 }\nif askBoolean "Clear?" { source.n = null }\nlet copy = source\nlet value = copy.n\nif value != null { repeat value {} }\nexit\n',
+    'let source = { n: 1 }\nif askChoice "Clear?" { source.n = null }\nlet copy = source\nlet value = copy.n\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/2613",
-    'let source = { n: 1 }\nif askBoolean "Clear?" { source.n = null }\nlet copy = source\nrepeat copy.n otherwise 0 {}\nexit\n',
+    'let source = { n: 1 }\nif askChoice "Clear?" { source.n = null }\nlet copy = source\nrepeat copy.n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2615",
@@ -3032,223 +3032,223 @@ const captured = [
   ],
   [
     "fixture-pasted/2618",
-    'let source = 1\nif askBoolean "Clear?" { source = null }\nfunction use(n) { if n != null { repeat n {} } }\nuse(source)\nexit\n',
+    'let source = 1\nif askChoice "Clear?" { source = null }\nfunction use(n) { if n != null { repeat n {} } }\nuse(source)\nexit\n',
   ],
   [
     "fixture-pasted/2619",
-    'let source = 1\nif askBoolean "Clear?" { source = null }\nfunction use(n) { repeat n otherwise 0 {} }\nuse(source)\nexit\n',
+    'let source = 1\nif askChoice "Clear?" { source = null }\nfunction use(n) { repeat n otherwise 0 {} }\nuse(source)\nexit\n',
   ],
   [
     "fixture-pasted/2621",
-    'function value { if askBoolean "Clear?" { return null }\n return 1 }\nlet saved = value()\nif saved != null { repeat saved {} }\nexit\n',
+    'function value { if askChoice "Clear?" { return null }\n return 1 }\nlet saved = value()\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2622",
-    'function value { if askBoolean "Clear?" { return null }\n return 1 }\nlet saved = value()\nrepeat saved otherwise 0 {}\nexit\n',
+    'function value { if askChoice "Clear?" { return null }\n return 1 }\nlet saved = value()\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2624",
-    'let source = 1\nif askBoolean "Clear?" { source = null }\nfunction reset { source = null }\nif source != null { reset()\n let saved: integer? = source\n if saved != null { repeat saved {} } }\nexit\n',
+    'let source = 1\nif askChoice "Clear?" { source = null }\nfunction reset { source = null }\nif source != null { reset()\n let saved: integer? = source\n if saved != null { repeat saved {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2625",
-    'let source = 1\nif askBoolean "Clear?" { source = null }\nfunction reset { source = null }\nif source != null { reset()\n let saved: integer? = source\n repeat saved otherwise 0 {} }\nexit\n',
+    'let source = 1\nif askChoice "Clear?" { source = null }\nfunction reset { source = null }\nif source != null { reset()\n let saved: integer? = source\n repeat saved otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2627",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\ngoto resume\nlabel resume\nlet saved = source\nif saved != null { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\ngoto resume\nlabel resume\nlet saved = source\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2628",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\ngoto resume\nlabel resume\nlet saved = source\nrepeat saved otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\ngoto resume\nlabel resume\nlet saved = source\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2630",
-    'let source = 1\nwhile askBoolean "Again?" { let saved = source\n if saved != null { repeat saved {} }\n source = null }\nexit\n',
+    'let source = 1\nwhile askChoice "Again?" { let saved = source\n if saved != null { repeat saved {} }\n source = null }\nexit\n',
   ],
   [
     "fixture-pasted/2631",
-    'let source = 1\nwhile askBoolean "Again?" { let saved = source\n repeat saved otherwise 0 {}\n source = null }\nexit\n',
+    'let source = 1\nwhile askChoice "Again?" { let saved = source\n repeat saved otherwise 0 {}\n source = null }\nexit\n',
   ],
   [
     "fixture-pasted/2633",
-    'let box = { n: 1 }\nif askBoolean "Clear?" { box.n = null }\nlet saved = box.n\nfunction restore { box.n = 2 }\nrestore()\nif saved != null { repeat saved {} }\nexit\n',
+    'let box = { n: 1 }\nif askChoice "Clear?" { box.n = null }\nlet saved = box.n\nfunction restore { box.n = 2 }\nrestore()\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2634",
-    'let box = { n: 1 }\nif askBoolean "Clear?" { box.n = null }\nlet saved = box.n\nfunction restore { box.n = 2 }\nrestore()\nrepeat saved otherwise 0 {}\nexit\n',
+    'let box = { n: 1 }\nif askChoice "Clear?" { box.n = null }\nlet saved = box.n\nfunction restore { box.n = 2 }\nrestore()\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2636",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif restore() {}\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif restore() {}\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2637",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif restore() {}\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif restore() {}\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2639",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askBoolean "Enter?" { if restore() { if n != null { repeat n {} } } }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askChoice "Enter?" { if restore() { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2640",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askBoolean "Enter?" { if restore() { repeat n otherwise 0 {} } }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askChoice "Enter?" { if restore() { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2642",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nswitch restore() { case true { if n != null { repeat n {} } } }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nswitch restore() { case true { if n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/2643",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nswitch restore() { case true { repeat n otherwise 0 {} } }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nswitch restore() { case true { repeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2645",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif clear { n = null }\nrepeat restore() { if n != null { repeat n {} } }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif clear { n = null }\nrepeat restore() { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2646",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif clear { n = null }\nrepeat restore() { repeat n otherwise 0 {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif clear { n = null }\nrepeat restore() { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2648",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile restore() { if n != null { repeat n {} }\n break }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile restore() { if n != null { repeat n {} }\n break }\nexit\n',
   ],
   [
     "fixture-pasted/2649",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile restore() { repeat n otherwise 0 {}\n break }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile restore() { repeat n otherwise 0 {}\n break }\nexit\n',
   ],
   [
     "fixture-pasted/2651",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return [1] }\nif clear { n = null }\nfor item in restore() { if n != null { repeat n {} } }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return [1] }\nif clear { n = null }\nfor item in restore() { if n != null { repeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/2652",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return [1] }\nif clear { n = null }\nfor item in restore() { repeat n otherwise 0 {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return [1] }\nif clear { n = null }\nfor item in restore() { repeat n otherwise 0 {} }\nexit\n',
   ],
   [
     "fixture-pasted/2654",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile true { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile true { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2655",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile true { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile true { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2657",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nrepeat 1 { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nrepeat 1 { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2658",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nrepeat 1 { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nrepeat 1 { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2660",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif true { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif true { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2661",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif true { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif true { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2663",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif false { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif false { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2664",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif false { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif false { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2666",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile askBoolean "Restore?" { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile askChoice "Restore?" { restore()\n break }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2667",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile askBoolean "Restore?" { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nwhile askChoice "Restore?" { restore()\n break }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2669",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nlet times = askInteger "Times?"\nrepeat times { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nlet times = askInteger "Times?"\nrepeat times { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2670",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nlet times = askInteger "Times?"\nrepeat times { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nlet times = askInteger "Times?"\nrepeat times { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2672",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askBoolean "Fork?" { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askChoice "Fork?" { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2673",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askBoolean "Fork?" { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askChoice "Fork?" { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2675",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askBoolean "Fork?" { restore() } else { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askChoice "Fork?" { restore() } else { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2676",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askBoolean "Fork?" { restore() } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askChoice "Fork?" { restore() } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2678",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askBoolean "Choose?" { n = 2 } else { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askChoice "Choose?" { n = 2 } else { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2679",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askBoolean "Choose?" { n = 2 } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askChoice "Choose?" { n = 2 } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2682",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askBoolean "Choose?" { if n == null { exit } } else { restore() }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askChoice "Choose?" { if n == null { exit } } else { restore() }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2683",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askBoolean "Choose?" { if n == null { exit } } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return true }\nif clear { n = null }\nif askChoice "Choose?" { if n == null { exit } } else { restore() }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2685",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nif clear { n = null }\nif n == null { n = 2 }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nif clear { n = null }\nif n == null { n = 2 }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2686",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nif clear { n = null }\nif n == null { n = 2 }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nif clear { n = null }\nif n == null { n = 2 }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2688",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nif clear { n = null }\nif n == null { exit }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nif clear { n = null }\nif n == null { exit }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2689",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nif clear { n = null }\nif n == null { exit }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nif clear { n = null }\nif n == null { exit }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2691",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nif clear { n = null }\nif n != null {}\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nif clear { n = null }\nif n != null {}\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2692",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nif clear { n = null }\nif n != null {}\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nif clear { n = null }\nif n != null {}\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2694",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif clear { n = null }\nsay restore() + (n otherwise 0)\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif clear { n = null }\nsay restore() + (n otherwise 0)\nexit\n',
   ],
   [
     "fixture-pasted/2696",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif clear { n = null }\nif n != null { say n + restore() }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif clear { n = null }\nif n != null { say n + restore() }\nexit\n',
   ],
   [
     "fixture-pasted/2697",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif clear { n = null }\nsay (n otherwise 0) + restore()\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif clear { n = null }\nsay (n otherwise 0) + restore()\nexit\n',
   ],
   [
     "fixture-pasted/2699",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nfunction sink(first: integer, count: integer) {}\nif clear { n = null }\nsink(restore(), n otherwise 0)\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nfunction sink(first: integer, count: integer) {}\nif clear { n = null }\nsink(restore(), n otherwise 0)\nexit\n',
   ],
   [
     "fixture-pasted/2701",
-    'let clear = askBoolean "Clear?"\nlet n = 1\nfunction restore { n = 2\n return [1] }\nif clear { n = null }\nsay restore().take(n otherwise 0)\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 1\nfunction restore { n = 2\n return [1] }\nif clear { n = null }\nsay restore().take(n otherwise 0)\nexit\n',
   ],
   [
     "fixture-pasted/2720",
@@ -3284,27 +3284,27 @@ const captured = [
   ],
   [
     "fixture-pasted/2736",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet saved = source otherwise null\nif saved != null { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet saved = source otherwise null\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2737",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet saved = source otherwise null\nrepeat saved otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet saved = source otherwise null\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2739",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source otherwise null\nif saved != null { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source otherwise null\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2740",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source otherwise null\nrepeat saved otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source otherwise null\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2742",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet saved: integer | string = source otherwise "unused"\nif saved is integer { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null\n source = 2 }\nlet saved: integer | string = source otherwise "unused"\nif saved is integer { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2744",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved: integer | string = source otherwise "unused"\nif saved is integer { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved: integer | string = source otherwise "unused"\nif saved is integer { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2747",
@@ -3321,51 +3321,51 @@ const captured = [
   ],
   [
     "fixture-pasted/2753",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = (source otherwise 2) otherwise null\nif saved != null { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = (source otherwise 2) otherwise null\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2754",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = (source otherwise 2) otherwise null\nrepeat saved otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = (source otherwise 2) otherwise null\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2756",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source otherwise (null otherwise null)\nif saved != null { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source otherwise (null otherwise null)\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2757",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source otherwise (null otherwise null)\nrepeat saved otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change { source = null }\nlet saved = source otherwise (null otherwise null)\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2759",
-    'let clear = askBoolean "Clear?"\nlet a = 1\nif clear { a = null\n a = 2 }\nlet b = a otherwise null\nlet c = b otherwise null\nif c != null { repeat c {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet a = 1\nif clear { a = null\n a = 2 }\nlet b = a otherwise null\nlet c = b otherwise null\nif c != null { repeat c {} }\nexit\n',
   ],
   [
     "fixture-pasted/2760",
-    'let clear = askBoolean "Clear?"\nlet a = 1\nif clear { a = null\n a = 2 }\nlet b = a otherwise null\nlet c = b otherwise null\nrepeat c otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet a = 1\nif clear { a = null\n a = 2 }\nlet b = a otherwise null\nlet c = b otherwise null\nrepeat c otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2762",
-    'let clear = askBoolean "Clear?"\nlet a = 1\nif clear { a = null }\nlet b = a otherwise null\nlet c = b otherwise null\nif c != null { repeat c {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet a = 1\nif clear { a = null }\nlet b = a otherwise null\nlet c = b otherwise null\nif c != null { repeat c {} }\nexit\n',
   ],
   [
     "fixture-pasted/2763",
-    'let clear = askBoolean "Clear?"\nlet a = 1\nif clear { a = null }\nlet b = a otherwise null\nlet c = b otherwise null\nrepeat c otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet a = 1\nif clear { a = null }\nlet b = a otherwise null\nlet c = b otherwise null\nrepeat c otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2765",
-    'let clear = askBoolean "Clear?"\nlet a = 1\nif clear { a = null }\nlet b = a otherwise 4\nlet c = b otherwise null\nif c != null { repeat c {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet a = 1\nif clear { a = null }\nlet b = a otherwise 4\nlet c = b otherwise null\nif c != null { repeat c {} }\nexit\n',
   ],
   [
     "fixture-pasted/2766",
-    'let clear = askBoolean "Clear?"\nlet a = 1\nif clear { a = null }\nlet b = a otherwise 4\nlet c = b otherwise null\nrepeat c otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet a = 1\nif clear { a = null }\nlet b = a otherwise 4\nlet c = b otherwise null\nrepeat c otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2768",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change {\n    source = null\n    source = 2\n}\nlet saved = source\nif saved != null { repeat saved {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change {\n    source = null\n    source = 2\n}\nlet saved = source\nif saved != null { repeat saved {} }\nexit\n',
   ],
   [
     "fixture-pasted/2769",
-    'let change = askBoolean "Change?"\nlet source = 1\nif change {\n    source = null\n    source = 2\n}\nlet saved = source\nrepeat saved otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet source = 1\nif change {\n    source = null\n    source = 2\n}\nlet saved = source\nrepeat saved otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2771",
@@ -3377,15 +3377,15 @@ const captured = [
   ],
   [
     "fixture-pasted/2774",
-    'let change = askBoolean "Change?"\nlet n = 1\nif change { n = 1 otherwise null }\nif n != null { repeat n {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet n = 1\nif change { n = 1 otherwise null }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2775",
-    'let change = askBoolean "Change?"\nlet n = 1\nif change { n = 1 otherwise null }\nrepeat n otherwise 0 {}\nexit\n',
+    'let change = askChoice "Change?"\nlet n = 1\nif change { n = 1 otherwise null }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2777",
-    'let change = askBoolean "Change?"\nlet n: integer | string = 1\nif change { n = 1 otherwise "unused" }\nif n is integer { repeat n {} }\nexit\n',
+    'let change = askChoice "Change?"\nlet n: integer | string = 1\nif change { n = 1 otherwise "unused" }\nif n is integer { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2779",
@@ -3481,11 +3481,11 @@ const captured = [
   ],
   [
     "fixture-pasted/2815",
-    'let box = { n: 1 }\nif askBoolean "Clear?" { box.n = null }\nlet kept = box.n\nbox.n = 2\nif kept != null { repeat kept {} }\nexit\n',
+    'let box = { n: 1 }\nif askChoice "Clear?" { box.n = null }\nlet kept = box.n\nbox.n = 2\nif kept != null { repeat kept {} }\nexit\n',
   ],
   [
     "fixture-pasted/2816",
-    'let box = { n: 1 }\nif askBoolean "Clear?" { box.n = null }\nlet kept = box.n\nbox.n = 2\nrepeat kept otherwise 0 {}\nexit\n',
+    'let box = { n: 1 }\nif askChoice "Clear?" { box.n = null }\nlet kept = box.n\nbox.n = 2\nrepeat kept otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2818",
@@ -3645,23 +3645,23 @@ const captured = [
   ],
   [
     "fixture-pasted/2885",
-    'let clear = askBoolean "Clear?"\nlet n = 4\nif clear { n = null }\nif n != null { repeat n {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 4\nif clear { n = null }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/2886",
-    'let clear = askBoolean "Clear?"\nlet n = 4\nif clear { n = null }\nrepeat n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet n = 4\nif clear { n = null }\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2888",
-    'let clear = askBoolean "Clear?"\nlet box = { n: 4 }\nif clear { box.n = null }\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
+    'let clear = askChoice "Clear?"\nlet box = { n: 4 }\nif clear { box.n = null }\nlet value = box.n\nif value != null { repeat value {} }\nexit\n',
   ],
   [
     "fixture-pasted/2889",
-    'let clear = askBoolean "Clear?"\nlet box = { n: 4 }\nif clear { box.n = null }\nrepeat box.n otherwise 0 {}\nexit\n',
+    'let clear = askChoice "Clear?"\nlet box = { n: 4 }\nif clear { box.n = null }\nrepeat box.n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2893",
-    'let pickFlag = askBoolean "Choose?"\nlet n: integer | string = "none"\nif pickFlag { n = 4 }\nif n is integer { repeat n {} }\nexit\n',
+    'let pickFlag = askChoice "Choose?"\nlet n: integer | string = "none"\nif pickFlag { n = 4 }\nif n is integer { repeat n {} }\nexit\n',
   ],
   ["fixture-pasted/2896", "let count = hostValue\nif count is integer { repeat count {} }\nexit\n"],
   [
@@ -3678,11 +3678,11 @@ const captured = [
   ],
   [
     "fixture-pasted/2903",
-    'let pickFlag = askBoolean "Save?"\nif pickFlag { save 4 as "rounds" } else { save 4 as "rounds" }\nlet count: integer? = load("rounds", default: null)\nif count != null { repeat count {} }\nexit\n',
+    'let pickFlag = askChoice "Save?"\nif pickFlag { save 4 as "rounds" } else { save 4 as "rounds" }\nlet count: integer? = load("rounds", default: null)\nif count != null { repeat count {} }\nexit\n',
   ],
   [
     "fixture-pasted/2904",
-    'let pickFlag = askBoolean "Save?"\nif pickFlag { save 4 as "rounds" } else { save 4 as "rounds" }\nlet count: integer? = load("rounds", default: null)\nrepeat count otherwise 0 {}\nexit\n',
+    'let pickFlag = askChoice "Save?"\nif pickFlag { save 4 as "rounds" } else { save 4 as "rounds" }\nlet count: integer? = load("rounds", default: null)\nrepeat count otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/2906",
@@ -3790,11 +3790,11 @@ const captured = [
   ],
   [
     "fixture-pasted/2987",
-    'let flagHost = askBoolean "flag"\nlet v = 1\nif flagHost { v = null }\nif v != null {\n while askBoolean "More?" {\n  let w = v\n  v = w otherwise null\n  if v != null { repeat v {} }\n }\n}\nexit\n',
+    'let flagHost = askChoice "flag"\nlet v = 1\nif flagHost { v = null }\nif v != null {\n while askChoice "More?" {\n  let w = v\n  v = w otherwise null\n  if v != null { repeat v {} }\n }\n}\nexit\n',
   ],
   [
     "fixture-pasted/2988",
-    'let flagHost = askBoolean "flag"\nlet v = 1\nif flagHost { v = null }\nif v != null {\n while askBoolean "More?" {\n  let w = v\n  v = w otherwise null\n  repeat v otherwise 0 {}\n }\n}\nexit\n',
+    'let flagHost = askChoice "flag"\nlet v = 1\nif flagHost { v = null }\nif v != null {\n while askChoice "More?" {\n  let w = v\n  v = w otherwise null\n  repeat v otherwise 0 {}\n }\n}\nexit\n',
   ],
   [
     "fixture-pasted/2994",
@@ -3806,45 +3806,45 @@ const captured = [
   ],
   [
     "fixture-pasted/3006",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif flagHost { n = null }\nif flagHost and restore() == 1 {}\nif n != null { repeat n {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif flagHost { n = null }\nif flagHost and restore() == 1 {}\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/3007",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif flagHost { n = null }\nif flagHost and restore() == 1 {}\nrepeat n otherwise 0 {}\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif flagHost { n = null }\nif flagHost and restore() == 1 {}\nrepeat n otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/3009",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif flagHost { n = null }\nif restore() == 1 {}\nif n != null { repeat n {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif flagHost { n = null }\nif restore() == 1 {}\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/3010",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif flagHost { n = null }\nif restore() == 1 {}\nrepeat n otherwise 0 {}\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif flagHost { n = null }\nif restore() == 1 {}\nrepeat n otherwise 0 {}\nexit\n',
   ],
   ["fixture-pasted/3012", 'let xs: (integer | string)[] = ["wrong", 8]\nexit\n'],
   ["fixture-pasted/3014", 'let xs: (integer | string)[] = ["wrong"]\nexit\n'],
   [
     "fixture-pasted/3016",
-    'let flagHost = askBoolean "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { if n != null { repeat n {} }\nn = y\ny = n }\nrepeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { if n != null { repeat n {} }\nn = y\ny = n }\nrepeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/3017",
-    'let flagHost = askBoolean "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { repeat n otherwise 0 {}\nn = y\ny = n }\nrepeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { repeat n otherwise 0 {}\nn = y\ny = n }\nrepeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/3019",
-    'let flagHost = askBoolean "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { if n != null { repeat n {} }\nn = y\ny = null }\nrepeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { if n != null { repeat n {} }\nn = y\ny = null }\nrepeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/3020",
-    'let flagHost = askBoolean "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { repeat n otherwise 0 {}\nn = y\ny = null }\nrepeat n {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { repeat n otherwise 0 {}\nn = y\ny = null }\nrepeat n {} } }\nexit\n',
   ],
   [
     "fixture-pasted/3021",
-    'let flagHost = askBoolean "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { repeat n {}\nn = y\ny = null }\nif n != null { repeat n {} } } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { repeat n {}\nn = y\ny = null }\nif n != null { repeat n {} } } }\nexit\n',
   ],
   [
     "fixture-pasted/3022",
-    'let flagHost = askBoolean "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { repeat n {}\nn = y\ny = null }\nrepeat n otherwise 0 {} } }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { repeat n {}\nn = y\ny = null }\nrepeat n otherwise 0 {} } }\nexit\n',
   ],
   [
     "fixture-pasted/3024",
@@ -3930,7 +3930,7 @@ const captured = [
   ["fixture-pasted/3149", "let t: integer | time = getTime()\nexit\n"],
   [
     "fixture-pasted/3159",
-    'function rootResult {\n    if askBoolean("First?") { return 1 }\n    return "x"\n}\nrepeat rootResult() {}\nexit\nfunction fixType(p: integer | string) {\n  say p\n}\n',
+    'function rootResult {\n    if askChoice("First?") { return 1 }\n    return "x"\n}\nrepeat rootResult() {}\nexit\nfunction fixType(p: integer | string) {\n  say p\n}\n',
   ],
   [
     "fixture-pasted/3166",
@@ -3978,7 +3978,7 @@ const captured = [
   ],
   [
     "fixture-pasted/3257",
-    'function seed {\n if askBoolean("again") { return seed() }\n return "bad"\n}\nlet result: integer | string = load("count", default: seed())\nsay result\nexit\n',
+    'function seed {\n if askChoice("again") { return seed() }\n return "bad"\n}\nlet result: integer | string = load("count", default: seed())\nsay result\nexit\n',
   ],
   [
     "fixture-pasted/3260",
@@ -3986,7 +3986,7 @@ const captured = [
   ],
   [
     "fixture-pasted/3263",
-    'function seed {\n if askBoolean("again") { return seed() }\n return "bad"\n}\nlet result: integer | string = fromJson("1", default: seed())\nsay result\nexit\n',
+    'function seed {\n if askChoice("again") { return seed() }\n return "bad"\n}\nlet result: integer | string = fromJson("1", default: seed())\nsay result\nexit\n',
   ],
   [
     "fixture-pasted/3265",
@@ -4002,15 +4002,15 @@ const captured = [
   ],
   [
     "fixture-pasted/3270",
-    'function seed {\n if askBoolean("again") { return seed() }\n return null\n}\nlet result = fromJson("1", default: seed())\nif result is integer { repeat result {} }\nexit\n',
+    'function seed {\n if askChoice("again") { return seed() }\n return null\n}\nlet result = fromJson("1", default: seed())\nif result is integer { repeat result {} }\nexit\n',
   ],
   [
     "fixture-pasted/3272",
-    'function seed {\n if askBoolean("again") { return seed() }\n return null\n}\nlet result: integer? = fromJson("1", default: seed())\nif result != null { repeat result {} }\nexit\n',
+    'function seed {\n if askChoice("again") { return seed() }\n return null\n}\nlet result: integer? = fromJson("1", default: seed())\nif result != null { repeat result {} }\nexit\n',
   ],
   [
     "fixture-pasted/3273",
-    'function seed {\n if askBoolean("again") { return seed() }\n return null\n}\nlet result: integer? = fromJson("1", default: seed())\nrepeat result otherwise 0 {}\nexit\n',
+    'function seed {\n if askChoice("again") { return seed() }\n return null\n}\nlet result: integer? = fromJson("1", default: seed())\nrepeat result otherwise 0 {}\nexit\n',
   ],
   [
     "fixture-pasted/3275",
@@ -4030,15 +4030,15 @@ const captured = [
   ],
   [
     "fixture-pasted/cp9-cells/3b/forms/not-null/held",
-    'let flagHost = askBoolean "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat n {} }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { repeat n {} }\nexit\n',
   ],
   [
     "fixture-pasted/cp9-cells/r8/written-union/assignment/guarded",
-    'let flagHost = askBoolean "flag"\nlet strict: integer = 0\nlet n: integer | string = 1\nif flagHost { n = "bad" }\nif n is integer { strict = n }\nexit\n',
+    'let flagHost = askChoice "flag"\nlet strict: integer = 0\nlet n: integer | string = 1\nif flagHost { n = "bad" }\nif n is integer { strict = n }\nexit\n',
   ],
   [
     "fixture-pasted/cp9-cells/r8/written-union/parameter-binding/guarded",
-    'let flagHost = askBoolean "flag"\nfunction use(value: integer) {}\nlet n: integer | string = 1\nif flagHost { n = "bad" }\nif n is integer { use(n) }\nexit\n',
+    'let flagHost = askChoice "flag"\nfunction use(value: integer) {}\nlet n: integer | string = 1\nif flagHost { n = "bad" }\nif n is integer { use(n) }\nexit\n',
   ],
   [
     "fixture-pasted/cp9-cells/3b/ad1/e1a/tested",
@@ -4075,7 +4075,7 @@ export const recorded = {
     ],
   ],
   sources: 1433,
-  sha256: "e0af834b90cca7d5c6be2d3db2f7449d39203009858849a45c05b18015be70f1",
+  sha256: "86cdb86be3d202d981222e47fec9873c271fd91aee19590575224fcc024e96fd",
   dropped: [
     [
       "feb4e51f6becf4644cc1349d7d876d97b69b97023f1189b31cd65c9401f1bef2",

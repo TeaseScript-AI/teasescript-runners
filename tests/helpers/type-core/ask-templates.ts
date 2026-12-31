@@ -28,26 +28,23 @@ export const ASK_OPERANDS: Readonly<Record<string, readonly string[]>> = {
     ]),
   ),
   ...Object.fromEntries(
-    ["askText", "askNumber", "askInteger", "askBoolean"].map((ask) => [
+    ["askText", "askNumber", "askInteger", "askChoice"].map((ask) => [
       `${ask}.prefill`,
       [`let r = ${ask}("q", prefill: hostValue)`],
     ]),
   ),
   "askText.color": ['let r = askText bubble(color: hostValue) "q"'],
   ...presentationTemplates((mode) => `let r = askText ${mode} "q"`),
-  "askBoolean.question": [
-    "let r = askBoolean(hostValue)",
-    "let r = askBoolean(message: hostValue)",
+  "askChoice.question": [
+    "let r = askChoice(message: hostValue)",
+    'let r = askChoice("A", "B", message: hostValue)',
   ],
-  "askBoolean.yesText": ['let r = askBoolean("q", yesText: hostValue)'],
-  "askBoolean.noText": ['let r = askBoolean("q", noText: hostValue)'],
-  "askChoice.question": ['let r = askChoice("A", "B", message: hostValue)'],
-  "askChoice.option": ["let r = askChoice hostValue"],
+  "askChoice.option": ['let r = askChoice hostValue, "B"'],
   "askChoice.element": ["let r = askChoice [hostValue]"],
-  "askChoice.label": ["let r = askChoice a: hostValue"],
+  "askChoice.label": ['let r = askChoice a: hostValue, b: "B"'],
   "askChoice.labelledElement": ["let r = askChoice a: [hostValue]"],
-  "askChoice.background": ['let r = askChoice {text: "t", background: hostValue}'],
-  "askChoice.text": ["let r = askChoice {text: hostValue, value: 1}"],
+  "askChoice.background": ['let r = askChoice {text: "t", background: hostValue}, "B"'],
+  "askChoice.text": ['let r = askChoice {text: hostValue, value: "A"}, "B"'],
   "askBooleans.question": ['let r = askBooleans(hostValue, texts: ["A"], prefill: [true])'],
   "askBooleans.prefill": ['let r = askBooleans("q", texts: ["A"], prefill: hostValue)'],
   // (`askForm`'s, its fields descriptors written in place, #3770)
