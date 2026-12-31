@@ -557,8 +557,8 @@ test("the show refuses as a defect a place that is not its instruction's own and
       return fixture.program(
         Object.assign(library, {
           showPermanentButton: (
-            ...[constant, own, ...rest]: Parameters<GeneratedLibrary["showPermanentButton"]>
-          ) => rt.showPermanentButton(change(constant), place ?? own, ...rest),
+            ...[constant, own, shown, captures]: Parameters<GeneratedLibrary["showPermanentButton"]>
+          ) => rt.showPermanentButton(change(constant), place ?? own, shown, captures),
         }),
       );
     };

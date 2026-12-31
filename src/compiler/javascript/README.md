@@ -243,8 +243,7 @@ case is the same one. A boundary that ends a construct holding no other entered 
 ends a right side of `and`, `or` or `otherwise` after a call) has no switch around it: its due code stands there, and its
 `case` where the walk goes on past the construct, at the end of a `while`'s head too (#7984).
 Such a boundary also counts for a join's kept copy (`changesBeforeJoin`). A `showPermanentButton` is
-`rt.showPermanentButton({ persist, block }, P, text, background, [c0, …])`, `background` being `undefined` for a button
-without one, its records as a timer's, its handle into the
+`rt.showPermanentButton({ persist, block }, P, text, [c0, …])`, its records as a timer's, its handle into the
 destination's slot; a press is the session's, and the block it queues runs as a timer's.
 
 A `save` or `delete` is its value (`null` for `delete`), copied by `rt.copy` when its key may change a value in place,
@@ -522,7 +521,10 @@ differs. It rests on two facts. A native local is part of the function's frame o
 declaration the generator writes; it writes no `var`, and labels (`L<id>`, `B<n>`) are no bindings:
 
 - the module: `K`, the constant pool, and `program`;
-- `program(rt)`: `rt`, since it returns each region as a function expression, however many the plan has;
+- `program(rt)`: `rt`, since it returns each region as a function expression, however many the plan has, and `X` where
+  the plan has fixed values;
+- the function that `rt.fixedValues` is given: an `rt` of its own, the library of the fixed values;
+- a fixed value's function: its own expression slots, at most `LOCAL_SLOTS` and `s`;
 - a region's function, `file<k>(fr)` or `f<id>(fr)`: `fr`, `a`, `f` and `V`, its catch's `e`, and `p` where it dispatches
   (`region.ts`); the frame slots, at most `FRAME_LOCALS` locals
   `r<j>`; the expression slots, as many locals
@@ -563,9 +565,10 @@ Three checks hold the generated calls to the library:
   (`entries.ts` also writes the module's head that declares it). It is a check against the forms a builder writes by
   habit, not a proof that no emitter is reached another way.
 - **The emitted text.** Before a module's text a test loads through `loadPlay` is imported, its syntax tree is read
-  (`emittedEntries`, `tests/helpers/generated-play/emitted-calls.ts`): `rt` may appear only as `program(rt)`'s
-  parameter and as `rt.<name>`, called, compared with `===` or `!==`, or returned; when the session calls
-  `program(rt)`, each such name must be its library's, each one called a function.
+  (`emittedEntries`, `tests/helpers/generated-play/emitted-calls.ts`): `rt` may appear only as the parameter of
+  `program(rt)` and of the function in `rt.fixedValues((rt) => …)`, and as `rt.<name>`, called, compared with `===` or
+  `!==`, or returned; when the session calls `program(rt)`, each such name must be its library's, each one called a
+  function.
 
 Not claimed, each a deliberate construction, with what still catches a wrong call through it:
 
@@ -657,6 +660,12 @@ form: the host gives `loadBuild` a program that passes `m`.
   an operand by its place, so those the code does not name are registered after the code's. `facts` is everything else a play reads of the plan
   (`src/plan/program-facts.ts`), written once from the plan's analyses, so the build load runs none of them;
   `debug.receivers` are the reads a method is called on.
+- **Fixed values** (`fixed-values.ts`): each of the plan's `fixed` is a function of `X`, which works the value out where
+  a use calls it, `rt.fixed(null, P, X[n], isPart)`: anew, but once a session for the uses that only read a part of it
+  by a property or an index (`isPart` `true`), so that a read in a loop does not grow with the value. `rt.fixedValues`
+  gives these functions a library of their own, whose `P` is one of the table's `fixed`: a list of the values' places,
+  since a value belongs to no instruction. Both forms have the same code for them, so Debug's trace shows a use as one
+  value.
 - **The table is read back** (`held-table.ts`, `holdTable`). The module names a place, a slot, a function or a Debug stop
   by its number, and a play finds what it is in the table. So before a generation gives a program out, in any form, it
   reads the table as a play does (`readGeneratedTable`) and compares all it finds, the whole of `ProgramFacts`, with a

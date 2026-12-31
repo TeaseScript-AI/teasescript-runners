@@ -59,9 +59,7 @@ export function instructionExpressions(instruction: Instruction): readonly Expre
         ...(instruction.label === null ? [] : [instruction.label]),
       ];
     case "showPermanentButton":
-      return instruction.background === null
-        ? [instruction.text]
-        : [instruction.text, instruction.background];
+      return [instruction.text];
     case "showImage":
       return instruction.image === null ? [] : [instruction.image];
     case "capture":

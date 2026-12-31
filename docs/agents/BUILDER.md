@@ -120,8 +120,9 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
 - Before the first round, and before a full test wave, sweep the change twice and repair what you find. Where it
   removes or renames a mechanism (a function, an option, a refusal, the word the text uses for it), search `src`,
   `tests` and `docs` for the old words and correct each place that still describes it as it was. Then read each comment
-  in the list of `node tools/review-list.mjs --base origin/<base branch>` against the code at the head. Found by a
-  reviewer, either costs review time, but starts no round by itself.
+  in the list of `node tools/review-list.mjs --base origin/<base branch>` against the code at the head, and answer the
+  reading list at its end in a comment on the pull request. Found by a reviewer, any of these costs review time, but
+  starts no round by itself.
 - A run before a reviewer: where something says what is right (today's checker, the change's base), the first code round
   starts only when your comparison over the build's case file is clean, or
   every difference is classed in the comparison ledger as an improvement or neutral; where nothing does, first write the script that lists every member (form, consumer,

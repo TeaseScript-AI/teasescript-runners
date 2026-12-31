@@ -23,7 +23,6 @@ function press(button: PlayerPermanentButtonPresentation) {
       v-for="button in buttons"
       :key="button.buttonId"
       :label="button.label"
-      :authored-fill="button.authoredFill"
       :inactive="button.busy"
       :data-permanent-button="button.buttonId"
       @click="press(button)"

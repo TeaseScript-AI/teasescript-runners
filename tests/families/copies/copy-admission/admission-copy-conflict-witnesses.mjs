@@ -57,15 +57,15 @@ export const cases = [
   ],
   [
     "own-g4::preset-chain-joined.tease",
-    'let flag=askChoice "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet c0=initial\nc0.nest.p1="bad"\nlet state=c0\nlet c1=state\nc1.nest.p0=false\nlet other=c1\nif flag {other=c0}\nlet sink0:integer=other.nest.p0\nlet sink1:integer=other.nest.p1\nexit\n',
+    'let flag=askBoolean "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet c0=initial\nc0.nest.p1="bad"\nlet state=c0\nlet c1=state\nc1.nest.p0=false\nlet other=c1\nif flag {other=c0}\nlet sink0:integer=other.nest.p0\nlet sink1:integer=other.nest.p1\nexit\n',
   ],
   [
     "own-g4::preset-shared-and-prefix.tease",
-    'let flag=askChoice "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p0=2\nif flag {state=c1}\nlet c2=initial\nc2.nest={p0:true,p1:1}\nif flag {state=c2}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nlet whole=state.nest\nexit\n',
+    'let flag=askBoolean "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p0=2\nif flag {state=c1}\nlet c2=initial\nc2.nest={p0:true,p1:1}\nif flag {state=c2}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nlet whole=state.nest\nexit\n',
   ],
   [
     "own-g4::preset-siblings.tease",
-    'let flag=askChoice "flag"\nlet initial={nest:{p0:0,p1:0,p2:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p1="bad"\nif flag {state=c1}\nlet c2=initial\nc2.nest.p2="bad"\nif flag {state=c2}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nlet sink2:integer=state.nest.p2\nexit\n',
+    'let flag=askBoolean "flag"\nlet initial={nest:{p0:0,p1:0,p2:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p1="bad"\nif flag {state=c1}\nlet c2=initial\nc2.nest.p2="bad"\nif flag {state=c2}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nlet sink2:integer=state.nest.p2\nexit\n',
   ],
   [
     "own-g1::nested-member-last.tease",
@@ -188,27 +188,27 @@ export const cases = [
   ],
   [
     "g4/preset-chain-joined.tease",
-    'let flag=askChoice "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet c0=initial\nc0.nest.p1="bad"\nlet state=c0\nlet c1=state\nc1.nest.p0=false\nlet other=c1\nif flag {other=c0}\nlet sink0:integer=other.nest.p0\nlet sink1:integer=other.nest.p1\nexit\n',
+    'let flag=askBoolean "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet c0=initial\nc0.nest.p1="bad"\nlet state=c0\nlet c1=state\nc1.nest.p0=false\nlet other=c1\nif flag {other=c0}\nlet sink0:integer=other.nest.p0\nlet sink1:integer=other.nest.p1\nexit\n',
     ["hostValue"],
   ],
   [
     "g4/preset-read-prefix.tease",
-    'let flag=askChoice "flag"\nlet initial={nest:{p0:null,p1:null}}\nlet state=initial\nlet c0=initial\nc0.nest={p0:"text",p1:null}\nif flag {state=c0}\nlet c1=initial\nc1.nest.p1=true\nif flag {state=c1}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nexit\n',
+    'let flag=askBoolean "flag"\nlet initial={nest:{p0:null,p1:null}}\nlet state=initial\nlet c0=initial\nc0.nest={p0:"text",p1:null}\nif flag {state=c0}\nlet c1=initial\nc1.nest.p1=true\nif flag {state=c1}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nexit\n',
     ["hostValue"],
   ],
   [
     "g4/preset-read-through.tease",
-    'let flag=askChoice "flag"\nlet initial={nest:{p0:null,p1:null}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="text"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p1=true\nif flag {state=c1}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nexit\n',
+    'let flag=askBoolean "flag"\nlet initial={nest:{p0:null,p1:null}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="text"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p1=true\nif flag {state=c1}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nexit\n',
     ["hostValue"],
   ],
   [
     "g4/preset-shared-and-prefix.tease",
-    'let flag=askChoice "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p0=2\nif flag {state=c1}\nlet c2=initial\nc2.nest={p0:true,p1:1}\nif flag {state=c2}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nlet whole=state.nest\nexit\n',
+    'let flag=askBoolean "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p0=2\nif flag {state=c1}\nlet c2=initial\nc2.nest={p0:true,p1:1}\nif flag {state=c2}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nlet whole=state.nest\nexit\n',
     ["hostValue"],
   ],
   [
     "g4/preset-siblings.tease",
-    'let flag=askChoice "flag"\nlet initial={nest:{p0:0,p1:0,p2:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p1="bad"\nif flag {state=c1}\nlet c2=initial\nc2.nest.p2="bad"\nif flag {state=c2}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nlet sink2:integer=state.nest.p2\nexit\n',
+    'let flag=askBoolean "flag"\nlet initial={nest:{p0:0,p1:0,p2:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p1="bad"\nif flag {state=c1}\nlet c2=initial\nc2.nest.p2="bad"\nif flag {state=c2}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nlet sink2:integer=state.nest.p2\nexit\n',
     ["hostValue"],
   ],
 ];
@@ -229,5 +229,5 @@ export const recorded = {
     ],
   ],
   sources: 46,
-  sha256: "321734ecfd4428c0e53ee71ffcecd08e74f42c5822a703cf5230dad867858890",
+  sha256: "e370a2dd49730a25b4444037bb6c3555d085d256f4125a55c2254d6623ec0429",
 };

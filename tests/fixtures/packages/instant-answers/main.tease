@@ -20,5 +20,5 @@ let way = askChoice "Up", "Down"
 say "After the third answer.", instant
 let word = askText "Your word?"
 say "After the word.", instant
-let done = askChoice ["Done"]
+let done = askChoice "Done"
 exit

@@ -70,6 +70,7 @@ import { hasRole } from "../../plan/instruction-roles.js";
 import { type PlaceRegistry, ProgramTable } from "./places.js";
 import { type GivenNumbers, holdTable } from "./held-table.js";
 import { programModule } from "./program-module.js";
+import { fixedValuesCode } from "./fixed-values.js";
 import { regionCode } from "./region.js";
 import {
   PLACES,
@@ -543,6 +544,7 @@ function generated(
   }
   // What the check and Debug's prefix read is kept from the table's writer: this registry, and the list of marks.
   const places = programTable.places;
+  const fixed = fixedValuesCode(plan, shared.pool, programTable);
   const table = programTable.table(analyses, {
     ...(shared.stop ? { unadmitted: "stop" } : {}),
     ...(stops === null
@@ -563,6 +565,7 @@ function generated(
   const program: GeneratedProgram = {
     module: programModule(table, [...constants.keys()], {
       counted,
+      fixed,
       files: roots.map(({ generation: region, slots, cases, dispatches }, at) =>
         regionCode({
           name: `file${at}`,
@@ -615,6 +618,7 @@ function generated(
     program,
     given: {
       places,
+      fixedPlaces: programTable.fixedPlaces,
       callees: shared.callees,
       calls: shared.calls,
       debug: stops === null ? null : { stops, events: shared.events! },
@@ -1951,8 +1955,8 @@ function startTimerCode(
 }
 
 /**
- * `showPermanentButton`: its text, then its `background`, `undefined` without one, then `rt.showPermanentButton` with one
- * record per name of its `captures`, its handle into the destination's slot when the button is a value.
+ * `showPermanentButton`: its text, then `rt.showPermanentButton` with one record per name of its `captures`, its handle
+ * into the destination's slot when the button is a value.
  */
 function buttonCode(
   generation: Generation,
@@ -1961,22 +1965,16 @@ function buttonCode(
   depth: number,
 ): string[] {
   const text = fileExpression(generation, instruction.text, index, depth);
-  const background =
-    instruction.background === null
-      ? null
-      : fileExpression(generation, instruction.background, index, depth, text.slots);
   const call = entryCode(
     generation.pool,
     "showPermanentButton",
     { persist: instruction.persist, block: instruction.handlerFunctionId },
     generation.table.place(index),
     text.value,
-    background?.value ?? "undefined",
     capturesCode(generation, instruction, index),
   );
   const lines = [
     ...text.statements,
-    ...(background?.statements ?? []),
     `${handleInto(generation, instruction.destinationTemporary, index)}${call};`,
     ...resultWrite(generation, instruction.destinationTemporary, index),
   ];

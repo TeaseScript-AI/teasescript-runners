@@ -26,6 +26,7 @@ import {
   type StaticType,
 } from "./static-types.js";
 import { unwrap } from "./expression-children.js";
+import { writtenName } from "./operation-check-support.js";
 import { describeValue } from "./static-types/type-names.js";
 
 /** A prefill's problem: its code and its sentence. */
@@ -34,10 +35,7 @@ interface PrefillProblem {
   readonly message: string;
 }
 
-/**
- * What takes a `prefill:`: an ask but an `askChoice` with options, or `importText`, whose prefill is checked as
- * `askText`'s.
- */
+/** What takes a `prefill:`: an ask but `askChoice`, or `importText`, whose prefill is checked as `askText`'s. */
 export type PrefillKind = Exclude<InteractionExpression["interactionKind"], "choice"> | "import";
 
 const EMPTY_FIELD_FIX = " Remove 'prefill:' to start with an empty field.";
@@ -67,7 +65,7 @@ export function prefillProblem(
         "askPassword takes no 'prefill:', since a password is never suggested. Remove 'prefill:'.",
     };
   const error = (message: string): PrefillProblem => ({ code: "TSV039", message });
-  const name = expression.kind === "identifier" ? expression.name : null;
+  const name = expression.kind === "identifier" ? writtenName(expression) : null;
   const nonNull = nonNullType(type);
   const value = nonNull.kind === "never" ? resolved(type) : nonNull;
   const holds = !isKnown(type)
@@ -78,11 +76,11 @@ export function prefillProblem(
   if (kind === "boolean") {
     if (resolved(type).kind === "null")
       return error(
-        "The prefill of the default yes/no buttons must be true or false, not null. Remove 'prefill:' to preselect no button.",
+        "The prefill of askBoolean must be true or false, not null. Remove 'prefill:' to preselect no button.",
       );
     return isAssignable(BOOLEAN_TYPE, value)
       ? null
-      : error(`The prefill of the default yes/no buttons must be true or false${holds}.`);
+      : error(`The prefill of askBoolean must be true or false${holds}.`);
   }
   if (kind === "date" || kind === "time" || kind === "datetime") {
     // A date or time field shows its prefill as ISO text; text is converted first (V30 §20, §35).

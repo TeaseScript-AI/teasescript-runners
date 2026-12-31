@@ -30,6 +30,15 @@ export interface EnumEntry {
   readonly span: SourceSpan;
 }
 
+/** The enum that a node stands for, where no script wrote the node so (`bindEnums`, `src/semantic/enum-data.ts`). */
+export interface EnumUse {
+  readonly name: string;
+  /** Whether an entry of it has data. */
+  readonly hasData: boolean;
+  /** The method that made a copy of that data where the node stands (`toObject`): a new value, which no variable holds. */
+  readonly method?: string;
+}
+
 export type Statement =
   | SpeakerDeclaration
   | SpeakerSetterStatement
@@ -268,12 +277,11 @@ export interface ImportTextExpression {
 }
 
 /**
- * Shared data of `showPermanentButton <text>[, background: colour][, persist: true][, priorityInterrupt: true] { ... }`.
- * The block is the click action; `persist: true` keeps the button when the file entry that showed it is left.
+ * Shared data of `showPermanentButton <text>[, persist: true][, priorityInterrupt: true] { ... }`. The block is the
+ * click action; `persist: true` keeps the button when the file entry that showed it is left.
  */
 export interface ShowPermanentButtonParts {
   readonly text: Expression;
-  readonly background: Expression | null;
   readonly persist: boolean;
   /** Whether its block is of the higher level (`CompiledFunctionDefinition.higherLevel`). */
   readonly priorityInterrupt: boolean;
@@ -484,6 +492,8 @@ export interface LetStatement {
   readonly name: DeclaredName;
   readonly typeAnnotation: TypeAnnotation | null;
   readonly initializer: Expression;
+  /** The enum whose data this constant holds for the type checker. */
+  readonly ofEnum?: EnumUse;
   readonly span: SourceSpan;
 }
 
@@ -501,6 +511,8 @@ export interface GlobalStatement {
   readonly initial: Expression;
   /** With `default:`, the assignment `name = value` that the declaration performs each time it runs. */
   readonly assignment: AssignmentStatement | null;
+  /** The enum whose data this constant holds for the type checker. */
+  readonly ofEnum?: EnumUse;
   readonly span: SourceSpan;
 }
 
@@ -702,7 +714,7 @@ export interface TypeTestExpression {
 
 export interface InteractionExpression {
   readonly kind: "interactionExpression";
-  /** `boolean` is an `askChoice` without options, which shows the default yes/no buttons; `booleans` is `askBooleans`. */
+  /** `boolean` is `askBoolean` and `booleans` is `askBooleans`. */
   readonly interactionKind:
     | "text"
     | "number"
@@ -734,14 +746,14 @@ export interface InteractionExpression {
   readonly prefill: Expression | null;
   readonly options: readonly InteractionChoiceOption[];
   /**
-   * The named arguments of `askForm` and `askBooleans`, such as `fields:` and `texts:`, in written order; empty for
-   * other asks.
+   * The named arguments of `askForm`, `askBoolean`, and `askBooleans`, such as `fields:` and `yesText:`, in written
+   * order; empty for other asks.
    */
   readonly formArguments: readonly FormArgument[];
   readonly span: SourceSpan;
 }
 
-/** One named argument of `askForm` or `askBooleans`, such as `fields: { ... }`. */
+/** One named argument of `askForm`, `askBoolean`, or `askBooleans`, such as `fields: { ... }`. */
 export interface FormArgument {
   readonly name: Identifier;
   readonly value: Expression;
@@ -750,7 +762,7 @@ export interface FormArgument {
 /** One compact `askChoice` option: an optional authored value before `:`, then its expression. */
 export interface InteractionChoiceOption {
   readonly kind: "interactionChoiceOption";
-  readonly value: Identifier | NumberLiteral | BooleanLiteral | null;
+  readonly value: Identifier | NumberLiteral | null;
   readonly colonSpan: SourceSpan | null;
   readonly expression: Expression;
   readonly separatorSpan: SourceSpan | null;
@@ -761,6 +773,8 @@ export interface Identifier {
   readonly kind: "identifier";
   /** The name as written; a property access's may be `random()`, a list's or set's draw, its `()` part of the name. */
   readonly name: string;
+  /** The enum whose constant this names. */
+  readonly ofEnum?: EnumUse;
   readonly span: SourceSpan;
 }
 
@@ -875,8 +889,6 @@ export interface StringInterpolation {
 export interface ListLiteral {
   readonly kind: "listLiteral";
   readonly elements: readonly Expression[];
-  /** The enum whose entries' data these are: a list that no script writes (see `withEnumData`). */
-  readonly ofEnum?: string;
   readonly span: SourceSpan;
 }
 

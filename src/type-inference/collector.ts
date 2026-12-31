@@ -24,7 +24,6 @@ import {
   handlerBlocks,
   mediaOperands,
   sayOperands,
-  permanentButtonOperands,
   showButtonOptions,
   statementExpressions,
   staticText,
@@ -40,6 +39,7 @@ import { lazyDefaultArgument } from "../lazy-defaults.js";
 import { isListFunction } from "../list-function-rules.js";
 import { receiverChangingMethodNames } from "../list-methods.js";
 import { isNumericFunction } from "../numeric-functions.js";
+import { enumUseOf } from "../operation-checks.js";
 import { playerProfileCopy, sessionDeclarations, someNode } from "../project-globals.js";
 import { isRandomFunction } from "../random-functions.js";
 import type { SourceSpan } from "../source.js";
@@ -523,10 +523,12 @@ class Collector {
     this.#selfHandle = play.kind === "playMediaExpression" ? { play, name } : null;
     const value = yield* compileChild(this.#expression(written, scope, receiver));
     this.#selfHandle = null;
-    const place = this.#place(statement, name, {
+    // (messages name an enum's constant as the script names the enum)
+    const shown = statement.ofEnum?.name ?? name;
+    const place = this.#place(statement, shown, {
       kind: "binding",
       declared: global ? "global" : "let",
-      name,
+      name: shown,
       written: receiver,
       ...(statement.constant ? { constant: true } : {}),
     });
@@ -881,18 +883,15 @@ class Collector {
       const operand = yield* compileChild(this.#expression(statement.value, scope));
       value = this.#compound(into, operand, statement);
     } else value = yield* compileChild(this.#expression(statement.value, scope));
-    this.#store(
-      value,
-      into,
-      compound ? "compound" : target.kind === "indexExpression" ? "element" : "property",
-      statement.value,
-      role,
-    );
+    const how = compound ? "compound" : target.kind === "indexExpression" ? "element" : "property";
+    if (enumUseOf(target.object) === undefined)
+      this.#store(value, into, how, statement.value, role);
     this.#mutate(target.object, scope, statement);
   }
 
   /** Records the `mutate` of the root variable a store through `expression` changes in place, if it is one. */
   #mutate(expression: Expression, scope: Scope, at: Spanned): void {
+    if (isBelowCopy(expression)) return;
     let node = unwrap(expression);
     while (node.kind === "propertyAccessExpression" || node.kind === "indexExpression")
       node = unwrap(node.object);
@@ -1261,14 +1260,12 @@ class Collector {
       case "showCameraExpression":
         return this.#operation({ family: "camera", name: "showCamera" }, null, [], [], expression);
       case "showPermanentButtonExpression": {
-        const operands: PlaceId[] = [];
-        for (const operand of permanentButtonOperands(expression))
-          operands.push(yield* compileChild(this.#expression(operand, scope)));
+        const text = yield* compileChild(this.#expression(expression.text, scope));
         this.#pendHandlers(expression, scope);
         return this.#operation(
           { family: "showButton", name: "showPermanentButton" },
           null,
-          operands,
+          [text],
           [],
           expression,
         );
@@ -1471,7 +1468,7 @@ class Collector {
       });
       this.#projection(receiver, "element", target, expression, "element");
       const how = method === "add" ? "element" : "elements";
-      this.#store(value, target, how, positional[0]!.value, how);
+      if (!isBelowCopy(callee.object)) this.#store(value, target, how, positional[0]!.value, how);
       this.#mutate(callee.object, scope, expression);
       const result = this.#value(expression);
       this.#has(result, { kind: "atom", name: "null" }, expression, "call");
@@ -1570,6 +1567,14 @@ function builtinFamily(name: string): ContractRef["family"] {
   if (isClockFunction(name)) return "clock";
   if (isListFunction(name)) return "listFunction";
   return "builtin";
+}
+
+/**
+ * Whether a place stands in a copy of an enum's data that no variable holds: a change there is lost with the copy
+ * (V30 §16), so it is no store of the constant that the copy has its data from.
+ */
+function isBelowCopy(place: Expression): boolean {
+  return enumUseOf(place)?.method !== undefined;
 }
 
 /** The spelling of a receiver for a label, or its site. */

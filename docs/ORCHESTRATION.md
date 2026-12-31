@@ -180,9 +180,10 @@ job; the landing's builder keeps the output with the landing's evidence and repo
 its counters and its list of files with the last output kept, and ask the question
 [Code structure](review-and-audit/IMPLEMENTATION-AND-REVIEW.md#code-structure)
 asks of each file over 2,000 lines the landing added lines to or brought over, which the report's
-`structureQuestionChanges` lists; keep the answer as one line in your overview. In the new type checker it is asked at
-every landing, whatever the size ([Simplify first](review-and-audit/TYPE-CHECKER.md#simplify-first)). Where the answer
-is a split that makes the architecture easier to follow, plan it as its own pull request, scheduled between packages.
+`structureQuestionChanges` lists, and of each function in its `grownFunctions`, which grew over 30 days; keep the
+answer as one line in your overview. In the new type checker it is asked at every landing, whatever the size
+([Simplify first](review-and-audit/TYPE-CHECKER.md#simplify-first)). Where the answer is a split that makes the
+architecture easier to follow, plan it as its own pull request, scheduled between packages.
 Before a package, the friction issues in the files it will touch are posted on its issue, and HEAD 0 decides each
 ([Briefs](#briefs)); the check after the merge then finds only what the package added.
 

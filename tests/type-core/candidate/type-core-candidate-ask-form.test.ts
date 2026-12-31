@@ -379,8 +379,6 @@ test("each askForm position's admitted kinds and its canonical operand agree", (
   assert.deepEqual(
     Object.keys(rules)
       .filter((position) => position.startsWith("askForm."))
-      // (a button's colour is judged by its value, not by its kind alone: `button-backgrounds.test.ts`)
-      .filter((position) => position !== "askForm.optionBackground")
       .sort(),
     FORM_KINDS_BY_POSITION.map(([position]) => `askForm.${position}`).sort(),
   );
