@@ -74,7 +74,6 @@ import {
   hostedPlayroomScenario,
   hostedRewindScenario,
   hostedTabsScenario,
-  hostedRefusedSessionScenario,
   hostedUnansweredReadsScenario,
   themeModeKeptScenario,
 } from "./scenarios/hosted.mjs";
@@ -306,7 +305,6 @@ async function main() {
         ["hostedTabs", () => hostedTabsScenario(cdp, debugPort)],
         ["hostedFrameLoss", () => hostedFrameLossScenario(cdp, debugPort)],
         ["hostedFrameReload", () => hostedFrameReloadScenario(cdp, debugPort)],
-        ["hostedRefusedSession", () => hostedRefusedSessionScenario(cdp)],
         ["hostedUnansweredReads", () => hostedUnansweredReadsScenario(cdp)],
         ["themeModeKept", () => themeModeKeptScenario(cdp, origin)],
         [

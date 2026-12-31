@@ -5,12 +5,9 @@ import {
   type Room,
   type Scope,
 } from "../../../persistence/player-data/database.js";
-import {
-  parentTransfers,
-  type TransferHost,
-} from "../../../persistence/player-data/parent-transfers.js";
+import { parentTransfers } from "../../../persistence/player-data/parent-transfers.js";
 import type { TransferAsked } from "../../../persistence/player-data/parent-port.js";
-import type { BuildAuthority } from "../../../persistence/player-data/candidate.js";
+import type { BuildAuthority, SaveAdmission } from "../../../persistence/player-data/candidate.js";
 import { StorageTransferError } from "../../../persistence/storage-transfer.js";
 import type { ExportView, SessionTransferRead } from "../../../persistence/transfer-reviews.js";
 import { succession } from "../../../succession.js";
@@ -147,7 +144,7 @@ function ask(
  */
 export function showTransfer(
   asked: Omit<TransferAsked, "epoch"> & Pick<Over, "hallway">,
-  { build, tableOf }: { readonly build: BuildAuthority } & Pick<TransferHost, "tableOf">,
+  build: BuildAuthority & SaveAdmission,
   request: {
     readonly current: () => boolean;
     readonly closed: () => void;
@@ -169,7 +166,6 @@ export function showTransfer(
     scope: asked.scope,
     title: view.title,
     build,
-    tableOf,
     data: asked.data,
     decodeImage: browserImageDecoder,
     // A frame in its debug room plays its own copy, which an import of the normal room's data leaves playing.
