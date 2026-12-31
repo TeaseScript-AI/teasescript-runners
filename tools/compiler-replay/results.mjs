@@ -128,7 +128,7 @@ const replacesOf = (record) => REPLACES.exec(scriptOf(record) ?? "")?.[1] ?? nul
  * The last JSON line of `file`, a runner's summary: `undefined` where there is none or it does not parse, as when the
  * attempt was killed while writing it.
  */
-function lastLine(file) {
+export function lastLine(file) {
   if (!existsSync(file)) return undefined;
   const last = readFileSync(file, "utf8")
     .split("\n")
@@ -261,6 +261,9 @@ export function shardsRead(prefix, results, replace = []) {
 /** What a campaign submitted before #3304 is read with: its own commit, never this one. */
 export const BEFORE_PLANS =
   "a campaign submitted before #3304: collect it with the collector of its submitting commit (coverage unverified; no landing), or submit it again (`compiler-replay.mjs submit`)";
+/** What a campaign that `evidence` queued without the set is read with. */
+const WITHOUT_SET =
+  "a campaign `evidence` queued without the set: `evidence-report` reads it, and `apart-packages` shows what differs in its packages";
 
 /**
  * The replay's plan (`tests/families/plan.mjs`): `{ plan, digest, file, id, commits }` of the one attempt of
@@ -269,7 +272,12 @@ export const BEFORE_PLANS =
  */
 export function campaignPlan(prefix, results) {
   const jobs = jobsOf(results, `${prefix}-plan`);
-  if (jobs.length === 0) throw new Usage(`${prefix}-plan: no plan job: ${BEFORE_PLANS}`);
+  if (jobs.length === 0) {
+    const isEvidence = ["packages", "checks"].some(
+      (part) => jobsOf(results, `${prefix}-${part}`).length > 0,
+    );
+    throw new Usage(`${prefix}-plan: no plan job: ${isEvidence ? WITHOUT_SET : BEFORE_PLANS}`);
+  }
   const ran = jobs.filter((job) => ranOut(job.record, [0]));
   if (ran.length !== 1)
     throw new Usage(

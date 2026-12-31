@@ -7,7 +7,7 @@ import { lazyDefaultArgument } from "../../lazy-defaults.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
 import type { InstructionCompiler, LoweredExpression } from "./compiler.js";
 import { prepareInteractionSpeaker } from "./interactions.js";
-import { lowerAskQuestionTask } from "./asks.js";
+import { lowerAskPartsTask } from "./asks.js";
 import { lowerLazyDefaultTask } from "./calls.js";
 import { planSpan, repairedBy, withFallbackCheck } from "./expression-plans.js";
 
@@ -152,17 +152,13 @@ export function* lowerLockTask(
         field.speaker?.name ?? null,
         field.asSpan ?? field.commandSpan,
       );
-      const { hint } = yield* compileChild(lowerAskQuestionTask(compiler, field, speakerTemporary));
-      temporaryIds.push(speakerTemporary, ...(hint === null ? [] : [hint.temporaryId]));
+      const { hint } = yield* compileChild(lowerAskPartsTask(compiler, field, speakerTemporary));
+      temporaryIds.push(speakerTemporary, ...(hint === null ? [] : [hint]));
       passwordField = {
         hint:
           hint === null
             ? null
-            : {
-                kind: "temporary",
-                temporaryId: hint.temporaryId,
-                span: planSpan(field.hint!.span),
-              },
+            : { kind: "temporary", temporaryId: hint, span: planSpan(field.hint!.span) },
       };
     }
     const lowered = yield* compileChild(
