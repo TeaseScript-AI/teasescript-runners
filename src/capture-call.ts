@@ -1,6 +1,5 @@
-import type { CallExpression, Expression, InteractionExpression } from "./ast.js";
+import type { Expression, InteractionExpression, Program } from "./ast.js";
 import { conversionWaitsForFiles, isConversion } from "./conversions.js";
-import { namedAskArguments } from "./expression-children.js";
 
 /**
  * Whether an expression is the accepted `takePhoto()` call. It looks like an ordinary call, but it waits for the
@@ -24,24 +23,6 @@ export function isAskImageCall(expression: Expression): boolean {
     expression.callee.kind === "identifier" &&
     expression.callee.name === "askImage"
   );
-}
-
-/** Whether an expression is an ask, `askImage(...)` among them (V30 §20). */
-export function isAsk(
-  expression: Expression,
-): expression is InteractionExpression | CallExpression {
-  return expression.kind === "interactionExpression" || isAskImageCall(expression);
-}
-
-/** What an ask that `isAsk` tells is given, by name, its question as `message`. */
-export function askArguments(
-  ask: InteractionExpression | CallExpression,
-): readonly { readonly name: string; readonly value: Expression }[] {
-  if (ask.kind === "interactionExpression") return namedAskArguments(ask);
-  return ask.arguments.map((argument) => ({
-    name: argument.kind === "namedArgument" ? argument.name.name : "message",
-    value: argument.value,
-  }));
 }
 
 /**
@@ -95,4 +76,25 @@ export function directPasswordField(expression: Expression): InteractionExpressi
   let node = expression;
   while (node.kind === "parenthesizedExpression") node = node.expression;
   return node.kind === "interactionExpression" && node.interactionKind === "password" ? node : null;
+}
+
+/** Whether any of the programs holds a `takePhoto` call with arguments, which joins the image catalog (ADR 0023). */
+export function capturesTaggedPhotos(programs: readonly Program[]): boolean {
+  const work: unknown[] = [...programs];
+  while (work.length > 0) {
+    const value = work.pop();
+    if (value === null || typeof value !== "object") continue;
+    if (Array.isArray(value)) {
+      for (const item of value) work.push(item);
+      continue;
+    }
+    // Spans and positions, the only AST objects without a kind, hold no calls.
+    if (!("kind" in value)) continue;
+    // EVIDENCE: invariant: an object of the parser's tree with a `kind` is a statement, an expression or their part.
+    const node = value as Expression;
+    if (node.kind === "callExpression" && isTakePhotoCall(node) && node.arguments.length > 0)
+      return true;
+    for (const nested of Object.values(value)) work.push(nested);
+  }
+  return false;
 }
