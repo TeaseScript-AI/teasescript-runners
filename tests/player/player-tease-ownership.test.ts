@@ -199,13 +199,7 @@ test("every write of the retired epoch is fenced and changes nothing, one prepar
           SCOPE,
           old,
           "value",
-          valueCandidate({
-            operationId: "value",
-            key: "k",
-            value: '{"v":1,"value":1}',
-            others: [],
-            files: [],
-          }),
+          valueCandidate({ operationId: "value", key: "k", value: '{"v":1,"value":1}', files: [] }),
         ),
     ],
     [

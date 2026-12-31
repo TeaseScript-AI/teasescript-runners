@@ -341,7 +341,7 @@ test("a staged import is the scope's session once the values' head names its gen
   assert.equal(generations.published("script"), generation);
   assert.deepEqual(generations.markers("script"), [generation]);
   // A save keeps the generation, and with it the selection; a drop of a selected stage does nothing.
-  await values.write("c", 3, []);
+  await values.write("c", 3);
   assert.equal(await imports.drop("script", generation), "kept");
   const state = await imports.observe("script", "offer");
   assert.equal(selection(state), true);
@@ -401,7 +401,7 @@ test("a debug room keeps saved values of its own beside its session and photos, 
   await rooms.create("script", [{ key: "best", value: 3 }], []);
   await assert.rejects(rooms.create("script", [], []), /already/);
   const values = rooms.values("script");
-  await values.write("on", true, []);
+  await values.write("on", true);
   assert.deepEqual(await values.load(), [
     { key: "best", value: 3 },
     { key: "on", value: true },
@@ -507,7 +507,6 @@ test("the sweep keeps every photo a stored kept session shows, and defers when t
       load: async () => [],
       write: async () => {},
       replace: async () => {},
-      move: async () => {},
       clear: async () => {},
     };
     const idle: CapturedMediaLocks = {

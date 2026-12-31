@@ -90,9 +90,8 @@ function ordered(provider: ScriptStorageProvider): ScriptStorageProvider {
   return {
     scope: provider.scope,
     load: () => enqueue(() => provider.load()),
-    write: (key, value) => enqueue(() => provider.write(key, value, [])),
+    write: (key, value) => enqueue(() => provider.write(key, value)),
     replace: (entries) => enqueue(() => provider.replace(entries)),
-    move: async () => {},
     clear: () => enqueue(() => provider.clear()),
   };
 }
@@ -124,7 +123,6 @@ function heldStore(scope: string, seed: Readonly<Record<string, SerializableRunt
       await passHold();
       replaceNow(replacement);
     },
-    move: async () => {},
     clear: async () => entries.clear(),
   };
   return {

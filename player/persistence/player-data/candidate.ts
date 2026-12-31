@@ -221,14 +221,13 @@ export function keepCandidate(payload: Payload<"keep">, build: BuildAuthority): 
 export interface ValueCandidate {
   readonly key: string;
   readonly value: string | null;
-  readonly others: readonly string[];
   readonly required: readonly string[];
   readonly named: readonly string[];
   readonly digest: string;
 }
 
 export function valueCandidate(payload: Payload<"values.write">): ValueCandidate {
-  const { key, value, files, others } = payload;
+  const { key, value, files } = payload;
   const named = new Set<string>();
   if (value !== null) {
     let stored: unknown;
@@ -261,10 +260,9 @@ export function valueCandidate(payload: Payload<"values.write">): ValueCandidate
   return {
     key,
     value,
-    others,
     required: files,
     named: [...named],
-    digest: digestOf(["values.write", key, value, files, others]),
+    digest: digestOf(["values.write", key, value, files]),
   };
 }
 

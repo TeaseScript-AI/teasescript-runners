@@ -1,4 +1,4 @@
-import type { PlanSourceLocation, StorageKeyPlan, TypePlan } from "../../plan/model.js";
+import type { PlanSourceLocation, TypePlan } from "../../plan/model.js";
 import type { ProgramFacts } from "../../plan/program-facts.js";
 import type { SourceSpan } from "../../source.js";
 import { fault } from "../errors.js";
@@ -13,12 +13,8 @@ import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
 import { describeShownValue } from "../values/value-types.js";
 import { unsavableMessage } from "../../save-rules.js";
 import { valueKindOf } from "../../values/value-kinds.js";
-import { storageSlots } from "../../storage-slots.js";
 
-/**
- * One value of the session's view of script storage, never `null`, with the key it is stored under: a key's text, or its
- * slot where it has a lasting ID (`storageSlots`).
- */
+/** One key of the session's view of script storage; the stored value is never `null`. */
 export interface RuntimeScriptStorageEntrySnapshot {
   readonly key: string;
   value: SerializableRuntimeValue;
@@ -28,33 +24,13 @@ interface ScriptStorageView {
   readonly scriptStorage: RuntimeScriptStorageEntrySnapshot[];
 }
 
-/** A storage key in play: the text the script gives and the slot its value is stored under (`StorageSlots.slotOf`). */
-export interface StorageKey {
-  readonly text: string;
-  readonly slot: string;
-}
-
-/**
- * `value` as the key that `use` loads, saves, or deletes in a release with `keys`: `TSR054` unless it is text, `TSR089`
- * for a text that ends on a lasting ID of `keys` and is none of them, which would open a second key beside the one with
- * that ID. A family's member may end so (`StorageSlots.idInText`).
- */
+/** `value` as the key that `use` loads, saves, or deletes: `TSR054` unless it is text. */
 export function storageKey(
   value: SerializableRuntimeValue,
   use: "load" | "save" | "delete",
   span: SourceSpan | PlanSourceLocation,
-  keys: readonly StorageKeyPlan[],
-): StorageKey {
-  if (typeof value === "string") {
-    const slots = storageSlots(keys);
-    const id = slots.idInText(value);
-    if (id === null) return { text: value, slot: slots.slotOf(value) };
-    throw fault(
-      "TSR089",
-      `This key ends on a lasting ID, '~${id}'. Leave the ID out here and use '${messageText(value.slice(0, -id.length - 1))}'. Only a key written as text at a load or a save holds one.`,
-      span,
-    );
-  }
+): string {
+  if (typeof value === "string") return value;
   const fix =
     typeof value === "number"
       ? ` Use "${value}" as the key, or convert the number with the toString function.`
@@ -80,7 +56,7 @@ export function findScriptStorageEntry(
   return view.scriptStorage[position]?.key === key ? view.scriptStorage[position] : undefined;
 }
 
-/** The type that the value of the key `key`, a text, has to fit (ADR 0021 §6), from the plan's key-ordered table. */
+/** The type a storage key's value has to fit (ADR 0021 §6), from the plan's key-ordered table, if the key has one. */
 export function storageKeyType(facts: ProgramFacts, key: string): TypePlan | undefined {
   const types = facts.storageTypes;
   let low = 0;

@@ -27,7 +27,7 @@ const READS: ReadonlySet<Expression["kind"]> = new Set([
   "callExpression",
 ]);
 
-/** A type text converts to: the asks whose answer has it, and the conversion. */
+/** A type text converts to: the asks whose answer has it, and the conversion into a variable of its own. */
 interface FromText {
   readonly kind: "number" | "date" | "time" | "datetime" | "absoluteDateTime";
   readonly asks: string | null;
@@ -37,7 +37,7 @@ interface FromText {
 const NUMBER: FromText = {
   kind: "number",
   asks: "askInteger or askNumber",
-  example: "'toNumber(text, default: 0)', or with toInteger for a whole number",
+  example: "'let amount = toNumber(text, default: 0)', or with toInteger for a whole number",
 };
 
 function temporal(
@@ -46,7 +46,7 @@ function temporal(
   text: string,
 ): FromText & { readonly written: string } {
   const written = `${conversionTo(kind)!}("${text}")`;
-  const example = `'${conversionTo(kind)!}(text, default: ${written})'`;
+  const example = `'let moment = ${conversionTo(kind)!}(text, default: ${written})'`;
   return { kind, asks, example, written };
 }
 

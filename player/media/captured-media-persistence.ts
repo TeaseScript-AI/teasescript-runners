@@ -74,12 +74,11 @@ export function withCapturedMedia(
   ): ScriptStorageProvider => ({
     scope: provider.scope,
     load: () => enqueue(() => values.load()),
-    write: (key, value, others) =>
+    write: (key, value) =>
       enqueue(async () => {
         await promote(capturedMediaReferences(value));
-        await values.write(key, value, others);
+        await values.write(key, value);
       }),
-    move: (moves) => enqueue(() => values.move(moves)),
     replace: (entries) =>
       enqueue(async () => {
         for (const entry of entries) await promote(capturedMediaReferences(entry.value));
@@ -210,8 +209,7 @@ export function capturedMediaStorage(
   return {
     scope: provider.scope,
     load: async () => (await ready, storage.load()),
-    write: async (key, value, others) => (await ready, storage.write(key, value, others)),
-    move: async (moves) => (await ready, storage.move(moves)),
+    write: async (key, value) => (await ready, storage.write(key, value)),
     replace: async (entries) => (await ready, storage.replace(entries)),
     clear: async () => (await ready, storage.clear()),
     flush: async () => (await ready, storage.flush()),
@@ -221,8 +219,7 @@ export function capturedMediaStorage(
       return {
         scope: provider.scope,
         load: async () => (await ready, view.load()),
-        write: async (key, value, others) => (await ready, view.write(key, value, others)),
-        move: async (moves) => (await ready, view.move(moves)),
+        write: async (key, value) => (await ready, view.write(key, value)),
         replace: async (entries) => (await ready, view.replace(entries)),
         clear: async () => (await ready, view.clear()),
       };

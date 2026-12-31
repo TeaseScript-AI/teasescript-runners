@@ -21,14 +21,9 @@ import type { SavedDataEditResult } from "../session/persistence/useSavedValues"
 // Debug's editor for one saved value (DEBUGGER.md "Playroom Debug"): change it with its type, add a key, or delete one.
 // The change is stored first; a running session's next `load` then returns it.
 export type StorageEdit =
+  | { readonly kind: "edit"; readonly key: string; readonly value: SerializableRuntimeValue }
   | { readonly kind: "add" }
-  | {
-      readonly kind: "edit" | "delete";
-      /** What the value is stored under, and what the script names it by. */
-      readonly key: string;
-      readonly name: string;
-      readonly value: SerializableRuntimeValue;
-    };
+  | { readonly kind: "delete"; readonly key: string; readonly value: SerializableRuntimeValue };
 
 const props = defineProps<{ player: PlayerSessionHost; edit: StorageEdit | null }>();
 const emit = defineEmits<{ close: []; saved: [result: { key: string; deleted: boolean }] }>();
@@ -41,8 +36,7 @@ const typeLabels: Record<ValueType, string> = {
   boolean: "Yes/no",
   advanced: "Advanced (stored JSON)",
 };
-/** The key as the script names it. */
-const name = ref("");
+const key = ref("");
 const type = ref<ValueType>("text");
 const text = ref("");
 const flag = ref(false);
@@ -67,7 +61,7 @@ watch(
     problem.value = null;
     saving.value = false;
     if (edit === null) return;
-    name.value = edit.kind === "add" ? "" : edit.name;
+    key.value = edit.kind === "add" ? "" : edit.key;
     const value = edit.kind === "add" ? "" : edit.value;
     type.value = typeOf(value);
     shownType = type.value;
@@ -156,7 +150,7 @@ function parsed(): { value: SerializableRuntimeValue } | { problem: string } {
       }
       if (value === null)
         return { problem: "A saved value can't be null; delete the key instead." };
-      const failure = admitScriptStorageEntries([{ key: "", value }], "value");
+      const failure = admitScriptStorageEntries([{ key: key.value, value }], "value");
       return failure === null
         ? {
             // EVIDENCE: validation: admitScriptStorageEntries accepted the parsed value and made it whole.
@@ -173,20 +167,14 @@ const title = computed(() =>
   props.edit?.kind === "add"
     ? "Add a saved value"
     : props.edit?.kind === "delete"
-      ? `Delete ${storageNotation(props.edit.name)}?`
-      : `Edit ${storageNotation(props.edit?.name ?? "")}`,
+      ? `Delete ${storageNotation(props.edit.key)}?`
+      : `Edit ${storageNotation(props.edit?.key ?? "")}`,
 );
 
 async function submit() {
   const edit = props.edit;
   if (edit === null || saving.value) return;
   problem.value = null;
-  const slots = props.player.storageSlots.value;
-  if (edit.kind === "add" && slots !== null && slots.idInText(name.value) !== null) {
-    problem.value = "Leave out the lasting ID: the '~' and the five signs behind it.";
-    return;
-  }
-  const key = edit.kind === "add" ? (slots?.slotOf(name.value) ?? name.value) : edit.key;
   let value: SerializableRuntimeValue;
   let expected: SerializableRuntimeValue | undefined;
   if (edit.kind === "delete") {
@@ -204,11 +192,11 @@ async function submit() {
   saving.value = true;
   let result: SavedDataEditResult;
   try {
-    result = await props.player.editSavedData({ key, value, expected });
+    result = await props.player.editSavedData({ key: key.value, value, expected });
   } finally {
     saving.value = false;
   }
-  if (result.kind === "saved") emit("saved", { key: name.value, deleted: value === null });
+  if (result.kind === "saved") emit("saved", { key: key.value, deleted: value === null });
   else if (result.kind === "busy") problem.value = "The script is saving… try again in a moment.";
   else if (result.kind === "overtaken")
     problem.value = "The script saved this value meanwhile; its value stands.";
@@ -241,7 +229,7 @@ async function submit() {
         <template v-else>
           <label v-if="edit?.kind === 'add'" class="grid gap-2">
             Key
-            <Input v-model="name" autocomplete="off" spellcheck="false" data-storage-editor-key />
+            <Input v-model="key" autocomplete="off" spellcheck="false" data-storage-editor-key />
           </label>
           <label class="grid gap-2">
             Type

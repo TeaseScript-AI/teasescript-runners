@@ -305,7 +305,7 @@ test("a session whose saved value holds a list nested 2,048 deep from stored dat
   const first = browser();
   let stored: SerializableRuntimeValue = 1;
   for (let level = 0; level < 2048; level += 1) stored = { kind: "list", items: [stored] };
-  await first.provider.write("ksource", stored, []);
+  await first.provider.write("ksource", stored);
   const exporting = await page(context, first, plan);
   await exporting.activate();
   await until(async () => (await first.kept.session(SCOPE)) !== null, "the session was not kept");

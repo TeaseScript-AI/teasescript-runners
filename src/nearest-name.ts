@@ -7,8 +7,8 @@ interface NearName {
 interface KnownName {
   readonly name: string;
   readonly lower: string;
-  /** Which letters it has, a bit each, so that most names that are not near are passed over without a comparison. */
-  readonly letters: number;
+  /** What `lettersOf` found, once it was asked. */
+  letters: number | null;
 }
 
 /** Names that later questions ask about. Each pair of a name asked about and a known name is compared once. */
@@ -56,7 +56,15 @@ export function nearestName(
 ): string | null | undefined {
   const written = knownName(name);
   const near: NearName[] = [];
-  for (const candidate of new Set(known)) collectNear(written, knownName(candidate), most, near);
+  // The most slips with which a name still changes the answer: as many as the nearest, and after a tie one less.
+  let allowed = most;
+  for (const candidate of known) {
+    const nearest = near.at(-1);
+    if (candidate === nearest?.name) continue;
+    if (!collectNear(written, knownName(candidate), allowed, near)) continue;
+    const { slips } = near.at(-1)!;
+    allowed = slips === nearest?.slips ? slips - 1 : slips;
+  }
   return chosen(name, near, () => true);
 }
 
@@ -148,68 +156,56 @@ function numbersOf(name: string): string {
 }
 
 function knownName(name: string): KnownName {
-  const lower = name.toLowerCase();
-  let letters = 0;
-  for (let index = 0; index < lower.length; index += 1)
-    letters |= 1 << (lower.charCodeAt(index) % 31);
-  return { name, lower, letters };
+  return { name, lower: name.toLowerCase(), letters: null };
 }
 
-function collectNear(asked: KnownName, known: KnownName, most: number, near: NearName[]): void {
-  if (known.name === asked.name) return;
-  if (Math.abs(asked.lower.length - known.lower.length) > most) return;
+/** Which letters a name has, a bit each, so that most names that are not near are passed over without a comparison. */
+function lettersOf(known: KnownName): number {
+  if (known.letters !== null) return known.letters;
+  let letters = 0;
+  for (let index = 0; index < known.lower.length; index += 1)
+    letters |= 1 << (known.lower.charCodeAt(index) % 31);
+  return (known.letters = letters);
+}
+
+/** Adds `known` to `near`, and says so, where it is another name at most `most` slips from `asked`. */
+function collectNear(asked: KnownName, known: KnownName, most: number, near: NearName[]): boolean {
+  if (known.name === asked.name) return false;
+  if (Math.abs(asked.lower.length - known.lower.length) > most) return false;
   // One slip takes at most one letter away and brings one.
-  let differing = asked.letters ^ known.letters;
+  let differing = lettersOf(asked) ^ lettersOf(known);
   for (let allowed = 2 * most; differing !== 0; allowed -= 1) {
-    if (allowed === 0) return;
+    if (allowed === 0) return false;
     differing &= differing - 1;
   }
   const slips = typingSlips(asked.lower, known.lower, most);
-  if (slips <= most) near.push({ name: known.name, slips });
+  if (slips > most) return false;
+  near.push({ name: known.name, slips });
+  return true;
 }
 
-/** The typing slips between two texts, or a number above `most` for any more than that. */
-function typingSlips(a: string, b: string, most: number): number {
-  let start = 0;
-  while (start < a.length && start < b.length && a[start] === b[start]) start += 1;
-  let endA = a.length;
-  let endB = b.length;
-  while (endA > start && endB > start && a[endA - 1] === b[endB - 1]) {
-    endA -= 1;
-    endB -= 1;
+/**
+ * The typing slips between `a` from `atA` and `b` from `atB`, or a number above `most` for any more than that. Letters
+ * that are the same are passed, and only at one that differs is each kind of slip tried, so no more than `most` deep.
+ */
+function typingSlips(a: string, b: string, most: number, atA = 0, atB = 0): number {
+  const longer = Math.abs(a.length - atA - (b.length - atB));
+  if (longer > most) return most + 1;
+  let [i, j] = [atA, atB];
+  while (i < a.length && a[i] === b[j]) {
+    i += 1;
+    j += 1;
   }
-  const rows = endA - start;
-  const columns = endB - start;
-  if (rows === 0 || columns === 0) return Math.max(rows, columns);
-  // Entry `most + j - i` of a row is for the first `i` letters of the one and `j` of the other; others are above `most`.
-  const width = 2 * most + 1;
-  const above = most + 1;
-  let beforeLast: number[] = Array.from({ length: width }, () => above);
-  let last = Array.from({ length: width }, (_, entry) => (entry < most ? above : entry - most));
-  for (let i = 1; i <= rows; i += 1) {
-    const row: number[] = [];
-    let least = above;
-    for (let entry = 0; entry < width; entry += 1) {
-      const j = i + entry - most;
-      let slips = above;
-      if (j === 0) slips = i;
-      else if (j > 0 && j <= columns) {
-        const letter = a[start + i - 1];
-        const other = b[start + j - 1];
-        slips = Math.min(
-          (last[entry + 1] ?? above) + 1,
-          (row[entry - 1] ?? above) + 1,
-          last[entry]! + (letter === other ? 0 : 1),
-        );
-        if (i > 1 && j > 1 && letter === b[start + j - 2] && a[start + i - 2] === other)
-          slips = Math.min(slips, beforeLast[entry]! + 1);
-      }
-      row.push(slips);
-      least = Math.min(least, slips);
-    }
-    if (least > most) return above;
-    beforeLast = last;
-    last = row;
-  }
-  return last[most + columns - rows] ?? above;
+  if (i === a.length || j === b.length) return longer;
+  if (most === 0) return 1;
+  const swapped = a[i] === b[j + 1] && a[i + 1] === b[j];
+  return (
+    1 +
+    Math.min(
+      typingSlips(a, b, most - 1, i + 1, j + 1),
+      typingSlips(a, b, most - 1, i + 1, j),
+      typingSlips(a, b, most - 1, i, j + 1),
+      swapped ? typingSlips(a, b, most - 1, i + 2, j + 2) : most,
+    )
+  );
 }

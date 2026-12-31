@@ -42,7 +42,6 @@ import {
   type PlanImage,
   type PreparedFormShape,
   type StorageTypePlan,
-  type StorageKeyPlan,
   type TypeCheckPlan,
 } from "./plan/model.js";
 import { imageCatalog, type CatalogImage, type ProjectImageFile } from "./image-catalog.js";
@@ -62,7 +61,6 @@ import {
   type SemanticValidationOptions,
 } from "./semantic.js";
 import { stopsTypeCheck } from "./semantic/diagnostics.js";
-import { lastingIdFormErrors } from "./semantic/lasting-ids.js";
 import { speakerFlowDiagnostics } from "./speaker-flow.js";
 import {
   TypeAnalysisRefused,
@@ -343,7 +341,6 @@ function compileReadFiles(
       checked.storageTypes,
       trace,
       checked.coreChecks,
-      checked.names[0]!.keys,
     );
     // Which code can run, the endings, and the flow of speaker properties follow the plan, which runs exactly as the
     // session will (V30 §30, §37).
@@ -556,11 +553,9 @@ function parseFile(path: string, source: string, parseSource = parse): CompiledP
   const parserDiagnostics = Object.freeze(
     parsed.diagnostics.filter((diagnostic) => diagnostic.code !== PROTECTED_NAME_CODE),
   );
-  // So does the form of a lasting ID, which the name pass checks in a file that parses.
-  const semanticDiagnostics = Object.freeze([
-    ...parsed.diagnostics.filter((diagnostic) => diagnostic.code === PROTECTED_NAME_CODE),
-    ...(hasErrors(parserDiagnostics) ? lastingIdFormErrors(parsed.program) : []),
-  ]);
+  const semanticDiagnostics = Object.freeze(
+    parsed.diagnostics.filter((diagnostic) => diagnostic.code === PROTECTED_NAME_CODE),
+  );
   return {
     result: Object.freeze({
       path,
@@ -899,7 +894,6 @@ function lowerProject(
   storageTypes: readonly StorageTypePlan[],
   trace: LoweringTrace,
   coreChecks: CoreRuntimeChecks | null,
-  keys: readonly StorageKeyPlan[],
 ): InstructionPlan | null {
   let current = files[0]!;
   let failure: ReturnType<typeof compiledPlanValidationDiagnostic>;
@@ -922,7 +916,6 @@ function lowerProject(
       storageTypes,
       trace,
       coreChecks,
-      keys,
     );
     current = files[0]!;
     failure = compiledPlanValidationDiagnostic(compiled);
@@ -1025,12 +1018,7 @@ function stackExhaustionResult(
     path,
     program:
       parsedProgram ??
-      Object.freeze({
-        kind: "program",
-        statements: Object.freeze([]),
-        lastingIds: Object.freeze([]),
-        span: sourceSpan,
-      }),
+      Object.freeze({ kind: "program", statements: Object.freeze([]), span: sourceSpan }),
     header,
     parserDiagnostics: frozenParserDiagnostics,
     semanticDiagnostics,

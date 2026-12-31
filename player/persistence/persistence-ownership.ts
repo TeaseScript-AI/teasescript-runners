@@ -81,8 +81,7 @@ export function persistenceOwnership(
   const values = (provider: ScriptStorageProvider): ScriptStorageProvider => ({
     scope: provider.scope,
     load: () => admit(() => provider.load()),
-    write: (key, value, others) => admit(() => provider.write(key, value, others)),
-    move: (moves) => admit(() => provider.move(moves)),
+    write: (key, value) => admit(() => provider.write(key, value)),
     replace: (entries) => admit(() => provider.replace(entries)),
     clear: () => admit(() => provider.clear()),
   });

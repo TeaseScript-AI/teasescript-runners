@@ -92,8 +92,7 @@ const PAYLOAD_SAMPLES: { readonly [O in Operation]: Payload<O> } = {
   },
   "session.discard": { operationId: "op" },
   "values.read": {},
-  "values.write": { operationId: "op", key: "k", value: null, others: [], files: [] },
-  "values.move": { operationId: "op", moves: [{ from: "points", to: "~k3x9m" }] },
+  "values.write": { operationId: "op", key: "k", value: null, files: [] },
   "media.read": { reference: REFERENCE },
   "media.stage": { operationId: "op", record: RECORD },
   "media.release": { operationId: "op", reference: REFERENCE },
@@ -120,7 +119,6 @@ const RESULT_SAMPLES: { readonly [O in Operation]: Result<O> } = {
   "session.discard": { ...RECEIPT, kind: "session.discard" },
   "values.read": { entries: [["k", "v"]], savedRevision: 3, files: [REFERENCE] },
   "values.write": { ...RECEIPT, kind: "values.write" },
-  "values.move": { ...RECEIPT, kind: "values.move" },
   "media.read": { record: RECORD },
   "media.stage": { ...RECEIPT, kind: "media.stage" },
   "media.release": { ...RECEIPT, kind: "media.release" },
@@ -154,16 +152,6 @@ test("each operation's payload and result decode exactly: an extra field, a miss
     );
   }
   assert.equal(decodeRequest({ requestId: 1, op: "values.replace", payload: {} }), null);
-  // A move onto a key that moves too has no order that both stores share.
-  const moves = [
-    { from: "a", to: "b" },
-    { from: "b", to: "c" },
-  ];
-  const chain = { requestId: 1, op: "values.move", payload: { operationId: "op", moves } };
-  assert.equal(decodeRequest(chain), null);
-  // A write that takes its own value away is none.
-  const own = { operationId: "op", key: "k", value: "1", files: [], others: ["k"] };
-  assert.equal(decodeRequest({ requestId: 1, op: "values.write", payload: own }), null);
   assert.equal(decodeRequest({ requestId: 1, op: "toString", payload: {} }), null);
   assert.equal(decodeReply("keep", { requestId: 1, ok: false, refusal: "other" }), null);
   // A list with a hole, a reference outside the captured-media grammar, marks of another form, an append without a
@@ -443,38 +431,6 @@ test("a keep selects the files its save knows as stored, each of which must be t
   assert.deepEqual(capturedMediaReferencesIn(text, written), decoded);
 });
 
-test("a move of saved values, and a write with the other rows of its key, is one transaction and one revision", async () => {
-  const data = await claimed("tease-a");
-  const write = (key: string, value: number, others: readonly string[] = []) => {
-    const operationId = `write ${key} ${value}`;
-    const text = `{"v":1,"value":${value}}`;
-    const candidate = valueCandidate({ operationId, key, value: text, files: [], others });
-    return data.writeValue(scope(), life(), operationId, candidate);
-  };
-  await write("points", 7);
-  await write("~k3x9m", 3);
-  await write("dish.Jo", 4);
-  const moves = [
-    { from: "points", to: "~k3x9m" },
-    { from: "gone", to: "~c6r2p" },
-    { from: "dish.Jo", to: "Jo~m4q8t" },
-  ];
-  const move = () => data.moveValues(scope(), life(), "move", moves);
-  assert.equal((await move()).savedRevision, 4);
-  // Asked again after a lost answer, it is the same move.
-  assert.equal((await move()).savedRevision, 4);
-  assert.deepEqual((await data.readValues(scope(), "life")).entries, [
-    ["Jo~m4q8t", '{"v":1,"value":4}'],
-    ["~k3x9m", '{"v":1,"value":7}'],
-  ]);
-  assert.equal((await write("dish.Jo", 5)).savedRevision, 5);
-  assert.equal((await write("~h2v7d", 6, ["Jo~m4q8t", "dish.Jo"])).savedRevision, 6);
-  assert.deepEqual((await data.readValues(scope(), "life")).entries, [
-    ["~h2v7d", '{"v":1,"value":6}'],
-    ["~k3x9m", '{"v":1,"value":7}'],
-  ]);
-});
-
 test("a saved value selects the stored files it names, which only their staging lifetime or a selection reaches", async () => {
   const data = await claimed("tease-a");
   const write = async (lifetime: string, operationId: string, files: readonly string[] = []) =>
@@ -482,13 +438,7 @@ test("a saved value selects the stored files it names, which only their staging 
       scope(),
       life(lifetime),
       operationId,
-      valueCandidate({
-        operationId,
-        key: "photo",
-        value: `{"v":1,"value":"${REFERENCE}"}`,
-        others: [],
-        files,
-      }),
+      valueCandidate({ operationId, key: "photo", value: `{"v":1,"value":"${REFERENCE}"}`, files }),
     );
   const stage = async (lifetime: string, operationId: string, record = RECORD) =>
     data.stage(scope(), life(lifetime), operationId, await stageCandidate({ operationId, record }));
@@ -517,7 +467,7 @@ test("a saved value selects the stored files it names, which only their staging 
     // A staged file the value does not name.
     [`{"v":1,"value":"${REFERENCE}"}`, [OTHER_REFERENCE]],
   ] as const)
-    assert.throws(() => valueCandidate({ operationId: "x", key: "k", value, others: [], files }), {
+    assert.throws(() => valueCandidate({ operationId: "x", key: "k", value, files }), {
       name: "Refused",
       refusal: "malformed",
     });
@@ -639,12 +589,7 @@ test("a hosted frame's writes go out at once: a saved value commits past a held 
   dropped.add("values.write");
   const keep = port.mutate("keep", start);
   const discard = port.mutate("session.discard", {});
-  const value = port.mutate("values.write", {
-    key: "n",
-    value: '{"v":1,"value":1}',
-    others: [],
-    files: [],
-  });
+  const value = port.mutate("values.write", { key: "n", value: '{"v":1,"value":1}', files: [] });
   // The saved value's receipt, from its status, while the keep is held: no wait of 30 s or for the keep.
   const answered = await Promise.race([value, delay(2_000, null, { ref: false })]);
   assert.equal(answered?.kind, "values.write");
@@ -687,12 +632,7 @@ test("a frame's lifetime closes its port and settles once the write in its trans
     { exit: () => (exits += 1) },
   );
   const write = (value: number) =>
-    port.mutate("values.write", {
-      key: "n",
-      value: `{"v":1,"value":${value}}`,
-      others: [],
-      files: [],
-    });
+    port.mutate("values.write", { key: "n", value: `{"v":1,"value":${value}}`, files: [] });
   hold = true;
   const first = write(1);
   await inside;
@@ -973,7 +913,6 @@ async function keeping(
       operationId: `${id}-value`,
       key,
       value: `{"v":1,"value":"${record.reference}"}`,
-      others: [],
       files: [record.reference],
     }),
   );
@@ -1086,7 +1025,7 @@ test("Debug on's copy touches no Debug row unless current, both rooms at their c
       at,
       life(),
       operationId,
-      valueCandidate({ operationId, key: "z", value: '{"v":1,"value":1}', others: [], files: [] }),
+      valueCandidate({ operationId, key: "z", value: '{"v":1,"value":1}', files: [] }),
     );
   assert.equal(await refusal(write(DEBUG, "old-debug")), "superseded");
   assert.deepEqual(await roomOf(data, DEBUG), debugBefore);
@@ -1139,21 +1078,10 @@ test("Restart session keeps the Debug room's session until its first keep and it
     DEBUG,
     life("before"),
     "b",
-    valueCandidate({
-      operationId: "b",
-      key: "b",
-      value: '{"v":1,"value":2}',
-      others: [],
-      files: [],
-    }),
+    valueCandidate({ operationId: "b", key: "b", value: '{"v":1,"value":2}', files: [] }),
   );
   const playroom = await roomOf(data, scope());
-  await port.mutate("values.write", {
-    key: "c",
-    value: '{"v":1,"value":3}',
-    others: [],
-    files: [],
-  });
+  await port.mutate("values.write", { key: "c", value: '{"v":1,"value":3}', files: [] });
   assert.deepEqual(
     (await port.read("values.read", {})).entries.map(([key]) => key),
     ["b", "c"],
@@ -1183,13 +1111,7 @@ test("the Debug room's Clear deletes its session, events, values and photos in o
     DEBUG,
     life("other"),
     "c",
-    valueCandidate({
-      operationId: "c",
-      key: "c",
-      value: '{"v":1,"value":3}',
-      others: [],
-      files: [],
-    }),
+    valueCandidate({ operationId: "c", key: "c", value: '{"v":1,"value":3}', files: [] }),
   );
   const moved = await roomOf(data, DEBUG);
   await assert.rejects(
@@ -1230,18 +1152,13 @@ test("photos alone are something the Debug room keeps: after its session was dis
     await stageCandidate({ operationId: "photo", record: RECORD }),
   );
   // A value names the photo, which selects it, and goes again: the photo stays.
-  const named = {
-    key: "p",
-    value: `{"v":1,"value":"${REFERENCE}"}`,
-    others: [],
-    files: [REFERENCE],
-  };
+  const named = { key: "p", value: `{"v":1,"value":"${REFERENCE}"}`, files: [REFERENCE] };
   await data.writeValue(DEBUG, life(), "p", valueCandidate({ operationId: "p", ...named }));
   await data.writeValue(
     DEBUG,
     life(),
     "p-gone",
-    valueCandidate({ operationId: "p-gone", key: "p", value: null, others: [], files: [] }),
+    valueCandidate({ operationId: "p-gone", key: "p", value: null, files: [] }),
   );
   await data.discard(DEBUG, life(), "discard", digestOf(["session.discard"]), 1);
   const kept = await data.reviewOf(DEBUG);

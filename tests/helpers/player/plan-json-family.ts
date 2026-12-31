@@ -503,7 +503,6 @@ const PROVIDER_METHODS = {
   load: "read",
   write: "write",
   replace: "write",
-  move: "write",
   clear: "write",
 } as const satisfies Record<keyof ScriptStorageProvider, MethodClass>;
 const REPOSITORY_METHODS = {

@@ -159,13 +159,6 @@ makes the scope unreadable rather than revealing older values, until a replaceme
 synchronously within one browser task; after publishing, a replacement attempts to remove only the generation it
 displaced. Tabs are not coordinated: a save from another open tab of the same script can still change replaced values,
 or land in a displaced generation and be lost.
-A key with a lasting ID can have an older value in another row, under its name or under the ID of a family it is of
-([Runtime script storage](runtime/VALUES-AND-STORAGE.md#script-storage)). When a session shows, one call of the provider's
-`move` brings such values to their slots; nothing waits for it, and what a refused one leaves moves at the next Start.
-Every write of such a key names its other rows, and is kept only once they are gone. So the next Start loads the last
-value that a player was told is kept. Hosted, a write or a move is one transaction. Browser storage keeps each item in a
-call of its own, and a page can stop between two: there a write or a move sets the new item before it removes an old one,
-the row under the name last, which wins as long as it stands.
 A [session import](#session-transfer) publishes a fresh generation, also for values equal to the stored ones or none,
 and that head's write commits it. Before the head, a durable import writes a marker: its name is
 `player-storage-import:` plus the JSON array `[scope, generation]`, and its value the literal `"1"`. It holds no value
@@ -572,8 +565,7 @@ parent's page); a refusal writes nothing.
 | `keep` | `operationId`; `kind` `start` (from event 0, replacing the selection) or `append`; `from`; `base` (an append's kept revision, the highest its lifetime read or a receipt of its own showed; `null` on a start); `identity` (`null` on an append keeps the stored one); `save`; the new `events`; `marks`; `recording`; `files`, the files this lifetime staged that the save or events name | receipt |
 | `session.discard` | `operationId` | receipt |
 | `values.read` | `{}` | `{ entries, savedRevision, files }`: each key with its stored text `{"v":1,"value":…}` in key order, and the references of the files this lifetime may read |
-| `values.write` | `operationId`, `key`, the stored text or `null` to delete, `files`, the files this lifetime staged that the value names, `others`, the other rows of the key, without `key`, which go in the same transaction; a parent that does not know them refuses the write as `malformed` | receipt |
-| `values.move` | `operationId`, `moves`, each `{ from, to }`, no `to` a `from`: in order, the value under `from` goes under `to`, over what stands there; one that is gone moves nothing | receipt |
+| `values.write` | `operationId`, `key`, the stored text or `null` to delete, `files`, the files this lifetime staged that the value names | receipt |
 | `media.read` | `reference` | `{ record }`, a captured-media record with its bytes this lifetime may read, or `null` |
 | `media.stage` | `operationId`, `record` | receipt |
 | `media.release` | `operationId`, `reference` | receipt |

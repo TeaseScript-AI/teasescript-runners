@@ -88,6 +88,15 @@ otherwise you go back again. You can never go round unnoticed.")
 - *(Told)* The first and the last entry are `Exercise.toList().first` and `Exercise.toList().last`, by the rules there
   are.
 
+**The data of an entry is worked out where the entry is used.** A mistake in it that the compiler did not catch stops
+the play there. A story that never uses the entry plays to its end. "Ja, optie C is prima." ("Yes, option C is fine.",
+31 December 2026, about 12:55Z.) *(Told)* The other two readings were a stop at the start of the session and one at the
+first use of the enum, whichever entry that is of. Under each, the compiler tells a mistake that it sees while the
+creator writes. *(The compiler coordinator's, with the runtime and Playroom coordinator's line)* The message stands at
+the mistake in the declaration and says where the entry was used.
+
+Not built: #9616.
+
 **An entry can be a button,** and comes back as the entry, at `askChoice`, `askChoices` and `askForm` ([ADR
 0018](0018-first-standard-library-poc-contract.md#askchoice)).
 
