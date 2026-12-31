@@ -173,24 +173,27 @@ test("goto tagged and call tagged pick one matching file with one draw, entering
   ]);
 });
 
-test("a pick whose literal tags match no file is a compile error; one that only may match fails at runtime", () => {
+test("a pick whose literal tags match no file is a compile error", () => {
   assert.deepEqual(errors('goto tagged "attic"'), [["TST002", NO_FILE]]);
   assert.deepEqual(errors('goto tagged "public", from: "rooms/s*.tease"'), [["TST002", NO_FILE]]);
   // Grouping keeps a written list literal, in every transfer form.
   for (const main of ['goto tagged all: (["absent"])', 'call tagged all: [("absent")]\nexit']) {
     assert.deepEqual(errors(main), [["TST002", NO_FILE]], main);
   }
-  // The known bound rules every file out, so none of them runs.
-  const plan = compiled('let minimum = 9\ngoto tagged "punishment" > minimum', "exit", [
-    "notes.tease",
-    "rooms/public.tease",
-    "rooms/soft.tease",
-    "rooms/strict.tease",
-  ]);
-  const { status, session } = firstStop(plan);
-  assert.equal(status, "failed");
-  assert.equal(session.view().failure?.code, "TSR082");
-  assert.equal(session.view().failure?.message, "No file has these tags.");
+});
+
+test("a goto tagged or call tagged that finds no file when it runs fails", () => {
+  // A bound that only the run knows, or the compiler would see that no file follows the goto.
+  for (const [main, last] of [
+    ['goto tagged "punishment" > minimum', "exit"],
+    ['call tagged "punishment" > minimum\nexit', "end"],
+  ] as const) {
+    const source = `let minimum = load "minimum", default: 9\n${main}`;
+    const { status, session } = firstStop(compiled(source, last, ["notes.tease"]));
+    assert.equal(status, "failed", main);
+    assert.equal(session.view().failure?.code, "TSR082", main);
+    assert.equal(session.view().failure?.message, "No file has these tags.", main);
+  }
 });
 
 test("from: names files of the project, written out in quotes", () => {
