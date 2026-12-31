@@ -41,11 +41,11 @@ analyses that read a plan alone. The compiler writes the plan, and the JavaScrip
   - `continuation-analysis.ts`: the generator (`src/compiler/javascript/generate.ts`) and `slot-order.ts`.
     `temporary-uses.ts`: the generator, the runtime's interaction entries and `src/operand-labels.ts`.
   - `names.ts` (`planNames`, which variable or global each read is): the generator
-    (`src/compiler/javascript/generate.ts`) computes it and reads from it the variables each instruction binds and
+    (`src/compiler/javascript/`) computes it and reads from it the variables each instruction binds and
     what each name read refers to; plan validation reads its problems (`planNameProblems`: a name declared where it
     is already declared, a block sharing a name it cannot). `waits.ts` (`planWaits`, where a script may wait and where
-    a block may start without a wait): `resume-rows.ts`, the generator's stores (`src/compiler/javascript/stores.ts`) and
-    the checks of where a block may start (`src/block-runs.ts`).
+    a block may start without a wait): `resume-rows.ts`, the generator's stores
+    (`src/compiler/javascript/instructions/stores.ts`) and the checks of where a block may start (`src/block-runs.ts`).
   - `resume-rows.ts` and `slot-order.ts` (`regionSlots`): the generated code's waiting half. `resume-rows.ts` gives the
     resume places of a plan with their roles (`resumePlaces`) and rows (`resumeRows`: each place's role and its
     region), where a frame of each region is entered (`enteredPlaces`), and where a block may start
@@ -90,7 +90,8 @@ analyses that read a plan alone. The compiler writes the plan, and the JavaScrip
     `mayChangeHeld`, `functionEffects`, `methodEffects`, `drawKind` and `writeDraws`): what evaluating an expression may
     do besides giving its value, from the contracts of the operations it calls; whatever it has no decision for counts
     as possibly doing everything. The generator (`src/compiler/javascript/expression-steps.ts`,
-    `src/compiler/javascript/stores.ts`) asks whether an operand must be copied before a later call may change it,
+    `src/compiler/javascript/instructions/stores.ts`) asks whether an operand must be copied before a later call may
+    change it,
     `instruction-draws.ts` here whether an instruction changes something before a later draw (`mayChangeBeforeDraw`),
     `say-staging.ts` here whether a `say`'s expressions change anything but the session
     generator, and the type core's messages (`src/type-inference/core/messages/site.ts`), by a called function's or
@@ -100,12 +101,12 @@ analyses that read a plan alone. The compiler writes the plan, and the JavaScrip
     `say` (`src/runtime/statement-rules/say.ts`).
   - `held-roots.ts` (`heldRootWrites`, `callFixedReferences`): the generator's refusal of a write to a variable a
     prepared reference still holds, and the references a `+=` join reads live across an author call
-    (`src/compiler/javascript/stores.ts`). `callFixedReferences` walks the call edges back once per top-level variable
-    that a join through a call reads and a function touches: work (functions + calls) × those variables, a product
-    declared under #4589 (comment 61686). The largest counts in one script over the families' sources and the converted
-    packages are 628 functions and 5 such variables; at eight times both the walk is below both type analyses. Its time,
-    ms, on a call chain whose leaf writes every joined variable, one join per variable (jobs `12020013170ab1`,
-    `1202002219b6bd`):
+    (`src/compiler/javascript/instructions/stores.ts`). `callFixedReferences` walks the call edges back once per
+    top-level variable that a join through a call reads and a function touches: work (functions + calls) × those
+    variables, a product declared under #4589 (comment 61686). The largest counts in one script over the families'
+    sources and the converted packages are 628 functions and 5 such variables; at eight times both the walk is below
+    both type analyses. Its time, ms, on a call chain whose leaf writes every joined variable, one join per variable
+    (jobs `12020013170ab1`, `1202002219b6bd`):
 
     | Functions × variables | Walk | Today's type analysis | The type core |
     | --- | --- | --- | --- |

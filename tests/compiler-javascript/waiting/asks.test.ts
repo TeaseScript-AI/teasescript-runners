@@ -8,8 +8,8 @@ import { skipping } from "../../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
 
-// Asks on generated code (`askCode` in `generate.ts`), each answered by its control (`asked`, `played-rows.ts`): its
-// request, its answer and the value's consumer (V30 §20). A request's control (`ui`) is made from the plan's
+// Asks on generated code (`askCode` in `host-requests.ts`), each answered by its control (`asked`, `played-rows.ts`):
+// its request, its answer and the value's consumer (V30 §20). A request's control (`ui`) is made from the plan's
 // (`src/plan/model.ts`) and its operands, a choice's options expanded; its accessible name is the lowering's default
 // (`src/compiler/lowering/asks.ts`).
 
