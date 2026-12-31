@@ -792,7 +792,7 @@ onTimeout: "submit"`
   `null` when cancelled.
 - **Fails:** invalid fields or options.
 - **Status:** Partly built. Not built: `message:`, `disabled:` on a field or option, and options with values of
-  different kinds or `null` (#1111) ·
+  different kinds or `null` (#1111); a list to choose from at a field with more than two options (#9554) ·
   [forms](specifications/accepted-syntaxes-v30.md#forms),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 

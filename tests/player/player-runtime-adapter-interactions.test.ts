@@ -476,38 +476,6 @@ test("a toggle with options and a cycle list every text they can show, so a pres
   ]);
 });
 
-test("an option chosen by its index is shown after the draft is taken, and an index the field lacks changes nothing", async () => {
-  const { session } = await generatedStart(
-    [
-      'let answers = askForm fields: { laps: 3, pace: ["Low", "Medium", "High", "Top"] }',
-      'showButton "Done"',
-      "exit",
-    ].join("\n"),
-  );
-  const values = (form: ReturnType<typeof playerRuntimeForm>) =>
-    form!.fields.map((field) => [field.state, field.shown]);
-  const editing = stepPlayerRuntimeFormField(session, "laps")!.session;
-  const chosen = stepPlayerRuntimeFormField(editing, "pace", "4", 2)!;
-  assert.equal(chosen.outcome.kind, "updated");
-  const high = [
-    ["4", null],
-    ["High", 2],
-  ];
-  assert.deepEqual(values(playerRuntimeForm(chosen.session)), high);
-  assert.equal(
-    stepPlayerRuntimeFormField(chosen.session, "pace", undefined, 2)!.outcome.kind,
-    "unchanged",
-  );
-  for (const [field, option] of [
-    ["pace", 4],
-    ["laps", 0],
-  ] as const) {
-    const refused = stepPlayerRuntimeFormField(chosen.session, field, undefined, option)!;
-    assert.equal(refused.outcome.kind, "invalidPayload", field);
-    assert.deepEqual(values(playerRuntimeForm(refused.session)), high);
-  }
-});
-
 test("a cycle whose options share its value is answered with the option it showed, line by line", async () => {
   const { held, session } = await generatedStart(
     [
