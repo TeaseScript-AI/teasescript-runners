@@ -1377,7 +1377,6 @@ const STEPS = {
   command: "a Stage command is given a value it cannot show: the text is the command",
   bound: "a tag query's bound is checked to be a number: the text is the bound",
   tags: "a `takePhoto`'s tags are read as tags, before the photo is taken: the text is its tags' operand",
-  pick: "a tagged pick finds no candidate: the text is the pick, from `tagged` on",
   argument: "a command's argument is given a value it cannot use: the text is the argument",
 } as const;
 export type Step = keyof typeof STEPS;

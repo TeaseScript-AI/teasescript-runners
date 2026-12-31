@@ -29,7 +29,6 @@ const STATIC_FAULTS: Readonly<Record<StaticErrorRule["rule"], "parks" | "stays">
   "negative-index": "parks",
   length: "parks",
   media: "parks",
-  "empty-pick": "parks",
   "dict-key": "parks",
   conversion: "parks",
   "calendar-offset": "parks",

@@ -1,6 +1,6 @@
 import type { TagQueryExpressionPlan } from "../../plan/model.js";
 import { matchTagQuery } from "../expression-rules/draws.js";
-import { NULL_STAGE_IMAGE, stageImageOf } from "../statement-rules/media.js";
+import { NO_STAGE_IMAGE, stageImageOf } from "../statement-rules/media.js";
 import { fromCanonical, toCanonical } from "../native/values/codec.js";
 import type { NativeValue } from "../native/values/native-value.js";
 import type { EntryState } from "../operations/catch-up-state.js";
@@ -28,10 +28,9 @@ export interface StageImageEntries {
    */
   hideImage(constant: null, place: PlaceId): void;
   /**
-   * A tag query, `P` its span's place: `operands`, a new array evaluated in written order, checked in turn before any
-   * match (a bound's `TSR080`, a tag list's `TSR081`, at its `K.operands` span), then `catalogs` and `capturedImages`:
-   * `"list"` gives a new list of the matches' paths or script references, drawing nothing; `"random"` fails `TSR082` at
-   * `P`'s span if none matches, else draws one from the session's generator (`TSR067` there in a start value).
+   * A tag query, `P` its span's place: `operands`, in written order, are checked before any match (`TSR080`, `TSR081`
+   * at their `K.operands` spans). `"list"` gives a new list of the matches, undrawn; `"random"` one, drawn (`TSR067` at
+   * `P` in a start value), or where none matches, undrawn, `null` for an image and `TSR082` at `P` for a script.
    */
   tagQuery(
     constant: TagQueryConstant,
@@ -56,7 +55,7 @@ export function stageImageEntries<S extends EntryState<S>>(
         const span = state.span(place);
         const shown = stageImageOf(toCanonical(image), span);
         // Numbered before the image is set, so that a fault there leaves the Stage as it was.
-        if (shown === null) warn(state, "TSW011", NULL_STAGE_IMAGE, span);
+        if (shown === null) warn(state, "TSW011", NO_STAGE_IMAGE, span);
         stopVideoForStage(state, place);
         state.snapshot.stageImage = shown;
         state.trace?.image(shown);
