@@ -7,6 +7,7 @@ import {
   SAVE_FORMAT,
   SAVE_VERSION,
 } from "../../src/session-formats.js";
+import type { KeptBuildIdentity } from "./kept-build-identity.js";
 
 /*
  * Whether a kept session's plan or state names another well-formed revision
@@ -25,20 +26,23 @@ export interface Refusal {
   readonly path: string;
 }
 
+/** The held build's code by the revisions a save names beside its plan. */
+type HeldCode = Pick<KeptBuildIdentity, "generator" | "runtimeAbi">;
+
 /** A format a reader of the Playroom's session data reads. */
 type SessionFormat =
   typeof SAVE_FORMAT | typeof INSTRUCTION_PLAN_FORMAT | typeof RUNTIME_SNAPSHOT_FORMAT;
 
 /**
  * The other revision that `data` of `format` names: its own, whatever a reader refused; else, given a `refusal` of code
- * `TSK005` of a save at the Playroom's revision, its engine interface's, and of code `TSK006` at its generator, its
- * generator's beside `heldGenerator`, the held build's.
+ * `TSK005` of a save at the Playroom's revision, its engine interface's, and of code `TSK006` at its generator or engine
+ * interface, that one's beside the `held` build's.
  */
 function otherRevision(
   data: unknown,
   format: SessionFormat,
   refusal: Refusal | null = null,
-  heldGenerator: number | null = null,
+  held: HeldCode | null = null,
 ): OtherRevision | null {
   if (!isRecord(data) || data["format"] !== format) return null;
   const supported = supportedRevision(format);
@@ -46,29 +50,28 @@ function otherRevision(
   if (positiveSafeInteger(saved) && saved !== supported) return { saved, supported };
   if (refusal === null || saved !== supported || format !== SAVE_FORMAT) return null;
   if (refusal.code === "TSK005") return interfaceRevision(data);
-  return refusal.code === "TSK006" && refusal.path === "$.code.generator" && heldGenerator !== null
-    ? generatorRevision(data, heldGenerator)
-    : null;
+  if (refusal.code !== "TSK006" || held === null) return null;
+  if (refusal.path === "$.code.generator") return codeRevision(data, "generator", held);
+  return refusal.path === "$.code.runtimeAbi" ? codeRevision(data, "runtimeAbi", held) : null;
 }
 
-/** A save's engine interface other than this runtime's, which its reader alone runs (`readGeneratedSave`). */
+/** A save's engine interface, which its reader refused as one this runtime does not run (`readGeneratedSave`). */
 function interfaceRevision(save: Readonly<Record<string, unknown>>): OtherRevision | null {
   const code = save["code"];
   const runtimeAbi = isRecord(code) ? code["runtimeAbi"] : undefined;
-  return positiveSafeInteger(runtimeAbi) && runtimeAbi !== RUNTIME_ABI
-    ? { saved: runtimeAbi, supported: RUNTIME_ABI }
-    : null;
+  return positiveSafeInteger(runtimeAbi) ? { saved: runtimeAbi, supported: RUNTIME_ABI } : null;
 }
 
-/** A save's generator other than `held`, which its reader alone compares (`readGeneratedSave`). */
-function generatorRevision(
+/** The saved and held revisions of `part`, at which the save's reader found other code (`readGeneratedSave`). */
+function codeRevision(
   save: Readonly<Record<string, unknown>>,
-  held: number,
+  part: keyof HeldCode,
+  held: HeldCode,
 ): OtherRevision | null {
   const code = save["code"];
-  const generator = isRecord(code) ? code["generator"] : undefined;
-  return positiveSafeInteger(generator) && generator !== held
-    ? { saved: generator, supported: held }
+  const saved = isRecord(code) ? code[part] : undefined;
+  return positiveSafeInteger(saved) && saved !== held[part]
+    ? { saved, supported: held[part] }
     : null;
 }
 
@@ -77,9 +80,9 @@ export function otherRevisionIn(
   json: string,
   format: SessionFormat,
   refusal: Refusal | null = null,
-  heldGenerator: number | null = null,
+  held: HeldCode | null = null,
 ): OtherRevision | null {
-  return otherRevision(recordIn(json), format, refusal, heldGenerator);
+  return otherRevision(recordIn(json), format, refusal, held);
 }
 
 /** The format the data `json` holds names; `null` for text that is not JSON or data that names none. */

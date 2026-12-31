@@ -63,7 +63,6 @@ export function tableFacts(analyses: PlanAnalyses, place: OperandPlace): TableFa
     images: plan.images,
     release: plan.release,
     storageTypes: plan.storageTypes,
-    keys: plan.keys,
     boundaries: layout.boundaries,
     untaken: layout.untaken,
     draws: analyses.draws.flatMap(({ instruction, kind, span }) =>

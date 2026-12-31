@@ -194,34 +194,20 @@ say total // 10; step is not visible here
 
 **Syntax:** `global name~ID = value` · `global const name~ID = value` · `function name~ID { … }` · `speaker name~ID { … }` ·
 at the top level of a file `let name~ID = value` · `const name~ID = value`
-· in a key `load("key~ID", default: value)` · `load("part~ID.${name}", default: value)`
 
 The ID stays when a creator renames the thing, so that a save still finds it. The tools are to write it; never make one
 up. It stands once, where the name is made; everywhere else write the name alone.
 
-- **A storage key** has its ID at each `load`, and at its `save` only where nothing loads it. Write `save` and `delete`
-  with the key alone. In a key with `${`, the ID stands before the first one and is of every key with that fixed part.
 - **Fails:** an ID at a use, a local variable, a parameter or a label; signs other than five digits or small letters
-  without `i`, `l`, `o` and `u`; one ID on two things; two IDs for one key; when it runs, a key worked out in play that
-  ends on an ID and has none itself.
-- **What a new name still loses:** the value of a player who never played the release that first had the ID; a key worked
-  out wholly in play, and a saved list of key names. Going back to a release without the ID starts at the defaults.
-  For a player who skipped that release, load the old name too, in the code for an older `lastVersion` (not built).
-  What an older release saves in a second tab, open beside the new one, is lost where the key is renamed before the next
-  Start, and a value that it deletes comes back.
-  Where two fixed parts with an ID each come to name one key, as `a.` and `a.b.` that got theirs in releases apart, or
-  one renamed to the other, a Start can keep the older of its two values: that under the shorter part.
-  Before you move or remove an ID, look up what had it in your previous version: an error can say only where it is today.
-- **Status:** Built for storage keys. A session kept in the middle does not use the ID of a name yet (#9512) ·
+  without `i`, `l`, `o` and `u`; one ID on two things.
+- **Status:** Partly built: the compiler reads and checks the IDs, but the Playroom does not play a script with one yet
+  (#9512), and a storage key cannot have one (#9513) ·
   [§14](specifications/accepted-syntaxes-v30.md#lasting-ids)
 
 ```tease
 let score~k3x9m = 0
 score += 5
 say "You have ${score} points."
-
-let best = load("best~m4q8t", default: 0)
-if score > best { save score as "best" }
 ```
 
 ### Types
@@ -786,24 +772,24 @@ let picked = askBooleans "Which?", texts: ["Crop", "Cane"], prefill: [true, fals
 
 ### `askChoice`
 
-**Syntax:** `askChoice option, option, …` · `askChoice as speaker …` · last `prefill: value`; an option is a value,
-`key: "Text"`, `5: "Five"`, `{ text: t, value: v, background: c }`, or a list or set
+**Syntax:** `askChoice option, option, …, message: "question", prefill: value` · `askChoice(…)` ·
+`askChoice as speaker prose …`; an option is a value, `key: "Text"`, `5: "Five"`,
+`{ text: t, value: v, background: c }`, or a list or set
 
 - **Takes:** options in one statement. An option without a key returns itself; `name: "Text"` returns `"name"`; a
-  choice object returns its `value`, else its `text`. A list or set gives one button per element. Today it takes no
-  question: `say` the question first.
+  choice object returns its `value`, else its `text`. A list or set gives one button per element. The optional
+  `message:`, before or after the options, asks the question; `bubble` or `prose` before the options shows it so.
 - **Gives:** the chosen value with its type; mixed types need a declared union. `prefill:` marks a button; it never
   answers by itself.
-- **Fails:** no buttons (today); nested lists; `choose` (now `askChoice`).
-- **Status:** Partly built: `askChoice(…)` with parentheses, `message:`, the yes/no buttons and `disabled:` are not
-  built (#1111), nor is an entry of an enum or a thing of a class as a `value` ([ADR
+- **Fails:** no buttons (today); nested lists; `bubble` or `prose` without `message:`; `choose` (now `askChoice`).
+- **Status:** Partly built: the yes/no buttons and `disabled:` are not built (#1111), nor is an entry of an enum or a
+  thing of a class as a `value` ([ADR
   0018](decisions/0018-first-standard-library-poc-contract.md#askchoice)) ·
   [§19](specifications/accepted-syntaxes-v30.md#19-choices),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
 ```tease
-say "How many rounds?"
-let rounds = askChoice 5, 10, 15, prefill: 10
+let rounds = askChoice 5, 10, 15, message: "How many rounds?", prefill: 10
 let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { text: "Corner" }]
 ```
 
@@ -825,12 +811,12 @@ let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { te
 onTimeout: "submit"`
 
 - **Takes:** an object or dict of start values or descriptors `{ value, text, type, options, optional, min, max, hint,
-  background, description }`: a `boolean` becomes a toggle, a list a cycle.
+  background, description }`: a `boolean` becomes a toggle, a list a cycle. The question may also be `message:`.
 - **Gives:** the answers as a new object (or dict); with `cancel:` or `onTimeout: "cancel"` the result is optional and
   `null` when cancelled.
 - **Fails:** invalid fields or options.
-- **Status:** Partly built. Not built: `message:`, `disabled:` on a field or option, and options with values of
-  different kinds or `null` (#1111) ·
+- **Status:** Partly built. Not built: `disabled:` on a field or option, and options with values of different kinds or
+  `null` (#1111) ·
   [forms](specifications/accepted-syntaxes-v30.md#forms),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 

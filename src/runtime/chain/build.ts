@@ -5,7 +5,7 @@ import {
 } from "../../plan/instruction-places.js";
 import type { PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
 import type { Variable } from "../../plan/names.js";
-import { GENERATED_TABLE_VERSION } from "../../plan/generated-table.js";
+import { GENERATED_TABLE_VERSION, LASTING_ID_TABLE_VERSION } from "../../plan/generated-table.js";
 import type { ProgramCall, ProgramFacts, ProgramPlace } from "../../plan/program-facts.js";
 import { readGeneratedTable } from "../../plan/read-program-facts.js";
 import { type PlanRegion, regionNumber, type ResumeRows } from "../../plan/resume-rows.js";
@@ -16,7 +16,7 @@ import type { SourceSpan } from "../../source.js";
 import { isRecord } from "../../values/records.js";
 import type { Call, Void } from "../entries/await.js";
 import type { Yield } from "../entries/yield.js";
-import { RUNTIME_ABI } from "../entries/abi.js";
+import { meetsInterface, otherInterface } from "../entries/abi.js";
 import type { Exit } from "../entries/library.js";
 import type { Goto } from "../entries/transfers.js";
 import type { NativeValue } from "../native/values/native-value.js";
@@ -61,8 +61,8 @@ export type ProgramFunction<Library> = (
 
 /**
  * Why the build load refuses a module: a table that says its module stops at the forms the generator does not admit
- * yet, which only a test loads; or one of another release, which names another engine interface than this runtime's or
- * another version of the table, whatever its form.
+ * yet, which only a test loads; or one of another release, which names an engine interface this runtime does not run
+ * or another version of the table, whatever its form.
  */
 export type BuildRefusal = "unadmitted form" | "engine interface";
 
@@ -318,21 +318,23 @@ export function loadBuild<Library>(
 }
 
 /**
- * Refuses a table of another release, which names another engine interface or table version, whatever else it holds; the
- * parent page asks it of the code a manifest names, which has the interface alone.
+ * Refuses a table of an engine interface this runtime does not run or of another table version, whatever else it holds;
+ * the parent page asks it of the code a manifest names, which has the interface alone.
  */
 export function refuseOtherInterface(table: unknown): void {
   if (!isRecord(table)) return;
   const { runtimeAbi, version } = table;
-  if (positiveSafeInteger(runtimeAbi) && runtimeAbi !== RUNTIME_ABI)
+  if (positiveSafeInteger(runtimeAbi) && !meetsInterface(runtimeAbi))
     throw new GeneratedBuildRefused(
       "engine interface",
-      `The generated table needs engine interface ${runtimeAbi}; this runtime has ${RUNTIME_ABI}.`,
+      otherInterface("The generated table", runtimeAbi),
     );
   if (positiveSafeInteger(version) && version !== GENERATED_TABLE_VERSION)
     throw new GeneratedBuildRefused(
       "engine interface",
-      `The generated table is of version ${version}; this runtime reads version ${GENERATED_TABLE_VERSION}.`,
+      version === LASTING_ID_TABLE_VERSION
+        ? "This Tease has lasting IDs, as in 'score~k3x9m', and this Playroom does not read them yet."
+        : `The generated table is of version ${version}; this runtime reads version ${GENERATED_TABLE_VERSION}.`,
     );
 }
 

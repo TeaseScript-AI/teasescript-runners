@@ -12,9 +12,9 @@ import StoragePhoto from "./StoragePhoto.vue";
 import StorageValue from "./StorageValue.vue";
 import type { PlayerSessionHost } from "../session/usePlayerSession";
 
-// Debug's Storage tab: the values this script saved in this browser, in the order of their keys, with their saved photos,
-// and an editor that changes, adds, or deletes one. A value under a lasting ID shows the key as the script names it now.
-// It reads them freshly when it opens, after this Playroom changed them, and on Refresh.
+// Debug's Storage tab: the values this script saved in this browser, in key order, with their saved photos, and an
+// editor that changes, adds, or deletes one. It reads them freshly when it opens, after this Playroom changed them, after
+// another tab saved, and on Refresh.
 const props = defineProps<{ player: PlayerSessionHost }>();
 
 type Saved =
@@ -23,44 +23,35 @@ type Saved =
   | { readonly state: "ready"; readonly entries: readonly RuntimeScriptStorageEntrySnapshot[] };
 const saved = shallowRef<Saved>({ state: "loading" });
 let request = 0;
-async function refresh(asNow = false) {
+async function refresh() {
   const issued = ++request;
   let next: Saved;
   try {
-    const entries = await props.player.readSavedData({ asNow });
-    next = { state: "ready", entries };
+    const entries = await props.player.readSavedData();
+    // UTF-16 code unit order, as keys compare in the script.
+    next = {
+      state: "ready",
+      entries: [...entries].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)),
+    };
   } catch {
     next = { state: "unavailable" };
   }
   // A later read replaces an earlier one that finishes after it.
   if (issued === request) saved.value = next;
 }
-onMounted(() => refresh(true));
-watch(props.player.savedDataRevision, () => refresh());
-/** The values by the names of their keys; one under an ID that the shown release does not know has none (`name`). */
-const rows = computed(() => {
-  if (saved.value.state !== "ready") return [];
-  const slots = props.player.storageSlots.value;
-  return (
-    saved.value.entries
-      .map(({ key, value }) => {
-        const name = slots === null ? key : slots.nameOf(key);
-        return { key, name, shown: name ?? key, value };
-      })
-      // UTF-16 code unit order, as keys compare in the script.
-      .sort((a, b) => (a.shown < b.shown ? -1 : a.shown > b.shown ? 1 : 0))
-  );
-});
+onMounted(refresh);
+watch(props.player.savedDataRevision, refresh);
 // Each text shaped like a photo reference once, with the keys whose values contain it; whether it names a saved photo,
 // the media store says when its thumbnail comes into view.
 const photos = computed(() => {
+  if (saved.value.state !== "ready") return [];
   const keys = new Map<string, string[]>();
-  for (const entry of rows.value)
+  for (const entry of saved.value.entries)
     for (const reference of capturedMediaReferences(entry.value)) {
       if (!isWellFormedCapturedMediaReference(reference)) continue;
       const usedBy = keys.get(reference);
-      if (usedBy) usedBy.push(entry.shown);
-      else keys.set(reference, [entry.shown]);
+      if (usedBy) usedBy.push(entry.key);
+      else keys.set(reference, [entry.key]);
     }
   return [...keys].map(([reference, usedBy]) => ({ reference, usedBy }));
 });
@@ -77,7 +68,7 @@ const refreshing = ref(false);
 async function refreshNow() {
   refreshing.value = true;
   try {
-    await refresh(true);
+    await refresh();
   } finally {
     refreshing.value = false;
   }
@@ -129,19 +120,20 @@ async function refreshNow() {
     </p>
     <p v-if="savedNote" role="status" data-debug-storage-saved>{{ savedNote }}</p>
     <!-- Stacked rows: a narrow panel has no room for a key column beside nested values. -->
-    <ul v-if="rows.length" class="grid divide-y border-y" aria-label="Saved values">
+    <ul
+      v-if="saved.state === 'ready' && saved.entries.length"
+      class="grid divide-y border-y"
+      aria-label="Saved values"
+    >
       <li
-        v-for="entry in rows"
+        v-for="entry in saved.entries"
         :key="entry.key"
         class="grid min-w-0 gap-1 py-2"
         data-debug-storage-row
       >
         <span class="break-words font-mono font-semibold" data-debug-storage-key>{{
-          storageNotation(entry.shown)
+          storageNotation(entry.key)
         }}</span>
-        <p v-if="entry.name === undefined" class="text-muted-foreground" data-debug-storage-unused>
-          No lasting ID of this Tease matches this key.
-        </p>
         <StorageValue :value="entry.value" :player="player" />
         <div class="flex flex-wrap gap-2">
           <Button
@@ -150,9 +142,7 @@ async function refreshNow() {
             class="min-h-11"
             :disabled="!canEdit"
             data-debug-storage-edit
-            @click="
-              editing = { kind: 'edit', key: entry.key, name: entry.shown, value: entry.value }
-            "
+            @click="editing = { kind: 'edit', key: entry.key, value: entry.value }"
           >
             Edit
           </Button>
@@ -162,9 +152,7 @@ async function refreshNow() {
             class="min-h-11"
             :disabled="!canEdit"
             data-debug-storage-delete
-            @click="
-              editing = { kind: 'delete', key: entry.key, name: entry.shown, value: entry.value }
-            "
+            @click="editing = { kind: 'delete', key: entry.key, value: entry.value }"
           >
             Delete
           </Button>

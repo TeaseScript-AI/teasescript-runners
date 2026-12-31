@@ -66,7 +66,7 @@ import { ADMITTED_KINDS, PARKED_KINDS } from "../../src/runtime/chain/waiting-ki
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import type { MediaLoadReport } from "../../src/playback.js";
-import { RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
+import { otherInterface } from "../../src/runtime/entries/abi.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { createSourcePosition, createSourceSpan } from "../../src/source.js";
 import { createInProcessBackend, hatch, inProcessBridge } from "../helpers/bridge/in-process.js";
@@ -195,7 +195,6 @@ const INTRODUCTION_KEYS = {
   ...PUBLICATION_KEYS,
   planToken: true,
   metadata: true,
-  keys: true,
   liveEventSequence: true,
   historyKey: true,
 } as const satisfies Carried<Introduction>;
@@ -1237,9 +1236,9 @@ test("a session of generated code plays audio and video from the Playroom's load
 
 /** An outside edit of the stored value `key`; `value` may be one no storage holds, which the engine refuses. */
 const edit =
-  (key: string, value: unknown, expected: number): Step =>
+  (key: string, value: unknown): Step =>
   (recorder, session) =>
-    recorder.request(session, "applyStorageEdit", { key, value: asMalformed(value), expected });
+    recorder.request(session, "applyStorageEdit", { key, value: asMalformed(value) });
 
 /** The field `key` of a kept session's text as JSON, wherever its engine's format puts it: the first found. */
 function keptField(json: string, key: string): string | undefined {
@@ -1267,11 +1266,11 @@ test("a session of generated code starts with stored values, takes outside edits
     persistentScriptStorage: true,
   };
   // At the ask: an edit the session takes, and one whose value no storage holds.
-  const before = [edit("other", 11, 9), edit("other", { kind: "unknown" }, 11)];
+  const before = [edit("other", 11), edit("other", { kind: "unknown" })];
   const after: Step[] = [
     (recorder, session) => typed("7")(recorder, session, waitingFor(session).actionId),
     // `save level` waits for the host's write, which an edit does not pass.
-    edit("other", 12, 11),
+    edit("other", 12),
     (recorder, session) =>
       recorder.request(session, "completeStorageWrite", {
         actionId: pendingPlayerRuntimeStorageWrite(session.state)!.actionId,
@@ -2683,10 +2682,7 @@ test("a malformed table is refused before its module is imported, and a module w
   });
   // A table of another engine interface, in whatever format, or of another version is refused for good.
   for (const [id, message] of [
-    [
-      "olderInterface",
-      `The generated table needs engine interface 1; this runtime has ${RUNTIME_ABI}.`,
-    ],
+    ["olderInterface", otherInterface("The generated table", 1)],
     [
       "olderTable",
       `The generated table is of version 3; this runtime reads version ${GENERATED_TABLE_VERSION}.`,

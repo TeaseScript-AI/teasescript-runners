@@ -282,13 +282,14 @@ export function apartPackages({ positional: [prefix], options }) {
     ),
     `--jobs ${ids.join(",")}`,
   ].join(" ");
-  const { rows, short } = rowsOf(own, owner, ids, sources, {
+  const { rows, short, partial } = rowsOf(own, owner, ids, sources, {
     again,
     given: options.jobs !== undefined,
     commits: { base: evidence.base, head: evidence.head },
   });
   const lacking = rows.filter(lacks).length;
   print([
+    ...partial,
     `${some(rows.length, "package")} of ${campaign}, ${lacking} not made again or not shown as recorded; what differs, a package counted by its run with the most places:`,
     ...waysLines(rows),
     ...notes,
