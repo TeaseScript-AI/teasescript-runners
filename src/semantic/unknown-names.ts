@@ -368,10 +368,19 @@ export function unknownFileMessage(
     validator.globalFunction === null &&
     validator.labels.has(path)
       ? `${question("label", path)} A label is written without quotes.`
-      : question("file", nearestTarget(validator, path, transfer));
+      : fileQuestion(validator, path, transfer);
   return problem === null
     ? `The project has no file '${path}'.${asked || ' Paths start at the package root, such as "rooms/hall.tease".'}`
     : `'${path}' is not a package file path: ${problem}.${asked}`;
+}
+
+/** " Did you mean the file '…'?" for the file near `path` that `transfer` can start, or nothing without one. */
+export function fileQuestion(
+  validator: SemanticValidator,
+  path: string,
+  transfer: "gotoStatement" | "callFileStatement" | null,
+): string {
+  return question("file", nearestTarget(validator, path, transfer));
 }
 
 /** The file near `path`, for a goto without those of declarations only, for a call without the one it stands in. */

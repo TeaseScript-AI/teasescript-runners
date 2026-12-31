@@ -1,4 +1,5 @@
 import { DURATION_UNITS } from "../../language-facts.js";
+import { MISSING_KINDS } from "../model.js";
 import { isLazyDefaultOperation } from "../../lazy-defaults.js";
 import { lazyDefaultArgumentIndex, lazyDefaultCallOperation } from "../expression-children.js";
 import { expressionMayReferenceTemporary } from "../instruction-stream-analyses/instruction-facts.js";
@@ -36,8 +37,8 @@ import {
 } from "./file-store-lock-media.js";
 
 /**
- * A file and its entry, for a glob a non-empty list of them to pick from, or a computed target's expression. A
- * destination's file and target must also name that file's entry; the stream analysis checks that.
+ * A file and its entry, for a glob a non-empty list of them to pick from, a computed target's expression, or a missing
+ * scene. A destination's file and target must also name that file's entry; the stream analysis checks that.
  */
 function validateDestinationShape(
   value: unknown,
@@ -54,8 +55,15 @@ function validateDestinationShape(
     hasExactKeys(candidate, ["file", "target"]) &&
     nonNegativeSafeInteger(candidate.file) &&
     nonNegativeSafeInteger(candidate.target);
+  const missing = (candidate: unknown): boolean =>
+    isRecord(candidate) &&
+    hasExactKeys(candidate, ["what", "name"]) &&
+    MISSING_KINDS.some((what) => what === candidate.what) &&
+    typeof candidate.name === "string" &&
+    candidate.name !== "";
   if (
     !single(value) &&
+    !(isRecord(value) && hasExactKeys(value, ["missing"]) && missing(value.missing)) &&
     !(
       isRecord(value) &&
       hasExactKeys(value, ["pick"]) &&

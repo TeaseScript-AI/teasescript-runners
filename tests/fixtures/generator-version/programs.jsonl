@@ -3087,6 +3087,7 @@
 {"files":[{"path":"main.tease","source":"for x in [1, 2] {\n  say \"f\", instant\n}\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"let n = 0\nwhile n < 1 {\n  n += 1\n  wait 1 s\n}\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"function e {\n}\ne()\nsay \"after\", instant\nexit"}],"options":{}}
+{"files":[{"path":"main.tease","source":"wait 1 s\ncall \"bed.tease\"\ngoto \"attic.tease\""}],"options":{}}
 {"files":[{"path":"main.tease","source":"function left(p: integer = 17): integer {\n    return p + 1\n}\nfunction right(p: integer = 23): integer {\n    return p + 2\n}\nsay left(), instant\nsay right(29), instant\nsay right(), instant\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"playAudio async \"a.mp3\" {\n    at 1 s {\n        say \"cue\", instant\n        wait 1 s\n        say \"cue done\", instant\n    }\n}\nwait 3 s\nsay \"main\", instant\nexit"}],"options":{"globals":[]}}
 {"files":[{"path":"main.tease","source":"let x = 2 s\nsay x - x, instant\nexit"}],"options":{"globals":["hostValue"]}}

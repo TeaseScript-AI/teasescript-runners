@@ -4,6 +4,7 @@ import type {
   InteractionExpression,
   Program,
   PropertyAccessExpression,
+  Statement,
 } from "./ast.js";
 import { knownPresentationDiagnostics } from "./authored-presentation.js";
 import { dayWaitWarnings } from "./day-waits.js";
@@ -56,7 +57,11 @@ import {
 import { CORE_RUNTIME_BUILTINS, PROTECTED_NAME_CODE } from "./language-facts.js";
 import { PlanControlFlow } from "./plan/control-flow.js";
 import { Reachability, unusedUnreadableMessage, type ComputedTarget } from "./reachability.js";
-import { validateProjectSemantics, type SemanticValidationOptions } from "./semantic.js";
+import {
+  type FileSemanticResult,
+  validateProjectSemantics,
+  type SemanticValidationOptions,
+} from "./semantic.js";
 import { stopsTypeCheck } from "./semantic/diagnostics.js";
 import { speakerFlowDiagnostics } from "./speaker-flow.js";
 import {
@@ -79,6 +84,7 @@ import {
   computedTargets,
   fileCalls,
   calledFiles,
+  type MissingProjectScene,
 } from "./compiler/project-flow.js";
 
 export interface CompileOptions extends SemanticValidationOptions {
@@ -135,6 +141,8 @@ export interface ProjectCompilationResult {
   readonly diagnostics: readonly ProjectDiagnostic[];
   /** One plan for all files, or `null` when any file has an error. */
   readonly plan: InstructionPlan | null;
+  /** The scenes that the story leads to and the project does not have yet, in project order (ADR 0022 §4.5). */
+  readonly missingScenes: readonly MissingProjectScene[];
 }
 
 export { CORE_RUNTIME_BUILTINS, PLATFORM_STANDARD_LIBRARY_PRELUDE } from "./language-facts.js";
@@ -326,6 +334,7 @@ function compileReadFiles(
   if (files[0]?.result.path !== MAIN_FILE_PATH)
     for (const file of unreadable) if (liesIn(MAIN_FILE_PATH, file)) named.add(file.path);
   let unused: ReadonlySet<UnreadablePackageFile> = new Set();
+  let canRun: PlaceRuns = () => null;
   // An image's error leaves no plan, but no way through the code depends on it, so what the checks of the plan find is
   // told beside it. One can depend on a script file left out of the list, so these checks wait for the list.
   if (listDiagnostics.length === 0 && checked !== null) {
@@ -344,7 +353,7 @@ function compileReadFiles(
     const lowered = plan;
     const deep = lowered === null ? null : depthRefusal(lowered);
     if (plan !== null)
-      ({ plan, unused } = checkFlow(
+      ({ plan, unused, canRun } = checkFlow(
         files,
         plan,
         trace,
@@ -393,6 +402,19 @@ function compileReadFiles(
       ),
     ]),
     plan,
+    missingScenes: Object.freeze(
+      (files[0]?.missingScenes ?? []).map(({ what, name, places }) =>
+        Object.freeze({
+          what,
+          name,
+          places: Object.freeze(
+            places.map(({ file, statement, span }) =>
+              Object.freeze({ path: results[file]!.path, span, canRun: canRun(file, statement) }),
+            ),
+          ),
+        }),
+      ),
+    ),
   });
   return { result, packageDiagnostics };
 }
@@ -404,6 +426,10 @@ interface CompiledProjectFile {
   readonly parsed: ReturnType<typeof parse> | null;
   /** The files each glob target may pick, once the names are checked. */
   picks?: ReadonlyMap<FileTarget, readonly string[]>;
+  /** Its targets that the project does not have yet, once the names are checked. */
+  missing?: FileSemanticResult["missing"];
+  /** The missing scenes of the whole project, once the names are checked. */
+  missingScenes?: FileSemanticResult["missingScenes"];
   /** The files the host could not load that a path or glob written out in the file names, once the names are checked. */
   unreadableNamed?: ReadonlySet<string>;
   /** The variables each timer, media, or button block shares with the code that created it. */
@@ -604,6 +630,8 @@ function checkProject(
         result.diagnostics.filter((diagnostic) => !reported.has(diagnosticKey(diagnostic))),
       );
       files[index]!.picks = result.picks;
+      files[index]!.missing = result.missing;
+      files[index]!.missingScenes = result.missingScenes;
       files[index]!.unreadableNamed = result.unreadableNamed;
       files[index]!.captures = result.captures;
     });
@@ -749,11 +777,14 @@ function addSemanticDiagnostics(
   });
 }
 
+/** Whether a statement of a file can run in a session, `null` where the checks that follow the plan did not tell. */
+type PlaceRuns = (file: number, statement: Statement) => boolean | null;
+
 /**
  * The checks that follow the plan, with the ways the type check found possible: which code runs, variables at labels,
  * the endings of files and session, then the flow of speaker properties. The plan where none errs, else `null` with the
- * files' diagnostics; and the unloadable files and folders no path or glob names that no running code uses
- * (`unusedUnreadable`).
+ * files' diagnostics; the unloadable files and folders no path or glob names that no running code uses
+ * (`unusedUnreadable`); and which code runs.
  */
 function checkFlow(
   files: CompiledProjectFile[],
@@ -762,7 +793,11 @@ function checkFlow(
   checked: CheckedProject,
   hostValues: boolean,
   unreadable: readonly UnreadablePackageFile[],
-): { readonly plan: InstructionPlan | null; readonly unused: ReadonlySet<UnreadablePackageFile> } {
+): {
+  readonly plan: InstructionPlan | null;
+  readonly unused: ReadonlySet<UnreadablePackageFile>;
+  readonly canRun: PlaceRuns;
+} {
   try {
     const planFlow = new PlanControlFlow(plan);
     const programs = files.map((file) => file.result.program);
@@ -838,6 +873,8 @@ function checkFlow(
       (file) => unstarted.files[file]!.length === 0,
       untold,
     );
+    const canRun: PlaceRuns = (file, statement) =>
+      unstarted.files[file]!.length === 0 && reachability.everRuns(file, statement) === true;
     // In source order, and at the same place the loop that never ends before the missing exit that it causes, and a
     // warning before an error.
     files.forEach((file, index) =>
@@ -854,14 +891,14 @@ function checkFlow(
         ].sort((left, right) => left.span.start.offset - right.span.start.offset),
       ),
     );
-    if (errors.some((diagnostics) => diagnostics.length > 0)) return { plan: null, unused };
+    if (errors.some((diagnostics) => diagnostics.length > 0)) return { plan: null, unused, canRun };
     const flow = speakerFlowDiagnostics(
       planFlow,
       ways,
       () => reachability.parkedStarts(),
       checked.speakerFlow,
     );
-    if (!flow.some((diagnostics) => diagnostics.length > 0)) return { plan, unused };
+    if (!flow.some((diagnostics) => diagnostics.length > 0)) return { plan, unused, canRun };
     const missing = flow.map((diagnostics) =>
       diagnostics.filter(({ severity }) => severity === DiagnosticSeverity.Error),
     );
@@ -869,7 +906,7 @@ function checkFlow(
       withoutReadWarnings(files[index]!, missing[index]!);
       addSemanticDiagnostics(files[index]!, diagnostics);
     });
-    return { plan: missing.some((reads) => reads.length > 0) ? null : plan, unused };
+    return { plan: missing.some((reads) => reads.length > 0) ? null : plan, unused, canRun };
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
     const main = files[0]!;
@@ -880,7 +917,7 @@ function checkFlow(
       main.result.header,
       main.parsed?.diagnostics,
     );
-    return { plan: null, unused: new Set() };
+    return { plan: null, unused: new Set(), canRun: () => null };
   }
 }
 
@@ -907,6 +944,7 @@ function lowerProject(
         program: file.result.program,
         ...(file.picks === undefined ? {} : { picks: file.picks }),
         ...(file.captures === undefined ? {} : { captures: file.captures }),
+        ...(file.missing === undefined ? {} : { missing: file.missing }),
         tags: scriptTags(file.result),
       })),
       typeChecks,

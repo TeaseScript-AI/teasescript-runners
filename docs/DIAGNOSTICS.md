@@ -576,6 +576,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
 | `TSV081` | Name that no line of the script fills in | warning or info | type checker |
+| `TSV082` | Scene that is not there yet | warning | name pass |
 
 ## Tags (TST)
 
