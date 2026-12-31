@@ -85,7 +85,6 @@ src/parser/control-flow.ts
 src/parser/declarations.ts
 src/parser/diagnostic-codes.ts
 src/parser/diagnostic-log.ts
-src/parser/enums.ts
 src/parser/expressions.ts
 src/parser/finite-literals.ts
 src/parser/first-cue.ts
@@ -201,8 +200,6 @@ src/script-header.ts
 src/semantic.ts
 src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
-src/semantic/enum-data.ts
-src/semantic/enums.ts
 src/semantic/expressions.ts
 src/semantic/header-version.ts
 src/semantic/initialization.ts

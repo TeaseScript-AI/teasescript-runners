@@ -21,7 +21,6 @@ import {
 } from "./compiler/compile-program.js";
 import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-depth.js";
 import { parse } from "./parser.js";
-import { withEnumData } from "./semantic/enum-data.js";
 import type { ScriptRepair } from "./parser/slip-reading.js";
 import type { ScriptHeader } from "./script-header.js";
 import { capturesTaggedPhotos, runsOnItsOwn } from "./project-globals.js";
@@ -612,7 +611,7 @@ function checkProject(
       {
         files: files.map((file) => ({
           path: file.result.path,
-          program: withEnumData(file.result.program),
+          program: file.result.program,
           source: file.source,
           ...(file.picks === undefined ? {} : { picks: file.picks }),
         })),
