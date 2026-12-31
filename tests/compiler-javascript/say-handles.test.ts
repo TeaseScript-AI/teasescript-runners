@@ -14,7 +14,7 @@ import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
 
-// A say used as a value (`sayCode` in `messages.ts`): its handle read, changed and removed through it (V30 §37),
+// A say used as a value (`sayCode` in `generate.ts`): its handle read, changed and removed through it (V30 §37),
 // played on generated code. `{1}` names the first say's message, a handle being its say's sequence, and `handle(1)` its
 // handle in a store; `messages` are the records a handle reaches at the end (`docs/runtime/INTERACTIONS.md`, "Message
 // handles"). The handle's own rules are `tests/runtime/entries/message-handles.test.ts`'s.
