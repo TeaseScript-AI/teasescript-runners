@@ -300,6 +300,21 @@ test("a place that the table's writer changes is not the one its number was give
   assert.throws(() => generateJavaScript(compiled), /facts\.places\[\d+\]/u);
 });
 
+test("a fixed value's place in the table is the one its code names", (t) => {
+  const source = "enum E { a { n: [1, 2][0] } }\nsay E.a.n, instant\nexit";
+  const compiled = compileProject([{ path: "main.tease", source }]).plan!;
+  const { table: write } = ProgramTable.prototype;
+  t.mock.method(
+    ProgramTable.prototype,
+    "table",
+    function (this: ProgramTable, ...given: Parameters<typeof write>): GeneratedTable {
+      const table = write.apply(this, given);
+      return { ...table, fixed: table.fixed.toReversed() };
+    },
+  );
+  assert.throws(() => generateJavaScript(compiled), /at its fixed\[0\]/u);
+});
+
 test("the check and Debug's numbers ask the registry that gave them, not one the table's writer puts in its place", (t) => {
   const { table: write } = ProgramTable.prototype;
   let replaced = false;

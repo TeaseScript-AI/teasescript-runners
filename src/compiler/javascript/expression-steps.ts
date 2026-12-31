@@ -29,6 +29,7 @@ import {
   copyCode,
   debugModeCode,
   entryCode,
+  fixedValueCode,
   releaseCode,
   takeCode,
 } from "./entries.js";
@@ -88,6 +89,15 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
         walk.P(),
       )};`,
     );
+    walk.finish(null);
+  },
+  fixed: (walk, expression) => {
+    // A read of a part takes the value that the session keeps, so what it gives is copied where the path ends.
+    const part = walk.partRead();
+    if (part !== null) walk.capture(part);
+    const value = fixedValueCode(expression.index);
+    const call = entryCode(walk.pool, "fixed", null, walk.P(), value, String(part !== null));
+    walk.statements.push(`${walk.target} = ${call};`);
     walk.finish(null);
   },
   identifier: (walk, expression) => {
@@ -690,6 +700,7 @@ export function owned(expression: ExpressionPlan, literal: boolean): boolean {
     expression.kind === "object" ||
     expression.kind === "set" ||
     expression.kind === "dict" ||
+    expression.kind === "fixed" ||
     expression.kind === "storageLoad" ||
     expression.kind === "tagQuery" ||
     expression.kind === "typeTest"

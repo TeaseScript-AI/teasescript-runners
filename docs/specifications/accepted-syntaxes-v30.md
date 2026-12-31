@@ -1473,7 +1473,7 @@ Rules:
 - An initializer may use literals, earlier globals, side-effect-free operators, `load … , default:`, and a value the
   host page provides, as in `global level: integer = hostLevel`, with the warning for outside data and a check against
   the global's type when the session starts. A `script(...)` reference ([§29](#29-script-files-and-paths)) counts as a
-  literal, with arguments under the same rules.
+  literal, with arguments under the same rules, and so does the data of an enum ([§15](#enums)).
   It may not use local values, interactions, other calls, or random numbers, including the element that `random()` or a
   list in `${...}` selects, or read a global initialized after it. These rules also hold inside a `load` default.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave` when #7203 builds it.
@@ -2570,9 +2570,69 @@ object's properties, which a script may write and name ([§13](#13-explicit-type
 2026-12-30). Classes, with their data and functions in one, are accepted and not yet built (#9459): [ADR
 0036](../decisions/0036-what-is-made-from-a-class-is-a-reference.md) and [ADR
 0038](../decisions/0038-how-a-class-is-written-and-extended.md), by which a field with a `load` or `loadAndAutosave`
-goes on in the next session, for each thing by itself, and the others begin again. Enums, fixed lists of names with data
-at each where wanted, are accepted and not yet built (#7581): [ADR 0041](../decisions/0041-enums.md). Advanced
-developers may extend the engine through TypeScript libraries.
+goes on in the next session, for each thing by itself, and the others begin again. Advanced developers may extend the
+engine through TypeScript libraries.
+
+### Enums
+
+**Status:** Accepted ([ADR 0041](../decisions/0041-enums.md)). Built are the declaration, a read of an entry's data by its
+name and `toObject()`; every other use of an enum is still a compile error (#9514).
+
+`enum` declares a fixed list of entries, each with a name and, if wanted, data written as an object literal:
+
+```text
+enum Exercise {
+  squats { text: "Squats", level: 1 }
+  plank { text: "Plank", level: 1 }
+}
+enum Mood { calm, angry }
+```
+
+- A line break or a comma separates the entries. An entry may have any word as its name, a keyword too, but not
+  `toObject`, `toDict`, `toList` or `toSet`, and each name stands once.
+- The enum is fixed: its data is what the start value of a `global` may be ([§12](#global-variables)) without reading
+  anything: no variable, global, speaker or `load`, and no text with `${...}`.
+- A property has one type in every entry that has it, as in the objects of one list ([§16](#16-lists)):
+
+```text
+enum Exercise {
+  squats { level: 1 }
+  plank { level: "high" }    // compile error: level holds an integer in one entry and text in another
+}
+```
+
+- The whole file knows the enum, also above its line. Its name is taken in the file as that of a function is: a label
+  may have it too, and so may a parameter or a variable inside a `global function`, which knows no name of the file.
+- So far, an enum stands at the outer level of a file, and only that file knows it. So where the file never runs, a
+  mistake that the type check finds in the data is a warning.
+
+`Exercise.squats.level` reads the data of an entry, which nothing can change. `Exercise.toObject()` makes a new object
+with the data of each entry, `{ squats: { … }, plank: { … } }`, in the order of the enum and with `{ }` for an entry
+without data. The script may change what it holds, and neither the enum nor another object changes with it:
+
+```text
+let mine = Exercise.toObject()
+mine.squats.level += 1
+say "${mine.squats.level} ${Exercise.squats.level}"    // 2 1
+Exercise.squats.level += 1    // compile error: the data of an enum is fixed
+```
+
+- `toObject()` takes no arguments. On an enum where no entry has data, it is a compile error.
+- The data of an entry is worked out where the script uses the entry, all of it, and `toObject()` works out that of each
+  entry. A mistake in it that the compiler did not catch, such as `[1, 2][5]`, stops the play there: the failure stands
+  at the mistake in the declaration, and its message says on which line the script uses the value. A story that never
+  uses the entry plays to its end (owner decision, 2026-12-31).
+
+Accepted and not yet built:
+
+- `let exercise = Exercise.squats` says which entry it is. The entry's data can be read through the variable and not
+  changed. `null`, with the type `Exercise?`, means that none is chosen.
+- `toDict()` gives data of the script's own as `toObject()` does, in a dict; `toList()` and `toSet()` give the entries
+  themselves, in the order of the enum. After `let mine = Exercise.toObject()`, `mine[exercise]` is the data of the entry
+  in the variable. No other object is read with brackets.
+- `${exercise}` shows the name of the entry.
+- `exercise.next` and `exercise.previous` give the entry after and before it, and `null` past the end.
+- An enum is a type wherever a type stands, also in a shape and in a union.
 
 ## 16. Lists
 
@@ -5527,7 +5587,7 @@ Behavior:
   where the `end` fails whatever a block does.
   The message points to `call`, `goto`, or `exit`. Where the compiler cannot prove it, it is a warning (`TSV071`,
   [§13](#compile-errors-warnings-and-checks-when-the-script-runs)).
-- A file of declarations only (functions, global functions, speakers, globals without `default:`, and labels) runs
+- A file of declarations only (functions, global functions, speakers, enums, globals without `default:`, and labels) runs
   nothing on its own and needs no ending: a `call` of it comes back, and a `goto` into it is a compile error, until #9564
   makes it a warning ([§29](#29-script-files-and-paths)).
   ([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
@@ -7075,6 +7135,7 @@ call
 end
 exit
 global
+enum
 tagged
 save
 load

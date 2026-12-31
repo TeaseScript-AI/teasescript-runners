@@ -106,7 +106,7 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    returning use, as a hub that calls its scenes, or `main.tease` that calls the whole story and then exits.
 3. A reachable end of a file without `end`, `exit`, or a transfer is a warning in every file, with a friendly message
    (point 5). Branches that all end or transfer need nothing extra, and loops and recursion are fine. A file of
-   declarations only (functions, global functions, speakers, globals without `default:`, and labels) runs nothing on its
+   declarations only (functions, global functions, speakers, enums, globals without `default:`, and labels) runs nothing on its
    own, so it needs no ending; a `goto` into such a file is a compile error.
    [ADR 0032](0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global` (#7203); this
    rule is for `global speaker`, and a `let speaker` lives as any `let`.

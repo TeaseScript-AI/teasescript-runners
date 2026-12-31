@@ -77,6 +77,7 @@ export function expressionEffects(node: ExpressionPlan): EffectFacts {
     case "regex":
     case "duration":
     case "calendarDuration":
+    case "fixed":
     case "identifier":
     case "debugMode":
     case "playerProfileField":
@@ -201,6 +202,7 @@ export function drawKind(
     case "regex":
     case "duration":
     case "calendarDuration":
+    case "fixed":
     case "identifier":
     case "debugMode":
     case "playerProfileField":

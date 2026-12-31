@@ -179,14 +179,14 @@ export function depthRefusal(plan: InstructionPlan): number | null {
   ];
   for (const region of regions)
     for (const range of region) {
-      const found = regionRefusal(plan.instructions, planStructure(plan.instructions, range));
+      const found = regionRefusal(plan, planStructure(plan.instructions, range));
       if (found !== null) return found;
     }
   return null;
 }
 
 function regionRefusal(
-  instructions: readonly Instruction[],
+  { instructions, fixed }: InstructionPlan,
   constructs: readonly Construct[],
 ): number | null {
   const tasks: Task[] = [];
@@ -200,7 +200,7 @@ function regionRefusal(
     if (task.kind === "expressions") {
       const roots = instructionExpressions(instructions[task.index]!);
       const tooDeep = roots.some((root) => {
-        const most = expressionBlocks(root);
+        const most = expressionBlocks(root, fixed);
         return task.depth + most.blocks > STRUCTURE_DEPTH || task.tests + most.tests > TEST_DEPTH;
       });
       if (tooDeep) return task.index;
@@ -235,14 +235,20 @@ function regionRefusal(
   return null;
 }
 
-/**
- * The most blocks the emitter opens on one path of `root`'s tree (`ExpressionWalk.openBlock`), and, apart, the most of
- * tested paths (`ExpressionWalk.openTest`).
- */
-function expressionBlocks(root: ExpressionPlan): {
+interface Blocks {
   readonly blocks: number;
   readonly tests: number;
-} {
+}
+
+/** `expressionBlocks` of each fixed value, once however many uses it has. */
+const fixedBlocks = new WeakMap<ExpressionPlan, Blocks>();
+
+/**
+ * The most blocks the emitter opens on one path of `root`'s tree (`ExpressionWalk.openBlock`), and, apart, the most of
+ * tested paths (`ExpressionWalk.openTest`). A fixed value's stand in its own function, and count here as if they stood
+ * where it is used, so that a plan is refused at a use, and as the same data written out there would be.
+ */
+function expressionBlocks(root: ExpressionPlan, fixed: InstructionPlan["fixed"]): Blocks {
   let most = 0;
   let mostTests = 0;
   // `blocks`, `tests`: those open around the expression; `shared`: whether it is written in its parent's
@@ -296,6 +302,15 @@ function expressionBlocks(root: ExpressionPlan): {
         const inside = tests + 1;
         mostTests = Math.max(mostTests, inside);
         pending.push({ expression: expression.value, blocks, tests: inside, shared: false });
+        continue;
+      }
+      case "fixed": {
+        const { value } = fixed[expression.index]!;
+        let inside = fixedBlocks.get(value);
+        // (a value refers only to values before it, and an enum's data at most to its entries')
+        if (inside === undefined) fixedBlocks.set(value, (inside = expressionBlocks(value, fixed)));
+        most = Math.max(most, blocks + inside.blocks);
+        mostTests = Math.max(mostTests, tests + inside.tests);
         continue;
       }
       case "typeTest":
