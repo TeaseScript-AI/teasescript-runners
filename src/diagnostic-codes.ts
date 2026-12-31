@@ -482,14 +482,6 @@ export const DIAGNOSTIC_CODES = {
     "Name that no line of the script fills in",
     DOCS.values,
   ),
-  TSV082: entry(
-    ["name pass"],
-    "error",
-    "Lasting ID where nothing is made that has one",
-    DOCS.values,
-  ),
-  TSV083: entry(["name pass"], "error", "Signs behind `~` that are no lasting ID", DOCS.values),
-  TSV084: entry(["name pass"], "error", "One lasting ID on two things", DOCS.values),
   TSV087: entry(["name pass"], "error", "Storage key that the language keeps", DOCS.values),
 
   TST001: entry(["parser"], "error", "Invalid tag query", DOCS.tags),

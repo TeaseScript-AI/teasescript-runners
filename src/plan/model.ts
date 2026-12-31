@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 117;
+export const INSTRUCTION_PLAN_VERSION = 116;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -133,8 +133,6 @@ export interface CompiledFunctionDefinition {
   /** For a media block of `let NAME = play... async`, the local name bound to its own handle on entry. */
   readonly selfHandle: string | null;
   readonly name: string;
-  /** Of a user function, as {@link DeclareGlobalInstruction}'s. */
-  readonly lastingId?: string;
   readonly declarationSpan: PlanSourceLocation;
   readonly parameters: readonly CompiledFunctionParameter[];
   readonly entryInstruction: number;
@@ -206,8 +204,6 @@ interface InstructionBase {
 export interface DeclareGlobalInstruction extends InstructionBase {
   readonly kind: "declareGlobal";
   readonly name: string;
-  /** The ID its source gives it beside the name (`isLastingId`), which stays where a creator renames it (V30 §14). */
-  readonly lastingId?: string;
   readonly value: ExpressionPlan;
   readonly typeCheck?: TypeCheckPlan;
   /** The written type of the place, which a restore may check a saved value against. */
@@ -219,8 +215,6 @@ export interface DeclareGlobalInstruction extends InstructionBase {
 export interface DeclareSpeakerInstruction extends InstructionBase {
   readonly kind: "declareSpeaker";
   readonly name: string;
-  /** As {@link DeclareGlobalInstruction}'s. */
-  readonly lastingId?: string;
   readonly properties: readonly PlannedProperty[];
   readonly file: number;
 }
@@ -249,8 +243,6 @@ export interface LeaveScopeInstruction extends InstructionBase {
 export interface DeclareBindingInstruction extends InstructionBase {
   readonly kind: "declareBinding";
   readonly name: string;
-  /** Of a file's top-level variable, as {@link DeclareGlobalInstruction}'s. */
-  readonly lastingId?: string;
   readonly value: ExpressionPlan;
   readonly typeCheck?: TypeCheckPlan;
   readonly partChecks?: readonly PartCheckPlan[];

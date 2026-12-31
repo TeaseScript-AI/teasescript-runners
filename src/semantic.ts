@@ -72,7 +72,6 @@ import {
   validateShowPopupArguments,
 } from "./semantic/call-arguments.js";
 import { semanticCode, type NamePassCode } from "./semantic/diagnostics.js";
-import { reportLastingIds } from "./semantic/lasting-ids.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
 import { versionFault } from "./semantic/header-version.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
@@ -218,7 +217,6 @@ export function validateProjectSemantics(
   onFile: (file: number) => void = () => {},
 ): readonly FileSemanticResult[] {
   const project = new ProjectNames(files, options);
-  reportLastingIds(project, files, validate);
   const validators = files.map((file, index) => {
     if (!validate(index)) return null;
     onFile(index);
@@ -1567,7 +1565,7 @@ export class SemanticValidator {
             const hint =
               this.#sayStatementValues.has(expression) &&
               (name === "skippable" || name === "unskippable")
-                ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, as behind a '=', takes its text in parentheses, as in 'say ${name} ("Hi", instant)'.`
+                ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, such as 'let line = say ${name} ("Hi", instant)', takes its text in parentheses.`
                 : this.#askQuestions.has(expression) && (name === "bubble" || name === "prose")
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
                   : this.#inSessionDeclaration
