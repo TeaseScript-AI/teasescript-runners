@@ -27,13 +27,12 @@ export interface OperationProblem {
 export function expressionLabel(expression: Expression): string | null {
   const names: string[] = [];
   let current = unwrap(expression);
-  while (current.kind === "propertyAccessExpression" && current.ofEnum === undefined) {
+  while (current.kind === "propertyAccessExpression") {
     names.push(current.property.name);
     current = unwrap(current.object);
   }
-  if (current.kind === "propertyAccessExpression") names.push(`${current.ofEnum!.name}.toObject()`);
-  else if (current.kind === "identifier") names.push(current.ofEnum?.name ?? current.name);
-  else return null;
+  if (current.kind !== "identifier") return null;
+  names.push(current.name);
   return names.reverse().join(".");
 }
 

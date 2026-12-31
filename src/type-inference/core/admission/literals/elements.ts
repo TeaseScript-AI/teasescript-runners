@@ -26,7 +26,6 @@ import { drive } from "../../inherited/inherited.js";
 import { type Item, type ItemTag, MIXED_LEAF, REASON } from "../../items.js";
 import { conversionCategory } from "../../method-categories.js";
 import type { MixedSteps } from "../../result.js";
-import { placeAt } from "../../program.js";
 import { refText, type Touch, Touches, type TouchRef } from "../../touch.js";
 import { hotSets } from "../groups.js";
 import { heldMeetings } from "../held.js";
@@ -225,20 +224,14 @@ export function literalElements(
   // compared; with one at most, no pair of them can be mixed, at its root or below it, #1857)
   const compared = (cell: PlaceId, list: readonly Definition[]): boolean => {
     const owner = program.cellOwner.get(cell);
-    if (owner === undefined || (owner.kind !== "cell" && !entries.has(cell))) return false;
+    if (owner?.kind !== "cell") return false;
     let concrete = 0;
     for (const d of list) if (contributes(d) && ++concrete === 2) break;
     return concrete >= 2 && contract.landsIn(owner.owner, []) === null;
   };
-  // (an enum's entries as well, whose data is written out: no copy or call brings a kind into it)
-  const entries = entriesOfEnums(admission);
-  const compares = [
-    ...[...definitions.cellDefs].filter(([cell]) => !entries.has(cell)),
-    ...entries,
-  ];
   // (the compared elements' own structures, announced before any is asked, so a nest of them is listed inside first
   // whichever cell the order takes first: #1444)
-  const elements = compares.flatMap(([cell, list]) =>
+  const elements = [...definitions.cellDefs].flatMap(([cell, list]) =>
     compared(cell, list) ? list.flatMap((d) => (d.value === undefined ? [] : [d.value])) : [],
   );
   expectStructures(admission, elements);
@@ -247,17 +240,16 @@ export function literalElements(
   // (#2266, r4-485: the evaluation that completes each descriptor of no definite kind by its evidence, after admission
   // settled, its answers apart from the cell's own)
   const evidence = cellBatch(admission, batch);
-  cells: for (const [cell, list] of order(compares)) {
+  cells: for (const [cell, list] of order([...definitions.cellDefs])) {
     const owner = program.cellOwner.get(cell);
-    if (!compared(cell, list) || owner === undefined) continue;
-    const holdsNamed = !entries.has(cell) && list.some(named);
-    if (undecided !== undefined && holdsNamed) {
+    if (!compared(cell, list) || owner?.kind !== "cell") continue;
+    if (undecided !== undefined && list.some(named)) {
       undecided(cell);
       continue;
     }
     let shared: readonly (readonly string[])[] | null = null;
     let atCopy: ReadonlySet<string> = new Set();
-    if (holdsNamed) {
+    if (list.some(named)) {
       const ids = list.map((d) => (d.value === undefined ? "" : contract.identityOf(d.value).id));
       const distinct = [...new Set(ids)].sort();
       // (elements of one source identity have one contract, though not always one value: none offends another)
@@ -420,8 +412,7 @@ export function literalElements(
           (fact, steps, asked) => layersAt(admission, d.value!, d.node, steps, asked, fact),
         ),
       });
-      // (each entry stays what it is where it is read)
-      if (!entries.has(cell)) admission.reject(d, cell, path);
+      admission.reject(d, cell, path);
     };
     // a named literal's elements are compared at those paths, a literal's own elements at their structure's; per source
     // and moment in the literal, the paths its first element offends at, where each later one offends too
@@ -493,35 +484,6 @@ export function literalElements(
         offended(d, path, earliest, misfit, evidenced);
     }
   }
-}
-
-/**
- * V30 §15: the entries of each enum, by the place of the first, as the elements of one list: the values of the
- * properties of the constant that holds its data (`bindEnums`), whose own places compare nothing.
- */
-function entriesOfEnums(admission: Admission): ReadonlyMap<PlaceId, readonly Definition[]> {
-  const { program, definitions } = admission.pass;
-  const found = new Map<PlaceId, readonly Definition[]>();
-  for (const [file, { program: tree }] of program.identity.source.files.entries())
-    // (the constants stand first)
-    for (const statement of tree.statements) {
-      if (statement.kind !== "letStatement" && statement.kind !== "globalStatement") break;
-      if (statement.ofEnum === undefined) break;
-      program.work.charge("checks");
-      const data = statement.kind === "letStatement" ? statement.initializer : statement.initial;
-      const literal = placeAt(program, file, data.span);
-      const cells: PlaceId[] = [];
-      for (const has of (literal === undefined ? undefined : program.hasOf.get(literal)) ?? [])
-        for (const [, field] of fieldsOf(has.type))
-          if (field.kind === "ref") cells.push(field.place);
-      program.work.charge("checks", cells.length);
-      if (cells.length > 1)
-        found.set(
-          cells[0]!,
-          cells.flatMap((cell) => definitions.cellDefs.get(cell) ?? []),
-        );
-    }
-  return found;
 }
 
 function conflictPaths(
