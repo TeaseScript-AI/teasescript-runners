@@ -73,7 +73,6 @@ const B: readonly Kind[] = ["boolean"];
 const O: readonly Kind[] = ["object"];
 const A: readonly Kind[] = ["array"];
 const NS: readonly Kind[] = ["string", "null"];
-const NN: readonly Kind[] = ["number", "null"];
 const ANY: readonly Kind[] = ["string", "number", "boolean", "null", "object", "array"];
 
 /** An op of one record form, with its fields' kinds; every field of `sample` is required unless `optional`. */
@@ -445,15 +444,9 @@ const ROWS = {
   activateButton: answering({}, {}),
   stepFormField: carried(
     record(
-      { actionId: 1, fieldId: "f", draft: null, option: null },
-      { actionId: N, fieldId: S, draft: NS, option: NN },
-      {
-        also: [{ actionId: 1, fieldId: "f", draft: "d", option: 2 }],
-        rejected: {
-          "a fractional option": { actionId: 1, fieldId: "f", draft: null, option: 1.5 },
-          "a negative option": { actionId: 1, fieldId: "f", draft: null, option: -1 },
-        },
-      },
+      { actionId: 1, fieldId: "f", draft: null },
+      { actionId: N, fieldId: S, draft: NS },
+      { also: [{ actionId: 1, fieldId: "f", draft: "d" }] },
     ),
   ),
   dismissFormField: carried(record({ actionId: 1 }, { actionId: N })),

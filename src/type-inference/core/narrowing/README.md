@@ -22,7 +22,6 @@ r4-473): its false edge by the condition's falsity, each `break` by a fitting st
 each proof bit.
 
 A join's proof (`NarrowingProofs`, `proofs.ts`) is a definition at a join of what each live way's parts allow, with the
-@@TEXT@@
 proof around it, held where each part holds on its way (`NarrowingEvents.holds`). `kind-bits.ts` gives a proof's kinds
 as bits. No read's answer takes it: only the proof query does (#4440). A `while`'s falsity is a definition at its way
 out past a false condition like any branch's test (V30 §13), though that way out is no guarded region
@@ -36,7 +35,7 @@ comparison's and `switch` subject's root. No production reader asks it yet.
 
 Entry points: `GuardIndex.narrowing` and `GuardIndex.narrowings` (`../indexes/guards.ts`) make the index and the pass's
 queries; `../values.ts` reads `narrowedItems`. The proof query (`provedAllowed`,
-`proof-query.ts`) reads `NarrowingProofs` and the binding a read's chain takes its narrowing by
+`proof-query.ts`) reads `NarrowingProofs` and `selectionStoreKeys`, and the binding a read's chain takes its narrowing by
 (`Values.stableBinding`). `provedFits` (`../consumers/reports/proved.ts`) asks it, and after the analysis a
 conversion's operand (`Answers.provedAllowed`, `../check-result/conversion-operands.ts`). Where no part of a read's
 proof holds, `provedThrough` asks `NarrowingEvents.reachingStore` for the whole store of its location

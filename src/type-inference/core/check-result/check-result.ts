@@ -821,7 +821,7 @@ function knownValuesOf(
 }
 
 /**
- * Each read's admitted kinds, the known values' only question that charges the analysis (#7643): asked of the
+ * Each read's admitted kinds, the known values' only question that charges the analysis (r4-483, clause 3): asked of the
  * analysis until `settle` stores every read's, before the candidate route publishes its answer, and drops the
  * answers; from then on a known value's callbacks reach the stored kinds, initializers (`initializerOf`) and expected
  * types (`lookup`), each made where no other closure's variables are, so the published known values hold no ledger.
@@ -881,7 +881,7 @@ function readKindsOf(answers: Answers): ReadKinds {
 
 /**
  * Settles the analysis's `ReadKinds`, before the candidate route publishes its answer, so that the compiler's later
- * known values ask it nothing; a work refusal here refuses the script (#7643).
+ * known values ask it nothing; a work refusal here refuses the script (r4-483, clause 3; #7643).
  */
 export function settleKnownReads(answers: Answers, index: SliceIndex): void {
   readKindsOf(answers).settle(index);

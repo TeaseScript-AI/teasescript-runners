@@ -65,6 +65,7 @@ import {
   DefinitionLists,
   destinationOf,
   joinedOperand,
+  keptKey,
   keyOf,
   statementStores,
   type Definition,
@@ -102,7 +103,7 @@ import {
 } from "./program.js";
 import type { AnalysisInput } from "./region/input.js";
 import { dictListOf, type ResolvedStep } from "./projection-steps.js";
-import { OwnedInput, type OwnedReads, otherReads, receiverOf } from "./ownership.js";
+import { certifiedTable, confirmed, heldForm, OwnedInput } from "./ownership.js";
 import { withSpeakerFields } from "./speaker-fields/settle.js";
 import {
   checksBySite,
@@ -178,21 +179,25 @@ function outsideSliceSyntax(program: CoreProgram): boolean {
   return outside;
 }
 
+/** Stores' targets by their places (`DefinitionIndex`'s `storeTargets`); `null` for a store into nothing. */
+type StoreTargets = ReadonlyMap<PlaceId, ReturnType<CoreProgram["targetRoot"]> | null>;
+
 /**
  * One pass over an indexed program: the stores of `rejected` (by their definitions' order) left out, the keys of
- * `stopped` stopped from its start, and those of `unstored` into nothing; each read of `owned` its receiver's own
- * property (`OwnedInput`).
+ * `stopped` stopped from its start, and each selecting store (`selectingStores`) at its target in `targets`: an
+ * object's own property or an element, or `null`, into nothing; each read of `owned` its receiver's own property
+ * (`OwnedInput`).
  */
 function createPass(
   program: CoreProgram,
   rejected: ReadonlyMap<number, unknown> = new Map(),
   stopped: readonly StoppedKey[] = [],
-  unstored: ReadonlySet<PlaceId> = Retained.set("DefinitionIndex.unstored"),
+  targets: StoreTargets = Retained.map("DefinitionIndex.storeTargets"),
   owned: ReadonlySet<PlaceId> = NOT_OWNED,
 ): CorePass {
-  // (a pass that owns no read reads the program itself)
+  // (a pass whose table owns no read reads the program itself)
   const input: AnalysisInput = owned.size === 0 ? program : new OwnedInput(program, owned);
-  const definitions = new DefinitionIndex(input, unstored);
+  const definitions = new DefinitionIndex(input, targets);
   const lists = new DefinitionLists(
     definitions,
     // (#1072 R26: captures `rejected`, the pass's own, never written after it is given)
@@ -344,10 +349,11 @@ function passOf(
 /**
  * long-comment -- the runtime reads a property receiver and an element receiver apart, and a dict's list is a copy: why these stores are collected
  * The stores whose receivers select a `first`, `last` or `random()` above the stored place (`a.first.n = 2`), by their
- * places (ADR 0021 §1.1, §1.4): the runtime reads such a receiver as an object's own property or as a list's or a set's
- * element. So are the stores into or below a list a `values` or `keys` gives (`d.values.add(x)`, `d.values[0].add(x)`),
- * and the removals from it (`d.values.clear()`, by their receivers): a dict's is a new list of copies each time (V30,
- * ADR 0014), an object's own property of the name a list it holds.
+ * places (ADR 0021 §1.1, §1.4). The runtime reads such a receiver as an object's own property or as a list's or a set's
+ * element, so these stores' targets follow what admission admits there (`storeTargets`). So do the stores into or below
+ * a list a `values` or `keys` gives (`d.values.add(x)`, `d.values[0].add(x)`), and the removals from it
+ * (`d.values.clear()`, by their receivers): a dict's is a new list of copies each time (V30, ADR 0014), an object's own
+ * property of the name a list it holds.
  */
 function selectingStores(program: CoreProgram): SelectingStore[] {
   const out: SelectingStore[] = [];
@@ -358,17 +364,19 @@ function selectingStores(program: CoreProgram): SelectingStore[] {
       typeof c.receiver === "number" &&
       methodCategory(c.contract.name)?.receiver !== undefined
     ) {
+      let depth = 0;
       let list = false;
       for (
         let projection = program.projOf.get(program.occurrenceOf.get(c.receiver) ?? c.receiver);
         projection !== undefined;
+        depth += 1
       ) {
         program.work.charge("indexSteps");
         if (dictListOf(projection.step) !== undefined) list = true;
         const at: PlaceId = program.occurrenceOf.get(projection.owner) ?? projection.owner;
         projection = program.projOf.get(at);
       }
-      if (list) out.push({ into: c.receiver, removal: true, list });
+      if (list) out.push({ into: c.receiver, value: null, depth, list });
       continue;
     }
     if (c.kind !== "store") continue;
@@ -376,10 +384,12 @@ function selectingStores(program: CoreProgram): SelectingStore[] {
     const own = program.projOf.get(c.into);
     let at = own === undefined ? undefined : (program.occurrenceOf.get(own.owner) ?? own.owner);
     let selects = false;
+    let depth = 1;
     let list = false;
     for (
       let projection = at === undefined ? undefined : program.projOf.get(at);
       projection !== undefined;
+      depth += 1
     ) {
       program.work.charge("indexSteps");
       if (projection.step.op === "selection") selects = true;
@@ -387,51 +397,95 @@ function selectingStores(program: CoreProgram): SelectingStore[] {
       at = program.occurrenceOf.get(projection.owner) ?? projection.owner;
       projection = program.projOf.get(at);
     }
-    if (selects || list) out.push({ into: c.into, removal: false, list });
+    if (selects || list) out.push({ into: c.into, value: c.value, depth, list });
   }
-  return out;
+  // (shallow first: a receiver a deeper store reads may be one a shallower store sets)
+  program.work.charge("indexSteps", out.length);
+  return out.sort((a, b) => a.depth - b.depth);
 }
 
-/** A store or removal `selectingStores` finds: its place (a removal's receiver), and whether a `values` or `keys` gives it. */
+/**
+ * A store `selectingStores` finds: its place (a removal's receiver), its value (a removal's `null`), its target's length,
+ * and whether it goes into a list.
+ */
 interface SelectingStore {
   readonly into: PlaceId;
-  readonly removal: boolean;
+  readonly value: PlaceId | null;
+  readonly depth: number;
   readonly list: boolean;
 }
 
 /**
- * Those of `stores` into or below a list a dict's `values` or `keys` gives: an owner above such a step holds only dicts
- * (and `null`) by the pass's admission. No definition is made of them, so they decide nothing and nothing reads them.
+ * long-comment -- a receiver's decision and its reads take a selection alike, and a dict's temporary list takes no store
+ * The targets of `stores` (`selectingStores`) by a pass's admission: such a step above the stored place is an object's
+ * own property where the receiver holds only objects (and null), else a list's or a set's element, as a read takes it.
+ * Each receiver is decided lazily through the consumers (`decide`), so its decision is the pass's own. A store into
+ * or below a list a `values` or `keys` gives, and a removal from it, goes into nothing (`null`) where an owner above
+ * such a step holds only dicts (and null): no definition is made, so it decides nothing and nothing reads it.
  */
-function storedIntoNothing(
+function storeTargets(
   program: CoreProgram,
   pass: CorePass,
   admission: Consumers["admission"],
   decide: (root: PlaceId, path: readonly string[]) => void,
   stores: readonly SelectingStore[],
-): ReadonlySet<PlaceId> {
-  const out = Retained.set<PlaceId>("DefinitionIndex.unstored");
-  for (const { into, removal } of stores) {
-    // (a removal's receiver as its definition takes it)
-    const { root, path } = pass.program.targetRoot(
-      removal ? (program.occurrenceOf.get(into) ?? into) : into,
-      !removal,
-    );
+): StoreTargets {
+  const out = Retained.map<PlaceId, ReturnType<CoreProgram["targetRoot"]> | null>(
+    "DefinitionIndex.storeTargets",
+  );
+  // (per target, the kinds of the earliest value set there that decides: each value asked once, until one decides)
+  const settled = new Map<Key, readonly ItemTag[]>();
+  const objects = (kinds: readonly ItemTag[]): boolean =>
+    kinds.includes("object") && kinds.every((kind) => kind === "object");
+  // (a target below a list a dict's `values` or `keys` gives: an owner above such a step that holds only dicts)
+  const listed = ({ root, path }: ReturnType<CoreProgram["targetRoot"]>): boolean => {
     for (let index = 0; index < path.length; index += 1) {
       if (dictList(path[index]!) === undefined) continue;
       const owner = keptSlice(program.work, path, 0, index);
       decide(root, owner);
       const admitted = admission.admitted(root, owner).filter((kind) => kind !== "null");
-      if (admitted.length === 0 || admitted.some((kind) => kind !== "dict")) continue;
-      out.add(into);
-      break;
+      if (admitted.length > 0 && admitted.every((kind) => kind === "dict")) return true;
     }
+    return false;
+  };
+  for (const { into, value, list } of stores) {
+    // (a removal's receiver as its definition takes it)
+    if (value === null) {
+      if (listed(program.targetRoot(program.occurrenceOf.get(into) ?? into))) out.set(into, null);
+      continue;
+    }
+    const target = program.targetRoot(into, true, (root, steps, length) => {
+      const path = keptSlice(program.work, steps, 0, length);
+      decide(root, path);
+      const admitted = admission.admitted(root, path).filter((kind) => kind !== "null");
+      return objects(admitted.length > 0 ? admitted : (settled.get(keyOf(root, path)) ?? []));
+    });
+    if (list && listed(target)) {
+      out.set(into, null);
+      continue;
+    }
+    out.set(into, target);
+    const key = keptKey(program.work, target.root, target.path);
+    if (settled.has(key)) continue;
+    const items = withoutEmpty(pass.solver.run(pass.contract.contractOfValue(value)));
+    const kinds = [...new Set(items.filter((item) => item.tag !== "null").map((item) => item.tag))];
+    if (kinds.length > 0 && !kinds.includes("unknown")) settled.set(key, kinds);
   }
   return out;
 }
 
-/** No read its receiver owns. */
+/** Store targets as one text, for comparing passes' targets. */
+function targetsText(targets: StoreTargets): string {
+  return [...targets.values()]
+    .map((target) => (target === null ? "-" : keyOf(target.root, target.path)))
+    .join("|");
+}
+
+/** No read its receiver owns: a pass without an ownership table. */
 const NOT_OWNED: ReadonlySet<PlaceId> = Object.freeze(new Set<PlaceId>());
+/** The route's sentence where a request left to the base dispatch refuses a named form's ask (`heldForm`, r4-518). */
+const HELD_FORM =
+  "an askForm field named as a selection, beside a read the analysis does not classify";
 
 /** Which path answered a read; a value that is no read: `value`. */
 export type Route = "quiet" | "exact" | "contract" | "value";
@@ -580,6 +634,10 @@ export interface Answers {
   /** Every warning's obligation, one per warning, and the boundary checks. */
   readonly checks: readonly Obligation[];
   readonly graph: FlowGraph;
+  /** Whether the request's ownership table owns any read (#3979): the route then screens the base dispatch too. */
+  readonly ownsAny: boolean;
+  /** Whether the analysis ran under an ownership table (r4-483). */
+  readonly speculative: boolean;
   /** A property access's step as the program's resolver gives it (`CoreProgram.accessStep`). */
   accessStep(access: PropertyAccessExpression): ResolvedStep;
   /** Whether the ask at `site` is an `askForm` over a dict of toggles, as the collector found it (`SyntaxEvidence`). */
@@ -648,7 +706,7 @@ export interface Answers {
   storedDestination(
     node: FlowNode,
   ): { readonly id: PlaceId; readonly path: readonly string[] } | null;
-  /** Whether the store into a place goes into nothing: a list a dict's `values` or `keys` gives. */
+  /** Whether the store into a place goes into nothing: its target decision (`storeTargets`) made no definition. */
   storedIntoNothing(into: PlaceId): boolean;
   /** Whether a place is a host global's binding (`Program.isHost`). */
   isHost(id: PlaceId): boolean;
@@ -842,70 +900,67 @@ export interface Answers {
   joinedDecision(decisions: readonly FieldDecision[]): FieldDecision;
 }
 
-/** What an analysis starts from: the reads it takes as their receivers' own, and the units of those that ended before. */
-interface Start {
-  readonly reads: OwnedReads;
-  readonly earlierWork: number;
-}
-
-const NOTHING_KNOWN: Start = Object.freeze({
-  reads: Object.freeze({ owned: NOT_OWNED, entered: Object.freeze(new Map<PlaceId, number>()) }),
-  earlierWork: 0,
-});
-
-/** The end of an analysis whose receivers own other reads than it was made with: what the next starts from. */
-class OtherReads extends Error {
-  public constructor(readonly next: Start) {
-    super("The analysis's receivers own other reads.");
+/**
+ * The end of an analysis under the ownership policy, by a pass that does not confirm its table: its units, for the base
+ * dispatch's analysis to report.
+ */
+class SpeculativeRefusal extends Error {
+  public constructor(readonly units: number) {
+    super("The analysis under the ownership policy ended.");
   }
 }
 
 /**
  * The core's answers, published after its last pass; past a limit it throws `TypeAnalysisRefused` (ADR 0021 rule 1.10),
- * a statement nested past the nesting limit before the analysis. An analysis whose receivers own other reads than it was
- * made with ends there, and the next, with those, has its own allowance. `dispatches` records the prior work in each root
- * ledger before indexing. Regions debit their parent.
+ * a statement nested past the nesting limit before the analysis. With `ownership`, under the request's table (r4-483); an
+ * unconfirmed table reruns the base dispatch on its own allowance, the attempt counted apart.
+ * `dispatches` records the prior work in each root ledger before indexing. Regions debit their parent. `holdForms`: r4-518.
  */
 export function analyseCore(
   request: CoreAnalysisRequest,
+  ownership = true,
   dispatches?: Map<WorkLedger, number>,
+  holdForms = true,
   /** The request's syntax index, given where literal cells may be reserved (`reserveCells`), #4551. */
   index?: SliceIndex,
 ): Answers {
-  let start = NOTHING_KNOWN;
-  for (;;) {
-    try {
-      return analysedCore(request, start, dispatches, index);
-    } catch (error) {
-      if (!(error instanceof OtherReads)) throw error;
-      start = error.next;
-    }
+  try {
+    return analysedCore(request, ownership, 0, dispatches, holdForms, index);
+  } catch (error) {
+    if (!(error instanceof SpeculativeRefusal)) throw error;
+    return analysedCore(request, false, error.units, dispatches, holdForms, index);
   }
 }
 
 function analysedCore(
   request: CoreAnalysisRequest,
-  { reads, earlierWork }: Start,
+  ownership: boolean,
+  ownershipWork: number,
   dispatches?: Map<WorkLedger, number>,
+  holdForms = true,
   index?: SliceIndex,
 ): Answers {
   let program = new CoreProgram(request);
   if (program.deep.length > 0)
     throw analysisRefusal(program.flow, program.work, "nesting", program.deep[0]!);
-  if (request.callMode?.kind === "retryWithoutEnvironments")
+  if (ownershipWork > 0) program.work.record("ownershipAttempt", ownershipWork);
+  if (
+    request.callMode?.kind === "retryWithoutEnvironments" &&
+    (ownershipWork === 0 || request.later === undefined)
+  )
     program.work.record("environmentAttempt", request.callMode.previousWork);
   // Only the first dispatch carries the earlier analyses. Retries already include them in their sum.
   else if (request.later !== undefined && dispatches?.size === 0)
     program.work.record("earlierAnalyses", request.later.earlierWork);
-  const recorded = program.work.whole;
-  if (earlierWork > 0) program.work.record("ownershipAttempt", earlierWork);
-  dispatches?.set(program.work, recorded);
+  dispatches?.set(program.work, program.work.whole);
   let analysed: { readonly pass: CorePass; readonly consumers: Consumers } | null = null;
   let rejected: ReadonlyMap<number, ReadonlySet<Key>> = new Map();
   let stops: readonly StoppedKey[] = [];
-  // the stores into a dict's `values` or `keys`, by the receivers each pass admits; another set of them starts the passes
-  // again from no rejection, and one a pass has used before is kept (no cycle of sets)
-  let unstored: ReadonlySet<PlaceId> = Retained.set("DefinitionIndex.unstored");
+  // the stores below a selection, their targets by the receivers each pass admits; new targets start the passes
+  // again from no rejection, and targets a pass has used before are kept (no cycle of targets)
+  let targets: StoreTargets = Retained.map("DefinitionIndex.storeTargets");
+  // (whether the analysis runs under a table: its passes and later questions are the speculative attempt's)
+  let speculative = false;
   let reserved: Reservations = NO_RESERVATIONS;
   // (one list of a program for its reservation and its passes: a reserved cell's store has no receiver that selects,
   // and what the reservation adds to the constraints is no store)
@@ -930,40 +985,53 @@ function analysedCore(
     indexed(program);
     // (the roots tests may name, walked before the index ended, kept now that the program can hold them)
     if (reserved.mentioned !== null) keepMentions({ program }, reserved.mentioned);
-    const { owned } = reads;
+    // the request's ownership table (#3979, #2009; r4-483), certified before the first pass and fixed; a pass whose
+    // admission does not confirm it ends the analysis for the base dispatch's. The guard is counted apart, so a request
+    // it finds no table for is the base dispatch's analysis on the base dispatch's allowance, in every later question
+    const table =
+      ownership && program.ownable.length > 0
+        ? program.work.apart(() => certifiedTable(program))
+        : null;
+    speculative = table !== null;
+    // (on base dispatch, refuse one named ask in constraint order, read or not, only if an ownable read has a receiver
+    // that cannot be traced to a list, set or dict literal: `heldForm`, r4-518)
+    const held =
+      holdForms && table === null && program.leftSlice !== undefined && program.ownable.length > 0
+        ? program.work.apart(() => heldForm(program))
+        : null;
+    if (held !== null) program.leftSlice!(held, HELD_FORM);
+    const owned = table?.owned ?? NOT_OWNED;
     // the passes repeat, every memo recomputed, until the rejected set is stable; a set that
     // repeats is a cycle, whose changing stores stay possibilities. After a pass that stopped keys
     // the next starts with every stopped key stopped, once per rejected set (accepted record r4-180)
     let cycling: ReadonlySet<number> = new Set();
     const sets: ReadonlyMap<number, ReadonlySet<Key>>[] = [rejected];
-    const listed = selectingOnce(program).filter((store) => store.list);
+    const selecting = selectingOnce(program);
     const used = new Set<string>();
     for (let last = false; ;) {
-      const [passRejected, passUnstored] = [rejected, unstored];
-      const pass = createPass(program, passRejected, stops, passUnstored, owned);
-      // (the stop records count these receivers' decisions as ones that can stop, though none does (#2801), so every
-      // place's stop records live until they have run)
-      pass.contract.receiversDecide = (listed.length > 0 && !last) || program.ownable.length > 0;
-      // (the reads its receivers own and the stores into nothing, asked before its walk: other reads end the analysis,
-      // other such stores start the passes again)
-      const asked: { next: ReadonlySet<PlaceId> | null } = { next: null };
+      const [passRejected, passTargets] = [rejected, targets];
+      const pass = createPass(program, passRejected, stops, passTargets, owned);
+      // (the stop records count its targets' receiver decisions as ones that can stop, though none has stopped since
+      // #2801, so every place's stop records live until they have run)
+      pass.contract.targetsDecide = (selecting.length > 0 || table !== null) && !last;
+      // (the targets the pass's admission gives, and whether it confirms the table, asked before its walk: new targets
+      // start the passes again; a table it does not confirm ends them)
+      const asked: { next: StoreTargets | null; base: boolean } = { next: null, base: false };
       const consumers = new Consumers(pass, rejected, cycling, last, (admission, decide) => {
-        const others = program.work.aside(() =>
-          otherReads(program, reads, (read) => receiverOf(program, pass, read, admission, decide)),
-        );
-        if (others !== null) {
-          dispatches?.delete(program.work);
-          throw new OtherReads({ reads: others, earlierWork: program.work.whole - recorded });
+        if (table !== null && !confirmed(table, admission, decide, program.work)) {
+          asked.base = true;
+          return false;
         }
-        if (listed.length === 0 || last) return true;
-        used.add([...unstored].join());
-        const next = storedIntoNothing(program, pass, admission, decide, listed);
-        if (used.has([...next].join())) return true;
+        if (selecting.length === 0 || last) return true;
+        used.add(targetsText(targets));
+        const next = storeTargets(program, pass, admission, decide, selecting);
+        if (used.has(targetsText(next))) return true;
         asked.next = next;
         return false;
       });
       analysed = { pass, consumers };
       consumers.check();
+      if (asked.base) throw new SpeculativeRefusal(program.work.whole);
       const stoppedMore = pass.contract.stoppedCount > stops.length;
       if (stoppedMore) {
         program.work.charge("stopPasses");
@@ -971,14 +1039,14 @@ function analysedCore(
       }
       if (asked.next !== null) {
         program.work.charge("rejectPasses");
-        unstored = asked.next;
+        targets = asked.next;
         rejected = new Map();
         cycling = new Set();
         sets.splice(0, sets.length, rejected);
         continue;
       }
       if (stoppedMore) continue;
-      // (`asked` handled above: `settled` is whether its rejected stores settled)
+      // (`asked` handled above, the pass's targets are its own: `settled` is whether its rejected stores settled)
       if (consumers.settled) break;
       const now = consumers.admission.newlyRejected;
       program.work.charge("rejectPasses");
@@ -1007,7 +1075,7 @@ function analysedCore(
   const written = writtenTypeErrors(request.files.map((file) => file.program));
   const { pass, consumers } = analysed!;
   try {
-    return new CoreAnswers(program, pass, consumers, written, null, null, reserved);
+    return new CoreAnswers(program, pass, consumers, written, null, null, speculative, reserved);
   } catch (error) {
     // (the answers' own setup after the finished analysis: its questions spend the same limit)
     if (!(error instanceof BudgetExhausted)) throw error;
@@ -1227,12 +1295,10 @@ function demandWork(pass: CorePass, key: string): Work<readonly Item[]> {
       const node = parts[1] === "" ? null : (program.flow.nodes[Number(parts[1])] ?? null);
       return values.valueItems(Number(parts[0]), node, []);
     }
-    case "gv":
-    case "gvo": {
-      const own = kind === "gvo";
-      const g = pass.guards.narrowing.all.find((each) => narrowingKey(each, own) === key);
+    case "gv": {
+      const g = pass.guards.narrowing.all.find((each) => narrowingKey(each) === key);
       if (g === undefined) throw new Error(`No narrowing is written '${key}'.`);
-      return values.narrowingValue(g, own);
+      return values.narrowingValue(g);
     }
     // (the location last: a text key in it may hold the separator)
     case "n5":
@@ -1351,6 +1417,8 @@ class CoreAnswers implements Answers {
   readonly diagnostics: readonly CoreDiagnostic[];
   readonly checks: readonly Obligation[];
   readonly graph: FlowGraph;
+  readonly ownsAny: boolean;
+  readonly speculative: boolean;
   readonly dominators: Dominators;
   #corridors: CorridorScratch | undefined;
   readonly #end: AnalysisEnd;
@@ -1391,12 +1459,15 @@ class CoreAnswers implements Answers {
     written: readonly WrittenTypeError[],
     exhausted: BudgetLimit | null,
     stoppedIn: StopPhase | null = null,
+    speculative = false,
     reserved: Reservations = NO_RESERVATIONS,
   ) {
     this.#program = program;
     this.#pass = pass;
     this.#reserved = reserved;
     this.reservesCells = reserved.stores.size > 0;
+    this.speculative = speculative;
+    this.ownsAny = pass.program !== program;
     this.#consumers = consumers;
     this.epoch = epochOf(pass);
     this.unprovedOutsideStores = [...consumers.admission.unprovedOutside.values()]
@@ -1732,7 +1803,7 @@ class CoreAnswers implements Answers {
   }
 
   public storedIntoNothing(into: PlaceId): boolean {
-    return this.#pass.definitions.unstored.has(into);
+    return this.#pass.definitions.storeTargets.get(into) === null;
   }
 
   public handleStore(node: FlowNode): HandleStoreSubject | null {

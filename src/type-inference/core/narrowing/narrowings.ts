@@ -33,6 +33,7 @@ import {
   copied,
   each,
   every,
+  flatMapped,
   holds,
   mapped,
   passing,
@@ -162,11 +163,11 @@ export function pathKey(path: StablePath, work: WorkLedger): Key {
 }
 
 /**
- * The keys beside a path's own whose stores change what it reads: its index and key variables', and per step it names
- * as a selection (`first`, `last`) that of an object's own field of the name, which `pathKey` reads as an element
- * (r4-581).
+ * #4440: for each property step a path names as a selection (`first`, `last`), the key of a store to that
+ * step as an object's own property (`targetRoot`'s stored place keeps the name), whose keys below cover the stores
+ * under it: `pathKey` keys the step as an element, so no event of the path's key is such a store.
  */
-function furtherKeys(path: StablePath, work: WorkLedger): readonly Key[] {
+export function selectionStoreKeys(path: StablePath, work: WorkLedger): readonly Key[] {
   work.charge("eventSteps");
   const made: string[] = [];
   const keys: Key[] = [];
@@ -174,13 +175,10 @@ function furtherKeys(path: StablePath, work: WorkLedger): readonly Key[] {
   for (const _ of steps(work, "eventSteps", () => index < path.steps.length)) {
     const step = path.steps[index]!;
     const element = step.kind !== "property" || readsElement(step, work);
-    const key =
-      step.kind === "variable"
-        ? keyOf(step.place, [])
-        : step.kind === "property" && element
-          ? keyOf(path.root, [...copied(work, "eventSteps", made), step.name])
-          : null;
-    if (key !== null) {
+    if (step.kind === "property" && element) {
+      const stored = copied(work, "eventSteps", made);
+      stored.push(step.name);
+      const key = keyOf(path.root, stored);
       keepText(work, key.length);
       keys.push(key);
     }
@@ -650,8 +648,8 @@ export interface Narrowing {
   readonly elements: number;
   /** The contract key of the location: every index, key and element step is `element`. */
   readonly key: Key;
-  /** The dependency keys beside the key and its prefixes (`furtherKeys`). */
-  readonly further: readonly Key[];
+  /** The index and key variables of the tested path (dependency keys beside the key and its prefixes). */
+  readonly variables: readonly Key[];
   /**
    * The collections the tested path reads an element of that hold an invalidation, by their keys (their invalidations
    * are G's events).
@@ -735,7 +733,7 @@ interface PathNode {
 interface Target {
   readonly path: StablePath;
   readonly input: FlowNode;
-  readonly further: readonly Key[];
+  readonly variables: readonly Key[];
   readonly at: PathNode;
   readonly depths: Depth[];
 }
@@ -832,6 +830,9 @@ export class NarrowingIndex {
         keepText(work, key.length);
         return key;
       };
+      const variables = flatMapped(work, "indexSteps", path.steps, (step) =>
+        step.kind === "variable" ? [kept(keyOf(step.place, []))] : [],
+      );
       const collections: Key[] = [];
       let below = this.#invalidated.get(path.root);
       let index = 0;
@@ -867,7 +868,7 @@ export class NarrowingIndex {
       const target: Target = {
         path,
         input,
-        further: furtherKeys(path, work),
+        variables,
         at,
         depths: [{ location, key: kept(pathKey(path, work)), collections, below }],
       };
@@ -918,7 +919,7 @@ export class NarrowingIndex {
           path: target.path,
           elements,
           key,
-          further: target.further,
+          variables: target.variables,
           collections,
           node,
           region,
@@ -1528,16 +1529,19 @@ export class NarrowingIndex {
   }
 
   /**
-   * A path's dependency keys, as a definition of it has them: its key, its further keys (`furtherKeys`), and the
-   * collections it reads an element of that hold an invalidation; each step charged.
+   * A path's dependency keys, as a definition of it has them: its key, its index and key variables, and the collections
+   * it reads an element of that hold an invalidation; each step charged.
    */
   public dependenciesOf(path: StablePath): {
     readonly key: Key;
-    readonly further: readonly Key[];
+    readonly variables: readonly Key[];
     readonly collections: readonly Key[];
   } {
     this.program.work.charge("eventSteps");
     const work = this.program.work;
+    const variables = flatMapped(work, "eventSteps", path.steps, (step) =>
+      step.kind === "variable" ? [keyOf(step.place, [])] : [],
+    );
     const collections: Key[] = [];
     let below = this.#invalidated.get(path.root);
     let index = 0;
@@ -1554,7 +1558,7 @@ export class NarrowingIndex {
       );
       index += 1;
     }
-    return { key: pathKey(path, work), further: furtherKeys(path, work), collections };
+    return { key: pathKey(path, work), variables, collections };
   }
 
   /**

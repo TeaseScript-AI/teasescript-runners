@@ -103,12 +103,6 @@ const SCREEN = [
 ];
 const changesScreens = (path) =>
   mayChangePictures(path) && SCREEN.some((pattern) => pattern.test(path));
-const JOURNEYS = "tools/player-pictures/journeys.mjs";
-/** The text of `journeys.mjs` without its fixtures' scripts, whatever line Prettier puts them on. */
-const withoutScripts = (text) =>
-  text.replace(/^export const FIXTURES = \{$.*?^\};$/msu, (fixtures) =>
-    fixtures.replace(/:\s+(["'])(?:\\.|(?!\1).)*\1,$/gmu, ": script,"),
-  );
 const CI_RISE = 0.4;
 // The pages of a head's runs `check` reads for its pull request's run: 150 runs.
 const CI_HEAD_PAGES = 3;
@@ -180,12 +174,8 @@ check     before the approval, writing nothing; a change may list no "approval" 
           comment or review on its pull request with a line "Owner decision: screens approved at <head>", which any
           change of an approved screen needs, however small, or the coordinator's "Screens: visibly broken on main,
           repaired at <head>", for a repair of only what anybody who looks sees is broken (docs/ui/PLAYROOM-UI.md,
-          owner 2026-12-23), or the coordinator's "Screens: script text only, by <address of the owner's decision>, at
-          <head>", who saw in each pair that only the pictured script is spelled anew, as the language changed (owner,
-          2026-12-31), <head> its head's SHA or a prefix of 8 hex digits or more (#7503; the tool checks that a
-          line is there, not which one fits, but takes the last only where, of the Playroom's files (SCREEN), the commit
-          changes scripts alone; what src/ changes in a picture only that look finds; a missing one fails the item; a
-          commit that only adds rows needs none,
+          owner 2026-12-23), <head> its head's SHA or a prefix of 8 hex digits or more (#7503; the tool checks that a
+          line is there, not which one fits; a missing one fails the item; a commit that only adds rows needs none,
           and land records its pictures for the owner to see), check-changed --quick's checks against
           the commit below it, as queue jobs (SX_JOB, default sx-job; owner landing-check, campaign landing-<branch>)
           submitted together and waited for once, named on standard error, with the pictures' job below, up to M
@@ -819,12 +809,13 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
   const reports = [];
   const before = commits.map((sha) => listAt(git, `${sha}^`));
   const rows = commits.map((sha, index) => changedRows(before[index], listAt(git, sha)));
-  const files = commits.map((sha) =>
-    git(["diff", "--name-only", "--no-renames", "-z", `${sha}^`, sha])
-      .split("\0")
-      .filter((path) => path !== "" && changesScreens(path)),
+  const touched = commits.map(
+    (sha, index) =>
+      rows[index].length > 0 ||
+      git(["diff", "--name-only", "--no-renames", "-z", `${sha}^`, sha])
+        .split("\0")
+        .some((path) => path !== "" && changesScreens(path)),
   );
-  const touched = files.map((paths, index) => rows[index].length > 0 || paths.length > 0);
   const touches = touched.includes(true);
   if (!touches || (listAt(git, main) === null && listAt(git, tip) === null)) {
     const why = touches
@@ -925,15 +916,6 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
       true,
     );
     const found = new Set(items.map((item) => screensLine(item.body, change.head)));
-    const decision = [...found].find((by) => by?.startsWith(`${repositoryUrl(ctx.forge)}/`));
-    // (what else than a pictured script can have changed the screens)
-    const others = files[index].filter((path) => {
-      if (path !== JOURNEYS) return !/^tests\/fixtures\/packages\/.*\.tease$/u.test(path);
-      const [was, is] = [`${commits[index]}^`, commits[index]].map((rev) =>
-        withoutScripts(git(["show", `${rev}:${path}`])),
-      );
-      return was !== is;
-    });
     if (found.has("owner")) {
       lines.push(`screens: ${changed}; the owner approved them`);
       reports.push({
@@ -947,10 +929,6 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
         text: `Screens: its approved pictures changed (${broken} now)`,
         unseen: true,
       });
-    } else if (decision !== undefined && files[index].length > 0 && others.length === 0) {
-      const spelled = `only the pictured script's spelling, by the owner's decision ${decision}`;
-      lines.push(`screens: ${changed}; ${spelled}`);
-      reports.push({ text: `Screens: its approved pictures changed (${spelled})`, unseen: false });
     } else {
       const old = items.some((item) => /^[*_\s]*Screens: small\b/imu.test(item.body ?? ""));
       const why =
@@ -959,12 +937,6 @@ async function screensOf(ctx, list, changes, commits, main, submit) {
         `which even a small touch needs before it lands. ` +
         `"Screens: visibly broken on main, repaired at ${change.head}", the coordinator's: main's screen is broken ` +
         `for anybody who looks, and the change repairs only that.` +
-        ` "Screens: script text only, by <address of the owner's decision>, at ${change.head}", the coordinator's: ` +
-        `in each pair only the pictured script is spelled anew, as the owner decided for the language.` +
-        (decision === undefined
-          ? ""
-          : ` That line does not count here: the change ${others.length > 0 ? `changes more than pictured scripts (${others.join(", ")})` : "changes no pictured script"}, ` +
-            "so it needs the owner's look.") +
         (old ? ` Its line "Screens: small, …" no longer counts (owner, 2026-12-23).` : "");
       refusals.push(`${change.key}: ${why}`);
       lines.push(`screens: ${why}`);

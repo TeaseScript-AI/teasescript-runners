@@ -71,7 +71,7 @@ interface Demand {
   readonly path: StablePath;
   readonly scopes: readonly string[];
   readonly key: Key;
-  readonly further: readonly Key[];
+  readonly variables: readonly Key[];
   readonly collections: readonly Key[];
   /** Per join, the proof of the value there (`#meetFrom`), `null` for none. */
   readonly meets: Map<FlowNode, Narrowing | null>;
@@ -306,7 +306,7 @@ export class NarrowingProofs {
       path: demand.path,
       elements: 0,
       key: demand.key,
-      further: demand.further,
+      variables: demand.variables,
       collections: demand.collections,
       node: join,
       region: null,
