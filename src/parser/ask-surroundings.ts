@@ -112,15 +112,3 @@ function enclosingOpener(parser: Parser, command: number): number {
   }
   return -1;
 }
-
-/** The one of `names` that stands with its `:` at `offset`, else `null`. */
-export function askOptionAt<Name extends string>(
-  parser: Parser,
-  offset: number,
-  names: readonly Name[],
-): Name | null {
-  const token = parser.peek(offset);
-  if (token.kind !== TokenKind.Identifier || parser.peek(offset + 1).kind !== TokenKind.Colon)
-    return null;
-  return names.find((name) => name === token.lexeme) ?? null;
-}
