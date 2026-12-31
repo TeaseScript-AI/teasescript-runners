@@ -160,7 +160,7 @@ let leaf=again.deep` +
         }
         add(
           "g4-" + selector + "-" + store + (reverse ? "-rev" : "-src"),
-          'let flag=askBoolean "flag"\nlet key=askText "key"\nlet initial={nest:{left:0,right:0}}\nlet state=initial\n' +
+          'let flag=askChoice "flag"\nlet key=askText "key"\nlet initial={nest:{left:0,right:0}}\nlet state=initial\n' +
             changes.join("\n") +
             `
 let warm=${selector}.left
@@ -245,7 +245,7 @@ if flag {state=c${i}}`,
       emit(
         "g4-deeper-siblings" + (reverse ? "-revsource" : ""),
         n,
-        'let flag=askBoolean "flag"\nlet initial={outer:{nest:{' +
+        'let flag=askChoice "flag"\nlet initial={outer:{nest:{' +
           props +
           "}}}\nlet state=initial\n" +
           stores.join("\n") +
@@ -278,39 +278,39 @@ export const checks = ["publication"];
 const captured = [
   [
     'g4-computed-valid-state.nest[index]-a.nest[index].left="bad"',
-    'let flag=askBoolean "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left="bad"\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest[index].left\nlet r:integer=state.nest[index].right\nexit\n',
+    'let flag=askChoice "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left="bad"\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest[index].left\nlet r:integer=state.nest[index].right\nexit\n',
   ],
   [
     'g4-computed-valid-state.nest[index]-a.nest[index]={left:"bad",right:0}',
-    'let flag=askBoolean "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index]={left:"bad",right:0}\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest[index].left\nlet r:integer=state.nest[index].right\nexit\n',
+    'let flag=askChoice "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index]={left:"bad",right:0}\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest[index].left\nlet r:integer=state.nest[index].right\nexit\n',
   ],
   [
     "g4-computed-valid-state.nest[index]-a.nest[index].left=hostValue",
-    'let flag=askBoolean "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left=hostValue\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest[index].left\nlet r:integer=state.nest[index].right\nexit\n',
+    'let flag=askChoice "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left=hostValue\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest[index].left\nlet r:integer=state.nest[index].right\nexit\n',
   ],
   [
     'g4-computed-valid-[state].first.nest[index]-a.nest[index].left="bad"',
-    'let flag=askBoolean "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left="bad"\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=[state].first.nest[index].left\nlet r:integer=[state].first.nest[index].right\nexit\n',
+    'let flag=askChoice "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left="bad"\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=[state].first.nest[index].left\nlet r:integer=[state].first.nest[index].right\nexit\n',
   ],
   [
     'g4-computed-valid-[state].first.nest[index]-a.nest[index]={left:"bad",right:0}',
-    'let flag=askBoolean "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index]={left:"bad",right:0}\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=[state].first.nest[index].left\nlet r:integer=[state].first.nest[index].right\nexit\n',
+    'let flag=askChoice "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index]={left:"bad",right:0}\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=[state].first.nest[index].left\nlet r:integer=[state].first.nest[index].right\nexit\n',
   ],
   [
     "g4-computed-valid-[state].first.nest[index]-a.nest[index].left=hostValue",
-    'let flag=askBoolean "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left=hostValue\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=[state].first.nest[index].left\nlet r:integer=[state].first.nest[index].right\nexit\n',
+    'let flag=askChoice "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left=hostValue\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=[state].first.nest[index].left\nlet r:integer=[state].first.nest[index].right\nexit\n',
   ],
   [
     'g4-computed-valid-state.nest.get(index, default:{left:0,right:0})-a.nest[index].left="bad"',
-    'let flag=askBoolean "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left="bad"\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest.get(index, default:{left:0,right:0}).left\nlet r:integer=state.nest.get(index, default:{left:0,right:0}).right\nexit\n',
+    'let flag=askChoice "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left="bad"\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest.get(index, default:{left:0,right:0}).left\nlet r:integer=state.nest.get(index, default:{left:0,right:0}).right\nexit\n',
   ],
   [
     'g4-computed-valid-state.nest.get(index, default:{left:0,right:0})-a.nest[index]={left:"bad",right:0}',
-    'let flag=askBoolean "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index]={left:"bad",right:0}\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest.get(index, default:{left:0,right:0}).left\nlet r:integer=state.nest.get(index, default:{left:0,right:0}).right\nexit\n',
+    'let flag=askChoice "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index]={left:"bad",right:0}\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest.get(index, default:{left:0,right:0}).left\nlet r:integer=state.nest.get(index, default:{left:0,right:0}).right\nexit\n',
   ],
   [
     "g4-computed-valid-state.nest.get(index, default:{left:0,right:0})-a.nest[index].left=hostValue",
-    'let flag=askBoolean "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left=hostValue\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest.get(index, default:{left:0,right:0}).left\nlet r:integer=state.nest.get(index, default:{left:0,right:0}).right\nexit\n',
+    'let flag=askChoice "flag"\nlet index:integer=hostValue\nlet initial={nest:[{left:0,right:0}]}\nlet state=initial\nlet a=initial\na.nest[index].left=hostValue\nif flag {state=a}\nlet b=initial\nb.nest[index].right=true\nif flag {state=b}\nlet l:integer=state.nest.get(index, default:{left:0,right:0}).left\nlet r:integer=state.nest.get(index, default:{left:0,right:0}).right\nexit\n',
   ],
   [
     "g1-identity-inline-list",
@@ -372,5 +372,5 @@ export const recorded = {
     ],
   ],
   sources: 115,
-  sha256: "b2dea548a9f00380fa090f87cd02ce961676f81f3fa711d85fa9c53e7ebb37ed",
+  sha256: "08cc701d6dbf9cb2602f19b8fc3d0e57a9d994b3e63e178012805436a704c217",
 };

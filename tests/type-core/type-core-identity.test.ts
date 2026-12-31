@@ -667,7 +667,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     4,
     "values: a test's subject, a `switch`'s subject (also once for its `if` chain's tests); a condition's own parentheses",
   ],
-  "core/narrowing/routes.ts": [1, "a value: its producer"],
+  "core/narrowing/routes.ts": [2, "a value: its producer; a test: the variable it names"],
   "core/program-syntax.ts": [
     4,
     "a call's callee: a grouped method's call read as its ungrouped twin (`ungroupedCall`, r4-519); a kind: parentheses change nothing themselves (`acts`); a value: a method's receiver (`partsChange`)",

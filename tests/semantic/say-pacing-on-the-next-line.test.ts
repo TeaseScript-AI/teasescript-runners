@@ -87,7 +87,7 @@ test("a pacing that gives a duration, or may give one, is no error", () => {
     'function f(d) { say "a", d.remove("k") }',
     'let p = null\nsay "a", p otherwise 2 s',
     // What an untyped parameter holds is its callers' to say, and the run's to check.
-    'function f(p) { say "a", p }\nif askBoolean "?" { f(null) }',
+    'function f(p) { say "a", p }\nif askChoice "?" { f(null) }',
   ])
     assert.deepEqual(
       compileSource(`${source}\nexit\n`).diagnostics.filter(

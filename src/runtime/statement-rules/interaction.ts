@@ -465,13 +465,13 @@ function materializeInteractionUi(
     const options = expandChoiceOptions(source.value.items, prepared.values, temporalContext, span);
     let preselected: number | null | undefined = null;
     if (prepared.prefillTemporary !== undefined && prepared.booleanPrefill === true) {
-      // askBoolean: true or false preselects its button, and null or blank text none, as for an ask's prefill (V30 §20).
+      // Yes/no buttons: true or false preselects its button, and null or blank text none, as for an ask's prefill.
       const prefill = read(prepared.prefillTemporary).value;
       if (typeof prefill === "boolean") preselected = preselectedChoice(options, prefill);
       else if (prefill !== null && !(typeof prefill === "string" && isBlankTextAnswer(prefill)))
         throw fault(
           "TSR052",
-          `The prefill of askBoolean must be true or false, not ${describeValue(prefill)}.`,
+          `The prefill of the default yes/no buttons must be true or false, not ${describeValue(prefill)}.`,
           span,
         );
     } else if (prepared.prefillTemporary !== undefined) {

@@ -46,5 +46,6 @@ change, which a program can do.
 random aangepast dat het met haakjes is, er is niet beide" ("we did change random so that it has parentheses, there are
 not both"). There are no users, so it does not matter that converted scripts do not compile for a few hours, until the
 importer has followed; keeping both for a while is only double work. *(Record)* The compiler coordinator makes the old
-form an error that names the new one, and reads the same into the forms that #1111 replaces, such as `askBoolean`
-(comment 200177 there).
+form an error that names the new one. The forms that #1111 replaces, such as `askBoolean`, go in the same way (comment
+200177 there), but without an error of their own ([V30
+§20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)).
