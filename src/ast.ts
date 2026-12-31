@@ -1,16 +1,10 @@
 import type { ANGLE_UNITS, CALENDAR_DURATION_UNITS, DURATION_UNITS } from "./language-facts.js";
 import type { SourceSpan } from "./source.js";
-import type { WrittenLastingId } from "./token.js";
 import type { ScalarKind, WrittenKind } from "./values/value-kinds.js";
 
 export interface Program {
   readonly kind: "program";
   readonly statements: readonly Statement[];
-  /**
-   * What its text has behind a word and a `~`, right or not and in the header too, in the order of the text. Empty in a
-   * program that no text was parsed for.
-   */
-  readonly lastingIds: readonly WrittenLastingId[];
   readonly span: SourceSpan;
 }
 
@@ -59,7 +53,7 @@ export interface Block {
 
 export interface SpeakerDeclaration {
   readonly kind: "speakerDeclaration";
-  readonly name: DeclaredName;
+  readonly name: Identifier;
   readonly properties: readonly SpeakerProperty[];
   readonly span: SourceSpan;
 }
@@ -144,7 +138,7 @@ export type TimerDisplay = "visible" | "mystery" | "hidden";
 
 /**
  * Shared data of the short form `timer [async] [display] <duration> [unit] ["label"] [{ ... }]` and the named form
- * `timer(duration:, async:, display:, label:, repeat:, persist:, priorityInterrupt:) [{ ... }]`.
+ * `timer(duration:, async:, display:, label:, repeat:, persist:) [{ ... }]`.
  */
 export interface TimerParts {
   readonly form: "short" | "named";
@@ -158,8 +152,6 @@ export interface TimerParts {
   readonly label: Expression | null;
   readonly repeat: boolean;
   readonly persist: boolean;
-  /** Whether its block is of the higher level (`CompiledFunctionDefinition.higherLevel`). */
-  readonly priorityInterrupt: boolean;
   readonly handler: Block | null;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
@@ -252,14 +244,12 @@ export interface ImportTextExpression {
 }
 
 /**
- * Shared data of `showPermanentButton <text>[, persist: true][, priorityInterrupt: true] { ... }`. The block is the
- * click action; `persist: true` keeps the button when the file entry that showed it is left.
+ * Shared data of `showPermanentButton <text>[, persist: true] { ... }`. The block is the click action; `persist: true`
+ * keeps the button when the file entry that showed it is left.
  */
 export interface ShowPermanentButtonParts {
   readonly text: Expression;
   readonly persist: boolean;
-  /** Whether its block is of the higher level (`CompiledFunctionDefinition.higherLevel`). */
-  readonly priorityInterrupt: boolean;
   readonly handler: Block;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
@@ -306,7 +296,7 @@ export type MediaHandlers =
 
 /**
  * Shared data of the short form `playAudio|playVideo [async] [repeat] <file> [{ ... }]` and the named form
- * `playAudio|playVideo(file:, async:, repeat:, startAt:, endAt:, volume:, priorityInterrupt:) [{ ... }]`.
+ * `playAudio|playVideo(file:, async:, repeat:, startAt:, endAt:, volume:) [{ ... }]`.
  */
 export interface MediaParts {
   readonly media: MediaKind;
@@ -317,8 +307,6 @@ export interface MediaParts {
   readonly startAt: Expression | null;
   readonly endAt: Expression | null;
   readonly volume: Expression | null;
-  /** Whether its blocks are of the higher level (`CompiledFunctionDefinition.higherLevel`). */
-  readonly priorityInterrupt: boolean;
   readonly handlers: MediaHandlers | null;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
@@ -464,7 +452,7 @@ export interface LetStatement {
   readonly kind: "letStatement";
   /** Declared by `const` instead of `let` (V30 §12, Constants). */
   readonly constant: boolean;
-  readonly name: DeclaredName;
+  readonly name: Identifier;
   readonly typeAnnotation: TypeAnnotation | null;
   readonly initializer: Expression;
   readonly span: SourceSpan;
@@ -478,7 +466,7 @@ export interface GlobalStatement {
   readonly kind: "globalStatement";
   /** `global const` (V30 §12, Constants). */
   readonly constant: boolean;
-  readonly name: DeclaredName;
+  readonly name: Identifier;
   readonly typeAnnotation: TypeAnnotation | null;
   /** The session-start value: `start` with `default:`, otherwise `value`. */
   readonly initial: Expression;
@@ -611,7 +599,7 @@ export interface FunctionDeclaration {
   readonly kind: "functionDeclaration";
   /** A `global function`, callable from every file of the project (ADR 0022 §3). */
   readonly global: boolean;
-  readonly name: DeclaredName;
+  readonly name: Identifier;
   readonly parameters: readonly FunctionParameter[];
   readonly returnTypeAnnotation: TypeAnnotation | null;
   readonly body: Block;
@@ -740,12 +728,6 @@ export interface Identifier {
   readonly kind: "identifier";
   readonly name: string;
   readonly span: SourceSpan;
-}
-
-/** A name where it is made. */
-export interface DeclaredName extends Identifier {
-  /** What stands behind it and its `~` (V30 §14), which the name pass has checked in a program without errors. */
-  readonly lastingId?: WrittenLastingId;
 }
 
 export interface BooleanLiteral {

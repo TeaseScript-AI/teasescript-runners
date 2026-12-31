@@ -17,7 +17,6 @@ import { TokenKind, type Token } from "./token.js";
 import { beforeComments } from "./parser/before-comments.js";
 import { repairLostBrace } from "./parser/blocks.js";
 import { withoutClosedBrackets } from "./parser/closed-brackets.js";
-import { doubtfulIds, type IdEnds, readDamagedIds } from "./parser/damaged-ids.js";
 import { nonFiniteDiagnostics } from "./parser/finite-literals.js";
 import { withFirstCue } from "./parser/first-cue.js";
 import { withSignMessages } from "./parser/signs-no-reading-accepts.js";
@@ -33,11 +32,8 @@ export interface ParseResult {
    * lexing the source or a part of it again needs to read it the same way.
    */
   readonly regexStarts: ReadonlySet<number>;
-  /**
-   * The tokens it was read from where lexing the source again does not give them: each text without its closing quote was
-   * ended at its line, or a damaged lasting ID behind its signs. Otherwise `null`.
-   */
-  readonly ownTokens: LexResult | null;
+  /** The tokens it was read from where each text without its closing quote was ended at its line, otherwise `null`. */
+  readonly endedTexts: LexResult | null;
   /** The file's `---` header, or `null` when it has none. */
   readonly header: ScriptHeader | null;
   readonly diagnostics: readonly Diagnostic[];
@@ -75,42 +71,16 @@ function regexOffsets(starts: readonly (number | Segment<number>)[]): number[] {
  * below keep their meaning.
  */
 export function parse(source: string): ParseResult {
-  const { words, ...asWritten } = readSource(source);
+  const words: CapitalWords = { names: new Set(), met: false };
+  const asWritten = parseSource(source, true, words);
   const reading =
     words.met && asWritten.result.diagnostics.some(isError)
       ? parseSource(source, true, words, asWritten)
       : asWritten;
-  const { result, parser } = reading;
-  // A warning tells of no slip, so the errors alone are compared (#9429). Only the lexer and the header give reports before
-  // the last warning, and these keep their order.
-  const last = result.diagnostics.findLastIndex((each) => !isError(each));
-  const first = result.diagnostics.slice(0, last + 1);
-  const errors = Object.freeze(result.diagnostics.filter(isError));
-  const told = selectReading(source, words, {
-    ...reading,
-    result: { ...result, diagnostics: errors },
-  });
-  const others = told.diagnostics.slice(first.filter(isError).length);
-  const diagnostics = Object.freeze([...first, ...others]);
-  return beforeComments(Object.freeze({ ...told, diagnostics }), parser);
+  return beforeComments(selectReading(source, words, reading), reading.parser);
 }
 
-/** `source` read as it is written, with the end of each damaged lasting ID that stopped that reading. */
-function readSource(source: string): SourceReading & { readonly words: CapitalWords } {
-  const read = (idEnds: IdEnds | null) => {
-    const words: CapitalWords = { names: new Set(), met: false };
-    return { ...parseSource(source, true, words, null, idEnds), words };
-  };
-  const first = read(null);
-  return first.parser.shared.doubtfulIds !== null && first.result.diagnostics.some(isError)
-    ? readDamagedIds(source, first, read)
-    : first;
-}
-
-/**
- * `reading`, whose diagnostics are its errors alone, or what the file gives past its slips where that proves them, with
- * each error where the parser met it.
- */
+/** `reading`, or what the file gives past its slips where that proves them, with each error where the parser met it. */
 function selectReading(
   source: string,
   words: CapitalWords,
@@ -123,13 +93,12 @@ function selectReading(
     again.shared.capitalWords = words;
     if (smallLetters !== null) again.shared.smallLetters = { tokens, replaced: [] };
     again.shared.wrongHeaderOpening = wrongHeaderOpening;
-    again.shared.lastingIds = parser.shared.lastingIds;
     again.shared.closerHeads = closerHeads;
     return again;
   };
   const shown = withoutClosedBrackets(parser, result.diagnostics);
   // (with an error of the lexer its tokens prove nothing)
-  const provable = parser.shared.source !== null && shown.length > 0;
+  const provable = parser.shared.source !== null && shown.some(isError);
   const readPast = provable
     ? readPastSlips(parser, source, result.program, shown, readAgain)
     : null;
@@ -169,10 +138,12 @@ function orWithLists(
   repairs: boolean,
   readPast: (lists: boolean) => SlipReading | null,
 ): ParseResult {
-  const most = ordinary.diagnostics.length - (repairs ? 1 : 0);
+  const errorsOf = ({ diagnostics }: Pick<ParseResult, "diagnostics">) =>
+    diagnostics.filter(isError).length;
+  const most = errorsOf(ordinary) - (repairs ? 1 : 0);
   if (most === 0 || !listsBefore(parser).some((at) => at !== null)) return ordinary;
   const listed = readPast(true);
-  if (listed === null || listed.diagnostics.length > most) return ordinary;
+  if (listed === null || errorsOf(listed) > most) return ordinary;
   const { diagnostics, repair } = listed;
   return Object.freeze({ ...ordinary, diagnostics: Object.freeze(diagnostics), repair });
 }
@@ -194,14 +165,13 @@ interface SourceReading {
  * One reading of `parse`, which with `offers` also proves the fixes that its messages offer as code (see
  * `Parser.offerFix`). After the answer `asWritten` it is one parse, which also reads the words of
  * `Parser.readCapitalWord`, and gives that answer back where it finds no such word, or a regex that the answer does not
- * have. `idEnds` are the ends of damaged lasting IDs, which `asWritten` holds already.
+ * have.
  */
 function parseSource(
   source: string,
   offers: boolean,
   words?: CapitalWords,
   asWritten: SourceReading | null = null,
-  idEnds: IdEnds | null = null,
 ): SourceReading {
   // A `/` where the grammar expects a value starts a regex literal (V30 §8). The lexer tells most such places from the
   // token before; where a parse with errors expected a value at a `/` that the lexer took for division, the source is
@@ -219,30 +189,22 @@ function parseSource(
   for (;;) {
     const ended: LexResult | null =
       failed === null
-        ? (asWritten?.result.ownTokens ?? null)
-        : lexWithEndedTexts(source, regexStarts, failed.reading, idEnds);
-    const lexed: LexResult = ended ?? lex(source, regexStarts, idEnds);
-    const header = readScriptHeader(lexed);
-    const { lexerDiagnostics } = header;
+        ? (asWritten?.result.endedTexts ?? null)
+        : lexWithEndedTexts(source, regexStarts, failed.reading);
+    const lexed: LexResult = ended ?? lex(source, regexStarts);
     // Without an error of the lexer in either reading, both are the same.
-    if (failed?.lexed === true && lexerDiagnostics.length === 0) return failed.answer;
+    if (failed?.lexed === true && lexed.diagnostics.length === 0) return failed.answer;
+    const header = readScriptHeader(lexed);
     const smallLetters: SmallLetters | null =
       asWritten === null ? null : { tokens: [...header.programTokens], replaced: [] };
     const parser = new Parser(smallLetters?.tokens ?? header.programTokens);
     if (words !== undefined) parser.shared.capitalWords = words;
     parser.shared.smallLetters = smallLetters;
-    parser.shared.lexerErrors = new Set(lexerDiagnostics.map(({ span }) => span.start.offset));
+    parser.shared.lexerErrors = new Set(lexed.diagnostics.map(({ span }) => span.start.offset));
     parser.shared.divisions = failed?.reading.divisions ?? null;
     parser.shared.wrongHeaderOpening = header.wrongOpening;
-    parser.shared.lastingIds = Object.freeze(
-      lexed.tokens.flatMap(({ lastingId }) => lastingId ?? []),
-    );
-    if (offers && asWritten === null) {
-      const doubtful = doubtfulIds(source, parser.shared.lastingIds, parser.shared.lexerErrors);
-      if (doubtful.size > 0) parser.shared.doubtfulIds = { doubtful, faults: new Map() };
-    }
     // A lexer error may lie outside the statement that a proof reads, so with one no fix is proved.
-    if (offers && lexerDiagnostics.length === 0) {
+    if (offers && lexed.diagnostics.length === 0) {
       parser.shared.source = source;
       parser.shared.proofBudget = budget;
       parser.shared.readPart = (part) => parseSource(part, false).result;
@@ -264,7 +226,7 @@ function parseSource(
     const result: ParseResult = Object.freeze({
       program,
       regexStarts: new Set(regexStarts),
-      ownTokens: ended ?? (idEnds === null ? null : lexed),
+      endedTexts: ended,
       header: header.header,
       diagnostics: Object.freeze([
         ...header.diagnostics,
@@ -292,7 +254,7 @@ function parseSource(
     failed = {
       answer,
       reading: failedReading(lexed.tokens, result.diagnostics, startsStatement),
-      lexed: lexerDiagnostics.length === 0,
+      lexed: lexed.diagnostics.length === 0,
     };
   }
 }

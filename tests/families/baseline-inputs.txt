@@ -20,7 +20,6 @@ src/compiler.ts
 src/compiler/compile-program.ts
 src/compiler/errors.ts
 src/compiler/javascript/structure-depth.ts
-src/compiler/lowering/ask-question.ts
 src/compiler/lowering/asks.ts
 src/compiler/lowering/background.ts
 src/compiler/lowering/calls.ts
@@ -54,9 +53,7 @@ src/image-input.ts
 src/interaction-answers.ts
 src/interaction-limits.ts
 src/language-facts.ts
-src/lasting-id.ts
 src/lazy-defaults.ts
-src/lexer-damaged-id.ts
 src/lexer-open-text.ts
 src/lexer-string-text.ts
 src/lexer.ts
@@ -83,7 +80,6 @@ src/parser/blocks.ts
 src/parser/buttons-and-popups.ts
 src/parser/closed-brackets.ts
 src/parser/control-flow.ts
-src/parser/damaged-ids.ts
 src/parser/declarations.ts
 src/parser/diagnostic-codes.ts
 src/parser/diagnostic-log.ts
@@ -158,7 +154,6 @@ src/plan/validation/file-store-lock-media.ts
 src/plan/validation/files.ts
 src/plan/validation/instructions.ts
 src/plan/validation/interaction.ts
-src/plan/validation/lasting-ids.ts
 src/plan/validation/startup-prefix.ts
 src/plan/validation/type-plans.ts
 src/plan/waits.ts
@@ -204,7 +199,6 @@ src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
 src/semantic/expressions.ts
 src/semantic/initialization.ts
-src/semantic/lasting-ids.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts
 src/semantic/project-names.ts
@@ -302,7 +296,6 @@ src/type-inference/core/check-result/form-starts.ts
 src/type-inference/core/check-result/function-places.ts
 src/type-inference/core/check-result/given-fields.ts
 src/type-inference/core/check-result/handle-values.ts
-src/type-inference/core/check-result/held-names.ts
 src/type-inference/core/check-result/insertions.ts
 src/type-inference/core/check-result/invocation-checks.ts
 src/type-inference/core/check-result/kept-checks.ts
@@ -542,7 +535,6 @@ src/type-inference/form-dicts.ts
 src/type-inference/graph.ts
 src/type-inference/index.ts
 src/type-inference/message-speaker.ts
-src/type-inference/missing-names.ts
 src/type-inference/narrowing-shapes.ts
 src/type-inference/syntax-evidence.ts
 src/type-plans.ts

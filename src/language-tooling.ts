@@ -200,7 +200,6 @@ const OPTION_VALUES: Readonly<Record<string, string>> = {
   display: TIMER_DISPLAYS.map((display) => `"${display}"`).join("|"),
   label: "text",
   persist: "boolean",
-  priorityInterrupt: "boolean",
   file: "file",
   startAt: "duration",
   endAt: "duration",
@@ -385,7 +384,7 @@ const COMMAND_HELP: Readonly<Record<OtherCommand, CommandHelp>> = Object.freeze(
   ),
   timer: commandHelp(
     "timer",
-    "Counts down a duration, such as 30 s or (5..10) s, and waits until the time is up. It is visible by default, or mystery or hidden, and an optional label names it. With async the script continues: as a value it returns the timer's handle, a block runs when it expires, and the named form's repeat starts another round after each one, persist keeps the timer when its file is left, and priorityInterrupt: true lets its block interrupt a running block that lacks it.",
+    "Counts down a duration, such as 30 s or (5..10) s, and waits until the time is up. It is visible by default, or mystery or hidden, and an optional label names it. With async the script continues: as a value it returns the timer's handle, a block runs when it expires, and the named form's repeat starts another round after each one and persist keeps the timer when its file is left.",
     `timer [async] [${TIMER_DISPLAYS.join("|")}] duration [label] [{ ... }]  or  ${namedForm("timer", TIMER_ARGUMENTS, { repeat: "boolean" })} [{ ... }]`,
     TIMER_ARGUMENTS,
   ),
@@ -397,7 +396,7 @@ const COMMAND_HELP: Readonly<Record<OtherCommand, CommandHelp>> = Object.freeze(
   ),
   showPermanentButton: commandHelp(
     "showPermanentButton",
-    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit. With priorityInterrupt: true its block also interrupts a running block that lacks it.",
+    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit.",
     `showPermanentButton text${optionalOptions(PERMANENT_BUTTON_OPTIONS)} { ... }`,
     ["text", ...PERMANENT_BUTTON_OPTIONS],
   ),
@@ -1311,7 +1310,7 @@ function locateCompactCommand(
     },
   });
   // Only the reading with ended texts ends a text that has no closing quote.
-  if (best !== null && parsed.ownTokens === null) return best;
+  if (best !== null && parsed.endedTexts === null) return best;
   const tokens = lexDocument(document.text, parsed).tokens;
   // Where a text is still open at the cursor, as in `say "${askText("Q", hint: `, the program may hold only its start.
   const textIsOpen = tokens.some(
@@ -1498,7 +1497,7 @@ function mediaHelp(command: "playAudio" | "playVideo", plays: string): CommandHe
   const modifiers = COMMANDS[command].fileModifiers.map((word) => `[${word}]`).join(" ");
   return commandHelp(
     command,
-    `${plays} and waits until it ends, or with async lets the script continue and, as a value, returns the media's handle. With async, repeat plays it until it is stopped, and the named form's repeat also takes a count, such as 3 times, or a duration. A block runs at the end of every pass, or holds the cues at, beforeEnd, and finish. The named form also takes startAt, endAt, and volume, and priorityInterrupt: true lets its blocks interrupt a running block that lacks it.`,
+    `${plays} and waits until it ends, or with async lets the script continue and, as a value, returns the media's handle. With async, repeat plays it until it is stopped, and the named form's repeat also takes a count, such as 3 times, or a duration. A block runs at the end of every pass, or holds the cues at, beforeEnd, and finish. The named form also takes startAt, endAt, and volume.`,
     `${command} ${modifiers} file [{ ... }]  or  ${namedForm(command, MEDIA_ARGUMENTS, { repeat: "true|count times|duration" })} [{ ... }]`,
     MEDIA_ARGUMENTS,
   );
@@ -1875,7 +1874,7 @@ export function regexStartsWithin(
  * for the last document, since a text with a parse of its own may be a session's.
  */
 export function lexDocument(text: string, parsed: ParseResult): LexResult {
-  if (parsed.ownTokens !== null) return parsed.ownTokens;
+  if (parsed.endedTexts !== null) return parsed.endedTexts;
   if (lastReading?.parsed !== parsed) return lex(text, parsed.regexStarts);
   return (lastReading.lexed ??= lex(text, parsed.regexStarts));
 }
@@ -1891,7 +1890,7 @@ function tokensWithin(
   start: number,
   end: number,
 ): readonly Token[] {
-  if (parsed.ownTokens === null)
+  if (parsed.endedTexts === null)
     return lex(text.slice(start, end), regexStartsWithin(parsed.regexStarts, start, end)).tokens;
   const tokens: Token[] = [];
   const add = (token: Token, by: number) => {
@@ -1902,7 +1901,7 @@ function tokensWithin(
     );
     tokens.push({ ...token, span });
   };
-  for (const token of parsed.ownTokens.tokens) {
+  for (const token of parsed.endedTexts.tokens) {
     const { offset } = token.span.start;
     if (offset < start) continue;
     if (offset >= end) break;

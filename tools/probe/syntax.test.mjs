@@ -71,7 +71,7 @@ test("probe --syntax names each case with a syntax error, a declared name that i
     `"host": main.tease:1:8 error TSV001 'mood' is already a global that the host gives every script. Choose another name.`,
     `"order": main.tease:1:1 error TSV001 Configured name 'say' conflicts with a protected TeaseScript name.`,
     `"order": lib.tease:1:14 ${parentheses}`,
-    `"past": main.tease:1:1 warning TSV052 If the story gets here, it stops, because nothing follows. Write 'exit' to finish the session.`,
+    `"past": main.tease:1:1 error TSV052 The script can run past the end of this file. Add exit where the session should finish, or end to return to the file that called this one.`,
     `"unknown": another compile error, which can hide TSV052 (TSV002)`,
     "7 of 10 cases with a syntax error, TSV001 or TSV052; 1 with another compile error, which can hide TSV052",
     "",

@@ -277,13 +277,10 @@ After an error, or when a form adds a read at a new site or evaluates a receiver
 is words. A warning's form that only wraps the diagnosed read at the same site may keep that read's runtime behavior
 (2026-10-28, #1296).
 
-A message shows only what changes of a declaration, as `': integer | string'` before its `=`, `'= 5'`, or a speaker's
-field: a name may have a lasting ID behind it (V30 §14), and a whole line to copy would drop it. A whole declaration
-stands only in the creator's own line, mended elsewhere than at the name and its ID, or as a line to add before another,
-which the message says. A guard form gives the complete
-guarded statement. For a whole number or a truth value stored in a text variable or parameter, the message shows the
-text form in place where it can, and teaches the written union (V30 §12) by the type alone, since every other use of the
-variable and every call decide whether its own declaration takes one.
+A declaration form keeps the declaration's own initializer, including a call or index read, and a guard form gives the
+complete guarded statement. A type suggestion names the type at the type position, without carrying the author's
+initializer into a replacement declaration. A whole number or a truth value stored where text is held gets both ways
+on, the text form and the written union (V30 §12), and the union only where the script then compiles.
 
 A load whose own `default: null` does not fit its place's written type is told that type with null, or a default of the
 type; the default alone where another load of the key has a default other than null, since that load may declare the key
@@ -552,8 +549,8 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV049` | `case` that can never match | error | type checker |
 | `TSV050` | Known values without a finite result | error | type checker |
 | `TSV051` | Invalid label | error | name pass |
-| `TSV052` | File end without `exit` or `end` | warning | plan analysis |
-| `TSV053` | Script that never reaches `exit` | warning | plan analysis |
+| `TSV052` | File end without `exit` or `end` | error | plan analysis |
+| `TSV053` | Script that never reaches `exit` | error | plan analysis |
 | `TSV054` | Variable that a `goto` may leave without a value | error | name pass |
 | `TSV055` | Invalid start value | error | name pass, type checker |
 | `TSV056` | Global function that uses names of its file | error | name pass |
@@ -568,7 +565,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV066` | `exit` that never runs | warning | plan analysis |
 | `TSV067` | Change of a copy that no variable holds | error | type checker |
 | `TSV068` | Invalid timer display | error | type checker |
-| `TSV069` | Blocking media handle, `finish` twice, or `priorityInterrupt: true` without a block | error | name pass |
+| `TSV069` | Blocking media handle, or `finish` twice | error | name pass |
 | `TSV070` | `end` with no call to return to | error | plan analysis |
 | `TSV071` | `end` that may have no call to return to | warning | plan analysis |
 | `TSV072` | `call` of the running file | error | plan analysis |
@@ -578,17 +575,13 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV076` | Script too large to check completely before it plays, now `TSC012` | warning or info | type checker |
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
-| `TSV081` | Name that no line of the script fills in | warning or info | type checker |
-| `TSV082` | Lasting ID where nothing is made that has one | error | name pass |
-| `TSV083` | Signs behind `~` that are no lasting ID | error | name pass |
-| `TSV084` | One lasting ID on two things | error | name pass |
 
 ## Tags (TST)
 
 | Code | Title | Severity | Owner |
 | --- | --- | --- | --- |
 | `TST001` | Invalid tag query | error | parser |
-| `TST002` | Tag query that matches nothing | warning | type checker |
+| `TST002` | Tag query that matches nothing | error | type checker |
 | `TST003` | Image keywords that are not tags | warning | compiler |
 | `TST004` | Tag with two different numbers | error | parser, compiler, type checker |
 | `TST005` | Invalid tag | error | type checker |

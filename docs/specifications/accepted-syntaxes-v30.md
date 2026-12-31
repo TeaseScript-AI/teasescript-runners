@@ -1719,11 +1719,11 @@ if reward is integer {
   `volume`, `s.volume is integer` and `s.volume is not null` are `false`, and `s.volume is integer?` and
   `s.volume is null` are `true`. The rest of the path does not run: in `rows[9][next()] is integer`, `next()` is not
   called when `rows` has no index 9. `==` and `!=`, with any value, and the value of a `switch` count what is missing as
-  `null` too when #9435 builds it (owner decision, 2026-12-30; rule 4.6 there, which also says how a misspelled name is
+  `null` too when #7927 builds it (owner decision, 2026-12-30; rule 4.6 there, which also says how a misspelled name is
   caught); until then such a comparison stops the script. Any other use, such as `game["score"] > 5`, still stops it.
   - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`. A calculation stops the
     script as anywhere, as in `toys["x${names[9]}"] is integer`, and so do a call's arguments. A `switch` with type cases
-    ([§32](#32-switch-statements)) stops too, until #9435 builds rule 4.6; then a missing value counts as `null` there as
+    ([§32](#32-switch-statements)) stops too, until #7927 builds rule 4.6; then a missing value counts as `null` there as
     well, and the `switch` goes on to `default` unless a case takes `null`.
   - A step on a value of another type still stops the script, such as a property of a number or of `null`
     ([ADR 0021](../decisions/0021-static-types.md) rule 4.6 says what replaces this when #7927 builds it), and so does an
@@ -1765,13 +1765,10 @@ let level: integer = saved   // valid: saved is an integer here
 - A check holds in the places listed above, and only where every route into the place establishes it, also at labels and
   in called files. A function, timer, media, or button body does not inherit the checks of the code around it.
   [ADR 0021](../decisions/0021-static-types.md) rule 5.5 changes that for a function when #7927 follows values into
-  calls: a use there that always goes well then gets no message. For a timer, media, or button block it changes too,
-  if #9550 manages to build it: the block then knows what stands in a variable at the line that starts or shows it, and
-  what can still change after that line (owner decision, 2026-12-30; that media go along they were told). In such a
-  body, a use that still needs a check, on a variable from outside the body or on a copy that the body takes of it,
-  counts as one with a check that the compiler cannot keep, the third outcome below. That ends where the body itself
-  tests that variable or that copy, or stores something else in it. Not built for every block in a function, where
-  today's compiler can give an error: #8890.
+  calls: a use there that always goes well then gets no message. In such a body, a use that still needs a check, on a
+  variable from outside the body or on a copy that the body takes of it, counts as one with a check that the compiler
+  cannot keep, the third outcome below. That ends where the body itself tests that variable or that copy, or stores
+  something else in it. Not built for every block in a function, where today's compiler can give an error: #8890.
 - The compiler keeps a check while it can prove that the path still selects a value for which the check holds, as
   `xs[0]` does after `xs[1] = null`. It drops the check on any of these unless it can prove that the change leaves
   that value in place:
@@ -1836,11 +1833,6 @@ there? Never is an error. Perhaps, or where the compiler cannot tell, is a warni
 (not built), which `check: "strict"` in the [header](#file-header) turns on. Always is nothing (owner decision,
 2026-12-29; #9369). [ADR 0021](../decisions/0021-static-types.md) rule 1.10 has the rule and what is open beside it.
 This section describes the normal setting.
-
-Where the story goes next may still be open while the creator writes: a scene that is missing, empty or without an end
-is a warning, on the strict setting too, and the play stops there
-([ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5; owner decision, 2026-12-30). Publishing, which is not built,
-is refused while one is left. A missing or empty scene is a compile error until #9564 builds it.
 
 Valid code always compiles. The one exception is the analysis limit of the new type checker (O4): an analysis that
 exceeds its work limit, its statement nesting, its read depth or its value depth (a type nested more than 255 levels in
@@ -2454,36 +2446,6 @@ if secondCondition {
     let message = "Second"
 }
 ```
-
-### Lasting IDs
-
-A name can have a lasting ID behind it where it is made: `~` and five signs. A save is to find a thing by its ID, so that
-a creator can rename the thing and no player loses anything (owner decisions 61 and 70 of 2026-12-30, #9513).
-
-```text
-global level~w5n3c = 1
-let score~k3x9m = 0
-function praise~a7k2p {
-    say "You have ${score} points."
-}
-
-score += level
-praise()
-```
-
-- **Where:** behind the name of a function, a speaker, a global, and a variable or constant at the top level of a file.
-  Everywhere else, as at a use, a local variable, a parameter or a label, it is a compile error that says to leave it out.
-- **Form:** five signs, each a digit or a small letter other than `i`, `l`, `o` and `u`, right behind the `~`, which stands
-  right behind the name. Other signs there, also a sign that no name has, as in `score~k3x!m`, are a compile error that
-  says to put the original ID back.
-- **One thing, one ID:** the same ID on two things of a package is a compile error.
-- **The name is the part before the `~`.** The script uses that name, and messages show it. An ID changes nothing in how a
-  script runs, and a name without one is as good.
-- TeaseScript's tools are to give the IDs, so a creator never types one.
-
-Not built (#9513, #9512): an ID in the text of a storage key ([§25](#25-persistent-storage-and-keys)), where
-`"points~k3x9m"` is still a key of its own, and what a save does with an ID. Until it does, the compiler carries the IDs
-to the generated code, and the Playroom refuses to play a script that has one.
 
 ### Variables in timer, media, and button blocks
 
@@ -3405,11 +3367,8 @@ Rules:
   ```
 
 - The elements of a list option are values or choice objects, not lists or sets.
-- Accepted and not yet built: a choice may also give back an entry of an enum
-  ([ADR 0041](../decisions/0041-enums.md)) or a thing of a class, as in `{ text: "Dice", value: dice }`
-  ([ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 6), at `askChoice`, `askChoices` and
-  `askForm` (owner decision, 2026-12-30; [ADR
-  0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice)).
+- [ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 6, accepted and not yet built, lets a
+  button give back a thing of a class, as in `{ text: "Dice", value: dice }` (owner decision, 2026-12-30).
 - A choice object has `text`, and optionally `value` and `background`. It has no `value` property when a value is
   written before its option's `:`, also as an element of a list or set option.
 - An empty list or set contributes no buttons. An `askChoice` without any button is an error: a compile error when the
@@ -3821,10 +3780,6 @@ Rules:
   exactly one with `value: false` and one with `value: true`, in either order. `{ type: "boolean" }` starts `false`.
 - A cycle's `options:` are values or choice objects as for `askChoice` ([§19](#19-choices)), whose values are not `null`
   and share one type. A press shows the next option and wraps around; `value:` starts at the first option equal to it.
-  Two changes are accepted and not yet built (owner decisions, 2026-12-30;
-  [ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice)): the values may be of different kinds,
-  and `null` where the creator put it in an option, as at `askChoice` (#1111); and with more than two options a press
-  opens a list that is attached to the field (#9554).
 - Every field may set `background:`; the `background:` of a toggle's or cycle's shown option wins. Author colours keep
   their contrast rule ([§37](#authored-colours)).
 - A typed field (`integer`, `number`, `text`, or a date or time) opens in the composer with its value, which Enter keeps
@@ -4335,8 +4290,7 @@ showImage tagged "bedroom" // a random package image with these tags, see §41
 
 `showImage` sets the persistent Stage image; it stays until the next `showImage` or `hideImage`. `hideImage` takes no
 arguments and clears the Stage. `showImage null` also clears the Stage and reports developer warning `TSW011`
-([§34](#34-runtime-warnings-and-recoverable-values)), and so does a `showImage tagged` that finds no image
-([§41](#tagged-selection)). Accepted and not yet implemented (owner decision, 2026-11-29; #4794):
+([§34](#34-runtime-warnings-and-recoverable-values)). Accepted and not yet implemented (owner decision, 2026-11-29; #4794):
 where the compiler sees the `null`, as in `showImage null`, it also gives a compile warning, and `TSW011` stays. Both
 use command syntax only.
 
@@ -4370,17 +4324,12 @@ let music = playAudio(
     repeat: true,
     startAt: 2 min,
     endAt: 8 min,
-    volume: 0.5,
-    priorityInterrupt: true
-) {
-    say "Again."
-}
+    volume: 0.5
+)
 ```
 
-`file` is required and evaluates to a reference string or `null`; `async` and `priorityInterrupt` are the literals `true`
-or `false`. `priorityInterrupt: true` gives every block of the sound or video the
-[higher level](#expiry-blocks); a single cue takes no level of its own. `startAt`, `endAt`, `at`, and `beforeEnd` accept
-non-negative exact durations. `startAt` and `endAt` default
+`file` is required and evaluates to a reference string or `null`; `async` is the literal `true` or `false`. `startAt`,
+`endAt`, `at`, and `beforeEnd` accept non-negative exact durations. `startAt` and `endAt` default
 to the start and end of the file and define the active playback range; a supplied `endAt` must be later than
 `startAt`, and the effective end is limited to the source duration. `volume` is a number from `0` through `1` and
 defaults to `1`.
@@ -4502,11 +4451,10 @@ playAudio async repeat "music/beat.mp3" {
   strict too (owner decision, 2026-12-29, on sound; that it holds for other media is the recorder's reading). A queued
   `finish` block that has not started is also cancelled by `stop()` after the media finished. A block may declare
   `finish` at most once.
-- Blocks are allowed for blocking and async media. They go through the timer interrupt queue with the same levels and
-  the same interruption and resumption rules as [timer expiry blocks](#expiry-blocks); cues of one sound or video due at
-  the same point run in source order. Media keeps playing while a block runs unless the block controls it. `stop()`
-  cancels queued blocks of that media that have not started, also after the media finished (owner decision,
-  2026-10-20). A replacement,
+- Blocks are allowed for blocking and async media. They run one at a time through the timer interrupt queue with the
+  same interruption and resumption rules as [timer expiry blocks](#expiry-blocks); cues due at the same point run in
+  source order. Media keeps playing while a block runs unless the block controls it. `stop()` cancels queued blocks of
+  that media that have not started, also after the media finished (owner decision, 2026-10-20). A replacement,
   `stopAudio` or a failure leaves the queued blocks of a media that had already finished, also when the progress that
   finished it is only taken into account as that event is handled: its cues and `finish` that were due before it run, in
   due order (owner decision, 2026-11-22).
@@ -4844,16 +4792,6 @@ returns a copy without evaluating the default. Otherwise it evaluates the defaul
 `load` never writes: the default is not stored. Only `save` creates or changes
 a stored value, apart from the Playroom's Debug storage editor, a debugging tool whose edits the next `load` reads like
 any stored value (see `runtime/VALUES-AND-STORAGE.md`, Script storage).
-
-The compiler tells of a `load` of a name that no line of the project saves and that looks like one that a line does save
-([§40](#40-dictionaries) says when two names look alike; owner decision, 2026-12-30, #7927). It is warning `TSV081` where
-no line loads that saved name, so that the two halves miss each other, as `load("levle", default: 1)` beside
-`save 5 as "level"`. Otherwise it is a hint in the editor, which asks whether the name is from an older version of the
-script: reading an old name on purpose is right. The other name needs a save whose value the compiler knows is not
-`null`, by its type there or by reading the value, since saving `null` removes the name: `save answer.find(/expert/) as
-"level"` alone tells nothing. In the same way a hint tells of a property that the object `default:` of a `load` lacks
-and that looks like one it has.
-
 [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave`, which saves every change, when
 #7203 builds it.
 
@@ -4973,10 +4911,6 @@ Rules:
   worked out in play it is not decided.
 - In a class, not built (#9459), a key such as `"total"` belongs to each thing of the class by itself
   ([ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 5; owner decision, 2026-12-30).
-- `lastVersion`, not built (#9524), is the version of the Tease that the player's save is up to date with, for code that
-  puts an older save right, as in `if lastVersion < "2.0.0" { … }`. `save "2.0.0" as "lastVersion"` says that such an
-  update is done, and it cannot be copied into a variable
-  ([ADR 0043](../decisions/0043-the-version-of-a-tease-and-old-saves.md); owner decisions, 2026-12-30).
 - A key that the compiler can see is not a string, also inside parentheses, is a compile error (`TSV038`). Other keys
   are checked at runtime and raise `TSR054` if non-string. For `load`, the diagnostic explains:
   `Storage key must be a string. To compare the loaded value, write 'let value: string? = load("k", default: null)', then 'value == null'.`
@@ -5023,8 +4957,7 @@ Rules:
   anywhere, but not a bare `goto label` in a global function ([§11](#global-functions)).
 - Labels are local to their file; `goto label` moves within the current file. Another file is entered only at its top
   ([§29](#29-script-files-and-paths)).
-- Unknown labels and duplicate labels in one file are compile errors. An unknown label becomes a warning when #9564
-  builds [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5 (owner decision, 2026-12-30).
+- Unknown labels and duplicate labels in one file are compile errors.
 - A `goto` discards the current function, loop, and block continuations.
 - Top-level `let`s are not hoisted: a `let` sets its variable when it runs. A `goto` back to an earlier label runs the
   top-level `let`s after it again, which set their variables anew. A variable of the file may be used after a label only
@@ -5077,19 +5010,17 @@ let beat = timer(duration: (1..=3) s, async: true, display: "mystery", label: "B
 }
 ```
 
-The named form carries the same fields plus `repeat`, `persist`, and `priorityInterrupt` ([levels](#expiry-blocks)),
-which the short form has no place for. `async`, `repeat`, `persist`, and `priorityInterrupt` are the literals `true` or
-`false`; `duration`, `display`, and `label` are expressions evaluated in source order. `duration`
+The named form carries the same fields plus `repeat` and `persist`. `async`, `repeat`, and `persist` are the
+literals `true` or `false`; `duration`, `display`, and `label` are expressions evaluated in source order. `duration`
 is a duration, or a range with its unit after it, such as `duration: (5..=10) s` or `duration: r s`, which is drawn for
 each round as in the short form. `display` defaults to `visible`, and an expression must evaluate to `"visible"`,
 `"mystery"`, or `"hidden"` for blocking and asynchronous timers alike.
 
 ### Blocking and asynchronous timers
 
-A blocking timer returns no handle; using one as a value, or giving it an expiry block, `repeat: true`,
-`persist: true`, or `priorityInterrupt: true`, is a compile error. An asynchronous timer lets the script continue and
-evaluates to an opaque handle, which may be ignored. Standalone `startTimer`, `stopTimer`, and `mysteryTimer` spellings
-are not TeaseScript syntax.
+A blocking timer returns no handle; using one as a value, or giving it an expiry block, `repeat: true`, or
+`persist: true`, is a compile error. An asynchronous timer lets the script continue and evaluates to an opaque handle, which may be
+ignored. Standalone `startTimer`, `stopTimer`, and `mysteryTimer` spellings are not TeaseScript syntax.
 
 ### Handles
 
@@ -5190,35 +5121,21 @@ had left: a `wait`, a blocking timer and its visible countdown, a message's read
 timers and media keep running, and a wait for media to end ends with the media, also while a block runs (owner
 decision, 2026-10-11).
 
-Blocks run one at a time in due order, except that a block of the higher of two levels interrupts a running block of the
-basic level (owner decisions, 2026-12-23 and 2026-12-30; #8508). There are two levels and no more: two already allow
-quite complex things. A block may itself wait; later expiries of its level queue behind it. `priorityInterrupt: true` at
-a timer, a permanent button ([§28](#28-permanent-buttons)), or a sound or video ([§22](#audio-and-video)) gives its
-blocks the higher level:
+Blocks run one at a time in due order. A block may itself wait; later expiries queue behind it.
+
+Accepted, not built (owner decision, 2026-12-23; #8508): a timer, media, or permanent-button block has one of two
+levels. A block of the higher level interrupts a running block of the basic level; blocks of the same level wait for
+each other. There are two levels and no more (owner decision, 2026-12-30): two already allow quite complex things.
+`priorityInterrupt: true` at a timer, a permanent button, or audio and video gives the higher one:
 
 ```text
-timer(duration: 5 min, async: true, display: "hidden", priorityInterrupt: true) {
-    say "Break's over. Get back here."
-}
-showPermanentButton "Take a break" {
-    say "Go on then."
-    showButton "I'm back"       // "Break's over" gets through while this waits
-}
+timer(duration: 5 min, async: true, display: "hidden", priorityInterrupt: true) { say "Break's over." }
+showPermanentButton "Stop", persist: true, priorityInterrupt: true { exit }
 ```
 
-- It is the literal `true` or `false`, and `false` when left out: an ordinary interrupt, which still interrupts the story
-  but no other block. `true` where no block follows is a compile error.
-- A block of the higher level interrupts a basic one only where it could interrupt the main path, and when it completes
-  normally, the basic block continues where it left off with the time it had left. Blocks of one level wait for each
-  other.
-- In a higher block that interrupted a basic one, `goto` and `end` leave what they leave in any block
-  ([§29](#29-script-files-and-paths), [§30](#30-script-endings)). The basic block resumes when control returns to it
-  through a call that survived the transfer; otherwise it is discarded too.
-- When a running block returns and blocks of both levels wait, the higher level goes first. Not decided (#8781): which
-  goes first when blocks of both levels fall due at the same moment.
-- A repeating timer of the higher level whose block takes at least as long as its period is always due again, so no basic
-  block runs meanwhile, that of a Stop button included; developer warning `TSW018` says so. Give such a button
-  `priorityInterrupt: true`.
+It is the literal `true` or `false`, and `false` when left out: an ordinary interrupt, which interrupts the story but no
+other block. At audio and video it holds for every moment in it. Not decided: which goes first when blocks of both
+levels are due at the same moment (#8781).
 
 ### `noInterrupts` blocks
 
@@ -5246,9 +5163,9 @@ say "Go on.", instant        // "Time is up." at 10 s, then "Go on." at 12 s
   inside the block. Nothing is dropped, paused, or merged, and every round of a repeating timer runs its block once.
 - Once execution leaves the outermost `noInterrupts` block, the queued blocks run one at a time, before the next
   ordinary statement. Each block starts then, so in the example the timer block's `wait 2 s` ends at 12 s. Inside a
-  timer, media, or button block, the queued blocks still wait until that block finishes, except that one of the higher
-  [level](#expiry-blocks) interrupts a basic block. The protection starts when execution enters the block; a block due
-  before then interrupts as usual.
+  timer, media, or button block, the queued blocks still wait until that block finishes, since blocks run one at a
+  time, apart from the [levels](#expiry-blocks) that are not built yet (#8508). The protection starts when execution
+  enters the block; a block due before then interrupts as usual.
 - A permanent button (`showPermanentButton`) can still be clicked, and its click is kept: the button's block joins the
   queue at the click and runs after the `noInterrupts` block. As after any click, the button is then inactive until its
   block finishes ([§28](#28-permanent-buttons)), so pressing it again adds nothing.
@@ -5362,13 +5279,6 @@ let buttonId = showPermanentButton "Fail", persist: true {
 }
 ```
 
-`priorityInterrupt: true` stands there in the same way and gives the button's block the higher
-[level](#expiry-blocks), so that it gets through while a block of the basic level waits:
-
-```text
-showPermanentButton "Stop", persist: true, priorityInterrupt: true { exit }
-```
-
 Remove a button with the `remove()` method of its handle; removing a button that is already gone does nothing (owner
 decision on #836, 2026-10-11):
 
@@ -5387,9 +5297,9 @@ Click and handler behavior:
 
 - A click runs the handler once, like a timer expiry block ([§27](#expiry-blocks)): it interrupts only where such a
   block may, while the main path waits on an interaction, `wait`, media, or a message's reading time, never between two
-  other lines, and waits while another block runs or until a [`noInterrupts` block](#nointerrupts-blocks) ends. A
-  handler of the higher [level](#expiry-blocks) does not wait for a running block of the basic level. The interrupted
-  action returns when the handler finishes.
+  other lines, and waits while another block runs or until a [`noInterrupts` block](#nointerrupts-blocks) ends. Once
+  blocks have [levels](#expiry-blocks) (not built: #8508), a handler of the higher level does not wait for a running
+  block of the basic level. The interrupted action returns when the handler finishes.
 - From the click until its handler finishes, the button stays in place but is inactive and cannot be clicked. It
   becomes active again unless it was removed.
 - The handler shares the variables of the code that showed the button
@@ -5482,10 +5392,7 @@ Rules:
 - A `goto label` in a block of an entry other than the running one continues that entry at the label, with its own
   variables. If that entry called the running file, the calls above it are abandoned and its own callers stay; if the
   session had left that entry, it takes the place of the running one.
-- A path that leaves the package and a missing file are compile errors. When #9564 builds
-  [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5, a missing file is a warning, on the strict setting too, and
-  the play stops there with a message that names it (owner decision, 2026-12-30). That holds below too, for a glob
-  without a file, a missing file in `script(...)`, and a `goto` to a file that runs nothing.
+- A path that leaves the package and a missing file are compile errors.
 - In a glob, `*` stands for any characters within one folder or file name. Globs are expanded at compile time. A glob
   only picks files that do something: the matched files that do not hold declarations only. A glob with no such file
   is a compile error. A `goto` glob may pick the file it stands in.
@@ -5528,37 +5435,28 @@ exit
 
 Behavior:
 
-- `exit` is the only normal way to finish the session, in `main.tease` too. It works anywhere, including in a called
-  file or a function, and never returns.
-- A story without its end compiles with a warning, so that a creator who is still writing can play what stands and
-  hears at every compile what is missing (owner decision, 2026-12-30, #9418; [ADR
-  0022](../decisions/0022-multi-file-scripts.md) §4.5). It is a warning on strict too, and publishing is refused while
-  one is left; neither of the two is built. It is a warning when:
-  - the code of a file can run on past its end without `end`, `exit`, or a transfer (`TSV052`, on its last statement).
-    The message says what each ending does, so that the creator chooses (owner decision, 2026-12-30, #9418): "If the
-    story gets here, it stops, because nothing follows. Write 'exit' to finish the session, or 'end' to go back to the
-    file that called this one." Where no `call` in the Tease names or may name the file, it leaves `end` out. It does
-    not say whether a play always comes there or only may, and can stand where none does, as after two `if`s that
-    together cover every answer or beside a timer whose `exit` always comes first;
-  - no way reaches an `exit` (`TSV053`, on the last statement of `main.tease`). Not where the story reaches a file's end
-    that `TSV052` tells of without entering a `call`: that is the ending it lacks.
-- A play that runs past the end of a file stops there with a message (`TSR072`), below the file's last code or label,
-  where the ending belongs. It does not go back to the file that called it: only `end` does that.
+- `exit` is the only normal way to finish the session, and it is always required, in `main.tease` too. It works
+  anywhere, including in a called file or a function, and never returns. A project with no reachable `exit` does not
+  compile.
 - `end` ends the current file, also from inside a function or block, and returns to the file that `call`ed it.
 - Reaching an `end` with no pending `call` is a runtime error. It is a compile error where the compiler can prove that
   the `end` fails whenever some code runs, also when another way reaches the `end` through a `call`, as with the `goto`
   in `if pick { call "scene.tease" } else { goto "scene.tease" }` when `scene.tease` consists of `say "scene"` and `end`.
   The message points to `call`, `goto`, or `exit`. Where the compiler cannot prove it, it is a warning (`TSV071`,
   [§13](#compile-errors-warnings-and-checks-when-the-script-runs)).
-- A file of declarations only (functions, global functions, speakers, globals without `default:`, and labels) runs
-  nothing on its own and needs no ending: a `call` of it comes back, and a `goto` into it is a compile error, until #9564
-  makes it a warning ([§29](#29-script-files-and-paths)).
+- A story without an end becomes a warning, and an error on strict, when #9418 builds
+  [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5 (owner decision, 2026-12-30): no `exit` that can be reached,
+  or a file's end without `end`, `exit`, or a transfer, both a compile error here. On normal the play goes up to the
+  file's end and stops there with a message, and an endless loop goes on.
+- A reachable end of a file without `end`, `exit`, or a transfer is a compile error in every file. A file of
+  declarations only (functions, global functions, speakers, and globals without `default:`) runs nothing on its own
+  and needs no ending; a `goto` into such a file is a compile error.
   ([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
   (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.)
   A call
-  counts as returning, also of a function that always ends the session, so without an `exit` or `end` after it the
-  warning stays, until #7927 builds [ADR 0021](../decisions/0021-static-types.md) rule 1.10, which asks for no ending
-  there (owner decision, 2026-12-29). Branches that all end or transfer need nothing after them:
+  counts as returning, also of a function that always ends the session, so `exit` or `end` still follows it, until #7927
+  builds [ADR 0021](../decisions/0021-static-types.md) rule 1.10, which asks for no ending there (owner decision,
+  2026-12-29). Branches that all end or transfer need nothing after them:
 
 ```text
 if passed {
@@ -5586,9 +5484,6 @@ Static analysis should warn, but not necessarily fail compilation, when:
   [§27](#time));
 - the right side of `and` or `or` holds something the player sees or answers, which runs only when the left side
   decides so (`TSV077`, [§5](#5-logical-and-comparison-operators));
-- a line tests or loads a name that no line of the script fills in (`TSV081`, [§25](#25-persistent-storage-and-keys) and
-  [§40](#40-dictionaries)); code that never runs only because of it gets no `TSV065` beside it. Reading or removing such
-  a key of a dict is `TSV043` instead, as §40 says;
 - a loop has no way out once it starts (`TSV058`, on its `while` or `goto`): `while true`, with or without parentheses,
   or an unconditional top-level `goto` back to an earlier label of its file, whose loop is the statements between them.
   A `break`, `return`, `end`, `exit`, any other `goto`, a file `call`, or a call of an author or host function, or of a
@@ -7357,7 +7252,7 @@ written, so no other error follows from it. `!=` stays the comparison, and `?` a
 TeaseScript writes 'and' with a space on each side instead of '&&': if a and b { say "both" }
 TeaseScript writes 'or' with a space on each side instead of '||': if a or b { say "one or both" }
 TeaseScript writes 'not' with a space on each side instead of '!': if not a { say "not a" }
-TeaseScript writes 'otherwise' with a space on each side instead of '??': say nickname otherwise "pet"
+TeaseScript writes 'otherwise' with a space on each side instead of '??': let name = nickname otherwise "pet"
 ```
 
 ### Reserved generic media controls
@@ -7421,7 +7316,7 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   check, such as `Dictionary has no key "collar". Check toys.contains(name) first.` A missing key that the compiler can
   prove is missing is a compile error ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in
   `dict{ a: 1 }["b"]`. Where a key may be missing, check `contains(key)` first or read with `get`. A type test answers
-  for a missing key instead, and so do `==`, `!=` and `switch` when #9435 builds it ([§13](#type-tests-and-narrowing)).
+  for a missing key instead, and so do `==`, `!=` and `switch` when #7927 builds it ([§13](#type-tests-and-narrowing)).
   `get(key, default: value)` gives `value` for a missing key. As for a list ([§16](#reading-an-element-with-a-default)),
   its `default:` is required and has the value type or is `null`: on an `integer dict`, `default: 0` gives an `integer`
   and `default: null` an `integer?`, and on a `string[] dict`, `default: []` gives a `string[]`; `default: "none"` is a
@@ -7430,16 +7325,6 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   `let counts = dict{}`, `counts[name] = counts.get(name, default: 0) + 1` makes `counts` an `integer dict` through the
   store of the integer. The default is evaluated only when it is used, for a missing key. On unknown contents of data
   from outside, `get` changes as [§16](#reading-an-element-with-a-default) says (#7927).
-- **A key that no line adds** (owner decision, 2026-12-30, #7927): the compiler knows every key that the dict of a
-  variable can hold where the variable starts with a dict literal, each line that gives it a whole new dict writes a
-  literal, and it knows each key those lines and the assignments write. Another key is surely missing. `is`, `contains`,
-  and `get` with it give warning `TSV081`. Reading or removing it gives warning `TSV043`, which says that the Tease stops
-  there if it gets there; the compile error comes when #7927 builds it, for a line that can run
-  ([ADR 0021](../decisions/0021-static-types.md) rule 1.11). `==`, `!=`, and `switch` count as reading until #9435 lets
-  them go on. The message names the key that looks like it, if there is one. Two names look alike when they are near by
-  the rule for a name that is not known, and differ only in capitals or signs, or in one word; `day1` and `day2`, or
-  `roomA` and `roomB`, do not. Where a key may also come from outside or is computed, only such a look-alike is told, as
-  a hint in the editor. Not built: #7927, a dict that is a parameter, part of another value, or a copy.
 - **Iteration:** `for key in toys` goes through the keys, and `for key, value in toys` through the keys with a copy of
   each value, as they were when the loop started ([§23](#23-loops)), so changing the dict inside the loop is safe.
 - **Equality:** two dicts are equal (`==`) when they have the same keys with equal values, in any order. A dict and an
@@ -7499,9 +7384,7 @@ exit
 ### Tags
 
 - [ADR 0040](../decisions/0040-lasting-ids-under-names.md), accepted and not yet built, puts a lasting ID behind a tag's
-  name, so that a tag can be renamed and several spellings can be one tag (owner decision, 2026-12-30). A creator then
-  chooses a tag from a list in the Writer's Den and does not write it
-  ([ADR 0023](../decisions/0023-tags-for-scripts-and-images.md) §2).
+  name, so that a tag can be renamed and several spellings can be one tag (owner decision, 2026-12-30).
 - A tag name has lowercase ASCII letters `a`–`z`, digits, and hyphens, such as `corner-time`. Surrounding spaces are
   removed and uppercase letters lowered, so `"Punishment"` is `punishment`.
 - A tag may carry a number: `punishment: 4`. The number is finite, may be negative or a decimal, and uses the forms of
@@ -7544,23 +7427,20 @@ if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }
   is a compile error where the compiler can prove it, and is otherwise checked when it runs, as for any `call`
   ([§29](#29-script-files-and-paths)). A file of declarations only runs nothing on its own and is skipped, as for a
   glob. The option `from:` limits the candidates to a path or glob written out in quotes, as for `goto`; one that names
-  no file that runs something is a compile error, and a warning when #9564 builds
-  [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5, as is a `goto tagged` or `call tagged` that no file can
-  match (below). Accepted and not yet implemented (owner decision, 2026-11-29; #4794): a `findScripts` `from:` glob that
-  matches no file is a compile warning instead, and the result is an empty list. `findScripts` takes `where:`, `all:`,
-  `none:`, `any:`, and `from:` as named arguments and returns `script` references to all matching candidates in path
-  order, as a `script[]`. A pick, too, chooses among the candidates in path order.
+  no file that runs something is a compile error. Accepted and not yet implemented (owner decision, 2026-11-29; #4794): a
+  `findScripts` `from:` glob that matches no file is a compile warning instead, and the result is an empty list.
+  `findScripts` takes `where:`, `all:`, `none:`, `any:`, and `from:` as named arguments and returns `script`
+  references to all matching candidates in path order, as a `script[]`. A pick, too, chooses among the candidates in
+  path order.
 - Comparison bounds and tag lists are evaluated once, in written order, before any candidate is matched. Matching draws
-  no random number. A pick (`showImage tagged`, `goto tagged`, `call tagged`) that finds a candidate draws once from
-  the session random generator, and restoring a checkpoint never draws again.
+  no random number. A pick (`showImage tagged`, `goto tagged`, `call tagged`) draws once from the session random
+  generator, and restoring a checkpoint never draws again.
 - A `goto tagged` or `call tagged` that the compiler can see matches no candidate within its `from:` is a compile
   error, as when its tag tests and literal tag lists match none: every file's header is known when the project
   compiles.
-- A `showImage tagged` that finds no image when it runs is no error: it clears the Stage as `showImage null` does
-  ([§22](#stage-image)), and the script goes on. Where the compiler can prove that it matches no image, it gives a
-  warning, a reminder that the photos are still to come, as when its tag tests and literal tag lists match none of the
-  package images and no photo they could match can be taken before the pick (owner decisions, 2026-12-30, #9538).
-- A `goto tagged` or `call tagged` that finds no file when it runs is a runtime error, since there is nowhere to go on.
+- A `showImage tagged` that the compiler can prove matches no image is a compile error, as when its tag tests and
+  literal tag lists match none of the package images and no photo they could match can be taken before the pick.
+  Any other pick that finds no image is a runtime error.
 
 ### Image tags
 

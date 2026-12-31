@@ -685,8 +685,8 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   resumes at its case `2(i + 1)` when an `end` returns to it; a block its destination makes due starts above the
   called root, as above.
   A `goto` of a label is `return rt.gotoLabel(null, P);`, with nothing saved, unset or
-  ended before it: the driver clears the frame on `rt.GOTO`. Generated code returns the result of an `end`'s call (`return rt.end(null, P);`),
-  which fails at `P` as `TransferEntries` says; else the caller's frame resumes at its call's `2(i + 1)`.
+  ended before it: the driver clears the frame on `rt.GOTO`. Generated code returns the result of an `end`'s call (`return rt.end(null, P);`); with
+  no file call waiting, the entry fails as `TSR066` at `P`; with one, the caller's frame resumes at its call's `2(i + 1)`.
 - **Operand facts.** Where an entry's constant takes `OperandFacts` (`src/runtime/entries/values.ts`), generated code
   gives the operand's place, its label by the rule of the message that reads it (`src/operand-labels.ts`), its source
   name and whether it is a literal; other constants are as their family declares them.

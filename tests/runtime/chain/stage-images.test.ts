@@ -53,7 +53,7 @@ test("showImage of a value shows text, clears the Stage with a warning for null,
   }
 });
 
-test("a tag query's bound and tag list fail after a stop, a pick that finds no image goes on, and a say whose text drew from its matches before a later part failed leaves the generator as its row states", async () => {
+test("a tag query's bound, tag list and pick fail after a stop, and a say whose text drew from its matches before a later part failed leaves the generator as its row states", async () => {
   const valid: Record<number, SerializableRuntimeValue> = {
     1: 2,
     2: { kind: "list", items: ["bedroom"] },
@@ -65,7 +65,7 @@ test("a tag query's bound and tag list fail after a stop, a pick that finds no i
     [{ ...valid, 1: "high" }, "TSR080"],
     [{ ...valid, 2: 3 }, "TSR081"],
     [{ ...valid, 3: { kind: "list", items: [] } }, "TSV042"],
-    [{ ...valid, 4: 9 }, null],
+    [{ ...valid, 4: 9 }, "TSR082"],
   ] as const satisfies readonly (readonly [
     Record<number, SerializableRuntimeValue>,
     string | null,

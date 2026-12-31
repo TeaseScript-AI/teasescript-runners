@@ -131,7 +131,6 @@ test("reads, writes, and dict methods keep insertion order, and get gives the de
         "say counts",
         "exit",
       ].join("\n"),
-      ["TSV081", "TSV081"],
     ),
     [
       'dict{ "collar": "chain", "cuffs": "wrist", "gag": "ball" }',
@@ -152,13 +151,11 @@ test("reads, writes, and dict methods keep insertion order, and get gives the de
 });
 
 test("a missing key, a key that is not text, and ${dict} fail with the fix", () => {
-  // (drawn, so that the compiler does not know the key)
-  const toys = 'let toys = dict{ collar: "leather" }\nlet name = ["cuffs"].random\n';
+  const toys = 'let toys = dict{ collar: "leather" }\nlet name = "cuffs"\n';
   const missing = 'Dictionary has no key "cuffs". Check toys.contains(name) first.';
   // A computed key's read: dict-operations.test.ts, "a key the dict does not have fails, …".
   assert.deepEqual(failure(`${toys}let old = toys.remove(name)\nexit`), ["TSR061", missing]);
-  const counts = 'let counts = dict{ a: 1 }\ncounts[["a"].random] = 1\n';
-  assert.deepEqual(failure(`${counts}counts["b"] += 1\nexit`), [
+  assert.deepEqual(failure('let counts = dict{ a: 1 }\ncounts["b"] += 1\nexit'), [
     "TSR061",
     'Dictionary has no key "b". Check counts.contains("b") first.',
   ]);
@@ -566,7 +563,7 @@ test("a mixed dict literal needs an explicit union", () => {
   assert.deepEqual(diagnostics('let mixed = dict{ a: 1, b: "x" }\nexit'), [
     [
       "TSV044",
-      `This dict mixes a whole number (integer) and text (string). A dict holds one type. To allow both, put the type before '=' in the declaration, as in ': (integer | string) dict'.`,
+      `This dict mixes a whole number (integer) and text (string). A dict holds one type. To allow both, declare it as 'let mixed: (integer | string) dict = dict{ a: 1, b: "x" }'.`,
       '"x"',
     ],
   ]);
@@ -597,7 +594,6 @@ test("dict values follow the declared or inferred type and keys must be distinct
         "say backup",
         "exit",
       ].join("\n"),
-      ["TSV081"],
     ),
     ['["first"]', '["text"]'],
   );
@@ -620,7 +616,7 @@ test("adding to a copy of an empty dict default takes the copy's own type", () =
     codes(
       'let backup = []\nlet table = dict{}\nlet copy = table.get("missing", default: backup)\ncopy.add(1)\nbackup.add("text")\nexit',
     ),
-    [["TSV081", '"missing"']],
+    [],
   );
 });
 
@@ -682,7 +678,7 @@ test("get's default has the value type or is null, and types only the result", (
   // A null default gives an optional value, which a test narrows.
   const optional = [
     "let scores = dict{ anna: 3 }",
-    'let s = scores.get(["bea"].random, default: null)',
+    'let s = scores.get("bea", default: null)',
     'let a = scores.get("anna", default: null)',
   ];
   assert.deepEqual(
@@ -712,17 +708,14 @@ test("get's default has the value type or is null, and types only the result", (
       ],
       [
         "TSV041",
-        "'t' is declared as true or false (boolean), so it cannot take a whole number (integer) or null. To allow both, put the type before '=' in the declaration, as in ': boolean | integer | null'.",
+        "'t' is declared as true or false (boolean), so it cannot take a whole number (integer) or null. To allow both, declare it as 'let t: boolean | integer | null = a'.",
         "a",
       ],
     ],
   );
   // A default of another type is a compile error (V30 §18, §40), unless the result lands directly in a place with a
   // written union that holds both.
-  const either = [
-    "let scores = dict{ anna: 3 }",
-    'let u = scores.get(["bea"].random, default: "none")',
-  ];
+  const either = ["let scores = dict{ anna: 3 }", 'let u = scores.get("bea", default: "none")'];
   assert.deepEqual(
     marked([...either, "if u is string {", '    say "Text: ${u}"', "}", "exit"].join("\n")),
     [["error", "TSV041", '"none"']],
@@ -731,7 +724,7 @@ test("get's default has the value type or is null, and types only the result", (
     says(
       [
         "let scores = dict{ anna: 3 }",
-        'let u: integer | string = scores.get(["bea"].random, default: "none")',
+        'let u: integer | string = scores.get("bea", default: "none")',
         "if u is string {",
         '    say "Text: ${u}"',
         "}",
@@ -748,7 +741,7 @@ test("get's default has the value type or is null, and types only the result", (
     marked(
       [
         "let scores = dict{ anna: 3 }",
-        'if scores.get(["bea"].random, default: "0") == 0 {',
+        'if scores.get("bea", default: "0") == 0 {',
         '    say "No score yet"',
         "} else {",
         '    say "Text is never a number"',
@@ -766,7 +759,7 @@ test("get's default has the value type or is null, and types only the result", (
         'for count in rounds.get("warmup", default: []) {',
         "    say count + 1",
         "}",
-        'say rounds.get(["cooldown"].random, default: []).length',
+        'say rounds.get("cooldown", default: []).length',
         "exit",
       ].join("\n"),
     ),
@@ -797,7 +790,7 @@ test("get's default has the value type or is null, and types only the result", (
     says(
       [
         "let names = dict{}",
-        'say names.get("b", default: null)',
+        'say names.get("a", default: null)',
         'names["b"] = "ann"',
         "for key, name in names {",
         "    say name.uppercase()",
@@ -810,7 +803,7 @@ test("get's default has the value type or is null, and types only the result", (
   // A read in a branch that narrowed the dict stores nothing into it, so the later text decides its type.
   assert.deepEqual(
     codes(
-      'let e = dict{}\nif e is integer dict {\n    say e.get("b", default: 0)\n}\ne["b"] = "x"\nexit',
+      'let e = dict{}\nif e is integer dict {\n    say e.get("a", default: 0)\n}\ne["b"] = "x"\nexit',
     ),
     [],
   );

@@ -55,7 +55,7 @@
 // packages ledger names, and each change given no ledger. A source is its part and place (`rowPlace`): identities only,
 // never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`); where an
 // answer no ledger holds does, or a base tree was not made, it prints the `apart` command, which shows both trees' (#8680), and with
-// `--by-change` the change where each moves; where a package line stands, the `apart-packages` command (#9506). Below the remainder stand the errors and warnings that the packages' report
+// `--by-change` the change where each moves. Below the remainder stand the errors and warnings that the packages' report
 // counts, the file of their places and the command that tells the changes apart (`told.mjs`, Q-833). Of several
 // ledgers, a class names the first in LIST's order whose replay has each source apart at all ("first apart at"): the
 // layer to look at, not a claim that it holds this difference; a source in no ledger has no layer on record. A
@@ -1167,13 +1167,6 @@ export function readOut({
       "",
       "What differs in each source, base beside head; the same with --by-change, at which change of the list each moves (background commands, which queue jobs and wait for them):",
       `CASES_JSON=${replay.cases} node tools/compiler-replay.mjs apart ${replay.prefix} --owner ${owner}`,
-    );
-
-  if (packagesUnheld.length > 0)
-    lines.push(
-      "",
-      "What differs in each package, base beside head, with no text of it (a background command, which queues jobs and waits for them):",
-      `node tools/compiler-replay.mjs apart-packages ${replay.evidence} --owner ${owner}`,
     );
 
   const out = Object.entries(batch.leftOut ?? {}).flatMap(([area, cases]) =>

@@ -1212,7 +1212,7 @@ test("&&, ||, !, and ?? each give one error that names the word, and parsing goe
     `TeaseScript writes 'not' with a space on each side instead of '!': if not a { say "not a" }`,
     "!",
   ];
-  const otherwise = spaced("otherwise", "??", 'say nickname otherwise "pet"');
+  const otherwise = spaced("otherwise", "??", 'let name = nickname otherwise "pet"');
   for (const [source, expected] of [
     ['let a = true\nlet b = false\nif a && b { say "x" }\nexit', [and]],
     ['let a = true\nif a || false { say "x" }\nexit', [or]],
@@ -1290,7 +1290,7 @@ test("a value the compiler knows is never null gets TSV062, which names the fall
   // An element read by index fails instead of giving null, so the warning names get with a default.
   assert.deepEqual(
     diagnostics(
-      'let items = [1, 2]\nlet toys = dict{ a: "rope" }\nlet key = "a"\nsay items[5] otherwise 0\nsay toys[key] otherwise "none"\nexit',
+      'let items = [1, 2]\nlet toys = dict{ a: "rope" }\nlet key = "b"\nsay items[5] otherwise 0\nsay toys[key] otherwise "none"\nexit',
     ).map((diagnostic) => diagnostic[2]),
     [
       unused(

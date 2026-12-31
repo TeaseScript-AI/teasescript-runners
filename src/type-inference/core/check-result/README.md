@@ -62,10 +62,8 @@ Governed by:
 - `answer-comparisons.ts`: an `askChoice` answer compared with a value no button returns (TSV046, V30 §19);
   `stored-asks.ts`: every `askChoice` stored into a variable that holds nothing else.
 - `query-from.ts`: a script query's `from:` that names no file that runs something (TST006, V30 §41).
-- `tag-picks.ts`: a `showImage tagged` no package image can match, a warning (TST002, V30 §41).
+- `tag-picks.ts`: a `showImage tagged` no package image can match (TST002, V30 §41).
 - `dict-keys.ts`: a dict literal's keys shown twice (TSV007).
-- `held-names.ts`: which names the dict or the object of a variable can ever hold (V30 §40), for
-  `../../missing-names.ts`; no other check asks it.
 - `known-regexes.ts`: a regex literal that no search can use (TSV064, V30 §8).
 - `start-values.ts`: a start value's `TSV055` where the analysis proves a list shown in `${…}` or a random element's
   receiver a list or set, a global's or a speaker property's (V30 §12, #5939), told with an operator's proved errors

@@ -79,6 +79,8 @@ export interface MessageSource {
   readonly ask: (site: SourceSite) => CompactAsk | null;
   /** What the operation at `site` is to the ask it stands in; `null` for one that advice on its operands may follow. */
   readonly inAsk: (site: SourceSite) => AskPlace | null;
+  /** Whether the file's code around a variable or a parameter named `name` takes a written union there (`NameUses`). */
+  readonly takesUnion: (name: string, file: number) => boolean;
   /** Whether a load of the project with another default than null may declare the type of the key `key` (`NameUses`). */
   readonly declaredKey: (key: string) => boolean;
   /**

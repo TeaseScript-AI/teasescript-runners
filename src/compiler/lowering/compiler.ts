@@ -82,7 +82,6 @@ import {
   withPartChecks,
   withConstantWrite,
   withTypeCheck,
-  withLastingId,
   withPlaceType,
   withFallbackCheck,
   repairedBy,
@@ -153,7 +152,6 @@ interface RegisteredHandler {
   readonly block: Block;
   readonly owner: "timer" | "media" | "button";
   readonly selfHandle: string | null;
-  readonly higherLevel: boolean;
   /** Whether it is in a global function, directly or through other blocks. */
   readonly global: boolean;
 }
@@ -274,7 +272,6 @@ export class InstructionCompiler {
       this.instructions.push({
         kind: "declareGlobal",
         name: declaration.name.name,
-        ...withLastingId(declaration.name),
         value: compileExpression(declaration.initial, this.typeChecks, this.coreChecks),
         ...withTypeCheck(this.typeChecks.get(declaration)),
         ...withPlaceType(declaration.typeAnnotation),
@@ -286,7 +283,6 @@ export class InstructionCompiler {
     this.instructions.push({
       kind: "declareSpeaker",
       name: declaration.name.name,
-      ...withLastingId(declaration.name),
       properties: declaration.properties.map((property) => ({
         name: property.name.name,
         value: compileExpression(property.value, this.typeChecks, this.coreChecks),
@@ -533,7 +529,6 @@ export class InstructionCompiler {
         this.instructions.push({
           kind: "declareBinding",
           name: statement.name.name,
-          ...withLastingId(statement.name),
           value: lowered.plan,
           ...withTypeCheck(this.typeChecks.get(statement)),
           ...withPartChecks(this.coreChecks.partChecks.get(statement)),
@@ -721,10 +716,9 @@ export class InstructionCompiler {
     block: Block,
     owner: "timer" | "media" | "button",
     selfHandle: string | null,
-    higherLevel: boolean,
   ): number {
     const id = this.#functionIdBase + this.declarations.length + this.#handlers.length + 1;
-    this.#handlers.push({ block, owner, selfHandle, higherLevel, global: this.#global });
+    this.#handlers.push({ block, owner, selfHandle, global: this.#global });
     return id;
   }
 
@@ -750,7 +744,6 @@ export class InstructionCompiler {
     this.functions.push({
       id,
       handler: registered.owner,
-      ...(registered.higherLevel ? { higherLevel: true } : {}),
       global: registered.global,
       selfHandle: registered.selfHandle,
       name:
@@ -829,7 +822,6 @@ export class InstructionCompiler {
       global: declaration.global,
       selfHandle: null,
       name: declaration.name.name,
-      ...withLastingId(declaration.name),
       declarationSpan: planSpan(declaration.span),
       parameters: declaration.parameters.map((parameter, index) => ({
         name: parameter.name.name,
