@@ -3,6 +3,7 @@
 import type { Expression, GlobalStatement, Statement } from "../../../ast.js";
 import { expressionChildren } from "../../../expression-children.js";
 import { listDraw } from "../../../list-methods.js";
+import { enumUseOf } from "../../../operation-checks.js";
 import type { TypePlan, TypePlanName } from "../../../plan/model.js";
 import { startValueOwner, type StartValueUse } from "../../../start-value-rules.js";
 import { writtenConstant } from "../../../written-constant.js";
@@ -89,7 +90,8 @@ export function startValueRefusal(
     ),
   );
   for (const statement of index.statements) {
-    if (statement.kind !== "globalStatement") continue;
+    // (nothing sets the constant of an enum: the plan has its data where it is read, `bindEnums`)
+    if (statement.kind !== "globalStatement" || statement.ofEnum !== undefined) continue;
     if (erred.has(statement) || ofLiterals(answers, statement.initial)) continue;
     const type = enforced(statement);
     if (type === null || leavesPartOpen(answers, type))
@@ -100,7 +102,7 @@ export function startValueRefusal(
 
 /**
  * Whether a start value is written of constants alone (`writtenConstant`): one, `script("…")`, or a list, set, dict or
- * object literal of such, with parentheses anywhere.
+ * object literal of such, with parentheses anywhere. An enum's data is, as is a part of it.
  */
 function ofLiterals(answers: Answers, value: Expression): boolean {
   const pending: Expression[] = [value];
@@ -108,6 +110,7 @@ function ofLiterals(answers: Answers, value: Expression): boolean {
     if (writtenConstant(next, () => answers.messageWork(1)) !== null) continue;
     // (the parentheses opened here are among the expressions charged above)
     const node = unwrap(next);
+    if (enumUseOf(node) !== undefined) continue;
     switch (node.kind) {
       case "callExpression": {
         const path = node.arguments[0];
