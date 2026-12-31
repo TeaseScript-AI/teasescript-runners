@@ -220,6 +220,7 @@ function memoryStorage(scope: string) {
       entries.clear();
       for (const { key, value } of next) entries.set(key, value);
     },
+    move: async () => {},
     clear: async () => entries.clear(),
   };
   return { entries, provider };

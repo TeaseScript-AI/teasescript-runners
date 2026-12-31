@@ -79,6 +79,7 @@ export function withCapturedMedia(
         await promote(capturedMediaReferences(value));
         await values.write(key, value);
       }),
+    move: (moves) => enqueue(() => values.move(moves)),
     replace: (entries) =>
       enqueue(async () => {
         for (const entry of entries) await promote(capturedMediaReferences(entry.value));
@@ -210,6 +211,7 @@ export function capturedMediaStorage(
     scope: provider.scope,
     load: async () => (await ready, storage.load()),
     write: async (key, value) => (await ready, storage.write(key, value)),
+    move: async (moves) => (await ready, storage.move(moves)),
     replace: async (entries) => (await ready, storage.replace(entries)),
     clear: async () => (await ready, storage.clear()),
     flush: async () => (await ready, storage.flush()),
@@ -220,6 +222,7 @@ export function capturedMediaStorage(
         scope: provider.scope,
         load: async () => (await ready, view.load()),
         write: async (key, value) => (await ready, view.write(key, value)),
+        move: async (moves) => (await ready, view.move(moves)),
         replace: async (entries) => (await ready, view.replace(entries)),
         clear: async () => (await ready, view.clear()),
       };

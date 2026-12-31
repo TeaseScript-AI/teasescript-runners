@@ -190,6 +190,34 @@ repeat 2 {
 say total // 10; step is not visible here
 ```
 
+### Lasting IDs: `name~k3x9m`
+
+**Syntax:** `global name~ID = value` · `global const name~ID = value` · `function name~ID { … }` · `speaker name~ID { … }` ·
+at the top level of a file `let name~ID = value` · `const name~ID = value`
+· in a key `load("key~ID", default: value)` · `load("part~ID.${name}", default: value)`
+
+The ID stays when a creator renames the thing, so that a save still finds it. The tools are to write it; never make one
+up. It stands once, where the name is made; everywhere else write the name alone.
+
+- **A storage key** has its ID at each `load`, and at its `save` only where nothing loads it. Write `save` and `delete`
+  with the key alone. In a key with `${`, the ID stands before the first one and is of every key with that fixed part.
+- **Fails:** an ID at a use, a local variable, a parameter or a label; signs other than five digits or small letters
+  without `i`, `l`, `o` and `u`; one ID on two things; two IDs for one key; when it runs, a key worked out in play that
+  holds an ID.
+- **What a new name still loses:** the value of a player who never played the release that first had the ID; a key worked
+  out wholly in play, and a saved list of key names. Going back to a release without the ID starts at the defaults.
+- **Status:** Built for storage keys. A session kept in the middle does not use the ID of a name yet (#9512) ·
+  [§14](specifications/accepted-syntaxes-v30.md#lasting-ids)
+
+```tease
+let score~k3x9m = 0
+score += 5
+say "You have ${score} points."
+
+let best = load("best~m4q8t", default: 0)
+if score > best { save score as "best" }
+```
+
 ### Types
 
 **Syntax:** `string` `boolean` `integer` `number` `date` `time` `datetime` `absoluteDateTime` `duration`

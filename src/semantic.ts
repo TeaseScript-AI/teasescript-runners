@@ -72,6 +72,9 @@ import {
   validateShowPopupArguments,
 } from "./semantic/call-arguments.js";
 import { semanticCode, type NamePassCode } from "./semantic/diagnostics.js";
+import type { StorageKeyPlan } from "./plan/model.js";
+import { reportLastingIds } from "./semantic/lasting-ids.js";
+import { reportKeyIds, writtenKey } from "./semantic/key-ids.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
 import { versionFault } from "./semantic/header-version.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
@@ -164,6 +167,8 @@ export interface FileSemanticResult {
    * script runs may be, or `null` for any (see `ProjectNames.computedMedia`).
    */
   readonly computedMedia: ReadonlySet<string> | null;
+  /** The storage keys of the whole project that have a lasting ID. */
+  readonly keys: readonly StorageKeyPlan[];
   /** The variables each timer, media, or button block shares with the code that created it (V30 §14). */
   readonly captures: ReadonlyMap<Block, readonly string[]>;
   /** The declarations of the shared variables that a block assigns or changes in place, with how. */
@@ -217,6 +222,7 @@ export function validateProjectSemantics(
   onFile: (file: number) => void = () => {},
 ): readonly FileSemanticResult[] {
   const project = new ProjectNames(files, options);
+  const taken = reportLastingIds(project, files, validate);
   const validators = files.map((file, index) => {
     if (!validate(index)) return null;
     onFile(index);
@@ -228,6 +234,7 @@ export function validateProjectSemantics(
     validator.validate(file.program);
     return validator;
   });
+  const keys = reportKeyIds(project, taken);
   return project.diagnostics.map((diagnostics, index) =>
     Object.freeze({
       diagnostics: Object.freeze([...diagnostics]),
@@ -238,6 +245,7 @@ export function validateProjectSemantics(
       targetFiles: () => validators[index]?.targetFiles() ?? new Map<Statement, TargetFiles>(),
       referencedScripts: project.referencedScripts,
       computedMedia: project.computedMedia,
+      keys,
       captures: validators[index]?.captures ?? new Map<Block, readonly string[]>(),
       sharedWrites: validators[index]?.sharedWrites ?? new Map<VariableSite, Sharing>(),
       writtenLets: validators[index]?.writtenLets ?? new Set<LetStatement>(),
@@ -818,11 +826,13 @@ export class SemanticValidator {
           this.validateExpression(argument.value, scope, null);
         return;
       case "saveStatement":
+        this.project.keyUses.set(statement, this.file);
         this.validateExpression(statement.value, scope, null);
         this.validateExpression(statement.key, scope, null);
         reportOwnedKey(this, statement.key);
         return;
       case "deleteStatement":
+        this.project.keyUses.set(statement, this.file);
         this.validateExpression(statement.key, scope, null);
         reportOwnedKey(this, statement.key);
         return;
@@ -1417,14 +1427,14 @@ export class SemanticValidator {
       case "showCameraExpression":
         return;
       case "loadExpression":
+        this.project.keyUses.set(expression, this.file);
         yield* compileChild(this.#validateExpressionTask(expression.key, scope, contextualSpeaker));
         reportOwnedKey(this, expression.key);
         if (expression.defaultValue === null) {
-          const key = staticText(expression.key);
           this.report(
             semanticCode.argumentCount,
             missingDefaultMessage(
-              `load(${key === undefined ? "key" : JSON.stringify(key)}, default: value)`,
+              `load(${writtenKey(expression.key) ?? "key"}, default: value)`,
               "for a key that has not been saved",
               choiceTookDefaultFix(expression.key) ??
                 "Add one, such as 'default: 0', or 'default: null' to check for a missing value with '!= null'.",
@@ -1565,7 +1575,7 @@ export class SemanticValidator {
             const hint =
               this.#sayStatementValues.has(expression) &&
               (name === "skippable" || name === "unskippable")
-                ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, such as 'let line = say ${name} ("Hi", instant)', takes its text in parentheses.`
+                ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, as behind a '=', takes its text in parentheses, as in 'say ${name} ("Hi", instant)'.`
                 : this.#askQuestions.has(expression) && (name === "bubble" || name === "prose")
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
                   : this.#inSessionDeclaration

@@ -6,6 +6,7 @@ import {
 } from "../project-paths.js";
 import { isOwnRelease } from "../release.js";
 import { isCanonicalTagList, type Tag } from "../tags.js";
+import { isLastingId } from "../lasting-id.js";
 import { type InstructionDraw, OPERAND_DRAW_KINDS } from "./instruction-draws.js";
 import type {
   FileStoreCall,
@@ -13,6 +14,7 @@ import type {
   LockCall,
   PartCheckPlan,
   PlanSourceLocation,
+  StorageKeyPlan,
   TypeCheckPlan,
   TypePlan,
 } from "./model.js";
@@ -24,6 +26,7 @@ import {
   ascending,
   distinct,
   exactly,
+  type Fielded,
   type Fields,
   filled,
   flag,
@@ -32,6 +35,7 @@ import {
   nullable,
   numberOf,
   oneOf,
+  optional,
   ordered,
   type Part,
   record,
@@ -87,6 +91,30 @@ const PART_CHECKS = planPart<readonly PartCheckPlan[]>("partChecks", (owner, err
 /** An operand of an instruction, by the place of the table that has its span. */
 export const PLACE = numberOf("place");
 
+/** Beside a name, the ID its source gives it there. */
+const ITS_LASTING_ID = such(text, isLastingId, "must be a lasting ID");
+const LASTING_ID = optional(ITS_LASTING_ID);
+
+/** `InstructionPlan.keys`, as the plan and the table have it. */
+export const STORAGE_KEYS: Part<readonly StorageKeyPlan[]> = such(
+  ordered(
+    list(
+      record({
+        name: such(text, (name) => name !== "", "must have a sign"),
+        lastingId: ITS_LASTING_ID,
+        family: optional(exactly(true)),
+      }),
+    ),
+    (key, before) =>
+      before.name === key.name
+        ? key.family === true && before.family === undefined
+        : before.name < key.name,
+    "must follow the one before it in name order, a whole key before a family",
+  ),
+  (keys) => new Set(keys.map(({ lastingId }) => lastingId)).size === keys.length,
+  "must give each key a lasting ID of its own",
+);
+
 /** The checks a stored value has to pass, as the instruction that stores it says. */
 const CHECKS = record({ typeCheck: nullable(TYPE_CHECK), partChecks: nullable(PART_CHECKS) });
 
@@ -120,8 +148,8 @@ const LOCK_CALLS = {
  */
 export const SITES = {
   // `declaredIn`: whose source declares it, its instruction being in `main.tease`'s start.
-  declareGlobal: { name: text, declaredIn: FILE, loaded: LOADED },
-  declareSpeaker: { name: text, declaredIn: FILE },
+  declareGlobal: { name: text, lastingId: LASTING_ID, declaredIn: FILE, loaded: LOADED },
+  declareSpeaker: { name: text, lastingId: LASTING_ID, declaredIn: FILE },
   setDefaultSpeaker: {},
   copyPlayerProfile: {},
   enterScope: {},
@@ -218,9 +246,9 @@ type BareKind = {
 export type ProgramSite = { readonly span: PlanSourceLocation } & (
   | { readonly kind: BareKind }
   | {
-      readonly [K in Exclude<keyof SiteFields, BareKind>]: { readonly kind: K } & {
-        readonly [F in keyof SiteFields[K]]: ValueOf<SiteFields[K][F]>;
-      };
+      readonly [K in Exclude<keyof SiteFields, BareKind>]: { readonly kind: K } & Fielded<
+        SiteFields[K]
+      >;
     }[Exclude<keyof SiteFields, BareKind>]
 );
 
@@ -261,7 +289,7 @@ const SLOTS = list(
 /** A variable, with what declares it; its scope follows from that but for a `local`. */
 const VARIABLE_ROW = kinds({
   /** A file's own, whose root region opens at `at`. */
-  root: { name: text, at: INSTRUCTION },
+  root: { name: text, lastingId: LASTING_ID, at: INSTRUCTION },
   local: { name: text, scope: record({ kind: oneOf("region", "scope", "loop"), at: INSTRUCTION }) },
   /** One of a function's, in the function's order. */
   parameter: { name: text, functionId: FUNCTION },
@@ -295,7 +323,13 @@ const FILES = ordered(
       sites: filled(SITE),
       functions: list(
         // `higherLevel`: only of a block, which starts over any block of the common level.
-        record({ name: text, slots: SLOTS, sites: filled(SITE) }, { higherLevel: exactly(true) }),
+        record({
+          name: text,
+          lastingId: LASTING_ID,
+          higherLevel: optional(exactly(true)),
+          slots: SLOTS,
+          sites: filled(SITE),
+        }),
       ),
     }),
   ),
@@ -331,6 +365,7 @@ export const TABLE_FACTS = record({
     (type, before) => before.key < type.key,
     "must follow the one before it in key order",
   ),
+  keys: STORAGE_KEYS,
   /** `ResumeLayout.boundaries`. */
   boundaries: ascending(INSTRUCTION),
   /** `ResumeRows.untaken`. */
@@ -345,7 +380,10 @@ export interface TableFacts extends ValueOf<typeof TABLE_FACTS> {}
 export type SlotRow = ValueOf<typeof SLOTS>[number];
 
 /** What a play reads of its plan: what the table holds, in the plan's one numbering, and what follows from it. */
-export interface ProgramFacts extends Pick<TableFacts, "images" | "release" | "storageTypes"> {
+export interface ProgramFacts extends Pick<
+  TableFacts,
+  "images" | "release" | "storageTypes" | "keys"
+> {
   /** All of `main.tease`, for what belongs to no instruction. */
   readonly mainSpan: PlanSourceLocation;
   /** The names of the globals and speakers a start declares, in order, which no global of the host may have. */
@@ -427,6 +465,7 @@ export interface FileFacts extends Pick<TableFacts["files"][number], "path" | "t
 export interface FunctionFacts {
   readonly id: number;
   readonly name: string;
+  readonly lastingId?: string;
   readonly creator: number | null;
   readonly handler: BlockHandler | null;
   readonly higherLevel: boolean;

@@ -1,6 +1,15 @@
 import { parseChild, type ParseTask } from "../parse-continuation.js";
-import type { Expression, DeleteStatement, LoadExpression, SaveStatement } from "../ast.js";
+import type {
+  DeleteStatement,
+  Expression,
+  KeyLastingId,
+  LoadExpression,
+  SaveStatement,
+  StringText,
+} from "../ast.js";
 import { startsCallForm } from "../language-facts.js";
+import { isLastingId } from "../lasting-id.js";
+import { createSourcePosition, createSourceSpan, type SourceSpan } from "../source.js";
 import { TokenKind } from "../token.js";
 import type { Parser } from "./statement-parser.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
@@ -57,7 +66,7 @@ export function parseDeleteStatement(parser: Parser): DeleteStatement | null {
 function parseStorageKey(parser: Parser, after: "as" | "delete"): Expression | null {
   const mark = parser.mark();
   const key = parser.parseStorageOperand(NO_STORAGE_DELIMITERS);
-  if (key !== null) return key;
+  if (key !== null) return withKeyIds(key);
   parser.reportMissing(
     mark,
     parserDiagnosticCode.expectedStorageKey,
@@ -99,7 +108,7 @@ export function* parseLoadExpression(parser: Parser): ParseTask<LoadExpression |
     }
     return Object.freeze({
       kind: "loadExpression",
-      key: parts.value,
+      key: withKeyIds(parts.value),
       defaultValue: parts.options.get("default") ?? null,
       span: copySpan(call.span),
     });
@@ -149,8 +158,83 @@ export function* parseLoadExpression(parser: Parser): ParseTask<LoadExpression |
   }
   return Object.freeze({
     kind: "loadExpression",
-    key,
+    key: withKeyIds(key),
     defaultValue,
     span: spanFrom(command.span, (defaultValue ?? key).span),
   });
+}
+
+/**
+ * `key` with the lasting IDs of its text apart (`StringLiteral.keyIds`), so that everything else reads the text that the
+ * engine looks up, `points` for `"points~k3x9m"`. A `~` before other signs is a sign of the key, and one in a key that
+ * is worked out, as in `"points" + suffix`, is only seen when the script runs.
+ */
+function withKeyIds(key: Expression): Expression {
+  if (key.kind === "parenthesizedExpression") {
+    const expression = withKeyIds(key.expression);
+    return expression === key.expression ? key : Object.freeze({ ...key, expression });
+  }
+  if (key.kind !== "stringLiteral") return key;
+  const whole = key.parts.every((part) => part.kind === "stringText");
+  const keyIds: KeyLastingId[] = [];
+  const parts = key.parts.map((part, index) => {
+    if (part.kind !== "stringText") return part;
+    const found = lastingIdsIn(part.value);
+    if (found.length === 0) return part;
+    const spans = lastingIdsIn(part.raw).map((at) => idSpan(part, at));
+    let value = "";
+    let end = 0;
+    found.forEach((at, nth) => {
+      value += part.value.slice(end, at);
+      end = at + ID_LENGTH;
+      keyIds.push(
+        Object.freeze({
+          id: part.value.slice(at + 1, end),
+          place:
+            index > 0
+              ? "behindValue"
+              : value === ""
+                ? "noName"
+                : whole && end < part.value.length
+                  ? "notLast"
+                  : !whole && nth > 0
+                    ? "second"
+                    : "own",
+          span: spans[nth]!,
+        }),
+      );
+    });
+    return Object.freeze({ ...part, value: value + part.value.slice(end) });
+  });
+  return keyIds.length === 0
+    ? key
+    : Object.freeze({ ...key, parts: Object.freeze(parts), keyIds: Object.freeze(keyIds) });
+}
+
+/** The `~` and the five signs behind it. */
+const ID_LENGTH = 6;
+
+/** Where each lasting ID in `text` starts, at its `~`. None where the word goes on behind the five signs. */
+function lastingIdsIn(text: string): readonly number[] {
+  const found: number[] = [];
+  for (let at = text.indexOf("~"); at !== -1; at = text.indexOf("~", at + 1))
+    if (
+      isLastingId(text.slice(at + 1, at + ID_LENGTH)) &&
+      !/^[\p{L}\p{N}_]/u.test(text.slice(at + ID_LENGTH, at + ID_LENGTH + 2))
+    )
+      found.push(at);
+  return found;
+}
+
+/** The span of the lasting ID that starts at `at` in `raw`, the source of a text. */
+function idSpan({ raw, span: { start } }: StringText, at: number): SourceSpan {
+  const lines = raw.slice(0, at).split("\n");
+  const column = lines.at(-1)!.length + (lines.length === 1 ? start.column : 0);
+  const position = (offset: number) =>
+    createSourcePosition(
+      start.offset + at + offset,
+      start.line + lines.length - 1,
+      column + offset,
+    );
+  return createSourceSpan(position(0), position(ID_LENGTH));
 }

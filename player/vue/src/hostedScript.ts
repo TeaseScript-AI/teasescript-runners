@@ -12,6 +12,7 @@ import type { PlayerSessionStart, PreparedRelease, ScriptSource } from "./sessio
 import { endsQuietly, type PlayerBridge } from "../../runtime/player-bridge.js";
 import { BridgeRequestError, BridgeStartupError } from "../../engine-bridge/client.js";
 import type { ScriptIdentity } from "../../runtime/script-identity.js";
+import type { PlanMetadata } from "../../engine-bridge/plan-facts.js";
 
 export type { ScriptIdentity };
 
@@ -114,6 +115,7 @@ type Preparation =
       readonly issuer: PlayerBridge;
       /** Whether the plan contains a photo-capture or camera-view instruction (`PlanMetadata`, the host's). */
       readonly camera: boolean;
+      readonly keys: PlanMetadata["keys"];
       readonly identity: ScriptIdentity;
       readonly source: ScriptSource;
       /** Makes a candidate's preparation the source a replacement prepares again (#6334); the page's own is already. */
@@ -205,6 +207,7 @@ export function prepareHostedScript(
         plan: held.plan,
         issuer: held.issuer,
         camera: held.camera,
+        keys: held.keys,
         options: () => ({
           ...player.scriptStorageOptions(),
           // Captured at Start: the session keeps this zone, presentation, and clock until a Continue.
@@ -288,11 +291,11 @@ async function prepareLoaded(
 }
 
 /**
- * A prepared plan with what Start needs of `prepare`'s reply: its token, the host that gave it, and its camera fact
- * (`PlanMetadata`).
+ * A prepared plan with what Start needs of `prepare`'s reply: its token, the host that gave it, and its camera fact and
+ * keys (`PlanMetadata`).
  */
 function preparation(
-  reply: { readonly plan: string; readonly metadata: { readonly camera: boolean } },
+  reply: { readonly plan: string; readonly metadata: Pick<PlanMetadata, "camera" | "keys"> },
   issuer: PlayerBridge,
   identity: ScriptIdentity,
   source: ScriptSource,
@@ -303,6 +306,7 @@ function preparation(
     plan: reply.plan,
     issuer,
     camera: reply.metadata.camera,
+    keys: reply.metadata.keys,
     identity,
     source,
     remember,

@@ -158,6 +158,7 @@ class MemoryProvider implements ScriptStorageProvider {
     this.entries.clear();
     for (const { key, value } of entries) this.entries.set(key, value);
   }
+  async move() {}
   async clear() {
     await this.replace([]);
   }

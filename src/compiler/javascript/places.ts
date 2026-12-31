@@ -1,9 +1,9 @@
 import {
   type DebugRows,
   GENERATED_TABLE_FORMAT,
-  GENERATED_TABLE_VERSION,
   type GeneratedTable,
   openingInstructions,
+  GENERATED_TABLE_VERSION,
 } from "../../plan/generated-table.js";
 import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { PlanAnalyses } from "../../plan/plan-analyses.js";

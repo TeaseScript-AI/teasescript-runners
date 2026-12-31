@@ -512,6 +512,7 @@ function keptBrowser() {
       else entries.set(key, value);
     },
     replace: async (next) => replace(next),
+    move: async () => {},
     clear: async () => entries.clear(),
   };
   const kept = memoryKeptSessionStore();

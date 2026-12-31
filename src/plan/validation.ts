@@ -7,6 +7,7 @@ import {
   type InstructionPlan,
 } from "./model.js";
 import { analyzeInstructionStream } from "./instruction-stream-analyses.js";
+import { STORAGE_KEYS } from "./program-facts.js";
 import { collectFunctionIds } from "./instruction-stream-analyses/function-definitions.js";
 import { validateWholePlanRules } from "./instruction-stream-analyses/whole-plan-rules.js";
 import {
@@ -54,6 +55,7 @@ export function validateCapturedInstructionPlan(value: unknown): PlanValidationR
   validatePlanImages(value.images, errors);
   validateRelease(value.release, errors);
   validateStorageTypes(value.storageTypes, errors);
+  validateStorageKeys(value.keys, errors);
   const temporaryCount = nonNegativeSafeInteger(value.temporaryCount) ? value.temporaryCount : -1;
   if (temporaryCount < 0) {
     errors.push(
@@ -106,6 +108,7 @@ const PLAN_FIELDS = [
   "functions",
   "instructions",
   "storageTypes",
+  "keys",
 ];
 
 function validateRelease(value: unknown, errors: PlanValidationError[]): void {
@@ -147,6 +150,11 @@ function validateStorageTypes(value: unknown, errors: PlanValidationError[]): vo
     }
     validateTypePlan(entry.type, `${path}.type`, errors);
   }
+}
+
+function validateStorageKeys(value: unknown, errors: PlanValidationError[]): void {
+  const fault = STORAGE_KEYS.fault(value, () => false);
+  if (fault !== null) errors.push(planError("TSC002", `Plan keys${fault}.`, "$.keys"));
 }
 
 /** The image catalog: unique package paths in order, each with canonical tags in name order (ADR 0023). */

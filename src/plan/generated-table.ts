@@ -7,6 +7,7 @@ import {
   list,
   nullable,
   oneOf,
+  optional,
   type Part,
   record,
   such,
@@ -21,7 +22,8 @@ import { isRecord } from "../values/records.js";
 // reads (`program-facts.ts`), and what the debug form's play reads beside them.
 
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
-export const GENERATED_TABLE_VERSION = 6;
+/** (Version 7 was that of a table with a lasting ID, which an earlier play refused by it.) */
+export const GENERATED_TABLE_VERSION = 8;
 
 const LEVEL = such(whole, (level) => level > 0, "must be a whole number from 1");
 
@@ -47,45 +49,42 @@ const DEBUG = record({
   units: list(record({ instruction: INSTRUCTION, unit: UNIT })),
   /** `eventEdges`' rows. `trigger`: only the driver holds there (#4387). */
   events: list(
-    record(
-      { role: oneOf("entry", "label", "await", "completedCall", "boundary"), resume: whole },
-      { trigger: exactly("transferCleanup") },
-    ),
+    record({
+      role: oneOf("entry", "label", "await", "completedCall", "boundary"),
+      resume: whole,
+      trigger: optional(exactly("transferCleanup")),
+    }),
   ),
   /** The reads of a prepared reference that a method is called on. */
   receivers: list(record({ at: PLACE, temporary: whole })),
 });
 
-const TABLE = record(
-  {
-    format: exactly(GENERATED_TABLE_FORMAT),
-    version: exactly(GENERATED_TABLE_VERSION),
-    generator: LEVEL,
-    /** The interface level of the entries the module calls (`RUNTIME_ABI`), which a build load requires to be its own. */
-    runtimeAbi: LEVEL,
-    /** The plan it was generated from, as Debug's source sidecar binds to it (`validatedPlanSha256`). */
-    planSha256: such(text, (hash) => /^[0-9a-f]{64}$/u.test(hash), "must be a SHA-256"),
-    /** That plan's revision, by which a kept session tells an update of the Playroom from a changed script (#3875). */
-    planVersion: LEVEL,
-    facts: TABLE_FACTS,
-    /**
-     * By their ID: an instruction, for its own span, or one operand of it. The file follows from the instruction. The
-     * `first` of `openingInstructions` come first.
-     */
-    places: list<number | { readonly instruction: number; readonly span: TableSpan }>(placeRow()),
-    /** By file: what gives the spans in its source their lines and columns. */
-    spanLines: list(SPAN_LINES),
-  },
-  {
-    /**
-     * Only for a module generated under `unadmitted: "stop"` (`GenerationOptions`), a test instrument: a build load
-     * refuses such a table unless a test asks for it.
-     */
-    unadmitted: exactly("stop"),
-    /** Only in the debug form (`GenerationOptions.form`). */
-    debug: DEBUG,
-  },
-);
+const TABLE = record({
+  format: exactly(GENERATED_TABLE_FORMAT),
+  version: exactly(GENERATED_TABLE_VERSION),
+  generator: LEVEL,
+  /** The interface level of the entries the module calls (`RUNTIME_ABI`), which a build load requires to be its own. */
+  runtimeAbi: LEVEL,
+  /** The plan it was generated from, as Debug's source sidecar binds to it (`validatedPlanSha256`). */
+  planSha256: such(text, (hash) => /^[0-9a-f]{64}$/u.test(hash), "must be a SHA-256"),
+  /** That plan's revision, by which a kept session tells an update of the Playroom from a changed script (#3875). */
+  planVersion: LEVEL,
+  facts: TABLE_FACTS,
+  /**
+   * By their ID: an instruction, for its own span, or one operand of it. The file follows from the instruction. The
+   * `first` of `openingInstructions` come first.
+   */
+  places: list<number | { readonly instruction: number; readonly span: TableSpan }>(placeRow()),
+  /** By file: what gives the spans in its source their lines and columns. */
+  spanLines: list(SPAN_LINES),
+  /**
+   * Only for a module generated under `unadmitted: "stop"` (`GenerationOptions`), a test instrument: a build load
+   * refuses such a table unless a test asks for it.
+   */
+  unadmitted: optional(exactly("stop")),
+  /** Only in the debug form (`GenerationOptions.form`). */
+  debug: optional(DEBUG),
+});
 
 function placeRow(): Part<number | { readonly instruction: number; readonly span: TableSpan }> {
   const operand = record({ instruction: INSTRUCTION, span: TABLE_SPAN });

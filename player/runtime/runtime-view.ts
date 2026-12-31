@@ -1,4 +1,4 @@
-import type { InteractionAccessibleName } from "../../src/plan/model.js";
+import type { InteractionAccessibleName, StorageKeyPlan } from "../../src/plan/model.js";
 import { IMAGE_SKIP_TEXT } from "../../src/image-input.js";
 import { PLAYER } from "../../src/speaker-terms.js";
 import { DEFAULT_TEMPORAL_CONTEXT, type TemporalContext } from "../../src/temporal.js";
@@ -112,6 +112,8 @@ export interface PlayerSession extends PlayerSessionView {
   readonly missingNames: readonly MissingName[];
   /** The key Debug's rewind history names this session's event log by. */
   readonly historyKey: string;
+  /** The storage keys of its release that have a lasting ID (`storageSlots`). */
+  readonly keys: readonly StorageKeyPlan[];
   /**
    * What all publications of the session share (its store): while any of them is reachable, the host keeps the
    * session; once none is, the bridge releases it there.
