@@ -144,7 +144,6 @@ export const KINDS_UNSEEN = [
 export const VALUES_UNSEEN = [
   "a wrong value of the right kind",
   "what the compiler does not know the kind of, as data from outside",
-  "some paths through a key of a dict or a worked-out number in a list that the script tests with `is`, `case is` or a comparison with `null`, at each read of the same path",
   "what the compiler made for itself",
   "what leaves no value of its own in the program, as a literal or what `+=` leaves in a variable, until an expression reads it",
   "some rounds of a loop, for a value's parts and for a value such as a duration or a date",

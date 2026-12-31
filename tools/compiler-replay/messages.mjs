@@ -132,7 +132,7 @@ export function messages({ positional, options }) {
   if (ids === null) return 0;
   const cases = process.env.CASES_JSON;
   const again = `${cases === undefined ? "" : `CASES_JSON=${quoted(cases)} `}node tools/compiler-replay.mjs messages ${trees.args} --owner ${owner} ${options.json === undefined ? "" : `--json ${quoted(options.json)} `}--jobs ${ids.join(",")}`;
-  const { rows, short, partial } = rowsOf(campaign, owner, ids, sources, {
+  const { rows, short } = rowsOf(campaign, owner, ids, sources, {
     again,
     given: options.jobs !== undefined,
     commits: trees.recorded,
@@ -152,7 +152,6 @@ export function messages({ positional, options }) {
     silent.set(how, (silent.get(how) ?? 0) + 1);
   }
   const lines = [
-    ...partial,
     trees.line,
     `${made.length} of ${rows.length} scripts compared, ${differing.length} differ`,
     ...linesBy(

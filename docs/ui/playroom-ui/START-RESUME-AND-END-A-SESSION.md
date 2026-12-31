@@ -117,18 +117,16 @@ and Exit is there (owner, 2026-12-23, #8243). The hallway
 shows the Tease's title (its heading and the page's title, which names the room while one plays) and "by" its author
 once, from the host, then for the Playroom one choice:
 **Continue** where a session is kept and not ended, with **Restart session** below it, else **Start**. The primary choice takes
-focus, after a room's Exit the one of that room's group. While the host's answer about the Tease takes longer than a
-moment, as while the playground server compiles a large one, the hallway shows its waiting state, and a screen reader
-hears "Opening this Tease…" (#9606). During the initial read of the kept session, the choices' place stays empty; a choice comes only from a read that
+focus, after a room's Exit the one of that room's group. During the initial read of the kept session, the choices' place stays empty; a choice comes only from a read that
 succeeded. A read that fails or does not answer within 10 seconds, on load, when the page is shown again or on the
-return from the room, shows the card "Browser
+return from the room, and a save whose check cannot finish (its Debug form did not load), show the card "Browser
 storage didn't respond" and "We couldn't load your session or saved data. Try again." with **Try again**, focused, which
 reads again: the button stays, focused and unavailable, and after a moment the card says "Checking again…" (owner, 92775
 and 94397 on #5853; "Checking again…" a proposal). A card's one action stands centred under it, as Start does (94397).
 In its place, a Tease that cannot start shows "This Tease can't start" and "The
 creator needs to fix an error in this Tease.", one that cannot be found "This Tease can't be opened" and "This Tease
 couldn't be found.", and a kept session that cannot continue, as one kept with another build than the one served or
-whose save the build refuses, or whose stored events its room refuses once Continue is pressed, "Your session can't continue" and "You'll need to start again. Your saved data won't be
+whose save the build refuses, "Your session can't continue" and "You'll need to start again. Your saved data won't be
 lost." above Start (owner, 92775 and 94397 on #5853; 97671 on #6097), with **Technical details** saying why; a file it cannot
 read, or a load that failed, keeps the start page's words. A session kept with a build other than the page's is judged by the build the host
 serves now, which the page then plays (92047 on #6099). The unhosted Playroom and its debug room keep their start pages, which read a kept

@@ -1,6 +1,5 @@
 import { adoptParsedJson } from "../../external-data-capture.js";
 import { isNativeStackExhaustion } from "../../stack-exhaustion.js";
-import { meetsInterface, otherInterface } from "../entries/abi.js";
 import { MAX_TEXT_LENGTH } from "../values/text-length.js";
 import { textSha256 } from "../values/sha256.js";
 import {
@@ -23,6 +22,12 @@ export interface SaveCodeIdentity {
   readonly generator: number;
   /** A positive safe integer. */
   readonly runtimeAbi: number;
+}
+
+/** What the reader checks a save against: the loaded build's identity and the interface levels this runtime runs. */
+export interface SaveExpectation {
+  readonly code: SaveCodeIdentity;
+  readonly supportedRuntimeAbis: readonly number[];
 }
 
 /** A save after steps 1 to 7: its code identity, its state captured as plain data, and the checksum it verified. */
@@ -61,15 +66,15 @@ export function writeSaveWithin(code: SaveCodeIdentity, state: unknown, limit: n
   return `${covered}${CHECKSUM_OPEN}${textSha256(covered)}${CHECKSUM_CLOSE}`;
 }
 
-/** A save's text, through steps 1 to 7 against the loaded build's `expected` code, its state then adopted as plain data. */
-export function readSaveText(text: string, expected: SaveCodeIdentity): ReadSave {
+/** A save's text, through steps 1 to 7, its state then adopted as plain data. */
+export function readSaveText(text: string, expected: SaveExpectation): ReadSave {
   return readSaveTextWithin(text, expected, MAX_TEXT_LENGTH);
 }
 
 /** `readSaveText` with `limit` as the longest text it reads; tests give a small one. */
 export function readSaveTextWithin(
   text: string,
-  expected: SaveCodeIdentity,
+  expected: SaveExpectation,
   limit: number,
 ): ReadSave {
   if (text.length > limit)
@@ -100,21 +105,21 @@ export function readSaveTextWithin(
   const envelope = byDescriptor(parsed, ENVELOPE_KEYS, "$");
   const code = byDescriptor(envelope.code, CODE_KEYS, "$.code");
   const runtimeAbi = code.runtimeAbi;
-  if (!positiveSafeInteger(runtimeAbi) || !meetsInterface(runtimeAbi))
+  if (!positiveSafeInteger(runtimeAbi) || !expected.supportedRuntimeAbis.includes(runtimeAbi))
     throw checkpointError(
       "TSK005",
       positiveSafeInteger(runtimeAbi)
-        ? otherInterface("The save", runtimeAbi)
+        ? `The save needs engine interface ${runtimeAbi}; this runtime has ${expected.supportedRuntimeAbis.join(", ")}.`
         : "The save names no engine interface: its runtimeAbi is not a positive whole number.",
       "$.code.runtimeAbi",
     );
   const otherCode = (key: string) =>
     checkpointError("TSK006", "The save belongs to other code.", `$.code.${key}`);
   const { plan, generator } = code;
-  if (!isPlanHash(plan) || plan !== expected.plan) throw otherCode("plan");
-  if (!positiveSafeInteger(generator) || generator !== expected.generator)
+  if (!isPlanHash(plan) || plan !== expected.code.plan) throw otherCode("plan");
+  if (!positiveSafeInteger(generator) || generator !== expected.code.generator)
     throw otherCode("generator");
-  if (runtimeAbi !== expected.runtimeAbi) throw otherCode("runtimeAbi");
+  if (runtimeAbi !== expected.code.runtimeAbi) throw otherCode("runtimeAbi");
   checkChecksum(text, envelope.checksum);
   // EVIDENCE: the checksum: the writer wrote no number that is not finite, the one thing adoption stops at.
   adoptParsedJson(envelope.state, false);

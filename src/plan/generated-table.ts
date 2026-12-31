@@ -1,11 +1,5 @@
 import type { PlanSourceLocation } from "./model.js";
-import {
-  holdsLastingIds,
-  INSTRUCTION,
-  PLACE,
-  TABLE_FACTS,
-  type TableFacts,
-} from "./program-facts.js";
+import { INSTRUCTION, PLACE, TABLE_FACTS } from "./program-facts.js";
 import {
   exactly,
   flag,
@@ -13,7 +7,6 @@ import {
   list,
   nullable,
   oneOf,
-  optional,
   type Part,
   record,
   such,
@@ -28,9 +21,7 @@ import { isRecord } from "../values/records.js";
 // reads (`program-facts.ts`), and what the debug form's play reads beside them.
 
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
-export const GENERATED_TABLE_VERSION = 7;
-/** The version of a table that gives a name a lasting ID, which a play does not read yet and refuses by it (#9512). */
-export const LASTING_ID_TABLE_VERSION = 8;
+export const GENERATED_TABLE_VERSION = 6;
 
 const LEVEL = such(whole, (level) => level > 0, "must be a whole number from 1");
 
@@ -56,55 +47,45 @@ const DEBUG = record({
   units: list(record({ instruction: INSTRUCTION, unit: UNIT })),
   /** `eventEdges`' rows. `trigger`: only the driver holds there (#4387). */
   events: list(
-    record({
-      role: oneOf("entry", "label", "await", "completedCall", "boundary"),
-      resume: whole,
-      trigger: optional(exactly("transferCleanup")),
-    }),
+    record(
+      { role: oneOf("entry", "label", "await", "completedCall", "boundary"), resume: whole },
+      { trigger: exactly("transferCleanup") },
+    ),
   ),
   /** The reads of a prepared reference that a method is called on. */
   receivers: list(record({ at: PLACE, temporary: whole })),
 });
 
-const FORM = record({
-  format: exactly(GENERATED_TABLE_FORMAT),
-  version: such(
-    whole,
-    (version) => version === GENERATED_TABLE_VERSION || version === LASTING_ID_TABLE_VERSION,
-    `must be ${GENERATED_TABLE_VERSION} or ${LASTING_ID_TABLE_VERSION}`,
-  ),
-  generator: LEVEL,
-  /** The interface level of the entries the module calls (`RUNTIME_ABI`), one the engine that loads it must run. */
-  runtimeAbi: LEVEL,
-  /** The plan it was generated from, as Debug's source sidecar binds to it (`validatedPlanSha256`). */
-  planSha256: such(text, (hash) => /^[0-9a-f]{64}$/u.test(hash), "must be a SHA-256"),
-  /** That plan's revision, by which a kept session tells an update of the Playroom from a changed script (#3875). */
-  planVersion: LEVEL,
-  facts: TABLE_FACTS,
-  /**
-   * By their ID: an instruction, for its own span, or one operand of it. The file follows from the instruction. The
-   * `first` of `openingInstructions` come first.
-   */
-  places: list<number | { readonly instruction: number; readonly span: TableSpan }>(placeRow()),
-  /** By file: what gives the spans in its source their lines and columns. */
-  spanLines: list(SPAN_LINES),
-  /**
-   * Only for a module generated under `unadmitted: "stop"` (`GenerationOptions`), a test instrument: a build load
-   * refuses such a table unless a test asks for it.
-   */
-  unadmitted: optional(exactly("stop")),
-  /** Only in the debug form (`GenerationOptions.form`). */
-  debug: optional(DEBUG),
-});
-const TABLE = such(
-  FORM,
-  ({ version, facts }) => version === tableVersion(facts),
-  "must have the version for the lasting IDs in it",
+const TABLE = record(
+  {
+    format: exactly(GENERATED_TABLE_FORMAT),
+    version: exactly(GENERATED_TABLE_VERSION),
+    generator: LEVEL,
+    /** The interface level of the entries the module calls (`RUNTIME_ABI`), which a build load requires to be its own. */
+    runtimeAbi: LEVEL,
+    /** The plan it was generated from, as Debug's source sidecar binds to it (`validatedPlanSha256`). */
+    planSha256: such(text, (hash) => /^[0-9a-f]{64}$/u.test(hash), "must be a SHA-256"),
+    /** That plan's revision, by which a kept session tells an update of the Playroom from a changed script (#3875). */
+    planVersion: LEVEL,
+    facts: TABLE_FACTS,
+    /**
+     * By their ID: an instruction, for its own span, or one operand of it. The file follows from the instruction. The
+     * `first` of `openingInstructions` come first.
+     */
+    places: list<number | { readonly instruction: number; readonly span: TableSpan }>(placeRow()),
+    /** By file: what gives the spans in its source their lines and columns. */
+    spanLines: list(SPAN_LINES),
+  },
+  {
+    /**
+     * Only for a module generated under `unadmitted: "stop"` (`GenerationOptions`), a test instrument: a build load
+     * refuses such a table unless a test asks for it.
+     */
+    unadmitted: exactly("stop"),
+    /** Only in the debug form (`GenerationOptions.form`). */
+    debug: DEBUG,
+  },
 );
-
-export function tableVersion(facts: TableFacts): number {
-  return holdsLastingIds(facts) ? LASTING_ID_TABLE_VERSION : GENERATED_TABLE_VERSION;
-}
 
 function placeRow(): Part<number | { readonly instruction: number; readonly span: TableSpan }> {
   const operand = record({ instruction: INSTRUCTION, span: TABLE_SPAN });

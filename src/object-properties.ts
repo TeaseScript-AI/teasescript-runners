@@ -7,15 +7,13 @@ import {
 } from "./speaker-terms.js";
 
 /**
- * The message for a name that is given twice (TSV007): a property of a speaker declaration or an object literal, a key
- * whose text a dict literal writes twice (V30 §40), or an entry of an enum; a key from a variable is not compared.
+ * The message for a name that a literal gives twice (TSV007): a property of a speaker declaration or an object
+ * literal, or a key whose text a dict literal writes twice (V30 §40); a key from a variable is not compared.
  */
 export function duplicateEntryMessage(
-  literal: "speaker" | "object" | "dict" | "enum",
+  literal: "speaker" | "object" | "dict",
   name: string,
 ): string {
-  if (literal === "enum")
-    return `Duplicate enum entry '${name}'. Each entry may appear only once. Remove one of them.`;
   const entry =
     literal === "dict" ? `dict key ${JSON.stringify(name)}` : `${literal} property '${name}'`;
   return `Duplicate ${entry}. Each ${literal === "dict" ? "key" : "property"} may appear only once. Remove one of the entries.`;
@@ -43,12 +41,13 @@ export function missingPropertyMessage(
 /**
  * A read of a property of a speaker (V30 §37): of `speaker`, or of any declared speaker for `null`. `sources` are the
  * built-in fields of which the speaker needs one for a field, term, or name list, the field first, and none for a
- * custom property.
+ * custom property; `example` is a speaker to declare the property in.
  */
 export interface SpeakerPropertyRead {
   readonly speaker: string | null;
   readonly name: string;
   readonly sources: readonly string[];
+  readonly example: string;
 }
 
 /** Why a read of a speaker's property may find none. */
@@ -219,14 +218,14 @@ function speakerFieldFix(speaker: string, name: string): string {
 }
 
 /** How to give the speaker of `read` the property before the read. */
-function speakerPropertyFix({ speaker, name, sources }: SpeakerPropertyRead): string {
+function speakerPropertyFix({ speaker, name, sources, example }: SpeakerPropertyRead): string {
   if (speaker === PLAYER)
     return sources.length === 0 || !PERSON_FIELDS.has(name)
       ? `Assign 'player.${name}' before this line.`
       : `Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign ${sources.includes("gender") ? `'player.gender' or 'player.${name}'` : `'player.${name}'`} first.`;
   const whom = speaker === null ? "a speaker" : "it";
   if (sources.includes("gender"))
-    return `Give ${whom} a gender in its block, as in 'gender: "female"', or assign '${speaker === null ? "" : `${speaker}.`}${name}' before this line.`;
+    return `Give ${whom} a gender, as in 'global speaker ${example} { gender: "female" }', or assign '${speaker === null ? "" : `${speaker}.`}${name}' before this line.`;
   // (only the block declares a custom property, V30 §37; a built-in field may be assigned anywhere)
   const start = speakerStartValue(speaker, name);
   return sources.length === 0 ? `${start}.` : `${start}, or assign it before this line.`;

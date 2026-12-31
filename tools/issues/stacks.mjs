@@ -107,45 +107,6 @@ export const numbersText = (lines) => {
 };
 
 /**
- * What to compare HEAD with for its own change alone, given its base branch `on` (#9691): `{ base, from }`, the merge
- * base or, for a branch that is not on `main`, all that HEAD holds of both, one commit or the tree they merge to, and
- * `from`, which says which. A `refusal` where no one base is right: a merge that conflicts, or a rewritten `on`.
- */
-export function heldBase(ctx, on, main = "origin/main") {
-  const lines = (...args) => ctx.spawn(args).stdout.split("\n").filter(Boolean);
-  const isOnMain = (commit) =>
-    ctx.spawn(["merge-base", "--is-ancestor", commit, main]).status === 0;
-  let parts = lines("merge-base", "HEAD", on);
-  if (parts.length > 0 && !isOnMain(on)) {
-    // (a rebase or an amend keeps a commit's author, its time and its subject)
-    const own = (range) => lines("log", "--no-merges", "--format=%an %at %s", range, `^${main}`);
-    const upper = new Set(own(`${on}..HEAD`));
-    if (own(`HEAD..${on}`).some((line) => upper.has(line)))
-      return {
-        refusal:
-          `HEAD holds other copies of commits of ${on}, as after a rebase: rebase onto it, or give its head from ` +
-          "before as --base",
-      };
-    const shared = lines("merge-base", "--all", "HEAD", on);
-    parts = lines("merge-base", "--independent", ...shared, ...lines("merge-base", "HEAD", main));
-  }
-  if (parts.length === 0) return { refusal: `HEAD and ${on} have no merge base` };
-  if (parts.length === 1) return { base: parts[0], from: `merge base ${short(parts[0])}` };
-  parts.sort((a, b) => isOnMain(a) - isOnMain(b));
-  const held = parts.map(short).join(" and ");
-  const from = `what HEAD holds of it and of ${main}: ${held}`;
-  if (parts.length > 2)
-    return { refusal: `no one base for ${on} (${from}): give the tree below the change as --base` };
-  const { tree, conflicts } = mergeTree(ctx, ...parts);
-  if (conflicts === undefined) return { base: tree, from };
-  return {
-    refusal:
-      `no one base for ${on} (${from}; conflict on ${conflicts.join(", ")}): give a tree as --base, such as the ` +
-      `first line of git merge-tree --write-tree ${held.replace(" and", "")}, which lists those files too`,
-  };
-}
-
-/**
  * What a head stacked on `below` is squashed from: `below`, or, where the head's own commits hold one merge of `main`
  * and the head one best common ancestor with `main` that `below` does not, `below` merged with it, so main's part is
  * not the head's own (#5199). Any other history, or a conflict in that merge, is refused, a narrowed claim (#5214).

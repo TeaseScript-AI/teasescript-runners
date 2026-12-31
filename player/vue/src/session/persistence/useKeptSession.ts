@@ -64,11 +64,7 @@ import {
   otherRevisionIn,
   type OtherRevision,
 } from "../../../../persistence/session-revision.js";
-import {
-  type KeptBuildIdentity,
-  keptBuildIdentity,
-  keptBuildPair,
-} from "../../../../persistence/kept-build-identity.js";
+import { keptBuildIdentity, keptBuildPair } from "../../../../persistence/kept-build-identity.js";
 import type { PlayerEvent } from "../../../../runtime/runtime-adapter.js";
 import type {
   DebugRewoundWhileDebugging,
@@ -700,7 +696,7 @@ export function useKeptSession({
     });
     return ran && goesOn;
   }
-  const boundRead = ref<"changed" | "refused" | "failed" | null>(null);
+  const boundRead = ref<"changed" | "failed" | null>(null);
   // A hosted room's parent binds its selection to the player's choice (`boundReadRefused`).
   let parentBinds = false;
   /**
@@ -744,10 +740,6 @@ export function useKeptSession({
         .catch(normalRoom && parentBinds ? boundReadRefused : rejectedUnlessStale(null));
       ctx.check();
       const found = stored === null ? null : keptSession(stored);
-      // The record is there and its reader refuses it: a bound room never goes on with it. Nothing else says so, as the
-      // Start it is answered with replaces the session, and what a restore throws can be the build's failure or the
-      // host's (202025 on #9592).
-      if (stored !== null && found === null && parentBinds) boundRead.value = "refused";
       return found === null ? {} : restoreFound(plan, ctx, bound, normalRoom, found, () => {});
     }
     const held = ctx.imports(sessionImports);
@@ -881,8 +873,8 @@ export function useKeptSession({
       const { code, path, message } = error.info;
       const keptPlan = formatIn(found.planJson) === INSTRUCTION_PLAN_FORMAT;
       // A save of another engine interface or generator names an update only as a pair with its identity, of the held
-      // build (`keptBuildPair`), whose code is the supported one.
-      let held: KeptBuildIdentity | null = null;
+      // build (`keptBuildPair`), whose generator is the supported one.
+      let heldGenerator: number | null = null;
       if (!keptPlan && (code === "TSK005" || code === "TSK006")) {
         const pair = keptBuildPair(
           found.planJson,
@@ -890,10 +882,10 @@ export function useKeptSession({
           (await heldText(host)) ?? "",
         );
         if (pair === null) return {};
-        held = pair.held;
+        heldGenerator = pair.held.generator;
       }
       const format = keptPlan ? RUNTIME_SNAPSHOT_FORMAT : SAVE_FORMAT;
-      const other = otherRevisionIn(found.snapshotJson, format, error.info, held);
+      const other = otherRevisionIn(found.snapshotJson, format, error.info, heldGenerator);
       if (other === null) return {};
       return { outdated: { code, path, message: `${message} ${revisionsText(other)}` } };
     }
@@ -1121,10 +1113,7 @@ export function useKeptSession({
   let moments: ReturnType<typeof useKeepMoments> | null = null;
   return {
     retireStaleOperations,
-    /**
-     * How a hosted room's read of its bound selection was refused (`boundReadRefused`), or `refused` for that session
-     * itself (`restoreKept`); `null` while neither was.
-     */
+    /** How a hosted room's read of its bound selection was refused (`boundReadRefused`); `null` while it was not. */
     boundRead: readonly(boundRead),
     nextPreparation,
     persistenceOwnership,
