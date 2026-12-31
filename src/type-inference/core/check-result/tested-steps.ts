@@ -114,6 +114,14 @@ export class TestedSteps {
     );
   }
 
+  /** Whether `read`, without parentheses around it, reads a property of a value whose kinds are not all known. */
+  public ofUnknown(read: Expression): boolean {
+    return (
+      read.kind === "propertyAccessExpression" &&
+      this.#items(read.object).some((item) => item.tag === "unknown")
+    );
+  }
+
   *#step(step: Step): CompileTask<Presence> {
     if (step.kind === "indexExpression") {
       const added = this.#added?.(step);
