@@ -4,11 +4,12 @@ import test from "node:test";
 import type { DrawCode } from "../../player/debug/draw-code.js";
 import type { DebugFormUnavailable, PackageBuild } from "../../player/engine-bridge/player-ops.js";
 import { compileProject, type ProjectSourceFile } from "../../src/compiler.js";
+import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
+import { serializeValidatedRuntimeJson } from "../../src/canonical-json.js";
 import { createSourceDebugSidecar } from "../../src/source-debug-sidecar.js";
 import { PROJECT } from "../helpers/bridge/source-ops-project.js";
 import { inProcessBridge } from "../helpers/bridge/in-process.js";
 import { runRetentionChild } from "../helpers/retention-witness.js";
-import { buildOfPlan } from "../helpers/player/generated-builds.js";
 
 /*
  * Debug's draw code on generated code (#3027, DEBUGGER.md "Random draws", "Code"): the Worker shows a draw's file from
@@ -26,7 +27,10 @@ function forms(files: readonly ProjectSourceFile[], sidecar: Sidecar | "unavaila
     return plan;
   };
   const plan = planOf(files);
-  const of = (form: "release" | "debug") => buildOfPlan(plan, form);
+  const of = (form: "release" | "debug"): PackageBuild => {
+    const { table, module } = generateJavaScript(plan, form === "debug" ? { form } : {});
+    return { plan: serializeValidatedRuntimeJson(plan), table: JSON.stringify(table), module };
+  };
   // The same paths, one more line: a sidecar the file list admits and the plan digest refuses.
   const edited = files.map((file) => ({ ...file, source: `${file.source}\n` }));
   const texts = {

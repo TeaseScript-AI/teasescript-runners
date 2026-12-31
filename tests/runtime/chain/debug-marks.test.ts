@@ -38,7 +38,7 @@ function debugTable(files: Files) {
     // EVIDENCE: definition: a copy of a debug form's `GeneratedTable`, which JSON keeps as it is.
     const table = JSON.parse(text) as GeneratedTable & { readonly debug: Debug };
     change(table.debug);
-    return loadBuild(table, NO_PROGRAM);
+    return loadBuild(plan, table, NO_PROGRAM);
   };
   return { plan, load };
 }
@@ -68,7 +68,7 @@ const MARKED = debugTable({
 
 test("a debug table loads with its marks and unit rows at their places, and a release table without", () => {
   const { plan, load } = MARKED;
-  assert.equal(loadBuild(generateJavaScript(plan).table, NO_PROGRAM).debug, null);
+  assert.equal(loadBuild(plan, generateJavaScript(plan).table, NO_PROGRAM).debug, null);
   const debug = load().debug!;
   const phases = debug.marks.map(({ phase }) => phase);
   assert.deepEqual([...new Set(phases)].sort(), ["entry", "round", "statement", "test"]);

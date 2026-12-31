@@ -1,8 +1,6 @@
-import { isDeepStrictEqual } from "node:util";
-
 import type { PackageBuild } from "../../../player/engine-bridge/player-ops.js";
 import { GeneratedSessionRefused } from "../../../player/runtime/generated-session-refused.js";
-import { buildId } from "./build-id.js";
+import { textSha256 } from "../../../src/playback.js";
 
 /*
  * The generated builds a test process serves its engine hosts by id, its plan's hash: in-process hosts through
@@ -26,12 +24,14 @@ function registry(): Map<string, PackageBuild> {
  * throws.
  */
 export function serveBuild(build: PackageBuild): string {
-  const id = buildId(build);
-  const { needs, table, module } = build;
-  const own = structuredClone({ needs, table, module });
+  const id = textSha256(build.plan);
   const served = registry().get(id);
-  if (served === undefined) registry().set(id, Object.freeze(own));
-  else if (!isDeepStrictEqual(served, own))
+  if (served === undefined)
+    registry().set(
+      id,
+      Object.freeze({ plan: build.plan, table: build.table, module: build.module }),
+    );
+  else if (served.table !== build.table || served.module !== build.module)
     throw new Error(`A different generated build of package '${id}' is served already.`);
   return id;
 }

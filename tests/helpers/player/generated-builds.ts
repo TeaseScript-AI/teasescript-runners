@@ -15,12 +15,15 @@ import type { PlayerSessionStart } from "../../../player/vue/src/session/session
 import { compileProject } from "../../../src/compiler.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { InstructionPlan } from "../../../src/index.js";
-import { playNeeds } from "../../../player/runtime/plan-metadata.js";
-import { buildId } from "./build-id.js";
-import { knownPlan } from "./known-plans.js";
+import { loadInstructionPlan } from "../../../src/plan/load.js";
 import { MAIN_FILE_PATH } from "../../../src/project-paths.js";
+import { serializeValidatedRuntimeJson } from "../../../src/runtime/snapshot/checkpoint-json.js";
 import type { FreshRuntimeOptions } from "../../../src/playback.js";
-import { type RandomControlOptions, type RuntimeDebugContext } from "../../../src/playback.js";
+import {
+  textSha256,
+  type RandomControlOptions,
+  type RuntimeDebugContext,
+} from "../../../src/playback.js";
 
 /*
  * A script's generated build as the development server serves a package's (`playground/generated-build.ts`), for a
@@ -32,7 +35,7 @@ import { type RandomControlOptions, type RuntimeDebugContext } from "../../../sr
 /** A release build, or a debug build, whose sessions also pause at an author's draw and stop at statements (#3027). */
 type BuildForm = "release" | "debug";
 
-/** `script`'s generated build in `form`: what the Playroom needs to know of it, the generator's table as JSON, its module. */
+/** `script`'s generated build in `form`: its plan's canonical JSON, the generator's table as JSON, its module. */
 export function generatedBuildOf(
   script: string | PlayerProject,
   form: BuildForm = "release",
@@ -57,19 +60,16 @@ export function generatedBuildOf(
 /** `plan`'s generated build in `form`; `plan` is a compilation of the test's realm, the only plan the generator takes. */
 export function buildOfPlan(plan: InstructionPlan, form: BuildForm = "release"): PackageBuild {
   // A form the generator does not admit throws its `GenerationRefused`, naming the form.
-  return packageOf(plan, generateJavaScript(plan, form === "debug" ? { form } : {}));
+  const program = generateJavaScript(plan, form === "debug" ? { form } : {});
+  return {
+    plan: serializeValidatedRuntimeJson(plan),
+    table: JSON.stringify(program.table),
+    module: program.module,
+  };
 }
 
-/** The package's build `program` is, one generator run of `plan`. */
-export function packageOf(
-  plan: InstructionPlan,
-  { table, module }: ReturnType<typeof generateJavaScript>,
-): PackageBuild {
-  knownPlan(plan);
-  return { needs: playNeeds(plan), table: JSON.stringify(table), module };
-}
-
-export { buildId };
+/** `build`'s package id: the hash of its plan's text, which `prepare` also names as the plan the build must have. */
+export const buildId = (build: PackageBuild): string => textSha256(build.plan);
 
 /** `builds` by their ids, as a Node Worker is given them (`nodeWorkerPort`, `topologyBridge`). */
 export function buildsOf(
@@ -160,14 +160,16 @@ function servedBy<K>(make: (key: K) => PackageBuild): Served<K> {
 }
 
 /**
- * `build` in the test's own realm as a Worker's host holds it once prepared: its table checked before its module is
- * imported (`loadBuildSource`).
+ * `build` in the test's own realm as a Worker's host holds it once prepared: its plan loaded, its table checked before
+ * its module is imported (`loadBuildSource`).
  */
 export async function heldBuildOf(
   build: PackageBuild,
   form: BuildForm = "release",
 ): Promise<HeldBuild> {
-  return loadBuildSource(build, form);
+  const loaded = loadInstructionPlan(build.plan);
+  if (loaded.kind !== "valid") throw new Error(`The build's plan does not load: ${loaded.kind}`);
+  return loadBuildSource(loaded.plan, build.table, build.module, form);
 }
 
 /** A fresh session of `build` in the test's own realm, as a Worker's host makes one: its first run published. */

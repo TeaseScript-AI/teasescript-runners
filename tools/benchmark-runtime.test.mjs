@@ -94,8 +94,8 @@ const stubModules = {
 export const compileProject = (files) => compileSource(files[0].source);
 `,
   "compiler/javascript/generate.js":
-    'export const generateJavaScript = (plan) => ({ module: "export default null;", table: plan });\n',
-  "runtime/chain/build.js": "export const loadBuild = (table) => ({ plan: table });\n",
+    'export const generateJavaScript = () => ({ module: "export default null;", table: {} });\n',
+  "runtime/chain/build.js": "export const loadBuild = (plan) => ({ plan });\n",
 };
 
 const say = (text) => ({ kind: "say", text });

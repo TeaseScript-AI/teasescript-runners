@@ -203,7 +203,7 @@ const { source, save, nowMs, reports } = JSON.parse(input);
 const plan = compileSource(source).plan;
 const { module, table } = generateJavaScript(plan);
 const imported = await import("data:text/javascript;base64," + Buffer.from(module).toString("base64"));
-const session = restoreGeneratedSession(loadBuild(table, imported.default), save);
+const session = restoreGeneratedSession(loadBuild(plan, table, imported.default), save);
 const observed = session.observeTime(nowMs, reports);
 const ran = session.run();
 const said = [...observed.events, ...ran.events].flatMap((event) => (event.kind === "say" ? [event.text] : []));

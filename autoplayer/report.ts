@@ -34,9 +34,6 @@ import { amount, crashOf, type Finding, LONG, type Search, type Target } from ".
 import { stepsOf, told } from "./ways.js";
 import { LIMITS, watchedBy, type World } from "./world.js";
 
-/** How long all finds of a play may be played again together, in processor time: a script that computes for long can need hours. */
-const REPLAYS_S = 90;
-
 /** What `world` met, where that is `finding` again, else `null`. */
 function metAgain(search: Search, world: World | null, finding: Finding): Met | null {
   if (world === null) return null;
@@ -87,8 +84,7 @@ export function shorten(
   const until = performance.now() + ms;
   for (let size = Math.ceil(steps.length / 2); size >= 1;) {
     const { length } = steps;
-    const mayGoOn = (): boolean => performance.now() < until && !LIMITS.isOver();
-    for (let at = steps.length - size; at >= 0 && mayGoOn(); at -= size) {
+    for (let at = steps.length - size; at >= 0 && performance.now() < until; at -= size) {
       returns([...steps.slice(0, at), ...steps.slice(at + size)]);
     }
     // One step can become needless once a later one is gone, so single steps are tried until none goes.
@@ -115,12 +111,11 @@ function metElsewhere(search: Search, steps: readonly Witness[], finding: Findin
   }
 }
 
-/** Whether a freeze outlasts a much larger fuel, which is this tool's own limit; also where no time is left to see it. */
+/** Whether a freeze outlasts a much larger fuel, which is this tool's own limit. */
 function isEndless(search: Search, steps: readonly Witness[], finding: Finding): boolean {
   LIMITS.fuel *= 20;
   try {
-    const world = search.replay(steps);
-    return world === null || metAgain(search, world, finding) !== null;
+    return metAgain(search, search.replay(steps), finding) !== null;
   } finally {
     LIMITS.fuel /= 20;
   }
@@ -165,8 +160,6 @@ export interface Report {
    * did show, where its look or its way is not the one that `findings` tells.
    */
   readonly earlier: readonly Past[];
-  /** Set where the time for replays stopped one, so that it looked less far than a whole report. */
-  readonly cutShort?: true;
   /** What became of each fault that earlier reports found and that did not show, or has open finds beside what did. */
   readonly outcomes: readonly Outcome[];
   /** What became of each earlier find of a watch that its report proves, by `proofOf`, whichever way `findings` tells now. */
@@ -351,21 +344,6 @@ function longFound(search: Search): Found[] {
   ];
 }
 
-/** What `replays` gives, which plays ways again, and whether that was cut short once `REPLAYS_S` were over. */
-function withinTime<T>(search: Search, replays: () => T): readonly [T, boolean] {
-  const until = search.seconds + REPLAYS_S;
-  const { isOver } = LIMITS;
-  let cutShort = false;
-  // Who asks and hears that it is over leaves something out.
-  LIMITS.isOver = () => (cutShort ||= search.seconds >= until);
-  try {
-    const result = replays();
-    return [result, cutShort];
-  } finally {
-    LIMITS.isOver = isOver;
-  }
-}
-
 export function reportOf(search: Search): Report {
   const { script, seen } = search;
   const reach = script.knowledge.reachable;
@@ -388,16 +366,13 @@ export function reportOf(search: Search): Report {
     .slice(6);
   const { size } = search.findings;
   const all: Found[] = [];
-  const [long, cutShort] = withinTime(search, () => {
-    let count = 0;
-    // What a watch finds while the report plays these again comes behind them, with the way that showed it and no shorter one.
-    for (const finding of search.findings.values()) {
-      count += 1;
-      if (!freezesSeen.includes(finding))
-        all.push(foundOf(search, finding, count > size ? 0 : 1500));
-    }
-    return longFound(search);
-  });
+  let count = 0;
+  // What a watch finds while the report plays these again comes behind them, with the way that showed it and no shorter one.
+  for (const finding of search.findings.values()) {
+    count += 1;
+    if (!freezesSeen.includes(finding)) all.push(foundOf(search, finding, count > size ? 0 : 1500));
+  }
+  const long = longFound(search);
   const findings = [...oncePerLine(all), ...long];
   // Any play may have met by another way what the earlier one no longer leads to.
   const isMet = (then: Fault): boolean => [...all, ...long].some((now) => isSameFault(then, now));
@@ -433,7 +408,6 @@ export function reportOf(search: Search): Report {
     },
     findings,
     earlier: [...others, ...askedAgain(watched, findings)],
-    ...(cutShort && { cutShort }),
     outcomes,
     answers: Object.fromEntries(
       watched.flatMap((past) => {
@@ -548,12 +522,6 @@ export function textOf(report: Report, limit = 12): string {
   }
   if (report.contradictions > 0)
     out.push(`  ${report.contradictions} instructions ran that the control flow does not lead to`);
-  if (report.cutShort) {
-    const open = report.findings.filter(({ replayed }) => !replayed).length;
-    out.push(
-      `  CUT SHORT: playing the finds again took longer than its ${REPLAYS_S} s. Not replayed: ${open} of ${report.findings.length}. What reads GONE may still show by another way.`,
-    );
-  }
   for (const found of report.findings) {
     out.push(
       `  FOUND ${found.kind} ${found.code} at ${found.at ?? "?"}${typeof found.calledAt === "string" ? `, called at ${found.calledAt}` : ""} (${found.earlier === true ? "known, " : ""}${found.seen}x${found.replayed ? "" : ", NOT REPLAYED"}): ${found.message.slice(0, 200)}`,

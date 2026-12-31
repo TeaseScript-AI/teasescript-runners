@@ -122,8 +122,6 @@ async function keptFormat(at: ReturnType<typeof browser>) {
   return JSON.parse(keptSession((await at.kept.session(SCOPE))!)!.snapshotJson).format;
 }
 
-const NEEDS = { stageImages: [], locks: false, encrypts: false, camera: false };
-
 /** Waits until `at` keeps a session. */
 async function keptIn(at: ReturnType<typeof browser>) {
   const within = withinHostTime();
@@ -184,7 +182,7 @@ test("the loader gives a package's debug form with its sidecar, or why it has no
   const release = await loadGeneratedBuild("tease");
   assert.ok("table" in release);
   assert.equal(JSON.parse(release.table).debug, undefined);
-  assert.deepEqual(release.needs, debug.needs);
+  assert.equal(release.plan, debug.plan);
   const routed = pageFetch(context);
   // 300 code points whose 200th is a surrogate pair, which the cut keeps whole.
   routed.route(
@@ -208,7 +206,7 @@ test("Continue still reads the release after a 503 check, and only release files
     const file = url.split("/").at(-1);
     reads.push(`${init?.method ?? "GET"} ${file} ${init?.cache ?? "default"}`);
     if (init?.method === "HEAD") return new Response(null, { status: 503 });
-    return Response.json({ needs: NEEDS, table: "b", module: "c" });
+    return Response.json({ plan: "a", table: "b", module: "c" });
   });
   const release = "tease/releases/20261212-120000-deadbeef";
   await loadPublishedScript(release, "continue");
@@ -291,7 +289,7 @@ test("a check the host leaves unanswered is given up after the wait and Continue
 test("an answer the host begins within the wait loads though its body ends after it (#6504, #6547)", async (context) => {
   context.mock.timers.enable({ apis: ["setTimeout"] });
   pageOrigin(context, "http://127.0.0.1");
-  const build = { needs: NEEDS, table: "t", module: "m" };
+  const build = { plan: "p", table: "t", module: "m" };
   const text = JSON.stringify(build);
   let rest = (): void => assert.fail("no body was asked for");
   pageFetch(context).route(async (_url, init) => {
@@ -318,8 +316,14 @@ test("an answer the host begins within the wait loads though its body ends after
   assert.deepEqual(await loading, build);
 });
 
-test("a published script that is missing, malformed or of an older format, or whose generated build the engine's host refuses, shows that the Tease cannot be opened", async (context) => {
+test("a published script that is missing or malformed, or whose generated build the engine's host refuses, shows that the Tease cannot be opened", async (context) => {
   stubBrowser(context);
+  const valid = {
+    format: "teasescript-published-script-poc",
+    version: 1,
+    catalog: { images: [], media: [], sources: [], unreadable: [] },
+    identity: { title: null, author: null },
+  };
   const made: unknown = JSON.parse(
     gunzipSync(
       await new PublishedScripts(1).gzipped("tease", {
@@ -343,7 +347,7 @@ test("a published script that is missing, malformed or of an older format, or wh
     ],
     [
       "truncated",
-      new Response(JSON.stringify(made).slice(0, 40)),
+      new Response(JSON.stringify(valid).slice(0, 40)),
       {
         title: "This Tease can't be opened",
         summary:
@@ -360,18 +364,6 @@ test("a published script that is missing, malformed or of an older format, or wh
         summary:
           "Something went wrong while loading this Tease. Please reload the page to try again.",
         problems: [{ message: "The server's published Tease is malformed." }],
-      },
-    ],
-    [
-      "of an older version of its format",
-      new Response(JSON.stringify({ ...made, version: 1 })),
-      {
-        title: "This Tease can't be opened",
-        summary:
-          "Something went wrong while loading this Tease. Please reload the page to try again.",
-        problems: [
-          { message: "This release was published in format 1; this Playroom reads format" },
-        ],
       },
     ],
     [
@@ -400,12 +392,18 @@ test("a published script that is missing, malformed or of an older format, or wh
     assert.equal(page.host.activation.value, null, `${name}: no Start`);
     page.scope.stop();
   }
-  // A build whose table the engine's host refuses: its refusal is the technical detail.
+  // A build whose table the engine's host refuses, of the plan the server published: its refusal is the technical detail.
+  assert.ok(
+    "result" in made &&
+      typeof made.result === "object" &&
+      made.result !== null &&
+      "plan" in made.result &&
+      typeof made.result.plan === "string",
+  );
+  const plan = made.result.plan;
   routed.route(async (url) =>
     url.endsWith("/generated-build.json")
-      ? new Response(
-          JSON.stringify({ needs: NEEDS, table: "{}", module: "export default () => ({})" }),
-        )
+      ? new Response(JSON.stringify({ plan, table: "{}", module: "export default () => ({})" }))
       : new Response(JSON.stringify(made)),
   );
   const refused = await open(context, browser());

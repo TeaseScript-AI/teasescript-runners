@@ -164,11 +164,6 @@ interface PlanRandomSites {
 
 const planSites = new WeakMap<ProgramFacts, PlanRandomSites>();
 
-/** Where a random draw can happen in the script of `facts`, in file and source order. */
-export function listRandomSites(facts: ProgramFacts): readonly RandomSite[] {
-  return randomSitesOf(facts).sites;
-}
-
 function randomSitesOf(facts: ProgramFacts): PlanRandomSites {
   let known = planSites.get(facts);
   if (known !== undefined) return known;

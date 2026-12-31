@@ -1,9 +1,9 @@
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import type { PlayerCompilation } from "../player/runtime/runtime-adapter.js";
-import { playNeeds } from "../player/runtime/plan-metadata.js";
 import { generateJavaScript } from "../src/compiler/javascript/generate.js";
 import { GenerationRefused } from "../src/compiler/javascript/refusal.js";
+import { serializeValidatedRuntimeJson } from "../src/canonical-json.js";
 
 const gzipped = promisify(gzip);
 
@@ -14,9 +14,9 @@ export type GeneratedBuild =
 
 /**
  * The generated build of a package's compilation (#3155), in the form the Playroom's `prepare` takes for a package
- * address `?package=<id>` (`GeneratedBuildBundle`): what the Playroom needs before a play, the generator's table as JSON
- * and its module; with `"debug"`, of its debug form (#3027), with the `sidecar` given. A package that does not compile,
- * or that holds a form the generator does not admit yet, has none.
+ * address `?package=<id>` (`GeneratedBuildBundle`): the plan's canonical JSON, the
+ * generator's table as JSON and its module; with `"debug"`, of its debug form (#3027), with the `sidecar` given. A
+ * package that does not compile, or that holds a form the generator does not admit yet, has none.
  */
 export async function generatedBuild(
   compilation: PlayerCompilation,
@@ -42,7 +42,7 @@ export async function generatedBuild(
     };
   }
   const bundle = {
-    needs: playNeeds(plan),
+    plan: serializeValidatedRuntimeJson(plan),
     table: JSON.stringify(program.table),
     module: program.module,
     ...(form === "debug" && sidecar !== undefined ? { sidecar: sidecar(plan) } : {}),

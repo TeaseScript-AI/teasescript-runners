@@ -27,7 +27,6 @@ included, is refused as `UncompiledPlan`. Plan validation treats a plan as outsi
 - `entries.ts`: the entries generated code can call (`ENTRIES`), and the one writer of their calls.
 - `model.ts`: the program and its table.
 - `places.ts`: the table: its places, and the facts of the plan a play reads (`src/plan/program-facts.ts`).
-- `held-table.ts`: what holds a generation's table against the plan and the module's numbers before it is given out.
 - `json.ts`: plan data written as JSON without recursion.
 - `structure-depth.ts`: the nesting bound, `STRUCTURE_DEPTH`, and the depth of each construct and expression block,
   which the emitter writes by and the compile measures by (`depthRefusal`); it imports nothing of the emitter.
@@ -124,8 +123,8 @@ cleanup committed an event. The places with
 no row are listed in [`docs/DEBUGGER.md`](../../../docs/DEBUGGER.md#execution-modes).
 
 The debug table's `units` (#3027) have one row per instruction that can draw and that no mark but a round's stands before (`drawUnits`), outside `main.tease`'s startup.
-It can draw when one of its own sites draws (`instructionDraws`, `src/plan/instruction-draws.ts`, from which the table's
-`draws` come too; a repeating timer's later rounds aside) or when its work's effects say so
+It can draw when one of its own sites draws (`instructionDraws`, `src/plan/instruction-draws.ts`, which
+`listRandomSites` reads too; a repeating timer's later rounds aside) or when its work's effects say so
 (`drawsByEffect`: a write `writeDraws` names, a timer's `pause()`, a call whose effects are not known). The row stands
 where a mark before the instruction would, at that mark's address; its
 enter path is `if (d !== undefined && d.unit(U)) return d.keep(fr, U, V());` (`unitEntryCode`), then its continue
@@ -532,7 +531,8 @@ declaration the generator writes; it writes no `var`, and labels (`L<id>`, `B<n>
   A `say` has one for its text and one more for a pacing value, each an argument of `rt.say` and no binding of its
   region's function, so their number does not widen any frame; each call of one has its own.
 
-Imports: `src/plan/` and named exceptions, each for one fact the stage must not copy:
+Imports: `src/plan/` and named exceptions, each for one fact the stage must not copy: `validatedPlanSha256`
+(`src/runtime/debug/source-sidecar.ts`), the plan's digest as Debug's source sidecar binds to it;
 `src/operand-labels.ts`, the labels by which runtime messages name an operand, which `expressions.ts` and
 `expression-steps.ts` put in each entry's constant; the built-in functions' name lists (`src/conversions.ts`,
 `src/list-function-rules.ts`, `src/numeric-functions.ts`, `src/random-functions.ts`, `src/temporal-builtins.ts`, and
@@ -652,22 +652,6 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   an operand by its place, so those the code does not name are registered after the code's. `facts` is everything else a play reads of the plan
   (`src/plan/program-facts.ts`), written once from the plan's analyses, so the build load runs none of them;
   `debug.receivers` are the reads a method is called on.
-- **The table is read back** (`held-table.ts`, `holdTable`). The module names a place, a slot, a function or a Debug stop
-  by its number, and a play finds what it is in the table. So before a generation gives a program out, in any form, it
-  reads the table as a play does (`readGeneratedTable`) and compares all it finds, the whole of `ProgramFacts`, with a
-  second answer: from the plan's own analyses, which it trusts, and from the numbers it gave while it wrote the module
-  (`GivenNumbers`): the places, the slots of a function's parameters, the orders of a call's arguments, and in the debug
-  form the marks, unit rows and event holds. `generate` takes the registry of the places (`PlaceRegistry`) before it
-  calls the table's writer, and gives the writer lists of its own of the places and of the marks, which are frozen; so
-  the writer cannot change what its table is held against. Each instruction has its complete second answer
-  (`planSites`), written apart from the writer's (`siteFacts`), so that a mistake in either shows; a field added to
-  `SITES` does not compile until it has one there. A table that `readGeneratedTable` refuses, or a difference, stops the
-  compile with a plain `Error` that names the row. The check compares what `readGeneratedTable` reads with the trusted
-  plan analyses and the values recorded when the generator assigned numbers. It checks the returned form. It cannot
-  establish that the generator chose the right values in the first place or emitted the intended code. Tests hold that,
-  and what both answers take from one rule of the plan, such as `instructionDraws`, `sayStagesSelectively` or
-  `transferDestination`; of Debug's rows also the draws of a unit, the receivers and the holds only its driver takes.
-  Nor does it hold `planSha256` and `planVersion`, which say what plan the table is of: no analysis has them again.
 - **Entry calls.** Every call of an entry with a constant is `rt.<entry>(K, P, values…)` (not `rt.copy(value)`,
   `rt.release(h)`, `rt.debugMode()`, nor the frame's `rt.load`, `rt.save`, `rt.fault` and `rt.await(R)`): `K` the entry's constant, pooled
   and read as `K[n]`, or written `null` where it is `null`; `P` the place it fails at; the values native ones in source

@@ -23,7 +23,6 @@ import {
   type RecordedKind,
   type RecordedSession,
 } from "../debug/generated-recording.js";
-import type { PlayNeeds } from "./play-needs.js";
 import type { PlayerRunnerView, TraceDelivery } from "./runtime-adapter.js";
 
 /*
@@ -37,16 +36,12 @@ import type { PlayerRunnerView, TraceDelivery } from "./runtime-adapter.js";
 type GeneratedRandomOptions = NonNullable<Parameters<GeneratedRuntimeSession["run"]>[0]>;
 
 /**
- * A build the Worker holds: what a kept session holds of it, and its sessions' runners. The Worker loads this module
- * only with a build (`build-source.ts`), so a Worker that never prepares one never loads it.
+ * A build the Worker holds with its plan: what a kept session holds of it, and its sessions' runners. The Worker loads
+ * this module only with a build (`build-source.ts`), so a Worker that never prepares one never loads it.
  */
 export interface HeldBuild {
   /** The text a kept session holds in place of a plan's JSON: the build's code identity and plan revision, canonical. */
   readonly identity: string;
-  /** Its plan, as its code names it. */
-  readonly plan: string;
-  readonly facts: PlayerBuild["facts"];
-  readonly needs: PlayNeeds;
   /** A fresh session with `options`, checked by the Start check (`createFreshGeneratedState`). */
   fresh(options: FreshRuntimeOptions): GeneratedPlayerRunner;
   /**
@@ -66,12 +61,9 @@ export interface HeldBuild {
   forkFrom(runner: GeneratedPlayerRunner): GeneratedPlayerRunner;
 }
 
-export function heldBuild(build: PlayerBuild, needs: PlayNeeds): HeldBuild {
+export function heldBuild(build: PlayerBuild): HeldBuild {
   return Object.freeze({
     identity: keptIdentityOf(build),
-    plan: build.code.plan,
-    facts: build.facts,
-    needs,
     fresh: (options: FreshRuntimeOptions) =>
       new GeneratedPlayerRunner(build, createFreshGeneratedSession(build, options), null),
     restore: (save: string | SaveRead, options: { readonly stepping?: boolean } = {}) =>
@@ -123,8 +115,8 @@ class GeneratedPlayerRunner {
     this.#random = random ?? undefined;
   }
 
-  get programFacts() {
-    return this.#build.facts;
+  get plan() {
+    return this.#build.plan;
   }
 
   /** Whether its session is of a debug build, which also takes Debug's value trace (#3027 step 7). */
