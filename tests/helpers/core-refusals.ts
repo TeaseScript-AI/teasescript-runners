@@ -167,7 +167,6 @@ const LISTED: readonly Held[] = [
   { file: "tests/runtime/collections/set-members.test.ts", test: "collections nest in every direction", issue: 5822 },
   { file: "tests/runtime/engine/runtime-equivalence.test.ts", test: "a prepared receiver that leads nowhere fails", issue: 3706 },
   { file: "tests/runtime/engine/runtime-equivalence.test.ts", test: "a prepared receiver whose index adds the value it names takes the change where the path leads after the index", issue: 5822 },
-  { file: "tests/runtime/interaction/ask-boolean.test.ts", test: "compact and parenthesized askBoolean and askBooleans compile to the same plan", issue: 2720 },
   { file: "tests/runtime/interaction/ask-choice-options.test.ts", test: "a choice of durations is a duration where the compiler checks numbers and durations", issue: 6774, kind: "differs" },
   { file: "tests/runtime/interaction/ask-choice-options.test.ts", test: "a choice result compared with null, or a case no button returns, is a warning", issue: 5711, kind: "differs" },
   { file: "tests/runtime/interaction/ask-choice-options.test.ts", test: "a choice that returns text and numbers needs a place declared with a union type", issue: 3965 },

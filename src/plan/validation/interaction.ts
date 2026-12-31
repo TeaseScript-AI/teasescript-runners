@@ -443,7 +443,8 @@ function validatePreparedInteractionUi(
     const valid =
       typeof value === "string"
         ? countString(value, valuePath) && /^[A-Za-z_][A-Za-z0-9_]*$/u.test(value)
-        : typeof value === "number" && Number.isFinite(value) && !Object.is(value, -0);
+        : typeof value === "boolean" ||
+          (typeof value === "number" && Number.isFinite(value) && !Object.is(value, -0));
     if (!valid) {
       errors.push(planError("TSC002", "Prepared choice value is invalid.", valuePath));
     }

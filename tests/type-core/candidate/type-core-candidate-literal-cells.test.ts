@@ -314,7 +314,7 @@ const ORDER_ROWS: readonly Row[] = [
   ),
   row(
     "a stop before the cell",
-    'let ready = askBoolean "Ready?" | let y = [1, hostValue][0] | say y, instant',
+    'let ready = askChoice "Ready?" | let y = [1, hostValue][0] | say y, instant',
     [
       [host(2), ["Ready?", "[input]", "1"]],
       [host("x"), FAULT(["Ready?", "[input]"])],

@@ -6,11 +6,11 @@ title: "Recording space"
 let payload = ""
 let step = 0
 repeat 40 {
-    let next = askChoice "Step ${step}"
+    let next = askChoice ["Step ${step}"]
     step += 1
 }
 if payload != "" {
     say "Payload kept.", instant
 }
-let done = askChoice "Done"
+let done = askChoice ["Done"]
 exit

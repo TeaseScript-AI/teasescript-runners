@@ -74,7 +74,7 @@ export const shapes = (() => {
     ingress: () => ({ before: "p0 = hostValue", open: "", close: "" }),
     written: () => ({ before: "let w: object = {f0: 1}\np0 = w", open: "", close: "" }),
     loop: () => ({
-      before: 'let flag = askBoolean "flag"\nwhile flag {',
+      before: 'let flag = askChoice "flag"\nwhile flag {',
       open: "",
       close: "p0.f1 = 2.5\n}",
     }),
@@ -150,5 +150,5 @@ export const recorded = {
     ],
   ],
   sources: 1010,
-  sha256: "b475daaaa46b55aedd9060b59e27cc46ec6695613c57cd9eb948b0f854a74883",
+  sha256: "48915bd37e47e820648c46d8a5a0e3a741176b7505e7096cf2ae7d6f34c53cba",
 };

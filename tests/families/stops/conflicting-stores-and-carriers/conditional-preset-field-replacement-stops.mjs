@@ -2,11 +2,11 @@
 export const cases = [
   [
     "077-0-1",
-    'let flag=askBoolean "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p0=2\nif flag {state=c1}\nlet c2=initial\nc2.nest={p0:true,p1:1}\nif flag {state=c2}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nlet whole=state.nest\nexit\n',
+    'let flag=askChoice "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p0=2\nif flag {state=c1}\nlet c2=initial\nc2.nest={p0:true,p1:1}\nif flag {state=c2}\nlet sink0:integer=state.nest.p0\nlet sink1:integer=state.nest.p1\nlet whole=state.nest\nexit\n',
   ],
   [
     "077-0-2",
-    'let flag=askBoolean "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p0=2\nif flag {state=c1}\nlet c2=initial\nc2.nest={p0:true,p1:1}\nif flag {state=c2}\nexit\n',
+    'let flag=askChoice "flag"\nlet initial={nest:{p0:0,p1:0}}\nlet state=initial\nlet c0=initial\nc0.nest.p0="bad"\nif flag {state=c0}\nlet c1=initial\nc1.nest.p0=2\nif flag {state=c1}\nlet c2=initial\nc2.nest={p0:true,p1:1}\nif flag {state=c2}\nexit\n',
   ],
   [
     "077-0-3",
@@ -28,5 +28,5 @@ export const recorded = {
     ],
   ],
   sources: 5,
-  sha256: "c58935f2605bb13ea688b12eefa15ba3005dac200d8e67b41e4a0efcb42ae915",
+  sha256: "f3ed21ecb08d1e7c3ee0c07f52090351e22bfba1ecba28b56bf24f25eab640c2",
 };

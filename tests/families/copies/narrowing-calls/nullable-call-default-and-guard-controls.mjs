@@ -2,7 +2,7 @@
 const fixedCases = [
   [
     "inline-1",
-    'let clear = askBoolean "clear?"\nlet n: integer? = 1\nif clear {n=null}\nif not clear {repeat n {}}\nexit\n',
+    'let clear = askChoice "clear?"\nlet n: integer? = 1\nif clear {n=null}\nif not clear {repeat n {}}\nexit\n',
   ],
   [
     "inline-2",
@@ -26,31 +26,31 @@ const fixedCases = [
   ],
   [
     "inline-10",
-    'let x: integer | string = 1\nif askBoolean "text?" { x = "hello" }\nsay x.length\nexit\n',
+    'let x: integer | string = 1\nif askChoice "text?" { x = "hello" }\nsay x.length\nexit\n',
   ],
   [
     "inline-11",
-    'let x: integer | string = 1\nif askBoolean "text?" { x = "hello" }\nif x is integer { say x.length }\nexit\n',
+    'let x: integer | string = 1\nif askChoice "text?" { x = "hello" }\nif x is integer { say x.length }\nexit\n',
   ],
   [
     "inline-12",
-    'let x: integer | string = 1\nif askBoolean "text?" { x = "hello" }\nif x is string { say x.length }\nexit\n',
+    'let x: integer | string = 1\nif askChoice "text?" { x = "hello" }\nif x is string { say x.length }\nexit\n',
   ],
   ["inline-13", "let box = {n:null}\nif box != null { repeat box.n {} }\nexit\n"],
   ["inline-14", "let xs = [1, null]\nif xs[0] != null { xs.clear()\nrepeat xs[0] {} }\nexit\n"],
   ["inline-15", "let xs = [1, null]\nif xs[0] != null { repeat xs[0] {} }\nexit\n"],
   [
     "inline-16",
-    'let xs = [1, null]\nif xs[0] != null { if askBoolean "clear?" {xs.clear()}\nrepeat xs[0] {} }\nexit\n',
+    'let xs = [1, null]\nif xs[0] != null { if askChoice "clear?" {xs.clear()}\nrepeat xs[0] {} }\nexit\n',
   ],
   ["inline-17", "let xs = [1, null]\nif xs[0] != null { xs.removeAt(0)\nrepeat xs[0] {} }\nexit\n"],
   [
     "inline-18",
-    'let xs: integer[]? = [1]\nif askBoolean "clear?" { xs = null }\nfor v in xs { say v }\nexit\n',
+    'let xs: integer[]? = [1]\nif askChoice "clear?" { xs = null }\nfor v in xs { say v }\nexit\n',
   ],
   [
     "inline-19",
-    'let box = {n:1}\nif askBoolean "clear?" {box = null}\nif box != null {box.n = 2}\nexit\n',
+    'let box = {n:1}\nif askChoice "clear?" {box = null}\nif box != null {box.n = 2}\nexit\n',
   ],
   [
     "inline-20",
@@ -58,7 +58,7 @@ const fixedCases = [
   ],
   [
     "inline-21",
-    'let n: integer | string | null = 1\nif askBoolean "word?" {n="bad"}\nif askBoolean "null?" {n=null}\nif n != null { if n is not string { repeat n {} } }\nexit\n',
+    'let n: integer | string | null = 1\nif askChoice "word?" {n="bad"}\nif askChoice "null?" {n=null}\nif n != null { if n is not string { repeat n {} } }\nexit\n',
   ],
 ];
 export const cases = fixedCases;
@@ -76,5 +76,5 @@ export const recorded = {
     ],
   ],
   sources: 21,
-  sha256: "c299f79f4fae882f77a44bee40ad8d1244614017c059cc3ca97c6c396fed0b6f",
+  sha256: "23571482491d3be087194ac14e1402ea9667a1525a9b5978ca43a1d5345321f3",
 };
