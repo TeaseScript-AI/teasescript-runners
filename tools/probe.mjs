@@ -75,8 +75,8 @@
 // and the shards' files joined: `cat <results>/*/out/part.jsonl > all.jsonl`.
 // --syntax reads each case of a --route case file (--cases) through the parser and the name pass, loaded from the
 // source with no build, so it runs on the LXC before a queue job, and names each case's syntax errors, TSV001, a name
-// protected or already in use, as a parameter named like a global, and TSV052, a case that can run past its end, of
-// which a run plays nothing (`probe/syntax.mjs`' header); it names no other error.
+// protected or already in use, as a parameter named like a global, and TSV052, a case that can run past its end, where
+// a run stops (`probe/syntax.mjs`' header); it names no other error.
 // --follow does what the messages of each case of a --route case file (--cases) say to write, a `}` below a line, one
 // token at the error's place or a whole line, says whether the project then compiles, with the source and no build, or
 // --tree's build, and names each error it did not follow (`probe/follow.mjs`' header).
@@ -90,6 +90,7 @@
 // what each gave: the form for many small questions (`probe/play.mjs`' header gives it). It takes its own options.
 // With --check it plays nothing, needs no build without --tree, and names each malformed line and each name that is
 // protected or in use.
+// With --saves-from it goes on with the saves another commit's build made, and says where the two plays part.
 // --tree compiles, plays and times with the built tree at its path (its `dist/`, the test helpers' included) in place
 // of this checkout's, so that this probe plays a commit that lacks it, as a prototype or a build begun before the probe
 // changed; a module or export the probe reads that the tree's build lacks is named, with exit 2 (`probe/tree.mjs`).
@@ -109,6 +110,7 @@
 //   pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> [--shard I/N] |
 //   file.tease...>
 //   pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>
+//   pnpm run probe --play --saves-from <folder> [--tree <folder>] [the options above] <cases.txt...>
 //   pnpm run probe --play --check [--tree <folder>] <cases.txt...>
 //   pnpm run probe --summary <file.jsonl... | ->
 //   pnpm run probe --compare-route [--by-outcome] [--reasons] <base.jsonl> <head.jsonl>
@@ -163,6 +165,7 @@ const usage =
   "  pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run [--domain <file.json>] [--every-path] [--stepped] [--message-times] [--media-loaded] [--clock ...] [--zone ...] [--player-profile ...]] [--tree <folder>] <--cases <file.json> [--shard I/N] | file.tease | - | folder | file.tease...>\n" +
   "  pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> [--shard I/N] | file.tease...>\n" +
   "  pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>\n" +
+  "  pnpm run probe --play --saves-from <folder> [--tree <folder>] [the options above] <cases.txt...>\n" +
   "  pnpm run probe --play --check [--tree <folder>] <cases.txt...>\n" +
   "  pnpm run probe --summary <file.jsonl... | ->\n" +
   "  pnpm run probe --compare-route [--by-outcome] [--reasons] <base.jsonl> <head.jsonl>\n" +
@@ -894,7 +897,7 @@ async function runScript(
 }
 
 // The plan's generated build in `form` (`release`, or `debug` for the debug form), as a page's development server
-// writes it and its Worker loads it (`playground/generated-build.ts`, `player/engine-bridge/build-source.ts`), or why
+// writes it and its Worker loads it (`playground/published-script.ts`, `player/engine-bridge/build-source.ts`), or why
 // generated code refuses it.
 async function generatedBuild(plan, form = "release") {
   try {

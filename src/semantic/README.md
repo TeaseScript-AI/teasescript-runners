@@ -15,9 +15,7 @@ what it finds (the variables each block shares, the files each glob may pick) go
     functions.
   - `call-arguments.ts`: the arguments of calls.
   - `transfers.ts`: transfer targets and script references.
-  - `start-values.ts`: start values, and what a value that is set before the story may use (`startValuePart`).
-  - `enums.ts`: the entries of an enum, and the errors of its uses. `enum-data.ts`: binds each right use to its enum
-    before the pass begins, so that this pass and the later stages read one tree (`FileSemanticResult.program`).
+  - `start-values.ts`: start values.
   - `unknown-names.ts`: what a name that is not known may have been meant as, for the messages.
   - `nearest-file.ts`: the project's file nearest to a path that no file has.
   - `initialization.ts`: the initialization check (TSV054).

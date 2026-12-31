@@ -63,7 +63,7 @@ import {
   slotName,
 } from "./expressions.js";
 import { writeJson } from "./json.js";
-import type { GeneratedProgram } from "./model.js";
+import type { GeneratedProgram, Look } from "./model.js";
 import type { PlanNames, Variable } from "../../plan/names.js";
 import { hostResult } from "../../plan/held-results.js";
 import { hasRole } from "../../plan/instruction-roles.js";
@@ -176,6 +176,8 @@ export interface Generation {
   readonly positions: Positions;
   /** Whether the code is the counted form's, which tells its host's meter what runs (`meter.ts`). */
   readonly counted: boolean;
+  /** The counted form's expressions whose values it tells its meter, in the order written; `null` in another form. */
+  readonly looks: Look[] | null;
   /** In the debug form, each mark's number among the stops (`StatementStops`) by its position; else `null`. */
   readonly marks: ReadonlyMap<number, number> | null;
   /** In the debug form, each unit row's index in `debug.units` by its position, a mark's (`drawUnits`); else `null`. */
@@ -371,6 +373,7 @@ function generated(
     table: programTable,
     labels: new OperandLabels(plan),
     pool: (value: unknown) => constantCode(constants, value),
+    looks: counted ? [] : null,
     stop,
     contextualTemporaries: speakerTemporaries(plan),
     handles: referenceHandles(plan, declaredSpeakers(plan)),
@@ -606,6 +609,7 @@ function generated(
       ),
     }),
     table,
+    ...(shared.looks === null ? {} : { looks: shared.looks }),
   };
   return {
     program,
@@ -1115,8 +1119,7 @@ function instructionCode(
             ? [`${temporarySlot(generation, id, index)} = undefined;`]
             : [],
       );
-    // Generated code returns what `end` returns; with no file call waiting, the entry fails as `TSR066`. A plan
-    // a compilation produces reaches no `end` of `main.tease` (TSV052, TSV070), so its closing `end` is emitted, not run.
+    // Generated code returns what `end` returns; the entry tells a file's closing `end` from a written one by its place.
     case "end":
       return [`return ${entryCode(generation.pool, "end", null, generation.table.place(index))};`];
     // A `goto` of a file hands the driver its destination with no save or clear before it: the driver drops this frame.

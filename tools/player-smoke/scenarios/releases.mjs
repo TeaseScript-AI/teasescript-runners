@@ -8,6 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { publishRelease } from "../../../dist/playground/package-releases.js";
+import { publishedFile } from "../../../dist/player/publication/publish-build.js";
 import {
   addInitScript,
   assertEqual,
@@ -81,8 +82,26 @@ export async function releasedPackage(root) {
       return names[word];
     },
     remove: (word) => rm(join(root, ".releases", ID, names[word]), { recursive: true }),
-    build: (word) => read(word, "generated-build.json.gz"),
-    publication: (word) => read(word, "published.json.gz"),
+    manifest: (word) => read(word, "manifest.json.gz"),
+    /** The route end of `word`'s table, which every load of its build asks for. */
+    async table(word) {
+      const { build } = await this.manifest(word);
+      return `/releases/${names[word]}/${build.table.name}`;
+    },
+    /** The answers that make `word` the release of an older engine: its manifest, and the table that names. */
+    async older(word) {
+      const manifest = await this.manifest(word);
+      const { code, table } = manifest.build;
+      const runtimeAbi = code.runtimeAbi - 1;
+      const older = { ...(await read(word, `${table.name}.gz`)), runtimeAbi };
+      const file = publishedFile("older", "table.json", JSON.stringify(older));
+      const build = { ...manifest.build, code: { ...code, runtimeAbi }, table: file };
+      const route = `/releases/${names[word]}/`;
+      return [
+        [`${route}manifest.json`, { ...manifest, build }],
+        [`${route}${file.name}`, older],
+      ];
+    },
   };
 }
 
@@ -203,9 +222,9 @@ async function direct(cdp, origin, releases, requests, answers, holds, served) {
   await cdp.call("Page.navigate", { url: `${origin}/smoke/` });
   await waitFor(cdp, "location.pathname === '/smoke/'");
   await releases.publish("B");
-  for (const file of ["generated-build.json", `files/${CLIP}`])
-    answers.set(`/releases/${a}/${file}`, null);
-  const check = `/releases/${a}/published.json`;
+  for (const route of [await releases.table("A"), `/releases/${a}/files/${CLIP}`])
+    answers.set(route, null);
+  const check = `/releases/${a}/manifest.json`;
   holds.hold(check);
   const limit = await addInitScript(cdp, ANSWER_WAITS);
   try {
@@ -244,7 +263,7 @@ async function direct(cdp, origin, releases, requests, answers, holds, served) {
   // Without cached files the unanswered release still blocks opening, preserving the keep.
   const before = await directData(cdp);
   await cdp.call("Network.clearBrowserCache");
-  answers.set(`/releases/${a}/published.json`, 503);
+  answers.set(`/releases/${a}/manifest.json`, 503);
   await cdp.call("Page.reload");
   await waitPage(TEXT("This Tease can't be opened"), "An unanswered release read as gone");
   assertEqual(
@@ -319,11 +338,14 @@ async function direct(cdp, origin, releases, requests, answers, holds, served) {
   await waitFor(cdp, startText("Start"), 15_000, "D's keep went on with another release's clip");
 }
 
+/** In a server's `answers`, one that breaks off after its first bytes. */
+const BROKEN_OFF = Symbol("broken off");
+
 /**
- * The direct path over a package root of its own. For route ends in `answers` serve the given status or JSON,
- * or close the connection for `null`. A request in `holds` (`heldRoutes`) waits until released.
+ * The direct path over a package root of its own. For route ends of package `id` in `answers` serve the given status or JSON,
+ * close the connection for `null`, or break off (`BROKEN_OFF`). A request in `holds` (`heldRoutes`) waits until released.
  */
-export async function releaseServer(root) {
+export async function releaseServer(root, id = ID) {
   const { server, origin } = await startSmokeServer(root);
   const [playroom] = server.listeners("request");
   const requests = [];
@@ -331,7 +353,7 @@ export async function releaseServer(root) {
   const answers = new Map();
   const holds = heldRoutes(
     playroom,
-    (path, end) => path.startsWith(`/dev-package/${ID}/`) && path.endsWith(end),
+    (path, end) => path.startsWith(`/dev-package/${id}/`) && path.endsWith(end),
   );
   server.removeAllListeners("request");
   server.on("request", (request, response) => {
@@ -340,9 +362,14 @@ export async function releaseServer(root) {
     if (holds.takes(request, response)) return;
     const path = new URL(request.url ?? "/", "http://host").pathname;
     for (const [end, answer] of answers)
-      if (path.startsWith(`/dev-package/${ID}/`) && path.endsWith(end)) {
+      if (path.startsWith(`/dev-package/${id}/`) && path.endsWith(end)) {
         if (answer === null) {
           request.socket.destroy();
+          return;
+        }
+        if (answer === BROKEN_OFF) {
+          response.writeHead(200, { "Cache-Control": "no-store", "Content-Length": 1_000 });
+          response.write('{"format":', () => request.socket.destroy());
           return;
         }
         response.statusCode = typeof answer === "number" ? answer : 200;
@@ -518,7 +545,7 @@ export async function importAnotherRelease(cdp, address, releases, answers, hold
     await waitFor(cdp, startText("Continue"), 15_000, "No Continue on A");
     assertEqual((await directData(cdp)).plan.release, a, "Imported plan release");
     assertEqual(
-      requests.filter((r) => r.endsWith(`/releases/${a}/published.json`)).length,
+      requests.filter((r) => r.endsWith(`/releases/${a}/manifest.json`)).length,
       1,
       "Reads of A",
     );
@@ -540,29 +567,38 @@ export async function importAnotherRelease(cdp, address, releases, answers, hold
     assertEqual((await directData(cdp)).plan.release, d, "Legacy import did not take D");
 
     const kept = JSON.stringify(await directData(cdp));
-    const uncompiled = await releases.publication("A");
-    uncompiled.result = { kind: "notCompiled", diagnostics: [] };
+    const right = await releases.manifest("A");
+    const { format, version, identity, build } = right;
+    const code = { ...build.code, generator: build.code.generator + 1 };
+    const manifest = `/releases/${a}/manifest.json`;
     const other = "another version of this Tease";
-    for (const [route, answer, message] of [
-      ["published.json", 503, "Try again in a moment"],
-      ["published.json", 404, other],
-      ["published.json", "malformed", other],
-      ["published.json", uncompiled, other],
-      ["generated-build.json", await incompatibleBuild(releases, "A"), other],
+    const errors = [
+      { path: "main.tease", line: 1, column: 1, severity: "error", code: "TSV002", message: "M" },
+    ];
+    for (const [what, served, message] of [
+      ["no answer", [[manifest, 503]], "Try again in a moment"],
+      ["an answer that breaks off", [[manifest, BROKEN_OFF]], "Try again in a moment"],
+      ["a release gone", [[manifest, 404]], other],
+      ["a malformed manifest", [[manifest, "malformed"]], other],
+      ["a script with errors", [[manifest, { format, version, identity, errors }]], other],
+      ["an older engine's build", await releases.older("A"), other],
+      [
+        "a table of other code",
+        [[manifest, { ...right, build: { ...build, code } }]],
+        "Try again in a moment",
+      ],
     ]) {
-      // The installed build is immutable. Drop the cached copy before serving an incompatible one.
-      if (route === "generated-build.json") await cdp.call("Network.clearBrowserCache");
-      answers.set(`/releases/${a}/${route}`, answer);
+      for (const [route, answer] of served) answers.set(route, answer);
       await physicalClick(cdp, "[data-settings-trigger]");
       await physicalClick(cdp, "[data-import-saved-data]");
       await setInputFiles(cdp, "[data-import-file]", [path]);
-      await waitFor(cdp, TEXT(message), 10_000, `No refusal for ${route} (${answer})`);
+      await waitFor(cdp, TEXT(message), 10_000, `No refusal for ${what}`);
       assertEqual(
         await value(cdp, "!!document.querySelector('[data-import-confirm]')"),
         false,
         "Confirmation after refusal",
       );
-      answers.delete(`/releases/${a}/${route}`);
+      answers.clear();
       assertEqual(JSON.stringify(await directData(cdp)), kept, "Refusal replaced D");
       for (const open of ["[data-saved-data-import]", "[data-player-settings]"]) {
         await pressEscape(cdp);
@@ -587,7 +623,7 @@ async function importAfterAdoption(cdp, address, releases, answers, holds) {
   await imported(cdp, address, "C", releases.publish, {
     beforeReview: async () => {
       const b = await releases.publish("B");
-      published = `/releases/${b}/published.json`;
+      published = `/releases/${b}/manifest.json`;
       holds.hold(published);
       await physicalClick(cdp, START);
       for (let tries = 0; !holds.requested(published); tries++) {
@@ -684,7 +720,7 @@ async function malformedRelease(cdp, address, releases, answers) {
   await playedToChoice(cdp, address, "C");
   await releases.publish("B");
   // The package's own folder does not answer: a keep read as one without releases would open it.
-  answers.set(`${ID}/published.json`, 503);
+  answers.set(`${ID}/manifest.json`, 503);
   for (const stored of [17, "", "not-a-release"]) {
     await evaluate(
       cdp,
@@ -716,17 +752,10 @@ async function malformedRelease(cdp, address, releases, answers) {
   }
 }
 
-async function incompatibleBuild(releases, word) {
-  const old = await releases.build(word);
-  const table = JSON.parse(old.table);
-  old.table = JSON.stringify({ ...table, runtimeAbi: table.runtimeAbi - 1 });
-  return old;
-}
-
 /** A fresh open whose latest this Playroom refuses reads the pointer once: no fallback but a kept release's. */
 async function refusedLatest(cdp, address, releases, answers, holds, requests) {
-  const c = await releases.publish("C");
-  answers.set(`/releases/${c}/generated-build.json`, await incompatibleBuild(releases, "C"));
+  await releases.publish("C");
+  for (const [route, answer] of await releases.older("C")) answers.set(route, answer);
   requests.length = 0;
   await navigate(cdp, address);
   await waitFor(cdp, TEXT("This Tease can't be opened"), 15_000, "A refused latest opened");
@@ -783,7 +812,7 @@ async function endedKeep(cdp, address, releases, answers) {
   );
   await waitForKept(cdp, /"status":"halted"/u, SCOPE);
   await releases.publish("B");
-  answers.set(`/releases/${c}/published.json`, 503);
+  answers.set(`/releases/${c}/manifest.json`, 503);
   await cdp.call("Page.reload");
   await waitFor(cdp, startText("Start"), 15_000, "An ended keep blocked Start");
 }
@@ -823,8 +852,8 @@ async function unansweredOpen(cdp, address, releases, answers) {
  * wait ends it in the engine's Worker (#6547): the card of a load that failed.
  */
 async function closedBuildAtOpen(cdp, address, releases, answers) {
-  const c = await releases.publish("C");
-  answers.set(`/releases/${c}/generated-build.json`, null);
+  await releases.publish("C");
+  answers.set(await releases.table("C"), null);
   await navigate(cdp, address);
   await waitFor(cdp, TEXT("This Tease can't be opened"), 15_000, "A closed build opened a Tease");
 }
@@ -833,8 +862,8 @@ async function closedBuildAtOpen(cdp, address, releases, answers) {
 async function closedBuildAtStart(cdp, address, releases, answers) {
   await releases.publish("C");
   await opened(cdp, address, "Start");
-  const b = await releases.publish("B");
-  answers.set(`/releases/${b}/generated-build.json`, null);
+  await releases.publish("B");
+  answers.set(await releases.table("B"), null);
   await physicalClick(cdp, START);
   await waitFor(
     cdp,
@@ -844,22 +873,20 @@ async function closedBuildAtStart(cdp, address, releases, answers) {
   );
 }
 
-/** A kept release whose build or publication this Playroom refuses for good gives the latest's Start, which says why. */
+/** A kept release whose build or manifest this Playroom refuses for good gives the latest's Start, which says why. */
 async function refusedKeep(cdp, address, releases, answers) {
-  for (const route of ["generated-build.json", "published.json"])
-    await refusedKeepOf(cdp, address, releases, answers, route);
+  await refusedKeepOf(cdp, address, releases, answers, () => releases.older("C"));
+  // What a release from before the manifest answers.
+  await refusedKeepOf(cdp, address, releases, answers, (route) => [
+    [`${route}manifest.json`, { format: "teasescript-published-script-poc", version: 1 }],
+  ]);
 }
 
-async function refusedKeepOf(cdp, address, releases, answers, route) {
+async function refusedKeepOf(cdp, address, releases, answers, served) {
   const c = await releases.publish("C");
   await playedToChoice(cdp, address, "C");
   await cdp.call("Network.clearBrowserCache");
-  answers.set(
-    `/releases/${c}/${route}`,
-    route === "published.json"
-      ? { format: "teasescript-published-script-poc", version: 1 }
-      : await incompatibleBuild(releases, "C"),
-  );
+  for (const [route, answer] of await served(`/releases/${c}/`)) answers.set(route, answer);
   await releases.publish("B");
   await cdp.call("Page.reload");
   await waitFor(
@@ -878,12 +905,12 @@ async function refusedKeepOf(cdp, address, releases, answers, route) {
 async function recoveryStart(cdp, address, releases, answers, holds) {
   const workers = await addInitScript(cdp, WORKERS);
   try {
-    const c = await releases.publish("C");
+    await releases.publish("C");
     await opened(cdp, address, "Start");
     await releases.publish("B");
     await loseEngine(cdp);
     await waitFor(cdp, startText("Start"), 15_000, "The loss took the Start away");
-    holds.hold(`/releases/${c}/generated-build.json`);
+    holds.hold(await releases.table("C"));
     await physicalClick(cdp, START);
     await waitFor(
       cdp,
@@ -905,8 +932,8 @@ async function supersededStart(cdp, address, releases, answers, holds) {
   try {
     await releases.publish("C");
     await opened(cdp, address, "Start");
-    const b = await releases.publish("B");
-    const build = `/releases/${b}/generated-build.json`;
+    await releases.publish("B");
+    const build = await releases.table("B");
     holds.hold(build);
     await physicalClick(cdp, START);
     for (let tries = 0; !holds.requested(build); tries++) {

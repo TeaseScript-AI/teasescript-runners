@@ -20,6 +20,7 @@ src/compiler.ts
 src/compiler/compile-program.ts
 src/compiler/errors.ts
 src/compiler/javascript/structure-depth.ts
+src/compiler/lowering/ask-question.ts
 src/compiler/lowering/asks.ts
 src/compiler/lowering/background.ts
 src/compiler/lowering/calls.ts
@@ -83,7 +84,6 @@ src/parser/control-flow.ts
 src/parser/declarations.ts
 src/parser/diagnostic-codes.ts
 src/parser/diagnostic-log.ts
-src/parser/enums.ts
 src/parser/expressions.ts
 src/parser/finite-literals.ts
 src/parser/first-cue.ts
@@ -198,8 +198,6 @@ src/script-header.ts
 src/semantic.ts
 src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
-src/semantic/enum-data.ts
-src/semantic/enums.ts
 src/semantic/expressions.ts
 src/semantic/initialization.ts
 src/semantic/nearest-file.ts
@@ -299,6 +297,7 @@ src/type-inference/core/check-result/form-starts.ts
 src/type-inference/core/check-result/function-places.ts
 src/type-inference/core/check-result/given-fields.ts
 src/type-inference/core/check-result/handle-values.ts
+src/type-inference/core/check-result/held-names.ts
 src/type-inference/core/check-result/insertions.ts
 src/type-inference/core/check-result/invocation-checks.ts
 src/type-inference/core/check-result/kept-checks.ts
@@ -538,6 +537,7 @@ src/type-inference/form-dicts.ts
 src/type-inference/graph.ts
 src/type-inference/index.ts
 src/type-inference/message-speaker.ts
+src/type-inference/missing-names.ts
 src/type-inference/narrowing-shapes.ts
 src/type-inference/syntax-evidence.ts
 src/type-plans.ts

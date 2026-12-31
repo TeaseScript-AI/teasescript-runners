@@ -7,7 +7,6 @@ import type {
 import { changedCopyMessage, computedCopyMessage } from "../../../changed-copy-messages.js";
 import { changesEntries } from "../../../dict-operations.js";
 import { hasListMethod, listMethod } from "../../../list-methods.js";
-import { rootName } from "../../../operation-checks.js";
 import { hasIdentity } from "../../../values/value-kinds.js";
 import { changesCollection } from "../../collector.js";
 import type { PlaceId, SourceSite } from "../../graph.js";
@@ -113,7 +112,7 @@ export function mayLoseChange(answers: Answers, index: SliceIndex, start: Expres
     root = unwrap(root.object)
   )
     links.push(root);
-  if (rootName(root) === null) return true;
+  if (root.kind !== "identifier") return true;
   links.reverse();
   if (!links.some((link) => link.kind === "propertyAccessExpression" && computes(answers, link)))
     return false;
@@ -353,7 +352,7 @@ function walk(
         computed ??= node;
       node = unwrap(node.object);
     } else {
-      if (rootName(node) === null) return changedCopyMessage(changed, node);
+      if (node.kind !== "identifier") return changedCopyMessage(changed, node);
       break;
     }
   }

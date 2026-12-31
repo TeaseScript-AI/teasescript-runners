@@ -352,6 +352,9 @@ const SPEAKER_FLOW_ERRORS: ReadonlyMap<string, readonly string[]> = new Map([
 
 type ExpectedDiagnostic = ReturnType<typeof readFixture>[number]["expected"]["diagnostics"][number];
 
+/** The record that reads a key no line adds, by its site: the warning there (V30 §40) is newer than the record. */
+const MISSING_KEY = { record: "cp9-cells/review/dict-key-absent", at: "36:48" };
+
 /**
  * The route's diagnostics and a record's that no one-to-one pairing matches (D2, D3): each reported diagnostic paired
  * with its own expected one of its severity, at its whole site, with a code of the expected kind's rules. Kinds share a
@@ -567,6 +570,10 @@ test("reached positive-list records plan as derived and run as derived where the
       parkedSeen.set(record.name, sites);
     }
     const erring = expected.some((wanted) => wanted.class === "compile-error");
+    const missingKey = ({ code, severity, span }: CompilationResult["diagnostics"][number]) =>
+      record.name === MISSING_KEY.record &&
+      `${severity} ${code} ${span.start.offset}:${span.end.offset}` ===
+        `warning TSV043 ${MISSING_KEY.at}`;
     // (a literal cell's own warning, at a cell the plan checks, which the analysis's record does not hold: r4-509)
     // (once a plan: the warnings below and the runs)
     const cells = result.plan === null ? new Set<string>() : cellSites(result.plan);
@@ -592,6 +599,7 @@ test("reached positive-list records plan as derived and run as derived where the
           (diagnostic) =>
             !ruled(diagnostic) &&
             !flowErrors.some((error) => error === diagnostic) &&
+            !missingKey(diagnostic) &&
             !parked.includes(diagnostic),
         ),
         expected,
