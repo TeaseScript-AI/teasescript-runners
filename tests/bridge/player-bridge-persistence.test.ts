@@ -160,11 +160,7 @@ test("a read waits for the session's earlier requests, so it shows what was post
     );
     // Posted together: an observation, Debug's storage edit waiting for its reply, then the read, which follows both.
     const observed = bridge.request(session, "observeTime", { atMs: 1_000, media: [] });
-    const edited = bridge.request(session, "applyStorageEdit", {
-      key: "edited",
-      value: 7,
-      expected: null,
-    });
+    const edited = bridge.request(session, "applyStorageEdit", { key: "edited", value: 7 });
     const read = keepOf(bridge, session, null);
     await Promise.all([observed, edited]);
     const keep = await read;

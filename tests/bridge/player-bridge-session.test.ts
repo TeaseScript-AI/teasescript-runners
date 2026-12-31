@@ -732,7 +732,7 @@ async function playDeepTape(bridge: PlayerBridge): Promise<unknown[]> {
   };
   await send("observeTime", { atMs: 500, media: [] });
   // Debug's storage edit (an input op) with a value 2,000 lists deep, before the script's save is pending.
-  await send("applyStorageEdit", { key: "edited", value: deepStored(2_000), expected: null });
+  await send("applyStorageEdit", { key: "edited", value: deepStored(2_000) });
   await send("observeTime", { atMs: 1_000, media: [] });
   await send("stepTime", { targetMs: 2_000 });
   await send("beginCatchUp", { targetMs: 6_000 });
