@@ -80,7 +80,7 @@ function started(fixture: WaitingFixture): {
   readonly build: GeneratedBuild<GeneratedLibrary>;
   readonly generated: GeneratedRuntimeSession;
 } {
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const generated = createFreshGeneratedSession(build, FRESH);
   generated.run();
   return { build, generated };
@@ -229,7 +229,7 @@ test("a capture's constant names its own await and its tags exactly when it has 
       /takes its tags, given 0 operands/,
     ],
   ] as const) {
-    const build = loadBuild(fixture.table, (rt: GeneratedLibrary) =>
+    const build = loadBuild(fixture.plan, fixture.table, (rt: GeneratedLibrary) =>
       fixture.program({ ...rt, capture: (...call) => rt.capture(...change(call)) }),
     );
     const running = createFreshGeneratedSession(build, FRESH);
@@ -244,7 +244,7 @@ test("a capture's constant names its own await and its tags exactly when it has 
 });
 test("a save holds a pending capture, its settlement, its handoff and the photos in today's records", async () => {
   const fixture = await waitingFixture("capture");
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const running = createFreshGeneratedSession(build, { ...FRESH, storedFiles: ["file:kept"] });
   running.run();
   running.completeAction(captured(running, photo("photo:1")), ADMITTED);
@@ -293,7 +293,7 @@ test("a save holds a pending capture, its settlement, its handoff and the photos
 // Its play, plainly and restored at each stop, is its row in `expected/fixtures.json`.
 test("the camera view as a value is held through a save, shown in a say, and its placement read and stored: a hidden view warns and stays", async () => {
   const fixture = await waitingFixture("camera-view");
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const running = createFreshGeneratedSession(build, FRESH);
   running.run();
   const save = JSON.parse(running.exportSave());

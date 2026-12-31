@@ -21,7 +21,7 @@ import { isRecord } from "../values/records.js";
 // reads (`program-facts.ts`), and what the debug form's play reads beside them.
 
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
-export const GENERATED_TABLE_VERSION = 5;
+export const GENERATED_TABLE_VERSION = 4;
 
 const LEVEL = such(whole, (level) => level > 0, "must be a whole number from 1");
 
@@ -65,8 +65,6 @@ const TABLE = record(
     runtimeAbi: LEVEL,
     /** The plan it was generated from, as Debug's source sidecar binds to it (`validatedPlanSha256`). */
     planSha256: such(text, (hash) => /^[0-9a-f]{64}$/u.test(hash), "must be a SHA-256"),
-    /** That plan's revision, by which a kept session tells an update of the Playroom from a changed script (#3875). */
-    planVersion: LEVEL,
     facts: TABLE_FACTS,
     /**
      * By their ID: an instruction, for its own span, or one operand of it. The file follows from the instruction. The

@@ -47,7 +47,7 @@ let buildFailure: string | null = null;
 const readBuild = () =>
   loadGeneratedBuild(launch.packageId).then((loaded) => {
     if ("kind" in loaded) throw new Error(loaded.reason);
-    return buildAuthority(loaded.table, async () => {
+    return buildAuthority(loaded.plan, loaded.table, async () => {
       const debug = await loadGeneratedBuild(launch.packageId, "debug");
       return "kind" in debug ? null : debug.table;
     });

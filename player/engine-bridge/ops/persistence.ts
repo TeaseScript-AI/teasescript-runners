@@ -77,7 +77,7 @@ export function heldSession(sessions: HostSessions, id: string): HeldSession {
   return held;
 }
 
-/** What the connection holds under the plan token `token`. */
+/** The plan the connection holds under `token`. */
 function heldPlan(context: PlayerOpsContext, token: string): HeldPlan {
   const held = context.plans.get(token);
   if (held === undefined) throw new Error(`No plan '${token}' is held.`);

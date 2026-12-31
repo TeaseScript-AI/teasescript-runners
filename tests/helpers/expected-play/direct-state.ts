@@ -7,7 +7,7 @@ import {
   type GeneratedStateView,
   generatedSessionState,
 } from "../../../src/runtime/chain/session.js";
-import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
 import { runtimeLibrary } from "../../../src/runtime/entries/library.js";
 import type { RuntimeCapabilities } from "../../../src/runtime/host-data/capabilities.js";
 import { nativeSpeakers } from "../../../src/runtime/native/operations/speakers.js";
@@ -37,7 +37,7 @@ export function directState(
 ) {
   const table = new ProgramTable(plan, validatedPlanSha256(plan));
   plan.instructions.forEach((_, index) => table.place(index));
-  const build = loadBuild(options.built ?? table.table(planAnalyses(plan)), () => ({
+  const build = loadBuild(plan, options.built ?? table.table(planAnalyses(plan)), () => ({
     files: [],
     functions: {},
   }));

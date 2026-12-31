@@ -1,5 +1,4 @@
 import type {
-  ProgramFacts,
   RuntimeDebugContext,
   RuntimeDebugRecord,
   RuntimeDebugTraceStatus,
@@ -9,6 +8,7 @@ import type {
   RuntimeSessionVariablePreviews,
 } from "../../src/index.js";
 import { RUNTIME_DEBUG_TRACE_LIMITS } from "../../src/runtime/debug/debug-trace-limits.js";
+import { instructionSourcePath, type InstructionPlan } from "../../src/plan/model.js";
 import { quotedText } from "../../src/runtime/values/value-text.js";
 
 /*
@@ -64,7 +64,7 @@ type GroupKey = {
  * stack order, then variables kept only because a block shares them. `filter` keeps names that contain it, ignoring case.
  */
 export function playerDebugVariables(
-  facts: ProgramFacts,
+  plan: InstructionPlan,
   snapshot: PlayerDebugVariableSource,
   trace: RuntimeDebugContext | null,
   filter = "",
@@ -98,7 +98,7 @@ export function playerDebugVariables(
   };
   for (const variable of snapshot.variables.globals) add("globals", "Globals", "global", variable);
 
-  const filePath = (file: number) => facts.files[file]?.path ?? "?";
+  const filePath = (file: number) => plan.files[file]?.path ?? "?";
   const calls = snapshot.calls;
   let root: RuntimeSessionScopePreview | null = null;
   for (let index = 0, call = -1; index < snapshot.variables.frames.length; index += 1) {
@@ -109,8 +109,11 @@ export function playerDebugVariables(
     let key: GroupKey;
     let label: string;
     if (owner?.kind === "function") {
-      const definition = facts.functions[owner.functionId - 1];
-      const where = definition === undefined ? "" : ` in ${filePath(definition.file)}`;
+      const definition = plan.functions[owner.functionId - 1];
+      const where =
+        definition === undefined
+          ? ""
+          : ` in ${instructionSourcePath(plan, definition.entryInstruction)}`;
       key = `call:${owner.id}`;
       label =
         definition?.handler === "timer"

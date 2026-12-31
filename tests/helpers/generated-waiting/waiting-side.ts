@@ -80,12 +80,9 @@ const FIXTURE_IMAGES: Readonly<Record<string, readonly ProjectImageFile[]>> = Ob
 /** A build with its plan, which gives a record in today's shape its destination; a play reads the table's facts alone. */
 export type PlannedBuild = GeneratedBuild<GeneratedLibrary> & { readonly plan: InstructionPlan };
 
-/** The build `loadBuild` gives, with `plan`, which its table was made of. */
-export function loadPlanned(
-  plan: InstructionPlan,
-  ...of: Parameters<typeof loadBuild<GeneratedLibrary>>
-): PlannedBuild {
-  return Object.assign(loadBuild(...of), { plan });
+/** The build `loadBuild` gives, with its plan. */
+export function loadPlanned(...of: Parameters<typeof loadBuild<GeneratedLibrary>>): PlannedBuild {
+  return Object.assign(loadBuild(...of), { plan: of[0] });
 }
 
 /** A fixture: its plan, the table and the program of one build of it. */

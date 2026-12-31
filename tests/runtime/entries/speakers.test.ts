@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { testPlace } from "../../helpers/resume-place.js";
 import { compileProject } from "../../../src/compiler.js";
 import { ProgramTable } from "../../../src/compiler/javascript/places.js";
-import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
 import { planLabel } from "../../../src/operand-labels.js";
 import type { ExpressionPlan, InstructionPlan } from "../../../src/plan/model.js";
 import { PLAYER } from "../../../src/speaker-terms.js";

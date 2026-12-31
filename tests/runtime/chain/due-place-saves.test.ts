@@ -222,7 +222,7 @@ test("a save where a default's bind, an if's or while's test or a repeat's or fo
       );
       assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
       // EVIDENCE: `PROGRAM_HEAD` and `DEBUG_PROGRAM_HEAD` write `program(rt)` and `program(rt, d)` as the default export.
-      const build = loadBuild(table, imported.default as ProgramFunction<GeneratedLibrary>);
+      const build = loadBuild(plan, table, imported.default as ProgramFunction<GeneratedLibrary>);
       const label = `${name} ${form.form ?? "release"}`;
       const saves: [number, number, string][] = [];
       const whole = play(createFreshGeneratedSession(build, { seed: 7 }), 0, place, (...save) =>

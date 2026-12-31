@@ -7,7 +7,7 @@ import {
 } from "../../../src/plan/model.js";
 import { copySpan } from "../../../src/plan/source-location.js";
 import { loadBuild } from "../../../src/runtime/chain/build.js";
-import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
 import { EXIT } from "../../../src/runtime/entries/library.js";
 import { RuntimeFault } from "../../../src/runtime/errors.js";
 import { toCanonical } from "../../../src/runtime/native/values/codec.js";
@@ -264,13 +264,13 @@ test("the build load refuses a table's place that names no instruction of the pl
   const rows = table.table(planAnalyses(plan));
   const program = () => ({ files: [], functions: {} });
   assert.throws(
-    () => loadBuild({ ...rows, places: [...rows.places, plan.instructions.length] }, program),
+    () => loadBuild(plan, { ...rows, places: [...rows.places, plan.instructions.length] }, program),
     {
       name: "TypeError",
       message: `A generated table's places[${rows.places.length}] names no instruction.`,
     },
   );
-  for (const { instruction, file } of loadBuild(rows, program).places)
+  for (const { instruction, file } of loadBuild(plan, rows, program).places)
     assert.equal(plan.files[file]!.path, instructionSourcePath(plan, instruction));
 });
 
