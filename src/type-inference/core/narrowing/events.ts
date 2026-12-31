@@ -39,16 +39,10 @@ import { countIn, lowerBound } from "./statement-tree.js";
 import type { Work } from "../solver.js";
 
 /*
- * Whether a narrowing definition G still answers a read at n (r4-403), taken over G's dependency keys with their
- * events: each dependency key's own events (the location's key with the keys below it, each prefix's own definitions,
- * each index or key variable's), the call sites where an owner of one of them, or a callable holding an invalidation of
- * a collection of the path, lies outside its activation, and the invalidation lists of the path's collections. Another
- * narrowing is never an event. Every event is counted in intervals of the dominator walk by binary search in those
- * existing lists, never in a copy per (key × node). For a read inside a loop that does not enclose G, and between G and
- * the read, a **preserving store** to the refined location itself is no event (r4-129): a store whose value keeps its
- * kinds within G's filtered kinds. A location's stores (its candidates, sorted) carry one tree of union demands, each
- * node the kinds of its range's values, whatever kind set asks: a query over a range checks O(log c) nodes, and a lost
- * fact re-runs only the nodes above its store and their readers.
+ * Whether a narrowing definition G still answers a read at n (r4-403): `README.md` gives its
+ * events. Every event is counted in intervals of the dominator walk by binary search in the lists the stores have,
+ * never in a copy per (key × node); a location's stores carry one tree of union demands, so a query over a range checks
+ * O(log c) nodes, and a lost fact re-runs only the nodes above its store and their readers.
  */
 
 /** An event list of G with the word a first event in it gives. */
@@ -57,8 +51,9 @@ interface EventList {
   readonly word: ContextWord;
   /** The location key's own list, whose candidates the preserving test decides. */
   readonly own: boolean;
-  /** The key whose definitions the list's positions are (with its descendants' where `own`), or `null`. */
+  /** The key whose definitions the list's positions are (with its descendants' where `below`), or `null`. */
   readonly key: Key | null;
+  readonly below: boolean;
 }
 
 /**
@@ -471,7 +466,7 @@ export class NarrowingEvents {
         path,
         elements: 0,
         key: dependencies.key,
-        variables: dependencies.variables,
+        further: dependencies.further,
         collections: dependencies.collections,
         node,
         region: null,
@@ -631,7 +626,7 @@ export class NarrowingEvents {
     const events = this.#events(g);
     const targets: (Targets | null)[] = [];
     for (const list of each(this.#work, "eventSteps", events))
-      targets.push(list.key === null ? null : this.#definitionsAt(list.key, list.own));
+      targets.push(list.key === null ? null : this.#definitionsAt(list.key, list.below));
     const prepared: Prepared = {
       nodes: this.#nodesByPosition(),
       events,
@@ -1025,8 +1020,8 @@ export class NarrowingEvents {
     ];
     for (const prefix of each(work, "eventSteps", this.#prefixes(g)))
       lists.push([this.#texts(prefix, false), "branch"]);
-    for (const variable of each(work, "eventSteps", g.variables))
-      lists.push([this.#texts(variable, true), "branch"]);
+    for (const key of each(work, "eventSteps", g.further))
+      lists.push([this.#texts(key, true), "branch"]);
     // (a collection's invalidation changes the element read, the `member` word, as its own store's word is `branch`)
     for (const collection of each(work, "eventSteps", g.collections))
       lists.push([this.index.invalidations(collection)?.texts, "member"]);
@@ -1159,37 +1154,38 @@ export class NarrowingEvents {
     const known = this.#eventsOf.get(g);
     if (known !== undefined) return known;
     const { lists } = this.pass;
-    const events: EventList[] = [
-      { positions: this.pass.lists.eventList(g.key), word: "branch", own: true, key: g.key },
-    ];
+    const stores = (key: Key, own: boolean): EventList => ({
+      positions: lists.eventList(key),
+      word: "branch",
+      own,
+      key,
+      below: true,
+    });
+    const events: EventList[] = [stores(g.key, true)];
     for (const prefix of each(this.#work, "eventSteps", this.#prefixes(g)))
       events.push({
         positions: lists.definitionsOf(prefix).eventPositions,
         word: "branch",
         own: false,
         key: prefix,
+        below: false,
       });
-    for (const variable of each(this.#work, "eventSteps", g.variables))
-      events.push({
-        positions: this.pass.lists.eventList(variable),
-        word: "branch",
-        own: false,
-        key: null,
-      });
+    for (const key of each(this.#work, "eventSteps", g.further)) events.push(stores(key, false));
+    const others = { own: false, key: null, below: false };
     for (const collection of each(this.#work, "eventSteps", g.collections)) {
       const invalidations = this.index.invalidations(collection);
       if (invalidations !== undefined)
-        events.push({ positions: invalidations.positions, word: "member", own: false, key: null });
+        events.push({ positions: invalidations.positions, word: "member", ...others });
     }
     for (const calls of each(this.#work, "eventSteps", this.#callEvents(g)))
-      events.push({ positions: calls.positions, word: "call", own: false, key: null });
+      events.push({ positions: calls.positions, word: "call", ...others });
     this.#eventsOf.set(g, events);
     return events;
   }
 
   /**
    * G's call events, once per G: the call sites that may run a callable that stores one of its dependency keys, a prefix
-   * or a key below (other than its declaring one), or an index variable, or that holds an invalidation of a collection
+   * or a key below (other than its declaring one), or a further key, or that holds an invalidation of a collection
    * of G's, ordinary code may run it and it is not the collection's activation. The callables are handed to
    * `DefinitionIndex.callEvents` one by one, not copied, so its bound stops the walk.
    */
@@ -1199,14 +1195,14 @@ export class NarrowingEvents {
     if (known !== undefined) return known;
     const { definitions } = this.pass;
     const work = this.#work;
-    if (g.variables.length === 0 && g.collections.length === 0) {
+    if (g.further.length === 0 && g.collections.length === 0) {
       const calls = definitions.callEventsOf(g.key);
       this.#callsOf.set(g, calls);
       return calls;
     }
     const found: (readonly Callable[])[] = [];
     const keys = [g.key];
-    for (const variable of each(work, "ownerSteps", g.variables)) keys.push(variable);
+    for (const key of each(work, "ownerSteps", g.further)) keys.push(key);
     for (const key of each(work, "ownerSteps", keys)) {
       const storers = definitions.storersOf(key);
       if (storers === null) {
@@ -1268,7 +1264,7 @@ export class NarrowingEvents {
     const work = this.#work;
     return (
       handlers.handlerTouches(g.key) ||
-      some(work, "eventSteps", g.variables, (variable) => handlers.handlerTouches(variable)) ||
+      some(work, "eventSteps", g.further, (key) => handlers.handlerTouches(key)) ||
       some(
         work,
         "eventSteps",

@@ -152,7 +152,7 @@ const PUBLIC: Readonly<
       propertyIndexes:
         "shared by `contract/levels.ts`, `tests/type-core/contract/type-core-contract.test.ts`",
       overCopy: "shared by `contract/key-contract.ts`, `contract/literal-items.ts`",
-      targetsDecide: "`contract.ts` and `answers.ts`",
+      receiversDecide: "`contract.ts` and `answers.ts`",
       occurrences: "`contract.ts` and `contract/positions.ts`",
       building: "shared by `contract/lanes.ts`, `contract/marks.ts`",
       chains:

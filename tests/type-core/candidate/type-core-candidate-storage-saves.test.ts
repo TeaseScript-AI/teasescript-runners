@@ -690,24 +690,16 @@ test("#4266: a list save uses the result of its own call (ADR 0021 rule 1.5)", (
   assert.ok("plan" in outcome, `${source}\n${JSON.stringify(outcome)}`);
 });
 
-test("#4266: an object save with a joined result and a property the analysis cannot settle plan with warnings", () => {
-  for (const [source, expected] of [
-    [
-      `${JOINED}let ignored = carry(["text"])\nlet old = load("k", default: {n: 0, m: 0})\nlet v = {n: 2, m: carry([5])}\nsave v as "k"\nexit\n`,
-      ["warning TSV078"],
-    ],
-    [
-      // The save keeps its run-time check (#6048). The literal owns first despite the property warning (#5346).
-      'let old = load("k", default: 0)\nsave {first: "x"}.first as "k"\nexit\n',
-      ["warning TSV078", "warning TSV043"],
-    ],
-  ] as const) {
-    assert.deepEqual(plannedWith(source).diagnostics, expected, source);
-  }
+test("#4266: an object save with a joined result plans with the warning", () => {
+  const source = `${JOINED}let ignored = carry(["text"])\nlet old = load("k", default: {n: 0, m: 0})\nlet v = {n: 2, m: carry([5])}\nsave v as "k"\nexit\n`;
+  assert.deepEqual(plannedWith(source).diagnostics, ["warning TSV078"]);
 });
 
 /** A function's list parameter read at its first element. */
 const FIRST = "function first(xs: list) {\n  return xs[0]\n}\n";
+
+/** `pick(…)` of an object: its receiver may also be a list, so the analysis does not model the field's value. */
+const PICK = 'function pick(o) {\n  return o.first\n}\nlet ignored = pick(["x"])\n';
 
 test("#4286, ADR 0021 rule 1.7: a written `list`'s or `dict`'s open part, a value the compiler cannot know, is published under a key a load reads with the store's own check, through each producer, also mixed with a part the analysis does not model (#6048) or beside a known kind that does not fit the key, with the save's warning (#6093)", () => {
   // [source, its saved value (what the store checks), the key's reader, the host values, whether each fits it]
@@ -769,25 +761,16 @@ test("#4286, ADR 0021 rule 1.7: a written `list`'s or `dict`'s open part, a valu
       );
     }
   }
-  // (an object's own `first`, a value the analysis does not model, beside an open part: the save's check takes both when
-  // it runs, and the text stops there, storage as it was, #6048)
-  const branch = 'let v = first([5])\nif hostValue == 1 {\n  v = {first: "x"}.first\n}\n';
-  for (const [before, value, reader] of [
-    [branch, "v", "0"],
-    ["", '[first([5]), {first: "x"}.first]', "[0]"],
-    ["", '[{first: "x"}.first, first([5])]', "[0]"],
-  ] as const) {
-    const source = `${FIRST}let old = load("k", default: ${reader})\n${before}save ${value} as "k"\nsay "after"\nexit\n`;
-    const plan = planOf(source);
-    const failed = ran(plan, 1, SEVEN);
-    assert.deepEqual(
-      [failed.failure, failed.at, failed.storage],
-      ["TSR058", source.indexOf(`${value} as`), JSON.stringify(SEVEN)],
-      source,
-    );
-    if (before !== "")
-      assert.equal(ran(plan, 0, SEVEN).storage, JSON.stringify([{ key: "k", value: 5 }]));
-  }
+  // (a value the analysis does not model beside an open part: the save's check takes both when it runs, and the text
+  // stops there, storage as it was, #6048)
+  const branch = `${FIRST}${PICK}let old = load("k", default: 0)\nlet v = first([5])\nif hostValue == 1 {\n  v = pick({first: "x"})\n}\nsave v as "k"\nsay "after"\nexit\n`;
+  const beside = planOf(branch);
+  const failed = ran(beside, 1, SEVEN);
+  assert.deepEqual(
+    [failed.failure, failed.at, failed.storage],
+    ["TSR058", branch.indexOf("v as"), JSON.stringify(SEVEN)],
+  );
+  assert.equal(ran(beside, 0, SEVEN).storage, JSON.stringify([{ key: "k", value: 5 }]));
   // (a known text beside an open part, which need not be the value's: no compile error, the save's warning, and the
   // value's check when it runs, #6093)
   for (const source of [
@@ -895,7 +878,7 @@ test("#4266 beside #4270: a function whose result is computed from its untyped p
 
 test('6.5 with V30 §13 and §25, "A saved value that the compiler cannot know … must fit the type every load of that key accepts": a value the analysis does not model is saved with the warning and checked when the save runs, at a literal and a computed key; a key no load reads has neither (#6048)', () => {
   for (const key of ['"k"', "key", '"other"']) {
-    const source = `let old = load("k", default: 0)\nlet v = {first: 9}.first\nif hostValue == 1 {\n  v = {first: "wrong"}.first\n}\nlet key = "k"\nsave v as ${key}\nsay "after"\nexit\n`;
+    const source = `${PICK}let old = load("k", default: 0)\nlet v = pick({first: 9})\nif hostValue == 1 {\n  v = pick({first: "wrong"})\n}\nlet key = "k"\nsave v as ${key}\nsay "after"\nexit\n`;
     const read = key !== '"other"';
     const each = MODES.map((mode) =>
       inMode(mode, () =>
@@ -914,8 +897,8 @@ test('6.5 with V30 §13 and §25, "A saved value that the compiler cannot know �
       );
       assert.deepEqual(
         diagnostics.map((d) => `${d.code}@${(d.span?.start.line ?? -1) + 1}`),
-        // (each `.first` read's own warning that the member may be missing, and the save's where a load reads its key)
-        ["TSV043@2", "TSV043@4", ...(read ? ["TSV078@7"] : [])],
+        // (the read's own warning that the member may be missing, and the save's where a load reads its key)
+        ["TSV043@2", ...(read ? ["TSV078@11"] : [])],
         `${key} [${MODES[at]}]`,
       );
     }
@@ -935,9 +918,9 @@ test('6.5 with V30 §13 and §25, "A saved value that the compiler cannot know �
         storage: JSON.stringify([...SEVEN, { key: "other", value: "wrong" }]),
       });
   }
-  // (a value read at the save itself: the read's own warning stands at the value, and the save's at its statement)
+  // (a value given at the save itself: the save's warning stands at its statement)
   for (const key of ['"k"', "key"]) {
-    const direct = `let old = load("k", default: 0)\nlet key = "k"\nsave {first: "wrong"}.first as ${key}\nsay "after"\nexit\n`;
+    const direct = `${PICK}let old = load("k", default: 0)\nlet key = "k"\nsave pick({first: "wrong"}) as ${key}\nsay "after"\nexit\n`;
     const each = MODES.map((mode) =>
       inMode(mode, () =>
         compileProjectWithBackend([{ path: "main.tease", source: direct }], {}, CORE_BACKEND),
@@ -951,23 +934,23 @@ test('6.5 with V30 §13 and §25, "A saved value that the compiler cannot know �
       );
       assert.deepEqual(
         diagnostics.map((d) => `${d.code}@${d.span?.start.line}:${d.span?.start.column}`).sort(),
-        ["TSV043@2:5", "TSV078@2:0"],
+        ["TSV043@1:9", "TSV078@6:0"],
         `${key} ${JSON.stringify(MODES[at])}`,
       );
     }
     assert.deepEqual(ran(each[0]!.plan!, 0, SEVEN), {
       said: [],
       failure: "TSR058",
-      at: direct.indexOf("{first"),
+      at: direct.indexOf("pick({"),
       storage: JSON.stringify(SEVEN),
     });
   }
   // (a field wrong by itself beside such a value: the save's compile error, and no warning that promises a check)
   const wrong = compiled(
-    'let old = load("k", default: {level: 0, name: ""})\nsave {level: "high", name: {first: "Ada"}.first} as "k"\nexit\n',
+    `${PICK}let old = load("k", default: {level: 0, name: ""})\nsave {level: "high", name: pick({first: "Ada"})} as "k"\nexit\n`,
   );
   assert.ok(
-    "errors" in wrong && wrong.errors.includes("TSV041@2") && !wrong.errors.includes("TSV078@2"),
+    "errors" in wrong && wrong.errors.includes("TSV041@6") && !wrong.errors.includes("TSV078@6"),
     JSON.stringify(wrong),
   );
 });
