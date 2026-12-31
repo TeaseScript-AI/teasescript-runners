@@ -196,8 +196,8 @@ test("an 'else' behind a '}' keeps its error where nothing proves which block la
       'if true {\n  for card in ["A", "B"] {\n    say "First"\n    repeat 2 {\n      say card\n  }\n  say card\n} else {\n  say "c"\n}\nexit\n',
     ],
     [
-      "a 'break' would leave another loop",
-      'repeat 2 {\n  if true {\n    while true {\n      say "a"\n    break\n  } else {\n    say "c"\n  }\n}\nexit\n',
+      "a 'break' would be outside every loop",
+      'if true {\n  while true {\n    say "a"\n  break\n} else {\n  say "c"\n}\nexit\n',
     ],
     [
       "the 'else' is a loop's, and the block around it is open",

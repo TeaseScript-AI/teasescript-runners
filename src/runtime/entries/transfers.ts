@@ -9,6 +9,7 @@ import type { NativeValue } from "../native/values/native-value.js";
 import { callTooDeep } from "../operations/support.js";
 import {
   fileAlreadyRunning,
+  missingEnding,
   noFileCaller,
   pickedIndex,
   resolveDestination,
@@ -16,6 +17,7 @@ import {
 import { CALL, type Call, type ChainCalls } from "./await.js";
 import type { PlaceId, SessionState } from "./library.js";
 import { atPlace, faultsAt, sameSpan } from "./support.js";
+import { runsNothing } from "../scopes/activation-validation.js";
 import type { ActivationRecord } from "../snapshot/save-records.js";
 
 /**
@@ -56,10 +58,9 @@ export interface TransferEntries {
    */
   callFile(constant: null, place: PlaceId, value?: NativeValue): Call;
   /**
-   * `return rt.end(null, P);`: its defects an absent or foreign `P` (`state.here`), a constant and a `P` no `end`'s
-   * own; then with no root frame above the chain's bottom, no file call waiting, `TSR066` at `P`
-   * (`noFileCaller`); then a pending request, a defect; it leaves the innermost activation (`leaveInnermost`, at `P`'s
-   * span) and gives `rt.GOTO` for `endActivation`.
+   * `return rt.end(null, P);`: its defects an absent or foreign `P`, a constant, a `P` no `end`'s own and a pending
+   * request. The `end` that closes a file's root is `TSR072` at `P` unless a file call waits and the file runs nothing;
+   * a written one with no file call waiting is `TSR066`. It leaves the innermost activation, for `endActivation`.
    */
   end(constant: null, place: PlaceId): Goto;
   /**
@@ -164,8 +165,13 @@ export function transferEntries(
       if (instruction?.kind !== "end" || !sameSpan(at!.span, instruction.span))
         throw new Error(`The place ${place} is no end's own place.`);
       // The chain's bottom is always a root frame: a root above it is a called file's.
-      if (calls.chain.findLastIndex((frame) => frame.kind === "root") <= 0)
-        throw noFileCaller(state.span(place)).at(place);
+      const root = calls.chain.findLastIndex((frame) => frame.kind === "root");
+      const called = root > 0;
+      const file = calls.chain[root]!.activation.file;
+      const { path, rootEndInstruction } = build.facts.files[file]!;
+      if (at!.instruction === rootEndInstruction - 1 && !(called && runsNothing(build.facts, file)))
+        throw missingEnding(path, called, at!.span).at(place);
+      if (!called) throw noFileCaller(state.span(place)).at(place);
       if (calls.request !== null)
         throw new Error("A region ended before it returned for its earlier request.");
       calls.request = { end: true, cleanupCommitted: leaveInnermost(place) };

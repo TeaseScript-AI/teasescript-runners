@@ -32,9 +32,7 @@ export function expressionLabel(expression: Expression): string | null {
     current = unwrap(current.object);
   }
   if (current.kind !== "identifier") return null;
-  names.push(current.ofEnum?.name ?? current.name);
-  if (current.ofEnum?.method !== undefined)
-    names[names.length - 1] += `.${current.ofEnum.method}()`;
+  names.push(current.name);
   return names.reverse().join(".");
 }
 

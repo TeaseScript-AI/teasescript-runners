@@ -22,9 +22,9 @@ import { skipping } from "../../helpers/core-refusals.js";
 const test = skipping(baseTest, import.meta.url);
 
 /*
- * A row's expectation in every held mode: `equal`, its stated errors, a plan where it states none, and the first mode's
- * warnings and run endings; `refused`, declined with this text; `decided`, as `equal` with TSV065 or TSV066 on what a
- * test or case the route decides never runs (#4934, V30 §32).
+ * A row's expectation in every held mode: `equal`, its stated errors, a plan where it states none, TSV052 where it
+ * states that, and the first mode's warnings and run endings; `refused`, declined with this text; `decided`, as `equal`
+ * with TSV065 or TSV066 on what a test or case the route decides never runs (#4934, V30 §32).
  */
 type Expect = "equal" | { readonly refused: string } | "decided";
 
@@ -34,6 +34,8 @@ interface Row {
   readonly expect: Expect;
   /** The codes of the compile errors it states, sorted. */
   readonly errors: readonly string[];
+  /** Whether it is warned that it runs past its end (TSV052), which no row without it is. */
+  readonly unended?: true;
 }
 
 const one = (
@@ -42,6 +44,8 @@ const one = (
   expect: Expect = "equal",
   errors: readonly string[] = [],
 ): Row => ({ name, files: [{ path: "main.tease", source }], expect, errors });
+
+const unended = (name: string, source: string): Row => ({ ...one(name, source), unended: true });
 
 const DECIDED = ["warning TSV065", "warning TSV066"];
 
@@ -75,6 +79,9 @@ function judge(row: Row, record: DifferentialRecord): string[] {
       .sort();
     if (JSON.stringify(errors) !== JSON.stringify(row.errors))
       failures.push(`${at}: errors [${errors.join(", ")}], stated [${row.errors.join(", ")}]`);
+    const pastEnd = (mode.diagnostics ?? []).some(({ code }) => code === "TSV052");
+    if (pastEnd !== (row.unended ?? false))
+      failures.push(`${at}: ${pastEnd ? "TSV052" : "no TSV052"}, not as stated`);
     if (!mode.plan !== row.errors.length > 0)
       failures.push(`${at}: ${mode.plan ? "a plan" : "no plan"}`);
     const [firsts, its] = [diagnosed(first).sort(), diagnosed(mode).sort()];
@@ -467,32 +474,26 @@ test("a `switch` whose cases take every value its subject holds, or a test that 
       one("a type case", "let s = 1\nswitch s {\n  case is integer {\n    exit\n  }\n}\n"),
       // (a kind alone passes every value of it, V30 §13)
       one("a kind alone", "let xs = [1]\nswitch xs {\n  case is list {\n    exit\n  }\n}\n"),
-      // (no run reaches the only exit, as below: TSV053, V30 §30)
-      one("an `or` whose left side a kind alone decides", OR_SKIPS_EXIT, "equal", ["TSV053"]),
       one("its twin without a `switch`", 'let s = 1\nif s is integer {\n  exit\n}\nsay "after"\n'),
       one(
         "an `askChoice` written in place",
         'switch askChoice "a", "b" {\n  case "a" {\n    exit\n  }\n  case "b" {\n    exit\n  }\n}\n',
       ),
-      // (a value no case takes runs no case and reaches the file's end: TSV052, V30 §30, §32)
-      one(
+      // (a value no case takes runs no case and reaches the file's end: V30 §30, §32)
+      unended(
         "a button no case takes",
         'let c = askChoice "a", "b"\nswitch c {\n  case "a" {\n    exit\n  }\n}\n',
-        "equal",
-        ["TSV052"],
       ),
-      one(
+      unended(
         "one boolean",
         "let b = hostValue == null\nswitch b {\n  case true {\n    exit\n  }\n}\n",
-        "equal",
-        ["TSV052"],
       ),
     ],
     t,
   );
   // (no run reaches the only exit: a call `or` skips, a case of another speaker; and the built-in speaker matches
   // itself; V30 §30, §32, §37)
-  for (const [source, plans] of [
+  for (const [source, ends] of [
     [OR_SKIPS_EXIT, false],
     [OTHER_SPEAKER, false],
     ["switch player {\n  case player {\n    exit\n  }\n}\n", true],
@@ -503,9 +504,10 @@ test("a `switch` whose cases take every value its subject holds, or a test that 
         compileProjectWithBackend(files, { globals: ["hostValue"] }, CORE_BACKEND),
       );
       assert.ok(
-        plans
-          ? result.plan !== null && result.diagnostics.length === 0
-          : result.plan === null && result.diagnostics.some((each) => each.code === "TSV053"),
+        result.plan !== null &&
+          (ends
+            ? result.diagnostics.length === 0
+            : result.diagnostics.some((each) => each.code === "TSV053")),
         `${source} [${mode.name}]`,
       );
     }
