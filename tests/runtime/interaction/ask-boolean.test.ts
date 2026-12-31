@@ -121,7 +121,7 @@ test("compact and parenthesized askBoolean and askBooleans compile to the same p
     "Unknown askBoolean option 'yes'. Use 'yesText:' or 'noText:' or 'prefill:' or 'message:'.",
   ]);
   assert.deepEqual(errors('let a = askBoolean "Q", yesText: ["Sure"]'), [
-    'A list cannot be a button text. Select one element with "${list}" or list.random.',
+    'A list cannot be a button text. Select one element with "${list}" or list.random().',
   ]);
   assert.deepEqual(errors('let a = askBooleans "Q", texts: ["A"]'), [
     `askBooleans needs prefill:, as in 'askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]'.`,

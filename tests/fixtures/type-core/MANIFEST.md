@@ -671,3 +671,10 @@ The #6576 builder (Opus) edited 1 record of `cells.jsonl` by script (`edit-cells
 `cp9-cells/provenance/external-opaque-merge` takes its opaque source from `player.firstRank`, a custom property of the
 player, in place of `player.firstName`, a built-in field whose read r4-554 types. The two texts are equally long, so its
 offsets and its expected answer are unchanged.
+
+## A draw, written `random()` (#9486)
+
+The #9486 builder (Opus) edited 13 records of `cells.jsonl` by script (`second-build/edit-cells.py` in #9486's evidence
+folder), by V30 §16: each writes its draw from a list or a set as `random()`, and its sites after a draw moved on by the
+two parentheses. Their answers did not change. `cp9-cells/r44/own-selector/own-random-typed-copy` reads an object's own
+field named `random` and stays.

@@ -142,7 +142,7 @@ function textOrSkipError(field: string, kind: string, at: string, words = CORE_W
         "error",
         "TSV040",
         at,
-        'A list cannot be the speaker\'s firstName. Select one element with "${list}" or list.random.',
+        'A list cannot be the speaker\'s firstName. Select one element with "${list}" or list.random().',
       ],
     ];
   if (field === "firstName" && kind === "object")

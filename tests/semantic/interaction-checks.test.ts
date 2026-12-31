@@ -173,7 +173,7 @@ test("a list in a text field is a compile error when the compiler can see it", (
       [
         [
           "TSV040",
-          `A list cannot be ${field}. Select one element with "\${list}" or list.random.`,
+          `A list cannot be ${field}. Select one element with "\${list}" or list.random().`,
           start,
           start + at.length,
         ],

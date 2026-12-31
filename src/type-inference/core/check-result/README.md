@@ -44,7 +44,7 @@ Governed by:
 - `otherwise.ts`: whether an `otherwise`'s fallback can run (TSV062).
 - `tested-steps.ts`: whether the tested path of `is` finds something each time, nothing each time, or either
   (`TestedSteps`), by which the ways (`ways.ts`) count `null` among what it answers (V30 §13, ADR 0021 rule 4.6).
-- `ruled-out-selections.ts`: the `.first`, `.last` and `.random` of a list or a set the fold knows empty that a check
+- `ruled-out-selections.ts`: the `.first`, `.last` and `.random()` of a list or a set the fold knows empty that a check
   keeps from running, by the ways (`ways.ts`) and the length of a list known empty, where TSV043 is not given (V30 §§13, 16,
   #7135); `reached.ts`: the flow nodes reached from the entry of every region except startup, and from every label (ADR
   0022 §4.3), and the live nodes, reached from their region's own entry alone, by which a warning is reported.
@@ -62,7 +62,7 @@ Governed by:
 - `answer-comparisons.ts`: an `askChoice` answer compared with a value no button returns (TSV046, V30 §19);
   `stored-asks.ts`: every `askChoice` stored into a variable that holds nothing else.
 - `query-from.ts`: a script query's `from:` that names no file that runs something (TST006, V30 §41).
-- `tag-picks.ts`: a `showImage tagged` no package image can match (TST002, V30 §41).
+- `tag-picks.ts`: a `showImage tagged` no package image can match, a warning (TST002, V30 §41).
 - `dict-keys.ts`: a dict literal's keys shown twice (TSV007).
 - `held-names.ts`: which names the dict or the object of a variable can ever hold (V30 §40), for
   `../../missing-names.ts`; no other check asks it.

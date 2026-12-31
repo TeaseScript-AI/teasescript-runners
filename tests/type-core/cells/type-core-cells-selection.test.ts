@@ -593,12 +593,8 @@ test("a selection consumes only its own emptiness mark below get, a loop's visit
 
 /**
  * #1303: host data may be an empty list whatever a written type or a collection test says of its elements (V30 §16;
- * a test proves no element, #1245), so C6 keeps a selection's `empty-check` and its warning at the selection. #1303's
- * two witnesses as exact records; then its matrix: `first`, `last` and `random`, with and without a collection test, on
- * a host list written, with nullable elements, copied, nested, below a property or untyped, beside the `fromJson`,
- * `load` and literal controls, where only a literal with an element is quiet; and beside it the same data through a
- * computed key's load, a parameter, loops and an interpolation, with an opaque and a literal control. Every program
- * alike forward, with the sharing of answers off, and with the consumers' and solver's orders reversed.
+ * a test proves no element, #1245), so C6 keeps a selection's `empty-check` and its warning at the selection: only a
+ * literal with an element is quiet.
  */
 test("a host list's selection keeps its empty-check under a written type or a collection test (#1303)", () => {
   const modes: readonly (readonly [string, (run: () => CompactRecord) => CompactRecord])[] = [
@@ -688,7 +684,7 @@ test("a host list's selection keeps its empty-check under a written type or a co
   ];
   for (const [carrier, owner] of carriers)
     for (const tested of [false, true])
-      for (const selection of ["first", "last", "random"]) {
+      for (const selection of ["first", "last", "random()"]) {
         const read = `${owner}.${selection}`;
         const body = tested
           ? `if ${owner} is integer[] {\n    let out = ${read}\n    say "AFTER"\n}`
@@ -698,12 +694,9 @@ test("a host list's selection keeps its empty-check under a written type or a co
           carrier === "let xs: integer[] = [1]" ? [] : [[owner, read]],
         );
       }
-  // a computed key's load is host data (F19), below a property, written or tested, and gathered in a literal too (one
-  // answer for every path below its root, whose mark is the path's, in either order); so is a written parameter's host
-  // argument; a loop over a host list may not run, so the list it fills may stay empty (F5a); a loop's variable over a
-  // host list, nested and written, tested or copied to a written place, may be empty; so may an interpolated written
-  // host list (C11); an opaque value stored after `[]` keeps its check, selected or looped over (F5a); a literal with a
-  // host element holds one
+  // a computed key's load is host data (F19), and so is a written parameter's host argument; a loop over a host list
+  // may not run, so the list it fills may stay empty (F5a); an interpolated written host list may be empty (C11); an
+  // opaque value stored after `[]` keeps its check (F5a); a literal with a host element holds one
   const computed = 'let k = askText "key?"\n';
   const raw = "let key: string = hostValue\nlet raw = load(key, default: {items: [1]})\n";
   const loads = `${computed}let rows = [load(k, default: [1]), load(k, default: [2])]\n`;

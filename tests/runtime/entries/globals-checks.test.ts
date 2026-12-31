@@ -348,7 +348,7 @@ test("after a start value ends, draws are today's again: the owner is back to nu
   assert.throws(
     () =>
       rt.property(
-        { name: "random", object: { label: null } },
+        { name: "random()", object: { label: null } },
         0,
         rt.global({ name: "hostValue" }, 0),
       ),
@@ -357,7 +357,11 @@ test("after a start value ends, draws are today's again: the owner is back to nu
   rt.declareGlobal({ name: "g", check: null }, 0, 1);
   assert.equal(state.startValue, null);
   const before = state.snapshot.rng.state;
-  rt.property({ name: "random", object: { label: null } }, 0, rt.global({ name: "hostValue" }, 0));
+  rt.property(
+    { name: "random()", object: { label: null } },
+    0,
+    rt.global({ name: "hostValue" }, 0),
+  );
   assert.notEqual(state.snapshot.rng.state, before, "a draw advances the generator");
 });
 
