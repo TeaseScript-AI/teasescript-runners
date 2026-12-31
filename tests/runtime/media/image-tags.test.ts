@@ -143,7 +143,7 @@ test("a wrong image hides no other mistake of the script, and makes none", () =>
   for (const [source, image, expected, others] of [
     ['showImage "a.jpg"\nsay "x"', twoNumbers, ["a.jpg TST004", "main.tease:2 TSV052"], []],
     ["exit\nsay 1", twoNumbers, ["a.jpg TST004", "main.tease:2 TSV065"], []],
-    // The image left out for its path may be the one a query means; a tag that no image has keeps its warning.
+    // The image left out for its path may be the one a query means; a tag that no image has keeps its error.
     ['showImage tagged "cat"\nexit', badPath, ["a*.jpg TSC009"], []],
     ['showImage tagged "dog"\nexit', badPath, ["a*.jpg TSC009", "main.tease:1 TST002"], []],
     // The file left out for its path holds the exit, so that none is reached is not told beside it.
@@ -276,50 +276,31 @@ test("restoring a save inside or after a query never evaluates or draws again", 
   );
 });
 
-test("a pick that finds no image clears the Stage and goes on; with known images, one whose literal tags match none is a compile warning", () => {
+test("with known images, a pick whose literal tags match none is a compile error; otherwise it fails at runtime", () => {
+  assert.deepEqual(errors('showImage tagged "attic"\nexit'), [
+    ["TST002", "No image in the package has these tags."],
+  ]);
+  for (const none of ['["bedroom"]', 'set["bedroom"]'])
+    assert.deepEqual(errors(`showImage tagged "bedroom", none: ${none}\nexit`), [
+      ["TST002", "No image in the package has these tags."],
+    ]);
+  assert.deepEqual(errors('showImage tagged "bedroom"\nexit', { images: [] }), [
+    ["TST002", "The package has no images to pick from."],
+  ]);
   // A list may be empty.
-  compiled('let none = findImages(where: "attic")\nexit');
+  assert.deepEqual(errors('let none = findImages(where: "attic")\nexit'), []);
 
   // Comparisons and computed lists involve values, so only running the pick shows that nothing matches. The same holds
   // when the compilation is not given the images.
-  for (const [source, compileOptions, warned] of [
-    ['showImage tagged "attic"\nexit', options, 'tagged "attic"'],
-    [
-      'showImage tagged "bedroom", none: ["bedroom"]\nexit',
-      options,
-      'tagged "bedroom", none: ["bedroom"]',
-    ],
-    [
-      'showImage tagged "bedroom", none: set["bedroom"]\nexit',
-      options,
-      'tagged "bedroom", none: set["bedroom"]',
-    ],
-    ['showImage tagged "bedroom"\nexit', { images: [] }, 'tagged "bedroom"'],
-    ['showImage tagged "hall", "punishment" > 0\nexit', options, null],
-    ['let minimum = 9\nshowImage tagged "punishment" > minimum\nexit', options, null],
-    ['let names = ["attic"]\nshowImage tagged "bedroom", all: names\nexit', options, null],
-    ['showImage tagged "bedroom"\nexit', {}, null],
+  for (const [source, compileOptions] of [
+    ['showImage tagged "hall", "punishment" > 0\nexit', options],
+    ['let minimum = 9\nshowImage tagged "punishment" > minimum\nexit', options],
+    ['let names = ["attic"]\nshowImage tagged "bedroom", all: names\nexit', options],
+    ['showImage tagged "bedroom"\nexit', {}],
   ] as const) {
-    const shown = `showImage "images/hall.jpg"\n${source}`;
-    const { plan, diagnostics } = compileSource(shown, compileOptions);
-    assert.deepEqual(
-      diagnostics.map(({ severity, code, message }) => [severity, code, message]),
-      warned === null
-        ? []
-        : [
-            [
-              "warning",
-              "TST002",
-              `No photo in the package matches '${warned}' yet. Until you add one, showImage shows no image here and the script goes on.`,
-            ],
-          ],
-      source,
-    );
-    const drawn = { count: 0 };
-    const play = played(plan!, [], drawn);
-    assert.equal(play.status, "halted", source);
-    assert.equal(stageImage(play), null, source);
-    assert.equal(drawn.count, 0, source);
+    const failed = played(compiled(source, compileOptions));
+    assert.equal(failed.status, "failed", source);
+    assert.equal(failed.session.view().failure?.code, "TSR082", source);
   }
 });
 
