@@ -1,11 +1,10 @@
 import type { DeveloperWarningCode } from "../../diagnostic-codes.js";
-import type { PlanSourceLocation, StorageKeyPlan } from "../../plan/model.js";
+import type { PlanSourceLocation } from "../../plan/model.js";
 import { copySpan } from "../../plan/source-location.js";
 import type { SourceSpan } from "../../source.js";
 import type { StorageWriteSettlementOf } from "../actions/model.js";
 import type { ActionCompletedEvent, DeveloperWarningEvent } from "../events.js";
 import { writeOwnedScriptStorage } from "../host-data/script-storage.js";
-import { storageSlots } from "../../storage-slots.js";
 import type { RuntimeSnapshot } from "../snapshot/state.js";
 import { isPlainRecord } from "../values/plain-data.js";
 import { messageText } from "../values/text-length.js";
@@ -21,8 +20,7 @@ export type StorageWriteCompletionState<Owner extends object> = CatchUpState<Own
 /**
  * A storage write's acknowledgement on any session's state: a payload of exactly `{ kind: "stored" }` or
  * `{ kind: "failed" }`, else `invalidPayload`; once it is valid, `settling(stored)` sees it before the write, or
- * `TSW014` at `span` for a failed one, which names the key as the release with `keys` does, and the settlement owned by
- * `owner`, then `continueAfter()`.
+ * `TSW014` at `span` for a failed one, and the settlement owned by `owner`, then `continueAfter()`.
  */
 export function settleStorageWrite<Owner extends object>(
   current: StorageWriteCompletionState<Owner>,
@@ -32,7 +30,6 @@ export function settleStorageWrite<Owner extends object>(
     readonly owner: Owner;
     readonly span: SourceSpan | PlanSourceLocation;
     readonly parked: ParkedActions;
-    readonly keys: readonly StorageKeyPlan[];
   },
   continueAfter: () => void,
   settling: (stored: boolean) => void = () => undefined,
@@ -68,7 +65,7 @@ export function settleStorageWrite<Owner extends object>(
         severity: "warning",
         code: "TSW014" satisfies DeveloperWarningCode,
         message: `${action.value === null ? "delete" : "save"} could not persist ${JSON.stringify(
-          messageText(storageSlots(position.keys).nameOf(action.key) ?? action.key),
+          messageText(action.key),
         )}, so the previous value is kept.`,
         span,
       } satisfies DeveloperWarningEvent),

@@ -57,8 +57,7 @@
 // In a tree with a patch Debug cannot look back ("Couldn't show this point."): only an unchanged build reads its
 // recordings, so commit and push the change to play that.
 // Not here: a real phone (`phone-run.mjs`), and what only Chromium's debugging port does, such as discarding a tab
-// (PLAYER_SMOKE_EXTRA gives that port, and its module can import the smoke's own helpers that open, start and continue a
-// room: `scenarios/releases.mjs` on the direct page, `scenarios/hosted.mjs` on a host's page).
+// (PLAYER_SMOKE_EXTRA gives that port).
 //
 // Exit status: 0 once every scenario answered everywhere, alike or not; 1 where one stopped or gave no answer, or the
 // queue took no job; 2 for a usage error; 3 where the jobs had not ended after 50 minutes, with the command that waits

@@ -12,7 +12,6 @@ import { compileProject } from "../../src/compiler.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { inProcessBridge } from "../helpers/bridge/in-process.js";
-import type { MalformedTable } from "../helpers/malformed-table.js";
 import { admittedForGenerated } from "../helpers/player/worker-topology.js";
 import { buildOfPlan, packageOf } from "../helpers/player/generated-builds.js";
 
@@ -500,10 +499,7 @@ test("the debug form is fetched once per held plan, again after a failed fetch, 
       if (asked !== "debug") return MAIN.release;
       if (!malformed) return MAIN.debug;
       malformed = false;
-      return {
-        ...MAIN.debug,
-        table: JSON.stringify({ ...table, runtimeAbi } satisfies MalformedTable),
-      };
+      return { ...MAIN.debug, table: JSON.stringify({ ...table, runtimeAbi }) };
     });
     const plan = await prepared(corrected);
     await assert.rejects(corrected.client.request("loadDebugForm", { plan }), String(runtimeAbi));

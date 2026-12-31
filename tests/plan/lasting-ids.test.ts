@@ -3,8 +3,13 @@ import test from "node:test";
 
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import type { InstructionPlan } from "../../src/plan/model.js";
-import { generatedTableFault } from "../../src/plan/generated-table.js";
+import {
+  GENERATED_TABLE_VERSION,
+  generatedTableFault,
+  LASTING_ID_TABLE_VERSION,
+} from "../../src/plan/generated-table.js";
 import { validateInstructionPlan } from "../../src/plan/validation.js";
+import { loadBuild } from "../../src/runtime/chain/build.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 
 // A name's lasting ID on its way from the source to the generated table (V30 §14).
@@ -41,36 +46,19 @@ test("the plan and the table give each name its lasting ID, which a rename leave
   assert.ok(named(tableOf(renamed)).includes("points~k3x9m"));
 });
 
-test("a plan and a table give no two keys one lasting ID and list each key once, in order", () => {
+test("a play refuses a table with a lasting ID by its version, and one that hides it by its form", () => {
+  const program = () => assert.fail("a refused table's program is not called");
   const table = tableOf(PLAN);
-  const whole = { name: "dish.", lastingId: "k3x9m" };
-  const family = { name: "dish.", lastingId: "m4q8t", family: true };
-  const order = "[1] must follow the one before it in name order, a whole key before a family";
-  for (const [keys, fault] of [
-    [[whole, family], null],
-    [[family, whole], order],
-    [[whole, { ...family, name: "a" }], order],
-    [[whole, { ...whole, lastingId: "m4q8t" }], order],
-    [
-      [
-        { ...whole, name: "a" },
-        { ...family, lastingId: "k3x9m" },
-      ],
-      " must give each key a lasting ID of its own",
-    ],
-    [[{ ...family, name: "" }], "[0].name must have a sign"],
-    [[{ ...whole, lastingId: "K3X9M" }], "[0].lastingId must be a lasting ID"],
-  ] as const) {
-    assert.equal(
-      generatedTableFault({ ...table, facts: { ...table.facts, keys } }),
-      fault && `.facts.keys${fault}`,
-    );
-    const { errors } = validateInstructionPlan({ ...PLAN, keys });
-    assert.deepEqual(
-      errors.map(({ message }) => message),
-      fault === null ? [] : [`Plan keys${fault}.`],
-    );
-  }
+  assert.throws(() => loadBuild(table, program), {
+    name: "GeneratedBuildRefused",
+    message: /^This Tease has lasting IDs/u,
+  });
+  assert.equal(generatedTableFault(table), null);
+  const wanted = " must have the version for the lasting IDs in it";
+  assert.equal(generatedTableFault({ ...table, version: GENERATED_TABLE_VERSION }), wanted);
+  const plain = tableOf(compileValidPlan(SOURCE.replaceAll(/~[0-9a-z]{5}/gu, "")));
+  assert.equal(plain.version, GENERATED_TABLE_VERSION);
+  assert.equal(generatedTableFault({ ...plain, version: LASTING_ID_TABLE_VERSION }), wanted);
 });
 
 test("plan validation refuses a lasting ID of another form", () => {

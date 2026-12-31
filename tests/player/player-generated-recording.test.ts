@@ -141,7 +141,6 @@ const UNRECORDED: Readonly<Record<string, string>> = {
   beginRecording: "begins the recording",
   recording: "reads the recording",
   exportSave: "reads",
-  savedValues: "reads",
   view: "reads",
   statementStop: "reads",
   eventStop: "reads",

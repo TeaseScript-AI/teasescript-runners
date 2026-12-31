@@ -9,8 +9,6 @@ import {
 import { createFreshGeneratedSession } from "../../../src/runtime/chain/session.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
 import { RuntimeSessionError } from "../../../src/runtime/errors.js";
-import type { GeneratedTable } from "../../../src/plan/generated-table.js";
-import type { MalformedTable } from "../../helpers/malformed-table.js";
 import { projectEvents, projectRecord } from "../../helpers/generated-play/record.js";
 import {
   generatedFixture,
@@ -94,7 +92,7 @@ async function stopping() {
   const stopped = module.default as ProgramFunction<GeneratedLibrary>;
   return {
     plan,
-    table: { ...table.table(planAnalyses(plan)), unadmitted: "stop" } satisfies GeneratedTable,
+    table: { ...table.table(planAnalyses(plan)), unadmitted: "stop" },
     stopped,
     stop,
     frames: module.frames,
@@ -158,10 +156,7 @@ test('the build load refuses a table that says unadmitted unless it is "stop" an
   assert.throws(() => loadBuild(table, stopped), refused);
   for (const value of ["go", null, true, undefined])
     assert.throws(
-      () =>
-        loadBuild({ ...table, unadmitted: value } satisfies MalformedTable, stopped, {
-          unadmitted: "stop",
-        }),
+      () => loadBuild({ ...table, unadmitted: value }, stopped, { unadmitted: "stop" }),
       { name: "TypeError", message: "A generated table's unadmitted must be stop." },
       String(value),
     );
@@ -170,7 +165,7 @@ test('the build load refuses a table that says unadmitted unless it is "stop" an
   // library has no `unadmitted` there. Nothing reads the module's text.
   const { unadmitted: _, ...plain } = table;
   for (const options of [{}, { unadmitted: "stop" } as const]) {
-    const build = loadBuild(plain satisfies GeneratedTable, stopped, options);
+    const build = loadBuild(plain, stopped, options);
     assert.equal(build.unadmitted, false);
     assert.throws(
       () => createFreshGeneratedSession(build, FRESH).run(),

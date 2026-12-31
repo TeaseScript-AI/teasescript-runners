@@ -1,5 +1,11 @@
 import type { PlanSourceLocation } from "./model.js";
-import { INSTRUCTION, PLACE, TABLE_FACTS } from "./program-facts.js";
+import {
+  holdsLastingIds,
+  INSTRUCTION,
+  PLACE,
+  TABLE_FACTS,
+  type TableFacts,
+} from "./program-facts.js";
 import {
   exactly,
   flag,
@@ -22,7 +28,9 @@ import { isRecord } from "../values/records.js";
 // reads (`program-facts.ts`), and what the debug form's play reads beside them.
 
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
-export const GENERATED_TABLE_VERSION = 9;
+export const GENERATED_TABLE_VERSION = 7;
+/** The version of a table that gives a name a lasting ID, which a play does not read yet and refuses by it (#9512). */
+export const LASTING_ID_TABLE_VERSION = 8;
 
 const LEVEL = such(whole, (level) => level > 0, "must be a whole number from 1");
 
@@ -58,11 +66,15 @@ const DEBUG = record({
   receivers: list(record({ at: PLACE, temporary: whole })),
 });
 
-const TABLE = record({
+const FORM = record({
   format: exactly(GENERATED_TABLE_FORMAT),
-  version: exactly(GENERATED_TABLE_VERSION),
+  version: such(
+    whole,
+    (version) => version === GENERATED_TABLE_VERSION || version === LASTING_ID_TABLE_VERSION,
+    `must be ${GENERATED_TABLE_VERSION} or ${LASTING_ID_TABLE_VERSION}`,
+  ),
   generator: LEVEL,
-  /** The interface level of the entries the module calls (`RUNTIME_ABI`), one the engine that loads it must run. */
+  /** The interface level of the entries the module calls (`RUNTIME_ABI`), which a build load requires to be its own. */
   runtimeAbi: LEVEL,
   /** The plan it was generated from, as Debug's source sidecar binds to it (`validatedPlanSha256`). */
   planSha256: such(text, (hash) => /^[0-9a-f]{64}$/u.test(hash), "must be a SHA-256"),
@@ -84,6 +96,15 @@ const TABLE = record({
   /** Only in the debug form (`GenerationOptions.form`). */
   debug: optional(DEBUG),
 });
+const TABLE = such(
+  FORM,
+  ({ version, facts }) => version === tableVersion(facts),
+  "must have the version for the lasting IDs in it",
+);
+
+export function tableVersion(facts: TableFacts): number {
+  return holdsLastingIds(facts) ? LASTING_ID_TABLE_VERSION : GENERATED_TABLE_VERSION;
+}
 
 function placeRow(): Part<number | { readonly instruction: number; readonly span: TableSpan }> {
   const operand = record({ instruction: INSTRUCTION, span: TABLE_SPAN });

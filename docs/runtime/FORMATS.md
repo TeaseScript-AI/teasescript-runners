@@ -50,9 +50,8 @@ the reader stops at the first. Below, `…` stands for a part of a message the c
 `version` is `SAVE_VERSION` (`snapshot-format.ts`). `code` names the code the save continues on, as the build's table
 gives it: `plan`, `"sha256:"` and the plan's digest in 64 lowercase hexadecimal digits (`validatedPlanSha256`);
 `generator`, the generator's version (`GENERATOR_VERSION`, `src/compiler/javascript/model.ts`); `runtimeAbi`, the
-engine interface level the code calls (`RUNTIME_ABI`; `src/runtime/entries/abi.ts` says when it changes). When the
-generator's version changes is the chain README's. `checksum` is `"sha256:"` and the SHA-256, in 64 lowercase
-hexadecimal digits, of the save's text in
+engine interface level the code calls (`RUNTIME_ABI`, `src/runtime/entries/abi.ts`). When the last two change is the
+chain README's. `checksum` is `"sha256:"` and the SHA-256, in 64 lowercase hexadecimal digits, of the save's text in
 UTF-8 before `,"checksum"` (ADR 0028 point 5). A checksum shows that the text is the one written with it, not who wrote
 it: the reader reads a save whose checksum matches as the runtime wrote it, and checks nothing its state holds but the
 form that reads it (below); a state the runtime did not write may still fail to decode.
@@ -65,7 +64,7 @@ The reader takes these steps in order (`readSaveTextWithin`):
 | JSON | a text that is not JSON | `TSK003` | `The save is not valid JSON: …` |
 | Format | another `format`, then another `version`, read before the envelope's shape | `TSK001` | `The save is not of the format teasescript-save.`, `The save's version is not …, the one this runtime reads.` |
 | Shape | an envelope or `code` other than a plain object of exactly its keys in order, each an enumerable data property | `TSK002` | `… must be an object of exactly …, in this order, each a plain value.` |
-| Interface | a `runtimeAbi` that is no positive safe integer, or one this runtime does not run | `TSK005` | `The save names no engine interface: …`, `The save needs engine interface …; this runtime runs ….` |
+| Interface | a `runtimeAbi` that is no positive safe integer, or one this runtime does not run | `TSK005` | `The save names no engine interface: …`, `The save needs engine interface …; this runtime has ….` |
 | Code | a `plan`, `generator` or `runtimeAbi` other than the loaded build's | `TSK006` | `The save belongs to other code.` |
 | Checksum | a text that is not well formed (a lone surrogate), or does not end with its `checksum`, the SHA-256 of the text before it | `TSK007` | `The save is not the text the runtime wrote: its checksum does not match.` |
 
@@ -152,10 +151,10 @@ The code constants `INSTRUCTION_PLAN_VERSION`, `GENERATED_TABLE_VERSION`, `RUNTI
 
 | Format           | Current revision | Reason for current revision                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instruction plan |              119 | `keys` lists the storage keys that have a lasting ID, under which their values are stored (V30 §14, #9513); plan validation of revision 118 refuses the field, and this one a plan without it. |
-| Generated table  |                9 | `keys` lists the storage keys that have a lasting ID, and the engine reads a table with lasting IDs (#9513); a table of version 7 or 8 is refused. |
+| Instruction plan |              118 | What declares a global, a speaker, a file's top-level variable or a function may hold `lastingId`, the ID its source gives the name (V30 §14, #9513); plan validation of revision 117 refuses the field. |
+| Generated table  |                7 | The destination of a transfer's place may be such a scene, `{ kind: "missing", what, name }` (#9564); a table of version 6 is refused. A table that gives a name a lasting ID has version 8, which the engine refuses until it reads them (#9513, #9512). |
 | Runtime snapshot |              100 | No foreground action, parked action or last settlement is of interaction kind `url` (ADR 0034). The generated save's version is 10, so a session kept while it waited at an `openUrl` is refused: its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
-| Checkpoint       |              150 | A checkpoint carries a revision 119 plan, whose `keys` say under which slots its script storage stands (#9513), and a revision 100 snapshot. |
+| Checkpoint       |              149 | A checkpoint carries a revision 118 plan, whose declarations may hold `lastingId` (#9513), and a revision 100 snapshot. |
 
 Keep current numeric revisions only in this table. Other general documentation must link to this section instead of repeating the moving numbers; retain numeric revisions elsewhere only when they describe a clearly historical contract change or a separate independently versioned identifier.
 
@@ -233,7 +232,7 @@ The revisions:
 | `GENERATED_TABLE_VERSION` | `src/plan/generated-table.ts` | the generated table's revision |
 | `RUNTIME_SNAPSHOT_VERSION`, `SAVE_VERSION` | `src/runtime/snapshot/snapshot-format.ts` | the snapshot's revision; the generated save's version, which moves with the snapshot it holds and with its envelope |
 | `CHECKPOINT_VERSION` | `src/runtime/snapshot/checkpoint-json.ts` | the checkpoint's revision |
-| `RUNTIME_ABI`, `OLDEST_RUNTIME_ABI` | `src/runtime/entries/abi.ts` | the engine interface level and the oldest whose code the engine runs; the file says which of them a change moves |
+| `RUNTIME_ABI` | `src/runtime/entries/abi.ts` | the engine interface level; the file says when it moves |
 | `GENERATOR_VERSION` | `src/compiler/javascript/model.ts` | the generator's version; `tools/generated-comparison/version.mjs` says when it moves |
 | [Format evolution](#format-evolution)'s table | this document | the plan's, generated table's, snapshot's and checkpoint's revisions and their reasons |
 | `FRESH_STATE`, `recorded`, `PREFIXES`, `plays` | as above | the snapshot revision |

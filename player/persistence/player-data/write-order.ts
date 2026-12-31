@@ -1,15 +1,14 @@
 /**
- * The data a write changes or selects, read from its checked request as it arrives: the kept session, the saved values,
- * the files a keep or saved value names, or the file a stage or release changes. Two writes conflict on the session or
- * operation id, or when one changes a file the other changes or selects (docs/DATA-AND-API.md "The parent's port"). An
- * import is the parent's own transaction.
+ * The data a write changes or selects, read from its checked request as it arrives: the kept session, a saved value's
+ * key, the files a keep or saved value names, or the file a stage or release changes. Two writes conflict on the
+ * session, value key or operation id, or when one changes a file the other changes or selects (docs/DATA-AND-API.md
+ * "The parent's port"). A Clear claims every saved value (`values`); an import is the parent's own transaction.
  */
 export interface Claims {
   readonly operationId: string;
-  /** The kept session, which every write of saved values claims too, as it decides about both. */
   readonly session: boolean;
-  /** The saved values, whose reads follow it. */
   readonly values: boolean;
+  readonly valueKey: string | null;
   readonly selects: readonly string[];
   readonly file: string | null;
 }
@@ -17,7 +16,15 @@ export interface Claims {
 export const claims = (
   operationId: string,
   part: Partial<Omit<Claims, "operationId">>,
-): Claims => ({ operationId, session: false, values: false, selects: [], file: null, ...part });
+): Claims => ({
+  operationId,
+  session: false,
+  values: false,
+  valueKey: null,
+  selects: [],
+  file: null,
+  ...part,
+});
 
 interface Write {
   readonly claims: Claims;
@@ -50,20 +57,26 @@ export class PendingWrites {
   readonly #all = new Set<Write>();
   readonly #session = new Set<Write>();
   readonly #operations = new Map<string, Set<Write>>();
+  readonly #valueKeys = new Map<string, Set<Write>>();
   /** By the file a stage or release changes. */
   readonly #changing = new Map<string, Set<Write>>();
   /** By each file a keep or saved value names. */
   readonly #selecting = new Map<string, Set<Write>>();
+  /** The writes that replace every saved value. */
+  readonly #wholeValues = new Set<Write>();
   /** The writes to saved values or to which files are visible, which a values read follows. */
   readonly #visibility = new Set<Write>();
 
-  /** The ends of the earlier writes one claiming `claims` conflicts with. */
-  before({ operationId, session, selects, file }: Claims): Promise<void> {
+  /** The ends of the earlier writes one claiming `claims` conflicts with: design report 75559's 25 cells. */
+  before({ operationId, session, values, valueKey, selects, file }: Claims): Promise<void> {
     const found = new Set(at(this.#operations, operationId));
     const add = (writes: Iterable<Write>) => {
       for (const write of writes) found.add(write);
     };
     if (session) add(this.#session);
+    if (values || valueKey !== null) add(this.#wholeValues);
+    if (values) for (const writes of this.#valueKeys.values()) add(writes);
+    if (valueKey !== null) add(at(this.#valueKeys, valueKey));
     if (file !== null) {
       add(at(this.#changing, file));
       add(at(this.#selecting, file));
@@ -76,17 +89,22 @@ export class PendingWrites {
   add(claims: Claims): () => void {
     let resolve = () => {};
     const write: Write = { claims, ended: new Promise<void>((done) => (resolve = done)) };
-    const { operationId, session, values, selects, file } = claims;
+    const { operationId, session, values, valueKey, selects, file } = claims;
     this.#all.add(write);
     put(this.#operations, operationId, write);
     if (session) this.#session.add(write);
+    if (values) this.#wholeValues.add(write);
+    if (valueKey !== null) put(this.#valueKeys, valueKey, write);
     if (file !== null) put(this.#changing, file, write);
     for (const reference of selects) put(this.#selecting, reference, write);
-    if (values || file !== null || selects.length > 0) this.#visibility.add(write);
+    if (values || valueKey !== null || file !== null || selects.length > 0)
+      this.#visibility.add(write);
     return () => {
       this.#all.delete(write);
       drop(this.#operations, operationId, write);
       this.#session.delete(write);
+      this.#wholeValues.delete(write);
+      if (valueKey !== null) drop(this.#valueKeys, valueKey, write);
       if (file !== null) drop(this.#changing, file, write);
       for (const reference of selects) drop(this.#selecting, reference, write);
       this.#visibility.delete(write);

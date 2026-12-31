@@ -40,8 +40,8 @@ known place in the script. This takes no large new machinery: what is known now 
 only if real cases show that it is not enough to debug.
 
 A session whose engine is lost is recovered one way only, from its ordinary save, the one Continue restores. The
-Playroom renews that save after each answer, when a long wait or a sound begins, and at intervals while time runs or
-once the session changed, each new save replacing the last; the interval is the owner's figure, set with a measurement on a phone. The page's
+Playroom renews that save after each answer, when a long wait or a sound begins, and at intervals while time runs, each
+new save replacing the last; the interval is the owner's figure, set with a measurement on a phone. The page's
 recording is no second way to recover. Only if practice shows that something is still lost may it extend a restored
 save: the save is restored, what the recording holds after it is replayed, and a failed replay falls back to the save
 (owner, 2026-12-08, #5955: two ways to recover are two things to maintain, with bugs between them).
