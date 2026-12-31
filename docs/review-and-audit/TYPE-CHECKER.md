@@ -176,7 +176,9 @@ replaces it, or the reason it stays; `exceptions-entries.tsv` beside it names, b
 accepted record that state the place, or `none`. The list's count is the measure of the milestone "Type checker 2.5": it
 goes to zero, or each row that stays has its reason (owner, 2026-12-19, #7424). A change that adds such a place adds its
 row, and the row's line of entries, in the same pull request; a new condition at a place that has a row changes that
-row. A change that builds the replacing rule removes both, and one that builds part of it narrows the row's form. READY
-of a change that adds, removes or changes a row gives the count before and after. Whoever finds such a place without a
-row adds the row in the pull request at hand: it is repaired there, with no round of its own, and an older place is no
-fault of the change that found it.
+row. A new row's id is the issue it is added for, `i9527`, or `i9527-2` for a second row, so that the changes for two
+issues never take one id. Where their rows meet in a merge conflict, keep both rows and both lines of entries; the
+list's test refuses a row without its line. A change that builds the replacing rule removes the row and its line, and
+one that builds part of it narrows the row's form. READY of a change that adds, removes or changes a row gives the count
+before and after. Whoever finds such a place without a row adds the row in the pull request at hand: it is repaired
+there, with no round of its own, and an older place is no fault of the change that found it.

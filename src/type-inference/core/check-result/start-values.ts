@@ -89,8 +89,7 @@ export function startValueRefusal(
     ),
   );
   for (const statement of index.statements) {
-    // (nothing sets the constant of an enum: the plan has its data where it is read, `bindEnums`)
-    if (statement.kind !== "globalStatement" || statement.ofEnum !== undefined) continue;
+    if (statement.kind !== "globalStatement") continue;
     if (erred.has(statement) || ofLiterals(answers, statement.initial)) continue;
     const type = enforced(statement);
     if (type === null || leavesPartOpen(answers, type))
@@ -99,19 +98,9 @@ export function startValueRefusal(
   return null;
 }
 
-/** Whether `node` is the data of an enum or a property below it. */
-function isEnumData(answers: Answers, node: Expression): boolean {
-  for (let at = node; ; at = unwrap(at.object)) {
-    answers.messageWork(1);
-    if (at.kind === "identifier") return at.ofEnum !== undefined;
-    if (at.kind !== "propertyAccessExpression") return false;
-    if (at.ofEnum !== undefined) return true;
-  }
-}
-
 /**
  * Whether a start value is written of constants alone (`writtenConstant`): one, `script("…")`, or a list, set, dict or
- * object literal of such, with parentheses anywhere. An enum's data is, as is a property of it.
+ * object literal of such, with parentheses anywhere.
  */
 function ofLiterals(answers: Answers, value: Expression): boolean {
   const pending: Expression[] = [value];
@@ -119,7 +108,6 @@ function ofLiterals(answers: Answers, value: Expression): boolean {
     if (writtenConstant(next, () => answers.messageWork(1)) !== null) continue;
     // (the parentheses opened here are among the expressions charged above)
     const node = unwrap(next);
-    if (isEnumData(answers, node)) continue;
     switch (node.kind) {
       case "callExpression": {
         const path = node.arguments[0];

@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { compileProject, compileSource } from "../../src/compiler.js";
-import { DiagnosticSeverity } from "../../src/diagnostics.js";
 import { playValid } from "../helpers/runtime/emitted-play.js";
 import { project } from "../helpers/runtime/file-transfers-host.js";
 import { skipping } from "../helpers/core-refusals.js";
@@ -201,7 +200,7 @@ test("the endings follow which code can run", () => {
 test("a session that no way leads to an exit has no end, whatever other files hold (#7865)", () => {
   const said = (main: string, others: Readonly<Record<string, string>>) =>
     compileProject(project(main, others)).diagnostics.flatMap(({ path, code, severity }) =>
-      severity === DiagnosticSeverity.Error ? [`${path} ${code}`] : [],
+      code === "TSV053" || severity === "error" ? [`${path} ${severity} ${code}`] : [],
     );
   const menu = 'label again\nshowButton "Next"\ngoto again';
   const leave = {
@@ -228,7 +227,11 @@ test("a session that no way leads to an exit has no end, whatever other files ho
       },
     ],
   ] as const)
-    assert.deepEqual(said(main, others), ["main.tease TSV053"], JSON.stringify([main, others]));
+    assert.deepEqual(
+      said(main, others),
+      ["main.tease warning TSV053"],
+      JSON.stringify([main, others]),
+    );
   // A block, a computed target, and a tagged pick lead to the file that holds it.
   const loop = "while true { wait 1 s }";
   for (const [main, exit] of [

@@ -1,7 +1,16 @@
-// `crossing <file.mjs> (<base> <head> | [<base>] --patch <file> --onto <commit>) --owner <owner> [--for review|ready|lead]
-// [--json <file>] [--jobs <id,id,…>] [--dry]` (#9086): right scripts crossed with mistakes, and whether the parser of the
-// head tells of each script exactly the errors of its mistakes, beside the base's. The trees, `--patch`, `--for`, `--jobs`
-// and `--dry` are as for `messages` (`messages.mjs`). Run it as a background command.
+// `crossing <file.mjs>... (<base> <head> | [<base>] --patch <file> --onto <commit>) --owner <owner>
+// [--for review|ready|lead] [--json <file>] [--jobs <id,id,…>] [--dry]` (#9086): right scripts crossed with mistakes, and
+// whether the parser of the head tells of each script exactly the errors of its mistakes, beside the base's. The trees,
+// `--patch`, `--for`, `--jobs` and `--dry` are as for `messages` (`messages.mjs`). Run it as a background command.
+//
+// Several files, as `crossings/*.mjs` for a change to the parser, are one campaign and one wait (#9508): every file is
+// read before anything is queued. No two may have one name, by which their jobs are told apart. The last two words are the
+// commits; with `--patch` the last word is the base, unless it ends in `.mjs`: then it is a file.
+//
+// The wait ends after 50 minutes, which a busy queue can outlast: exit 3, with the counts of the jobs that had ended. The
+// others run on. The last line of its standard error ends in the same command with `--jobs`: run that, also as a background
+// command. It queues nothing, waits for the jobs that still run and reads all of them, so its counts are whole. A job
+// that failed stays short: run the step again without `--jobs`.
 //
 // The crossing is a module without imports of its own, as those in `crossings/`, whose scripts and `told` depend on nothing
 // but the module, so that it gives the same list each time (no `Math.random()` without a seed of its own):
@@ -39,9 +48,10 @@
 // Two kinds are in none of these counts, nor in the exit, so whoever gives a count names their number beside it:
 //   left out     the right form has an error on the head: a fault of the crossing, or of the head
 //   unclear      the place of an error is not certain (above): give that mistake a `told`, or put a word between the two
-// Then the shortest scripts that are worse, lost, new, more or unclear. `--json` holds the counts and every script that is
-// unclear, not right or not the same, whole, with the errors it should have (without those of a `told`; of an unclear one,
-// by the guess), the base's and the head's.
+// Then the shortest scripts that are worse, lost, new, more or unclear. With several files each has these lines of its own,
+// and at the end stand how many scripts of all were played and, where any was, their counts together. `--json` holds the
+// counts and every script that is unclear, not right or not the same, whole, with the errors it should have (without those
+// of a `told`; of an unclear one, by the guess), the base's and the head's; with several files that of each by its path.
 //
 // What it does not see: errors of the type checker, as it reads each script with `parse` alone; whether an error's words
 // help, or its hint compiles (`probe.mjs --follow`); a second mistake that the head tells wrongly on its own, which it
@@ -49,9 +59,9 @@
 // mistake without a `told` with another code or at another place than alone, as a parser may that lost its way at the
 // other one: its row in `--json` shows both, and a `told` can take either.
 //
-// Exit 0 when no script is worse, lost, new or more, 1 when one is, 2 on a usage error, a wrong crossing or a refused
-// submit, 3 where a job did not end, or not well (as where more than ten mistakes of a script vie for the same errors), or
-// left no counts.
+// Exit 0 when no script of any file is worse, lost, new or more, 1 when one is, 2 on a usage error, a wrong crossing or a
+// refused submit, 3 where a job did not end, or not well (as where more than ten mistakes of a script vie for the same
+// errors), or left no counts.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -73,21 +83,20 @@ const SHOWN = 2;
 
 export const isReviewed = (file) => REVIEWED.includes(file);
 
-/** How many scripts the crossing at `file` has, and the sha256 of their `list`: a wrong mistake stops here. */
+/** How many scripts the crossing at `file` has, its `jobs`, and the sha256 of its `list`: a wrong mistake stops here. */
 async function listOf(file) {
   try {
     let size = 0;
     const { scripts, digest } = listed(await import(pathToFileURL(file).href));
     for (const _ of scripts) size += 1;
     if (size === 0) throw new Error("it yields no script");
-    return { size, list: digest() };
+    return { file, size, jobs: Math.min(MOST_JOBS, Math.ceil(size / PER_JOB)), list: digest() };
   } catch (error) {
     throw new Usage(`crossing: ${file}: ${error.message}`);
   }
 }
 
-function submissions(campaign, owner, commits, file, size) {
-  const count = Math.min(MOST_JOBS, Math.ceil(size / PER_JOB));
+function submissions(campaign, owner, commits, { file, jobs }) {
   const { trees, headTree } = treesOf(
     { ...commits, "head-patch": commits.patch?.file },
     "a head named by its patch, file and sha256",
@@ -95,9 +104,9 @@ function submissions(campaign, owner, commits, file, size) {
   const given = (at) => `"$SX_IN"/${quoted(path.basename(at))}`;
   const of = ["--owner", owner, "--campaign", campaign, ...trees, "--in", file, "--in", PLAY];
   const places = isReviewed(file) ? " guessed" : "";
-  return Array.from({ length: count }, (_, i) => [
+  return Array.from({ length: jobs }, (_, i) => [
     "--name",
-    `crossing-${i}of${count}`,
+    `${path.basename(file, ".mjs")}-${i}of${jobs}`,
     ...of,
     "--class",
     "light",
@@ -106,12 +115,17 @@ function submissions(campaign, owner, commits, file, size) {
     "--",
     "bash",
     "-c",
-    `node ${given(PLAY)} --play "$SX_TREE_base" ${headTree} ${given(file)} ${i}/${count} "$SX_OUT/rows.jsonl"${places} > "$SX_OUT/counts.jsonl"`,
+    `node ${given(PLAY)} --play "$SX_TREE_base" ${headTree} ${given(file)} ${i}/${jobs} "$SX_OUT/rows.jsonl"${places} > "$SX_OUT/counts.jsonl"`,
   ]);
 }
 
-/** The counts of the jobs together, by group. `jobs` jobs have to be the parts of one run, each once, of this `list`. */
-function together(parts, jobs, list) {
+const add = (sum, counts) => {
+  for (const [key, count] of Object.entries(counts)) sum[key] = (sum[key] ?? 0) + count;
+  return sum;
+};
+
+/** The counts of a file's jobs together, by group. They have to be the parts of one run, each once, of this `list`. */
+function together(parts, { jobs, list }) {
   const shares = parts.map(({ share }) => share);
   if (new Set(shares).size < shares.length || shares.some((one) => !one.endsWith(`/${jobs}`)))
     throw new Usage(`--jobs: not the parts of one run, each once: ${shares.join(", ")}`);
@@ -122,10 +136,7 @@ function together(parts, jobs, list) {
     );
   const groups = Object.create(null);
   for (const part of parts)
-    for (const [group, counts] of Object.entries(part.groups)) {
-      const sum = (groups[group] ??= {});
-      for (const [key, count] of Object.entries(counts)) sum[key] = (sum[key] ?? 0) + count;
-    }
+    for (const [group, counts] of Object.entries(part.groups)) add((groups[group] ??= {}), counts);
   return groups;
 }
 
@@ -157,52 +168,75 @@ function shownOf(rows, key) {
   ]);
 }
 
-export async function crossing({ positional: [given, ...asked], options }) {
-  if (given === undefined) throw usage("crossing");
+/** The counts of all groups together, and how many scripts were `played`, those in no count included. */
+function totalOf(groups) {
+  const all = Object.values(groups).reduce(add, {});
+  const { scripts = 0, invalid = 0, unclear = 0 } = all;
+  return { all, played: scripts + invalid + unclear };
+}
+
+export async function crossing({ positional, options }) {
+  const last = positional.length > 1 && !positional.at(-1).endsWith(".mjs") ? 1 : 0;
+  const commits = options.patch === undefined ? 2 : last;
+  const files = positional.slice(0, positional.length - commits).map((file) => path.resolve(file));
+  if (files.length === 0) throw usage("crossing");
   const { owner } = options;
-  const trees = treesAsked("crossing", asked, options);
+  const trees = treesAsked("crossing", positional.slice(files.length), options);
   const json = jsonWriter(options.json);
-  const file = path.resolve(given);
-  const { size, list } = await listOf(file);
-  // (a copy of a reviewed module is another campaign: its jobs guess no place)
-  const campaign = `crossing-${isReviewed(file) ? "" : "own-"}${path.basename(file, ".mjs")}-${trees.campaign}`;
-  let ids = options.jobs?.split(",");
-  if (ids === undefined) {
-    const jobs = submissions(campaign, owner, trees.commits, file, size).map((args) => [
-      ...forWhom(options.for),
-      ...args,
-    ]);
-    if (options.dry) {
-      printDry(jobs);
-      return 0;
-    }
-    ids = queueBatch(jobs, (text) => process.stderr.write(text));
-  }
-  const again = `node tools/compiler-replay.mjs crossing ${quoted(file)} ${trees.args} --owner ${owner} ${options.json === undefined ? "" : `--json ${quoted(options.json)} `}--jobs ${ids.join(",")}`;
-  const { ended, short } = endedOf(campaign, owner, ids, { length: size }, again);
-  ranOn(ended, trees.recorded, {
-    [path.basename(file)]: readFileSync(file),
-    [path.basename(PLAY)]: readFileSync(PLAY),
-  });
-  const made = ended.filter(Boolean);
-  const read = (name) => made.flatMap(({ out }) => lines(path.join(out, name)));
-  const groups = together(read("counts.jsonl"), ids.length, list);
-  const rows = read("rows.jsonl");
-  const played = Object.values(groups).reduce(
-    (n, { scripts, invalid, unclear }) => n + scripts + invalid + unclear,
-    0,
+  const names = files.map((file) => path.basename(file));
+  const twin = names.find((name, at) => names.indexOf(name) !== at);
+  if (twin !== undefined) throw new Usage(`crossing: two files are named ${twin}`);
+  const crossings = [];
+  for (const file of files) crossings.push(await listOf(file));
+  // (`own-` keeps the jobs of a copy of a reviewed module, which guess no place, apart from the module's)
+  const labels = files.map(
+    (file) => `${isReviewed(file) ? "" : "own-"}${path.basename(file, ".mjs")}`,
   );
+  const campaign = `crossing-${labels.join("-")}-${trees.campaign}`;
+  const jobs = crossings
+    .flatMap((one) => submissions(campaign, owner, trees.commits, one))
+    .map((args) => [...forWhom(options.for), ...args]);
+  if (options.jobs === undefined && options.dry) {
+    printDry(jobs);
+    return 0;
+  }
+  const ids = options.jobs?.split(",") ?? queueBatch(jobs, (text) => process.stderr.write(text));
+  if (ids.length !== jobs.length)
+    throw new Usage(`--jobs: ${ids.length} jobs, where a run of this has ${jobs.length}`);
+  const size = crossings.reduce((sum, one) => sum + one.size, 0);
+  const again = `node tools/compiler-replay.mjs crossing ${files.map(quoted).join(" ")} ${trees.args} --owner ${owner} ${options.json === undefined ? "" : `--json ${quoted(options.json)} `}--jobs ${ids.join(",")}`;
+  const { ended, short } = endedOf(campaign, owner, ids, { length: size }, again);
+  const results = crossings.map((one) => {
+    const own = ended.splice(0, one.jobs);
+    ranOn(own, trees.recorded, {
+      [path.basename(one.file)]: readFileSync(one.file),
+      [path.basename(PLAY)]: readFileSync(PLAY),
+    });
+    const made = own.filter(Boolean);
+    const read = (name) => made.flatMap(({ out }) => lines(path.join(out, name)));
+    const groups = together(read("counts.jsonl"), one);
+    return { ...one, groups, rows: read("rows.jsonl") };
+  });
+  const { all, played } = totalOf(results.flatMap(({ groups }) => Object.values(groups)));
   process.stdout.write(
     [
       trees.line,
-      `${played} of ${size} scripts of ${file}`,
-      ...Object.entries(groups).map(lineOf),
-      ...[...WRONG, "unclear"].flatMap((key) => shownOf(rows, key)),
+      ...results.flatMap(({ file, size: ofFile, groups, rows }) => [
+        `${totalOf(groups).played} of ${ofFile} scripts of ${file}`,
+        ...Object.entries(groups).map(lineOf),
+        ...[...WRONG, "unclear"].flatMap((key) => shownOf(rows, key)),
+      ]),
+      ...(results.length > 1 ? [`${played} of ${size} scripts of ${results.length} files`] : []),
+      ...(results.length > 1 && played > 0 ? [lineOf(["all", all])] : []),
     ]
       .map((line) => `${line}\n`)
       .join(""),
   );
-  json({ crossing: file, ...trees.named, groups, rows });
+  const kept = results.map(({ file, groups, rows }) => [
+    file,
+    { crossing: file, ...trees.named, groups, rows },
+  ]);
+  json(kept.length === 1 ? kept[0][1] : Object.fromEntries(kept));
   if (short.length > 0 || played !== size) return 3;
-  return Object.values(groups).some((counts) => WRONG.some((key) => counts[key] > 0)) ? 1 : 0;
+  return WRONG.some((key) => all[key] > 0) ? 1 : 0;
 }

@@ -5,7 +5,6 @@ import type {
   Block,
   CallExpression,
   DurationLiteral,
-  EnumDeclaration,
   Expression,
   ExpressionStatement,
   Identifier,
@@ -102,7 +101,6 @@ import {
   parseLetStatement,
   parseReturnStatement,
 } from "./declarations.js";
-import { parseEnum } from "./enums.js";
 import { EQUALS_FOR_COLON, equalsMessage, type EqualsRule } from "./name-and-value.js";
 import { wordBehindDot, type PartGroup } from "./word-behind-dot.js";
 import {
@@ -239,8 +237,6 @@ export interface SharedParse {
   readonly refusedOptions: Set<number>;
   /** The offset of each option whose name an error calls unknown. */
   readonly unknownNames: Set<number>;
-  /** The names of the enums that the file declares, once a type asked for them (see `isEnumName`). */
-  enumNames: ReadonlySet<string> | null;
   /** The index of the opener of each `PartGroup` that the parser read, and which of them it is. */
   readonly partGroups: Map<number, PartGroup>;
   /** Each `{` that the parser read as that of a block, of the cases of a switch, or of the properties of a speaker. */
@@ -305,10 +301,10 @@ interface FixOffer {
   readonly pastes: readonly FixPaste[];
 }
 /**
- * What `Parser.parseOnce` reads: a `say` value, a value on the line below a comma or `:`, or the block of a statement,
- * of a permanent button, or of media.
+ * What `Parser.parseOnce` reads: a `say` value, a value on the line below a comma or `:`, or the block of a statement or
+ * of media.
  */
-type PartForm = "sayValue" | "lineValue" | "block" | "permanentButtonBlock" | "mediaBlock";
+type PartForm = "sayValue" | "lineValue" | "block" | "mediaBlock";
 /**
  * What a line break means where the parser is (V30 §1). In a `statement` it ends an expression. In a `group`, which is
  * `()`, `[]`, or an object literal, it does not. A parser that reads ahead there whether a `/` behind a mode or skip word
@@ -474,7 +470,6 @@ export class Parser {
       equalsReports: new WeakMap(),
       refusedOptions: new Set(),
       unknownNames: new Set(),
-      enumNames: null,
       partGroups: new Map(),
       blockBraces: new Set(),
       unsureBlocks: new WeakSet(),
@@ -539,7 +534,6 @@ export class Parser {
 
   /** The token at which each statement of the file starts, also of one that did not parse. */
   public readonly fileStarts: number[] = [];
-  readonly #enums: EnumDeclaration[] = [];
   /** How many errors were reported before each of those statements. */
   public readonly errorsBefore: number[] = [];
 
@@ -564,7 +558,6 @@ export class Parser {
     return Object.freeze({
       kind: "program",
       statements,
-      ...(this.#enums.length === 0 ? {} : { enums: Object.freeze([...this.#enums]) }),
       span: createSourceSpan(createSourcePosition(0, 0, 0), this.peek().span.end),
     });
   }
@@ -622,11 +615,6 @@ export class Parser {
         return Object.freeze({ kind: "endStatement", span: copySpan(this.advance().span) });
       case "global":
         return yield* parseChild(parseGlobalStatement(this));
-      case "enum": {
-        const declaration = yield* parseChild(parseEnum(this));
-        if (declaration !== null) this.#enums.push(declaration);
-        return null;
-      }
       case "playAudio":
       case "playVideo": {
         const parts = yield* parseChild(parseMediaParts(this));
@@ -1171,11 +1159,6 @@ export class Parser {
   *#parseBlockStatements(atFollower: AtFollower | undefined): ParseTask<Block | null> {
     const leftBrace = this.advance();
     this.skipNewlines();
-    return yield* parseChild(this.finishBraceBlock(leftBrace, atFollower));
-  }
-
-  /** The statements of a block up to its closing brace, after its `{` and the newlines that follow it. */
-  public *finishBraceBlock(leftBrace: Token, atFollower?: AtFollower): ParseTask<Block | null> {
     const statements: Statement[] = [];
     while (!this.check(TokenKind.RightBrace) && !this.check(TokenKind.EndOfFile)) {
       const startIndex = this.current;

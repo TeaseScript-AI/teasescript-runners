@@ -145,12 +145,6 @@ typed for a closer or ends a block or an object behind a closer that is missing,
 place; a value missing together with its closer; a bracket without its closer with more of it on a line below, since that
 line may be a statement; and a name that a compact ask leaves to a group without names.
 
-Beyond these, a brace that is wrong in the data of an entry can move the end of its enum (#9514). The parser moves it
-back only where one change of a token at the first error gives the enum its entries back and leaves the errors outside it
-as they are (`enumSlips`, `src/parser/slips.ts`). A whole statement behind the enum wins where both readings are right.
-What may be a statement or an entry, an error above it, and several mistakes can leave the ordinary errors and lose
-entries.
-
 What is missing at the end of a line or of the file, such as a closer or the time of a `wait`, is told behind the last
 token before a comment there, so that it does something where a creator puts it (#9089).
 
@@ -533,7 +527,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV024` | Missing argument | error | name pass |
 | `TSV025` | Default that uses a later parameter | error | name pass |
 | `TSV026` | Assignment to a function | error | name pass |
-| `TSV028` | Function, built-in or enum used as a value | error | name pass |
+| `TSV028` | Function or built-in used as a value | error | name pass |
 | `TSV029` | Invalid choice | error | type checker |
 | `TSV032` | Blocking command in a parameter default | error | name pass |
 | `TSV033` | Invalid timer or handler return | error | name pass |
@@ -555,8 +549,8 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV049` | `case` that can never match | error | type checker |
 | `TSV050` | Known values without a finite result | error | type checker |
 | `TSV051` | Invalid label | error | name pass |
-| `TSV052` | File end without `exit` or `end` | error | plan analysis |
-| `TSV053` | Script that never reaches `exit` | error | plan analysis |
+| `TSV052` | File end without `exit` or `end` | warning | plan analysis |
+| `TSV053` | Script that never reaches `exit` | warning | plan analysis |
 | `TSV054` | Variable that a `goto` may leave without a value | error | name pass |
 | `TSV055` | Invalid start value | error | name pass, type checker |
 | `TSV056` | Global function that uses names of its file | error | name pass |
@@ -571,7 +565,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV066` | `exit` that never runs | warning | plan analysis |
 | `TSV067` | Change of a copy that no variable holds | error | type checker |
 | `TSV068` | Invalid timer display | error | type checker |
-| `TSV069` | Blocking media handle, or `finish` twice | error | name pass |
+| `TSV069` | Blocking media handle, `finish` twice, or `priorityInterrupt: true` without a block | error | name pass |
 | `TSV070` | `end` with no call to return to | error | plan analysis |
 | `TSV071` | `end` that may have no call to return to | warning | plan analysis |
 | `TSV072` | `call` of the running file | error | plan analysis |
@@ -581,8 +575,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV076` | Script too large to check completely before it plays, now `TSC012` | warning or info | type checker |
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
-| `TSV085` | Unknown enum entry | error | name pass |
-| `TSV086` | Enum data that is not fixed | error | name pass |
+| `TSV081` | Name that no line of the script fills in | warning or info | type checker |
 
 ## Tags (TST)
 
@@ -634,7 +627,7 @@ list index that is not a whole number. Two problems need a code each.
   - type checker: a write into a constant's data (`constantWriteMessage`), and a warning where the value may be a speaker or a handle instead (`constantWriteWarning`)
   - runtime: the same rule with the same text for a write of which only the run tells what it reaches
 - `TSV007`
-  - name pass: a property name that a speaker declaration or an object literal gives twice, or an entry that an enum does (`duplicateEntryMessage`)
+  - name pass: a property name that a speaker declaration or an object literal gives twice (`duplicateEntryMessage`)
   - type checker: the same rule with the same text for a key whose text a dict literal writes twice; a key from a variable is not compared
 - `TSV020`
   - name pass: calls of the script's functions and of the commands it knows by name, such as `load` without `default:`, `askImage`, `showPopup`, `exportText`, and `takePhoto`, with the messages of `argument-rules.ts`
