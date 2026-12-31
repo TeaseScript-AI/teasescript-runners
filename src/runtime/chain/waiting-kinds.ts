@@ -27,7 +27,6 @@ import type { ParkedActions } from "../operations/support.js";
 import type { AwaitPlace, GeneratedBuild } from "./build.js";
 import type { GeneratedState, PlaceOwner } from "./chain.js";
 import type { ResumePlace } from "../../plan/instruction-places.js";
-import type { ProgramFacts } from "../../plan/program-facts.js";
 import type { Creators } from "./creators.js";
 
 // The kinds of foreground wait a session of generated code knows, one row each: what `await` admits, where an answer
@@ -59,7 +58,6 @@ export interface FamilySession {
 export interface FamilyCompletion {
   readonly state: GeneratedState;
   readonly speakers: readonly NativeSpeaker[];
-  readonly facts: ProgramFacts;
   readonly awaits: ReadonlyMap<ResumePlace, AwaitPlace>;
   /** The plan's re-entries, `2i + 1` of a file store or a lock, with their instruction and its span. */
   readonly reentries: ReadonlyMap<ResumePlace, AwaitPlace>;

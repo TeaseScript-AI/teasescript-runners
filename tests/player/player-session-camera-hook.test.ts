@@ -36,7 +36,7 @@ interface CameraHost {
   readonly viewfinderPlacement: Readonly<Ref<"window" | "stage" | null>>;
   readonly hostError: Readonly<Ref<string | null>>;
   loadScriptStorage(): Promise<void>;
-  clearScriptStorage(): Promise<string>;
+  clearScriptStorage(): Promise<boolean>;
   prepare(create: PlanStart): void;
   prepareRestore(restored: PlayerSession): void;
   activate(): Promise<void>;
@@ -144,6 +144,13 @@ RERUN.rows(
     const provider: ScriptStorageProvider = {
       scope: "test",
       load: async () => [...entries].map(([key, value]) => ({ key, value })),
+      write: async (key, value) =>
+        void (value === null ? entries.delete(key) : entries.set(key, value)),
+      replace: async (next) => {
+        entries.clear();
+        for (const { key, value } of next) entries.set(key, value);
+      },
+      clear: async () => entries.clear(),
     };
     const transport = await topologyBridge(context, topology);
     const host = mount(context, transport, {
@@ -171,7 +178,7 @@ RERUN.rows(
     const activation = host.activate();
     assert.equal(host.session.value, null);
     assert.equal(host.canClearScriptStorage.value, false);
-    assert.equal(await host.clearScriptStorage(), "failed");
+    assert.equal(await host.clearScriptStorage(), false);
     assert.deepEqual([...entries], [["first", 0]]);
 
     grant();
@@ -183,6 +190,7 @@ RERUN.rows(
       assert.ok(within(), "the restored write was not serviced");
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
+    assert.deepEqual([...entries], [["first", 1]]);
     assert.equal(host.canClearScriptStorage.value, true);
     return end();
   },

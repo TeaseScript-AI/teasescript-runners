@@ -188,10 +188,6 @@ playground these are `/launch.json` and the package's manifests with the tables 
 (`playground/parent-host.ts`), a release's too, and the latest release's name
 ([releases](#releases)); a missing package answers 404, and the hallway says that the Tease cannot be found.
 
-The welcome that the parent page sends the Playroom names the version of the player data it keeps, and a Playroom of
-another version doesn't start. That version stands for where a saved value is stored and for the messages about it: a
-parent page of version 2 knows no `values.edit` with the `rows` of a key, and refuses one.
-
 ## Date and time context
 
 Date and time values ([§35](../specifications/accepted-syntaxes-v30.md#35-date-time-and-durations)) need the

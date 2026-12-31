@@ -269,7 +269,6 @@ const OPERATIONS: { readonly [K in keyof Session]: readonly Form[] } = {
   inspectState: READ("inspectState"),
   variables: READ("variables"),
   exportSave: READ("exportSave"),
-  savedValues: READ("savedValues"),
   fork: READ("fork"),
 };
 

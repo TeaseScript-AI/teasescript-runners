@@ -133,7 +133,6 @@ test("keywords are trimmed text; an empty keyword is an error and a repeated one
     "long session",
     "Femdom",
   ]);
-  // As elsewhere in the header, the first error ends the reading of its line.
   assert.deepEqual(codes('---\nkeywords: "a", "a", "  ", "b"\n---\nexit'), [
     ["TSH014", "warning", 1],
     ["TSH013", "error", 1],

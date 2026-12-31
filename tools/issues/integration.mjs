@@ -124,6 +124,21 @@ const INSTALL_INPUT = /(?:^|\/)(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.
 // A failed fetch is tried this often, this long apart: right after a merge the forge can refuse a fetch it takes later.
 const FETCH_TRIES = 3;
 const FETCH_PAUSE_MS = 3000;
+/**
+ * What `fetch` gives, a run of Git, once it succeeds, `gone` says that no further try helps, or it failed `FETCH_TRIES`
+ * times.
+ */
+export function tried(
+  fetch,
+  pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms),
+  gone = () => false,
+) {
+  for (let tries = 1; ; tries++) {
+    const run = fetch();
+    if (run.status === 0 || gone() || tries === FETCH_TRIES) return run;
+    pause(FETCH_PAUSE_MS);
+  }
+}
 // (no maintenance: Git starts it after a fetch and waits for it, which took a minute and more in a clone of many refs)
 const FETCH = ["fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance"];
 // The numbers a change moves for its own new contract, each stored or exchanged format's by its name: two changes that
@@ -496,25 +511,25 @@ function fetchRef(ctx, ref) {
 
 /** Fetches `ref`: true, or false when the forge has no such ref (`ls-remote --exit-code`'s 2), which is not retried. */
 function fetched(ctx, ref) {
-  for (let tries = 1; ; tries++) {
-    const run = ctx.spawn([...FETCH, ctx.remote, ref]);
-    if (run.status === 0) return true;
-    if (ctx.spawn(["ls-remote", "--exit-code", ctx.remote, ref]).status === 2) return false;
-    if (tries === FETCH_TRIES) {
-      const said = (run.stderr ?? "")
-        .split("\n")
-        .find((line) => line.trim() !== "")
-        ?.trim();
-      const last =
-        run.error !== undefined
-          ? `git did not start: ${run.error.message}`
-          : `${run.status === null ? `signal ${run.signal}` : `exit ${run.status}`}: ${said ?? "no message"}`;
-      throw new GitError(
-        `cannot fetch ${ref} from ${ctx.remote}: git fetch failed ${FETCH_TRIES} times; the last: ${last}`,
-      );
-    }
-    ctx.pause(FETCH_PAUSE_MS);
-  }
+  let missing = false;
+  const run = tried(
+    () => ctx.spawn([...FETCH, ctx.remote, ref]),
+    ctx.pause,
+    () => (missing = ctx.spawn(["ls-remote", "--exit-code", ctx.remote, ref]).status === 2),
+  );
+  if (run.status === 0) return true;
+  if (missing) return false;
+  const said = (run.stderr ?? "")
+    .split("\n")
+    .find((line) => line.trim() !== "")
+    ?.trim();
+  const last =
+    run.error !== undefined
+      ? `git did not start: ${run.error.message}`
+      : `${run.status === null ? `signal ${run.signal}` : `exit ${run.status}`}: ${said ?? "no message"}`;
+  throw new GitError(
+    `cannot fetch ${ref} from ${ctx.remote}: git fetch failed ${FETCH_TRIES} times; the last: ${last}`,
+  );
 }
 
 /**
@@ -2787,7 +2802,7 @@ export async function run({
   cwd,
   readFile,
   writeFile,
-  pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms),
+  pause,
 }) {
   const stdout = redactingOutput(out, env);
   const stderr = redactingOutput(errors, env);
