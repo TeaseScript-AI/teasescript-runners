@@ -14,7 +14,7 @@ import type { StorageBundle } from "../../player/persistence/storage-transfer.js
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
 import type { PackageBuild, PrepareResult } from "../../player/engine-bridge/player-ops.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
-import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
+import type { PublishedBuild } from "../../player/publication/manifest.js";
 import { waitingPlan } from "../helpers/generated-waiting/waiting-side.js";
 import { buildOfPlan } from "../helpers/player/generated-builds.js";
 import type { PlayerRuntimeSessionOptions } from "../../player/runtime/runtime-adapter.js";
@@ -219,7 +219,7 @@ interface RecoveryHost {
   loadScriptStorage(): Promise<void>;
   prepareGeneratedPackage(
     id: string,
-    plan: string,
+    named: PublishedBuild,
   ): Promise<{
     readonly result: {
       readonly kind: string;
@@ -1767,7 +1767,7 @@ RERUN.rows(
       }),
     )!;
     context.after(() => scope.stop());
-    const loaded = validatedPlanSha256(waitingPlan("wait-say"));
+    const loaded = packageBuild("wait-say").named;
     const { result } = await player.prepareGeneratedPackage("generated", loaded);
     assert.ok(result.plan !== undefined && result.metadata !== undefined, result.kind);
     const { plan } = result;
@@ -1783,7 +1783,7 @@ RERUN.rows(
     await connections.first.lose();
     await offered(player, connections, before, "the offer", "step");
     // The server's build changed meanwhile: the fresh host fetches one of another plan, which takes photos, and refuses
-    // it for the plan the page loaded (#3155); the click gives that connection up.
+    // it for the build the page's manifest names (#3155); the click gives that connection up.
     builds.generated = packageBuild("capture");
     const click = mark(player, connections);
     await player.activate();
@@ -1804,7 +1804,7 @@ RERUN.rows(
 
 RERUN.rows(
   "a package prepared again with another plan",
-  "after a package is prepared again with another plan's hash, which its host refuses, a loss is the error stop: no recovery replays that request for the first plan's session",
+  "after a package is prepared again with another build's manifest, which its host refuses, a loss is the error stop: no recovery replays that request for the first plan's session",
   async (context, topology, end) => {
     browser(context);
     const builds: Record<string, PackageBuild> = { generated: packageBuild("wait-say") };
@@ -1817,7 +1817,7 @@ RERUN.rows(
       }),
     )!;
     context.after(() => scope.stop());
-    const loaded = validatedPlanSha256(waitingPlan("wait-say"));
+    const loaded = packageBuild("wait-say").named;
     const { result } = await player.prepareGeneratedPackage("generated", loaded);
     assert.ok(result.plan !== undefined, result.kind);
     const { plan } = result;
@@ -1828,8 +1828,8 @@ RERUN.rows(
     });
     await player.activate();
     await until(() => player.session.value !== null, "the session", "step");
-    // The same package asked for again with another plan's hash: the remembered request is that one, with no plan.
-    const other = validatedPlanSha256(waitingPlan("wait"));
+    // The same package asked for again by another manifest: the remembered request is that one, with no plan.
+    const other = packageBuild("wait").named;
     await assert.rejects(player.prepareGeneratedPackage("generated", other));
     await connections.first.lose();
     await until(() => player.hostError.value !== null, "the error stop", "step");
