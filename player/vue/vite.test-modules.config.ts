@@ -45,6 +45,7 @@ export const TEST_MODULES = [
   "player/vue/src/transcript/useMessageUpdateAnnouncements.ts",
   "player/vue/src/debug/usePlayerDebug.ts",
   "player/vue/src/notifications/usePlayerNotifications.ts",
+  "player/vue/src/shell/hostedRoom.ts",
   "player/vue/src/shell/usePlayerPreference.ts",
   "player/vue/src/session/usePlayerSession.ts",
   "player/vue/src/session/usePlayerSessionServices.ts",

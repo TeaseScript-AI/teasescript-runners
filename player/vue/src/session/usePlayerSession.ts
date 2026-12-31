@@ -1606,7 +1606,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
       reloadDebug: () => startDebugSessionAnew("reload"),
       resetDebug: () => startDebugSessionAnew("reset"),
     },
-    /** A hosted room's read of the selection its parent bound, where the parent refused it (`useKeptSession`). */
+    /** Why a hosted room cannot go on with the selection its parent bound (`useKeptSession`). */
     boundRead: keptOwner.boundRead,
     /** The prepared Start or Continue, or `null` once the session runs or while saved data is cleared or imported. */
     activation: computed(() =>

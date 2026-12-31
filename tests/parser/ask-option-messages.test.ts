@@ -64,7 +64,7 @@ test("a word of the language as a button's value gets one error, which gives the
     'let o = { pick: askChoice "A", "B", exit: 1 }',
     'playAudio askChoice "a.mp3", "b.mp3", repeat: 3',
   ])
-    assert.match(errors(source)[0]!, /^TSP030 .* Expected at least one choice option\.$/u, source);
+    assert.match(errors(source)[0]!, /^TSP030 .* Expected a choice option after ','\.$/u, source);
 });
 
 test("a button's value in quotes is told to go without them only where that gives the same value", () => {
