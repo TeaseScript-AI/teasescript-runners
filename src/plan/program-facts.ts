@@ -5,7 +5,6 @@ import {
   packagePathProblem,
 } from "../project-paths.js";
 import { isCanonicalTagList, type Tag } from "../tags.js";
-import { isLastingId } from "../lasting-id.js";
 import { type InstructionDraw, OPERAND_DRAW_KINDS } from "./instruction-draws.js";
 import type {
   FileStoreCall,
@@ -24,7 +23,6 @@ import {
   ascending,
   distinct,
   exactly,
-  type Fielded,
   type Fields,
   filled,
   flag,
@@ -33,7 +31,6 @@ import {
   nullable,
   numberOf,
   oneOf,
-  optional,
   ordered,
   type Part,
   record,
@@ -89,9 +86,6 @@ const PART_CHECKS = planPart<readonly PartCheckPlan[]>("partChecks", (owner, err
 /** An operand of an instruction, by the place of the table that has its span. */
 export const PLACE = numberOf("place");
 
-/** Beside a name, the ID its source gives it there. */
-const LASTING_ID = optional(such(text, isLastingId, "must be a lasting ID"));
-
 /** The checks a stored value has to pass, as the instruction that stores it says. */
 const CHECKS = record({ typeCheck: nullable(TYPE_CHECK), partChecks: nullable(PART_CHECKS) });
 
@@ -125,8 +119,8 @@ const LOCK_CALLS = {
  */
 export const SITES = {
   // `declaredIn`: whose source declares it, its instruction being in `main.tease`'s start.
-  declareGlobal: { name: text, lastingId: LASTING_ID, declaredIn: FILE, loaded: LOADED },
-  declareSpeaker: { name: text, lastingId: LASTING_ID, declaredIn: FILE },
+  declareGlobal: { name: text, declaredIn: FILE, loaded: LOADED },
+  declareSpeaker: { name: text, declaredIn: FILE },
   setDefaultSpeaker: {},
   copyPlayerProfile: {},
   enterScope: {},
@@ -223,9 +217,9 @@ type BareKind = {
 export type ProgramSite = { readonly span: PlanSourceLocation } & (
   | { readonly kind: BareKind }
   | {
-      readonly [K in Exclude<keyof SiteFields, BareKind>]: { readonly kind: K } & Fielded<
-        SiteFields[K]
-      >;
+      readonly [K in Exclude<keyof SiteFields, BareKind>]: { readonly kind: K } & {
+        readonly [F in keyof SiteFields[K]]: ValueOf<SiteFields[K][F]>;
+      };
     }[Exclude<keyof SiteFields, BareKind>]
 );
 
@@ -266,7 +260,7 @@ const SLOTS = list(
 /** A variable, with what declares it; its scope follows from that but for a `local`. */
 const VARIABLE_ROW = kinds({
   /** A file's own, whose root region opens at `at`. */
-  root: { name: text, lastingId: LASTING_ID, at: INSTRUCTION },
+  root: { name: text, at: INSTRUCTION },
   local: { name: text, scope: record({ kind: oneOf("region", "scope", "loop"), at: INSTRUCTION }) },
   /** One of a function's, in the function's order. */
   parameter: { name: text, functionId: FUNCTION },
@@ -300,13 +294,7 @@ const FILES = ordered(
       sites: filled(SITE),
       functions: list(
         // `higherLevel`: only of a block, which starts over any block of the common level.
-        record({
-          name: text,
-          lastingId: LASTING_ID,
-          higherLevel: optional(exactly(true)),
-          slots: SLOTS,
-          sites: filled(SITE),
-        }),
+        record({ name: text, slots: SLOTS, sites: filled(SITE) }, { higherLevel: exactly(true) }),
       ),
     }),
   ),
@@ -346,18 +334,6 @@ export const TABLE_FACTS = record({
 
 /** What a generated table holds of its plan. */
 export interface TableFacts extends ValueOf<typeof TABLE_FACTS> {}
-
-/** Whether a name of `facts` has a lasting ID. */
-export function holdsLastingIds({ files, variables }: TableFacts): boolean {
-  type File = TableFacts["files"][number];
-  const has = (
-    row: TableFacts["variables"][number] | File["sites"][number] | File["functions"][number],
-  ) => "lastingId" in row;
-  return (
-    variables.some(has) ||
-    files.some(({ sites, functions }) => sites.some(has) || functions.some(has))
-  );
-}
 
 export type SlotRow = ValueOf<typeof SLOTS>[number];
 
@@ -444,7 +420,6 @@ export interface FileFacts extends Pick<TableFacts["files"][number], "path" | "t
 export interface FunctionFacts {
   readonly id: number;
   readonly name: string;
-  readonly lastingId?: string;
   readonly creator: number | null;
   readonly handler: BlockHandler | null;
   readonly higherLevel: boolean;

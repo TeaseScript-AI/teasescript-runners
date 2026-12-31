@@ -72,7 +72,6 @@ import {
   validateShowPopupArguments,
 } from "./semantic/call-arguments.js";
 import { semanticCode, type NamePassCode } from "./semantic/diagnostics.js";
-import { reportLastingIds } from "./semantic/lasting-ids.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
 import { openUrlMessage } from "./semantic/open-url.js";
@@ -213,7 +212,6 @@ export function validateProjectSemantics(
   onFile: (file: number) => void = () => {},
 ): readonly FileSemanticResult[] {
   const project = new ProjectNames(files, options);
-  reportLastingIds(project, files, validate);
   const validators = files.map((file, index) => {
     if (!validate(index)) return null;
     onFile(index);
