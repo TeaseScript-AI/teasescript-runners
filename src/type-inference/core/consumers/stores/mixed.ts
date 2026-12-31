@@ -173,6 +173,14 @@ function fieldOptions(walk: Consumers, literal: PlaceId): "field" | "descriptor"
     : undefined;
 }
 
+/** What a rule says of the expression at `site` where it is an enum's: an entry in the list of them, or in its data. */
+function enumAt(walk: Consumers, site: SourceSite): { ofEnum?: string; inEnum?: true } {
+  const statement = walk.pass.program.flow.expressionAt(site)?.enclosing?.statement;
+  if (statement?.kind !== "letStatement" && statement?.kind !== "globalStatement") return {};
+  if (statement.ofEnum === undefined) return {};
+  return statement.constant ? { inEnum: true } : { ofEnum: statement.ofEnum };
+}
+
 /**
  * ADR 0021 1.3: a literal's element of another type than the earliest one's: an error at the element, also where copies
  * brought it into a property and meet there; where they were not found to meet (a cycle of copies that adds or takes
@@ -240,6 +248,7 @@ export function mixed(
     {
       rule: "mixed",
       collection,
+      ...enumAt(walk, site),
       ...(options === undefined ? {} : { options }),
       path: found.path,
       ...(found.shown === undefined ? {} : { shown: found.shown }),
@@ -273,6 +282,7 @@ export function mixedJoin(
   const right = c.arguments[1]!;
   const place = program.place(c.result).kind;
   const compound = place.kind === "value" && place.node === "compound";
+  const site = compound ? (program.ownPlaces[right]?.site ?? c.site) : c.site;
   // (a collection's `union` has a sentence of its own)
   const united = c.contract.name === "union";
   const start = (walk.pass.definitions.byValue.get(found.value) ?? []).find(
@@ -283,11 +293,12 @@ export function mixedJoin(
   );
   mixedError(
     walk,
-    compound ? (program.ownPlaces[right]?.site ?? c.site) : c.site,
+    site,
     {
       rule: "mixed",
       collection: found.collection,
       joined: found.joined,
+      ...enumAt(walk, site),
       path: found.path,
       ...(found.shown === undefined ? {} : { shown: found.shown }),
       type: found.earliest,

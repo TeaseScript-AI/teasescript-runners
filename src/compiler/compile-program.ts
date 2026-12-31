@@ -112,6 +112,7 @@ export function compileStableProject(
       for (const { file, declaration } of sessionDeclarations(
         projectFiles.map((projectFile) => projectFile.program),
       )) {
+        if (declaration.kind === "globalStatement" && declaration.ofEnum !== undefined) continue;
         onFile(file);
         compiler.compileStartValue(declaration, file);
       }

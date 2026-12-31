@@ -21,6 +21,7 @@ import {
 } from "./compiler/compile-program.js";
 import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-depth.js";
 import { parse } from "./parser.js";
+import { withEnumData } from "./semantic/enum-data.js";
 import type { ScriptRepair } from "./parser/slip-reading.js";
 import type { ScriptHeader } from "./script-header.js";
 import { runsOnItsOwn } from "./project-globals.js";
@@ -398,6 +399,8 @@ function compileReadFiles(
 
 interface CompiledProjectFile {
   result: ProjectFileCompilation;
+  /** `result.program` as the stages behind the name pass read it, once the names are checked (see `withEnumData`). */
+  program: Program;
   readonly source: string;
   /** `null` when parsing exhausted the call stack. */
   readonly parsed: ReturnType<typeof parse> | null;
@@ -543,7 +546,8 @@ function parseFile(path: string, source: string, parseSource = parse): CompiledP
     parsed = parseSource(source);
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
-    return { result: stackExhaustionResult(path, source, null, null), source, parsed: null };
+    const result = stackExhaustionResult(path, source, null, null);
+    return { result, program: result.program, source, parsed: null };
   }
   // The parser reports a protected declaration name where it reads it, since the name pass skips a file that does not
   // parse (`let timer = 5` before an unparsable `${timer}`). It is a problem of the names that leaves the syntax
@@ -563,6 +567,7 @@ function parseFile(path: string, source: string, parseSource = parse): CompiledP
       semanticDiagnostics,
       diagnostics: Object.freeze([...parserDiagnostics, ...semanticDiagnostics]),
     }),
+    program: parsed.program,
     source,
     parsed,
   };
@@ -608,12 +613,13 @@ function checkProject(
     });
     if (files.some((file) => file.parsed === null || file.result.diagnostics.some(stopsTypeCheck)))
       return null;
+    for (const file of files) file.program = withEnumData(file.program);
     // Types are checked once every name resolves, so a type message never repeats a name or structure error.
     const types = analyzeTypes(
       {
         files: files.map((file) => ({
           path: file.result.path,
-          program: file.result.program,
+          program: file.program,
           source: file.source,
           ...(file.picks === undefined ? {} : { picks: file.picks }),
         })),
@@ -633,7 +639,7 @@ function checkProject(
     // (every file's before any is added: a presentation check asks the analysis's known values, which may still refuse
     // it, and a refused analysis reports nothing of its own, #2801)
     const typed = types.diagnostics.map((diagnostics, index) => {
-      const program = files[index]!.result.program;
+      const { program } = files[index]!;
       // A presentation value the compiler knows is checked as its literal is (V30 §37). The type check reports the
       // problems of literals and of a value's kind too, so each problem is kept once.
       const reported = new Set(diagnostics.map(problemKey));
@@ -765,7 +771,7 @@ function checkFlow(
     const planFlow = new PlanControlFlow(plan);
     const ways = new DeadWays(planFlow, trace.origins, checked.ways);
     const reachability = new Reachability(
-      files.map((file) => file.result.program),
+      files.map((file) => file.program),
       planFlow,
       trace,
       ways,
@@ -896,7 +902,7 @@ function lowerProject(
     const compiled = compileStableProject(
       files.map((file) => ({
         path: file.result.path,
-        program: file.result.program,
+        program: file.program,
         ...(file.picks === undefined ? {} : { picks: file.picks }),
         ...(file.captures === undefined ? {} : { captures: file.captures }),
         tags: scriptTags(file.result),

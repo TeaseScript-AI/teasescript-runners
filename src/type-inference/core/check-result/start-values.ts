@@ -3,6 +3,7 @@
 import type { Expression, GlobalStatement, Statement } from "../../../ast.js";
 import { expressionChildren } from "../../../expression-children.js";
 import { listDraw } from "../../../list-methods.js";
+import { rootName } from "../../../operation-checks.js";
 import type { TypePlan, TypePlanName } from "../../../plan/model.js";
 import { startValueOwner, type StartValueUse } from "../../../start-value-rules.js";
 import { writtenConstant } from "../../../written-constant.js";
@@ -88,9 +89,14 @@ export function startValueRefusal(
         : [],
     ),
   );
+  // (the constants of enums, which nothing sets: their data stands in the plan where they are read, `withEnumData`)
+  const unset = new Set<string>();
+  for (const statement of index.statements)
+    if (statement.kind === "globalStatement" && statement.ofEnum !== undefined)
+      unset.add(statement.name.name);
   for (const statement of index.statements) {
-    if (statement.kind !== "globalStatement") continue;
-    if (erred.has(statement) || ofLiterals(answers, statement.initial)) continue;
+    if (statement.kind !== "globalStatement" || statement.ofEnum !== undefined) continue;
+    if (erred.has(statement) || ofLiterals(answers, statement.initial, unset)) continue;
     const type = enforced(statement);
     if (type === null || leavesPartOpen(answers, type))
       return new OutsideContract(statement.initial, PART_CHECK_AT_START);
@@ -100,14 +106,15 @@ export function startValueRefusal(
 
 /**
  * Whether a start value is written of constants alone (`writtenConstant`): one, `script("…")`, or a list, set, dict or
- * object literal of such, with parentheses anywhere.
+ * object literal of such, with parentheses anywhere. A constant of `unset`, or a part of one, is written there too.
  */
-function ofLiterals(answers: Answers, value: Expression): boolean {
+function ofLiterals(answers: Answers, value: Expression, unset: ReadonlySet<string>): boolean {
   const pending: Expression[] = [value];
   for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
     if (writtenConstant(next, () => answers.messageWork(1)) !== null) continue;
     // (the parentheses opened here are among the expressions charged above)
     const node = unwrap(next);
+    if (unset.has(rootName(node) ?? "")) continue;
     switch (node.kind) {
       case "callExpression": {
         const path = node.arguments[0];
