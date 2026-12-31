@@ -647,7 +647,7 @@ function logical(
       walk.statements.push(`${target} = ${copyCode(target)};`);
     const decided =
       operator === "and" ? `!${target}` : operator === "or" ? target : `${target} !== null`;
-    walk.leave(decided);
+    walk.statements.push(`if (${decided}) break ${frame.block!};`);
     walk.child(expression.right, sharesBlock(expression, "right") ? frame.block : undefined);
     return;
   }

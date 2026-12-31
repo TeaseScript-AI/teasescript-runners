@@ -107,7 +107,8 @@ function playOf({ engine, browser, playground, packages, out }) {
         const folder = packages?.names.has(name) ? packages.root : FIXTURE_PACKAGES;
         if (!existsSync(join(folder, name)))
           throw new Error(`no package ${name}, in the folder of --packages or the test packages`);
-        if (options.start !== null) {
+        // (a package with a written build is served as that build)
+        if (options.start !== null && !existsSync(join(folder, name, "generated-build.json"))) {
           const errors = await packageErrors(join(folder, name));
           if (errors.length > 0)
             throw new Error(`the package ${name} does not compile: ${errors.join("; ")}`);

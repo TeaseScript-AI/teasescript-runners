@@ -128,7 +128,7 @@ plan alone, and its code calls the runtime library's
 entries (`src/runtime/entries/`). It admits a closed set of instructions and refuses every other plan by a named reason
 (`refusal.ts`; its README lists what it admits), and its tests state or freeze what each admitted play gives. The
 compiler does not call it; the development server builds each development package with it
-(`playground/published-script.ts`), and normal play runs its output. The lowering, the plan and its validation are shared
+(`playground/generated-build.ts`), and normal play runs its output. The lowering, the plan and its validation are shared
 by both routes, so there is one plan.
 
 ## Language, engine, and library boundary
