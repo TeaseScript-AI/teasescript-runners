@@ -209,8 +209,8 @@ function keptStateOps(context: PlayerOpsContext) {
         }
         // The kept session's marks, as it was kept: validated above, read again into frozen data.
         const held = new HeldSession(restored, plan, context, parseHistoryMarks(marks));
-        const view = introduction(held, context, false);
         const id = sessions.add(held);
+        const view = introduction(held, context, false);
         const result: KeptRestore = { kind: "restored" };
         return { result, session: id, eventsThrough: view.eventsThrough, view };
       },

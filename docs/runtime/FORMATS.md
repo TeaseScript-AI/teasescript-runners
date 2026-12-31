@@ -109,9 +109,9 @@ admitted by this runtime yet.`), not a `CheckpointError`. It gives `TSR101` (`Ru
 runtime, for a contextual speaker (`chain/saves.test.ts`, "a session holding a contextual speaker at a save is a
 defect…") and for a prepared reference whose path has not ended or whose root is not its frame's (`savedHandle`). A text
 longer than a text can be is `TSK004`. A hosted Playroom's parent reads each keep's envelope, identity and checksum
-(`openSave`, `player/persistence/player-data/build-authority.ts`), and an Import's review there also that the save
-decodes, by the build's table (`parent-transfers.ts`). A save edited by hand and given a new checksum can pass that
-review and not restore in the room that opens it, where the direct Playroom refuses it at review (ruling 92307 on #6136).
+(`openKeep`, `admitSave`, `player/persistence/player-data/build-authority.ts`), and an Import's review there also that
+the save decodes, once per save. A save edited by hand and given a new checksum can pass that review and fail when the
+room opens it, where the direct Playroom refuses it at review (ruling 92307 on #6136).
 
 ## A published Tease
 
