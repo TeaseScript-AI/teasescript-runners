@@ -27,7 +27,6 @@ import {
   waitingFixture,
   withHooks,
 } from "../../helpers/generated-waiting/waiting-side.js";
-import type { GeneratedTable } from "../../../src/plan/generated-table.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { expectedTest, fieldOf, playFixture } from "../../helpers/expected-play/expected-play.js";
 
@@ -319,10 +318,7 @@ test("a yield or call failing the registry's count is an internal error before t
     };
     // A place at each function's entry, for a function whose code names none of its own.
     const entries = fixture.plan.functions.map(({ entryInstruction }) => entryInstruction);
-    const table = {
-      ...fixture.table,
-      places: [...fixture.table.places, ...entries],
-    } satisfies GeneratedTable;
+    const table = { ...fixture.table, places: [...fixture.table.places, ...entries] };
     seen.build = loadBuild(table, program);
     const running = createFreshGeneratedSession(seen.build, FRESH);
     return { running, entered, rt: () => seen.rt! };

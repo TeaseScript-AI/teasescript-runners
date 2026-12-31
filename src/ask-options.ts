@@ -10,10 +10,10 @@ export const FORM_OPTIONS = [
   "outro",
   "timeout",
   "onTimeout",
-  "message",
 ] as const;
 /**
- * The asks that name every argument other than the question, with their names; their question may be `message:`.
+ * The asks that name every argument other than the question, with their names; `askBoolean`'s and `askBooleans`'
+ * question may be `message:`.
  */
 export const NAMED_ASK_OPTIONS: ReadonlyMap<
   InteractionExpression["interactionKind"],
@@ -23,8 +23,8 @@ export const NAMED_ASK_OPTIONS: ReadonlyMap<
   ["boolean", ["yesText", "noText", "prefill", "message"]],
   ["booleans", ["texts", "prefill", "cancel", "message"]],
 ]);
-/** The named arguments of `askChoice`, each written once: `prefill:` after its options, `message:` on either side. */
-export const CHOICE_OPTIONS = ["message", "prefill"] as const;
+/** The one named argument of `askChoice`, written once after its options. */
+const CHOICE_OPTIONS: readonly string[] = ["prefill"];
 /** The one named argument of `askPassword`: a password is never suggested, so it has no `prefill:`. */
 export const PASSWORD_OPTIONS: readonly string[] = ["hint"];
 

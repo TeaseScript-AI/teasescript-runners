@@ -15,7 +15,7 @@ import {
 export type PlayerBuild = GeneratedBuild<GeneratedLibrary>;
 
 /**
- * Whether a load rejected with `error` for good: the table is of an engine interface this runtime does not run, or of
+ * Whether a load rejected with `error` for good: the table is of another engine interface than this runtime's, or of
  * another table version.
  */
 export function isOtherInterface(error: unknown): error is GeneratedBuildRefused {

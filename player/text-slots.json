@@ -2127,6 +2127,29 @@
       ]
     },
     {
+      "file": "player/persistence/player-data/parent-transfers.ts",
+      "owner": "parentTransfers.reviewedSession",
+      "expression": "error",
+      "description": "Reader's message of a session the parent's review refused, as the direct Playroom gives it",
+      "handler": {
+        "operations": [
+          "keepCandidate",
+          "randomUuid",
+          "events.map",
+          "host.build.admitSave",
+          "Refused"
+        ],
+        "guards": [
+          "error instanceof Refused && error.detail !== undefined"
+        ]
+      },
+      "issue": 5842,
+      "fields": ["detail"],
+      "destinations": [
+        "player/persistence/player-data/parent-transfers.ts#StorageTransferError"
+      ]
+    },
+    {
       "file": "player/persistence/session-transfer-read.ts",
       "owner": "restoreSessionTransfer",
       "expression": "error",

@@ -53,9 +53,6 @@ const READ_TOGETHER = 16;
 /** How much of an image is read first: in most photos the image data begins before it ends. */
 const IMAGE_START_BYTES = 4 * 1024;
 
-/** How long after its last change a malformed file may still be on its way: copied, or saved in place. */
-const SAVING_MS = 2_000;
-
 /** What a scan found in one file: what the catalog lists of it, or why it cannot be read. */
 type Found =
   | { readonly source: ProjectSourceFile }
@@ -65,9 +62,6 @@ type Found =
 
 /** An SVG image's tags come from its sidecar only. */
 const SIDECAR_ONLY: XmpKeywordsResult = { kind: "none" };
-
-/** What a file's tags are, or that it is malformed and changed too short ago to call it damaged. */
-type TagsRead = XmpKeywordsResult | { readonly kind: "changing" };
 
 /**
  * The temporary development package folder of #572: the package root on the server (ADR 0022), whose `.tease` files a
@@ -145,7 +139,7 @@ export class PackageFolder {
     if (isMedia) return { media: path };
     const sidecar = `${path}.xmp`;
     const tagsFile = present.has(sidecar) ? sidecar : path;
-    let result: TagsRead;
+    let result: XmpKeywordsResult;
     try {
       result =
         tagsFile === sidecar
@@ -161,21 +155,20 @@ export class PackageFolder {
     }
     if (result.kind === "keywords" || result.kind === "none")
       return { image: { path, keywords: result.kind === "keywords" ? result.keywords : [] } };
-    const tagsProblem =
-      result.kind === "changing"
-        ? `'${tagsFile}' changed a moment ago and may not be complete yet. When it is, open the package in a new tab to keep your edits here.`
-        : result.kind === "unsupported"
-          ? result.reason
-          : tagsFile === sidecar
-            ? `${result.reason} Save '${sidecar}' again with your photo tool.`
-            : `${result.reason} Save the tags of '${path}' again with your photo tool.`;
-    return { image: { path, keywords: [], tagsProblem } };
+    // A malformed file says what is wrong only; saving it again from a photo tool repairs it.
+    const repair =
+      result.kind === "unsupported"
+        ? ""
+        : tagsFile === sidecar
+          ? ` Save '${sidecar}' again with your photo tool.`
+          : ` Save the tags of '${path}' again with your photo tool.`;
+    return { image: { path, keywords: [], tagsProblem: `${result.reason}${repair}` } };
   }
 
   async #read(
     path: string,
     reader: (file: string, size: number) => Promise<XmpKeywordsResult>,
-  ): Promise<TagsRead> {
+  ): Promise<XmpKeywordsResult> {
     const file = join(this.root, path);
     const information = await stat(file);
     // An editor may keep the modification time and size; the change time and inode still change. The mode is part of
@@ -185,11 +178,6 @@ export class PackageFolder {
     const cached = this.#cache.get(path);
     if (cached?.version === version) return cached.result;
     const result = await reader(file, information.size);
-    if (result.kind === "invalid") {
-      const { ctimeMs } = await stat(file);
-      // Not kept, so that a file that stays malformed is called so later. (A file server's clock may run ahead.)
-      if (Math.abs(Date.now() - ctimeMs) < SAVING_MS) return { kind: "changing" };
-    }
     this.#cache.set(path, { version, result });
     return result;
   }

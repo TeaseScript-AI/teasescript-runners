@@ -19,7 +19,7 @@ function check(rows: readonly (readonly [source: string, code: string, fix: stri
 
 const CONVERTED =
   "ask with askInteger or askNumber if the text is an answer, or convert the text, with a default for text that is not " +
-  "a number, as in 'toNumber(text, default: 0)', or with toInteger for a whole number.";
+  "a number, as in 'let amount = toNumber(text, default: 0)', or with toInteger for a whole number.";
 
 test("a sum of a text and a number names the way to a sum, and a text written in place only the join", () => {
   const joined = "ut the value in the text as '${1}' instead.";
@@ -45,7 +45,7 @@ test("a sum of a text and a number names the way to a sum, and a text written in
       'say (askChoice "1", "2") + 1',
       "TSV043",
       "To add numbers, convert the text, with a default for text that is not a number, as in " +
-        "'toNumber(text, default: 0)', or with toInteger for a whole number. " +
+        "'let amount = toNumber(text, default: 0)', or with toInteger for a whole number. " +
         `To join text, p${joined}`,
     ],
     ['say "Score: " + 1', "TSV043", `P${joined}`],
@@ -117,7 +117,7 @@ test("a comparison of two types names the ask, the conversion or the unit that m
       'let when = askText("When?")\nif getAbsoluteDateTime() > when { say "late" }',
       "TSV043",
       "To compare absolute dates and times, convert the text, with a default for text that is not an absolute date and " +
-        "time, as in 'toAbsoluteDateTime(text, default: toAbsoluteDateTime(\"2026-12-31T18:30:00Z\"))'.",
+        "time, as in 'let moment = toAbsoluteDateTime(text, default: toAbsoluteDateTime(\"2026-12-31T18:30:00Z\"))'.",
     ],
     [
       'if getDate() - toDate("2026-12-01") > 3 { say "long" }',

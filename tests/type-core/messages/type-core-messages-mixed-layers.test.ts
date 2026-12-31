@@ -35,13 +35,13 @@ test("a mixed element's type names its set layers as sets (#1825)", () => {
     ],
     [
       'let xs=[set[[1]]]+[set[["x"]]]\nexit\n',
-      "'+' would mix a set (integer[] set) and a set (string[] set). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
-        "as in ': (integer | string)[] set[]'.",
+      "'+' would mix a set (integer[] set) and a set (string[] set). A list holds one type. To allow both, declare " +
+        "the list as 'let xs: (integer | string)[] set[] =[set[[1]]]+[set[[\"x\"]]]'.",
     ],
     [
       'let xs=[set[1]]+[set["x"]]\nexit\n',
-      "'+' would mix a set (integer set) and a set (string set). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
-        "as in ': (integer | string) set[]'.",
+      "'+' would mix a set (integer set) and a set (string set). A list holds one type. To allow both, declare the " +
+        "list as 'let xs: (integer | string) set[] =[set[1]]+[set[\"x\"]]'.",
     ],
     [
       'let xs=[{f:set[[1]]},{f:set[["x"]]}]\nexit\n',
@@ -181,8 +181,8 @@ const cases: readonly (readonly [source: string, message: string])[] = [
   ],
   [
     'let a=null\nlet xs=[(a otherwise [[[1]]])]+[[[["x"]]]]\nexit\n',
-    "'+' would mix a list (integer[][][]) and a list (string[][][]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
-      "as in ': (integer | string)[][][][]'.",
+    "'+' would mix a list (integer[][][]) and a list (string[][][]). A list holds one type. To allow both, declare " +
+      "the list as 'let xs: (integer | string)[][][][] =[(a otherwise [[[1]]])]+[[[[\"x\"]]]]'.",
   ],
   [
     'let xs=[dict {k: [1]},dict {k: ["x"]}]\nexit\n',
