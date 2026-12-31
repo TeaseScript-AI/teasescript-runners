@@ -741,14 +741,14 @@ const asReview =
   };
 
 /** Two files that hold the numbers of a snapshot, a save and a browser store. */
-const FORMATS_AT = (snapshot, save, database) => ({
-  "src/format.ts": `export const SNAPSHOT_FORMAT = "s";\nexport const SNAPSHOT_VERSION = ${snapshot};\nexport const SAVE_VERSION = ${save};\n`,
+const FORMATS_AT = (snapshot, save, database, note = "") => ({
+  "src/format.ts": `export const SNAPSHOT_FORMAT = "s";\nexport const SNAPSHOT_VERSION = ${snapshot};${note}\nexport const SAVE_VERSION = ${save};\n`,
   "player/kept.ts": `const DATABASE_VERSION = ${database};\n`,
 });
 
-/** The file that holds the engine's interface level and the oldest it runs. */
-const INTERFACE_AT = (level, oldest) => ({
-  "src/runtime/entries/abi.ts": `export const RUNTIME_ABI = ${level};\nexport const OLDEST_RUNTIME_ABI = ${oldest};\n`,
+/** The file that holds the engine's interface level and the oldest it runs, with what `raised` and `moved` add. */
+const INTERFACE_AT = (level, oldest, raised = "", moved = "") => ({
+  "src/runtime/entries/abi.ts": `export const RUNTIME_ABI = ${level};${raised}\nexport const OLDEST_RUNTIME_ABI = ${oldest};${moved}\n`,
 });
 
 const REFUSALS = [
@@ -778,20 +778,20 @@ const REFUSALS = [
       git(repo.work, "commit", "-q", "-am", "Another contract");
       git(repo.work, "push", "-q", "origin", "main");
     },
-    /^#102 moves RUNTIME_ABI from 16 to 17, but main has 17 and it builds on 16: move it to 18 \(src\/runtime\/entries\/abi\.ts\)$/mu,
+    /^#102 moves RUNTIME_ABI from 16 to 17, but main has 17 and it builds on 16: write "= 18; \/\/ #102", or, if it changes no format itself, merge main and keep main's line \(src\/runtime\/entries\/abi\.ts\)$/mu,
   ],
   [
     "a stacked change that moves the engine interface number back below the one it builds on (#6019)",
     {
       stacked: true,
-      start: { "src/runtime/entries/abi.ts": "export const RUNTIME_ABI = 16;\n" },
+      start: { "src/runtime/entries/abi.ts": "export const RUNTIME_ABI = 16; // #90\n" },
       extra: { "src/runtime/entries/abi.ts": "export const RUNTIME_ABI = 17;\n" },
     },
     (repo) => {
       git(repo.work, "switch", "-q", "more/a");
       writeFileSync(
         join(repo.work, "src/runtime/entries/abi.ts"),
-        "export const RUNTIME_ABI = 16;\n",
+        "export const RUNTIME_ABI = 16; // #90\n",
       );
       git(repo.work, "commit", "-q", "-am", "Back to main's number");
       const head = git(repo.work, "rev-parse", "HEAD");
@@ -803,15 +803,15 @@ const REFUSALS = [
       for (const comment of repo.forge.comments)
         comment.body = comment.body.replaceAll(before, head);
     },
-    /^#100 moves RUNTIME_ABI from 17 to 16, but main has 16 and it builds on 17: move it to 18 \(src\/runtime\/entries\/abi\.ts\)$/mu,
+    /^#100 moves RUNTIME_ABI from 17 to 16, but main has 16 and it builds on 17: write "= 18; \/\/ #100", or, if it changes no format itself, merge main and keep main's line \(src\/runtime\/entries\/abi\.ts\)$/mu,
   ],
   [
     "a change that takes an entry out and leaves the oldest interface level at that of the change below, which added one (#9492)",
     {
       stacked: true,
       start: INTERFACE_AT(8, 8),
-      extraFirst: INTERFACE_AT(9, 8),
-      extra: INTERFACE_AT(10, 9),
+      extraFirst: INTERFACE_AT(9, 8, " // #101"),
+      extra: INTERFACE_AT(10, 9, " // #102", " // #102"),
     },
     () => {},
     /^#102: OLDEST_RUNTIME_ABI becomes 9 while RUNTIME_ABI is 10: a change that moves the oldest level leaves it at the new one: set it to 10 \(src\/runtime\/entries\/abi\.ts\)$/mu,
@@ -833,11 +833,26 @@ const REFUSALS = [
         git(repo.work, "config", setting, value);
     },
     new RegExp(
-      "^#102 moves DATABASE_VERSION from 2 to 3, but main has 3 and it builds on 2: move it to 4 \\(player/kept\\.ts\\)\\n" +
-        "#102 moves SNAPSHOT_VERSION from 99 to 100, .*: move it to 101 \\(src/format\\.ts\\)\\n" +
-        "#102 moves SAVE_VERSION from 9 to 10, .*: move it to 11 \\(src/format\\.ts\\)$",
+      '^#102 moves DATABASE_VERSION from 2 to 3, but main has 3 and it builds on 2: write "= 4; // #102", .* \\(player/kept\\.ts\\)\\n' +
+        '#102 moves SNAPSHOT_VERSION from 99 to 100, .*: write "= 101; // #102", .* \\(src/format\\.ts\\)\\n' +
+        '#102 moves SAVE_VERSION from 9 to 10, .*: write "= 11; // #102", .* \\(src/format\\.ts\\)$',
       "mu",
     ),
+  ],
+  ...[
+    ["no pull request behind it", "", ""],
+    ["the one of the number before behind it", " // #90", " // #90"],
+  ].map(([what, before, after]) => [
+    `a change that raises a format's number with ${what} (#9721)`,
+    { start: FORMATS_AT(118, 9, 2, before), extra: FORMATS_AT(119, 9, 2, after) },
+    () => {},
+    /^#102 moves SNAPSHOT_VERSION from 118 to 119 without its own pull request or issue behind it: write "= 119; \/\/ #102" \(src\/format\.ts\)$/mu,
+  ]),
+  [
+    "a change that kept its own line where main has another's of the same number (#9721)",
+    { start: FORMATS_AT(119, 9, 2, " // #90"), extra: FORMATS_AT(119, 9, 2, " // #102") },
+    () => {},
+    /^#102 moves SNAPSHOT_VERSION from 119 to 119, but main has 119 and it builds on 119: write "= 120; \/\/ #102", or/mu,
   ],
   [
     "an approval that names another head",
@@ -924,6 +939,23 @@ for (const [name, options, edit, message] of REFUSALS)
     assert.deepEqual([writes(forge), branchExists(repo, "integration/o4-1")], [[], existed]);
   });
 
+test("a change that was stacked on one that raised a format's number and has landed is assembled as it stands (#9721)", async () => {
+  const landed = FORMATS_AT(119, 9, 2, " // #90");
+  await assembled({}, { start: FORMATS_AT(118, 9, 2), extra: landed }, (repo) => {
+    for (const [path, text] of Object.entries(landed)) writeFileSync(join(repo.work, path), text);
+    git(repo.work, "commit", "-q", "-am", "The change below (#90)");
+    git(repo.work, "push", "-q", "origin", "main");
+  });
+});
+
+test("a change that exports a format's number and does not raise it is assembled (#9721)", async () => {
+  const number = "const DATABASE_VERSION = 2;\n";
+  await assembled(
+    {},
+    { start: { "player/kept.ts": number }, extra: { "player/kept.ts": `export ${number}` } },
+  );
+});
+
 // (first alone, as an added entry does, then with the oldest level, as one taken out does: #9492)
 test("changes that move the engine interface number past main's are assembled (#6019)", async () => {
   await assembled(
@@ -931,8 +963,8 @@ test("changes that move the engine interface number past main's are assembled (#
     {
       stacked: true,
       start: INTERFACE_AT(16, 16),
-      extraFirst: INTERFACE_AT(17, 16),
-      extra: INTERFACE_AT(18, 18),
+      extraFirst: INTERFACE_AT(17, 16, " // #101"),
+      extra: INTERFACE_AT(18, 18, " // #102", " // #102"),
     },
   );
 });
