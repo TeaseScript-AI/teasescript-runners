@@ -94,8 +94,8 @@ export const commandOf = (
   given: readonly string[],
 ): string[] => [join(checkout, "dist/autoplayer/play.js"), "--out", out, ...given, path];
 
-/** The longest a play may last, in milliseconds. */
-export const PLAY_MS = 240_000;
+/** The most time that a play may take, in seconds. */
+export const PLAY_SECONDS = 240;
 
 /** How the play of `path` into `out` ended, and what it printed. */
 export interface Ended {
@@ -127,13 +127,18 @@ export function outcomeOf(
   return null;
 }
 
-function play(checkout: string, path: string, out: string, given: readonly string[]): Outcome {
-  const ended = spawnSync(process.execPath, commandOf(checkout, path, out, given), {
+/**
+ * Runs Node with `command`, and ends it where it took more processor time than `seconds`. What it waits for a processor
+ * on a full machine does not count, so that a slow package fails there no sooner.
+ */
+export const runNode = (command: readonly string[], seconds = PLAY_SECONDS): Ended =>
+  spawnSync("prlimit", [`--cpu=${seconds}`, process.execPath, ...command], {
     encoding: "utf8",
-    timeout: PLAY_MS,
     maxBuffer: 2 ** 28,
   });
-  return outcomeOf(path, out, ended);
+
+function play(checkout: string, path: string, out: string, given: readonly string[]): Outcome {
+  return outcomeOf(path, out, runNode(commandOf(checkout, path, out, given)));
 }
 
 const lengthOf = ({ kind, message }: Found): string | null =>

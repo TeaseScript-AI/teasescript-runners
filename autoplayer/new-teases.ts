@@ -483,9 +483,9 @@ function command(): void {
   const commits = { new: now.commit, old: before.commit, tool: commitOf("HEAD") };
   const sets = [now.set, before.set];
   const folder = folderOf(sets, hashes);
-  const asked = { sets, commits, hashes, differing, all, seconds };
+  const asked = { sets, new: now.commit, old: before.commit, hashes, differing, all, seconds };
   const question = questionOf(folder, owner, "new-teases", asked);
-  const run = values.read ? lastRun(question) : newRun(question);
+  const run = values.read ? lastRun(question, commits.tool) : newRun(question, commits.tool);
   if (run !== null && !values.read) {
     layOut(folder, hashes, sides);
     const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/both-sets.js" ${folder}/set "$SX_OUT" "$SX_CHECKOUT_new" "$SX_CHECKOUT_old" {i} {n} ${seconds}${all ? " all" : ""}`;

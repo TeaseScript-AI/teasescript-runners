@@ -17,10 +17,15 @@ import { join } from "node:path";
 
 /** What one owner asks with one command; `folder` holds a folder for each run of it, and names the last in `current`. */
 type Question = Readonly<Record<"owner" | "name" | "folder", string>>;
-/** `mark` is its campaign on the queue, `folder` what was seen of it and what it told. */
-export type Run = Readonly<Record<"owner" | "mark" | "folder", string>>;
+/**
+ * `mark` is its campaign on the queue, `folder` what was seen of it and what it told, and `by` the commit of the command
+ * that played it, where that is not the one that reads it.
+ */
+export type Run = Readonly<Record<"owner" | "mark" | "folder", string>> & {
+  readonly by: string | null;
+};
 
-/** `asked` is all that a result depends on, so that a run answers nothing else. */
+/** `asked` is all that a result depends on but the command's own commit, so that a run answers nothing else. */
 export function questionOf(
   folder: string,
   owner: string,
@@ -33,18 +38,21 @@ export function questionOf(
   return { owner, name, folder: join(folder, "reports", owner, name) };
 }
 
-export function lastRun({ owner, folder }: Question): Run | null {
+/** The last run of a question, whichever commit's command played it; `tool` is the one that asks. */
+export function lastRun({ owner, folder }: Question, tool: string): Run | null {
   const mark = tried(() => readFileSync(join(folder, "current"), "utf8"));
-  if (mark === undefined || !existsSync(join(folder, mark))) return null;
-  return { owner, mark, folder: join(folder, mark) };
+  const by = tried(() => readFileSync(join(folder, mark!, "tool"), "utf8"));
+  if (mark === undefined || by === undefined) return null;
+  return { owner, mark, folder: join(folder, mark), by: by === tool ? null : by };
 }
 
-/** A run that nothing was seen of yet, and the last one from now on. */
-export function newRun({ owner, name, folder }: Question): Run {
+/** A run by the command of the commit `tool` that nothing was seen of yet, and the last one from now on. */
+export function newRun({ owner, name, folder }: Question, tool: string): Run {
   const mark = `${name}-${randomUUID().slice(0, 8)}`;
   mkdirSync(join(folder, mark), { recursive: true });
+  writeFileSync(join(folder, mark, "tool"), tool);
   replace(join(folder, "current"), mark);
-  return { owner, mark, folder: join(folder, mark) };
+  return { owner, mark, folder: join(folder, mark), by: null };
 }
 
 /**
@@ -220,11 +228,18 @@ export function standOf(
     lines.push(
       `- Without a result: ${missing.length === asked ? "all" : missing.map((item) => `\`${item}\``).join(", ")}`,
     );
-  if (run === null) lines.push("- There is no saved request for this comparison.");
+  if (run === null)
+    lines.push(
+      "- There is no saved request for this comparison. One is found by its owner, sets, packages, commits and options: name the commits where this checkout stands at another.",
+    );
   else if (!isWhole)
     lines.push(
       `- Its jobs, for as long as the queue keeps them: \`sx-job status --owner ${run.owner} --campaign ${run.mark}\`; \`sx-job again ID\` runs one again.`,
       `- To go on with it where jobs still wait or run: \`sx-job wait --owner ${run.owner} --campaign ${run.mark}\`, and then this command with \`--read\`.`,
+    );
+  if (run !== null && run.by !== null)
+    lines.push(
+      `- Played by this command as it stands at ${run.by}, and told by this checkout's: where the two differ in what they keep of a play, read it from that commit.`,
     );
   return { text: `${lines.join("\n")}\n`, isWhole };
 }

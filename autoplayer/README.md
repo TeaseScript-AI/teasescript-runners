@@ -59,14 +59,18 @@ For this command and the two below, on a run and with `--read` alike:
   `--read` with no saved request keeps none.
 - **A job that failed shows by what it did not bring.** `sx-job status --owner OWNER --campaign MARK`, which an incomplete
   run prints with its own MARK, finds that job; `sx-job again ID` runs it again, and `--read` then counts what it brings.
-- **`--read` tells the last run that this owner asked for with the same sets, packages, commits and options.** Given again
-  without it, this command and `compare-plays.ts` play everything anew, and count only what that brings.
+- **`--read` tells the last run that this owner asked for with the same sets, packages, commits and options,** from any
+  checkout. Name the commits there: one left out is that checkout's own. Where another commit's command played the run, the
+  first lines say which. Given again without `--read`, this command and `compare-plays.ts` play everything anew, and count
+  only what that brings. A run from before #9602 is read from the commit that played it.
 - **It tells what it saw.** The queue removes a job with its results a day or two after it ended. Each call keeps what has
   come by then, so a later one still counts it; what went before any call saw it has no result, and the whole reports of
   the plays go with their jobs.
 - **For this command and `compare-plays.ts` the last result counts.** A result that cannot be read counts as none: where an
   earlier try brought a sound one, that one stands, and the run can then read as complete.
 - **A play counts only if it ended well,** whatever it left. This checkout judges that, not the commit it plays.
+  One that computes for more than four minutes is ended, and failed. What it waits for a processor does not count, but
+  within its turns in `compare-plays.ts` it does.
 - **A named set must not change:** a result is found again by the names of its set and packages, and by the commits and
   the options.
 
@@ -84,6 +88,14 @@ node autoplayer/compare-plays.ts converted-SET --owner NAME --base COMMIT --hard
 - **`--hard` plays the six Teases it reaches least of,** `--only HASH,...` those you name, and neither the whole set.
   Add rounds until the noise is well below what you want to see; for the whole set one round does, over so many Teases.
   Give that run `--passive`: its hundreds of jobs then wait their turn in the queue.
+- **`--seeds 3,4,5` names the seeds;** without it they are 1 and 2. The noise compares equal seeds, so it shows how steady
+  one play is and hides the luck of the seed. Two seeds of one version reach more than a point apart in one package of six,
+  so with two seeds a loss in one package can hardly be told from luck. To judge packages one by one, play those that
+  matter with six or more seeds, and not the seeds that made you choose them. Hold a package's difference against the least
+  and the most that a play of the base reached, which the table gives. A loss within those can be real all the same, and
+  one beyond them can be luck.
+- **A time can be an estimate:** a play notes its time only now and then. The table gives the least and the most that the
+  notes allow; if those lie on both sides of 0, they do not show which side is slower.
 - **What each figure counts, and when two runs may be compared,** stands at the head of `compare-plays.ts`, with what
   the plays' clocks leave out.
 - **You judge the finds:** the list gives each find that only the head gave an ID, and `finds.md` has its text and way.
@@ -104,8 +116,8 @@ node autoplayer/equal-plays.ts converted-SET --owner NAME --base COMMIT --steps 
   The command succeeds only if the run is whole, some pairs are equal, and the others compile on neither side.
 - **It shows equal reports and nothing of time.** `compare-plays.ts` ends its plays by time, so that two versions of
   different speed play different stretches and their reports cannot be held against each other.
-- **The same command goes on where it stopped:** it waits for its jobs that still run, or plays what has no result or
-  failed. What has one is not played again. `--read` only tells what has come.
+- **The same command goes on where it stopped,** from a checkout at the same commit: it waits for its jobs that still run,
+  or plays what has no result or failed. What has one is not played again. `--read` only tells what has come.
 - **`--hard`, `--only` and `--size` are as above.** Its jobs wait their turn in the queue. The whole set at 2,000 steps
   is about two hours of play in some fifty jobs: `--background` puts them behind all others.
 

@@ -1,14 +1,14 @@
 // A job of `compare-plays.ts`: plays its part of the units, each on the base, on the head and on the base again.
-//   node compare-plays-job.js PACKAGES OUT BASE_CHECKOUT HEAD_CHECKOUT WATCH SECONDS ROUNDS PER_JOB PART
+//   node compare-plays-job.js PACKAGES OUT BASE_CHECKOUT HEAD_CHECKOUT WATCH SEEDS SECONDS ROUNDS PER_JOB PART
 // WATCH is what the base plays without, or `-`. OUT/units/HASH-SEED-ROUND.json is a `Unit`; the autoplayer's own
 // reports lie beside it in OUT/plays.
 import { spawn } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { commandOf, type Ended, isReport, kindsOf, outcomeOf, PLAY_MS } from "./both-sets.js";
+import { commandOf, type Ended, isReport, kindsOf, outcomeOf, PLAY_SECONDS } from "./both-sets.js";
 import { faultOf, type Found } from "./earlier.js";
-import { putIn, SEEDS } from "./new-teases.js";
+import { putIn } from "./new-teases.js";
 import type { KindPlace, Report } from "./report.js";
 import { publish } from "./runs.js";
 import { nameOf, type TimedUnit, unitsOf } from "./timed-units.js";
@@ -77,7 +77,7 @@ async function inTurn(commands: readonly (readonly string[])[]): Promise<Ended[]
     const [stdout, stderr]: [Buffer[], Buffer[]] = [[], []];
     child.stdout.on("data", (data: Buffer) => stdout.push(data));
     child.stderr.on("data", (data: Buffer) => stderr.push(data));
-    const each = { child, left: PLAY_MS, live: true };
+    const each = { child, left: PLAY_SECONDS * 1000, live: true };
     const ended = new Promise<Ended>((done) => {
       child.on("exit", () => (each.live = false));
       child.on("close", (status, signal) => {
@@ -175,12 +175,14 @@ export async function playUnit(
 }
 
 if (import.meta.main) {
-  const [packages, out, base, head, watch, seconds, rounds, perJob, part] = process.argv.slice(2);
+  const [packages, out, base, head, watch, seeds, seconds, rounds, perJob, part] =
+    process.argv.slice(2);
   const options = ["--seconds", seconds!, "--cache", join(process.env.SX_SCRATCH ?? out!, "cache")];
   const checkouts = { base: base!, head: head! };
   const off = watch === "-" ? null : watch!;
   const from = Number(part) * Number(perJob);
-  const units = unitsOf(readdirSync(packages!).sort(), SEEDS, Number(rounds));
+  const each = seeds!.split(",").map(Number);
+  const units = unitsOf(readdirSync(packages!).sort(), each, Number(rounds));
   for (const unit of units.slice(from, from + Number(perJob)))
     publish(
       out!,
