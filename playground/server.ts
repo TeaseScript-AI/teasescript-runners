@@ -11,7 +11,7 @@ import {
 import { createServer as createHttpsServer, type Server as HttpsServer } from "node:https";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { PLAYGROUND_EXAMPLES } from "./examples.js";
 import {
   isPackageId,
@@ -20,6 +20,7 @@ import {
   PackageFolder,
   PackageRoot,
 } from "./package-folder.js";
+import { MANIFEST_NAME } from "../player/publication/file-names.js";
 import { gzipped, Kept, PublishedTeases, publishedForm } from "./published-script.js";
 import { latestRelease, releaseAnswer, releaseFolder } from "./package-releases.js";
 import { framedListener, parentListener } from "./parent-host.js";
@@ -291,10 +292,16 @@ async function serveRequest(
       // The package as it is published (`published-script.ts`): a manifest, or a file that one names. A name that its
       // manifests do not give now is not found.
       const id = packagePath.kind === "folder" ? "" : packagePath.id;
+      const headOnly = method === "HEAD";
+      // Every package has its manifests, so the answer begins before the work: a compile holds this process's one
+      // thread, for a large package longer than the page waits for an answer to begin (`HOST_ANSWER_WAIT_MS`, #9606).
+      const endManifest =
+        route === MANIFEST_NAME[form] ? beginManifest(request, response, route, headOnly) : null;
       const { files } = await teases.of(id, await folder.scan())(form);
       const body = files.get(route);
-      if (body === undefined) sendText(response, 404, "Not found.\n", method === "HEAD");
-      else sendPublished(request, response, route, body, method === "HEAD");
+      if (body === undefined) sendText(response, 404, "Not found.\n", headOnly);
+      else if (endManifest !== null) endManifest(body);
+      else sendPublished(request, response, route, body, headOnly);
     }
     return;
   }
@@ -759,6 +766,46 @@ function sendPublished(
   sendGzipped(request, response, contentType(name), compressed, headOnly, cache);
 }
 
+/** What a manifest's bytes begin with whatever it says: gzip's header, which has 10 bytes, and the object's bracket. */
+const GZIP_START = gzipSync("").subarray(0, 10);
+const JSON_START = Buffer.from("{");
+
+/**
+ * Begins the answer of the manifest called `name` before its text is known, and gives what ends it with that text,
+ * compressed. Its first bytes go with the head, since Firefox's `fetch` has no answer before the body's first byte.
+ */
+function beginManifest(
+  request: IncomingMessage,
+  response: ServerResponse,
+  name: string,
+  headOnly: boolean,
+): (compressed: Buffer) => void {
+  const gzip = setGzippedHead(request, response, contentType(name), "no-store");
+  const start = gzip ? GZIP_START : JSON_START;
+  response.flushHeaders();
+  if (!headOnly) response.write(start);
+  return (compressed) => {
+    const whole = gzip ? compressed : gunzipSync(compressed);
+    response.end(headOnly ? undefined : whole.subarray(start.length));
+  };
+}
+
+/** Sets the head of an answer kept compressed; whether it goes compressed. */
+function setGzippedHead(
+  request: IncomingMessage,
+  response: ServerResponse,
+  type: string,
+  cache: string,
+): boolean {
+  const gzip = acceptsGzip(request.headers["accept-encoding"]);
+  response.statusCode = 200;
+  response.setHeader("Content-Type", type);
+  if (gzip) response.setHeader("Content-Encoding", "gzip");
+  response.setHeader("Vary", "Accept-Encoding");
+  response.setHeader("Cache-Control", cache);
+  return gzip;
+}
+
 function sendGzipped(
   request: IncomingMessage,
   response: ServerResponse,
@@ -767,14 +814,9 @@ function sendGzipped(
   headOnly: boolean,
   cache: string,
 ): void {
-  const body = acceptsGzip(request.headers["accept-encoding"]) ? compressed : null;
-  const sent = body ?? gunzipSync(compressed);
-  response.statusCode = 200;
-  response.setHeader("Content-Type", type);
-  if (body !== null) response.setHeader("Content-Encoding", "gzip");
-  response.setHeader("Vary", "Accept-Encoding");
+  const gzip = setGzippedHead(request, response, type, cache);
+  const sent = gzip ? compressed : gunzipSync(compressed);
   response.setHeader("Content-Length", sent.length);
-  response.setHeader("Cache-Control", cache);
   response.end(headOnly ? undefined : sent);
 }
 

@@ -34,7 +34,7 @@
 //   node tools/compiler-replay.mjs evidence <base> <head> --owner <owner> [--areas set|""] [--packages <folder>]...
 //     [--two-trees] [--no-checks] [--priority <level>] …
 //     (the set and the packages read the base from an earlier run's results where they fit, but with --two-trees, #7779)
-//     (the converted Teases to give --packages: ~/work/importer-corpus/README.md names the current set's folder first)
+//     (--packages current: the current set of the converted Teases, tools/compiler-replay/current-set.mjs)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs evidence main 9f3c2e1 --owner o4-i4321 --campaign i4321-evidence --dry
 //   node tools/compiler-replay.mjs evidence-report <prefix> --owner <owner> [--json <file>] [--by-change [--jobs <id,id,…>] [--dry]]
 //     reads a campaign `evidence` queued: also which errors and warnings of the packages are new, gone or reworded, by
@@ -72,19 +72,22 @@
 //     --owner <owner> [--for review|ready|lead] [--json <file>] [--jobs <id,id,…>] [--dry]
 //     (right scripts crossed with mistakes: whether the head's parser tells of each exactly the errors of its mistakes,
 //     beside the base's, for each file and for all together; the crossings of earlier changes:
-//     tools/compiler-replay/crossings/; run it as a background command; where it ends 3 as jobs outlast its wait, run the
-//     command with --jobs that it prints last, which waits for these and reads all)
+//     tools/compiler-replay/crossings/; run it as a background command; where it ends 3 as jobs outlast its wait, what it
+//     prints begins with PARTIAL and what to run: the command with --jobs for those, a new run for a job that failed)
 //     e.g. node tools/compiler-replay.mjs crossing tools/compiler-replay/crossings/*.mjs origin/main HEAD --owner o4-i4321
 //   node tools/compiler-replay.mjs landing-submit LIST --owner <owner> --out <folder> [--packages <folder>]...
 //     [--campaign <prefix>] [--remote <remote>] [--dry]
 //     (a builder's too, before the approval: LIST's changes may have no "approval" yet, Q-790;
 //     where the batch changes tests/families/, it submits from a checkout of the batch it makes; it prints the
 //     sx-job wait, bound at 55m, to start again in a new background command on NOT ENDED; it can take over ten minutes
-//     itself: run it as a background command too)
+//     itself: run it as a background command too; --packages current: the current set of the converted Teases)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs landing-submit /path/to/list.json --owner o4-227 --out ~/work/evidence/o4-227/landing --remote forgejo --dry
 //   node tools/compiler-replay.mjs landing-read <folder> [--ledger '#N'=<owner>/<prefix>|<collect.json>]...
 //     [--packages-ledger '#N'=<owner>/<prefix>|<evidence-report.json>]... [--notes '#N'=<markdown ledger>]...
+//     [--no-difference '#N']...
 //     (<folder>, here and for landing-cleanup: the --out of a landing-submit run without --dry, which writes its record)
+//     (--no-difference: that change is to change nothing, so it has no ledger: a replay that shows no difference ends 0 and
+//     says so, one that shows any that no ledger holds names it and ends 1, #9656)
 //     e.g. node tools/compiler-replay.mjs landing-read <folder> --ledger '#4942'=o4-i2660/i2660-replay
 //   node tools/compiler-replay.mjs landing-cleanup <folder> [--voided <prefix>]... [--remote <remote>] [--dry]
 //     (--voided: a recorded replay voided or whose submit failed, cleaned up with no landing)
@@ -149,6 +152,12 @@
 // packages' errors and warnings, and the landing replay's, `landing.mjs`, whose headers give their
 // options and exit status); `plan-checks` remains here.
 //
+// `apart`, `apart-packages`, `messages`, `crossing` and `evidence-report --by-change` wait for their jobs up to 50 minutes.
+// Where some have not ended by then, or ended badly, the first line is `PARTIAL: N of M jobs read`, with how many of
+// each, and the exit status 3: every count below leaves those jobs out (#9657). The lines after it say what to run: for
+// jobs that have not ended the same command with `--jobs`, for one that ended badly a new run without it, and for one of
+// which the queue gives no state `sx-job status` first.
+//
 // `plan-checks` prints each plan file's checks (`tests/helpers/plan-checks.ts`'s `planChecks`, from the built `dist/`).
 //
 // Exit status: 0 when the step did what it says and, for `collect`, every shard ran and nothing differs, stalls or
@@ -183,6 +192,7 @@ const REPEATED = [
   "--packages-ledger",
   "--notes",
   "--voided",
+  "--no-difference",
   "--root",
   "--tree",
 ];
@@ -322,7 +332,7 @@ export const STEPS = {
   "landing-read": {
     run: (step) => landingRead(step),
     words: 1,
-    takes: "--ledger --packages-ledger --notes",
+    takes: "--ledger --packages-ledger --notes --no-difference",
   },
   "landing-cleanup": {
     run: (step) => landingCleanup(step),

@@ -740,9 +740,12 @@ order: a comment on the pull request, given with the approval unless something h
 change's approved head and, where the baseline key moves, the replay that stands. The builder does the mechanical work:
 it assembles, runs and reads out the landing replay, lands, updates the records, cleans up, and reports the landed
 commit and key; the coordinator judges and orders, and agrees landings with the other coordinators (owner,
-2026-12-02). The report also carries `node tools/counters.mjs --json --base <main before the landing>`, run on the
-landed `main` as a queue job, since compute goes through the queue (owner, 2026-12-01), and kept with the landing's
-evidence ([Structure and friction](ORCHESTRATION.md#structure-and-friction)).
+2026-12-02). The report also carries the counters of the landed `main` (`tools/counters.mjs`). The landing's cleanup
+queues their job, since compute goes through the queue (owner, 2026-12-01), so the builder submits none. The last line
+of `land-chain.mjs`, or a line of `integration.mjs land`, says `the landing's counters are queue job …`, with the
+command that waits for the job and reads it. The builder keeps the job's output with the landing's evidence
+([Structure and friction](ORCHESTRATION.md#structure-and-friction)). Only where the queue did not take the job does the
+landing print the command that submits it instead, for the builder to run.
 A repair after the approval that changes the approved head returns to the coordinator before it lands, as
 [Pull requests and rebases](#pull-requests-and-rebases) says. An owner hold always wins; item 7 of the merge
 checklist below defines it. Approval is a review comment that names the head SHA and states that the change can land.

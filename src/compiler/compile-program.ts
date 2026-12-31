@@ -13,6 +13,7 @@ import {
   type InstructionPlan,
   type PlanFile,
   type PlanImage,
+  type PlanMissing,
   type PlanRelease,
   type PlanTag,
   type TypeCheckPlan,
@@ -35,6 +36,7 @@ import {
   type PendingDestination,
   type ProjectFunctions,
 } from "./lowering/compiler.js";
+import { FixedValues } from "./lowering/fixed-values.js";
 import { runsOnItsOwn, sessionDeclarations } from "../project-globals.js";
 
 export type { InstructionPlan } from "../plan/model.js";
@@ -47,6 +49,8 @@ export interface StableProjectFile {
   readonly program: Program;
   /** The files each glob target may pick, from semantic validation. */
   readonly picks?: ReadonlyMap<FileTarget, readonly string[]>;
+  /** The targets that the project does not have yet, from semantic validation. */
+  readonly missing?: ReadonlyMap<FileTarget, PlanMissing>;
   /** The variables each timer, media, or button block shares with the code that created it. */
   readonly captures?: ReadonlyMap<Block, readonly string[]>;
   /** The tags of the file's header, in name order; `null` for a file of declarations only. */
@@ -79,6 +83,12 @@ export function compileStableProject(
   coreChecks: CoreRuntimeChecks | null = null,
 ): InstructionPlan {
   const instructions: Instruction[] = [];
+  const fixed = new FixedValues(
+    projectFiles.map(({ program }) => program),
+    (store) =>
+      typeChecks.has(store) ||
+      (store.kind === "letStatement" && coreChecks?.partChecks.has(store) === true),
+  );
   const functions: CompiledFunctionDefinition[] = [];
   const counters: LoweringCounters = { nextLoopId: 1, nextTemporaryId: 1 };
   const globalFunctions = new Map<string, FunctionDeclaration>();
@@ -90,7 +100,10 @@ export function compileStableProject(
   const globalIds = new Map<string, number>();
   const files: PlanFile[] = [];
   const destinations: PendingDestination[] = [];
-  for (const [fileIndex, { path, program, picks, captures, tags }] of projectFiles.entries()) {
+  for (const [
+    fileIndex,
+    { path, program, picks, missing, captures, tags },
+  ] of projectFiles.entries()) {
     const declarations = program.statements.filter(
       (statement): statement is FunctionDeclaration => statement.kind === "functionDeclaration",
     );
@@ -106,12 +119,16 @@ export function compileStableProject(
       formShapes,
       trace,
       coreChecks ?? NO_CORE_CHECKS,
+      fixed,
+      missing,
     );
     const startInstruction = instructions.length;
     if (fileIndex === 0)
       for (const { file, declaration } of sessionDeclarations(
         projectFiles.map((projectFile) => projectFile.program),
       )) {
+        // (an enum's data, which each use of it refers to)
+        if (declaration.kind === "globalStatement" && declaration.ofEnum !== undefined) continue;
         onFile(file);
         compiler.compileStartValue(declaration, file);
       }
@@ -185,6 +202,7 @@ export function compileStableProject(
     functions,
     instructions,
     storageTypes: storageTypes.map((entry) => ({ key: entry.key, type: entry.type })),
+    fixed: fixed.values,
   });
 }
 

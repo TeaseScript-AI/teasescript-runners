@@ -414,6 +414,17 @@ export function endsSession(event: PlayerEvent): boolean {
   return event.kind === "exit" || event.kind === "runtimeFailure";
 }
 
+/** A stored `text` parsed as a JSON object, or `text` itself where it is none: the reader that takes it refuses it. */
+export function storedObject(text: string): object | string {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" && value !== null ? value : text;
+  } catch (error) {
+    if (error instanceof SyntaxError) return text;
+    throw error;
+  }
+}
+
 // A reference as `CapturedMediaStore` hands it out (`captured-media.ts`), anywhere in JSON text.
 const REFERENCES_IN_TEXT =
   /captured-media:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,15}/gu;

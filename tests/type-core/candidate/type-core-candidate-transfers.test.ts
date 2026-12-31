@@ -137,7 +137,7 @@ test("the oracle across files predicts the route's runs: a path no text, a path 
   // (the call `script(hostValue)`, then the statement; then the `get`'s index)
   assert.deepEqual(failures, [
     "TSR058@5:22",
-    "TSR069@0:22",
+    "TSR073@0:22",
     null,
     null,
     null,

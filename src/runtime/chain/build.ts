@@ -5,7 +5,7 @@ import {
 } from "../../plan/instruction-places.js";
 import type { PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
 import type { Variable } from "../../plan/names.js";
-import { GENERATED_TABLE_VERSION } from "../../plan/generated-table.js";
+import { GENERATED_TABLE_VERSION, LASTING_ID_TABLE_VERSION } from "../../plan/generated-table.js";
 import type { ProgramCall, ProgramFacts, ProgramPlace } from "../../plan/program-facts.js";
 import { readGeneratedTable } from "../../plan/read-program-facts.js";
 import { type PlanRegion, regionNumber, type ResumeRows } from "../../plan/resume-rows.js";
@@ -15,8 +15,9 @@ import { positiveSafeInteger } from "../../session-formats.js";
 import type { SourceSpan } from "../../source.js";
 import { isRecord } from "../../values/records.js";
 import type { Call, Void } from "../entries/await.js";
+import type { FixedPlace } from "../entries/fixed-values.js";
 import type { Yield } from "../entries/yield.js";
-import { RUNTIME_ABI } from "../entries/abi.js";
+import { meetsInterface, otherInterface } from "../entries/abi.js";
 import type { Exit } from "../entries/library.js";
 import type { Goto } from "../entries/transfers.js";
 import type { NativeValue } from "../native/values/native-value.js";
@@ -61,8 +62,8 @@ export type ProgramFunction<Library> = (
 
 /**
  * Why the build load refuses a module: a table that says its module stops at the forms the generator does not admit
- * yet, which only a test loads; or one of another release, which names another engine interface than this runtime's or
- * another version of the table, whatever its form.
+ * yet, which only a test loads; or one of another release, which names an engine interface this runtime does not run
+ * or another version of the table, whatever its form.
  */
 export type BuildRefusal = "unadmitted form" | "engine interface";
 
@@ -139,6 +140,8 @@ export interface GeneratedBuild<Library> {
   readonly placeRegions: Int32Array;
   /** For each place, its file's source path. */
   readonly paths: readonly string[];
+  /** The places that the code of the plan's fixed values names. */
+  readonly fixedPlaces: readonly FixedPlace[];
   /** The plan's await places, `2i + 1`, with their instruction and its span. */
   readonly awaits: ReadonlyMap<ResumePlace, AwaitPlace>;
   /** The plan's re-entries, `2i + 1` of a file store or a lock, which runs again there, with its instruction and span. */
@@ -268,7 +271,7 @@ export function loadBuild<Library>(
   options: BuildOptions = {},
 ): GeneratedBuild<Library> {
   refuseOtherInterface(given);
-  const { table, facts, debug: debugRows, temporaries } = readGeneratedTable(given);
+  const { table, facts, debug: debugRows, temporaries, fixed } = readGeneratedTable(given);
   const { planSha256, planVersion, generator, runtimeAbi } = table;
   const unadmitted = table.unadmitted !== undefined;
   if (unadmitted && options.unadmitted !== "stop")
@@ -294,6 +297,7 @@ export function loadBuild<Library>(
       return site.kind === "say" ? site.selective : undefined;
     }),
     paths: places.map((place) => facts.files[place.file]!.path),
+    fixedPlaces: fixed.map(({ file, span }) => ({ span, path: facts.files[file]!.path })),
     placeRegions: Int32Array.from(places, (place) => facts.regions[place.instruction]!),
     ...waitingPlaces(facts),
     main: { start: beforePlace(facts.files[0]!.startInstruction) },
@@ -317,19 +321,24 @@ export function loadBuild<Library>(
   };
 }
 
-/** Refuses a table of another release, which names another engine interface or table version, whatever else it holds. */
-function refuseOtherInterface(table: unknown): void {
+/**
+ * Refuses a table of an engine interface this runtime does not run or of another table version, whatever else it holds;
+ * the parent page asks it of the code a manifest names, which has the interface alone.
+ */
+export function refuseOtherInterface(table: unknown): void {
   if (!isRecord(table)) return;
   const { runtimeAbi, version } = table;
-  if (positiveSafeInteger(runtimeAbi) && runtimeAbi !== RUNTIME_ABI)
+  if (positiveSafeInteger(runtimeAbi) && !meetsInterface(runtimeAbi))
     throw new GeneratedBuildRefused(
       "engine interface",
-      `The generated table needs engine interface ${runtimeAbi}; this runtime has ${RUNTIME_ABI}.`,
+      otherInterface("The generated table", runtimeAbi),
     );
   if (positiveSafeInteger(version) && version !== GENERATED_TABLE_VERSION)
     throw new GeneratedBuildRefused(
       "engine interface",
-      `The generated table is of version ${version}; this runtime reads version ${GENERATED_TABLE_VERSION}.`,
+      version === LASTING_ID_TABLE_VERSION
+        ? "This Tease has lasting IDs, as in 'score~k3x9m', and this Playroom does not read them yet."
+        : `The generated table is of version ${version}; this runtime reads version ${GENERATED_TABLE_VERSION}.`,
     );
 }
 

@@ -65,11 +65,14 @@
 //   brought over the limit, read from Git with no second checkout, each with its line counts at the tree and at REF
 //   by the list's rule: `grew`, over the limit at REF and longer at the tree; `crossed`, at or under it at REF; `new`,
 //   no file at that path at REF. A file that is the same length or shorter is not listed.
+// - With `--base REF`, the functions of 20 branches or more under src, player and tools that the change touched and that
+//   grew by 8 or more in the 30 days before HEAD's commit (`reading-list.mjs`'s count): a signal, no goal.
 //
 // --json prints {root, commit, counters, sites, structureQuestionFiles, refusalsByIssue, refusalsByIssueKind}: `commit`
 // is ROOT's HEAD (null before the first commit), `counters` the values above, `sites` the `file:line` of every
 // directive and test site, and `structureQuestionFiles` the file list, each {file, lines}. With `--base`, also `base`,
-// REF's commit, and `structureQuestionChanges`, each {file, lines, baseLines, change}, `baseLines` null for `new`.
+// REF's commit, `structureQuestionChanges`, each {file, lines, baseLines, change}, `baseLines` null for `new`, and
+// `grownFunctions`, each {file, name, branches, was}, `was` null for one that was not there 30 days before.
 // Exit status: 0 on success, 2 for invalid input.
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, realpathSync } from "node:fs";
@@ -78,6 +81,7 @@ import { ts } from "ts-morph";
 import { parse as parseVue } from "vue/compiler-sfc";
 
 import { isWaitingEntry } from "./oxlint/check-waiting-overrides.mjs";
+import { slowGrowth } from "./reading-list.mjs";
 import { refusalEntries } from "./test-runner/test-shards.mjs";
 
 const CODE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|vue)$/u;
@@ -595,6 +599,7 @@ function main(argv) {
   const refused = refusals(root);
   const questionFiles = structureQuestionFiles(root, files);
   const changes = base === null ? null : structureQuestionChanges(root, base, questionFiles);
+  const grown = base === null ? null : slowGrowth(root, base);
   const tsInTests = sites.tsDirectives.filter((s) => IN_TESTS.test(s.slice(0, s.lastIndexOf(":"))));
   const counters = {
     ...Object.fromEntries(Object.entries(sites).map(([key, list]) => [key, list.length])),
@@ -604,7 +609,8 @@ function main(argv) {
     ...refused.counts,
   };
   if (json) {
-    const baseFields = base === null ? {} : { base, structureQuestionChanges: changes };
+    const baseFields =
+      base === null ? {} : { base, structureQuestionChanges: changes, grownFunctions: grown };
     console.log(
       JSON.stringify(
         {
@@ -661,6 +667,14 @@ function main(argv) {
   for (const { file, lines, baseLines, change } of changes)
     console.log(
       `  ${lines} ${file} (${change}${baseLines === null ? "" : `, ${baseLines} at base`})`,
+    );
+  console.log(
+    "Functions the change touched that grew by 8 branches or more in 30 days, to 20 or more:",
+  );
+  if (grown.length === 0) console.log("  none");
+  for (const { file, name, branches, was } of grown)
+    console.log(
+      `  ${branches} ${name} ${file} (${was === null ? "new or under another name" : `was ${was}`})`,
     );
 }
 

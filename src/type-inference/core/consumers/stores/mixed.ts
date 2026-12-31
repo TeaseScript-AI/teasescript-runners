@@ -173,6 +173,14 @@ function fieldOptions(walk: Consumers, literal: PlaceId): "field" | "descriptor"
     : undefined;
 }
 
+/** The enum in whose data the expression at `site` stands (`bindEnums`). */
+function enumAt(walk: Consumers, site: SourceSite): string | undefined {
+  const statement = walk.pass.program.flow.expressionAt(site)?.enclosing?.statement;
+  return statement?.kind === "letStatement" || statement?.kind === "globalStatement"
+    ? statement.ofEnum?.name
+    : undefined;
+}
+
 /**
  * ADR 0021 1.3: a literal's element of another type than the earliest one's: an error at the element, also where copies
  * brought it into a property and meet there; where they were not found to meet (a cycle of copies that adds or takes
@@ -234,12 +242,16 @@ export function mixed(
         : "list";
   const options =
     literal === undefined || collection !== "list" ? undefined : fieldOptions(walk, literal);
+  const inEnum = enumAt(walk, site);
   mixedError(
     walk,
     site,
     {
       rule: "mixed",
       collection,
+      ...(inEnum === undefined ? {} : { inEnum: true }),
+      // (only the entries of an enum are compared as properties, `entriesOfEnums`)
+      ...(inEnum === undefined || owner?.kind !== "property" ? {} : { ofEnum: inEnum }),
       ...(options === undefined ? {} : { options }),
       path: found.path,
       ...(found.shown === undefined ? {} : { shown: found.shown }),
@@ -273,6 +285,7 @@ export function mixedJoin(
   const right = c.arguments[1]!;
   const place = program.place(c.result).kind;
   const compound = place.kind === "value" && place.node === "compound";
+  const site = compound ? (program.ownPlaces[right]?.site ?? c.site) : c.site;
   // (a collection's `union` has a sentence of its own)
   const united = c.contract.name === "union";
   const start = (walk.pass.definitions.byValue.get(found.value) ?? []).find(
@@ -283,11 +296,12 @@ export function mixedJoin(
   );
   mixedError(
     walk,
-    compound ? (program.ownPlaces[right]?.site ?? c.site) : c.site,
+    site,
     {
       rule: "mixed",
       collection: found.collection,
       joined: found.joined,
+      ...(enumAt(walk, site) === undefined ? {} : { inEnum: true }),
       path: found.path,
       ...(found.shown === undefined ? {} : { shown: found.shown }),
       type: found.earliest,

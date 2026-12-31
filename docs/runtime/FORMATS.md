@@ -50,8 +50,9 @@ the reader stops at the first. Below, `…` stands for a part of a message the c
 `version` is `SAVE_VERSION` (`snapshot-format.ts`). `code` names the code the save continues on, as the build's table
 gives it: `plan`, `"sha256:"` and the plan's digest in 64 lowercase hexadecimal digits (`validatedPlanSha256`);
 `generator`, the generator's version (`GENERATOR_VERSION`, `src/compiler/javascript/model.ts`); `runtimeAbi`, the
-engine interface level the code calls (`RUNTIME_ABI`, `src/runtime/entries/abi.ts`). When the last two change is the
-chain README's. `checksum` is `"sha256:"` and the SHA-256, in 64 lowercase hexadecimal digits, of the save's text in
+engine interface level the code calls (`RUNTIME_ABI`; `src/runtime/entries/abi.ts` says when it changes). When the
+generator's version changes is the chain README's. `checksum` is `"sha256:"` and the SHA-256, in 64 lowercase
+hexadecimal digits, of the save's text in
 UTF-8 before `,"checksum"` (ADR 0028 point 5). A checksum shows that the text is the one written with it, not who wrote
 it: the reader reads a save whose checksum matches as the runtime wrote it, and checks nothing its state holds but the
 form that reads it (below); a state the runtime did not write may still fail to decode.
@@ -64,7 +65,7 @@ The reader takes these steps in order (`readSaveTextWithin`):
 | JSON | a text that is not JSON | `TSK003` | `The save is not valid JSON: …` |
 | Format | another `format`, then another `version`, read before the envelope's shape | `TSK001` | `The save is not of the format teasescript-save.`, `The save's version is not …, the one this runtime reads.` |
 | Shape | an envelope or `code` other than a plain object of exactly its keys in order, each an enumerable data property | `TSK002` | `… must be an object of exactly …, in this order, each a plain value.` |
-| Interface | a `runtimeAbi` that is no positive safe integer, or one this runtime does not run | `TSK005` | `The save names no engine interface: …`, `The save needs engine interface …; this runtime has ….` |
+| Interface | a `runtimeAbi` that is no positive safe integer, or one this runtime does not run | `TSK005` | `The save names no engine interface: …`, `The save needs engine interface …; this runtime runs ….` |
 | Code | a `plan`, `generator` or `runtimeAbi` other than the loaded build's | `TSK006` | `The save belongs to other code.` |
 | Checksum | a text that is not well formed (a lone surrogate), or does not end with its `checksum`, the SHA-256 of the text before it | `TSK007` | `The save is not the text the runtime wrote: its checksum does not match.` |
 
@@ -109,9 +110,9 @@ admitted by this runtime yet.`), not a `CheckpointError`. It gives `TSR101` (`Ru
 runtime, for a contextual speaker (`chain/saves.test.ts`, "a session holding a contextual speaker at a save is a
 defect…") and for a prepared reference whose path has not ended or whose root is not its frame's (`savedHandle`). A text
 longer than a text can be is `TSK004`. A hosted Playroom's parent reads each keep's envelope, identity and checksum
-(`openKeep`, `admitSave`, `player/persistence/player-data/build-authority.ts`), and an Import's review there also that
-the save decodes, once per save. A save edited by hand and given a new checksum can pass that review and fail when the
-room opens it, where the direct Playroom refuses it at review (ruling 92307 on #6136).
+(`openSave`, `player/persistence/player-data/build-authority.ts`), and an Import's review there also that the save
+decodes, by the build's table (`parent-transfers.ts`). A save edited by hand and given a new checksum can pass that
+review and not restore in the room that opens it, where the direct Playroom refuses it at review (ruling 92307 on #6136).
 
 ## A published Tease
 
@@ -147,13 +148,14 @@ where an older reader would be wrong about what it reads. This is today's choice
 
 ## Format evolution
 
-The code constants `INSTRUCTION_PLAN_VERSION`, `RUNTIME_SNAPSHOT_VERSION`, and `CHECKPOINT_VERSION` are authoritative for the numeric revisions accepted by the runtime. Accepted ADRs and canonical specifications remain authoritative for format semantics, architecture, and compatibility policy. This table is the single general human-readable summary of the current revisions:
+The code constants `INSTRUCTION_PLAN_VERSION`, `GENERATED_TABLE_VERSION`, `RUNTIME_SNAPSHOT_VERSION`, and `CHECKPOINT_VERSION` are authoritative for the numeric revisions accepted by the runtime. Accepted ADRs and canonical specifications remain authoritative for format semantics, architecture, and compatibility policy. This table is the single general human-readable summary of the current revisions:
 
 | Format           | Current revision | Reason for current revision                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instruction plan |              116 | What `is`, `==`, `!=` and a `switch` test is a `testedPath` where it may lead to nothing, which gives `null` there (ADR 0021 rule 4.6), and a `prepareReference` of such a path may hold `reached`, the temporary of the path's value, in place of `answer` (#9435); plan validation of revision 115 refuses both. |
+| Instruction plan |              119 | `fixed` holds the data of the enums that the script uses, each value once, and a `fixed` expression refers to one by its index (V30 §15, #9514); a plan of revision 118 has no `fixed`, and plan validation refuses it. |
+| Generated table  |                9 | `fixed` holds the places that the code of the plan's fixed values names (#9514); a table of version 7 is refused. A table that gives a name a lasting ID has version 10, which the engine refuses until it reads them (#9513, #9512). |
 | Runtime snapshot |              100 | No foreground action, parked action or last settlement is of interaction kind `url` (ADR 0034). The generated save's version is 10, so a session kept while it waited at an `openUrl` is refused: its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
-| Checkpoint       |              147 | A checkpoint carries a revision 116 plan, whose comparisons go on where their path leads to nothing (#9435), and a revision 100 snapshot. |
+| Checkpoint       |              150 | A checkpoint carries a revision 119 plan, which holds the data of enums (#9514), and a revision 100 snapshot. |
 
 Keep current numeric revisions only in this table. Other general documentation must link to this section instead of repeating the moving numbers; retain numeric revisions elsewhere only when they describe a clearly historical contract change or a separate independently versioned identifier.
 
@@ -223,19 +225,23 @@ Fields of one kind:
 | `haltSession`; `halt`; `stopAllTimersForSessionEnd`; `stopAllMediaForSessionEnd` | `src/runtime/operations/session-end.ts`; `src/runtime/chain/session.ts`; `src/runtime/operations/timer-lifecycle.ts`; `src/runtime/operations/media-lifecycle.ts` | what `exit` clears: the generated session's `halt` stops the timers, with the queue, and the media, then calls `haltSession`, which clears the session's fields |
 | `QUEUE_USES` | `tests/plan/handle-operations.test.ts` | each file's uses of the queue, `pendingTimerHandlers` |
 
-The revisions:
+The revisions. A change that raises one writes its pull request behind it, `= 119; // #9630`, so that two changes that
+take one number conflict in Git instead of sharing it. If your change alters the format too, settle that conflict with
+the next number and your own pull request, else two formats have one number; if it does not, as where it is stacked on
+the change that raised it, keep the line of `main`:
 
 | Name | File | Holds |
 | --- | --- | --- |
 | `INSTRUCTION_PLAN_VERSION` | `src/plan/model.ts` | the plan's revision |
+| `GENERATED_TABLE_VERSION` | `src/plan/generated-table.ts` | the generated table's revision |
 | `RUNTIME_SNAPSHOT_VERSION`, `SAVE_VERSION` | `src/runtime/snapshot/snapshot-format.ts` | the snapshot's revision; the generated save's version, which moves with the snapshot it holds and with its envelope |
 | `CHECKPOINT_VERSION` | `src/runtime/snapshot/checkpoint-json.ts` | the checkpoint's revision |
-| `RUNTIME_ABI` | `src/runtime/entries/abi.ts` | the engine interface level; the file says when it moves |
+| `RUNTIME_ABI`, `OLDEST_RUNTIME_ABI` | `src/runtime/entries/abi.ts` | the engine interface level and the oldest whose code the engine runs; the file says which of them a change moves |
 | `GENERATOR_VERSION` | `src/compiler/javascript/model.ts` | the generator's version; `tools/generated-comparison/version.mjs` says when it moves |
-| [Format evolution](#format-evolution)'s table | this document | the plan's, snapshot's and checkpoint's revisions and their reasons |
+| [Format evolution](#format-evolution)'s table | this document | the plan's, generated table's, snapshot's and checkpoint's revisions and their reasons |
 | `FRESH_STATE`, `recorded`, `PREFIXES`, `plays` | as above | the snapshot revision |
 | `CANONICAL`, `save` | `tests/runtime/save/save-envelope.test.ts` | the save version; the file's refusals name the version before it |
-| `outputs.txt` | `tests/fixtures/generator-version/` | the generator's record of each plan's outputs, renewed by a queue job when the plan revision or `RUNTIME_ABI` moves: `node tools/generated-comparison/version.mjs write`, run on the agents' host, prints its command |
+| `outputs.txt` | `tests/fixtures/generator-version/` | the generator's record of each plan's outputs, renewed by a queue job when the plan's revision, the generated table's or `RUNTIME_ABI` moves: `node tools/generated-comparison/version.mjs write`, run on the agents' host, prints its command |
 
 The stored forms around the session (kept sessions, a session transfer, the bridge) have revisions of
 their own, which `rg -n '^\s*(export )?const [A-Z_]*(VERSION|ABI|REVISION|FORMAT)[A-Z_]*\s*=' src player playground` lists.

@@ -1,7 +1,10 @@
 // Whether play can still come to an earlier find: where that can stand in the script as it is now, and from where the plan
 // leads there. The plan's own control flow says what leads where, and the session says where it stands.
 import { instructionOfPlace } from "../src/plan/instruction-places.js";
-import type { Earlier } from "./earlier.js";
+import type { PlanMissing } from "../src/plan/model.js";
+import { missingScene } from "../src/runtime/operations/transfers.js";
+import { runsNothing } from "../src/runtime/scopes/activation-validation.js";
+import { type Earlier, NOT_THERE, sceneOf } from "./earlier.js";
 import { lineOf, type Script } from "./engine.js";
 import type { Fell, World } from "./world.js";
 
@@ -107,7 +110,9 @@ export class Reach {
  * The instructions of each line that reads as the find's did and, where one of those is gone, of each new line that a value
  * can break in the same way; of any new line where nothing says what broke.
  */
-function targetsOf(script: Script, { line, twin, does, added }: Earlier): ReadonlySet<number> {
+function targetsOf(script: Script, found: Earlier): ReadonlySet<number> {
+  if (found.code === NOT_THERE) return leadingTo(script, found.message);
+  const { line, twin, does, added } = found;
   const { flow, plan, risks, wording } = script;
   const isLost = wording.linesOf(line ?? "").length < Number(twin?.split(" of ")[1] ?? 1);
   const isNew = (id: number): boolean => {
@@ -120,6 +125,24 @@ function targetsOf(script: Script, { line, twin, does, added }: Earlier): Readon
   const isIt = (id: number): boolean =>
     wording.at(lineOf(script, id)) === line ||
     (isLost && isNew(id) && (typeof does !== "string" || risks.canBe(id, does)));
+  return new Set(plan.instructions.keys().filter(isIt));
+}
+
+/** The transfers that can still stop at the scene that `message` names, for whatever reason it is not there now. */
+function leadingTo({ plan }: Script, message: string): ReadonlySet<number> {
+  const scene = sceneOf(message);
+  const isIt = (id: number): boolean => {
+    const instruction = plan.instructions[id]!;
+    if (instruction.kind !== "transfer") return false;
+    const { destination, mode, span } = instruction;
+    const isOf = (missing: PlanMissing): boolean =>
+      sceneOf(missingScene(missing, span).message) === scene;
+    if ("missing" in destination) return isOf(destination.missing);
+    if (!("value" in destination)) return false;
+    // A computed one can lead to any file that is not there, and a `goto` to one that has nothing to play.
+    const file = plan.files.findIndex(({ path }) => isOf({ what: "file", name: path }));
+    return file < 0 || (mode === "goto" && runsNothing(plan, file));
+  };
   return new Set(plan.instructions.keys().filter(isIt));
 }
 

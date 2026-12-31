@@ -25,6 +25,7 @@ import type { FamilyEntries } from "../chain/waiting-kinds.js";
 import type { AwaitEntries } from "./await.js";
 import { callEntries, type CallEntries } from "./calls.js";
 import { checkEntries, type CheckEntries } from "./checks.js";
+import type { FixedValueEntries } from "./fixed-values.js";
 import { globalEntries, type GlobalEntries } from "./globals.js";
 import { loopEntries, type LoopEntries } from "./loops.js";
 import { methodEntries, type MethodEntries } from "./methods.js";
@@ -40,9 +41,6 @@ import type { TransferEntries } from "./transfers.js";
 import type { UnadmittedEntries } from "./unadmitted.js";
 import { valueEntries, type ValueEntries } from "./values.js";
 import type { HeldNameLists } from "../expression-rules/held-name-lists.js";
-
-// The entries' interface level, in a file of its own so that the generator reads it without loading the entries.
-export { RUNTIME_ABI } from "./abi.js";
 
 /** An index into the generated table's places: one instruction's file and one span in it. */
 export type PlaceId = number;
@@ -195,6 +193,7 @@ export type GeneratedLibrary = RuntimeLibrary &
   TransferEntries &
   TimerEntries &
   ButtonEntries &
+  FixedValueEntries &
   Partial<UnadmittedEntries>;
 
 /** The library for the session `state` is: one per session, so two sessions share no state. */

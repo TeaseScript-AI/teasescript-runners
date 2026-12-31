@@ -510,8 +510,26 @@ const shareText = (s) =>
   `${s.name}: ${s.units.toLocaleString("en")} units, ${percent(s.today)} of its ${s.allowance.toLocaleString("en")}, ${percent(s.fixed)} of the fixed ${FIXED_LIMIT.toLocaleString("en")}`;
 
 /**
+ * The packages of `compiles` (`partSummary`'s) without a plan alike on both trees, by kind: `[its name, their labels]`,
+ * each label with the modes where not in all.
+ */
+export const planless = (compiles) =>
+  Object.keys(KIND)
+    .filter((kind) => kind !== "P")
+    .map((kind) => [
+      KIND[kind].name,
+      Object.entries(compiles).flatMap(([label, modes]) => {
+        const names = Object.keys(modes);
+        const at = names.filter((mode) => modes[mode].every((k) => k === kind));
+        if (at.length === 0) return [];
+        return [`${label}${at.length === names.length ? "" : ` (${at.join("; ")})`}`];
+      }),
+    ])
+    .filter(([, labels]) => labels.length > 0);
+
+/**
  * The lines of a part's creator's compiles (`partSummary`'s `compiles`): each tree's by kind, one a mode, then the
- * packages without a plan alike on both trees, by kind, with the modes where not in all. A move is listed as one.
+ * packages without a plan alike on both trees (`planless`). A move is listed as one.
  */
 function compileLines(compiles) {
   const packages = Object.entries(compiles);
@@ -525,21 +543,12 @@ function compileLines(compiles) {
       .map(([n, words]) => `${n} ${words}`)
       .join(", "),
   );
-  const out = [
+  return [
     `, each mode compiled as a creator compiles: base ${counted[0]}; head ${counted[1]}`,
+    ...planless(compiles).map(
+      ([kind, alike]) => ` compile ${kind} on both trees (${alike.length}): ${alike.join(", ")}`,
+    ),
   ];
-  for (const kind of kinds.filter((k) => k !== "P")) {
-    const alike = packages.flatMap(([label, modes]) => {
-      const names = Object.keys(modes);
-      const at = names.filter((mode) => modes[mode].every((k) => k === kind));
-      return at.length === 0
-        ? []
-        : [`${label}${at.length === names.length ? "" : ` (${at.join("; ")})`}`];
-    });
-    if (alike.length > 0)
-      out.push(` compile ${KIND[kind].name} on both trees (${alike.length}): ${alike.join(", ")}`);
-  }
-  return out;
 }
 /** The report's lines, from the report (`evidenceReport`) alone. */
 export function reportLines(r) {

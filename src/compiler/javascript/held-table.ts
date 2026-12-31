@@ -1,4 +1,5 @@
 import type { DebugRows, GeneratedTable } from "../../plan/generated-table.js";
+import { lastingIdOf } from "../../lasting-id.js";
 import { decrypts } from "../../lock-rules.js";
 import { storedLoad, temporaryRead } from "../../plan/expression-children.js";
 import { rangedDuration, timerDraws } from "../../plan/instruction-draws.js";
@@ -35,6 +36,7 @@ import type { StatementMark } from "./statement-marks.js";
 /** The numbers the generator itself gave while it wrote the module, which no analysis of the plan has. */
 export interface GivenNumbers {
   readonly places: Pick<PlaceRegistry, "idOf" | "holds" | "count">;
+  readonly fixedPlaces: Pick<PlaceRegistry, "list">;
   /** Each author function's parameters' slots, and each call's arguments, as the module has them. */
   readonly callees: ReadonlyMap<number, { readonly parameterSlots: readonly (number | null)[] }>;
   readonly calls: Generation["calls"];
@@ -55,10 +57,17 @@ export function holdTable(
   const {
     facts: { places, ...facts },
     debug: rows,
+    fixed,
   } = readBack(table);
   const at = difference(facts, planFacts(analyses, given), new Map());
   if (at !== null) fault(`facts${at}`);
   holdPlaces(places, analyses, given.places);
+  const values = analyses.flow.plan.fixed;
+  const written = given.fixedPlaces
+    .list()
+    .map(({ instruction: value, span }) => ({ file: values[value]!.file, span }));
+  const wrong = difference(fixed, written, new Map());
+  if (wrong !== null) fault(`fixed${wrong}`);
   if (rows === null || debug === null) {
     if (rows !== debug) fault("debug");
   } else holdStops(rows, debug.stops, debug.events);
@@ -149,6 +158,7 @@ function planFacts(analyses: PlanAnalyses, given: GivenNumbers): Omit<ProgramFac
     return {
       id,
       name,
+      ...lastingIdOf(definition),
       creator: shares.get(id)?.creator ?? null,
       handler,
       higherLevel: definition.higherLevel === true,
@@ -229,13 +239,15 @@ function planSites(
     switch (instruction.kind) {
       case "declareGlobal": {
         const { kind, name, file } = instruction;
-        return { kind, span, name, declaredIn: file, loaded: loaded(instruction) };
+        const id = lastingIdOf(instruction);
+        return { kind, span, name, ...id, declaredIn: file, loaded: loaded(instruction) };
       }
       case "declareSpeaker":
         return {
           kind: instruction.kind,
           span,
           name: instruction.name,
+          ...lastingIdOf(instruction),
           declaredIn: instruction.file,
         };
       case "declareBinding":
