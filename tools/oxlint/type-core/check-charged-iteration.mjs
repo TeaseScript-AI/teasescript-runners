@@ -191,7 +191,11 @@ const CHARGING = [
     "DefinitionLists.definitionsOf",
     // (a key's prefixes among a set, one charged visit per trie step, its build the program's shared work: G3 3b)
     "KeyTrie.above",
+    // (the set's keys one step aside from a path, by the same charged walk)
+    "KeyTrie.beside",
     "keptParent",
+    // (a key's steps, split once and charged as its kept text)
+    "keptPath",
     "DefinitionLists.eventList",
     "DefinitionLists.readSignature",
     // (a binary search and a climb over each prefix's definitions, charged `rdQueries` and `rdWalk`)
