@@ -83,7 +83,7 @@ export const cases = (() => {
   );
   add(
     "element/written-copy",
-    'let seed: integer | string = 1\nlet box: (integer | string)[] = [(askChoice seed), "fallback"]\nlet out: integer | string = askChoice box\nsay out',
+    'let seed: integer | string = 1\nlet box: (integer | string)[] = [(askChoice [seed]), "fallback"]\nlet out: integer | string = askChoice box\nsay out',
   );
   add(
     "ordered/two-hosts",
@@ -91,11 +91,11 @@ export const cases = (() => {
   );
   add(
     "invalid/text",
-    'let chosen: integer = (askChoice [(askChoice {text: "inner", value: {text: hostValue.label, value: {text: hostValue.field}}})]).text',
+    'let chosen: integer = (askChoice [(askChoice [{text: "inner", value: {text: hostValue.label, value: {text: hostValue.field}}}])]).text',
   );
   add(
     "invalid/length",
-    'let chosen: integer = (askChoice [(askChoice {text: "inner", value: {text: hostValue.label}})]).length',
+    'let chosen: integer = (askChoice [(askChoice [{text: "inner", value: {text: hostValue.label}}])]).length',
   );
   return cases.map((c, i) => [c.name ?? c.id ?? String(i), c.source]);
 })();
@@ -113,5 +113,5 @@ export const recorded = {
     ],
   ],
   sources: 108,
-  sha256: "cdc6b68a9e75097a1518d887a302b2026e5cd346c8baf07350b14e08ad2c5528",
+  sha256: "b5bfb6ea6664714fc45b0562591ccdb787a65dc60977064aac38359fa82fc2e2",
 };

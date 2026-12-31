@@ -313,12 +313,16 @@ export type DiagnosticRule =
    */
   | { readonly rule: "json"; readonly holder: ItemTag | null; readonly nested: boolean }
   /**
-   * TSV029 (V30 §19): what a button returns, a choice value (`value`), an option of `askChoice` (`option`)
-   * or an element of a list or set option (`element`).
+   * TSV029 (V30 §19): what a button returns, a choice value (`value`), an option of `askChoice` (`option`), its only
+   * option (`only`, V30 §20) or an element of a list or set option (`element`).
    */
   | {
       readonly rule: "choice";
-      readonly part: "value" | "option" | "element";
+      readonly part: "value" | "option" | "only" | "element";
+      /** The `askChoice` of an only option has a `message:`. */
+      readonly asked?: true;
+      /** The kinds of an only option's elements, where it may be a list of them. */
+      readonly elements?: readonly ItemTag[];
       /**
        * A choice object the options hold: the property its button returns (`value`, else `text`), and whether the object
        * is an element of the option (`within`); the sentence names that property, never its holder.

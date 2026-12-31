@@ -42,10 +42,10 @@ const PRELUDE = 'function question { return "Ready?" }\n';
 test("prefill: preselects the first button with its value, which the Playroom marks but never chooses", async () => {
   // Each source, its buttons, and what choosing the last one returns.
   for (const [source, shown, last] of [
-    ['let a = askBoolean "Ready?", prefill: true', ["Yes*", "No"], "false"],
-    ['let a = askBoolean "Ready?", prefill: false', ["Yes", "No*"], "false"],
-    ["let p = false\nlet a = askBoolean(question(), prefill: p)", ["Yes", "No*"], "false"],
-    ['let a = askBoolean "Ready?"', ["Yes", "No"], "false"],
+    ['let a = askChoice "Ready?", prefill: true', ["Yes*", "No"], "false"],
+    ['let a = askChoice "Ready?", prefill: false', ["Yes", "No*"], "false"],
+    ["let p = false\nlet a = askChoice(message: question(), prefill: p)", ["Yes", "No*"], "false"],
+    ['let a = askChoice "Ready?"', ["Yes", "No"], "false"],
     [
       'let a = askChoice stay: "Stay", leave: "Leave", prefill: "leave"',
       ["Stay", "Leave*"],
@@ -96,9 +96,9 @@ test("a prefill no button has preselects none and warns in Debug, and the script
   assert.equal(session.state.status, "waiting");
 });
 
-test("an askBoolean prefill known only at runtime is true or false, null or blank text preselects none, and else it fails", async () => {
+test("a yes/no question's prefill known only at runtime is true or false, null or blank text preselects none, and else it fails", async () => {
   const plan = compileValidPlan(
-    'function ask(p) {\n    return askBoolean "Ready?", prefill: p\n}\nlet a = ask(value)\nexit',
+    'function ask(p) {\n    return askChoice "Ready?", prefill: p\n}\nlet a = ask(value)\nexit',
     { globals: ["value"] },
     ["TSV078"],
   );
@@ -128,7 +128,7 @@ test("an askBoolean prefill known only at runtime is true or false, null or blan
       [state.failure?.code, state.failure?.message],
       [
         "TSR052",
-        `The prefill of askBoolean must be true or false, not ${value === 5 ? "a whole number (integer)" : "text (string)"}.`,
+        `The prefill of the default yes/no buttons must be true or false, not ${value === 5 ? "a whole number (integer)" : "text (string)"}.`,
       ],
       String(value),
     );
@@ -151,7 +151,7 @@ function answeredOf(save: string) {
 test("a restored choice keeps its preselected button, and the answer keeps the mark", async () => {
   // A static ask and a prepared one, both marking their second button.
   for (const source of [
-    'let a = askBoolean "Ready?", prefill: false',
+    'let a = askChoice "Ready?", prefill: false',
     "let p = 10\nlet a = askChoice 5, 10, prefill: p",
   ]) {
     const { held, session } = await generatedStart(`${source}\nexit`);
@@ -177,9 +177,7 @@ test("a restored choice keeps its preselected button, and the answer keeps the m
     );
   }
   // A static preselected button outside the buttons is an invalid plan.
-  const plan = structuredClone(
-    compileValidPlan('let a = askBoolean "Ready?", prefill: true\nexit'),
-  );
+  const plan = structuredClone(compileValidPlan('let a = askChoice "Ready?", prefill: true\nexit'));
   const interaction = plan.instructions.find((instruction) => instruction.kind === "interaction");
   assert.ok(interaction !== undefined && "ui" in interaction && interaction.ui.kind === "choice");
   // EVIDENCE: fixture moves only the static preselected position past the two buttons.
@@ -187,7 +185,7 @@ test("a restored choice keeps its preselected button, and the answer keeps the m
   assert.equal(validateInstructionPlan(plan).valid, false);
 });
 
-test("askChoice takes prefill: once, after its options, and askBoolean's prefill is true or false", () => {
+test("askChoice takes prefill: once, after its options, and a yes/no question's is true or false", () => {
   const errors = (source: string) =>
     compileSource(`${source}\nexit`).diagnostics.map((diagnostic) => diagnostic.message);
   assert.deepEqual(errors("let a = askChoice prefill: 1, 2"), [
@@ -205,13 +203,10 @@ test("askChoice takes prefill: once, after its options, and askBoolean's prefill
     "askChoice takes one 'prefill:', after its options, as in 'askChoice 5, 10, prefill: 10'.",
   ]);
   assert.equal(parse(`${grouped}\nexit`).program.statements.length, 3);
-  assert.deepEqual(errors('let a = askBoolean "Q", prefill: null'), [
-    "The prefill of askBoolean is null, so no button is preselected, as without 'prefill:'. Remove 'prefill:', or fill it in.",
+  assert.deepEqual(errors('let a = askChoice "Q", prefill: null'), [
+    "The prefill of askChoice is null, so no button is preselected, as without 'prefill:'. Remove 'prefill:', or fill it in.",
   ]);
-  assert.deepEqual(errors('let a = askBoolean "Q", prefill: "yes"'), [
-    "The prefill of askBoolean must be true or false, not text (string).",
-  ]);
-  assert.deepEqual(errors('let a = askBoolean "Q", default: true'), [
-    "askBoolean has no 'default:'. Use 'prefill:'.",
+  assert.deepEqual(errors('let a = askChoice "Q", prefill: "yes"'), [
+    "The prefill of the default yes/no buttons must be true or false, not text (string).",
   ]);
 });

@@ -20,7 +20,6 @@ export const NAMED_ASK_OPTIONS: ReadonlyMap<
   readonly string[]
 > = new Map<InteractionExpression["interactionKind"], readonly string[]>([
   ["form", FORM_OPTIONS],
-  ["boolean", ["yesText", "noText", "prefill", "message"]],
   ["booleans", ["texts", "prefill", "cancel", "message"]],
 ]);
 /** The named arguments of `askChoice`, each written once: `prefill:` after its options, `message:` on either side. */

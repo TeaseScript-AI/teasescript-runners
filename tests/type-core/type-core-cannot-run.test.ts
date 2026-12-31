@@ -85,7 +85,7 @@ const CANNOT_RUN: Readonly<
   "an else-if after if 1 == 1": {
     files: (f) =>
       main(
-        `if 1 == 1 {\n  say "a", instant\n} else if askBoolean("b?") {\n${indent(f)}\n} else {\n  say "c", instant\n}\nexit`,
+        `if 1 == 1 {\n  say "a", instant\n} else if askChoice("b?") {\n${indent(f)}\n} else {\n  say "c", instant\n}\nexit`,
       ),
     at: "} else if",
   },
@@ -188,7 +188,7 @@ const MAY_RUN: Readonly<Record<string, (f: string) => Files>> = {
   "a comparison with a list's entry": (f) =>
     main(`if [1].get(0, default: 9) == 2 {\n${indent(f)}\n}\nexit`),
   "a comparison an ask joins": (f) =>
-    main(`if (askBoolean("a?") and false) == true {\n${indent(f)}\n}\nexit`),
+    main(`if (askChoice("a?") and false) == true {\n${indent(f)}\n}\nexit`),
   "after a loop an identity call counts": (f) =>
     main(`function ident(x) {\n  return x\n}\nrepeat ident(2) {\n  exit\n}\n${f}\nexit`),
   "after a loop over a collection an identity call gives": (f) =>
@@ -266,7 +266,7 @@ test("a fault where code may run stays an error, beside the list: a call that al
 test("an else-if that may run is not code that never runs: the script plans with no TSV065, and a file it starts may run", () => {
   const { plan, errors, neverRuns } = compiled({
     "main.tease":
-      'if askBoolean("a?") {\n  say "a", instant\n} else if askBoolean("b?") {\n  call "side.tease"\n}\nexit',
+      'if askChoice("a?") {\n  say "a", instant\n} else if askChoice("b?") {\n  call "side.tease"\n}\nexit',
     "side.tease": 'say "b", instant\nend',
   });
   assert.notEqual(plan, null);
@@ -338,7 +338,7 @@ test("a known value's fault is a warning where code cannot run and an error wher
     assert.notEqual(parked.plan, null, what);
   }
   // (the right side that a written `false` leaves out, in code that runs)
-  const right = compiled(main('let a = false and askBoolean("[color=blu]x[/color]")\nexit'));
+  const right = compiled(main('let a = false and askChoice("[color=blu]x[/color]")\nexit'));
   assert.deepEqual([right.plan === null, right.errors, right.parked], [false, [], ["TSC008"]]);
 });
 

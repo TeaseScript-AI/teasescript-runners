@@ -362,7 +362,7 @@ function type(composer: ComposerState, text: string) {
   composer.edit(composer.token.value, text);
 }
 
-const CHOICE = 'let pick = askChoice "Go"\nsay "after", instant\nexit';
+const CHOICE = 'let pick = askChoice ["Go"]\nsay "after", instant\nexit';
 const PASSWORD = 'let code = askPassword "Code?"\nsay "after", instant\nexit';
 const ANSWER_OP = "submitComposer";
 
@@ -626,7 +626,7 @@ RERUN.rows(
     const { player, composer, submission, connection } = await page(
       context,
       topology,
-      'let pick = askChoice "Go"\nlet zero = dynamic(0)\nlet result = 1 / zero\nexit\nfunction dynamic(value) {\n    return value\n}',
+      'let pick = askChoice ["Go"]\nlet zero = dynamic(0)\nlet result = 1 / zero\nexit\nfunction dynamic(value) {\n    return value\n}',
     );
     type(composer, "Go");
     submission.send("input");
@@ -648,7 +648,7 @@ RERUN.rows(
     const { player, composer, submission, connection, preparation } = await page(
       context,
       topology,
-      'timer async 60 s {\n  showButton "Back"\n}\nlet pick = askChoice "Go"\nsay "after", instant\nexit',
+      'timer async 60 s {\n  showButton "Back"\n}\nlet pick = askChoice ["Go"]\nsay "after", instant\nexit',
     );
     type(composer, "Go");
     preparation.hold();

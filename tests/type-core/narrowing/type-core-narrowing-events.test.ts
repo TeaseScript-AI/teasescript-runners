@@ -418,7 +418,7 @@ test("N5's component: stores that read one another, through copies too, preserve
     "let v = 1",
     "let w = 1",
     "if flagHost { v = null\n w = null }",
-    'if v != null { if w != null { while askBoolean "More?" {',
+    'if v != null { if w != null { while askChoice "More?" {',
     ...body,
     "repeat v {}",
     "} } }",
@@ -561,7 +561,7 @@ test("a deep path's narrowing makes no text per prefix: its events' kept text gr
   const nested = (k: number, leaf: string): string => `${"[".repeat(k)}${leaf}${"]".repeat(k)}`;
   const source = (k: number): string =>
     [
-      'let choice = askBoolean "change?"',
+      'let choice = askChoice "change?"',
       `let rows = ${nested(k, "1")}`,
       `if choice { rows = ${nested(k, "null")} }`,
       `if rows${chain(k)} != null { let sink: integer = rows${chain(k)} }`,

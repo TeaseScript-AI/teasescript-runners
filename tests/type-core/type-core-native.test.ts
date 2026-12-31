@@ -32,7 +32,7 @@ it("an element read through a chain of 2,048 returned results is answered within
     (_, index) =>
       `function get${index} {\n  if flagHost { return [1] }\n  return get${(index + 1) % 2_048}()\n}`,
   );
-  const source = `let flagHost = askBoolean "flag"\n${functions.join("\n")}\nlet xs = [get0(), get0()]\nrepeat xs[0][0] {}\nexit`;
+  const source = `let flagHost = askChoice "flag"\n${functions.join("\n")}\nlet xs = [get0(), get0()]\nrepeat xs[0][0] {}\nexit`;
   const request = coreRequest([{ path: "main.tease", source }]);
   assert.ok(request !== null);
   const forward = analyseCore(request).outcome;

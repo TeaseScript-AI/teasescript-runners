@@ -414,7 +414,7 @@ function done(x) {
   total = x
   exit
 }
-if askBoolean "Now?" {
+if askChoice "Now?" {
   done("a")
 } else {
   done(3)
@@ -749,7 +749,7 @@ exit
 @@ expect store 4 (#7944)
 @@ globals {"h": "red"}
 @@ answers ["Yes"]
-let yes = askBoolean "Go?"
+let yes = askChoice "Go?"
 function put(a, b) {
   let x = a
   x = b
@@ -1180,7 +1180,7 @@ exit
 @@ answers ["Yes", "Yes"]
 let v = null
 function put(x) {
-  if askBoolean "Go?" {
+  if askChoice "Go?" {
     v = x
   }
 }
