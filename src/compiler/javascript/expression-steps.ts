@@ -29,6 +29,7 @@ import {
   copyCode,
   debugModeCode,
   entryCode,
+  fixedValueCode,
   releaseCode,
   takeCode,
 } from "./entries.js";
@@ -88,6 +89,12 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
         walk.P(),
       )};`,
     );
+    walk.finish(null);
+  },
+  fixed: (walk, expression) => {
+    const value = fixedValueCode(expression.index);
+    const call = entryCode(walk.pool, "fixed", null, walk.P(), value, String(walk.isPartRead));
+    walk.statements.push(`${walk.target} = ${call};`);
     walk.finish(null);
   },
   identifier: (walk, expression) => {
@@ -680,8 +687,9 @@ function isLogical(expression: ExpressionPlan): boolean {
 
 /**
  * Whether the value of `expression`, written as `code`, is one nothing else holds, which a store or a collection takes
- * without a copy: a literal written inline, a list, object, set or dict built here (ADR 0014), a tag query's value, a
- * type test's answer, or a load's value, which its entries give as a copy of their own.
+ * without a copy: a literal written inline, a list, object, set or dict built here (ADR 0014), a fixed value as a whole
+ * (a part of one is a property or index read), a tag query's value, a type test's answer, or a load's value, which its
+ * entries give as a copy of their own.
  */
 export function owned(expression: ExpressionPlan, literal: boolean): boolean {
   return (
@@ -690,6 +698,7 @@ export function owned(expression: ExpressionPlan, literal: boolean): boolean {
     expression.kind === "object" ||
     expression.kind === "set" ||
     expression.kind === "dict" ||
+    expression.kind === "fixed" ||
     expression.kind === "storageLoad" ||
     expression.kind === "tagQuery" ||
     expression.kind === "typeTest"

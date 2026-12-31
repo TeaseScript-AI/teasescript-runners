@@ -12,7 +12,8 @@ import type { Cut, Room } from "../../../persistence/player-data/database.js";
 /** What a tab shows (the texts are `tab-message.ts`'s). */
 export type View =
   | { readonly kind: "opening" | "playing" | "ending" }
-  | { readonly kind: "checking" | "silent" | "failed" | "closed" | "hallway" }
+  | { readonly kind: "checking" | "silent" | "failed" | "closed" }
+  | { readonly kind: "hallway" }
   /** Open in a tab that answers; `waits` while this tab waits for that tab to let it go, else its card asks again. */
   | { readonly kind: "elsewhere"; readonly waits: boolean };
 

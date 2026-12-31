@@ -138,8 +138,11 @@ Continue waits for the result of one uncached `HEAD` of the kept release's `mani
 Start even with a warm cache. Otherwise the browser can reuse the release's manifest and files, including its
 Debug form, even if the request failed. The Playroom, the parent page and the playground end a request for the pointer,
 a manifest, a file it names or a catalog whose answer has not begun within
-10 seconds, as a failed one; a body still arriving is not cut (#6504, #6547). An answer that breaks off is a failed
-request too, never a malformed one, and what is kept stays.
+10 seconds, as a failed one; a body still arriving is not cut (#6504, #6547). So a host that needs longer for a manifest
+can begin its answer early, as the playground server does before it compiles a package (#9606): a `HEAD` request's with
+the head, a `GET` request's with the body's first bytes too, before which Firefox counts no answer. A proxy in front
+passes them on as they come. From then on no limit ends the wait, also where the host stops for good with the connection
+open. An answer that breaks off is a failed request too, never a malformed one, and what is kept stays.
 The host sends a strong `ETag` on release media and honors matching `If-Range` so the same device can replay a cached
 clip, though Chromium needed the server again before playing any of a partly received clip.
 When the server does not answer, that clip and uncached media get the existing sound or image notice and the script goes on.

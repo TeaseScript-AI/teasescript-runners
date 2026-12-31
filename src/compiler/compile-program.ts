@@ -36,6 +36,7 @@ import {
   type PendingDestination,
   type ProjectFunctions,
 } from "./lowering/compiler.js";
+import { FixedValues } from "./lowering/fixed-values.js";
 import { runsOnItsOwn, sessionDeclarations } from "../project-globals.js";
 
 export type { InstructionPlan } from "../plan/model.js";
@@ -82,6 +83,12 @@ export function compileStableProject(
   coreChecks: CoreRuntimeChecks | null = null,
 ): InstructionPlan {
   const instructions: Instruction[] = [];
+  const fixed = new FixedValues(
+    projectFiles.map(({ program }) => program),
+    (store) =>
+      typeChecks.has(store) ||
+      (store.kind === "letStatement" && coreChecks?.partChecks.has(store) === true),
+  );
   const functions: CompiledFunctionDefinition[] = [];
   const counters: LoweringCounters = { nextLoopId: 1, nextTemporaryId: 1 };
   const globalFunctions = new Map<string, FunctionDeclaration>();
@@ -112,6 +119,7 @@ export function compileStableProject(
       formShapes,
       trace,
       coreChecks ?? NO_CORE_CHECKS,
+      fixed,
       missing,
     );
     const startInstruction = instructions.length;
@@ -119,6 +127,8 @@ export function compileStableProject(
       for (const { file, declaration } of sessionDeclarations(
         projectFiles.map((projectFile) => projectFile.program),
       )) {
+        // (an enum's data, which each use of it refers to)
+        if (declaration.kind === "globalStatement" && declaration.ofEnum !== undefined) continue;
         onFile(file);
         compiler.compileStartValue(declaration, file);
       }
@@ -192,6 +202,7 @@ export function compileStableProject(
     functions,
     instructions,
     storageTypes: storageTypes.map((entry) => ({ key: entry.key, type: entry.type })),
+    fixed: fixed.values,
   });
 }
 

@@ -117,7 +117,9 @@ and Exit is there (owner, 2026-12-23, #8243). The hallway
 shows the Tease's title (its heading and the page's title, which names the room while one plays) and "by" its author
 once, from the host, then for the Playroom one choice:
 **Continue** where a session is kept and not ended, with **Restart session** below it, else **Start**. The primary choice takes
-focus, after a room's Exit the one of that room's group. During the initial read of the kept session, the choices' place stays empty; a choice comes only from a read that
+focus, after a room's Exit the one of that room's group. While the host's answer about the Tease takes longer than a
+moment, as while the playground server compiles a large one, the hallway shows its waiting state, and a screen reader
+hears "Opening this Tease…" (#9606). During the initial read of the kept session, the choices' place stays empty; a choice comes only from a read that
 succeeded. A read that fails or does not answer within 10 seconds, on load, when the page is shown again or on the
 return from the room, shows the card "Browser
 storage didn't respond" and "We couldn't load your session or saved data. Try again." with **Try again**, focused, which

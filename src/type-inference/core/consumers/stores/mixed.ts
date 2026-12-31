@@ -173,14 +173,12 @@ function fieldOptions(walk: Consumers, literal: PlaceId): "field" | "descriptor"
     : undefined;
 }
 
-/** Whether the expression at `site` stands in the data of an enum (`withEnumData`). */
-function isInEnum(walk: Consumers, site: SourceSite): boolean {
+/** The enum in whose data the expression at `site` stands (`bindEnums`). */
+function enumAt(walk: Consumers, site: SourceSite): string | undefined {
   const statement = walk.pass.program.flow.expressionAt(site)?.enclosing?.statement;
-  return (
-    statement?.kind === "letStatement" &&
-    statement.initializer?.kind === "listLiteral" &&
-    statement.initializer.ofEnum !== undefined
-  );
+  return statement?.kind === "letStatement" || statement?.kind === "globalStatement"
+    ? statement.ofEnum?.name
+    : undefined;
 }
 
 /**
@@ -244,17 +242,16 @@ export function mixed(
         : "list";
   const options =
     literal === undefined || collection !== "list" ? undefined : fieldOptions(walk, literal);
-  const literalSite = literal === undefined ? null : program.place(literal).site;
-  const written = literalSite === null ? null : program.syntaxAt(literalSite);
-  const ofEnum = written?.kind === "listLiteral" ? written.ofEnum : undefined;
+  const inEnum = enumAt(walk, site);
   mixedError(
     walk,
     site,
     {
       rule: "mixed",
       collection,
-      ...(ofEnum === undefined ? {} : { ofEnum }),
-      ...(isInEnum(walk, site) ? { inEnum: true } : {}),
+      ...(inEnum === undefined ? {} : { inEnum: true }),
+      // (only the entries of an enum are compared as properties, `entriesOfEnums`)
+      ...(inEnum === undefined || owner?.kind !== "property" ? {} : { ofEnum: inEnum }),
       ...(options === undefined ? {} : { options }),
       path: found.path,
       ...(found.shown === undefined ? {} : { shown: found.shown }),
@@ -304,7 +301,7 @@ export function mixedJoin(
       rule: "mixed",
       collection: found.collection,
       joined: found.joined,
-      ...(isInEnum(walk, site) ? { inEnum: true } : {}),
+      ...(enumAt(walk, site) === undefined ? {} : { inEnum: true }),
       path: found.path,
       ...(found.shown === undefined ? {} : { shown: found.shown }),
       type: found.earliest,
