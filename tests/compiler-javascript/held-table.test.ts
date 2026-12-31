@@ -104,10 +104,6 @@ const EACH_FORM: Mistakes = {
 const MISTAKES: Mistakes = {
   ...EACH_FORM,
   "a file's name": [({ facts }) => (facts.files[1]!.path = "other.tease"), /facts\.files\[1\]/u],
-  "the version": [
-    ({ facts }) => (facts.release = { version: "2.0.0", updatedBySave: false }),
-    /facts\.release/u,
-  ],
   "two places": [({ places }) => swap(places, 3), /facts\.places\[3\]/u],
   "a variable's name": [
     ({ facts }) => (facts.variables.at(-1)!.name = "other"),

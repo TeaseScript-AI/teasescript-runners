@@ -167,8 +167,8 @@ test("text joined with a list names the join of its elements, and a new list whe
       '[["b"]]',
       "To put every element in the text, join the elements with the list's join method first. For a new list that " +
         "starts with the text, write '[\"a\"]' instead of '\"a\"'.",
-      'say "a" + x.random()',
-      '"a" + x.random()',
+      'say "a" + x.random',
+      '"a" + x.random',
     ),
     row(
       "[[1]]",

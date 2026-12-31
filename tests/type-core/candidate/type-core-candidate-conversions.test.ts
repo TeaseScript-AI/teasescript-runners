@@ -361,7 +361,7 @@ function storeToday(type: Kind, result: Kind): string {
   return `'r' is declared as ${WRITTEN[type]}, so it cannot start as ${WORDS[result]}. ${fix}`;
 }
 
-/** The core's fix for a typed store of `type` given a `result`; a declaration's union in words where `inner` holds another. */
+/** The core's fix for a typed store of `type` given a `result`, its union in words where `inner` holds another. */
 function storeFix(type: Kind, result: Kind, call: string, inner: boolean): string {
   if (type === "integer" && result === "number")
     return "Round the number with the floor, round or ceil function first.";
@@ -369,7 +369,8 @@ function storeFix(type: Kind, result: Kind, call: string, inner: boolean): strin
   if (type === "text" && ["integer", "number", "boolean"].includes(result)) {
     const shown = "To show the value as text, put it in a text.";
     if (result === "number") return shown;
-    return `${shown} To keep different types in one variable, list them where you declare it, as in 'let answer: ${union} = "yes"'. If a use needs just one type, keep the other values in a separate variable.`;
+    const declared = inner ? `with the type '${union}'` : `as 'let r: ${union} = ${call}'`;
+    return `${shown} To allow both, declare 'r' ${declared}.`;
   }
   return inner
     ? `To allow both, declare it with the type '${union}'.`

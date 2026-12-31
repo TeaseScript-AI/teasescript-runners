@@ -10,29 +10,11 @@ import {
 import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
 import { type Look, lookOf, said } from "./earlier.js";
 
-/** What a watch saw at one look. */
-export interface Sight {
-  /** All that is wrong there, each as `Lost.what`. */
-  readonly wrong: readonly string[];
-  /** Whether it could tell of all that is there whether it is right. */
-  readonly isWhole: boolean;
-}
-
-/** `looks` as a watch finds them again: by `lookOf`, without those that are not known. */
-export const printsOf = (looks: readonly Look[]): ReadonlySet<string> =>
-  new Set(looks.flatMap((look) => lookOf(look) ?? []));
-
-/**
- * A fault of the engine or the compiler that a watch found: what a save lost, or an expression's value of a kind that the
- * compiler ruled out. `what` is the same for each value it shows with, and that of a save at each place.
- */
+/** A fault of the engine that a watch found. `what` is the same at each place and for each value it shows with. */
 export interface Lost {
-  readonly kind: "save" | "value";
   readonly what: string;
   readonly message: string;
   readonly instruction: number | null;
-  /** For a value: where its expression begins, as `path:line:column`. */
-  readonly place?: string;
   readonly look: Look;
 }
 
@@ -48,8 +30,8 @@ export class SaveWatch {
   /** How many saves it read back, and the milliseconds that took. */
   looks = 0;
   ms = 0;
-  /** What it saw at each look of `wanted` that play came to. */
-  readonly saw = new Map<string, Sight>();
+  /** What each look of `wanted` that play came to found lost. */
+  readonly saw = new Map<string, readonly string[]>();
   readonly #wanted: ReadonlySet<string> | null;
   /** How many looks there were at each line. */
   readonly #lines = new Map<string, number>();
@@ -59,10 +41,10 @@ export class SaveWatch {
 
   /**
    * Without `wanted` it looks at the first, second, fourth, eighth ... time that play comes to a wait. With it, it looks
-   * each time in one play from the start, and keeps what it saw at those looks.
+   * each time in one play from the start, and keeps what it saw at the looks that `wanted` names (`lookOf`).
    */
-  constructor(wanted: readonly Look[] | null = null) {
-    this.#wanted = wanted && printsOf(wanted);
+  constructor(wanted: ReadonlySet<string> | null = null) {
+    this.#wanted = wanted;
   }
 
   /** How many waits play came to, and at how many of them it looked. */
@@ -99,10 +81,13 @@ export class SaveWatch {
     const look = { ...at, nth: this.#wanted === null ? null : nth };
     const key = lookOf(look);
     if (key !== null && this.#wanted!.has(key))
-      this.saw.set(key, { wrong: faults.map(({ what }) => what), isWhole: true });
+      this.saw.set(
+        key,
+        faults.map(({ what }) => what),
+      );
     this.looks += 1;
     this.ms += performance.now() - started;
-    return faults.map((fault) => ({ kind: "save", ...fault, instruction, look }));
+    return faults.map((fault) => ({ ...fault, instruction, look }));
   }
 }
 
@@ -111,7 +96,7 @@ function faultsOf(
   build: GeneratedBuild<GeneratedLibrary>,
   session: Saved,
   live: GeneratedStateView,
-): readonly Pick<Lost, "what" | "message">[] {
+): readonly Omit<Lost, "instruction" | "look">[] {
   const threw = (what: string, error: unknown) => {
     const message = error instanceof Error ? error.message : String(error);
     return [{ what: `${what}: ${said(message)}`, message: `${what}: ${message}` }];
