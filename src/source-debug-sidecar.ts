@@ -2,10 +2,10 @@ import type { ProjectSourceFile } from "./compiler.js";
 import { classifyTokens } from "./language-tooling/token-classification.js";
 import { parse, type ParseResult } from "./parser.js";
 import type { InstructionPlan } from "./plan/model.js";
+import { validatedPlanSha256 } from "./plan/plan-hash.js";
 import {
   SOURCE_DEBUG_SIDECAR_FORMAT,
   SOURCE_DEBUG_SIDECAR_VERSION,
-  validatedPlanSha256,
 } from "./runtime/debug/source-sidecar.js";
 import { captureOrReuseInstructionPlan } from "./plan/capture.js";
 import { syntaxNodes } from "./parser/syntax-nodes.js";

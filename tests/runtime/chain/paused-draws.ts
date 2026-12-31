@@ -67,7 +67,7 @@ export async function built(
   );
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   // EVIDENCE: `PROGRAM_HEAD` writes `program(rt)` as the module's default export.
-  const build = loadBuild(plan!, table, imported.default as ProgramFunction<GeneratedLibrary>);
+  const build = loadBuild(table, imported.default as ProgramFunction<GeneratedLibrary>);
   builds.set(key, build);
   return build;
 }

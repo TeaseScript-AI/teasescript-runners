@@ -59,7 +59,7 @@ async function lockText(answers: Answers<"lock">) {
     continued: true,
   });
   const fixture = await waitingFixture("lock-text");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   const saves = savesOf(
     build,
     FRESH,
@@ -157,7 +157,7 @@ test("a lock's constant names its own re-entry and its operands match its plan; 
       /is not given its value and five more operands/,
     ],
   ] as const) {
-    const build = loadBuild(fixture.plan, fixture.table, wrapped(change)(fixture.program));
+    const build = loadBuild(fixture.table, wrapped(change)(fixture.program));
     const session = createFreshGeneratedSession(build, FRESH);
     assert.throws(() => session.run(), message);
     assert.throws(() => session.view(), /ended when one of its operations threw/);

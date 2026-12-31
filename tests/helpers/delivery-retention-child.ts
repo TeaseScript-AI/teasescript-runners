@@ -67,7 +67,9 @@ interface Connection {
 }
 
 function connection(): Connection {
-  const context = playerOpsContext({ packageBuild: buildLoader(PLAN_BUILD, SESSION_BUILD) });
+  const load = buildLoader(PLAN_BUILD, SESSION_BUILD);
+  // (each load an object of its own, as one a page fetches)
+  const context = playerOpsContext({ packageBuild: async (id) => structuredClone(await load(id)) });
   const opOf = new Map<number, string>();
   let failing: string | null = null;
   let watching: { op: string; done: (refs: readonly WeakRef<WeakKey>[]) => void } | null = null;

@@ -563,7 +563,7 @@ function useItems(cell: Cell, source: string, at: Span, hasReceiverItem: boolean
         kind === "integer" || kind === "boolean"
           ? `To allow both, ${fix("s", `${kind} | string`)}`
           : kind === "string"
-            ? `To show '3' as text, write '"\${3}"'. To keep different types in one variable, list them where you declare it, as in 'let answer: string | integer = "yes"'. If a use needs just one type, keep the other values in a separate variable.`
+            ? `To show '3' as text, write '"\${3}"'. To allow both, ${fix("s", "string | integer").replace(" it ", " 's' ")}`
             : `Convert the text with the ${kind === "datetime" ? "toDateTime" : "toAbsoluteDateTime"} function.`;
       return [
         error(

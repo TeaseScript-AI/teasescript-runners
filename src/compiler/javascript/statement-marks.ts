@@ -50,7 +50,11 @@ export function statementMarks(
     previous = start;
     uncovered(start);
     covered = Math.max(covered, end);
-    marks.push(...factMarks(plan, fact));
+    // Frozen: the table's rows are written from them and then held against them (`holdStops`).
+    for (const mark of factMarks(plan, fact)) {
+      Object.freeze(mark.span);
+      marks.push(Object.freeze(mark));
+    }
   }
   uncovered(instructions.length);
   return marks;

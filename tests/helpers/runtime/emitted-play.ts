@@ -314,5 +314,5 @@ export async function debugBuild(source: string) {
   );
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   // EVIDENCE: the generator writes `program(rt, d)` in the debug form as the default export.
-  return loadBuild(plan, table, imported.default as ProgramFunction<GeneratedLibrary>);
+  return loadBuild(table, imported.default as ProgramFunction<GeneratedLibrary>);
 }

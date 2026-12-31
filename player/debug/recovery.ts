@@ -62,9 +62,9 @@ function captured(
   result: PackageBuild | DebugFormUnavailable,
 ): PackageBuild | DebugFormUnavailable {
   if ("kind" in result) return Object.freeze({ kind: result.kind, reason: result.reason });
-  const { plan, table, module, sidecar } = result;
+  const { needs, table, module, sidecar } = result;
   return Object.freeze(
-    sidecar === undefined ? { plan, table, module } : { plan, table, module, sidecar },
+    sidecar === undefined ? { needs, table, module } : { needs, table, module, sidecar },
   );
 }
 

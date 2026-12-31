@@ -23,8 +23,8 @@ checks that read across instructions are `../instruction-stream-analyses/`.
   It imports no compiler or runtime code directly; `src/regex.ts`, which it imports, reads runtime value modules.
 
 **Who changes it:** the compiler coordinator, and a change also needs the runtime and Playroom coordinator's line
-(`docs/ORCHESTRATION.md`, "Repository ownership"): the runtime executes the module generated from the plan (ADR 0028,
-point 2), but a session still loads the plan, validates it and reads parts of it (#6047).
+(`docs/ORCHESTRATION.md`, "Repository ownership"): the runtime executes the module generated from the plan and reads the
+facts in its table (ADR 0028, points 1 and 2).
 
 **What governs it:**
 
