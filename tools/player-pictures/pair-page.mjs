@@ -2,7 +2,8 @@
 // the new one and their differences side by side at the pictures' own size, then the new states, the states gone and
 // those not pictured. One HTML file with no script from elsewhere; the pictures are addressed relative to it.
 
-const escape = (text) =>
+/** `text` as HTML text or an attribute's value. */
+export const escape = (text) =>
   String(text).replace(
     /[&<>"']/gu,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],

@@ -204,9 +204,9 @@ const PROGRAMS: readonly Row[] = [
     [3, [failed("TSR017", "read", "«i.a».b.c")]],
     [object({ a: object({ b: 3 }) }), [failed("TSR003", "target", "i.a.b.c", "'i.a.b'")]],
   ],
-  // A global's path through a named step and an index step; seed 7 draws `random`'s first position (recorded).
+  // A global's path through a named step and an index step; seed 7 draws `random()`'s first position (recorded).
   [
-    "global gg = { l: [{ a: 1 }, { a: 2 }] }\ngg.l.random.a = h\ngg.l[g].a -= 1\nsay gg.l, instant",
+    "global gg = { l: [{ a: 1 }, { a: 2 }] }\ngg.l.random().a = h\ngg.l[g].a -= 1\nsay gg.l, instant",
     [7, says("[{ a: 7 }, { a: 1 }]")],
   ],
   // A join whose right side runs an instruction that is no author call, its current value prepared before it.
@@ -1115,19 +1115,19 @@ const SAVED_STEPS: readonly SavedStep[] = [
     controlFault: ["read", "cargo.flag"],
   },
   {
-    statement: "cargo.random.add(spend())",
-    start: object({ random: hostList(7) }),
+    statement: "cargo.first.add(spend())",
+    start: object({ first: hostList(7) }),
     change: "cargo = set[[10]]",
     control: hostSet(hostList(10)),
     as: "cargo.flag.add(spend())",
-    fault: ["TSR017", "use", "cargo.random"],
+    fault: ["TSR017", "use", "cargo.first"],
     controlFault: ["read", "cargo.flag"],
   },
   {
-    statement: "cargo.random.add(spend())",
-    start: object({ random: hostList(7) }),
+    statement: "cargo.first.add(spend())",
+    start: object({ first: hostList(7) }),
     change: "cargo = finn",
-    shown: "finn.random",
+    shown: "finn.first",
     said: ["[10, 4]"],
   },
   // Past the speaker reached, from that speaker.
@@ -1151,12 +1151,12 @@ const SAVED_STEPS: readonly SavedStep[] = [
   },
   {
     ...ANCHORED,
-    statement: `${KIT}.random.add(spend())`,
-    start: object({ random: hostList(7) }),
+    statement: `${KIT}.first.add(spend())`,
+    start: object({ first: hostList(7) }),
     change: "proxy.team = [reed]\n  finn.kit = set[10]",
     control: hostSet(10),
     as: `${KIT}.flag.add(spend())`,
-    fault: ["TSR017", "use", `${KIT}.random`],
+    fault: ["TSR017", "use", `${KIT}.first`],
     controlFault: ["read", `${KIT}.flag`],
   },
   {
@@ -1177,12 +1177,12 @@ const SAVED_STEPS: readonly SavedStep[] = [
     controlFault: ["read", "cargo[0]", "'cargo'"],
   },
   {
-    statement: "cargo.random.add(spend())",
+    statement: "cargo.random().add(spend())",
     start: hostList(hostList(7), hostList(8)),
     change: "cargo = dict{ a: [1] }",
     control: hostDict({ a: hostList(1) }),
     as: "cargo[0].add(spend())",
-    fault: ["TSR062", "use", "cargo.random"],
+    fault: ["TSR062", "use", "cargo.random()"],
     controlFault: ["key", "cargo[«0»]"],
   },
   // A position or key that is gone.
@@ -1233,7 +1233,7 @@ const SAVED_STEPS: readonly SavedStep[] = [
 
 /** `row`'s program, `as` its statement where given. */
 function savedStepProgram(row: SavedStep, statement = row.statement): string {
-  return `speaker finn {\n  kit: []\n  random: [10]\n}\nspeaker reed { kit: [[90]] }\nspeaker proxy { team: [finn] }\nglobal cargo = h\n${row.setup ?? ""}function spend {\n  ${row.change}\n  say "spent", instant\n  wait 1 s\n  return 4\n}\n${statement}\nsay ${row.shown ?? "cargo"}, instant`;
+  return `speaker finn {\n  kit: []\n  first: [10]\n}\nspeaker reed { kit: [[90]] }\nspeaker proxy { team: [finn] }\nglobal cargo = h\n${row.setup ?? ""}function spend {\n  ${row.change}\n  say "spent", instant\n  wait 1 s\n  return 4\n}\n${statement}\nsay ${row.shown ?? "cargo"}, instant`;
 }
 
 test("a saved step meets the value it finds where the path is used, failing there as resolving fails on that value", async () => {

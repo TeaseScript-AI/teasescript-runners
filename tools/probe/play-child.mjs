@@ -1,22 +1,27 @@
-// The process that `probe.mjs --play` (`play.mjs`) plays its cases in: `node play-child.mjs TREE`, the cases as JSON on
-// standard input. It prints `{}` once the build is loaded and a record per case (`play.mjs`' header) as each ends.
+// The process that `probe.mjs --play` (`play.mjs`) plays its cases in: `node play-child.mjs TREE [LATER]`, the cases as
+// JSON on standard input, LATER the built tree whose engine goes on with TREE's saves (--saves-from). It prints `{}` once
+// the builds are loaded and a record per case (`play.mjs`' header) as each ends.
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import { text } from "node:stream/consumers";
 
 import { hostBuiltins } from "../probe-route.mjs";
 import { optionsOf } from "./play-cases.mjs";
-import { playerOf } from "./play-session.mjs";
+import { keptPlays } from "./play-kept.mjs";
+import { engineOf, partsAt, playerOf } from "./play-session.mjs";
 import { refusalReader } from "./play-refusal.mjs";
 import { buildOf } from "../generated-comparison/load-build.mjs";
 import { builtModule } from "./tree.mjs";
 
-const tree = process.argv[2];
+const [, , tree, later] = process.argv;
 const dist = join(tree, "dist", "src");
 const { compileProject } = await builtModule(dist, "index.js");
 const { generateJavaScript } = await builtModule(dist, "compiler/javascript/generate.js");
 const { loadBuild } = await builtModule(dist, "runtime/chain/build.js");
-const play = await playerOf(dist);
+const engine = await engineOf(dist);
+const play = playerOf(engine);
+const second = later === undefined ? undefined : await secondOf(join(later, "dist", "src"));
+const kept = second && keptPlays(play, engine, second.engine);
 const cases = JSON.parse(await text(process.stdin));
 console.log("{}");
 
@@ -59,17 +64,37 @@ async function answer(one) {
     return record;
   record.plan = hash(JSON.stringify(compiled.plan));
   if (one.checks) record.checks = await checksOf(compiled.plan);
-  let build;
+  const forms = {};
   try {
-    const program = generateJavaScript(compiled.plan, {});
-    const module = await import(
-      `data:text/javascript;charset=utf-8,${encodeURIComponent(program.module)}`
-    );
-    build = buildOf(loadBuild, compiled.plan, program, module.default);
+    forms.release = await generated(compiled.plan, "release");
+    if (kept !== undefined) forms.debug = await generated(compiled.plan, "debug");
   } catch (error) {
     return { ...record, threw: `build: ${thrown(error)}` };
   }
-  return { ...record, ...playsOf(build, one) };
+  if (kept === undefined) return { ...record, ...playsOf(forms.release.build, one) };
+  try {
+    return { ...record, builds: kept(forms, one, hostBuiltins(one.hostFunctions)) };
+  } catch (error) {
+    return { ...record, threw: `play: ${thrown(error)}` };
+  }
+}
+
+async function secondOf(folder) {
+  const { loadBuild: load } = await builtModule(folder, "runtime/chain/build.js");
+  return { loadBuild: load, engine: await engineOf(folder) };
+}
+
+/** The generated code of `plan` in `form`, loaded, and `later()`, the later engine's build of that same code. */
+async function generated(plan, form) {
+  const program = generateJavaScript(plan, form === "debug" ? { form } : {});
+  const module = await import(
+    `data:text/javascript;charset=utf-8,${encodeURIComponent(program.module)}`
+  );
+  const run = module.default;
+  return {
+    build: buildOf(loadBuild, plan, program, run),
+    later: () => buildOf(second.loadBuild, plan, program, run),
+  };
 }
 
 /** The live play, and where the one saved and restored at every wait differs from it. */
@@ -77,19 +102,19 @@ function playsOf(build, one) {
   const builtins = hostBuiltins(one.hostFunctions);
   let live;
   try {
-    live = play(build, one, builtins, false);
+    live = play(build, one, builtins, () => false);
     if (live.limited !== undefined) return live;
-    const restored = play(build, one, builtins, true);
+    const restored = play(build, one, builtins, () => true);
     if (restored.limited !== undefined)
       return { ...live, limited: `saved and restored at every wait, ${restored.limited}` };
-    if (JSON.stringify(live) === JSON.stringify(restored)) return live;
-    const at = restored.lines.findIndex((line, index) => line !== live.lines[index]);
-    const same = at < 0 && restored.lines.length === live.lines.length;
-    const where = same
-      ? `end: ${restored.end}; stored ${restored.stored || "nothing"}`
-      : at < 0
-        ? `it stops after line ${restored.lines.length}`
-        : `line ${at + 1}: ${restored.lines[at]}`;
+    const at = partsAt(live, restored);
+    if (at === null) return live;
+    const where =
+      at <= restored.lines.length
+        ? `line ${at}: ${restored.lines[at - 1]}`
+        : at <= live.lines.length
+          ? `it stops after line ${restored.lines.length}`
+          : `end: ${restored.end}; stored ${restored.stored || "nothing"}`;
     return { ...live, restore: where };
   } catch (error) {
     return { ...live, threw: `${live === undefined ? "play" : "restored play"}: ${thrown(error)}` };

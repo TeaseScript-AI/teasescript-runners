@@ -381,7 +381,7 @@ test("a kept value's variable takes a name free in the project, and the fix comp
   const uses = [
     { setup: "let xs = [7, null]", use: "say xs[0] + 1" },
     { setup: "let v = 1", use: 'v = askChoice "None", [5, 10]' },
-    { setup: "let groups: integer[][] = [[], [21]]", use: "say groups.random.last" },
+    { setup: "let groups: integer[][] = [[], [21]]", use: "say groups.random().last" },
   ];
   const taken: readonly (readonly [string, readonly string[], readonly string[], string])[] = [
     ["free", [], [], "value"],

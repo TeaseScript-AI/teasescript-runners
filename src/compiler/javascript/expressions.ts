@@ -51,7 +51,7 @@ export interface ExpressionContext {
   readonly join?: boolean;
   /** Whether the root is a default's probe, a `load` or call whose entry gives `[value, owed]` (`DefaultPair`). */
   readonly probe?: boolean;
-  /** The test whose tested path the root stands on, for a prepared path's key (`referenceCode`). */
+  /** The tested path the root stands on, for a prepared path's key (`referenceCode`). */
   readonly tested?: TestExit;
   /** A label for one block of the function, new at each call. */
   label(): string;
@@ -61,6 +61,8 @@ export interface ExpressionContext {
   place(span: PlanSourceLocation): PlaceId;
   /** Whether the code is the debug form's, whose reads tell the value trace. */
   readonly traced?: boolean;
+  /** The counted form's: the statement that tells its meter the value `code` that `expression` left. */
+  readonly told?: (expression: ExpressionPlan, code: string) => string;
 }
 
 /**
@@ -89,10 +91,7 @@ interface BinaryJoin {
   readonly close: readonly string[];
 }
 
-/**
- * How the code of a tested path leaves its test where nothing is there (`src/plan/tested-paths.ts`): the block to
- * leave, and what the code around the expression ends first.
- */
+/** How the code of a tested path (`src/plan/tested-paths.ts`) leaves it: its block, and what is ended first. */
 export interface TestExit {
   readonly label: string;
   readonly ending: readonly string[];
@@ -122,15 +121,17 @@ export interface Frame {
   block?: string;
   /** Whether this operation opened `block`, and so closes it. */
   opens?: boolean;
+  /** The counted form's statement that tells this expression's value, once written. */
+  told?: string | undefined;
   /**
    * For a call, the path of a receiver generated code selects; for an index read as a path, its path; and the slot of
    * its handle (`selectReceiver`).
    */
   path?: ReferencePath;
   handle?: string;
-  /** The test whose tested path this expression stands on, or that it is. */
+  /** The tested path this expression stands on, or that it is. */
   tested?: TestExit;
-  /** Whether `handle` holds a reference now, which leaving the test releases. */
+  /** Whether `handle` holds a reference now, which leaving the path releases. */
   holdsReference?: boolean;
   /** For a call: whether its receiver is read after its arguments (`callStep`). */
   late?: boolean;
@@ -328,22 +329,22 @@ export class ExpressionWalk {
     this.#stack.push(frame);
   }
 
-  /** Opens the block of the current expression, a type test, and gives its label; the caller closes it. */
+  /** Opens the block of the current expression, a tested path, and gives its label; the caller closes it. */
   public openTest(): string {
     const label = this.#context.label();
     this.#frame.tested = { label, ending: [] };
     return label;
   }
 
-  /** After a read into `slot` whose constant is `TESTED` on a tested path: the way out of the test where nothing is. */
+  /** After a read into `slot` whose constant is `TESTED` on a tested path: the way out of the path where nothing is. */
   public leavesWhereNothing(slot: string): void {
     const leave = this.leaveTest(`${slot} === undefined`);
     if (leave !== null) this.statements.push(leave);
   }
 
   /**
-   * The statement that, where `nothing` holds, leaves the test the current expression stands on, the references its
-   * path holds released; `null` off a tested path.
+   * The statement that, where `nothing` holds, leaves the tested path the current expression stands on, the references
+   * it holds released; `null` off a tested path.
    */
   public leaveTest(nothing: string): string | null {
     const { tested } = this.#frame;
@@ -373,8 +374,31 @@ export class ExpressionWalk {
     this.inSlot = value === null;
     this.written = value ?? this.slot(this.#frame.at);
     this.#captureWritten();
+    // Not told are a literal, written inline; a deferred join, whose value its caller's entry makes; and a default's
+    // probe, which is a pair.
+    const deferred = this.join !== undefined && this.#stack.length === 1;
+    if (this.inSlot && !deferred && !this.probesAtRoot) this.#tell(this.written);
     this.#close();
     this.#stack.pop();
+  }
+
+  /**
+   * Leaves the block of the current `and`, `or` or `otherwise` where its left operand `decided`, whose value it then has.
+   * The operation that opened the block is told at its end. One within it that shares the block is told here, and not
+   * those between: they have the same value, and may have every kind that this one may but `null`, which leaves no
+   * `otherwise` early. `decided` is a test of the operand's slot without an effect, since the counted form runs it twice.
+   */
+  public leave(decided: string): void {
+    const { block, opens } = this.#frame;
+    if (opens !== true) this.#tell(this.target, `if (${decided}) `);
+    this.statements.push(`if (${decided}) break ${block!};`);
+  }
+
+  /** The counted form tells its meter that the current expression's value is `value`, `when` that holds. */
+  #tell(value: string, when = ""): void {
+    const frame = this.#frame;
+    frame.told ??= this.#context.told?.(frame.expression, value);
+    if (frame.told !== undefined) this.statements.push(`${when}${frame.told}`);
   }
 
   /** Writes a template's placeholder `next`, whose frame `rt.textPart` settles. */

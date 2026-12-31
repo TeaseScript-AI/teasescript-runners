@@ -48,7 +48,7 @@ const SCRIPT = [
   "wait 2 s",
   "let n = randomInteger(1..=6)",
   'say "rolled ${n}", instant',
-  'let go = askChoice ["Go"]',
+  'let go = askChoice "Go"',
   "exit",
 ].join("\n");
 const PLAN = compilePlayerProject(SCRIPT).plan!;
@@ -78,9 +78,7 @@ const PLAN_TEXT = identity(PLAN);
 /** `plan`'s token in the host of `bridge`, prepared as a package's build. */
 async function prepared(bridge: PlayerBridge, plan = PLAN): Promise<string> {
   const id = ids.get(plan)!;
-  const reply = await bridge.client.request("prepare", {
-    source: { kind: "package", id, plan: id },
-  });
+  const reply = await bridge.client.request("prepare", { source: { kind: "package", id } });
   // EVIDENCE: validation: `prepare` replies from the same build with its result.
   const result = reply.result as PrepareResult;
   assert.equal(result.kind, "prepared");

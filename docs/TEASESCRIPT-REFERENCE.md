@@ -263,8 +263,7 @@ say score otherwise 0
   `if x is T` (also `!= null`, `while`, a `switch` type case or an early `return`), `x` counts as that type: narrowing.
 - **Fails:** a value instead of a type (`is "happy"`; use `==`); a property that the script's own object surely lacks; a
   test that is always true or false warns.
-- **Status:** Implemented; paths such as `box.door` narrow too. Not built: `==`, `!=` and `switch` count what is missing
-  as `null` too, instead of stopping the script (#7927) ·
+- **Status:** Implemented; paths such as `box.door` narrow too ·
   [narrowing](specifications/accepted-syntaxes-v30.md#type-tests-and-narrowing)
 
 ```tease
@@ -323,7 +322,8 @@ for n in 1..=4 {
 
 - **Takes:** literal cases: text, numbers, durations, angles, `true`, `false`, `null`, a speaker, a numeric range;
   or one `is` / `is not` test. `default` is optional and last.
-- **Gives:** the first matching case runs; no fall-through. Type cases narrow the value.
+- **Gives:** the first matching case runs; no fall-through. A missing property, key or index counts as `null`. Type
+  cases narrow the value.
 - **Fails:** computed case values; duplicate or overlapping literal values and ranges.
 - **Status:** Implemented; type cases also narrow paths such as `box.answer`. Not built: a duplicate or overlapping case
   only warns (#7927) ·
@@ -497,15 +497,16 @@ end
   [§30](specifications/accepted-syntaxes-v30.md#30-script-endings)
 
 ```tease
-if askChoice "Stop now?" { exit }
+if askBoolean "Stop now?" { exit }
 ```
 
 ### File header: `---`
 
-**Syntax:** `---` lines around `title:`, `author:`, `description:`, `tags:`, `keywords:`
+**Syntax:** `---` lines around `title:`, `author:`, `description:`, `version:`, `tags:`, `keywords:`
 
 - **Gives:** metadata; nothing runs. Text fields are literal strings without interpolation; tags may carry numbers.
-- **Fails:** a header that is not first; unknown or repeated fields.
+  `version:` is the Tease's own version, whole numbers with a dot between them and without quotes.
+- **Fails:** a header that is not first; unknown or repeated fields; a `version:` outside `main.tease`, or of 0.
   [ADR 0031](decisions/0031-data-across-teases-and-players.md) adds `teaseId:` and `authorId:` to `main.tease`'s header
   when #6350 builds them.
 - **Status:** Implemented. Not built: `check: "strict"` in `main.tease`'s header, which makes an error of a warning that
@@ -515,6 +516,7 @@ if askChoice "Stop now?" { exit }
 ```tease
 ---
 title: "Strict punishment"
+version: 2.0.0
 tags: "corner-time", punishment: 4
 ---
 exit
@@ -529,8 +531,12 @@ query `q` is `"name"` or `"name" >= value`, joined with `and`, `or`, `not`
 
 - **Gives:** a random matching file or image; `findScripts` a `script[]` and `findImages` a `string[]`, maybe empty.
   Image tags come from XMP keywords and tagged photos.
-- **Fails:** invalid tag names; a pick that is provably empty, otherwise one that finds nothing at runtime.
-- **Status:** Implemented · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
+  A `showImage tagged` that finds no image clears the Stage, and the script goes on; one that provably matches no
+  image gives a compile warning.
+- **Fails:** invalid tag names; a `goto tagged` or `call tagged` that finds no file, at compile time where that is
+  provable.
+- **Status:** Partly built: a `goto tagged` or `call tagged` that provably finds no file still compiles and fails when
+  it runs (#2720) · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
 
 ```tease
 let pool: script[] = findScripts(where: "punishment" > 3)
@@ -723,46 +729,43 @@ let count = askInteger("How many?", prefill: 3) + 1
 let start = askTime as mistress "When?", prefill: toTime("20:00")
 ```
 
-### `askBooleans`
+### `askBoolean`, `askBooleans`
 
-**Syntax:** `askBooleans "question", texts: list, prefill: list, cancel: t`
+**Syntax:** `askBoolean "question", yesText: t, noText: t, prefill: b` ·
+`askBooleans "question", texts: list, prefill: list, cancel: t`
 
-- **Gives:** a `boolean[]`, or with `cancel:` a `boolean[]?`.
+- **Gives:** a `boolean`; `askBooleans` a `boolean[]`, or with `cancel:` a `boolean[]?`.
 - **Fails:** lists of different lengths; `hint:` or `timeout:`.
-- **Status:** Implemented · [§20](specifications/accepted-syntaxes-v30.md#multiple-boolean-choices). `askChoices`
-  replaces it
+- **Status:** Implemented · [boolean](specifications/accepted-syntaxes-v30.md#boolean-input). `askChoice` and
+  `askChoices` replace them
   ([questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)); the
-  build of #1111 removes it.
+  build of #1111 removes them.
 
 ```tease
+let ready = askBoolean "Ready?", yesText: "Sure!", noText: "No"
 let picked = askBooleans "Which?", texts: ["Crop", "Cane"], prefill: [true, false]
 ```
 
 ### `askChoice`
 
-**Syntax:** `askChoice "yes/no question"` · `askChoice option, option, …, message: "question", prefill: value` ·
-`askChoice(…)` · `askChoice as speaker prose …`; an option is a value, `key: "Text"`, `5: "Five"`, `true: "Sure"`,
-`{ text: t, value: v, background: c }`, or a list or set
+**Syntax:** `askChoice option, option, …` · `askChoice as speaker …` · last `prefill: value`; an option is a value,
+`key: "Text"`, `5: "Five"`, `{ text: t, value: v, background: c }`, or a list or set
 
 - **Takes:** options in one statement. An option without a key returns itself; `name: "Text"` returns `"name"`; a
-  choice object returns its `value`, else its `text`. A list or set gives one button per element. The optional
-  `message:`, before or after the options, asks the question; `bubble` or `prose` before the options shows it so.
-  Without options the buttons are "Yes" and "No"; the question is then the one text, literal or with `${…}`, or
-  `message:`.
-- **Gives:** the chosen value with its type, `true` or `false` for Yes and No; mixed types need a declared union.
-  `prefill:` marks a button; it never answers by itself.
-- **Fails:** no buttons, as an empty list; one option that is no list or set, or of an unclear type (`showButton` is
-  one button; `message:` asks a question); nested lists; `bubble` or `prose` without a question; `choose` (now
-  `askChoice`).
-- **Status:** Partly built: `disabled:` and a dict as buttons are not built (#1111), nor is an entry of an enum or a
-  thing of a class as a `value` ([ADR
+  choice object returns its `value`, else its `text`. A list or set gives one button per element. Today it takes no
+  question: `say` the question first.
+- **Gives:** the chosen value with its type; mixed types need a declared union. `prefill:` marks a button; it never
+  answers by itself.
+- **Fails:** no buttons (today); nested lists; `choose` (now `askChoice`).
+- **Status:** Partly built: `askChoice(…)` with parentheses, `message:`, the yes/no buttons and `disabled:` are not
+  built (#1111), nor is an entry of an enum or a thing of a class as a `value` ([ADR
   0018](decisions/0018-first-standard-library-poc-contract.md#askchoice)) ·
   [§19](specifications/accepted-syntaxes-v30.md#19-choices),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
 ```tease
-let ready = askChoice "Ready?"
-let rounds = askChoice 5, 10, 15, message: "How many rounds?", prefill: 10
+say "How many rounds?"
+let rounds = askChoice 5, 10, 15, prefill: 10
 let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { text: "Corner" }]
 ```
 
@@ -784,12 +787,12 @@ let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { te
 onTimeout: "submit"`
 
 - **Takes:** an object or dict of start values or descriptors `{ value, text, type, options, optional, min, max, hint,
-  background, description }`: a `boolean` becomes a toggle, a list a cycle. The question may also be `message:`.
+  background, description }`: a `boolean` becomes a toggle, a list a cycle.
 - **Gives:** the answers as a new object (or dict); with `cancel:` or `onTimeout: "cancel"` the result is optional and
   `null` when cancelled.
 - **Fails:** invalid fields or options.
-- **Status:** Partly built. Not built: `disabled:` on a field or option, and options with values of different kinds or
-  `null` (#1111); a list to choose from at a field with more than two options (#9554) ·
+- **Status:** Partly built. Not built: `message:`, `disabled:` on a field or option, and options with values of
+  different kinds or `null` (#1111); a list to choose from at a field with more than two options (#9554) ·
   [forms](specifications/accepted-syntaxes-v30.md#forms),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
@@ -1028,10 +1031,12 @@ let menu = ["Back"] + ["Next"]
 
 - **Takes:** booleans for `and`, `or`, `not`; two values of one kind for `<`, `<=`, `>`, `>=`. Collections and objects
   compare by contents.
-- **Gives:** a `boolean`; `and`/`or` skip the right side when the left decides, with a warning when it asks or shows
-  something. Precedence, strongest first: `()`;
+- **Gives:** a `boolean`. For `==` and `!=`, a missing property, key or index counts as `null`, so
+  `game["met"] == true` goes on without a `met`. `and`/`or` skip the right side when the left decides, with a warning
+  when it asks or shows something. Precedence, strongest first: `()`;
   `.member`, `[i]`, calls; unary `+ -`; `* / %`; `+ -`; ranges; `otherwise`; comparisons, `is`; `not`; `and`; `or`.
-- **Fails:** `&&`, `||`, `!`, `??`; chains such as `1 < x < 5`.
+- **Fails:** `&&`, `||`, `!`, `??`; chains such as `1 < x < 5`; something missing in any other use, such as `>` or a bare
+  `if game["met"]`.
 - **Status:** Implemented · [§5](specifications/accepted-syntaxes-v30.md#5-logical-and-comparison-operators),
   [precedence](specifications/accepted-syntaxes-v30.md#expression-precedence-and-associativity)
 
@@ -1107,7 +1112,7 @@ say sin(30 deg) // 0.5
 
 - **Takes:** a percentage 0–100; a whole-number range; weights of at least 0, one above 0.
 - **Gives:** `random` a `number` from 0 up to 1; `chance` a `boolean`; `randomWeighted` a key or an element. All
-  draws, also `list.random` and `"${list}"`, come from the session's deterministic random source.
+  draws, also `list.random()` and `"${list}"`, come from the session's deterministic random source.
 - **Fails:** invalid percentages, ranges or weights; an empty source.
 - **Status:** Implemented · [randomness](specifications/accepted-syntaxes-v30.md#randomness),
   [weighted](specifications/accepted-syntaxes-v30.md#weighted-choice),
@@ -1296,15 +1301,15 @@ say original.items // [1, 2]
 
 ### Lists: `[a, b]`
 
-**Syntax:** `[a, b]` · `T[]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random`
+**Syntax:** `[a, b]` · `T[]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random()`
 
 - **Takes:** one element type or a declared union; a zero-based `integer` index.
 - **Gives:** an ordered list (at most 1,000,000 elements). Write `items.last`, not `items[items.length - 1]`.
-- **Fails:** mixed types without a union; an index past the end; `first` of an empty list; a list, a set, a saved
+  `items.random()` draws an element again at each use; without its parentheses it is an error.
+- **Fails:** mixed types without a union; an index past the end; `first` or `random()` of an empty list; a list, a set, a saved
   value or a typed default whose type nests more than 255 levels, when the checker follows its type (`TSC012`:
   [`compiler.core-value-depth`](RESOURCE-LIMITS.md#coarse-type-core-bounds)).
-- **Status:** Implemented. Not built: `.random()` with parentheses, in place of `.random` (#9486) ·
-  [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+- **Status:** Implemented · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let items = ["key", "map", "rope"]
@@ -1360,14 +1365,13 @@ say deck.take(2).join(" / ")
 
 ### Sets: `set[a, b]`
 
-**Syntax:** `set[a, b]` · `T set` · `.length` `.first` `.last` `.random` · `.add(v)` `.remove(v)` `.clear()`
+**Syntax:** `set[a, b]` · `T set` · `.length` `.first` `.last` `.random()` · `.add(v)` `.remove(v)` `.clear()`
 `.contains(v)` `.toList()` · `.union(c)` `.intersection(c)` `.difference(c)`
 
 - **Gives:** a set without duplicates (by `==`) in insertion order; `==` between sets ignores order. `union`,
   `intersection` and `difference` accept a list or set and return the kind they are called on, each element once.
 - **Fails:** indexing; list-only methods such as `sort`, `get`, `join` and `+`.
-- **Status:** Implemented. Not built: `.random()` with parentheses, in place of `.random` (#9486) ·
-  [ADR 0013](decisions/0013-set-collection.md)
+- **Status:** Implemented · [ADR 0013](decisions/0013-set-collection.md)
 
 ```tease
 let names = set["Ada", "Bo", "Ada"]
@@ -1384,8 +1388,8 @@ say names.union(["Di"]).toList()
 - **Gives:** a table in insertion order. `remove` returns the value; loops visit a snapshot. Equal computed keys
   known only at runtime keep the later value.
 - **Fails:** two identical literal keys; non-text keys; reading or removing a missing key.
-- **Warns:** where no line adds the key to the variable's dict: `TSV043` at reading or removing it, `TSV081` at `is`,
-  `contains` and `get`.
+- **Warns:** where no line adds the key to the variable's dict: `TSV081` at `is`, `==`, `!=`, `switch`, `contains` and
+  `get`, `TSV043` at any other read or at removing it.
 - **Status:** Implemented; as for lists, the `get` default does not decide the value type. Not built: a text written as
   a key always quoted, a bare name read as an expression (#4762); `get` on unknown data from outside, as for lists,
   and a warning instead of an error for two identical literal keys (#7927) ·
@@ -1425,7 +1429,7 @@ say predict(laps, 3)
 
 **Syntax:** `showImage "path"` · `showImage null` · `hideImage` · `showImage tagged …` ([tags](#tags-and-tagged-picks))
 
-- **Gives:** an image until replaced or hidden; `null` clears it with a warning.
+- **Gives:** an image until replaced or hidden; `null`, or tags that no image matches, clears it with a warning.
 - **Status:** Implemented · [stage image](specifications/accepted-syntaxes-v30.md#stage-image)
 
 ```tease
@@ -1521,7 +1525,9 @@ hideCamera
 - **Takes:** a text key; plain data: text, numbers, booleans, collections, objects, ranges, durations, angles, dates,
   scripts, regexes, file references.
 - **Gives:** a copy kept for this player and Tease; `save null` or `delete` removes it.
-- **Fails:** speakers and handles. A failed write keeps the old data and warns.
+- **Fails:** speakers and handles. A failed write keeps the old data and warns. The key `"lastVersion"`, written in
+  quotes in a `save`, `delete` or `load`, is a compile error: TeaseScript reserves it for the version of a player's
+  save.
 - **Status:** Implemented · [§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)
 
 ```tease
@@ -1568,7 +1574,7 @@ let nickname: string? = load("nickname", default: null)
 
 ```tease
 if lastVersion < "2.0.0" {
-    let bonus = askChoice "Do you want five points to start with?"
+    let bonus = askBoolean "Do you want five points to start with?"
     if bonus { save 5 as "points" } else { save 0 as "points" }
     save "2.0.0" as "lastVersion"
 }

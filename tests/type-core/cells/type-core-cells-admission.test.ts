@@ -40,7 +40,7 @@ test("a range's list holds its whole numbers, maybe none", () => {
     ["visited by a loop", "for x in (1..3).toList() { repeat x {} }\nexit", ["valid"]],
     [
       "through a function's result",
-      'function make(f) {\nif f { return (1..3).toList() }\nreturn (2..4).toList()\n}\nrepeat make(askChoice "f").first {}\nexit',
+      'function make(f) {\nif f { return (1..3).toList() }\nreturn (2..4).toList()\n}\nrepeat make(askBoolean "f").first {}\nexit',
       [
         "empty-check make.result [list] @83",
         "member-read warning-runtime-check @83",
@@ -452,7 +452,7 @@ test("a copy of a written type keeps it through every carrier", () => {
     ["a parameter's default", "function use(p = COPY) {\n  p = LATER\n}\nuse()\nexit", "LATER"],
     [
       "a return",
-      'function give {\n  if askChoice "first?" { return COPY }\n  return LATER\n}\nlet r = give()\nexit',
+      'function give {\n  if askBoolean "first?" { return COPY }\n  return LATER\n}\nlet r = give()\nexit',
       "LATER",
     ],
   ];
@@ -608,12 +608,12 @@ test("an element read the contract answers is X3's member, before a later condit
     ],
     [
       "a list stored in a branch beside another",
-      'let xs = [1]\nif askChoice("b") { xs = [1.5] }\nrepeat xs.first {}\nexit',
+      'let xs = [1]\nif askBoolean("b") { xs = [1.5] }\nrepeat xs.first {}\nexit',
       "member",
     ],
     [
       "a list stored in a branch beside an empty one",
-      'let xs = [1.5]\nif askChoice("b") { xs = [] }\nrepeat xs.first {}\nexit',
+      'let xs = [1.5]\nif askBoolean("b") { xs = [] }\nrepeat xs.first {}\nexit',
       "branch",
     ],
   ];

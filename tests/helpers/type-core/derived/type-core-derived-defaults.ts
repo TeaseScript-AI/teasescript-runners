@@ -2,6 +2,7 @@
 // or load reads where it lands, and the sites of defaults lowered to instructions.
 
 import type { Expression, Statement } from "../../../../src/ast.js";
+import { listProperty } from "../../../../src/list-methods.js";
 import { VALUE_KIND_NAMES } from "../../../../src/values/value-kinds.js";
 import { functionLandings, returnedBy } from "./derived-functions.js";
 import {
@@ -89,7 +90,7 @@ export function literalType(
       if (receiver.kind !== "listLiteral" && receiver.kind !== "setLiteral")
         return readDefault(at, statements, resolve);
       if (at.property.name === "length") return { kind: "kinds", kinds: ["integer"] };
-      if (!["first", "last", "random"].includes(at.property.name))
+      if (listProperty(at.property.name)?.gives !== "element")
         return refuseVariableRead(at, statements, "a member a literal does not have");
       const whole = literalType(receiver, statements, seen, resolve);
       return whole?.kind === "list" || whole?.kind === "set" ? whole.element : null;

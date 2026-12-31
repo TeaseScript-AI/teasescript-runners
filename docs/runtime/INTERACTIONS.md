@@ -52,19 +52,18 @@ field or buttons appear with it, and it follows ordinary staging and checkpoint 
 answer, an interrupt, or a restore never says the question again; a question known as static text, without a mode, with
 a static field becomes a literal `say` before a static interaction.
 
-An `askChoice` says its `message:` in the same way: after the options of its mode, `message:`, the options and
-`prefill:` are evaluated in written order, the `say` runs, and the buttons open.
+An `askChoice` with `prefill:` is always prepared: its prefill is evaluated after the options, into a temporary of its
+own. When the choice opens, the first button whose value equals it is the UI's `preselected` position; `null` preselects
+none, and a value that no button has preselects none and reports developer warning `TSW017`. The temporary keeps the
+value, so a restored pending choice finds the same button again.
 
-An `askChoice` with options and `prefill:` is always prepared: its prefill is evaluated after the options, into a
-temporary of its own. When the choice opens, the first button whose value equals it is the UI's `preselected` position;
-`null` preselects none, and a value that no button has preselects none and reports developer warning `TSW017`. The
-temporary keeps the value, so a restored pending choice finds the same button again.
-
-An `askChoice` without options lowers to a `choice` of its default yes/no buttons, `Yes` with the value `true` and `No`
-with `false`. A `prefill:` written `true` or `false` stands in the plan as the `preselected` position, where the choice
-has no question or one written as plain text without a mode (`prose`). Any other is prepared as above, marked
-`booleanPrefill`: `null` or blank text preselects none, and any other value that is not `true` or `false` fails with
-`TSR052` as the choice would open, instead of warning.
+`askBoolean` lowers to a `choice` of two buttons, `{ text: yesText, value: true }` and `{ text: noText, value: false }`,
+with `"Yes"` and `"No"` as the default texts, and its `prefill:` as the choice's, marked `booleanPrefill`: `null` or
+blank text preselects none, and any other value that is not `true` or `false` fails with `TSR052` as the choice would
+open, instead of warning. A literal `true` or `false` is a static `preselected` of 0 or 1. With static texts and a static positional question, or none, it is a static choice, after a
+literal `say` of the question when there is one. Otherwise, also with a question named `message:`, like a
+[form](#forms) it evaluates its question and named arguments once, in written order, into one request temporary, says
+the question from it, and prepares the two choice objects from it.
 
 Result-bearing text, number, choice, and valued button instructions require the destination temporary to be absent
 when the interaction is requested. Successful completion atomically writes the typed result into that prepared ordinary runtime temporary,
@@ -100,8 +99,8 @@ Completion semantics are:
   [Image input](#image-input);
 - a form is a `form` interaction whose fields the player edits before submitting; see [Forms](#forms);
 - `askChoice` returns the value of the selected button: a value written before `:` (an identifier is a `string`, a
-  literal its number, `true` or `false`), a choice object's `value` (or its `text` when it has none), or otherwise the
-  option itself with its own type, which may be text, a number, a boolean, `null`, or a duration;
+  numeric literal a number), a choice object's `value` (or its `text` when it has none), or otherwise the option
+  itself with its own type, which may be text, a number, a boolean, `null`, or a duration;
 - `showButton` used as a value returns the scene time since the button appeared as a `duration`; used as a statement
   it has no result. Its optional timeout, converted to milliseconds when the button appears, must be finite and
   positive with a representable deadline at `appeared + timeout`; otherwise the instruction fails with `TSR050` before

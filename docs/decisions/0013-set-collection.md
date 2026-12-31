@@ -27,7 +27,7 @@ The supported set methods are `add(value)`, `remove(value)`, `clear()`,
 `union(other)`, and `difference(other)`, which return a new set and are defined
 with the list versions in V30 §16. Lists support `toSet()`.
 
-The supported set properties are `length`, `first`, `last`, and `random`.
+The supported set properties are `length`, `first`, `last`, and `random()`.
 Iteration follows insertion order.
 
 This decision does not restore `set` as an assignment keyword. The following

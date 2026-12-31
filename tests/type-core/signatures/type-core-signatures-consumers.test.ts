@@ -159,7 +159,7 @@ const CONSUMERS: readonly Consumer[] = [
   {
     name: "a held choice object's text, where it has no value",
     rule: "choice",
-    program: (v) => `let w = {text: ${v}}\nlet c = askChoice w, "b"`,
+    program: (v) => `let w = {text: ${v}}\nlet c = askChoice w`,
     fit: '"a"',
     misfit: "{n: 1}",
     kind: "operator",
@@ -172,7 +172,7 @@ const CONSUMERS: readonly Consumer[] = [
   {
     name: "a held choice object's value",
     rule: "choice",
-    program: (v) => `let w = {text: "t", value: ${v}}\nlet c = askChoice w, "b"`,
+    program: (v) => `let w = {text: "t", value: ${v}}\nlet c = askChoice w`,
     fit: "1",
     misfit: "{n: 1}",
     kind: "operator",
@@ -198,7 +198,7 @@ const CONSUMERS: readonly Consumer[] = [
   {
     name: "a choice object's value",
     rule: "choice",
-    program: (v) => `let c = askChoice [{text: "x", value: ${v}}]`,
+    program: (v) => `let c = askChoice {text: "x", value: ${v}}`,
     fit: "1",
     misfit: "{n: 1}",
     kind: "operator",

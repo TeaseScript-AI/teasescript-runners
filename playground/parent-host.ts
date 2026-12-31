@@ -1,4 +1,5 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
+import { fileEnding, MANIFEST_NAME } from "../player/publication/file-names.js";
 
 /*
  * The hosted Playroom on the playground (docs/DATA-AND-API.md "The parent's port"): a second listener serves the host's
@@ -86,16 +87,23 @@ export function framedListener(listener: RequestListener, ports: HostingPorts): 
 }
 
 /**
- * The package data the parent page reads: a package's generated build and its debug form, and what its hallway shows of
- * it (title, author, errors), each also of a release (#6334), and the name of its latest release; nothing else of it.
+ * Whether `path` is package data that the parent page reads: a package's manifest and its debug form's, and the
+ * generated table each names, also of a release (#6334), and the name of its latest release; nothing else of it, no
+ * module among it.
  */
-const BUILD_ROUTE =
-  /^\/dev-package\/[^/]+\/(?:latest|(?:releases\/[^/]+\/)?(?:generated(?:-debug)?-build|hallway))\.json$/u;
+function isParentData(path: string): boolean {
+  const [, release, name = ""] =
+    /^\/dev-package\/[^/]+\/(releases\/[^/]+\/)?([^/]+)$/u.exec(path) ?? [];
+  if (name === "latest.json") return release === undefined;
+  if (name === MANIFEST_NAME.release || name === MANIFEST_NAME.debug) return true;
+  const ending = fileEnding(name);
+  return ending === "table.json" || ending === "debug.table.json";
+}
 
 /**
  * The parent page's listener: the page at `/`, the host's launch at `/launch.json`, and through `listener` the built
- * app's assets, a package's generated builds, its hallway's facts and its latest release's name, which the parent reads
- * as data; nothing else, so that no package file runs on the parent's origin. `launch` is the launch's Debug field,
+ * app's assets, a package's manifests and generated tables and its latest release's name, which the parent reads as
+ * data; nothing else, so that no package file runs on the parent's origin. `launch` is the launch's Debug field,
  * which a test may change or leave out.
  */
 export function parentListener(
@@ -114,7 +122,7 @@ export function parentListener(
         ...launch,
       });
     if (path === "/") request.url = `/player/parent.html${query}`;
-    else if (!path.startsWith("/player/assets/") && !BUILD_ROUTE.test(path)) {
+    else if (!path.startsWith("/player/assets/") && !isParentData(path)) {
       response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       response.end("Not found.\n");
       return;

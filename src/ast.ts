@@ -629,7 +629,8 @@ export interface ReturnStatement {
 export interface ExpressionStatement {
   readonly kind: "expressionStatement";
   /** A call, or `findImages(…)` or `askBooleans`, which read like one. */
-  readonly expression: CallExpression | TagQueryExpression | InteractionExpression;
+  readonly expression:
+    CallExpression | PropertyAccessExpression | TagQueryExpression | InteractionExpression;
   readonly span: SourceSpan;
 }
 
@@ -678,7 +679,7 @@ export interface TypeTestExpression {
 
 export interface InteractionExpression {
   readonly kind: "interactionExpression";
-  /** `boolean` is an `askChoice` without options, which shows the default yes/no buttons; `booleans` is `askBooleans`. */
+  /** `boolean` is `askBoolean` and `booleans` is `askBooleans`. */
   readonly interactionKind:
     | "text"
     | "number"
@@ -699,25 +700,22 @@ export interface InteractionExpression {
    * speaker's default. Only an ask with a question has one.
    */
   readonly presentation: ObjectLiteral | null;
-  /**
-   * The question, said in the chat by its speaker before the field or the buttons open: `askChoice`'s from `message:`,
-   * another ask's written first, without a name.
-   */
+  /** The question of a basic ask, said in the chat by its speaker before the field opens. */
   readonly question: Expression | null;
   /** The `hint:` text shown in the field only; its position against `prefill:` gives their evaluation order. */
   readonly hint: Expression | null;
-  /** The `prefill:` answer that a basic ask's field starts with, or the value of `askChoice`'s preselected button. */
+  /** The `prefill:` answer that a basic ask's field starts with. */
   readonly prefill: Expression | null;
   readonly options: readonly InteractionChoiceOption[];
   /**
-   * The named arguments of `askForm` and `askBooleans`, such as `fields:` and `texts:`, in written order; empty for
-   * other asks.
+   * The named arguments of `askForm`, `askBoolean`, and `askBooleans`, such as `fields:` and `yesText:`, in written
+   * order; empty for other asks.
    */
   readonly formArguments: readonly FormArgument[];
   readonly span: SourceSpan;
 }
 
-/** One named argument of `askForm` or `askBooleans`, such as `fields: { ... }`. */
+/** One named argument of `askForm`, `askBoolean`, or `askBooleans`, such as `fields: { ... }`. */
 export interface FormArgument {
   readonly name: Identifier;
   readonly value: Expression;
@@ -726,7 +724,7 @@ export interface FormArgument {
 /** One compact `askChoice` option: an optional authored value before `:`, then its expression. */
 export interface InteractionChoiceOption {
   readonly kind: "interactionChoiceOption";
-  readonly value: Identifier | NumberLiteral | BooleanLiteral | null;
+  readonly value: Identifier | NumberLiteral | null;
   readonly colonSpan: SourceSpan | null;
   readonly expression: Expression;
   readonly separatorSpan: SourceSpan | null;
@@ -735,6 +733,7 @@ export interface InteractionChoiceOption {
 
 export interface Identifier {
   readonly kind: "identifier";
+  /** The name as written; a property access's may be `random()`, a list's or set's draw, its `()` part of the name. */
   readonly name: string;
   readonly span: SourceSpan;
 }

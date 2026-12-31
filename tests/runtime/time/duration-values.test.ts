@@ -78,7 +78,7 @@ test("duration arithmetic and cross-unit comparisons follow V30 section 35", () 
         [
           'say "${90 seconds > 1 minute} ${90 s == 1.5 min} ${60 min == 1 h} ${59 s >= 1 min}"',
           'say "${1 min + 30 s} ${1 min - 90 s} ${2 * 30 s} ${30 s * 3} ${1 h / 4}"',
-          'say "${1 h / 30 min} ${[5 s].random} ${10 s != dynamic(10)} ${10 s == dynamic(10000)}"',
+          'say "${1 h / 30 min} ${[5 s].random()} ${10 s != dynamic(10)} ${10 s == dynamic(10000)}"',
           "exit",
         ].join("\n"),
     ),

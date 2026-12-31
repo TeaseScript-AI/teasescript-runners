@@ -189,7 +189,7 @@ export const VALUE_SHARING_CLASS_ROWS = [
     "ys.add({g: root, h: 1})",
     "ys.add({g: root, h: 1})",
     "let n: integer = ys[0].h",
-    "repeat ys.random.g.f0 {}",
+    "repeat ys.random().g.f0 {}",
   ],
   [
     "class: adds of lists, a store to the source after the third",
@@ -217,7 +217,7 @@ export const VALUE_SHARING_CLASS_ROWS = [
     "  ys.add(xs.get(0, default: root))",
     "  repeat ys.last.f0 {}",
     "}",
-    "repeat ys.random.f1 {}",
+    "repeat ys.random().f1 {}",
   ],
   [
     "class: adds of otherwise values after a host value",
@@ -497,7 +497,7 @@ export const VALUE_SHARING_CLASS_ROWS = [
     "let root = {f0: [1, raw][1], f1: [1, raw][1]}",
     "let a0 = root",
     "let a1 = root",
-    'let box = askChoice {text: "0", value: askChoice [{text: "x", value: a0}]}, {text: "1", value: askChoice [{text: "y", value: a1}]}',
+    'let box = askChoice {text: "0", value: askChoice {text: "x", value: a0}}, {text: "1", value: askChoice {text: "y", value: a1}}',
     "let n: string = box.f0",
   ],
   [
@@ -505,10 +505,10 @@ export const VALUE_SHARING_CLASS_ROWS = [
     "let raw = hostValue",
     "let root = {f0: [1, raw][1], f1: [1, raw][1]}",
     "let ys = []",
-    'ys.add(askChoice [{text: "x", value: root}])',
-    'ys.add(askChoice [{text: "x", value: root}])',
-    'ys.add(askChoice [{text: "x", value: root}])',
-    'ys.add(askChoice [{text: "x", value: root}])',
+    'ys.add(askChoice {text: "x", value: root})',
+    'ys.add(askChoice {text: "x", value: root})',
+    'ys.add(askChoice {text: "x", value: root})',
+    'ys.add(askChoice {text: "x", value: root})',
     "repeat ys[0].f0 {}",
   ],
 ] as const;

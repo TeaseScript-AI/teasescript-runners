@@ -291,7 +291,7 @@ test("a prepared path walks its steps as today's: properties, indexes, a list's 
         [5, "failed"],
       ],
     ],
-    ...["first", "last", "random"].map(
+    ...["first", "last", "random()"].map(
       (element): [string, string[], [SerializableRuntimeValue, string][]] => [
         `hostValue.${element}.x = 2\nexit`,
         ["TSV043", "TSV043"],
@@ -674,7 +674,7 @@ test("a prepared path runs its steps in V30 §5's order: each index's key is eva
 });
 
 test("a prepared path's random step draws at its step, before a later key draws", async () => {
-  const w = new Written("hostValue.a.random[hostValue.b.random].x = 9\nexit", {
+  const w = new Written("hostValue.a.random()[hostValue.b.random()].x = 9\nexit", {
     warnings: ["TSV043", "TSV043", "TSV043", "TSV043", "TSV043", "TSV043", "TSV043"],
   });
   const { index, instruction } = w.at("prepareReference");
@@ -700,7 +700,7 @@ test("a store's left operand read through its reference is what the reference le
   const cases: [string, string[], Root, SerializableRuntimeValue | undefined][] = [
     ["let o = { x: 1 }\no.x += 1\nsay o, instant\nexit", [], field("o"), undefined],
     [
-      "hostValue.random.n += 1\nexit",
+      "hostValue.random().n += 1\nexit",
       ["TSV043", "TSV043", "TSV043"],
       global("hostValue"),
       list(object({ n: 1 }), object({ n: 2 }), object({ n: 3 })),

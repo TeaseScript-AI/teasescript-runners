@@ -28,8 +28,3 @@ export function kindBits(kind: ValueKind): Allowed {
 export function tagBits(tag: ItemTag): Allowed {
   return tag === "unknown" ? EVERY : tag === "empty" ? 0 : kindBits(tag);
 }
-
-/** Whether a proof at a read, `null` for none, leaves a value of kind `tag` possible there. */
-export function leaves(allowed: Allowed | null, tag: ItemTag): boolean {
-  return allowed === null || (tagBits(tag) & allowed) !== 0;
-}

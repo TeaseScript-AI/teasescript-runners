@@ -30,7 +30,7 @@ test("a call with too many arguments says what else the function takes", () => {
     ["let x = toJson([1], 2)", `toJson() takes 1 argument (value), received 2. ${files}`],
     [
       "let x = random(1, 6)",
-      "random() takes no arguments, received 2. 'random()' gives a number from 0 up to, but not including, 1. 'randomInteger(1..=6)' gives a whole number from 1 through 6. '.random' after a non-empty list gives one of its elements.",
+      "random() takes no arguments, received 2. 'random()' gives a number from 0 up to, but not including, 1. 'randomInteger(1..=6)' gives a whole number from 1 through 6. '.random()' after a non-empty list gives one of its elements.",
     ],
     [
       "let x = randomInteger(1, 6)",

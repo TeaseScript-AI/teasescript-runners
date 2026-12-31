@@ -349,12 +349,11 @@ export const DECLARED_REFUSALS: readonly {
       refused: `${sample.prelude}${sample.command}`,
       // (where the host global is refused, a value of the position's kind: `askBooleans`' texts and cancel shorthand and
       // `askForm`'s submit shorthand, which take only proven text; a cue's position, a date or time prefill, `askForm`'s
-      // `onTimeout:` and a field's `optional:`, #5691; the only option of `askChoice`)
+      // `onTimeout:` and a field's `optional:`, #5691)
       admitted: commandWith(
         sample.row,
         sample.operand,
         {
-          "askChoice.only": '["A"]',
           "askBooleans.texts": '["A"]',
           "askBooleans.cancel": '"No"',
           "askForm.submit": '"Go"',

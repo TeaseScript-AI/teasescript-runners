@@ -76,7 +76,7 @@ const ASK_POSITIONS: ReadonlySet<string> = new Set([
   "askText.prefill",
   "askNumber.prefill",
   "askInteger.prefill",
-  "askChoice.prefill",
+  "askBoolean.prefill",
   "askBooleans.question",
   "askBooleans.texts",
   "askBooleans.prefill",
@@ -360,7 +360,7 @@ function valueKinds(items: readonly Item[]): readonly ValueKind[] {
 const TEXT_RUNS: ReadonlySet<string> = new Set([
   "askNumber.prefill",
   "askInteger.prefill",
-  "askChoice.prefill",
+  "askBoolean.prefill",
 ]);
 
 /**

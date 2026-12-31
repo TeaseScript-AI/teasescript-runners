@@ -240,6 +240,12 @@ const MALFORMED: readonly (readonly [
     ".images[1] must follow the one before it in path order",
   ],
   [
+    "a version of 0",
+    "repeat",
+    (facts) => (facts.release = { version: "0.0", updatedBySave: false }),
+    ".release.version must be whole numbers above 0",
+  ],
+  [
     "storage types out of order",
     "repeat",
     (facts) =>

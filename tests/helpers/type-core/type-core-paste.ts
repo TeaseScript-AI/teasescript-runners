@@ -65,7 +65,7 @@ const RECEIVERS: readonly (readonly [string, string, string])[] = [
   ["null element", 'let boxes = [{n: 2, text: "hello", items: [1]}, null]', "boxes[1]"],
   [
     "null dict value",
-    'let maybe = dict{a: {n: 2, text: "hello", items: [1]}, b: null}.values.random',
+    'let maybe = dict{a: {n: 2, text: "hello", items: [1]}, b: null}.values.random()',
     "maybe",
   ],
   [
@@ -257,18 +257,18 @@ const NULLABLE: readonly (readonly [Offer, readonly string[]])[] = [
   // (read by an index, which may be absent: a warning's own read, which its program already performs, wrapped in
   // place; or a variable's)
   [{ name: "null element", setup: "let xs = [4, null]", expression: "xs[1]" }, NUMBER_SITES],
-  [{ name: "null value", setup: "let x = [4, null].random", expression: "x" }, NUMBER_SITES],
+  [{ name: "null value", setup: "let x = [4, null].random()", expression: "x" }, NUMBER_SITES],
   ...[
     { name: "null element's length", setup: 'let xs = ["ab", null]', expression: "xs[1].length" },
-    { name: "null value's length", setup: 'let x = ["ab", null].random', expression: "x.length" },
+    { name: "null value's length", setup: 'let x = ["ab", null].random()', expression: "x.length" },
     {
       name: "null property's length",
-      setup: 'let holder = {t: ["ab", null].random}',
+      setup: 'let holder = {t: ["ab", null].random()}',
       expression: "holder.t.length",
     },
     {
       name: "null dict value's length",
-      setup: 'let x = dict{a: "ab", b: null}.values.random',
+      setup: 'let x = dict{a: "ab", b: null}.values.random()',
       expression: "x.length",
     },
     // (a subject whose own text holds an ellipsis, which is no placeholder)
@@ -442,10 +442,10 @@ export function pasteCases(sample = false): PasteCase[] {
             "let ns = [2]",
             "let boxes = [{n: 2}, null]",
             "let maybe = boxes[1]",
-            "let held = dict{a: {n: 2}, b: null}.values.random",
+            "let held = dict{a: {n: 2}, b: null}.values.random()",
             "let outer = {inner: boxes[1]}",
             "let fine = {n: 2}",
-            "let maybeN = [2, null].random",
+            "let maybeN = [2, null].random()",
             site.before,
           ]
             .filter((line) => line !== "")

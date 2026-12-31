@@ -433,7 +433,7 @@ or `x % (2 - 2)`. Any other step is checked when it runs, and one that has no re
 
 ### Randomness
 
-All random operations use one deterministic session RNG. This includes list `.random`, list selection in `${...}` interpolation, random ranges, script globs, and the built-in random functions.
+All random operations use one deterministic session RNG. This includes `random()` of a list or a set, list selection in `${...}` interpolation, random ranges, script globs, and the built-in random functions.
 
 ```text
 let value = random()
@@ -463,7 +463,7 @@ The range itself defines whether the upper bound is inclusive or exclusive. `ran
 **Status:** Accepted (Owner decision, 2026-10-07)
 
 `randomWeighted` chooses with a chance in proportion to a weight. Given a dict, it returns one of its keys, weighted by
-the values; given a list of objects and `weight:`, it returns a copy of one element, like `.random`, weighted by that
+the values; given a list of objects and `weight:`, it returns a copy of one element, like `random()` of a list, weighted by that
 property:
 
 ```text
@@ -531,7 +531,7 @@ Rules:
 - The compiler warns (`TSV077`) where `b` holds, at any depth, something the player sees or answers: an ask,
   `askImage`, `takePhoto`, a lock call ([§13](#encryption)), a `say`, a button, a permanent button, a popup, a camera
   view, media, or a timer used as a value. A form in the right side of an `and` or `or` inside `b` belongs to that
-  operator's warning. `askChoice("A?") and askChoice("B?")` asks the second question only after a yes. To ask both,
+  operator's warning. `askBoolean("A?") and askBoolean("B?")` asks the second question only after a yes. To ask both,
   where `b` does not rely on `a`, keep each answer in a variable and join the variables; to ask the second only after a
   yes without a warning, write an `if` inside an `if`. A function's body and a method are outside the rule, but the
   forms in their arguments count. A plain calculation such as `x != null and x.length > 3` gets no warning.
@@ -669,8 +669,8 @@ a.b[1].name = h()    // the element that is second after the removal gets the na
   `[announcer][0].samples[k]` reads `samples` after its key, as `announcer.samples[k]` does. A variable in parentheses
   is a path, not a calculated receiver, since parentheses group without making a value: after `let x = [1, 2]`,
   `(x).contains(x.removeFirst())` is `false`, as `x.contains(x.removeFirst())` is.
-- The selectors `first`, `last` and `random` of a list are indexes in other words: each is resolved to a position when
-  the path is resolved (`random` draws once), and the path is used at that position. A set has no positions: its
+- The selectors `first`, `last` and `random()` of a list are indexes in other words: each is resolved to a position when
+  the path is resolved (`random()` draws once), and the path is used at that position. A set has no positions: its
   selector gives the member when the path is resolved, a copy ([§16](#16-lists)), or the speaker it reaches, from which
   the path goes on. `keys` and `values` are read where the path is used, as any property is.
 
@@ -1474,7 +1474,7 @@ Rules:
   host page provides, as in `global level: integer = hostLevel`, with the warning for outside data and a check against
   the global's type when the session starts. A `script(...)` reference ([§29](#29-script-files-and-paths)) counts as a
   literal, with arguments under the same rules.
-  It may not use local values, interactions, other calls, or random numbers, including the element that `.random` or a
+  It may not use local values, interactions, other calls, or random numbers, including the element that `random()` or a
   list in `${...}` selects, or read a global initialized after it. These rules also hold inside a `load` default.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave` when #7203 builds it.
 - Types follow the `let` rules above, across all files. Values are checkpointed and live for the session; `save` and
@@ -1713,18 +1713,19 @@ if reward is integer {
   [§35](#35-date-time-and-durations).
 - A test works on every value, including untyped storage, host data, and parameters without a type. The operand is
   evaluated once, and the test has no side effects.
-- A test always answers `true` or `false`, also where a step on the path it tests leads to nothing: a property, a dict
-  key or a list index that is missing, a negative index, or the `first`, `last` or `random` of an empty list or set.
-  What is missing counts as `null` ([ADR 0021](../decisions/0021-static-types.md) rule 4.6). So with an `s` that has no
-  `volume`, `s.volume is integer` and `s.volume is not null` are `false`, and `s.volume is integer?` and
-  `s.volume is null` are `true`. The rest of the path does not run: in `rows[9][next()] is integer`, `next()` is not
-  called when `rows` has no index 9. `==` and `!=`, with any value, and the value of a `switch` count what is missing as
-  `null` too when #9435 builds it (owner decision, 2026-12-30; rule 4.6 there, which also says how a misspelled name is
-  caught); until then such a comparison stops the script. Any other use, such as `game["score"] > 5`, still stops it.
-  - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`. A calculation stops the
-    script as anywhere, as in `toys["x${names[9]}"] is integer`, and so do a call's arguments. A `switch` with type cases
-    ([§32](#32-switch-statements)) stops too, until #9435 builds rule 4.6; then a missing value counts as `null` there as
-    well, and the `switch` goes on to `default` unless a case takes `null`.
+- A test always answers, also where a step on the path it tests leads to nothing: a property, a dict key or a list index
+  that is missing, a negative index, or the `first`, `last` or `random()` of an empty list or set. The tested paths are
+  the value of `is` and `is not`, each side of `==` and `!=`, and the value of a `switch`
+  ([§32](#32-switch-statements)). What is missing counts as `null` there
+  ([ADR 0021](../decisions/0021-static-types.md) rule 4.6, which also says how a misspelled name is caught). So with an
+  `s` that has no `volume`, `s.volume is integer`, `s.volume is not null` and `s.volume == 5` are `false`, and
+  `s.volume is integer?`, `s.volume is null` and `s.volume != 5` are `true`; two missing things are equal; and a
+  `switch` goes on to `default` unless a case takes `null`. The rest of the path does not run: in
+  `rows[9][next()] == 5`, `next()` is not called when `rows` has no index 9. The other side of `==` still runs.
+  - Any other use of something missing still stops the script: `game["score"] > 5`, a bare `if game["met"]`,
+    `let mood = game["mood"]`, a call's argument, and a calculation on a tested path, as in
+    `game["score"] + 1 == 4` or `toys["x${names[9]}"] is integer`. `game["met"] == true` goes on.
+  - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`.
   - A step on a value of another type still stops the script, such as a property of a number or of `null`
     ([ADR 0021](../decisions/0021-static-types.md) rule 4.6 says what replaces this when #7927 builds it), and so does an
     index that is not a whole number. A property that the compiler knows is missing is still a compile error
@@ -1761,7 +1762,7 @@ let level: integer = saved   // valid: saved is an integer here
 - A check on a stable path narrows like a check on a variable. A path is a variable followed by properties
   (`shed.locked`, `door.lock.code`), fixed indexes (`items[0]`), fixed keys (`toys["collar"]`), or indexes and keys
   held in plain variables (`items[i]`, `toys[name]`), in any combination (`rooms[i].door.locked`). Each read must
-  select the same stored value: an operation that selects anew, such as `.random`, is not a path.
+  select the same stored value: an operation that selects anew, such as `random()`, is not a path.
 - A check holds in the places listed above, and only where every route into the place establishes it, also at labels and
   in called files. A function, timer, media, or button body does not inherit the checks of the code around it.
   [ADR 0021](../decisions/0021-static-types.md) rule 5.5 changes that for a function when #7927 follows values into
@@ -1902,13 +1903,13 @@ the side of a test that no call can take, or in what a followed variable leaves 
 A value that a run makes unfit for a later use, through branches, calls, or buttons, is a compile error only where that
 run can really happen, never for a path that exists only in the compiler's analysis, and only where the compiler can
 prove the run. After an unconditional `backpack.add("key")` before `let copy = backpack`, `copy.add(3)` is a compile
-error. So it is where only one answer adds the key, as after `if askChoice "Key?" { backpack.add("key") }`: the first
+error. So it is where only one answer adds the key, as after `if askBoolean "Key?" { backpack.add("key") }`: the first
 store into `backpack` in source order is text, and the copy takes its source's type (owner decision, 2026-11-29). In
 this script, a run that adds the key and then makes the copy exists only in the compiler's analysis, so it is never a
 compile error:
 
 ```text
-let hasKey = askChoice "Do you have the key?"
+let hasKey = askBoolean "Do you have the key?"
 let backpack = []
 if hasKey {
     backpack.add("key")
@@ -1926,7 +1927,7 @@ variables followed as far as that works reliably (2026-12-29; not built: #7927;
 is their assistant's reading.
 
 The required-check rules are not affected: a use that needs a check and has none on some route stays a compile error,
-as `n + 1` does after `let n = 1` and `if askChoice "Clear?" { n = null }` ([narrowing](#type-tests-and-narrowing)),
+as `n + 1` does after `let n = 1` and `if askBoolean "Clear?" { n = null }` ([narrowing](#type-tests-and-narrowing)),
 until #7927 builds [ADR 0021](../decisions/0021-static-types.md) rule 1.10, which makes it a warning (owner decision,
 2026-12-29). Today the error also holds where two conditions exclude each other: after `if c { n = null }`, a use of
 `n` inside `if not c { … }` still needs its check. By that rule it gets nothing, or a warning as long as the compiler
@@ -2542,8 +2543,8 @@ Only `player`, which has no block, takes a custom property from an assignment ([
 A read or store, including `+=` and `-=`, is a compile error when every receiver it can reach lacks the property.
 The error names the properties the receiver can have and, where known, points to its literal. For names known only
 when the script runs, use a dict ([§40](#40-dictionaries)). Where some receiver it can reach may lack the property,
-the compiler warns and checks the receiver when the script runs, but for a read that `is` tests, which answers
-([§13](#type-tests-and-narrowing)); where every one has it, no warning is given:
+the compiler warns and checks the receiver when the script runs, but for a read on a tested path, where the test
+answers ([§13](#type-tests-and-narrowing)); where every one has it, no warning is given:
 
 ```text
 say door.colour                    // compile error that names name and locked
@@ -2646,20 +2647,21 @@ List properties:
 items.length
 items.first
 items.last
-items.random
+items.random()
 ```
 
-`items.random` explicitly selects one element using the deterministic session RNG. It works for value lists and object lists:
+`items.random()` explicitly selects one element using the deterministic session RNG. It takes no arguments, and has its
+parentheses because each use draws again: a name after a dot has `()` when it does something or makes something new, and
+none when it is what a thing has (owner decisions, 2026-12-30, [ADR 0042](../decisions/0042-parentheses.md)). No value
+but a list or a set has it, also not an object with a property named `random`. It works for value lists and object lists:
 
 ```text
-let chosenName = playerProfile.petNames.random
-let stranger = speakers.random
+let chosenName = playerProfile.petNames.random()
+let stranger = speakers.random()
 ```
 
-[ADR 0042](../decisions/0042-parentheses.md), accepted and not yet built (#9486), writes this draw as `items.random()`
-in place of `items.random`, for a list and, by the assistant's reading, a set. By its general rule a name after a dot
-has `()` when it does something or makes something new, and none when it is what a thing has (owner decisions,
-2026-12-30).
+Written `items.random`, a draw is a compile error, `TSV043`, whose text names `items.random()` (owner decision,
+2026-12-30, #9486).
 
 A list holds at most 1,000,000 elements, a set 1,000,000 members, and a dict 1,000,000 keys; an operation that would
 make one longer is runtime error `TSR088` (owner decision, 2026-10-17). Accepted and not yet implemented (owner
@@ -2714,7 +2716,7 @@ say "${picks}"  // compile error, also on a draw that would select "Ada"
 Object lists remain valid lists; select from them explicitly:
 
 ```text
-let stranger = speakers.random
+let stranger = speakers.random()
 ```
 
 `say` is also a debugging aid for whole values. Like Python's `print`, it shows text, numbers, `true` and `false`,
@@ -2754,7 +2756,7 @@ state at the moment `say` runs. Message markup is not applied to the notation.
 Other text fields, such as a button label, an ask question, an input hint, the `text` of a choice object, a timer label,
 or a speaker's name or title, do not select from a list. A list there is a compile error when the compiler can see it,
 such as a list literal or a variable that holds a list, and a runtime error otherwise; the message points to `"${list}"`
-and `list.random`. Another value a text field cannot show, such as an object or a range, is likewise a compile error
+and `list.random()`. Another value a text field cannot show, such as an object or a range, is likewise a compile error
 when the compiler can see it. A list as a whole `askChoice` option instead gives one button per element
 ([§19](#19-choices)).
 
@@ -2768,7 +2770,7 @@ say "Today I will call you ${playerProfile.petNames[1]}"
 To reuse one random choice, select it explicitly and store the resulting value:
 
 ```text
-let chosenName = playerProfile.petNames.random
+let chosenName = playerProfile.petNames.random()
 
 say "From now on, you are my ${chosenName}"
 say "Come here, ${chosenName}"
@@ -2800,7 +2802,7 @@ load storageKeys
 playVideo videos
 ```
 
-Those examples require an explicit element or `.random` where the receiving API permits the selected element type.
+Those examples require an explicit element or `random()` where the receiving API permits the selected element type.
 
 Runtime behavior:
 
@@ -2830,7 +2832,7 @@ Runtime behavior:
   handles, script references, and regexes. Collections nest in every direction, such as sets of lists, sets in dicts, and lists in lists. A set keeps
   the first of members that are equal (`==`), in insertion order, so `set[[1, 2], [1, 2]]` has one member, and its
   `contains(value)` and `remove(value)` use the same equality. A member is copied when it is added, and `.first`,
-  `.last`, `.random`, and a `for` loop give copies, so changing one does not change the set.
+  `.last`, `random()`, and a `for` loop give copies, so changing one does not change the set.
 - As every operand ([§5](#operands-are-read-when-they-are-evaluated)), those of `==` and `!=` are read when they are
   evaluated, left to right, so a change made while evaluating the right operand does not affect the left one:
   `items == [items.removeAt(0)]` is `true` for `items = [1]`.
@@ -2840,10 +2842,10 @@ Runtime behavior:
 - `removeAt(index)` removes the element at a zero-based index and moves later elements forward. Its index is checked
   as an index is, and an invalid one raises the same runtime error as indexing.
 - `removeFirst()` and `removeLast()` on an empty list raise a runtime error, like `.first` and `.last`. `.first`,
-  `.last`, `.random`, `removeFirst()`, and `removeLast()` on a list that the compiler can prove is empty at that use
+  `.last`, `random()`, `removeFirst()`, and `removeLast()` on a list that the compiler can prove is empty at that use
   are compile errors ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)); a list that may be empty keeps
-  the runtime error. Except on a tested path ([§13](#type-tests-and-narrowing)): a type test of `.first`, `.last` or
-  `.random` of an empty list answers, also where the compiler can prove that it is empty.
+  the runtime error. Except on a tested path ([§13](#type-tests-and-narrowing)): a test of `.first`, `.last` or
+  `random()` of an empty list answers, also where the compiler can prove that it is empty.
 - `add(value)`, `addAll(other)`, `remove(value)`, `clear()`, `sort()`, `shuffle()`, and `reverse()` return `null`.
   Set `remove(value)` of an absent value is a no-op: the set stays unchanged and execution continues without an error
   or warning.
@@ -3316,7 +3318,7 @@ value is what `askChoice` returns. Options are comma-separated; the interaction 
 transcript) is defined in [ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice). It was named
 `choose` until the owner decision on #830 (2026-10-11), so that every request that waits for the player's answer starts
 with `ask`; `choose` stays protected, and each use is a compile error that names `askChoice`.
-Its question, its parentheses, and the accepted changes that are not built yet are in
+This section describes `askChoice` as it compiles today; its accepted change is in
 [§20](#askchoice-questions-askchoices-and-greyed-out-buttons).
 
 ```text
@@ -3327,9 +3329,8 @@ if action == "open" {
 }
 ```
 
-An option may have a value written before `:`. An identifier returns text, a numeric literal its number, an `integer` or
-a `number` as written, and `true` and `false` a boolean. An option without a written value returns itself, with its own
-type:
+An option may have a value written before `:`. An identifier returns text and a numeric literal returns its number, an
+`integer` or a `number` as written. An option without a written value returns itself, with its own type:
 
 ```text
 let answer = askChoice back: "Back", "Spanking", "Lines"   // "back", "Spanking", or "Lines"
@@ -3394,7 +3395,7 @@ Rules:
 
 **Status:** Accepted (Owner decision on #512, 2026-10-08).
 
-A `prefill:`, at most once, anywhere after the options, preselects the button whose value it gives:
+A trailing `prefill:`, at most once and after the options, preselects the button whose value it gives:
 
 ```text
 let action = askChoice stay: "Stay", leave: "Leave", prefill: "leave"
@@ -3412,8 +3413,8 @@ let next = askChoice 6, 7, 8, 9, prefill: level
 - A preselected button is marked, and Space in the empty message field activates it
   ([playroom-ui/ANSWER-AND-USE-DIALOGS.md](../ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md#foreground-interaction-presentation)); it is never chosen by
   itself. Without `prefill:` no button is preselected.
-- `prefill` and `message` are reserved in an `askChoice`, so no option can be labelled with them; write such a button as
-  `{ value: "prefill", text: "..." }`.
+- `prefill` is reserved after the options of a compact `askChoice`, so no option can be labelled `prefill:`; write such
+  a button as `{ value: "prefill", text: "..." }`.
 
 ## 20. Input functions
 
@@ -3443,18 +3444,21 @@ the two options may be written in either order.
 The question is said once: a refused answer, an interrupting block, or a restored checkpoint does not say it again. It
 accepts what a field text accepts, so a list is an error. Without a question nothing is said, and the ask only opens
 its input, so a question said earlier, such as with `say prose`, is enough. In the head of `if`, `while`, `repeat`,
-`for`, or `switch`, the `{` of the block ends a compact ask or `askChoice`, so `if askChoice { ... }` asks without a
+`for`, or `switch`, the `{` of the block ends a compact ask or `askChoice`, so `if askBoolean { ... }` asks without a
 question.
 
 An ask's question is shown as `say` shows a message (owner decision on #832, 2026-10-11): `bubble(options)` or
 `prose(options)` after `as speaker` and before the question chooses its mode, with the options of `say`
 ([§37](#message-presentation-defaults-and-overrides)), which are evaluated once, before the question. Without a mode
-the speaker's mode applies, a bubble by default. This holds for every ask, also when it names its question `message:`.
+the speaker's mode applies, a bubble by default. Today this holds for the asks that take a question: the basic asks,
+`askBoolean`, `askForm`, `askBooleans`, and `askImage`, also when an ask other than `askForm` names its question
+`message:`. The accepted change to `askChoice`, `askChoices` and `askForm` is
+[below](#askchoice-questions-askchoices-and-greyed-out-buttons).
 
 ```text
 let name = askText prose "What is your name?"
 let count = askInteger as mistress prose(align: "center") "How many?", prefill: 3
-let ok = askChoice bubble(background: "gold") "Ready?"
+let ok = askBoolean bubble(background: "gold") "Ready?"
 let name = askText prose() ("What is your name?", hint: "Type your name")
 let picture = askImage prose ("Show me your setup", hint: "Attach a photo")
 let picture = askImage as mistress ("Show me your setup")
@@ -3464,11 +3468,8 @@ The mode is read as for `say`. The word is a mode when the question follows it, 
 parentheses of the ask follow them; otherwise it is part of the question, so `askText prose("Name?")` asks the value of
 a call to a function `prose`, and a variable `prose` stays a question. `askImage`, which always takes parentheses, also
 takes `askImage prose (...)`, with a speaker `askImage as mistress prose (...)`. A mode needs a question:
-`askText prose hint: "Help"` and `askChoice prose "Yes", "No"` are compile errors.
-
-At `askChoice` the options or `message:` follow the mode. Before a `[` it is read as for `say`, too:
-`askChoice prose ["Yes", "No"], message: "Ready?"` has a mode and a list, and `askChoice prose[0], "No"` an element of a
-variable `prose`.
+`askText prose hint: "Help"` is a compile error. Today `askChoice` has no question, so it takes no mode; say the
+question before it, as in `say prose "Which one?"`.
 
 ### Text input
 
@@ -3619,26 +3620,39 @@ removes it.
 
 ### Boolean input
 
-**Status:** Accepted; implemented (Owner decisions, 2026-10-13 and 2026-11-29).
+**Status:** Accepted; implemented in both forms (compact form: Owner decision on #512, 2026-10-08).
 
 ```text
-let answer = askChoice("Continue?")
-if askChoice "Ready?" {
+let answer = askBoolean("Continue?")
+if askBoolean "Ready?" {
     say "Then we begin."
 }
-let ok = askChoice as mistress message: question, prefill: true
+let ok = askBoolean as mistress "Ready?", yesText: "Sure!", noText: "No, thanks"
 ```
 
-An `askChoice` with no buttons of its own asks yes or no: it shows "Yes", which returns `true`, and "No", which returns
-`false`, so it returns a `boolean`. Its question is its one text or its `message:`
-([the forms](#askchoice-questions-askchoices-and-greyed-out-buttons)). For other texts, write the two buttons:
-`askChoice true: "Sure!", false: "No, thanks", message: "Ready?"`.
+Custom boolean labels:
 
-`prefill: true` or `prefill: false` preselects the Yes or No button as `askChoice` preselects any
-([§19](#preselected-button)): it is marked and Space activates it, but it is never chosen by itself. As for another
-ask's prefill, one that is `null` or blank text when the buttons open preselects none, and any other value that is not
-`true` or `false` is invalid. That is a compile error where the compiler can prove it, as for `prefill: 1`, and
-otherwise a runtime error before the buttons open.
+```text
+let answer = askBoolean(
+    message: "Continue?",
+    yesText: "Continue",
+    noText: "Stop"
+)
+```
+
+`askBoolean(...)` returns `boolean`. It shows two buttons: `yesText:`, by default `"Yes"`, returns `true`, and
+`noText:`, by default `"No"`, returns `false`; the player's answer is the chosen button's text. As for a basic ask, the
+compact and parenthesized forms mean the same, `as speaker` comes before the arguments, and the question, which may
+instead be named `message:`, is said once by the asking speaker before the buttons open. The question and the button
+texts are evaluated once, in written order, and accept what a field text accepts. `prefill: true` or `prefill: false`
+preselects the Yes or No button as `askChoice` preselects one ([§19](#preselected-button)): it is marked and Space
+activates it, but it is never chosen by itself. Without `prefill:` neither button is preselected. As for another ask's
+prefill, one that is `null` or blank text when the buttons open preselects none, and any other value that is not `true`
+or `false` is invalid. That is a compile error where the compiler can prove it, as for `prefill: 1`, and otherwise a
+runtime error before the buttons open.
+
+`askChoice` replaces `askBoolean` ([below](#askchoice-questions-askchoices-and-greyed-out-buttons)); the build of
+#1111 removes `askBoolean` with its `yesText:` and `noText:`.
 
 ### Multiple boolean choices
 
@@ -3661,21 +3675,20 @@ same order, so texts may repeat; the lists must have the same non-zero length. W
 `null` only when cancelled. The message, as the form's question, may also come first without a name, and the form is
 implemented with `cancel:` ([runtime/INTERACTIONS.md](../runtime/INTERACTIONS.md#forms)). Like `askForm`, it has a
 compact form that means the same, and `as speaker` comes before the arguments:
-`let toys = askBooleans as mistress "Which toys?", texts: names, prefill: saved`.
+`let toys = askBooleans as mistress "Which toys?", texts: names, prefill: saved`. `askBoolean(...)` stays a separate
+two-button question that completes when either button is chosen.
 
 `askChoices` replaces `askBooleans` ([below](#askchoice-questions-askchoices-and-greyed-out-buttons)); the build of
 #1111 removes it.
 
 ### `askChoice` questions, `askChoices`, and greyed-out buttons
 
-**Status:** Accepted (Owner decisions, 2026-10-13 and 2026-11-29). Built: `message:` in `askChoice` and `askForm`, the
-modes with it, the parenthesized form of `askChoice`, its `true:` and `false:`, the default yes/no buttons, and the
-error for one button by itself. The rest, a dict as buttons among it, is not built: #1111.
+**Status:** Accepted (Owner decisions, 2026-10-13 and 2026-11-29). Not built: #1111.
 
 `askChoices` replaces `askBooleans`. `askNumbers` and `askIntegers` go: `askForm` does their work, with one field per
-value, each with its own name, type and start value, and no parallel lists. `askChoice` replaces the earlier
-`askBoolean`, which is removed with its `yesText:` and `noText:`, with no alias and no special error; the importer and
-the converted Teases are adapted.
+value, each with its own name, type and start value, and no parallel lists. `askChoice` replaces `askBoolean`.
+`askBoolean`, `yesText:` and `noText:` are removed, with no alias and no special error; the importer and the converted
+Teases are adapted.
 
 A question and yes/no buttons:
 
@@ -3697,8 +3710,7 @@ A question and yes/no buttons:
   `askChoice 5` and a single choice object.
 - An option given by a variable or another expression must be a list, set or dict of buttons. A `string`-typed one, or
   one whose type is unclear, is a compile error that names `askChoice message: x`, so each line shows whether it asks a
-  question or offers buttons. A list, set or dict that may be `null` offers buttons: it is checked for `null` first, as
-  everywhere ([§13](#13-explicit-types)), and a run that brings `null` stops there.
+  question or offers buttons.
 - A dict as buttons: the key is the value and the entry is the label.
 - `askChoices` takes the same option forms as `askChoice`. Its `message:` is optional, `prefill:` is a list of
   values, the result is the list of checked values, and it ends with Continue.
@@ -3742,9 +3754,8 @@ let settings = askForm as mistress "Adjust your settings", hint: "Change values,
 say "${settings.name}: impact ${settings.impact}"
 ```
 
-As for a basic ask, the compact and parenthesized forms mean the same, the optional question, written first or as
-`message:`, is said once by the asking speaker before the form opens, and `hint:` is help shown in the composer only.
-`fields:` is an object or a dict of
+As for a basic ask, the compact and parenthesized forms mean the same, the optional question is said once by the asking
+speaker before the form opens, and `hint:` is help shown in the composer only. `fields:` is an object or a dict of
 fields. `submit:` (default `"OK"`) and `cancel:` take text or a button object `{ text, background? }`, and `outro:` takes
 text. The arguments are evaluated once, in written order, before the question is said; an edit or a restore does not
 evaluate them again.
@@ -3917,7 +3928,7 @@ still confirms:
 let name = askText("What is your name?", prefill: "Ada")
 let minutes = askNumber("Corner time?", prefill: cornerBase + playerLevel)
 let count = askInteger("How many?", prefill: 10)
-let answer = askChoice("Continue?", prefill: true)
+let answer = askBoolean("Continue?", prefill: true)
 let day = askDate("Which date?", prefill: getDate())
 ```
 
@@ -3926,7 +3937,7 @@ let day = askDate("Which date?", prefill: getDate())
 | `askText(...)`, `askTyping(...)`                   | `string` with a non-whitespace character    |
 | `askNumber(...)`                                   | `number` or `integer`                       |
 | `askInteger(...)`                                  | `integer`                                   |
-| `askChoice(...)` with the default yes/no buttons   | `boolean`                                   |
+| `askBoolean(...)`                                  | `boolean`                                   |
 | `askDate(...)`, `askTime(...)`, `askDateTime(...)` | `date`, `time`, and `datetime` respectively |
 
 Rules:
@@ -3948,9 +3959,9 @@ Rules:
   when the input opens; an invalid one is a runtime error, and the input does not open.
 - `askTyping` applies its `allow...` restrictions to the prefilled text as to typed text.
 - Restoring a checkpoint shows the original prefill again; edits the player had not submitted are dropped.
-- `askChoice` preselects the button of its prefill ([§19](#preselected-button)); a preselected button is never chosen by
-  itself. File, folder, image, video, and audio pickers have no prefill because a browser cannot preset a file input.
-  Multi-field inputs take a `prefill:` list.
+- `askBoolean` preselects the button of its prefill, as `askChoice` does with `prefill:`
+  ([§19](#preselected-button)); a preselected button is never chosen by itself. File, folder, image, video, and audio
+  pickers have no prefill because a browser cannot preset a file input. Multi-field inputs take a `prefill:` list.
 - An ask's earlier `default:`, or `defaults:` of a multi-field input, is a compile error that names the fix, such as
   `askText has no 'default:'. Use 'prefill:'.` (Owner decision on #512, 2026-10-08.) `default:` stays where its value
   becomes the result without the player: `load`, `dict.get`, the conversions such as `toNumber`, parameter defaults,
@@ -4199,8 +4210,8 @@ Default invalid messages:
 | `askImage(...)`                                                                     | `"That image is not valid."`                                                     |
 | `askVideo(...)`                                                                     | `"That video is not valid."`                                                     |
 | `askAudio(...)`                                                                     | `"That audio is not valid."`                                                     |
-| `askChoice(...)`, typed text that matches no button                                 | `"That is wrong. Type the exact text of one button, or use the choice buttons."` |
-| `askChoice(...)`, typed text that matches more than one button                      | `"More than one button has this text. Use the choice buttons."`                  |
+| `askChoice(...)` or `askBoolean(...)`, typed text that matches no button            | `"That is wrong. Type the exact text of one button, or use the choice buttons."` |
+| `askChoice(...)` or `askBoolean(...)`, typed text that matches more than one button | `"More than one button has this text. Use the choice buttons."`                  |
 
 `askText(...)` refuses a blank answer with `"That is wrong. I asked for some text."` (owner decision, 2026-10-16).
 
@@ -4222,10 +4233,9 @@ The developer instruction controls tone and wording. It does not need to repeat 
 ### General input rules
 
 - `askText(...)`, `askTyping(...)`, `askNumber(...)`, `askNumbers(...)`, `askInteger(...)`, `askIntegers(...)`,
-  `askDate(...)`, `askTime(...)`, `askDateTime(...)`, `askPassword(...)`, `askChoice(...)` with the default yes/no
-  buttons, `askFile(...)`, `askFiles(...)`, `askFolder(...)`, `askImage(...)`, `askVideo(...)`, and `askAudio(...)` do
-  not return `null`, except a file input the player skips ([Skipping a file input](#skipping-a-file-input)). An
-  `askChoice(...)` returns it only from a button whose value it is ([§19](#19-choices)). A [form](#forms), `askForm(...)` or
+  `askDate(...)`, `askTime(...)`, `askDateTime(...)`, `askPassword(...)`, `askBoolean(...)`, `askFile(...)`,
+  `askFiles(...)`, `askFolder(...)`, `askImage(...)`, `askVideo(...)`, and `askAudio(...)` do not return `null`, except
+  a file input the player skips ([Skipping a file input](#skipping-a-file-input)). A [form](#forms), `askForm(...)` or
   `askBooleans(...)`, returns `null` only when it is cancelled: by the player when written with `cancel:`, or, for
   `askForm(...)`, by its timeout with `onTimeout: "cancel"`.
 - Input functions complete only after valid input has been supplied, or a skip or cancellation the request allows.
@@ -4297,7 +4307,8 @@ showImage tagged "bedroom" // a random package image with these tags, see §41
 
 `showImage` sets the persistent Stage image; it stays until the next `showImage` or `hideImage`. `hideImage` takes no
 arguments and clears the Stage. `showImage null` also clears the Stage and reports developer warning `TSW011`
-([§34](#34-runtime-warnings-and-recoverable-values)). Accepted and not yet implemented (owner decision, 2026-11-29; #4794):
+([§34](#34-runtime-warnings-and-recoverable-values)), and so does a `showImage tagged` that finds no image
+([§41](#tagged-selection)). Accepted and not yet implemented (owner decision, 2026-11-29; #4794):
 where the compiler sees the `null`, as in `showImage null`, it also gives a compile warning, and `TSW011` stays. Both
 use command syntax only.
 
@@ -4928,6 +4939,8 @@ Rules:
   media. A photo from `takePhoto()` or an image from `askImage(...)` is kept by the Playroom while saved storage
   references it (§33).
 - Storage keys are plain strings.
+- The key `"lastVersion"` is the language's, for the version of a player's save (owner decision, 2026-12-30, #9524).
+  Until that is built, a `save`, `load` or `delete` that names it in quotes is a compile error (`TSV087`).
 - What is stored is found by a lasting ID, with its name as an alias, so that a rename loses nothing, when #9512 and
   #9513 build [ADR 0040](../decisions/0040-lasting-ids-under-names.md) (owner decision, 2026-12-30): a key written as
   text, a file, a function, a class and the fields it keeps, a speaker, and a variable that saves itself. For a key
@@ -5509,6 +5522,8 @@ Behavior:
 - Reaching an `end` with no pending `call` is a runtime error. It is a compile error where the compiler can prove that
   the `end` fails whenever some code runs, also when another way reaches the `end` through a `call`, as with the `goto`
   in `if pick { call "scene.tease" } else { goto "scene.tease" }` when `scene.tease` consists of `say "scene"` and `end`.
+  A timer, media, or button block may leave code that waits, so in a project with one the compiler gives this error only
+  where the `end` fails whatever a block does.
   The message points to `call`, `goto`, or `exit`. Where the compiler cannot prove it, it is a warning (`TSV071`,
   [§13](#compile-errors-warnings-and-checks-when-the-script-runs)).
 - A file of declarations only (functions, global functions, speakers, globals without `default:`, and labels) runs
@@ -5586,7 +5601,7 @@ Rules:
 - `message` is required.
 - `buttonText` is optional and defaults to `"OK"`.
 - `showPopup` has one confirmation button.
-- Yes/no questions use `askChoice(...)`, not `showPopup`.
+- Yes/no questions use `askBoolean(...)`, not `showPopup`.
 
 **Status (Owner decision, 2026-10-13):** the popup is a dialog outside the chat with its message and one button, which
 closes it. The player can only close it, and `buttonText` only renames the button.
@@ -5681,6 +5696,8 @@ Rules:
 - Parentheses around the switched expression are optional.
 - The switched expression is evaluated once. The cases are then tested in source order, and only the first matching
   case runs. Cases do not fall through, and `break` is not used to end a case.
+- The switched value is a tested path ([§13](#type-tests-and-narrowing)): where it leads to something missing, it counts
+  as `null`.
 - Every `case` uses a required block.
 - A `case` lists one or more values separated by commas and matches when any of them matches.
 - A case value is a literal (text without `${...}`, a number, duration, or angle with an optional sign, `true`, `false`,
@@ -6465,10 +6482,10 @@ Every evaluation may select a different element. Use an index for a specific val
 say "Today I will call you ${player.petNames[0]}."
 ```
 
-Use `.random` and store the result when the same selection must be reused:
+Use `random()` and store the result when the same selection must be reused:
 
 ```text
-let chosenName = player.petNames.random
+let chosenName = player.petNames.random()
 
 say "From now on, you are ${chosenName}."
 say "Come here, ${chosenName}."
@@ -6677,8 +6694,8 @@ Its person fields are those of a speaker: `title`, `shortTitle`, `firstName`, `l
 `gender`, the terms, and the three name lists, as in `playerProfile.firstName`, `playerProfile.heShe`, and
 `playerProfile.petNames`. They read like a speaker's, so a term follows the profile's `gender` unless the profile sets
 it. The host gives them when the session starts, and the session keeps them, also across a checkpoint. Reading a field
-that the profile lacks fails when the script runs, except `alias`, which reads `""`, and except in a type test, which
-answers ([§13](#type-tests-and-narrowing)).
+that the profile lacks fails when the script runs, except `alias`, which reads `""`, and except on a tested path, where
+the test answers ([§13](#type-tests-and-narrowing)).
 
 `player.copyFrom(playerProfile)` replaces the player's person fields with the profile's: the name fields, `alias`,
 `gender`, the terms the profile sets explicitly, and copies of the name lists, so `player.petNames.add(...)` never
@@ -7165,6 +7182,7 @@ askText
 askNumber
 askChoice
 askInteger
+askBoolean
 askDate
 askTime
 askDateTime
@@ -7378,10 +7396,11 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   written type widens to numbers. Values of different types need a declared union, such as `(integer | string) dict`.
   `T dict` is written like `T[]` and `T set`, and `dict` alone holds any values ([§13](#13-explicit-types)).
 - **Missing keys:** reading or removing a key that the dict does not have is runtime error `TSR061`, which names the
-  check, such as `Dictionary has no key "collar". Check toys.contains(name) first.` A missing key that the compiler can
-  prove is missing is a compile error ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in
-  `dict{ a: 1 }["b"]`. Where a key may be missing, check `contains(key)` first or read with `get`. A type test answers
-  for a missing key instead, and so do `==`, `!=` and `switch` when #9435 builds it ([§13](#type-tests-and-narrowing)).
+  check and, for most reads, `get`, such as `Dictionary has no key "collar". Check toys.contains(name) first, or give it
+  a value for when it is missing, with toys.get(name, default: …).` A missing key that the compiler can prove is missing
+  is a compile error ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in `dict{ a: 1 }["b"]`. Where
+  a key may be missing, check `contains(key)` first or read with `get`. `is`, `==`, `!=` and `switch` answer for a
+  missing key instead ([§13](#type-tests-and-narrowing)).
   `get(key, default: value)` gives `value` for a missing key. As for a list ([§16](#reading-an-element-with-a-default)),
   its `default:` is required and has the value type or is `null`: on an `integer dict`, `default: 0` gives an `integer`
   and `default: null` an `integer?`, and on a `string[] dict`, `default: []` gives a `string[]`; `default: "none"` is a
@@ -7392,14 +7411,14 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   from outside, `get` changes as [§16](#reading-an-element-with-a-default) says (#7927).
 - **A key that no line adds** (owner decision, 2026-12-30, #7927): the compiler knows every key that the dict of a
   variable can hold where the variable starts with a dict literal, each line that gives it a whole new dict writes a
-  literal, and it knows each key those lines and the assignments write. Another key is surely missing. `is`, `contains`,
-  and `get` with it give warning `TSV081`. Reading or removing it gives warning `TSV043`, which says that the Tease stops
-  there if it gets there; the compile error comes when #7927 builds it, for a line that can run
-  ([ADR 0021](../decisions/0021-static-types.md) rule 1.11). `==`, `!=`, and `switch` count as reading until #9435 lets
-  them go on. The message names the key that looks like it, if there is one. Two names look alike when they are near by
-  the rule for a name that is not known, and differ only in capitals or signs, or in one word; `day1` and `day2`, or
-  `roomA` and `roomB`, do not. Where a key may also come from outside or is computed, only such a look-alike is told, as
-  a hint in the editor. Not built: #7927, a dict that is a parameter, part of another value, or a copy.
+  literal, and it knows each key those lines and the assignments write. Another key is surely missing. `is`, `==`, `!=`,
+  `switch`, `contains`, and `get` with it give warning `TSV081`. Any other read of it, or removing it, gives warning
+  `TSV043`, which says that the Tease stops there if it gets there; the compile error comes when #7927 builds it, for a
+  line that can run ([ADR 0021](../decisions/0021-static-types.md) rule 1.11). The message names the key that looks like
+  it, if there is one. Two names look alike when they are near by the rule for a name that is not known, and differ only
+  in capitals or signs, or in one word; `day1` and `day2`, or `roomA` and `roomB`, do not. Where a key may also come from
+  outside or is computed, only such a look-alike is told, as a hint in the editor. Not built: #7927, a dict that is a
+  parameter, part of another value, or a copy.
 - **Iteration:** `for key in toys` goes through the keys, and `for key, value in toys` through the keys with a copy of
   each value, as they were when the loop started ([§23](#23-loops)), so changing the dict inside the loop is safe.
 - **Equality:** two dicts are equal (`==`) when they have the same keys with equal values, in any order. A dict and an
@@ -7432,6 +7451,7 @@ A file may start with a header between two `---` lines:
 title: "Strict punishment"
 author: "Mistress X"
 description: "Corner time with lines, for after a failed task."
+version: 2.0.0
 tags: "chastity", punishment: 4
 keywords: "chastity", "femdom", "long session"
 ---
@@ -7442,15 +7462,22 @@ exit
 - Only blank lines and comments may precede the opening `---`, and each `---` stands alone on its line. A `---` line
   inside a block string is text. A header later in the file is an error.
 - Each field is one `name: value` line. As after any `:` or comma, a value may continue on the next line
-  ([§1](#1-statement-termination)). Every field is optional; an unknown or repeated field is an error.
+  ([§1](#1-statement-termination)), unless that line begins the next field. Every field is optional; an unknown or
+  repeated field is an error.
   [ADR 0031](../decisions/0031-data-across-teases-and-players.md) adds `teaseId:` and `authorId:` to `main.tease`'s
   header when #6350 builds them. A Tease can have more than one author (owner, 2026-12-24); how the header names several
   is not decided (ADR 0031, "Not decided"). [ADR 0021](../decisions/0021-static-types.md) rule 1.10 adds
   `check: "strict"` there, which turns on the strict setting, when #7927 builds it (owner decision, 2026-12-30).
 - `title`, `author`, and `description` are text in quotes, single-line or block strings, without interpolation. They
   are shown on the website and in an editor overview of many files.
+- `version` is the Tease's own version, which its creator types (owner decision, 2026-12-30, #9524): whole numbers with a
+  dot between them, without quotes. It has any number of parts and is above 0. Two versions are compared part by part
+  from the left, each part as a whole number, and a part that is not there counts as 0: `10.0.0` comes after `2.0.0`,
+  and `2` is the same version as `2.0.0`. Only `main.tease` gives it; in another file it is an error. Not built: what a
+  script does with it, `lastVersion` (#9524).
 - `tags` lists the file's tags for selection, separated by commas: a plain tag in quotes, `"chastity"`, or a tag with a
-  number without quotes, `punishment: 4` (not `"punishment: 4"`).
+  number without quotes, `punishment: 4` (not `"punishment: 4"`). Behind `tags:` or a comma, a name with a number is a
+  tag also on a line of its own; where a field has that name, as in `version: 4`, warning `TSH019` says so.
 - `keywords` lists text in quotes for the future website catalog search. Only the keywords of `main.tease` are used,
   and they never affect selection. Surrounding spaces are removed. An empty keyword is error `TSH013`; a keyword listed
   more than once counts once, with warning `TSH014`.
@@ -7477,13 +7504,13 @@ showImage tagged "punishment" > 3 and not "public"
 showImage tagged ("bedroom" or "bathroom") and not "outdoor"
 showImage tagged "bedroom", none: ["outdoor"]
 let photos = findImages(where: "bedroom" and "punishment" >= minimum)
-if photos.length > 0 { showImage photos.random }
+if photos.length > 0 { showImage photos.random() }
 
 goto tagged "punishment", none: ["intense"]                 // a file by the tags of its header
 goto tagged "punishment" > 3 and not "public"
 call tagged "chastity", from: "modules/*.tease"
 let pool = findScripts(from: "modules/*.tease", where: "punishment" > 3)
-if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }
+if pool.length > 0 { goto (pool.random()) } else { goto "fallback.tease" }
 ```
 
 - After `tagged` and in the `where:` argument, a quoted tag name tests whether a candidate has the tag. A quoted name
@@ -7511,14 +7538,16 @@ if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }
   `none:`, `any:`, and `from:` as named arguments and returns `script` references to all matching candidates in path
   order, as a `script[]`. A pick, too, chooses among the candidates in path order.
 - Comparison bounds and tag lists are evaluated once, in written order, before any candidate is matched. Matching draws
-  no random number. A pick (`showImage tagged`, `goto tagged`, `call tagged`) draws once from the session random
-  generator, and restoring a checkpoint never draws again.
+  no random number. A pick (`showImage tagged`, `goto tagged`, `call tagged`) that finds a candidate draws once from
+  the session random generator, and restoring a checkpoint never draws again.
 - A `goto tagged` or `call tagged` that the compiler can see matches no candidate within its `from:` is a compile
   error, as when its tag tests and literal tag lists match none: every file's header is known when the project
   compiles.
-- A `showImage tagged` that the compiler can prove matches no image is a compile error, as when its tag tests and
-  literal tag lists match none of the package images and no photo they could match can be taken before the pick.
-  Any other pick that finds no image is a runtime error.
+- A `showImage tagged` that finds no image when it runs is no error: it clears the Stage as `showImage null` does
+  ([§22](#stage-image)), and the script goes on. Where the compiler can prove that it matches no image, it gives a
+  warning, a reminder that the photos are still to come, as when its tag tests and literal tag lists match none of the
+  package images and no photo they could match can be taken before the pick (owner decisions, 2026-12-30, #9538).
+- A `goto tagged` or `call tagged` that finds no file when it runs is a runtime error, since there is nowhere to go on.
 
 ### Image tags
 

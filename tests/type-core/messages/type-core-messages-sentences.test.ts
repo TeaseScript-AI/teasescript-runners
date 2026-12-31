@@ -204,8 +204,9 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let name: string = "Ann"\nlet copy = name\ncopy = 3\nexit\n',
     [
       "E TSV041 '3': 'copy' holds text (string) because it is a copy of 'name', declared 'string' on line 1, so " +
-        "it cannot take a whole number (integer). To show '3' as text, write '\"${3}\"'. To allow both, declare " +
-        "'copy' as 'let copy: string | integer = name'.",
+        "it cannot take a whole number (integer). To show '3' as text, write '\"${3}\"'. To keep different types in " +
+        "one variable, list them where you declare it, as in 'let answer: string | integer = \"yes\"'. If a use needs " +
+        "just one type, keep the other values in a separate variable.",
     ],
   ],
   [
@@ -327,7 +328,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   ],
   // a store into a speaker or an object: what happens to each (#1195 rule 3)
   [
-    'let flagHost = askChoice "f"\nlet x: speaker | object = player\nif flagHost { x = {m: 1} }\nx.n = 1\nexit\n',
+    'let flagHost = askBoolean "f"\nlet x: speaker | object = player\nif flagHost { x = {m: 1} }\nx.n = 1\nexit\n',
     [
       "W TSV043 'x.n': 'x' may not have property 'n' here. If it does not, the Tease stops with an error at this " +
         "line. Only 'player' takes a new property. 'x' may be a speaker, whose properties are known only when the " +

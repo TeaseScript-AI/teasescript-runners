@@ -150,7 +150,7 @@ export type RandomFunctionName = (typeof RANDOM_FUNCTIONS)[number];
 
 /**
  * The kind of a semantic random draw: a random function's, by its name, a list's or set's (`collectionRandom` for
- * `.random`, and `shuffle`), or another operation's.
+ * `.random()`, and `shuffle`), or another operation's.
  */
 export type SemanticRandomDrawKind =
   | RandomFunctionName
@@ -268,6 +268,7 @@ const TEASESCRIPT_PROTECTED_ENGINE_NAMES = Object.freeze([
   "importText",
   "notify",
   "askInteger",
+  "askBoolean",
   "askBooleans",
   "askForm",
   "askDate",
@@ -657,6 +658,7 @@ export const COMMANDS = Object.freeze({
   askTime: { value: true, interaction: "time" },
   askDateTime: { value: true, interaction: "datetime" },
   askPassword: { value: true, interaction: "password" },
+  askBoolean: { value: true, interaction: "boolean" },
   askForm: { value: true, interaction: "form" },
   askBooleans: { value: true, interaction: "booleans" },
   askChoice: { value: true, interaction: "choice" },

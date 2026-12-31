@@ -12,6 +12,7 @@ import { LockService } from "../../player/encryption/lock-service.js";
 import type { PlayerBridge, ServiceSection } from "../../player/runtime/player-bridge.js";
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import { CaptureService } from "../../player/media/session-camera.js";
+import type { PublishedBuild } from "../../player/publication/manifest.js";
 import { FileStoreService } from "../../player/media/stored-files.js";
 import { createInProcessBackend } from "../helpers/bridge/in-process.js";
 import {
@@ -415,12 +416,12 @@ function hostErrorLog(context: TestContext) {
 }
 
 /** A choice, with an audio cue started before it. */
-const AT_A_CHOICE = 'playAudio async "bell.mp3"\nlet pick = askChoice ["Go"]\nexit';
+const AT_A_CHOICE = 'playAudio async "bell.mp3"\nlet pick = askChoice "Go"\nexit';
 /** A script that waits for its medium's load before it goes on: its load report is sent. */
 const AWAITS_ITS_MEDIUM =
   'playAudio async "bell.mp3"\nsay "after", instant\nshowButton "Done"\nexit';
 
-const KEEPING = 'let pick = askChoice ["Go"]\nsay "x", instant\nexit';
+const KEEPING = 'let pick = askChoice "Go"\nsay "x", instant\nexit';
 /** The build of each script a page here plays, as its development server serves it. */
 const PAGE = servedBuilds();
 
@@ -653,7 +654,7 @@ RERUN.rows(
       context,
       kept,
       topology,
-      'showButton "One", timeout: 300 ms\nlet pick = askChoice ["Go"]\nsay "x", instant\nexit',
+      'showButton "One", timeout: 300 ms\nlet pick = askChoice "Go"\nsay "x", instant\nexit',
     );
     await player.prepareScript(token, {
       plan: token,
@@ -829,7 +830,7 @@ interface HostedBuild {
   readonly identity: { readonly title: null; readonly author: null };
   readonly files: readonly { readonly path: string; readonly source: string }[];
   readonly packageId: string;
-  readonly plan: string;
+  readonly named: PublishedBuild;
 }
 const HOSTED = 'say "x"\nexit';
 const HOSTED_BUILD = generatedBuildOf(HOSTED);
@@ -840,7 +841,7 @@ const hostedScript = () => ({
       identity: { title: null, author: null },
       files: [{ path: "main.tease", source: HOSTED }],
       packageId: buildId(HOSTED_BUILD),
-      plan: buildId(HOSTED_BUILD),
+      named: HOSTED_BUILD.named,
     } satisfies HostedBuild,
   }),
 });
@@ -1065,7 +1066,7 @@ RERUN.rows(
       context,
       kept,
       topology,
-      'showButton "One", timeout: 300 ms\nlet pick = askChoice ["Go"]\nsay "x", instant\nexit',
+      'showButton "One", timeout: 300 ms\nlet pick = askChoice "Go"\nsay "x", instant\nexit',
     );
     await player.prepareScript(token, {
       plan: token,
@@ -1166,9 +1167,7 @@ test("each connection's post log and reply gate see its own requests alone, with
     const before = held.posts.length;
     held.hold("prepare");
     const id = buildId(HOSTED_BUILD);
-    const reply = other.bridge.client.request("prepare", {
-      source: { kind: "package", id, plan: id },
-    });
+    const reply = other.bridge.client.request("prepare", { source: { kind: "package", id } });
     let settled: string | null = null;
     void reply.then(
       (answer) => (settled = answer.result.kind),
