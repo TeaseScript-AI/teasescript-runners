@@ -29,13 +29,7 @@ import {
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import { createInProcessBackend } from "../helpers/bridge/in-process.js";
-import type { ArtifactSource } from "../../player/debug/replay-host.js";
-import {
-  buildId,
-  generatedBuildOf,
-  preparedBuild,
-  withFile,
-} from "../helpers/player/generated-builds.js";
+import { buildId, generatedBuildOf, preparedBuild } from "../helpers/player/generated-builds.js";
 import {
   BUILD,
   START,
@@ -559,16 +553,6 @@ test("each census class replays through the host's admission: reads, a fork befo
     "the replay forked as the live session did",
   );
   await refusedBy("outcome", () => replayTo(recorded.snapshot, recorded.saves[0]!, preparedAgain!));
-  // The debug form that the recording loaded after its save, with another module.
-  const { loader } = served(SCRIPT);
-  await refusedBy("artifacts", () =>
-    replayTo(recorded.snapshot, recorded.saves[0]!, admitted!, async (id, form) => {
-      const build = await loader(id, form);
-      return "table" in build && form === "debug"
-        ? withFile(build, "module", `${build.module}\n`)
-        : build;
-    }),
-  );
 });
 
 test("a save with a trace armed to restart replays", async () => {
@@ -1167,8 +1151,8 @@ test("the call view the page opened before the save is in its context, and the r
   assert.equal(stepsOf(span).length, 1);
 });
 
-test("a build of either form of which one file, or what it needs, is not as recorded is refused at its artifacts", async () => {
-  const fixture = served(SCRIPT, withFile(generatedBuildOf(SCRIPT, "debug"), "source", "[]"));
+test("a build whose module or needs, or whose debug form's module or sidecar, is not the one recorded is refused at its artifacts", async () => {
+  const fixture = served(SCRIPT);
   const { loader } = fixture;
   const recorded = await record(
     SCRIPT,
@@ -1178,28 +1162,22 @@ test("a build of either form of which one file, or what it needs, is not as reco
     },
     { begin: chosenStart, ...fixture },
   );
-  const replay = (artifacts: ArtifactSource) =>
-    replayTo(recorded.snapshot, recorded.saves[0]!, recorded.witnesses.at(-1)!, artifacts);
-  await replay(loader);
-  const changes: Record<string, (build: PackageBuild) => PackageBuild> = {
-    table: (build) => withFile(build, "table", `${build.table} `),
-    module: (build) => withFile(build, "module", `${build.module}\n`),
-    source: (build) => withFile(build, "source", "[ ]"),
-    needs: ({ named, ...build }) => ({
-      ...build,
-      named: { ...named, needs: { ...named.needs, camera: !named.needs.camera } },
-    }),
-  };
-  for (const changed of ["release", "debug"])
-    for (const [what, change] of Object.entries(changes))
-      await assert.rejects(
-        replay(async (id, form = "release") => {
-          const build = await loader(id, form);
-          return "table" in build && form === changed ? change(build) : build;
-        }),
-        { message: new RegExp(`The ${changed} build is not the one the recording names`, "u") },
-        `${changed}: ${what}`,
-      );
+  const changes = [
+    ["release", (build: { module: string }) => ({ module: `${build.module}\n` })],
+    ["release", ({ needs }: PackageBuild) => ({ needs: { ...needs!, camera: !needs!.camera } })],
+    ["debug", (build: { module: string }) => ({ module: `${build.module}\n` })],
+    ["debug", (build: { sidecar?: string }) => ({ sidecar: `${build.sidecar ?? ""} ` })],
+  ] as const;
+  for (const [changed, change] of changes)
+    await refusedBy("artifacts", () =>
+      replayTo(recorded.snapshot, recorded.saves[0]!, recorded.witnesses.at(-1)!, (id, form) =>
+        loader(id, form).then((build) =>
+          "table" in build && (form ?? "release") === changed
+            ? { ...build, ...change(build) }
+            : build,
+        ),
+      ),
+    );
   // Another build of the package altogether.
   const other = served(OTHER);
   await refusedBy("artifacts", () =>

@@ -224,7 +224,6 @@ export function standOf(
   else if (!isWhole)
     lines.push(
       `- Its jobs, for as long as the queue keeps them: \`sx-job status --owner ${run.owner} --campaign ${run.mark}\`; \`sx-job again ID\` runs one again.`,
-      `- To go on with it where jobs still wait or run: \`sx-job wait --owner ${run.owner} --campaign ${run.mark}\`, and then this command with \`--read\`.`,
     );
   return { text: `${lines.join("\n")}\n`, isWhole };
 }

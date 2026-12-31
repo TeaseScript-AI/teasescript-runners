@@ -14,10 +14,9 @@ import {
   kindOfFault,
   proofOf,
   WATCH_EVIDENCE,
-  WATCH_OF,
 } from "./earlier.js";
 import { scriptsOf, SEEDS, textOf } from "./new-teases.js";
-import { type KindPlace, percentWithAll, type Report } from "./report.js";
+import type { KindPlace, Report } from "./report.js";
 import { publish } from "./runs.js";
 
 /**
@@ -28,10 +27,7 @@ import { publish } from "./runs.js";
 export type Older =
   "same" | "like" | "gone" | "unsure" | "unclear" | "unseen" | "refused" | "failed" | "none";
 
-interface Find extends Pick<
-  Found,
-  "kind" | "code" | "at" | "message" | "way" | "replayed" | "changed"
-> {
+interface Find extends Pick<Found, "kind" | "code" | "at" | "message" | "way" | "replayed"> {
   readonly calledAt: string | null;
   readonly seeds: readonly number[];
   readonly older: Older;
@@ -51,19 +47,16 @@ export interface Played {
   /** The first compile error. */
   readonly refusal: Refusal | null;
   readonly older: "played" | "refused" | "none" | "failed";
-  /** `Report.percent` of the seed that reached most. */
+  /** The better seed's share of the reachable code. */
   readonly percent: number;
   readonly olderPercent: number | null;
-  /** The same by `percentWithAll`, which the reports from before #9339 have too. */
-  readonly withAll: number;
-  readonly olderWithAll: number | null;
   /** The lines that no seed reached. */
   readonly unreached: readonly string[];
   readonly finds: readonly Find[];
   /** The watches that were on, for each seed. */
   readonly watches: readonly Pick<
     Report["watches"][number],
-    "name" | "waits" | "places" | "looks" | "lost" | "expressions"
+    "name" | "waits" | "places" | "looks" | "lost"
   >[];
   /** The places that held several kinds, of all seeds together. */
   readonly kinds: readonly KindsPlayed[];
@@ -153,8 +146,8 @@ const noReport = (older: Outcome | undefined): Older | null =>
 /** Whether `older`, a play of the older set that began with the finds of the new one, shows `found`. */
 export function inOlder(found: Found, older: Outcome | undefined): Older {
   if (!isReport(older)) return noReport(older)!;
-  // An autoplayer without this watch, or with it off, does not see what that finds.
-  if (isWatched(found.kind) && !hasWatch(older, WATCH_OF[found.kind])) return "unclear";
+  // An autoplayer without this watch, or with it off, does not see what a save loses.
+  if (found.kind === "save" && !hasWatch(older, "save")) return "unclear";
   // Only of this very find, by a way that it played as it was, does the older set say anything.
   const isAble = isWatched(found.kind)
     ? older.watchEvidence === WATCH_EVIDENCE
@@ -195,7 +188,7 @@ function findsIn(reports: readonly Seeded[], older: Outcome | undefined): Find[]
     }
   const there = isReport(older) ? older.findings.map(lengthOf).find(Boolean) : null;
   return [...finds.values()].map(({ found, seeds }) => {
-    const { kind, code, at, calledAt = null, message, way, replayed, changed } = found;
+    const { kind, code, at, calledAt = null, message, way, replayed } = found;
     return {
       kind,
       code,
@@ -204,7 +197,6 @@ function findsIn(reports: readonly Seeded[], older: Outcome | undefined): Find[]
       message,
       way,
       replayed,
-      ...(changed && { changed }),
       length: lengthOf(found),
       // What the older set says is of the way that is told, not of another seed's.
       older: inOlder(found, older),
@@ -271,8 +263,6 @@ export function playPackage(
             : "refused",
     percent: 0,
     olderPercent: isReport(older) ? older.percent : null,
-    withAll: 0,
-    olderWithAll: isReport(older) ? percentWithAll(older) : null,
     unreached: [],
     finds: [],
     watches: [],
@@ -310,12 +300,9 @@ export function playPackage(
   if (refusal !== null) return { ...told("refused", older), refusal };
   if (reports.length === 0) return told("failed", older);
   const [first, ...others] = reports.map(({ report }) => report);
-  const reachedOf = ({ instructions }: Report): number => instructions.reached;
-  const best = others.reduce((a, b) => (reachedOf(b) > reachedOf(a) ? b : a), first!);
   return {
     ...told("played", older),
-    percent: best.percent,
-    withAll: percentWithAll(best),
+    percent: Math.max(...reports.map(({ report }) => report.percent)),
     unreached: first!.unreached.filter((line) =>
       others.every(({ unreached }) => unreached.includes(line)),
     ),
