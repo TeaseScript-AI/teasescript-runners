@@ -115,11 +115,10 @@ test("a `number` read where a whole number is required is a compile error at the
 /**
  * Whether a literal its position's table does not take still plans by V30: a conversion's value beside its `default:`,
  * which a failed conversion gives (V30 §13), a `default:` written `null`, which every default may be (V30 §18), a
- * typed `askForm` field's `null` start, which gives no value, a prefill written `null`, which warns, and an `askChoice`
- * with one text, which is its question (V30 §20). The table's test leaves these out.
+ * typed `askForm` field's `null` start, which gives no value, and a prefill written `null`, which warns (V30 §20). The
+ * table's test leaves these out.
  */
 const plansByV30 = (sample: Sample): boolean =>
-  (sample.operand === "askChoice.only" && sample.kind === "string") ||
   (sample.row === "callExpression" &&
     sample.operand.endsWith(".value") &&
     sample.command.includes("default:")) ||
@@ -133,7 +132,7 @@ const plansByV30 = (sample: Sample): boolean =>
   (sample.kind === "null" &&
     (sample.row === "importTextExpression"
       ? sample.operand === "prefill"
-      : ["Text", "Number", "Integer", "Choice", "Date", "Time", "DateTime"].some(
+      : ["Text", "Number", "Integer", "Boolean", "Date", "Time", "DateTime"].some(
           (ask) => sample.operand === `ask${ask}.prefill`,
         )));
 

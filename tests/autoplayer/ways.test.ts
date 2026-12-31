@@ -398,7 +398,7 @@ test("knows an answer and a card again where they moved, and takes no look-alike
   const either = (left: boolean) => [
     `let left = ${left}`,
     "let sure = false",
-    'if left { sure = askChoice("By train?") } else { sure = askChoice("By bus?") }',
+    'if left { sure = askBoolean("By train?") } else { sure = askBoolean("By bus?") }',
   ];
   const sent = (caption: string) => [
     `let caption = "${caption}"`,
@@ -406,7 +406,7 @@ test("knows an answer and a card again where they moved, and takes no look-alike
   ];
   const called = [
     "function sure: boolean {",
-    '  return askChoice("Sure?")',
+    '  return askBoolean("Sure?")',
     "}",
     "let far = sure()",
   ];

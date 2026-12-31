@@ -37,7 +37,7 @@ export const cases = (() => {
   return Object.entries(families).flatMap(([name, make]) =>
     [64, 128, 256].map((n) => [
       `${name}@${n}`,
-      'let gateA = askChoice "gate"\n' + make(n) + "\nexit\n",
+      'let gateA = askBoolean "gate"\n' + make(n) + "\nexit\n",
     ]),
   );
 })();
@@ -51,5 +51,5 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [["node work.mjs head all 64,128,256 <mode>", "R/astra-m4-s10-part1-review-r2.md:65"]],
   sources: 45,
-  sha256: "360f4da2c9413eac6afee17195bccfa0337b5469edaa42fb833dc68fe2fb9ca4",
+  sha256: "7b0072c329e085766e6ab5f99f2806f5f22002a43178faeb727baccc1e512729",
 };

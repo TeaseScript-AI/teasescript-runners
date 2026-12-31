@@ -382,27 +382,6 @@ export class FunctionPlaces {
     return this.#kept.get(diagnostic);
   }
 
-  /**
-   * Whether an error at the only option of an `askChoice` stands whatever else a call brings (V30 §20): a kind that
-   * gives no buttons is shown to come there (`soleOption`), or the option's own written type leaves a `null` beside a
-   * list or set.
-   */
-  #soleOptionErred(diagnostic: CheckedDiagnostic): boolean {
-    if (diagnostic.class !== "compile-error" || !("rule" in diagnostic)) return false;
-    const node = this.answers.graph.expressionAt(diagnostic.site);
-    const sole = node === undefined ? null : this.answers.soleOption(node);
-    if (sole === null || sole.answer === "unsure") return false;
-    const { rule } = diagnostic;
-    if (rule.rule === "choice" && rule.part === "only") return true;
-    return (
-      rule.rule === "run-checked" &&
-      sole.written &&
-      "requiredCheck" in diagnostic &&
-      diagnostic.requiredCheck?.written != null &&
-      sole.items.some(({ tag }) => tag === "null")
-    );
-  }
-
   /** The refusal of a diagnostic the route would publish, or `null`: the two rules, in their order. */
   public refusal(diagnostic: CheckedDiagnostic): OutsideContract | null {
     if (this.#superseded.has(diagnostic) || this.#kept.has(diagnostic)) return null;
@@ -415,7 +394,6 @@ export class FunctionPlaces {
       diagnostic.rule.proved !== undefined
     )
       return null;
-    if (this.#soleOptionErred(diagnostic)) return null;
     const expression = this.index.findExpressionAt(diagnostic.site);
     const at: Expression | Statement | undefined =
       expression ?? this.index.findStatementAt(diagnostic.site);

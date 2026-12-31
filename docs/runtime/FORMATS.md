@@ -152,10 +152,10 @@ The code constants `INSTRUCTION_PLAN_VERSION`, `GENERATED_TABLE_VERSION`, `RUNTI
 
 | Format           | Current revision | Reason for current revision                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instruction plan |              119 | A choice's button may have the value `true` or `false` written before its `:` (#1111). |
+| Instruction plan |              118 | What declares a global, a speaker, a file's top-level variable or a function may hold `lastingId`, the ID its source gives the name (V30 §14, #9513); plan validation of revision 117 refuses the field. |
 | Generated table  |                7 | The destination of a transfer's place may be such a scene, `{ kind: "missing", what, name }` (#9564); a table of version 6 is refused. A table that gives a name a lasting ID has version 8, which the engine refuses until it reads them (#9513, #9512). |
 | Runtime snapshot |              100 | No foreground action, parked action or last settlement is of interaction kind `url` (ADR 0034). The generated save's version is 10, so a session kept while it waited at an `openUrl` is refused: its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
-| Checkpoint       |              150 | A checkpoint carries a revision 119 plan and a revision 100 snapshot (#1111). |
+| Checkpoint       |              149 | A checkpoint carries a revision 118 plan, whose declarations may hold `lastingId` (#9513), and a revision 100 snapshot. |
 
 Keep current numeric revisions only in this table. Other general documentation must link to this section instead of repeating the moving numbers; retain numeric revisions elsewhere only when they describe a clearly historical contract change or a separate independently versioned identifier.
 
@@ -225,7 +225,10 @@ Fields of one kind:
 | `haltSession`; `halt`; `stopAllTimersForSessionEnd`; `stopAllMediaForSessionEnd` | `src/runtime/operations/session-end.ts`; `src/runtime/chain/session.ts`; `src/runtime/operations/timer-lifecycle.ts`; `src/runtime/operations/media-lifecycle.ts` | what `exit` clears: the generated session's `halt` stops the timers, with the queue, and the media, then calls `haltSession`, which clears the session's fields |
 | `QUEUE_USES` | `tests/plan/handle-operations.test.ts` | each file's uses of the queue, `pendingTimerHandlers` |
 
-The revisions:
+The revisions. A change that raises one writes its pull request behind it, `= 119; // #9630`, so that two changes that
+take one number conflict in Git instead of sharing it. If your change alters the format too, settle that conflict with
+the next number and your own pull request, else two formats have one number; if it does not, as where it is stacked on
+the change that raised it, keep the line of `main`:
 
 | Name | File | Holds |
 | --- | --- | --- |

@@ -374,7 +374,8 @@ test("--modes: each mode's answer on the route, and each pair's transition count
   const folder = mkdtempSync(join(tmpdir(), "refusal-count-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const SOURCES = {
-    "zq-plan": 'let x = load("k", default: 1)\nlet b = false and askChoice("q")\nsay x + 1\nexit\n',
+    "zq-plan":
+      'let x = load("k", default: 1)\nlet b = false and askBoolean("q")\nsay x + 1\nexit\n',
     "zq-name": "let p = playerProfile.mood\nexit\n",
     "zq-operand": 'playAudio(volume: "loud", file: null)\nexit\n',
     "zq-errors": 'let n: integer = "x"\nexit\n',
@@ -426,7 +427,7 @@ test("--modes: each mode's answer on the route, and each pair's transition count
       ["repair", "storageLoad.type", "storageTypes", "typeCheck"],
     );
     assert.deepEqual(answer("zq-plan").diagnostics, [
-      { severity: "warning", code: "TSV077", ...site("zq-plan", 'askChoice("q")') },
+      { severity: "warning", code: "TSV077", ...site("zq-plan", 'askBoolean("q")') },
     ]);
   }
   for (const row of rows.values()) assert.deepEqual(Object.keys(row.modes), owed);
@@ -594,7 +595,7 @@ test("--modes: each mode's answer on the route, and each pair's transition count
       head: rowsWith((copy) =>
         every(copy.get("zq-plan")!, (answer) => {
           answer.diagnostics = [
-            { severity: "error", code: "TSV077", ...site("zq-plan", 'askChoice("q")') },
+            { severity: "error", code: "TSV077", ...site("zq-plan", 'askBoolean("q")') },
           ];
           answer.answer = "errors";
           delete answer.plan;
