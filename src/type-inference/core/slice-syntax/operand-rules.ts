@@ -44,6 +44,7 @@ import {
   takesValues,
 } from "../../../list-function-rules.js";
 import { listMethod } from "../../../list-methods.js";
+import { rootName } from "../../../operation-checks.js";
 import { isTemporalMethod } from "../../../temporal-builtins.js";
 import { isTextMethod, TEXT_METHODS } from "../../../text-operations.js";
 import { showButtonOptions, staticText, unwrap } from "../../../expression-children.js";
@@ -1501,7 +1502,7 @@ export type AddCall = CallExpression & {
  * positional one, on a name or a part of its value: element and property reads rooted at it, in parentheses or not.
  */
 export function addCall(call: CallExpression): call is AddCall {
-  return singleAdd(call) && addRoot(call).kind === "identifier";
+  return singleAdd(call) && rootName(call.callee.object) !== null;
 }
 
 /** Whether a call is `add` or `addAll` with one argument, a positional one. */
@@ -1516,7 +1517,8 @@ function singleAdd(call: CallExpression): call is AddCall {
 
 /**
  * Each expression kind as the root of an add's receiver: `true` where its value is one no name holds (#4142), `false`
- * for a name (`addCall`) and for a link the walk goes through. A new kind fails the build until it has a row.
+ * for a name (`addCall`) and for a link the walk goes through. A new kind fails the build until it has a row. (A copy of
+ * an enum's data is an identifier that names nothing: `temporaryAdd`.)
  */
 const TEMPORARY_ROOTS: { readonly [K in Expression["kind"]]: boolean } = {
   identifier: false,
@@ -1555,12 +1557,15 @@ const TEMPORARY_ROOTS: { readonly [K in Expression["kind"]]: boolean } = {
 
 /**
  * Whether a call has the form of an add on a value no name holds (#4142): `add` or `addAll` with one positional argument
- * on a receiver whose root, through parentheses, element reads and property reads, is a kind `TEMPORARY_ROOTS` marks.
+ * on a receiver whose root, through parentheses, element reads and property reads, is a kind `TEMPORARY_ROOTS` marks, or
+ * a copy of an enum's data (`rootName`).
  * The screen walks its receiver and argument, refusing a root by that root's own row; the route answers it only with
  * its own compile error (`temporaryAddRefusals`).
  */
 export function temporaryAdd(call: CallExpression): call is AddCall {
-  return singleAdd(call) && TEMPORARY_ROOTS[addRoot(call).kind];
+  if (!singleAdd(call)) return false;
+  const root = addRoot(call);
+  return root.kind === "identifier" ? rootName(root) === null : TEMPORARY_ROOTS[root.kind];
 }
 
 /** The root of an add's receiver, through parentheses, element reads and property reads. */
