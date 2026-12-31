@@ -38,7 +38,10 @@ function stopped(
   observe: number,
   fresh: Parameters<typeof createFreshGeneratedSession>[1] = FRESH,
 ): GeneratedRuntimeSession {
-  const running = createFreshGeneratedSession(loadBuild(fixture.table, fixture.program), fresh);
+  const running = createFreshGeneratedSession(
+    loadBuild(fixture.plan, fixture.table, fixture.program),
+    fresh,
+  );
   running.run();
   for (let turn = 0; turn < observe; turn += 1) {
     const action = running.view().foregroundAction;
@@ -62,7 +65,7 @@ async function generated(
   );
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   // EVIDENCE: `PROGRAM_HEAD` writes `program(rt)` as the module's default export.
-  return loadBuild(table, imported.default as ProgramFunction<GeneratedLibrary>);
+  return loadBuild(plan, table, imported.default as ProgramFunction<GeneratedLibrary>);
 }
 
 /** Observes the deadline of the session's delay or reading time. */
@@ -97,7 +100,7 @@ function list(root: unknown, ...path: readonly (string | number)[]): unknown[] {
 
 /** Asserts that restoring `text` on `fixture`'s build is refused with `code`, its message matching `message`. */
 function refused(fixture: WaitingFixture, text: string, code: string, message: RegExp): void {
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   assert.throws(
     () => restoreGeneratedSession(build, text),
     (error: unknown) =>
@@ -109,7 +112,7 @@ test("at maxCallDepth 1 a callee waiting is restored again and again, then its c
   const fixture = await waitingFixture("depth");
   const fresh = { ...FRESH, maxCallDepth: 1 };
   let running = stopped(fixture, 0, fresh);
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   for (let again = 0; again < 3; again += 1)
     running = restoreGeneratedSession(build, running.exportSave());
   assert.deepEqual(
@@ -247,7 +250,7 @@ test("a fork and a restore of one session at a stop give equal states: a callee 
   ] as const) {
     const fixture = await waitingFixture(name);
     const running = stopped(fixture, observe);
-    const build = loadBuild(fixture.table, fixture.program);
+    const build = loadBuild(fixture.plan, fixture.table, fixture.program);
     assert.deepEqual(
       restoreGeneratedSession(build, running.exportSave()).inspectState(),
       running.fork().inspectState(),
@@ -262,7 +265,7 @@ test("a session saved where it runs on after a settlement is restored as it was 
     const running = stopped(fixture, 0);
     observeDeadline(running);
     assert.equal(running.view().status, "running", name);
-    const build = loadBuild(fixture.table, fixture.program);
+    const build = loadBuild(fixture.plan, fixture.table, fixture.program);
     const restored = restoreGeneratedSession(build, running.exportSave());
     const fork = running.fork();
     assert.deepEqual(restored.inspectState(), fork.inspectState(), name);
@@ -274,7 +277,7 @@ test("a session saved where it runs on after a settlement is restored as it was 
 
 test("a restored callee shares its caller's activation record, as the frames it was saved from did", async () => {
   const fixture = await waitingFixture("shared");
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const running = restoreGeneratedSession(build, stopped(fixture, 0).exportSave());
   const [main, mark] = running.inspectState().chain;
   assert.equal(mark?.bindings, main?.bindings);
@@ -308,7 +311,7 @@ test("a save of another plan, generator or engine interface is refused by its co
 test("a frame that names its function or block by anything but the number is refused as the save is read", async () => {
   // A timer's block waits above a function's wait that it interrupted.
   const fixture = await waitingFixture("block-depth");
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const running = createFreshGeneratedSession(build, FRESH);
   running.run();
   running.observeTime(1_000);
@@ -405,7 +408,10 @@ function ended(
   fixture: WaitingFixture,
   fresh: Parameters<typeof createFreshGeneratedSession>[1] = FRESH,
 ): GeneratedRuntimeSession {
-  const running = createFreshGeneratedSession(loadBuild(fixture.table, fixture.program), fresh);
+  const running = createFreshGeneratedSession(
+    loadBuild(fixture.plan, fixture.table, fixture.program),
+    fresh,
+  );
   running.run();
   while (running.view().status === "waiting" || running.view().status === "running") {
     if (running.view().status === "waiting") observeDeadline(running);
@@ -425,7 +431,7 @@ test("a failed session's save is restored as terminal state: no region runs agai
     assert.equal(failed.view().status, "failed", name);
     const save = failed.exportSave();
     const entries = { count: 0 };
-    const build = loadBuild(fixture.table, counted(fixture, entries));
+    const build = loadBuild(fixture.plan, fixture.table, counted(fixture, entries));
     const restored = restoreGeneratedSession(build, save);
     assert.deepEqual(restored.inspectState(), failed.fork().inspectState(), name);
     assert.deepEqual(restored.view(), failed.view(), name);
@@ -448,7 +454,7 @@ test("a halted session's save keeps its one root frame and its bindings, termina
     const halted = ended(fixture);
     assert.equal(halted.view().status, "halted", name);
     const entries = { count: 0 };
-    const build = loadBuild(fixture.table, counted(fixture, entries));
+    const build = loadBuild(fixture.plan, fixture.table, counted(fixture, entries));
     const restored = restoreGeneratedSession(build, halted.exportSave());
     const [root, ...above] = restored.inspectState().chain;
     assert.deepEqual(above, [], name);
@@ -477,7 +483,7 @@ test("a fresh session runs main.tease's startup declarations first: host globals
     list(at(JSON.parse(save), "state"), "globals").map((global) => at(global).name),
     ["zeta", "alpha", "n", "title"],
   );
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   assert.deepEqual(
     restoreGeneratedSession(build, save).inspectState(),
     running.fork().inspectState(),
@@ -495,7 +501,7 @@ test("a session failed inside its startup is saved as terminal state there; a ho
     failed.inspectState().globals.map(({ name }) => name),
     ["xs"],
   );
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const restored = restoreGeneratedSession(build, failed.exportSave());
   assert.deepEqual(restored.inspectState(), failed.fork().inspectState());
   assert.equal(restored.exportSave(), failed.exportSave());
@@ -511,7 +517,12 @@ test("a session failed inside its startup is saved as terminal state there; a ho
   };
   const fresh = { ...FRESH, globals: { n: 5 } };
   assert.equal(
-    made(() => createFreshGeneratedSession(loadBuild(starting.table, starting.program), fresh)),
+    made(() =>
+      createFreshGeneratedSession(
+        loadBuild(starting.plan, starting.table, starting.program),
+        fresh,
+      ),
+    ),
     "globals.n has the name of a global or speaker of the script.",
   );
 });
@@ -561,7 +572,7 @@ test("a function's frame holds its say's prepared parts at its call place, and a
 
 test("a session holding a contextual speaker at a save is a defect of this runtime: no stop holds one", async () => {
   const fixture = await waitingFixture("speakers");
-  const build = loadBuild(fixture.table, fixture.program);
+  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
   const position = readGeneratedSave(build, stopped(fixture, 0).exportSave());
   position.state.contextualSpeaker = 1;
   assert.throws(

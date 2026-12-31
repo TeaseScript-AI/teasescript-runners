@@ -13,7 +13,11 @@ import {
 import { INSTRUCTION_PLAN_FORMAT, INSTRUCTION_PLAN_VERSION } from "../../src/plan/model.js";
 import { GENERATOR_VERSION } from "../../src/compiler/javascript/model.js";
 import { RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
-import { RUNTIME_SNAPSHOT_FORMAT, RUNTIME_SNAPSHOT_VERSION } from "../../src/playback.js";
+import {
+  RUNTIME_SNAPSHOT_FORMAT,
+  RUNTIME_SNAPSHOT_VERSION,
+  textSha256,
+} from "../../src/playback.js";
 import { SAVE_FORMAT, SAVE_VERSION } from "../../src/runtime/snapshot/snapshot-format.js";
 import {
   ADMITTED_FOR_GENERATED,
@@ -27,7 +31,15 @@ import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import type { PlayerRuntimeSessionOptions } from "../../player/runtime/runtime-adapter.js";
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
-import { stateTooLarge } from "../../src/runtime/snapshot/checkpoint-json.js";
+import {
+  PUBLISHED_SCRIPT_FORMAT,
+  PUBLISHED_SCRIPT_VERSION,
+} from "../../playground/package-catalog.js";
+import {
+  serializeValidatedRuntimeJson,
+  stateTooLarge,
+} from "../../src/runtime/snapshot/checkpoint-json.js";
+import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import type { PlanStart } from "../helpers/prepared-plan.js";
 import { readForImport, type SessionRead } from "../helpers/player/transfer-read.js";
@@ -44,8 +56,6 @@ import {
   until,
   withinHostTime,
 } from "../helpers/player/worker-topology.js";
-import { buildOfPlan, manifestFor, packageOf } from "../helpers/player/generated-builds.js";
-import type { PublishedBuild } from "../../player/publication/manifest.js";
 
 /*
  * A session of generated code played by the real composable (#2831): kept at the hidden page while it waits, continued
@@ -74,7 +84,7 @@ interface GeneratedHost {
   loadScriptStorage(): Promise<void>;
   prepareGeneratedPackage(
     id: string,
-    named: PublishedBuild,
+    plan: string,
     build?: string,
   ): Promise<{ readonly result: { readonly kind: string; readonly plan?: string } }>;
   prepareScript(plan: string, create: PlanStart): Promise<void>;
@@ -188,10 +198,11 @@ function packageBuilds(generator?: number): Readonly<Record<string, PackageBuild
   const plan = waitingPlan("wait-say");
   const { table, module } = generateJavaScript(plan);
   return {
-    "wait-say": packageOf(plan, {
-      table: generator === undefined ? table : { ...table, generator },
+    "wait-say": {
+      plan: serializeValidatedRuntimeJson(plan),
+      table: JSON.stringify(generator === undefined ? table : { ...table, generator }),
       module: countedModuleText(module),
-    }),
+    },
   };
 }
 
@@ -220,7 +231,6 @@ function browser(context: TestContext) {
   const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
   const surface = {
     document,
-    location: new URL("http://127.0.0.1/"),
     window: new EventTarget(),
     Audio: class extends EventTarget {
       src = "";
@@ -285,7 +295,7 @@ async function page(
   await player.loadScriptStorage();
   const prepared = await player.prepareGeneratedPackage(
     "wait-say",
-    packageBuilds()["wait-say"]!.named,
+    validatedPlanSha256(waitingPlan("wait-say")),
   );
   const plan = prepared.result.plan;
   assert.ok(plan !== undefined, "the script was prepared");
@@ -612,16 +622,33 @@ test("a waiting session of generated code exported as a session transfer is impo
   assert.equal(second.player.hostError.value, null);
 });
 
-test("a package address prepares the generated build that the server's manifest names: the current page's offers Start; an absent build, one other than the build a hosted frame's parent bound, or one whose module throws an error whose name or message is not a string, is refused before Start, and files that do not compile show their card (#3155, #1695, #4984, #5456)", async (context) => {
+test("a package address prepares only the generated build of the plan the server published: the current page's offers Start; an absent or stale build, one other than the build a hosted frame's parent bound, or one whose module throws an error whose name or message is not a string, is refused before Start, files that do not compile show their card, and a publication of no one plan asks for none; none falls back to the interpreter (#3155, #1695, #4984, #5456)", async (context) => {
   browser(context);
-  // The manifest each page loads names `wait-say`'s build; `absent` has none in the host; `named`'s and `messaged`'s
-  // module throws; `broken`'s files do not compile.
-  const waitSay = packageBuilds()["wait-say"]!;
-  const manifest = manifestFor(waitSay);
-  const { build: _, ...unbuilt } = manifest;
-  const errors = [
-    { path: "main.tease", line: 1, column: 1, severity: "error", code: "TSV002", message: "M" },
-  ];
+  const b = serializeValidatedRuntimeJson(waitingPlan("wait-say"));
+  const a = serializeValidatedRuntimeJson(waitingPlan("wait"));
+  const waitSay = validatedPlanSha256(waitingPlan("wait-say"));
+  const wait = validatedPlanSha256(waitingPlan("wait"));
+  const sidecar = (planSha256: string) => JSON.stringify({ planSha256 });
+  const lone = a.replace('"main.tease"', '"main.tease\uD800"');
+  assert.notEqual(lone, a);
+  // The published script each page loads, while the server builds plan B (`wait-say`) for `current`, `bound`, `stale`
+  // and `mixed`: `stale` published plan A, its files changed since; `mixed` holds A's plan with B's sidecar;
+  // `surrogate`'s plan text holds a lone surrogate, which hashes as U+FFFD would; `absent` has no build; `named`'s and
+  // `messaged`'s module throws; `broken`'s files do not compile; the others' sidecars name no plan of the right form.
+  const published = new Map<string, unknown>([
+    ["current", { kind: "prepared", plan: b, sidecar: sidecar(waitSay) }],
+    ["bound", { kind: "prepared", plan: b, sidecar: sidecar(waitSay) }],
+    ["named", { kind: "prepared", plan: b, sidecar: sidecar(waitSay) }],
+    ["messaged", { kind: "prepared", plan: b, sidecar: sidecar(waitSay) }],
+    ["absent", { kind: "prepared", plan: b, sidecar: sidecar(waitSay) }],
+    ["stale", { kind: "prepared", plan: a, sidecar: sidecar(wait) }],
+    ["mixed", { kind: "prepared", plan: a, sidecar: sidecar(waitSay) }],
+    ["surrogate", { kind: "prepared", plan: lone, sidecar: sidecar(textSha256(lone)) }],
+    ["broken", { kind: "notCompiled", diagnostics: [] }],
+    ["unnamed", { kind: "prepared", plan: a, sidecar: "{}" }],
+    ["unparsed", { kind: "prepared", plan: a, sidecar: "{" }],
+    ["unhashed", { kind: "prepared", plan: a, sidecar: '{"planSha256":"wrong"}' }],
+  ]);
   const caches: (string | null)[] = [];
   const previous = Object.getOwnPropertyDescriptor(globalThis, "fetch");
   Object.defineProperty(globalThis, "fetch", {
@@ -629,8 +656,18 @@ test("a package address prepares the generated build that the server's manifest 
     writable: true,
     value: async (input: string | URL, init?: { readonly cache?: string }) => {
       caches.push(init?.cache ?? null);
-      const broken = String(input).endsWith("/dev-package/broken/manifest.json");
-      return Response.json(broken ? { ...unbuilt, errors } : manifest);
+      const id = /\/dev-package\/([^/]+)\/published\.json$/u.exec(String(input))?.[1] ?? "";
+      const catalog = { images: [], media: [], sources: [], unreadable: [] };
+      const identity = { title: null, author: null };
+      const result = published.get(id);
+      const body = {
+        format: PUBLISHED_SCRIPT_FORMAT,
+        version: PUBLISHED_SCRIPT_VERSION,
+        catalog,
+        identity,
+        result,
+      };
+      return new Response(JSON.stringify(body));
     },
   });
   context.after(() => {
@@ -639,16 +676,20 @@ test("a package address prepares the generated build that the server's manifest 
   });
   // Each page on its own engine's host, of one set of builds; its preparations are counted, and it waits for its notice
   // or its Start.
+  const builds = packageBuilds();
   const open = async (id: string, bound?: string) => {
     // `named`'s and `messaged`'s module throws an error whose name, or message, is not a string (#4984).
     const thrown = { named: "{ name: 5 }", messaged: "{ message: 17 }" }[id];
     const bridge = inProcessBackend({
       packageBuild: async (asked) => {
-        if (asked === "absent")
+        const build = ["current", "bound", "stale", "mixed", "named", "messaged"].includes(asked)
+          ? builds["wait-say"]
+          : undefined;
+        if (build === undefined)
           throw new Error(`The server has no generated build of package '${asked}'.`);
-        if (thrown === undefined) return waitSay;
+        if (thrown === undefined) return build;
         const statement = `throw Object.assign(new Error("Missing module configuration"), ${thrown});`;
-        return { ...waitSay, module: `${waitSay.module}\n${statement}\n` };
+        return { ...build, module: `${build.module}\n${statement}\n` };
       },
     });
     const scope = effectScope();
@@ -668,9 +709,9 @@ test("a package address prepares the generated build that the server's manifest 
     const asked: string[] = [];
     const counted: GeneratedHost = {
       ...player,
-      prepareGeneratedPackage: (package_, named, build) => {
-        asked.push(named.code.plan);
-        return player.prepareGeneratedPackage(package_, named, build);
+      prepareGeneratedPackage: (package_, plan, build) => {
+        asked.push(plan);
+        return player.prepareGeneratedPackage(package_, plan, build);
       },
     };
     try {
@@ -701,14 +742,15 @@ test("a package address prepares the generated build that the server's manifest 
       scope.stop();
     }
   };
+  // The page's hash, taken of the published plan's text, is the one the engine's host takes of the build's plan.
   const current = await open("current");
-  assert.deepEqual(current.asked, [waitSay.named.code.plan]);
+  assert.deepEqual(current.asked, [waitSay]);
   assert.deepEqual(
     { failure: current.failure, activation: current.activation },
     { failure: null, activation: "start" },
   );
   const absent = await open("absent");
-  assert.deepEqual(absent.asked, [waitSay.named.code.plan]);
+  assert.deepEqual(absent.asked, [waitSay]);
   assert.deepEqual(absent.failure, {
     title: "This Tease can't be opened",
     summary: "Something went wrong while loading this Tease. Please reload the page to try again.",
@@ -725,6 +767,20 @@ test("a package address prepares the generated build that the server's manifest 
         "Something went wrong while loading this Tease. Please reload the page to try again.",
       problems: [{ message }],
     });
+  const stale = await open("stale");
+  assert.deepEqual(stale.asked, [wait]);
+  assert.notEqual(wait, waitSay);
+  assert.deepEqual(stale.failure, {
+    title: "This Tease can't be opened",
+    summary: "Something went wrong while loading this Tease. Please reload the page to try again.",
+    problems: [
+      {
+        message:
+          "The server's generated build of package 'stale' is of other files than this page loaded.",
+      },
+    ],
+  });
+  assert.equal(stale.session, null);
   // A build of the published plan whose identity is not the one the parent bound: another generator, say.
   const unbound = await open("bound", "another build");
   assert.deepEqual(unbound.failure.problems, [
@@ -738,7 +794,21 @@ test("a package address prepares the generated build that the server's manifest 
   const broken = await open("broken");
   assert.deepEqual(broken.asked, []);
   assert.equal(broken.failure.title, "This Tease can't start");
-  assert.deepEqual(new Set(caches), new Set(["no-store"]));
+  // A publication of no one plan asks for no build: `mixed`'s would play B under A's files.
+  for (const id of ["mixed", "surrogate", "unnamed", "unparsed", "unhashed"]) {
+    const refused = await open(id);
+    assert.deepEqual(refused.asked, [], id);
+    assert.equal(refused.failure.title, "This Tease can't be opened", id);
+    assert.deepEqual(
+      refused.failure.problems,
+      [{ message: "The server's published Tease is malformed." }],
+      id,
+    );
+  }
+  assert.deepEqual(
+    caches,
+    Array.from(published.keys(), () => "no-store"),
+  );
 });
 
 for (const topology of TOPOLOGIES)
@@ -775,7 +845,13 @@ for (const topology of TOPOLOGIES)
 
 test("a session kept at a Debug statement stop of a Tease with no debug form now offers Start with why, at a load and after a lost connection; the keep stays", async (context) => {
   browser(context);
-  const debug = buildOfPlan(waitingPlan("wait-say"), "debug");
+  const plan = waitingPlan("wait-say");
+  const { table, module } = generateJavaScript(plan, { form: "debug" });
+  const debug: PackageBuild = {
+    plan: serializeValidatedRuntimeJson(plan),
+    table: JSON.stringify(table),
+    module,
+  };
   const unavailable: DebugFormUnavailable = {
     kind: "unavailable",
     reason: "The prebuilt version of this Tease has no stepping support.",

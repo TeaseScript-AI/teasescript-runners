@@ -2,60 +2,38 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { loadBuildSource } from "../../player/engine-bridge/build-source.js";
-import { GeneratedBuildRefused } from "../../src/generated-route.js";
-import { compileValidPlan } from "../helpers/compile-valid-plan.js";
-import { buildOfPlan } from "../helpers/player/generated-builds.js";
+import { compileProject } from "../../src/compiler.js";
+import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 
-// The engine's host loads a build as the form (#3027) it asked for and of the code its manifest names: whatever its table
-// says against that refuses it before its module is imported, so that it runs nothing here.
+// The engine's host loads a build as the form it asked for (#3027): a table not of that form is refused before its
+// module is imported, so that a release reply to the debug request, or a written package build's debug table, never
+// plays as the other form.
 
-const plan = compileValidPlan('say "a", instant\nexit');
-const build = buildOfPlan(plan);
-const debugBuild = buildOfPlan(plan, "debug");
-const { table: release } = build;
-const { table: debug } = debugBuild;
-const source = (table: string) => ({ ...build, table, module: 'throw new Error("imported");' });
-const changed = (table: string, field: string, value: unknown) =>
-  JSON.stringify({ ...JSON.parse(table), [field]: value });
+const plan = compileProject([{ path: "main.tease", source: 'say "a", instant\nexit' }]).plan!;
+const NOT_IMPORTED = 'throw new Error("imported");';
 
-test("the engine's host refuses a build before it imports the module: of the other form, without event rows, of an older version, or of other code than its manifest names", async () => {
-  await assert.rejects(loadBuildSource(source(debug)), {
+test("the engine's host refuses a table of the other form before it imports the module, both ways", async () => {
+  const debug = generateJavaScript(plan, { form: "debug" });
+  const release = generateJavaScript(plan);
+  await assert.rejects(loadBuildSource(plan, JSON.stringify(debug.table), NOT_IMPORTED), {
     name: "TypeError",
     message: /is a release build: its table has no debug marks/,
   });
-  await assert.rejects(loadBuildSource(source(release), "debug"), {
-    name: "TypeError",
-    message: /loaded as the debug form is a debug build: its table has debug marks/,
-  });
-  const { events: _, ...rows } = JSON.parse(debug).debug;
-  await assert.rejects(loadBuildSource(source(changed(debug, "debug", rows)), "debug"), {
+  await assert.rejects(
+    loadBuildSource(plan, JSON.stringify(release.table), NOT_IMPORTED, "debug"),
+    {
+      name: "TypeError",
+      message: /loaded as the debug form is a debug build: its table has debug marks/,
+    },
+  );
+});
+
+test("the engine's host refuses a debug table without event rows before it imports the module", async () => {
+  const { table } = generateJavaScript(plan, { form: "debug" });
+  const { events: _, ...debug } = table.debug!;
+  const older = { ...table, debug };
+  await assert.rejects(loadBuildSource(plan, JSON.stringify(older), NOT_IMPORTED, "debug"), {
     name: "TypeError",
     message: /debug\.events is missing/,
   });
-  await assert.rejects(
-    loadBuildSource(source(changed(release, "version", 1))),
-    GeneratedBuildRefused,
-  );
-  const module = 'throw new Error("imported");';
-  for (const other of [
-    { plan: `sha256:${"0".repeat(64)}` },
-    { planVersion: 1 },
-    { generator: 1 },
-    { runtimeAbi: 1 },
-  ])
-    for (const [form, { named, table }] of [
-      ["release", build],
-      ["debug", debugBuild],
-    ] as const)
-      await assert.rejects(
-        loadBuildSource(
-          { named: { ...named, code: { ...named.code, ...other } }, table, module },
-          form,
-        ),
-        {
-          name: "TypeError",
-          message: "The generated table is of other code than its manifest names.",
-        },
-        `${form}: ${Object.keys(other)[0]}`,
-      );
 });

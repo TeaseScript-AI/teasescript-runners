@@ -11,7 +11,7 @@ import {
 } from "../../../src/runtime/chain/build.js";
 import { createFreshGeneratedSession } from "../../../src/runtime/chain/session.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
-import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
 import type { NativeValue } from "../../../src/runtime/native/values/native-value.js";
 
 // A chain of author functions as deep as a test asks, run by a session of generated code: `f1` calls `f2`, and so on
@@ -139,7 +139,7 @@ export function deepChainBuild(plan: InstructionPlan): GeneratedBuild<GeneratedL
     };
     return { files: [file], functions };
   };
-  return loadBuild(table.table(planAnalyses(plan)), program);
+  return loadBuild(plan, table.table(planAnalyses(plan)), program);
 }
 
 /** What a chain's run gives: the frames standing while its deepest function waits, and main's `x` after. */

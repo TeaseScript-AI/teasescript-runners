@@ -8,9 +8,10 @@ import {
   playerRuntimeTimers,
   playerShownInteraction,
 } from "../../player/runtime/runtime-view.js";
+import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { generatedSessionOf, packageOf } from "../helpers/player/generated-builds.js";
+import { generatedSessionOf } from "../helpers/player/generated-builds.js";
 import { withLevels } from "../helpers/runtime/block-levels.js";
 
 const test = skipping(baseTest, import.meta.url);
@@ -18,7 +19,11 @@ const test = skipping(baseTest, import.meta.url);
 /** The Playroom's view of `source` with a basic block started at 1 s and one of the higher level at 3 s. */
 async function twoBlocks(source: string) {
   const { plan, module, table } = withLevels(source, compileValidPlan(source));
-  let session = await generatedSessionOf(packageOf(plan, { table, module }));
+  let session = await generatedSessionOf({
+    plan: serializeValidatedRuntimeJson(plan),
+    table: JSON.stringify(table),
+    module,
+  });
   const ids = [session.state.foregroundAction!.actionId];
   for (const nowMs of [1_000, 3_000]) {
     session = observePlayerRuntimeTime(session, nowMs).session;

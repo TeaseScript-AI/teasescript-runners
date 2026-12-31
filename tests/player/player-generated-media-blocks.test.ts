@@ -10,8 +10,15 @@ import {
 import type { PackageBuild } from "../../player/engine-bridge/player-ops.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import { playerRuntimeCalls, type PlayerSession } from "../../player/runtime/runtime-view.js";
+import {
+  PUBLISHED_SCRIPT_FORMAT,
+  PUBLISHED_SCRIPT_VERSION,
+} from "../../playground/package-catalog.js";
+import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
+import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { waitingFixture } from "../helpers/generated-waiting/waiting-side.js";
+import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import {
   loadTopology,
   TOPOLOGIES,
@@ -21,7 +28,6 @@ import {
   withinHostTime,
 } from "../helpers/player/worker-topology.js";
 import { holdClocks } from "../helpers/player/page-clocks.js";
-import { buildOfPlan, manifestFor } from "../helpers/player/generated-builds.js";
 
 /*
  * A media play's cue and finish blocks on generated code through the Playroom (#3035): the generator's code for sources
@@ -75,6 +81,7 @@ const FIXTURES = [
 type Fixture = (typeof FIXTURES)[number];
 
 const builds: Record<string, PackageBuild> = {};
+const planHashes: Record<string, string> = {};
 
 before(async () => {
   const session = await loadPlayerModule("player/vue/src/session/usePlayerSession.ts");
@@ -92,7 +99,13 @@ before(async () => {
   await loadTopology();
   for (const name of FIXTURES) {
     const { plan } = await waitingFixture(name);
-    builds[name] = buildOfPlan(plan);
+    const program = generateJavaScript(plan);
+    builds[name] = {
+      plan: serializeValidatedRuntimeJson(plan),
+      table: JSON.stringify(program.table),
+      module: program.module,
+    };
+    planHashes[name] = validatedPlanSha256(plan);
   }
 });
 
@@ -135,14 +148,30 @@ function browser(context: TestContext) {
   Audio.made = [];
   const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
   const publish = async (input: string | URL) => {
-    const id = /\/dev-package\/([^/]+)\/manifest\.json$/u.exec(String(input))?.[1] ?? "";
-    const media = ["beat.mp3", "music.mp3", "short.mp3", "m.mp3", "m.mp4", "videos/long.mp4"];
+    const id = /\/dev-package\/([^/]+)\/published\.json$/u.exec(String(input))?.[1] ?? "";
+    const catalog = {
+      images: [],
+      media: ["beat.mp3", "music.mp3", "short.mp3", "m.mp3", "m.mp4", "videos/long.mp4"],
+      sources: [],
+      unreadable: [],
+    };
     const build = builds[id];
     assert.ok(build !== undefined, `a fixture's package: ${id}`);
-    return Response.json(manifestFor(build, media));
+    return new Response(
+      JSON.stringify({
+        format: PUBLISHED_SCRIPT_FORMAT,
+        version: PUBLISHED_SCRIPT_VERSION,
+        identity: { title: null, author: null },
+        catalog,
+        result: {
+          kind: "prepared",
+          plan: build.plan,
+          sidecar: JSON.stringify({ planSha256: planHashes[id] }),
+        },
+      }),
+    );
   };
-  const location = new URL("http://127.0.0.1/");
-  const surface = { document, location, window: new EventTarget(), Audio, fetch: publish };
+  const surface = { document, window: new EventTarget(), Audio, fetch: publish };
   for (const [name, value] of Object.entries(surface)) {
     const previous = Object.getOwnPropertyDescriptor(globalThis, name);
     Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });

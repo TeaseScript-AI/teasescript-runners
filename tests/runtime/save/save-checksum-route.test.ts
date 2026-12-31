@@ -26,7 +26,7 @@ async function built(files: Readonly<Record<string, string>>) {
   );
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   // EVIDENCE: `PROGRAM_HEAD` writes `program(rt)` as the module's default export.
-  return loadBuild(table, imported.default as ProgramFunction<GeneratedLibrary>);
+  return loadBuild(result.plan!, table, imported.default as ProgramFunction<GeneratedLibrary>);
 }
 
 test("a called file's activation that only its media holds restores byte for byte, and the media's block reads it (#3514)", async () => {

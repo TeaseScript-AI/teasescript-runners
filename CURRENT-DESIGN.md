@@ -32,7 +32,7 @@ Standard UI, and custom UI inside a sandboxed cross-origin iframe with an origin
 ([Security](docs/SECURITY.md#playroom-isolation-and-external-data)). Main-site cookies remain host-only and unavailable
 to the Playroom. The parent, Playroom, server, and future integrations exchange
 only selected validated typed plain data. Inside the Playroom boundary the engine runs in a dedicated module Worker that
-owns every build and session; the page holds published views and host resources
+owns every plan and session; the page holds published views and host resources
 ([Runtime](docs/runtime/HOST-INTEGRATION.md#playroom-execution-adapter)).
 
 Package code may use HTML, CSS, canvas, DOM APIs, and optional Shadow DOM only inside that Playroom boundary. It cannot
@@ -128,7 +128,7 @@ plan alone, and its code calls the runtime library's
 entries (`src/runtime/entries/`). It admits a closed set of instructions and refuses every other plan by a named reason
 (`refusal.ts`; its README lists what it admits), and its tests state or freeze what each admitted play gives. The
 compiler does not call it; the development server builds each development package with it
-(`playground/published-script.ts`), and normal play runs its output. The lowering, the plan and its validation are shared
+(`playground/generated-build.ts`), and normal play runs its output. The lowering, the plan and its validation are shared
 by both routes, so there is one plan.
 
 ## Language, engine, and library boundary

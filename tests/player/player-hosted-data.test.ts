@@ -202,7 +202,7 @@ async function played() {
   const runner = held.fresh({ scriptStorage: [{ key: "note", value: "plain" }] });
   const early = saveOf(runner);
   const { events } = runner.run();
-  const authority = buildAuthority(build, async () => null);
+  const authority = buildAuthority(build.plan, build.table, async () => null);
   return {
     held,
     authority,

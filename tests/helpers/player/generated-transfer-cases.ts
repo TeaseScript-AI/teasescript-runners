@@ -13,11 +13,11 @@ import {
   sessionTransferText,
   type SessionTransfer,
 } from "../../../player/persistence/session-transfer.js";
+import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
+import { serializeValidatedRuntimeJson } from "../../../src/runtime/snapshot/checkpoint-json.js";
 import { SAVE_VERSION } from "../../../src/runtime/snapshot/snapshot-format.js";
 import { waitingPlan } from "../generated-waiting/waiting-side.js";
 import { rewrittenSave } from "../runtime/rewritten-save.js";
-import { buildOfPlan } from "./generated-builds.js";
-import type { PackageBuild } from "../../../player/engine-bridge/player-ops.js";
 
 /*
  * The import cases of a session of generated code (`wait-say`), with the stage that refuses each and the refusal. The
@@ -63,21 +63,23 @@ const UNREADABLE: Refusal = {
 
 /**
  * The fixture's generated build, its module's text through `edit`, a waiting session of it as exported with the save its
- * kept session holds, the build as it is served, whose table the parent's page reads keeps against, and the cases of its
- * import.
+ * kept session holds, the build's plan and table texts, as the parent's page reads keeps against them, and the cases of
+ * its import.
  */
 export async function generatedTransferCases(
   edit = (module: string): string => module,
 ): Promise<{
   readonly build: HeldBuild;
-  readonly source: PackageBuild;
+  readonly planText: string;
+  readonly tableText: string;
   readonly text: string;
   readonly kept: string;
   readonly cases: readonly GeneratedTransferCase[];
 }> {
   const plan = waitingPlan(FIXTURE);
-  const source = buildOfPlan(plan);
-  const build = await loadBuildSource({ ...source, module: edit(source.module) });
+  const { table, module } = generateJavaScript(plan);
+  const tableText = JSON.stringify(table);
+  const build = await loadBuildSource(plan, tableText, edit(module));
   const session = createGeneratedPlayerSession(build.fresh({ wallClockMs: 0 }));
   const transferOf = (at: PlayerRuntimeSession): SessionTransfer => ({
     scope: SCOPE,
@@ -114,7 +116,8 @@ export async function generatedTransferCases(
   ): GeneratedTransferCase => ({ name, stage, text, expected });
   return {
     build,
-    source,
+    planText: serializeValidatedRuntimeJson(plan),
+    tableText,
     text,
     kept,
     cases: [

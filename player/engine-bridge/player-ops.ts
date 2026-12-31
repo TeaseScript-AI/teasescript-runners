@@ -1,3 +1,10 @@
+import {
+  loadInstructionPlan,
+  isSha256Hex,
+  validatedPlanSha256,
+  type InstructionPlan,
+  type PlanValidationError,
+} from "../../src/playback.js";
 import type { PlayerScriptDiagnostic } from "../runtime/runtime-adapter.js";
 import type { GeneratedRecording } from "../debug/generated-recording.js";
 import type { HeldBuild } from "../runtime/generated-runner.js";
@@ -21,9 +28,8 @@ import { statementStepOps } from "./ops/statement-steps.js";
 import { ExportObservation } from "./recording/export-observation.js";
 import type { BridgeOp, BridgeOps, HostSessions, LoadNotes } from "./worker-host.js";
 import { loadWorkerPart } from "./worker-part.js";
-import { type ArtifactReference, artifactReference } from "./artifact-reference.js";
+import { ArtifactReference } from "./artifact-reference.js";
 import { isOtherInterface } from "./build-data.js";
-import { type PublishedBuild, publishedBuildOf } from "../publication/manifest.js";
 import type { DebugLoadNote } from "./protocol.js";
 
 // These live in their leaves (`plan-facts.ts`, `connection-state.ts`); new imports, especially from `ops/`, take
@@ -34,8 +40,10 @@ import { freshRandomState, type RandomState } from "./connection-state.js";
 import { ConnectionTrace } from "./trace-ownership.js";
 
 /**
- * What `prepare` gives: a build the Worker now holds, under a token for this instance of its plan; a scenario that does
- * not compile, with its diagnostics; or a build of another engine interface or table version than this runtime's (#6334).
+ * What `prepare` gives: a plan the Worker now holds with its build, under a token for this plan instance; a scenario
+ * that does not compile, with its diagnostics; a build whose plan is invalid, with the complete diagnostic array; or
+ * one whose plan text is no JSON at all; or a build of another engine interface or table version than this runtime's
+ * (#6334).
  */
 export type PrepareResult =
   | {
@@ -50,6 +58,8 @@ export type PrepareResult =
       readonly diagnostics: readonly PlayerScriptDiagnostic[];
       readonly identity: ScriptIdentity;
     }
+  | { readonly kind: "invalid"; readonly errors: readonly PlanValidationError[] }
+  | { readonly kind: "unreadable"; readonly message: string }
   | { readonly kind: "incompatible"; readonly message: string };
 
 /**
@@ -62,11 +72,8 @@ export type PrepareSource =
   | {
       readonly kind: "package";
       readonly id: string;
-      /**
-       * The build as the manifest that the page read names it, so that both play one publication; without it the host
-       * reads the package's manifest itself.
-       */
-      readonly named?: PublishedBuild;
+      /** The hash of the plan whose title and files the page loaded, which the build's plan must have (#3155). */
+      readonly plan?: string;
       /** The kept identity of the build a hosted frame's parent bound (`keptIdentityOf`), which the build's must be. */
       readonly build?: string;
     };
@@ -83,11 +90,12 @@ export const isDevelopmentScenario = (name: string): name is DevelopmentScenario
   DEVELOPMENT_SCENARIOS.some((scenario) => scenario === name);
 
 /**
- * A development package's generated build as its host loads it: how its manifest names it, with its generated table as
- * JSON and its module's text (`build-source.ts`), which a session of generated code runs.
+ * A development package's generated build as its host loads it: its plan text, its generated table as JSON and its
+ * module's text (`build-source.ts`), which a session of generated code runs. It carries the whole plan because the
+ * Playroom still reads plan facts.
  */
 export interface PackageBuild {
-  readonly named: PublishedBuild;
+  readonly plan: string;
   readonly table: string;
   readonly module: string;
   /** With its debug form, the source debug sidecar made with its plan, which Debug's draw code reads; or none. */
@@ -160,8 +168,8 @@ class DebugLoads implements LoadNotes {
 }
 
 /**
- * What `prepare`'s check admits: a package's id, with its build as a manifest names it and a bound build's identity or
- * none, or a development scenario's name.
+ * What `prepare`'s check admits: a package's id, with the hash of its plan and a bound build's identity or none, or a
+ * development scenario's name.
  */
 interface PrepareArguments {
   readonly source: PrepareSource;
@@ -172,9 +180,9 @@ function isPrepareArguments(args: unknown): args is PrepareArguments {
   const source = args.source;
   if (source.kind === "package")
     return (
-      exactly(source, ["kind", "id"], ["named", "build"]) &&
+      exactly(source, ["kind", "id"], ["plan", "build"]) &&
       typeof source.id === "string" &&
-      absentOr(source, "named", (named) => publishedBuildOf(named) !== null) &&
+      absentOr(source, "plan", isSha256Hex) &&
       absentOr(source, "build", (build) => typeof build === "string")
     );
   return (
@@ -184,8 +192,9 @@ function isPrepareArguments(args: unknown): args is PrepareArguments {
   );
 }
 
-/** The generated build of a plan, as the connection holds it under a token. */
+/** A plan the connection holds under a token, and the generated build that runs it. */
 export interface HeldPlan {
+  readonly plan: InstructionPlan;
   readonly build: HeldBuild;
   /** The package whose build it is, which its debug form is loaded for; `null` for a development scenario's. */
   readonly packageId: string | null;
@@ -204,7 +213,7 @@ export interface HeldPlan {
   };
 }
 
-/** What the Playroom's ops share on one connection: its builds under their plans' tokens, and what each op keeps. */
+/** What the Playroom's ops share on one connection: its plans under their tokens, and what each op keeps of them. */
 export interface PlayerOpsContext {
   /**
    * The connection's deliveries (`delivery.ts`): its host runs every op in one, and every allocation of these registries
@@ -213,21 +222,25 @@ export interface PlayerOpsContext {
   readonly delivery: DeliveryOwner;
   /**
    * Loads the generated build of the development package `id` for `prepare`: in a browser, from the development server's
-   * files for that package on the page's own origin (`engine-host.ts`), so that only the development address plays
+   * endpoint for that package on the page's own origin (`engine-host.ts`), so that only the development address plays
    * generated code; in a test, what the test gave its host. A host given none loads none. With `"debug"`, its debug
-   * form (#3027), or why it has none. `named` is the build a manifest already read names.
+   * form (#3027), or why it has none.
    */
   readonly packageBuild: (
     id: string,
-    form?: "release" | "debug",
-    named?: PublishedBuild,
+    form?: "debug",
   ) => Promise<PackageBuild | DebugFormUnavailable>;
   readonly plans: OwnedMap<string, HeldPlan>;
   /**
-   * Keeps a build, the package it is of (`null` for none) and the load that gave it under a new token, which it returns,
-   * owned by the open delivery.
+   * Keeps `plan`, the build that runs it, the package it is of (`null` for none) and the load that gave the build
+   * under a new token, which it returns, owned by the open delivery.
    */
-  hold(build: HeldBuild, packageId: string | null, artifact: ArtifactReference | null): string;
+  hold(
+    plan: InstructionPlan,
+    build: HeldBuild,
+    packageId: string | null,
+    artifact: ArtifactReference | null,
+  ): string;
   /** The debug form loads its ops made, which its host's replies carry for Debug's recording. */
   readonly loads: DebugLoads;
   /**
@@ -286,11 +299,12 @@ export function playerOpsContext(
           new GeneratedSessionRefused("This engine host loads no generated build of a package."),
         )),
     plans,
-    hold: (build, packageId, artifact) => {
+    hold: (plan, build, packageId, artifact) => {
       const token = `p${nextPlan++}`;
       plans.set(
         token,
         Object.freeze({
+          plan,
           build,
           packageId,
           artifact,
@@ -317,34 +331,44 @@ export function playerOpsContext(
 }
 
 /**
- * The Playroom's ops. The builds live here, under their plans' tokens; nothing returns one. A development scenario is
- * compiled in the Worker: the compiler loads only then, so a Worker that loads package builds never loads it. The ops
- * are grouped in modules under `ops/`.
+ * The Playroom's ops. The plans live here, under their tokens; nothing returns one. A development scenario is compiled
+ * in the Worker: the compiler loads only then, so a Worker that loads package builds never loads it. The ops are grouped
+ * in modules under `ops/`.
  */
 export function playerBridgeOps(context: PlayerOpsContext = playerOpsContext()) {
   const { plans, hold } = context;
   const prepared = (
+    plan: InstructionPlan,
     build: HeldBuild,
     packageId: string | null,
     artifact: ArtifactReference,
   ): PrepareResult => ({
     kind: "prepared",
-    plan: hold(build, packageId, artifact),
+    plan: hold(plan, build, packageId, artifact),
     diagnostics: [],
     identity: null,
-    metadata: planMetadata(build),
+    metadata: planMetadata(plan),
   });
   /**
-   * The result of package `id`'s generated build, which the host loads itself (`packageBuild`), as `named` where the
-   * page read its manifest: its table checked, then its module imported, before it is held.
+   * The result of package `id`'s generated build, which the host loads itself (`packageBuild`): its plan loaded, its
+   * table checked, then its module imported, before the plan is held.
    */
   const loadPackage = async (
     id: string,
-    named: PublishedBuild | undefined,
+    expected: string | undefined,
     bound: string | undefined,
   ): Promise<PrepareResult> => {
-    const source = await context.packageBuild(id, "release", named);
-    if ("kind" in source) throw new Error(source.reason);
+    const source = await context.packageBuild(id);
+    if (!("plan" in source)) throw new Error(source.reason);
+    const loaded = loadInstructionPlan(source.plan);
+    if (loaded.kind === "invalid") return { kind: "invalid", errors: loaded.validation.errors };
+    if (loaded.kind !== "valid") return { kind: "unreadable", message: loaded.message };
+    // A build of another plan than the page's (its files changed since, or a bundle written for others) would play
+    // other files than the page shows.
+    if (expected !== undefined && validatedPlanSha256(loaded.plan) !== expected)
+      throw new Error(
+        `The server's generated build of package '${id}' is of other files than this page loaded.`,
+      );
     const { loadBuildSource } = await loadWorkerPart(
       "build-source",
       () => import("./build-source.js"),
@@ -352,7 +376,7 @@ export function playerBridgeOps(context: PlayerOpsContext = playerOpsContext()) 
     );
     let build: HeldBuild;
     try {
-      build = await loadBuildSource(source);
+      build = await loadBuildSource(loaded.plan, source.table, source.module);
     } catch (error) {
       // A build of another engine interface or table version, as an older release's after a Playroom update (#6334), is
       // refused for good: its page may open another release instead.
@@ -365,12 +389,20 @@ export function playerBridgeOps(context: PlayerOpsContext = playerOpsContext()) 
       throw new Error(
         `The server's generated build of package '${id}' is not the one the parent page bound.`,
       );
-    return prepared(build, id, artifactReference({ kind: "package", id }, "release", source));
+    const artifact = new ArtifactReference(
+      { kind: "package", id },
+      "release",
+      source.plan,
+      source.table,
+      source.module,
+      null,
+    );
+    return prepared(loaded.plan, build, id, artifact);
   };
   /**
    * The result of the development scenario `name`: its source compiled, its module generated and loaded through the
-   * build load (`development-scenario-build.ts`, which only this and a replay load), then its build held. A generator
-   * refusal rejects.
+   * build load (`development-scenario-build.ts`, which only this loads), then the plan held with its build. A
+   * generator refusal rejects.
    */
   const loadScenario = async (name: DevelopmentScenario): Promise<PrepareResult> => {
     const { developmentScenarioBuild } = await loadWorkerPart(
@@ -380,7 +412,7 @@ export function playerBridgeOps(context: PlayerOpsContext = playerOpsContext()) 
     );
     const built = await developmentScenarioBuild(name);
     if (built.kind === "notCompiled") return built;
-    return prepared(built.build, null, built.artifact);
+    return prepared(built.plan, built.build, null, built.artifact);
   };
   return withEveryAdmittedOp({
     prepare: {
@@ -389,19 +421,19 @@ export function playerBridgeOps(context: PlayerOpsContext = playerOpsContext()) 
       run: (args) => {
         const { source } = args;
         if (source.kind === "package")
-          return loadPackage(source.id, source.named, source.build).then((result) => ({ result }));
+          return loadPackage(source.id, source.plan, source.build).then((result) => ({ result }));
         return loadScenario(source.name).then((result) => ({ result }));
       },
     } satisfies BridgeOp<PrepareArguments, PrepareResult, "none">,
-    // What the Playroom reads of a build the host holds, by its plan's token, as `prepare` gave it; `null` for a token it
-    // does not hold. For sessions that reach the Playroom in any way: started, continued, restored or transferred.
+    // What the Playroom reads of a plan the host holds, by its token, as `prepare` gave it; `null` for a token it does not
+    // hold. For sessions that reach the Playroom in any way: started, continued, restored or transferred.
     planMetadata: {
       session: "none",
       checkArguments: (args): args is { readonly plan: string } =>
         isRecord(args) && exactly(args, ["plan"]) && typeof args.plan === "string",
       run: (args) => {
         const held = plans.get(args.plan);
-        return { result: held === undefined ? null : planMetadata(held.build) };
+        return { result: held === undefined ? null : planMetadata(held.plan) };
       },
     } satisfies BridgeOp<{ readonly plan: string }, PlanMetadata | null, "none">,
     // Lets go of what the connection holds (`releaseConnection`); the connection stays open for more work.

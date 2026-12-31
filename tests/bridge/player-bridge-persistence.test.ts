@@ -21,7 +21,7 @@ import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import type { InstructionPlan } from "../../src/index.js";
 import { GENERATOR_VERSION } from "../../src/compiler/javascript/model.js";
 import { INSTRUCTION_PLAN_VERSION } from "../../src/plan/model.js";
-import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
 import { RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { NO_MARKS } from "../../player/debug/debug-history-marks.js";
@@ -78,7 +78,9 @@ const PLAN_TEXT = identity(PLAN);
 /** `plan`'s token in the host of `bridge`, prepared as a package's build. */
 async function prepared(bridge: PlayerBridge, plan = PLAN): Promise<string> {
   const id = ids.get(plan)!;
-  const reply = await bridge.client.request("prepare", { source: { kind: "package", id } });
+  const reply = await bridge.client.request("prepare", {
+    source: { kind: "package", id, plan: id },
+  });
   // EVIDENCE: validation: `prepare` replies from the same build with its result.
   const result = reply.result as PrepareResult;
   assert.equal(result.kind, "prepared");

@@ -33,6 +33,7 @@ import { generatedBuildOf, heldBuildOf } from "../helpers/player/generated-build
 import { loadBuild, type ProgramFunction } from "../../src/runtime/chain/build.js";
 import { createFreshGeneratedSession } from "../../src/runtime/chain/session.js";
 import type { GeneratedLibrary } from "../../src/runtime/entries/library.js";
+import { loadInstructionPlan } from "../../src/plan/load.js";
 import { generatedTransferCases, SCOPE } from "../helpers/player/generated-transfer-cases.js";
 import { skipping } from "../helpers/core-refusals.js";
 
@@ -202,6 +203,8 @@ test("a session file paused at a random draw is admitted at import, and as a kep
   const paused = generatedBuildOf(
     "let t = timer(duration: (1..=3) s, async: true, repeat: true)\nwait 5 s\nexit",
   );
+  const loaded = loadInstructionPlan(paused.plan);
+  assert.ok(loaded.kind === "valid");
   const imported: unknown = await import(
     `data:text/javascript;base64,${Buffer.from(paused.module).toString("base64")}`
   );
@@ -209,7 +212,7 @@ test("a session file paused at a random draw is admitted at import, and as a kep
   // EVIDENCE: `PROGRAM_HEAD` writes `program(rt)` as the module's default export.
   const program = imported.default as ProgramFunction<GeneratedLibrary>;
   const host = createFreshGeneratedSession(
-    loadBuild(JSON.parse(paused.table), program),
+    loadBuild(loaded.plan, JSON.parse(paused.table), program),
     { wallClockMs: 0 },
     undefined,
     { randomControl: { mayPause: true, filter: { kinds: ["timerRepeat"] } } },

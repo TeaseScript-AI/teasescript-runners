@@ -1,4 +1,5 @@
-import { type ArtifactReference, artifactReference } from "../engine-bridge/artifact-reference.js";
+import { loadInstructionPlan, type InstructionPlan } from "../../src/playback.js";
+import { ArtifactReference, artifactDigest } from "../engine-bridge/artifact-reference.js";
 import { boundControl, installedRandom } from "../engine-bridge/connection-state.js";
 import { HeldSession, introduction } from "../engine-bridge/ops/session.js";
 import { DrawCodeSource } from "../engine-bridge/ops/source-views.js";
@@ -129,7 +130,7 @@ export async function startReplay(
         throw error;
       }
       try {
-        return (await verified(artifacts, id, "debug", note.reference)).source;
+        return await verified(artifacts, id, "debug", note.reference);
       } catch (error) {
         refused ??= asUnavailable(error, "artifacts");
         throw refused;
@@ -409,21 +410,27 @@ function asUnavailable(error: unknown, binding: Binding): Unavailable {
 }
 
 /**
- * Package `id`'s build of form `form`, read from `artifacts` and checked whole against the recorded `digest` before any
- * of it runs, with its reference.
+ * The texts of package `id`'s build of form `form`, read from `artifacts` and checked against the recorded reference
+ * before any of it runs.
  */
 async function verified(
   artifacts: ArtifactSource,
   id: string,
   form: "release" | "debug",
-  digest: string,
-): Promise<{ readonly source: PackageBuild; readonly artifact: ArtifactReference }> {
-  const source = await artifacts(id, form);
-  if (!("kind" in source)) {
-    const artifact = artifactReference({ kind: "package", id }, form, source);
-    if (artifact.digest === digest) return { source, artifact };
-  }
-  throw new Unavailable("artifacts", null, `The ${form} build is not the one the recording names.`);
+  reference: string,
+): Promise<PackageBuild> {
+  const source = await artifacts(id, ...(form === "debug" ? (["debug"] as const) : []));
+  if (
+    !("plan" in source) ||
+    artifactDigest(form, source.plan, source.table, source.module, source.sidecar ?? null) !==
+      reference
+  )
+    throw new Unavailable(
+      "artifacts",
+      null,
+      `The ${form} build is not the one the recording names.`,
+    );
+  return source;
 }
 
 /**
@@ -441,15 +448,27 @@ async function installPlan(
     () => import("../engine-bridge/build-source.js"),
     "loadBuildSource",
   );
+  let plan: InstructionPlan;
   let build: HeldBuild;
   let artifact: ArtifactReference;
   let packageId: string | null = null;
   try {
     if (release.origin.kind === "package") {
       packageId = release.origin.id;
-      const found = await verified(artifacts, packageId, "release", release.reference);
-      build = await loadBuildSource(found.source);
-      artifact = found.artifact;
+      const source = await verified(artifacts, packageId, "release", release.reference);
+      const loaded = loadInstructionPlan(source.plan);
+      if (loaded.kind !== "valid")
+        return fail("artifacts", null, "The recorded plan does not load.");
+      plan = loaded.plan;
+      build = await loadBuildSource(plan, source.table, source.module);
+      artifact = new ArtifactReference(
+        release.origin,
+        "release",
+        source.plan,
+        source.table,
+        source.module,
+        null,
+      );
     } else {
       const { developmentScenarioBuild } = await loadWorkerPart(
         "development-scenario-build",
@@ -460,7 +479,7 @@ async function installPlan(
       const built = isDevelopmentScenario(name) ? await developmentScenarioBuild(name) : null;
       if (built?.kind !== "built" || built.artifact.digest !== release.reference)
         return fail("artifacts", null, "The scenario's build is not the one the recording names.");
-      ({ build, artifact } = built);
+      ({ plan, build, artifact } = built);
     }
   } catch (error) {
     throw asUnavailable(error, "artifacts");
@@ -476,16 +495,19 @@ async function installPlan(
     if (packageId === null)
       return fail("artifacts", null, "A scenario has no debug form to install.");
     try {
-      const { source, artifact: reference } = await verified(
-        artifacts,
-        packageId,
-        "debug",
-        form.cell.reference,
-      );
-      const debug = await loadBuildSource(source, "debug");
+      const source = await verified(artifacts, packageId, "debug", form.cell.reference);
+      const debug = await loadBuildSource(plan, source.table, source.module, "debug");
       if (debug.identity !== build.identity)
         return fail("artifacts", null, "The recorded debug form is of other code.");
-      drawCode = source.sidecar === undefined ? null : new DrawCodeSource(source.sidecar, debug);
+      drawCode = source.sidecar === undefined ? null : new DrawCodeSource(source.sidecar, plan);
+      const reference = new ArtifactReference(
+        { kind: "package", id: packageId },
+        "debug",
+        source.plan,
+        source.table,
+        source.module,
+        source.sidecar ?? null,
+      );
       loaded = debug;
       cell = { kind: "available", artifact: reference };
       current = Promise.resolve({ kind: "available", build: debug, drawCode, artifact: reference });
@@ -494,6 +516,7 @@ async function installPlan(
     }
   }
   const held: HeldPlan = Object.freeze({
+    plan,
     build,
     packageId,
     artifact,

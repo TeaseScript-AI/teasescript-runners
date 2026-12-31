@@ -20,7 +20,7 @@ async function session(source: string) {
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   // EVIDENCE: the module's one export is `program(rt)` (`PROGRAM_HEAD`), which gives the program's parts.
   const program = imported.default as ProgramFunction<GeneratedLibrary>;
-  return createFreshGeneratedSession(loadBuild(table, program), { seed: 7 });
+  return createFreshGeneratedSession(loadBuild(plan, table, program), { seed: 7 });
 }
 
 test("the switch on a session of generated code: a boolean sets the flag, the same value too, with no event and no other change to the save", async () => {

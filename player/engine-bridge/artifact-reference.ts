@@ -1,49 +1,53 @@
 import { textSha256 } from "../../src/text-hash.js";
-import type { PublishedBuild } from "../publication/manifest.js";
-import type { PackageBuild } from "./player-ops.js";
 
 /** Where a held plan's build came from: a development package by its ID, or a development scenario by its name. */
 export type ArtifactOrigin =
   | { readonly kind: "package"; readonly id: string }
   | { readonly kind: "scenario"; readonly name: string };
 
-/**
- * The content reference of a generated build (#3040 design round 10): SHA-256 of its form, its code, its needs and the
- * hash of each of its files, as one JSON array, so that other builds never share it.
- */
-export function artifactDigest(
+/** The texts one load of a generated build gave its trusted loader, in their frame's order (`artifactDigest`). */
+type ArtifactTexts = readonly [
   form: "release" | "debug",
-  { code, needs, table, module, source }: PublishedBuild,
-): string {
-  const { plan, planVersion, generator, runtimeAbi } = code;
-  return textSha256(
-    JSON.stringify([
-      "teasescript-artifact",
-      3,
-      form,
-      [plan, planVersion, generator, runtimeAbi],
-      needs,
-      [table.sha256, module.sha256, source.sha256],
-    ]),
-  );
+  plan: string,
+  table: string,
+  module: string,
+  sidecar: string | null,
+];
+
+/**
+ * The content reference of one load of a generated build (#3040 design round 10): SHA-256 of its form, its plan's text,
+ * its table's text, its module's text and its debug sidecar's text or none, as one JSON array, so that loads of other
+ * bytes never share it.
+ */
+export function artifactDigest(...texts: ArtifactTexts): string {
+  return textSha256(JSON.stringify(["teasescript-artifact", 1, ...texts]));
 }
 
-/** One load of a generated build at the trusted loader, as Debug's recording names it (`artifactDigest`). */
-export interface ArtifactReference {
-  readonly origin: ArtifactOrigin;
+/**
+ * One load of a generated build at the trusted loader, as Debug's recording names it (`artifactDigest`): hashed the
+ * first time it is read, at a save or a recorded load rather than on the load's own path, then without its texts.
+ */
+export class ArtifactReference {
   readonly form: "release" | "debug";
-  readonly digest: string;
   /** Whether a debug sidecar came with the load. */
   readonly sidecar: boolean;
-}
+  #texts: ArtifactTexts | null;
+  #digest: string | null = null;
 
-export const artifactReference = (
-  origin: ArtifactOrigin,
-  form: "release" | "debug",
-  { named, sidecar }: PackageBuild,
-): ArtifactReference => ({
-  origin,
-  form,
-  digest: artifactDigest(form, named),
-  sidecar: sidecar !== undefined,
-});
+  constructor(
+    readonly origin: ArtifactOrigin,
+    ...texts: ArtifactTexts
+  ) {
+    this.form = texts[0];
+    this.sidecar = texts[4] !== null;
+    this.#texts = texts;
+  }
+
+  get digest(): string {
+    if (this.#digest === null) {
+      this.#digest = artifactDigest(...this.#texts!);
+      this.#texts = null;
+    }
+    return this.#digest;
+  }
+}

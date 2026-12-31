@@ -15,8 +15,9 @@ import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import { compileProject } from "../../src/compiler.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import type { RandomOutcome } from "../../src/playback.js";
+import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
-import { buildId, buildOfPlan } from "../helpers/player/generated-builds.js";
+import { buildId } from "../helpers/player/generated-builds.js";
 import { skipping } from "../helpers/core-refusals.js";
 import { answeringBridge } from "../helpers/bridge/untyped.js";
 
@@ -52,8 +53,12 @@ async function host(source: string, change?: (module: string) => string): Promis
   const { plan, diagnostics } = compileProject([{ path: "main.tease", source }]);
   assert.ok(plan !== null, diagnostics[0]?.message);
   const of = (debug: boolean): PackageBuild => {
-    const build = buildOfPlan(plan, debug ? "debug" : "release");
-    return debug || change === undefined ? build : { ...build, module: change(build.module) };
+    const { table, module } = generateJavaScript(plan, debug ? { form: "debug" } : {});
+    return {
+      plan: serializeValidatedRuntimeJson(plan),
+      table: JSON.stringify(table),
+      module: debug || change === undefined ? module : change(module),
+    };
   };
   const release = of(false);
   const debug = of(true);
@@ -61,7 +66,9 @@ async function host(source: string, change?: (module: string) => string): Promis
   const bridge = new PlayerBridge(
     await connectBridge(nodeWorkerPort(PLAYER_WORKER, BUILD, { [id]: { release, debug } }), BUILD),
   );
-  const reply = await bridge.client.request("prepare", { source: { kind: "package", id } });
+  const reply = await bridge.client.request("prepare", {
+    source: { kind: "package", id, plan: id },
+  });
   assert.ok(reply.result.kind === "prepared");
   return {
     bridge,
@@ -69,13 +76,13 @@ async function host(source: string, change?: (module: string) => string): Promis
     owner: bridge.claim(Symbol("playroom")),
     sites: reply.result.metadata.randomSites.map(({ id }) => id),
     builds: {
-      release: await loadBuildSource(release),
-      debug: await loadBuildSource(debug, "debug"),
+      release: await loadBuildSource(plan, release.table, release.module),
+      debug: await loadBuildSource(plan, debug.table, debug.module, "debug"),
     },
     sound:
       change === undefined
         ? null
-        : await loadBuildSource({ ...release, module: generateJavaScript(plan).module }),
+        : await loadBuildSource(plan, release.table, generateJavaScript(plan).module),
   };
 }
 

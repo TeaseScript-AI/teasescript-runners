@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
-import { chmod, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
-import { gzipSync } from "node:zlib";
 
 import { publishRelease } from "../../playground/package-releases.js";
-import type { PublishedFile } from "../../player/publication/manifest.js";
-import { isReleaseName } from "../../playground/package-catalog.js";
+import { isReleaseName, publishedScript } from "../../playground/package-catalog.js";
 import { parentListener } from "../../playground/parent-host.js";
 import { createPlaygroundServer } from "../../playground/server.js";
 
@@ -63,15 +61,10 @@ async function serving(context: TestContext, root: string) {
   };
 }
 
-type Get = (path: string) => Promise<Response>;
-/** The manifest at `folder`, a package's or a release's address. */
-const manifestAt = async (get: Get, folder: string) =>
-  (await get(`/dev-package/${folder}/manifest.json`)).json();
-/** The script's text at `folder`, from the source file its manifest names. */
-const said = async (get: Get, folder: string) => {
-  const { source } = (await manifestAt(get, folder)).build;
-  const { files } = await (await get(`/dev-package/${folder}/${source.name}`)).json();
-  return files.map((file: { readonly source: string }) => file.source).join("");
+const said = async (response: Response) => {
+  const published = publishedScript(await response.json());
+  assert.ok(published !== null, "a published script");
+  return published.catalog.sources.map((file) => file.source).join("");
 };
 
 test("a release serves what it stored when it was published, whatever its folder becomes, the latest names the last one published, and the package's own addresses serve its folder", async (context) => {
@@ -87,26 +80,34 @@ test("a release serves what it stored when it was published, whatever its folder
   assert.deepEqual(await latest.json(), { release: b });
   assert.equal(latest.headers.get("cache-control"), "no-store");
 
-  assert.match(await said(get, `tease/releases/${a}`), /say "A"/u);
-  assert.match(await said(get, `tease/releases/${b}`), /say "B"/u);
-  // Its two manifests and every file they name, each cached for good.
-  const names = new Set<string>();
-  for (const manifest of ["manifest.json", "debug-manifest.json"]) {
-    const stored = await get(`/dev-package/tease/releases/${a}/${manifest}`);
-    assert.equal(stored.headers.get("cache-control"), IMMUTABLE);
-    const { build, media } = await stored.json();
-    if (manifest === "manifest.json")
-      assert.deepEqual(media, [{ path: "sounds/clip.wav" }, { path: "sounds/clip b.wav" }]);
-    for (const kind of ["table", "module", "source"]) {
-      const { name, size }: PublishedFile = build[kind];
-      const file = await get(`/dev-package/tease/releases/${a}/${name}`);
-      assert.equal(file.headers.get("cache-control"), IMMUTABLE, name);
-      assert.equal((await file.arrayBuffer()).byteLength, size, name);
-      assert.equal((await get(`/dev-package/tease/releases/${b}/${name}`)).status, 404, name);
-      names.add(name);
-    }
-  }
-  assert.equal(names.size, 5, "one source file for both forms");
+  const published = await get(`/dev-package/tease/releases/${a}/published.json`);
+  assert.equal(published.headers.get("cache-control"), IMMUTABLE);
+  assert.match(await said(published), /say "A"/u);
+  assert.match(
+    await said(await get(`/dev-package/tease/releases/${b}/published.json`)),
+    /say "B"/u,
+  );
+  const frozen: unknown = await (await get(`/dev-package/tease/releases/${a}/catalog.json`)).json();
+  assert.deepEqual(frozen, {
+    images: [],
+    media: ["sounds/clip.wav", "sounds/clip b.wav"],
+    sources: [{ path: "main.tease", source: 'say "A"\nexit\n' }],
+    unreadable: [],
+  });
+  const builds = await Promise.all(
+    [a, b].map(async (name) => {
+      const build = await get(`/dev-package/tease/releases/${name}/generated-build.json`);
+      assert.equal(build.status, 200, name);
+      assert.equal(build.headers.get("cache-control"), IMMUTABLE, name);
+      return build.text();
+    }),
+  );
+  assert.notEqual(builds[0], builds[1]);
+  const debug = await get(`/dev-package/tease/releases/${a}/generated-debug-build.json`);
+  assert.equal(debug.status, 200);
+  assert.match(await debug.text(), /"sidecar":"/u);
+  const hallway = await get(`/dev-package/tease/releases/${a}/hallway.json`);
+  assert.deepEqual(await hallway.json(), { identity: { title: null, author: null }, errors: [] });
 
   const clip = await get(`/dev-package/tease/releases/${a}/files/sounds/clip.wav`);
   assert.equal(await clip.text(), "clip of A");
@@ -131,7 +132,7 @@ test("a release serves what it stored when it was published, whatever its folder
   const separated = await get(`/dev-package/tease/releases/${a}/files/sounds/clip%E2%80%A8b.wav`);
   assert.equal(await separated.text(), "clip of A");
 
-  assert.match(await said(get, "tease"), /say "C"/u);
+  assert.match(await said(await get("/dev-package/tease/published.json")), /say "C"/u);
   const catalog: unknown = await (await get("/dev-package/tease/catalog.json")).json();
   assert.deepEqual(catalog, {
     images: [],
@@ -153,99 +154,60 @@ test("a removed release, its pointer, a name the host did not make and a package
   await rm(join(root, `.releases/tease/${a}`), { recursive: true });
   for (const path of [
     "/dev-package/tease/latest.json",
-    `/dev-package/tease/releases/${a}/manifest.json`,
-    `/dev-package/tease/releases/${a}/debug-manifest.json`,
+    `/dev-package/tease/releases/${a}/published.json`,
     `/dev-package/tease/releases/${a}/files/sounds/clip.wav`,
-    "/dev-package/tease/releases/.a/manifest.json",
-    "/dev-package/tease/releases/a%2Fb/manifest.json",
+    "/dev-package/tease/releases/.a/published.json",
+    "/dev-package/tease/releases/a%2Fb/published.json",
     "/dev-package/.releases/tease/latest",
   ])
     assert.equal((await get(path)).status, 404, path);
+  const debug = await get(`/dev-package/tease/releases/${a}/generated-debug-build.json`);
+  assert.equal(await debug.text(), "Not found.\n");
 });
 
-test("a release from before the manifest answers with what it stored, whose version its reader refuses; one the server cannot read is a 500 with its cause on stderr, without the request's query", async (context) => {
-  const { root } = await packageRoot(context);
-  const { get } = await serving(context, root);
-  const a = "20261201-120000-0123abcd";
-  const folder = join(root, `.releases/tease/${a}`);
-  await mkdir(folder, { recursive: true });
-  const older = { format: "teasescript-published-script-poc", version: 2 };
-  await writeFile(join(folder, "published.json.gz"), gzipSync(JSON.stringify(older)));
-  assert.deepEqual(await manifestAt(get, `tease/releases/${a}`), older);
-  // An unprivileged process cannot read a file of mode 000; root can, so the case does not arise for it.
-  if (process.getuid?.() === 0) return;
-  await chmod(join(folder, "published.json.gz"), 0o000);
-  const records: string[] = [];
-  const stderr = context.mock.method(process.stderr, "write", (chunk: string | Uint8Array) => {
-    records.push(String(chunk));
-    return true;
-  });
-  const path = `/dev-package/tease/releases/${a}/manifest.json`;
-  const failed = await get(`${path}?access_token=dummy-secret`);
-  stderr.mock.restore();
-  assert.equal(failed.status, 500);
-  assert.deepEqual(await failed.json(), {
-    error: { code: "internalError", message: "Server error." },
-  });
-  const record = records.join("");
-  assert.ok(record.includes(`GET ${path} failed:`), record);
-  assert.ok(record.includes("EACCES"), record);
-  assert.ok(!record.includes("dummy-secret"), record);
-});
-
-test("each publication gets a new name the host made, and a package with no build or no folder name gets none", async (context) => {
+test("each publication gets a new name the host made and stores the build its package serves, and a package with no build or no folder name gets none", async (context) => {
   const { root, write } = await packageRoot(context);
   await write("A", "clip of A");
   const first = await publishRelease(root, "tease");
   const second = await publishRelease(root, "tease");
   assert.notEqual(first, second);
   assert.ok([first, second].every(isReleaseName));
+  const written = JSON.stringify({ plan: "p", table: "t", module: "m" });
+  await writeFile(join(root, "tease/generated-build.json"), written);
+  const third = await publishRelease(root, "tease");
+  await rm(join(root, "tease/generated-build.json"));
   await writeFile(join(root, "tease/main.tease"), 'say "broken\n');
   await assert.rejects(publishRelease(root, "tease"), /has no generated build/u);
   await assert.rejects(publishRelease(root, ".."), /no package's folder name/u);
   const { get } = await serving(context, root);
-  assert.deepEqual(await (await get("/dev-package/tease/latest.json")).json(), { release: second });
+  assert.deepEqual(await (await get("/dev-package/tease/latest.json")).json(), { release: third });
+  const build = await get(`/dev-package/tease/releases/${third}/generated-build.json`);
+  assert.equal(await build.text(), written);
+  const debug = await get(`/dev-package/tease/releases/${third}/generated-debug-build.json`);
+  assert.equal(debug.status, 404);
+  assert.equal(await debug.text(), "The prebuilt version of this Tease has no stepping support.\n");
+  const published = await get(`/dev-package/tease/releases/${first}/published.json`, {
+    "Accept-Encoding": "identity",
+  });
+  assert.match(await said(published), /say "A"/u);
 });
 
-test("the parent page reads a release's manifests, the tables they name and the latest's name, and nothing else of it", async (context) => {
+test("the parent page reads a release's build, its debug form and hallway, and the latest's name, and nothing else of it", async (context) => {
   const { root, write } = await packageRoot(context);
-  const { get, parent } = await serving(context, root);
+  const { parent } = await serving(context, root);
   await write("A", "clip of A");
   const a = await publishRelease(root, "tease");
-  const { table, module, source } = (await manifestAt(get, `tease/releases/${a}`)).build;
-  const debug = await (await get(`/dev-package/tease/releases/${a}/debug-manifest.json`)).json();
   for (const route of [
     "latest.json",
-    `releases/${a}/manifest.json`,
-    `releases/${a}/debug-manifest.json`,
-    `releases/${a}/${table.name}`,
-    `releases/${a}/${debug.build.table.name}`,
+    `releases/${a}/generated-build.json`,
+    `releases/${a}/generated-debug-build.json`,
+    `releases/${a}/hallway.json`,
   ])
     assert.equal((await parent(`/dev-package/tease/${route}`)).status, 200, route);
   for (const route of [
     `releases/${a}/files/sounds/clip.wav`,
-    `releases/${a}/${module.name}`,
-    `releases/${a}/${source.name}`,
-    `releases/${a}/${debug.build.module.name}`,
-    `releases/${a}/latest.json`,
+    `releases/${a}/published.json`,
+    `releases/${a}/catalog.json`,
   ])
     assert.equal((await parent(`/dev-package/tease/${route}`)).status, 404, route);
-});
-
-test("a package whose folder has the longest name a file system takes is served and published with every file of both forms", async (context) => {
-  const { root } = await packageRoot(context);
-  const { get } = await serving(context, root);
-  const id = "物".repeat(85);
-  await mkdir(join(root, id));
-  await writeFile(join(root, id, "main.tease"), 'say "A"\nexit\n');
-  const release = await publishRelease(root, id);
-  const address = encodeURIComponent(id);
-  for (const folder of [address, `${address}/releases/${release}`])
-    for (const manifest of ["manifest.json", "debug-manifest.json"]) {
-      const { build } = await (await get(`/dev-package/${folder}/${manifest}`)).json();
-      for (const kind of ["table", "module", "source"]) {
-        const file = await get(`/dev-package/${folder}/${encodeURIComponent(build[kind].name)}`);
-        assert.equal((await file.arrayBuffer()).byteLength, build[kind].size, build[kind].name);
-      }
-    }
 });

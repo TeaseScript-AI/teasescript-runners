@@ -3,7 +3,7 @@ import { ProgramTable } from "../../../src/compiler/javascript/places.js";
 import { operandLabel, planLabel } from "../../../src/operand-labels.js";
 import type { ExpressionPlan, Instruction, InstructionPlan } from "../../../src/plan/model.js";
 import { sayStagesSelectively } from "../../../src/plan/say-staging.js";
-import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
 import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { compileSourceWithBackend } from "../../../src/compiler.js";

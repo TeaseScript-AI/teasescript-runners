@@ -72,3 +72,4 @@ tests are left out; `pnpm run check:tools-readme` keeps the list complete. Agent
 - `player-preview-checks.mjs`: `pnpm run test:player:preview`.
 - `player-firefox-camera.mjs`: `pnpm run test:player:firefox-camera`.
 - `player-gate/`: the Worker activation gate kit's measurements.
+- `generated-build/`: a waiting fixture as a development package (`write-package.mjs`).

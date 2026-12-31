@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { readFile, realpath, stat } from "node:fs/promises";
+import { lstat, readFile, realpath, stat } from "node:fs/promises";
 import {
   createServer,
   type IncomingMessage,
@@ -20,8 +20,13 @@ import {
   PackageFolder,
   PackageRoot,
 } from "./package-folder.js";
-import { gzipped, Kept, PublishedTeases, publishedForm } from "./published-script.js";
-import { latestRelease, releaseAnswer, releaseFolder } from "./package-releases.js";
+import { gzipped, Kept, NO_STEPPING, PublishedScripts } from "./published-script.js";
+import {
+  isReleaseRoute,
+  latestRelease,
+  RELEASE_ROUTES,
+  releaseFolder,
+} from "./package-releases.js";
 import { framedListener, parentListener } from "./parent-host.js";
 import { compileWorkspaceSource, type WorkspaceResult } from "./workspace/controller.js";
 import { playgroundCertificate, playgroundCertificateNames } from "./tls.js";
@@ -30,8 +35,9 @@ export interface PlaygroundServerOptions {
   readonly projectRoot?: string;
   /**
    * A development package folder (#572), offered under `/dev-package/` (`serveRequest`): `catalog.json` (its media
-   * with their XMP tags and its `.tease` files), `files/<path>`, `manifest.json`, its debug form's
-   * `debug-manifest.json`, and the files they name. Without it, these routes are absent.
+   * with their XMP tags and its `.tease` files), `files/<path>`, `published.json`, `generated-build.json`, its debug
+   * form `generated-debug-build.json`, and `hallway.json`, what a parent page's hallway shows. Without it, these
+   * routes are absent.
    */
   readonly packageRoot?: string;
   /**
@@ -81,7 +87,7 @@ function playgroundRequestListener(options: PlaygroundServerOptions): RequestLis
     lastCompileResult: null,
     resultRevision: null,
   };
-  const teases = new PublishedTeases();
+  const publishedScripts = new PublishedScripts();
   const assets = new Kept<Buffer>(KEPT_ASSETS);
 
   return (request, response) => {
@@ -89,7 +95,7 @@ function playgroundRequestListener(options: PlaygroundServerOptions): RequestLis
       request,
       { projectRoot, playgroundRoot, distRoot, examplesRoot, packageFolder, packageRoot },
       workspace,
-      teases,
+      publishedScripts,
       assets,
       response,
     ).catch((error: unknown) => {
@@ -211,7 +217,7 @@ async function serveRequest(
   request: IncomingMessage,
   roots: StaticRoots,
   workspace: AutomationWorkspace,
-  teases: PublishedTeases,
+  publishedScripts: PublishedScripts,
   assets: Kept<Buffer>,
   response: ServerResponse,
 ): Promise<void> {
@@ -249,30 +255,84 @@ async function serveRequest(
     return;
   }
   const release = packagePath?.kind === "root" ? releaseOf(packagePath) : null;
-  if (release !== null && !release.route.startsWith("files/")) {
-    const stored = release.folder && (await releaseAnswer(release.folder, release.route));
-    if (stored)
-      sendPublished(request, response, release.route, stored, method === "HEAD", IMMUTABLE);
-    else sendText(response, 404, "Not found.\n", method === "HEAD");
+  if (release !== null && isReleaseRoute(release.route)) {
+    const stored =
+      release.folder === null
+        ? null
+        : await readFile(join(release.folder, RELEASE_ROUTES[release.route])).catch(
+            (error: unknown) => {
+              if (isNodeError(error) && (error.code === "ENOENT" || error.code === "ENOTDIR"))
+                return null;
+              throw error;
+            },
+          );
+    // A release that is present but has no debug form says why; a removed one is not found.
+    const present =
+      stored === null && release.route === "generated-debug-build.json" && release.folder !== null
+        ? (await lstat(release.folder).catch(() => null))?.isDirectory() === true
+        : false;
+    if (stored === null)
+      sendText(response, 404, present ? `${NO_STEPPING}\n` : "Not found.\n", method === "HEAD");
+    else if (RELEASE_ROUTES[release.route].endsWith(".gz"))
+      sendGzippedJson(request, response, stored, method === "HEAD", IMMUTABLE);
+    else {
+      response.statusCode = 200;
+      response.setHeader("Content-Type", "application/json; charset=utf-8");
+      response.setHeader("Content-Length", stored.length);
+      response.setHeader("Cache-Control", IMMUTABLE);
+      response.end(method === "HEAD" ? undefined : stored);
+    }
     return;
   }
-  const form = packagePath === null ? null : publishedForm(packagePath.route);
-  if (packagePath !== null && (form !== null || packagePath.route === "catalog.json")) {
+  // For the Playroom's package address `?package=<id>`: its build in either form (`PublishedScripts.packageBuild`),
+  // else a 404 that says why.
+  if (
+    packagePath?.route === "generated-build.json" ||
+    packagePath?.route === "generated-debug-build.json"
+  ) {
+    const form = packagePath.route === "generated-build.json" ? "release" : "debug";
     const folder =
       packagePath.kind === "folder"
         ? packagePath.folder
         : await packagePath.root.package(packagePath.id);
-    const { route } = packagePath;
     if (folder === null) sendText(response, 404, "Not found.\n", method === "HEAD");
-    else if (form === null) sendJson(response, 200, await folder.scan());
     else {
-      // The package as it is published (`published-script.ts`): a manifest, or a file that one names. A name that its
-      // manifests do not give now is not found.
       const id = packagePath.kind === "folder" ? "" : packagePath.id;
-      const { files } = await teases.publication(id, await folder.scan(), form);
-      const body = files.get(route);
-      if (body === undefined) sendText(response, 404, "Not found.\n", method === "HEAD");
-      else sendPublished(request, response, route, body, method === "HEAD");
+      const build = await publishedScripts.packageBuild(id, folder.root, () => folder.scan(), form);
+      if (build.kind === "written") {
+        response.statusCode = 200;
+        response.setHeader("Content-Type", "application/json; charset=utf-8");
+        response.setHeader("Content-Length", build.bytes.length);
+        response.setHeader("Cache-Control", "no-store");
+        response.end(method === "HEAD" ? undefined : build.bytes);
+      } else if (build.kind === "build")
+        sendGzippedJson(request, response, build.gzipped, method === "HEAD");
+      else sendText(response, 404, `${build.reason}\n`, method === "HEAD");
+    }
+    return;
+  }
+  // Its title, author and errors, for a host's parent page before any room opens (#5853).
+  if (packagePath?.route === "hallway.json") {
+    const folder =
+      packagePath.kind === "folder"
+        ? packagePath.folder
+        : await packagePath.root.package(packagePath.id);
+    if (folder === null) sendText(response, 404, "Not found.\n", method === "HEAD");
+    else sendJson(response, 200, publishedScripts.hallway(await folder.scan()));
+    return;
+  }
+  // A published script is compiled by the server (#2708, `published-script.ts`).
+  if (packagePath?.route === "catalog.json" || packagePath?.route === "published.json") {
+    const folder =
+      packagePath.kind === "folder"
+        ? packagePath.folder
+        : await packagePath.root.package(packagePath.id);
+    if (folder === null) sendText(response, 404, "Not found.\n", method === "HEAD");
+    else if (packagePath.route === "catalog.json") sendJson(response, 200, await folder.scan());
+    else {
+      const id = packagePath.kind === "folder" ? "" : packagePath.id;
+      const body = await publishedScripts.gzipped(id, await folder.scan());
+      sendGzippedJson(request, response, body, method === "HEAD");
     }
     return;
   }
@@ -690,7 +750,6 @@ function contentType(path: string): string {
     case ".css":
       return "text/css; charset=utf-8";
     case ".js":
-    case ".mjs":
       return "text/javascript; charset=utf-8";
     case ".ttf":
       return "font/ttf";
@@ -726,15 +785,14 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
   response.end(text);
 }
 
-function sendPublished(
+function sendGzippedJson(
   request: IncomingMessage,
   response: ServerResponse,
-  name: string,
   compressed: Buffer,
   headOnly: boolean,
   cache = "no-store",
 ): void {
-  sendGzipped(request, response, contentType(name), compressed, headOnly, cache);
+  sendGzipped(request, response, "application/json; charset=utf-8", compressed, headOnly, cache);
 }
 
 function sendGzipped(

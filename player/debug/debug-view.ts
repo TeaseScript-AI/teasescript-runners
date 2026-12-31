@@ -23,7 +23,7 @@ import {
 
 /*
  * Debug's trace views, made in the engine's host: what the Variables view and the Now view's Stage image origin show,
- * from the session, its program's facts and a value trace when it has one, by `debug-variables.ts`. The Playroom
+ * from the session, its plan and a value trace when it has one, by `debug-variables.ts`. The Playroom
  * keeps the views' state (selection, paging, expansion, filter) and sends it with each request; a view is plain data,
  * bound to the revision, trace and epoch it was made from.
  */
@@ -115,14 +115,14 @@ function rowsOf(
  * for it.
  */
 function variablesOf(
-  facts: PlayerRuntimeSession["programFacts"],
+  plan: PlayerRuntimeSession["plan"],
   source: ReturnType<typeof playerRuntimeDebugVariables>,
   trace: RuntimeDebugContext | null,
   request: NonNullable<DebugViewRequest["variables"]>,
   rows: (variable: PlayerDebugVariable) => readonly PlayerDebugTraceRow[] | null,
 ): NonNullable<DebugView["variables"]> {
   const { filter, pages } = request;
-  return playerDebugVariables(facts, source, trace, filter).map((group) => {
+  return playerDebugVariables(plan, source, trace, filter).map((group) => {
     const page = Object.hasOwn(pages, group.key) ? pages[group.key]! : 1;
     return {
       key: group.key,
@@ -155,7 +155,7 @@ export function debugViewOf(
       variables:
         request.variables !== null
           ? variablesOf(
-              session.programFacts,
+              session.plan,
               playerRuntimeDebugVariables(session),
               null,
               request.variables,
@@ -190,7 +190,7 @@ export function debugViewOf(
   const variables =
     request.variables === null
       ? null
-      : variablesOf(session.programFacts, source, trace, request.variables, (variable) =>
+      : variablesOf(session.plan, source, trace, request.variables, (variable) =>
           variable.record === null
             ? null
             : rowsOf(

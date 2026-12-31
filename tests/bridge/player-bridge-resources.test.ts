@@ -485,7 +485,7 @@ for (const which of ["answer", "fallback"] as const)
         if (op !== "answerCapture" || fallback !== (which === "fallback")) return;
         // An async prepare occupies the host's queue, so this request waits there; then the Playroom stops.
         const id = buildId(SERVED.of('say "x"\nexit'));
-        queued = bridge.client.request("prepare", { source: { kind: "package", id } });
+        queued = bridge.client.request("prepare", { source: { kind: "package", id, plan: id } });
         queueMicrotask(() => void camera.stop());
       },
     );

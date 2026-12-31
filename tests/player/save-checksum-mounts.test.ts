@@ -13,8 +13,8 @@ const DAMAGED =
   "This session is damaged, so it can't continue. Export it again in the browser where it was played.";
 
 test("a save with one byte changed is refused whole on the parent's page, and the player reads it as damaged", async () => {
-  const { source, kept } = await generatedTransferCases();
-  const authority = buildAuthority(source, async () => null);
+  const { planText, tableText, kept } = await generatedTransferCases();
+  const authority = buildAuthority(planText, tableText, async () => null);
   const changed = kept.replace('"currentSessionTimeMs":0', '"currentSessionTimeMs":1');
   assert.notEqual(changed, kept);
   assert.ok(!("refusal" in (await authority.admitSave(kept))));
