@@ -46,7 +46,7 @@ import {
 import { listMethod } from "../../../list-methods.js";
 import { isTemporalMethod } from "../../../temporal-builtins.js";
 import { isTextMethod, TEXT_METHODS } from "../../../text-operations.js";
-import { askParts, showButtonOptions, staticText, unwrap } from "../../../expression-children.js";
+import { showButtonOptions, staticText, unwrap } from "../../../expression-children.js";
 import { staticVisibleText } from "../../../static-evaluation.js";
 import { staticNumber } from "../../../static-number.js";
 import { isWidestFunction, NUMERIC_CONTRACTS } from "../../../numeric-functions.js";
@@ -727,7 +727,6 @@ export const OPERAND_POSITIONS = {
     "askForm.timeValue": formStart(["time"]),
     "askForm.datetimeValue": formStart(["datetime"]),
     "askForm.optionValue": formStart(["boolean"]),
-    "askChoice.question": shown(SHOWN_TEXT),
     // (an `askChoice`'s buttons, V30 §19)
     "askChoice.option": choice([...CHOICE_VALUES, "object", "list", "set"], "returns"),
     "askChoice.element": choice([...CHOICE_VALUES, "object"], "returns"),
@@ -995,7 +994,6 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         "askForm.timeValue": false,
         "askForm.datetimeValue": false,
         "askForm.optionValue": false,
-        "askChoice.question": SHOWN,
         // (a choice's shown part: its row takes what `expandChoiceOptions` shows on a button, and it refuses every
         // other value)
         "askChoice.option": false,
@@ -1326,14 +1324,7 @@ const askAt = <A extends string, P extends string>(
 function askOperandsByPosition(ask: InteractionExpression) {
   const options = presentationOperands(ask.presentation);
   if (ask.interactionKind === "form") return [...options, ...formOperands(ask)];
-  if (ask.interactionKind === "choice")
-    return [
-      ...options,
-      ...askParts(ask).flatMap(({ name }) => [
-        ...(name === "message" ? askAt("askChoice", "question", ask.question) : []),
-        ...(name === "options" ? ask.options.flatMap(choiceOperands) : []),
-      ]),
-    ];
+  if (ask.interactionKind === "choice") return [...options, ...ask.options.flatMap(choiceOperands)];
   return [...options, ...otherAskOperands(ask, ASK_NAMES[ask.interactionKind])];
 }
 
@@ -1349,20 +1340,16 @@ function formOperands(ask: InteractionExpression) {
       return [
         ...(name === "fields"
           ? fieldsOperands(argument.value)
-          : name === "message"
-            ? askAt("askForm", "question", argument.value)
-            : isFormOption(name)
-              ? askAt("askForm", name, argument.value)
-              : []),
+          : isFormOption(name)
+            ? askAt("askForm", name, argument.value)
+            : []),
       ];
     }),
   ].sort((a, b) => a[1].span.start.offset - b[1].span.start.offset);
 }
 
-const isFormOption = (
-  name: string,
-): name is Exclude<(typeof FORM_OPTIONS)[number], "fields" | "message"> =>
-  name !== "fields" && name !== "message" && FORM_OPTIONS.some((option) => option === name);
+const isFormOption = (name: string): name is Exclude<(typeof FORM_OPTIONS)[number], "fields"> =>
+  name !== "fields" && FORM_OPTIONS.some((option) => option === name);
 
 function fieldsOperands(value: Expression) {
   return writtenFields(value).flatMap((field) => formFieldOperands(field.value));
