@@ -1,10 +1,4 @@
-import type {
-  CallExpression,
-  Expression,
-  InteractionExpression,
-  Program,
-  TypeTestExpression,
-} from "../../ast.js";
+import type { CallExpression, Expression, Program, TypeTestExpression } from "../../ast.js";
 import { expressionParts, testedPathSteps, unwrap } from "../../expression-children.js";
 import { listDraw } from "../../list-methods.js";
 import {
@@ -15,7 +9,6 @@ import {
 } from "../../plan/effect-facts.js";
 import type { SourceSpan } from "../../source.js";
 import { NESTING_LIMIT } from "./budget.js";
-import { namesSelectionField } from "./named-forms.js";
 import { retainedModule } from "./retained/retained.js";
 
 /**
@@ -32,7 +25,7 @@ export function ungroupedCall(call: CallExpression): CallExpression {
 
 /**
  * Whether evaluating `node` itself may change or draw anything (with `changes`, a draw aside), as `effect-facts.ts`
- * decides it for the runtime: a call by its function or method, a read of a list's `random`, a text with values in it,
+ * decides it for the runtime: a call by its function or method, a list's `random()`, a text with values in it,
  * a tag query; an ask, a say or another command; anything else, a read, is pure.
  */
 export function acts(node: Expression, changes = false): boolean {
@@ -108,8 +101,6 @@ export interface ProgramSyntax {
   readonly typeTest: boolean;
   /** The steps on the tested paths of `is` in an expression (`testedPathSteps`), by their spans. */
   readonly tested: readonly { readonly start: number; readonly end: number }[];
-  /** The asks that name a selection field (`namesSelectionField`), by their spans. */
-  readonly named: readonly { readonly start: number; readonly end: number }[];
 }
 
 const MEASURED = retainedModule<Program, ProgramSyntax>("program-syntax.MEASURED", "weakMap");
@@ -127,7 +118,6 @@ export function programSyntax(program: Program): ProgramSyntax {
   let union = false;
   let typeTest = false;
   const deep: { readonly start: number; readonly end: number }[] = [];
-  const named: { readonly start: number; readonly end: number }[] = [];
   const tested: { readonly start: number; readonly end: number }[] = [];
   const pending: {
     readonly value: unknown;
@@ -156,11 +146,6 @@ export function programSyntax(program: Program): ProgramSyntax {
       // EVIDENCE: invariant: a parsed node of this kind is a type test.
       for (const { span } of testedPathSteps((value as TypeTestExpression).value))
         tested.push({ start: span.start.offset, end: span.end.offset });
-    // EVIDENCE: invariant: a parsed node of this kind is an interaction expression with its span.
-    const ask =
-      fields["kind"] === "interactionExpression" ? (value as InteractionExpression) : null;
-    if (ask !== null && namesSelectionField(ask))
-      named.push({ start: ask.span.start.offset, end: ask.span.end.offset });
     const inner = fields["kind"] === "block" ? depth + 1 : depth;
     nesting = Math.max(nesting, inner);
     const outermost = kinded && !inside && inner > NESTING_LIMIT;
@@ -182,7 +167,7 @@ export function programSyntax(program: Program): ProgramSyntax {
       });
     }
   }
-  const measured: ProgramSyntax = { nodes, nesting, deep, grouped, union, typeTest, tested, named };
+  const measured: ProgramSyntax = { nodes, nesting, deep, grouped, union, typeTest, tested };
   MEASURED().set(program, measured);
   return measured;
 }

@@ -20,10 +20,10 @@ import {
 } from "./slice-index.js";
 
 /**
- * V30 §12's `TSV055` at each random selection of a start value, a global's or a speaker property's: `.random` of a value
- * the answers prove a list or set, a literal included, and a value they prove a list shown in `${…}` (#5939). A value
- * they do not prove so compiles under this rule: it keeps V30's warning where it is outside data, and the runtime's
- * `TSR067` check where it selects at random when the script runs.
+ * V30 §12's `TSV055` at each random selection of a start value, a global's or a speaker property's: `random()` of a
+ * value the answers prove a list or set, a literal included, and a value they prove a list shown in `${…}` (#5939). A
+ * value they do not prove so compiles under this rule: it keeps V30's warning where it is outside data, and the
+ * runtime's `TSR067` check where it selects at random when the script runs.
  */
 export function startValueUses(answers: Answers, index: SliceIndex): StaticDiagnostic[] {
   // (asked only of a shown value and a property's receiver, which the slice indexes, never of a callee)

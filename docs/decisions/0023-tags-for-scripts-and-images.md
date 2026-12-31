@@ -82,7 +82,7 @@ call tagged "chastity", from: "modules/*.tease"
 
 ```tease
 let pool = findScripts(from: "modules/*.tease", where: "punishment" > 3)
-if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }
+if pool.length > 0 { goto (pool.random()) } else { goto "fallback.tease" }
 let photos = findImages(where: "bedroom" and "punishment")
 ```
 

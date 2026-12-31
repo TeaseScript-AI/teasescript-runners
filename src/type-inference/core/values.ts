@@ -834,7 +834,7 @@ export class Values {
     let byKey = this.#narrowingsBelow.get(value);
     const known = byKey?.get(key);
     if (known !== undefined) return known;
-    // (a member's name below the read is its receiver's property where the pass's table owns it there, #3979)
+    // (a member's name below the read is its receiver's property where the pass's receivers own it there, r4-581)
     const above = path.length - rest.length;
     const g = guards.narrowing.nearestAt(program.nameNode(value)!, rest, (index) =>
       program.ownsAt(binding, path, above + index),

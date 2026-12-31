@@ -301,7 +301,7 @@ export const VALUE_SHARING_ALIAS_ROWS = [
     "xs.add(b)",
     "xs.add(b)",
     "xs.add(a)",
-    "let chosen = [xs.random, null].first",
+    "let chosen = [xs.random(), null].first",
     "chosen = 1",
   ],
   [

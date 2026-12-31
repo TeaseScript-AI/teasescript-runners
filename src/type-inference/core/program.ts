@@ -26,7 +26,7 @@ import {
   type HandlerRegion,
 } from "./flow-graph.js";
 import { IngressGraph, type ItemScope, type Writer } from "./items.js";
-import { baseStep, OWNABLE, type ResolvedStep } from "./projection-steps.js";
+import { baseStep, ownable, type ResolvedStep } from "./projection-steps.js";
 import {
   internPrefixes,
   type Prefix,
@@ -271,7 +271,6 @@ function measureSyntax(programs: readonly Program[]): {
   readonly nodes: number;
   readonly nesting: number;
   readonly deep: readonly SourceSite[];
-  readonly named: ReadonlySet<string>;
   readonly typeTest: boolean;
   readonly tested: ReadonlySet<string>;
 } {
@@ -279,7 +278,6 @@ function measureSyntax(programs: readonly Program[]): {
   let nesting = 0;
   let typeTest = false;
   const deep: SourceSite[] = [];
-  const named = new Set<string>();
   const tested = new Set<string>();
   programs.forEach((program, file) => {
     const syntax = programSyntax(program);
@@ -287,10 +285,9 @@ function measureSyntax(programs: readonly Program[]): {
     typeTest ||= syntax.typeTest;
     nesting = Math.max(nesting, syntax.nesting);
     for (const { start, end } of syntax.deep) deep.push({ file, start, end });
-    for (const { start, end } of syntax.named) named.add(siteKey({ file, start, end }));
     for (const { start, end } of syntax.tested) tested.add(siteKey({ file, start, end }));
   });
-  return { nodes, nesting, deep, named, typeTest, tested };
+  return { nodes, nesting, deep, typeTest, tested };
 }
 
 /** Every property access of the programs, with its file, by one walk of their parsed nodes. */
@@ -356,11 +353,6 @@ export class CoreProgram implements AnalysisInput {
   /** The outermost blocks nested past the nesting limit, by file and start: the analysis is refused for them. */
   readonly deep: readonly SourceSite[];
   /**
-   * The asks of the source that name a selection field (`namesSelectionField`), by their sites' keys (`siteKey`): a
-   * view's node keeps its source node's span.
-   */
-  readonly namedForms: ReadonlySet<string>;
-  /**
    * Whether some file holds a type test (`programSyntax`): each may keep a handle out, and which reads and stores it
    * covers is not known (#4479). A function answered per call is a program of its own, which sees no test outside it;
    * no property access gets there (`region/eligible.ts`).
@@ -383,7 +375,7 @@ export class CoreProgram implements AnalysisInput {
   };
   /** `#prefixes`, read-only once interned. */
   readonly prefixes: ProjectionPrefixes = this.#prefixes;
-  /** The projections whose step a receiver may own (`OWNABLE`), in constraint order (`certifiedTable`). */
+  /** The projections whose step a receiver may own (`ownable`), in constraint order. */
   readonly ownable: PlaceId[] = [];
   /** An expression's place by its span: its value, or the result of a property or element read. */
   readonly placeBySite = new Map<string, PlaceId>();
@@ -431,7 +423,6 @@ export class CoreProgram implements AnalysisInput {
     this.syntaxNodes = syntax.nodes;
     this.nesting = syntax.nesting;
     this.deep = [...syntax.deep].sort((a, b) => a.file - b.file || a.start - b.start);
-    this.namedForms = syntax.named;
     this.holdsTypeTest = syntax.typeTest;
     this.#tested = syntax.tested;
     const callMode = asked.callMode ?? { kind: "environments" };
@@ -553,7 +544,7 @@ export class CoreProgram implements AnalysisInput {
             step,
             node: this.exprAt(constraint.site),
           });
-          if (OWNABLE.has(step.op)) this.ownable.push(constraint.into);
+          if (ownable(step)) this.ownable.push(constraint.into);
           break;
         }
         case "has": {
@@ -979,8 +970,7 @@ export class CoreProgram implements AnalysisInput {
 
   /**
    * A property access's step, by the projection its site makes (`projOf`), so that a reader of the syntax takes the
-   * step its resolver gives; the base dispatch of its name where the access makes none (a method's callee, a speaker's
-   * field).
+   * step its resolver gives; its name's own where the access makes none (a method's callee, a speaker's field).
    */
   public accessStep(access: PropertyAccessExpression): ResolvedStep {
     // (one lookup, no text: every access of the programs is indexed by its node; another node is no program's)
@@ -1001,23 +991,21 @@ export class CoreProgram implements AnalysisInput {
   }
 
   /**
-   * The place a value is stored into or read from, with the steps below its root. A store's own `first`, `last` or
-   * `random` is the property the runtime sets (V30 §15, ADR 0021 §1.4); above it such a name is an object's own property
-   * where `owns` says the receiver is an object (#1275), else an element; a read takes it as F11's selection.
+   * The place a value is stored into or read from, with the steps below its root. A store's own `first` or `last` is the
+   * property the runtime sets (V30 §15, ADR 0021 §1.4); above it such a name is the step its own read has.
    */
   public targetRoot(
     id: PlaceId,
     store = false,
-    owns?: (root: PlaceId, steps: readonly string[], length: number) => boolean,
   ): { readonly root: PlaceId; readonly path: readonly string[] } {
     // (a read's target is its prefix, interned at indexing, its path made from the prefix's parents)
-    if (!store && owns === undefined) {
+    if (!store) {
       const prefix = this.prefixes.byPlace.get(id);
       return prefix === undefined
         ? { root: id, path: [] }
         : { root: this.prefixes.records[prefix]!.root, path: prefixPath(this.prefixes, prefix) };
     }
-    return targetPath(this, this.projOf, id, store, owns);
+    return targetPath(this, this.projOf, id, store);
   }
 
   /** A file's whole text as a site. */
@@ -1108,36 +1096,22 @@ function projectView(constraint: Constraint): CoreConstraint {
 }
 
 /**
- * `targetRoot`'s walk through the projections `projOf` gives, the program's or an epoch's (`OwnedInput`): a read's
- * steps by their key steps; a store's own selection, and with `owns` each one above it, kept as its stored name for
- * `owns` to settle from the root outward.
+ * `targetRoot`'s walk through the projections `projOf` gives, the program's or an epoch's (`OwnedInput`): each step by
+ * its key step, a store's own last one by its stored name.
  */
 export function targetPath(
-  program: Pick<AnalysisInput, "occurrenceOf" | "work">,
+  program: Pick<AnalysisInput, "occurrenceOf">,
   projOf: ReadonlyMap<PlaceId, Projection>,
   id: PlaceId,
   store = false,
-  owns?: (root: PlaceId, steps: readonly string[], length: number) => boolean,
 ): { readonly root: PlaceId; readonly path: readonly string[] } {
   const steps: string[] = [];
-  // (per step, whether it is a selection kept as its stored name for `owns` to settle)
-  const selecting: boolean[] = [];
   let current = id;
   for (let projection = projOf.get(current); projection !== undefined;) {
-    const kept =
-      store && (current === id || owns !== undefined) && projection.step.op === "selection";
-    steps.push(kept ? projection.step.stored : projection.step.key);
-    selecting.push(kept);
+    const { op, stored, key } = projection.step;
+    steps.push(store && current === id && op === "selection" ? stored : key);
     current = program.occurrenceOf.get(projection.owner) ?? projection.owner;
     projection = projOf.get(current);
   }
-  steps.reverse();
-  selecting.reverse();
-  // (from the root outward, each receiver's steps already settled)
-  if (owns !== undefined)
-    for (let index = 0; index + 1 < steps.length; index += 1) {
-      program.work.charge("indexSteps");
-      if (selecting[index]! && !owns(current, steps, index)) steps[index] = "element";
-    }
-  return { root: current, path: steps };
+  return { root: current, path: steps.reverse() };
 }

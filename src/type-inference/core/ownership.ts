@@ -1,14 +1,17 @@
 import type { Expression, PropertyAccessExpression } from "../../ast.js";
 import type { Constraint, PlaceId, SourceSite } from "../graph.js";
+import type { CorePass } from "./answers.js";
 import type { Consumers } from "./consumers.js";
-import { operatorOf } from "./operation-rows/gives.js";
+import { hasProperty } from "./consumers/kinds.js";
 import { type Key, keptKey, keyOf } from "./definitions.js";
 import type { FlowNode, NamingNode } from "./flow-graph.js";
-import { OPERATOR_ROWS } from "./operator-table.js";
-import { type CoreProgram, type Projection, siteKey, targetPath } from "./program.js";
+import { type Item, type ItemTag, REASON, withoutMissing } from "./items.js";
+import { withoutEmpty } from "./exact-path.js";
+import { type CoreProgram, type Projection, propertyName, targetPath } from "./program.js";
 import type { ResolvedStep } from "./projection-steps.js";
 import type { AnalysisInput } from "./region/input.js";
 import { Retained } from "./retained/retained.js";
+import type { Work } from "./solver.js";
 
 /** A step its receiver owns: the object's property of the step's name (V30 §15, ADR 0021 §1.4). */
 function ownedStep(step: ResolvedStep): ResolvedStep {
@@ -20,331 +23,91 @@ function resolved(projection: Projection): Projection {
   return { owner: projection.owner, node: projection.node, step: ownedStep(projection.step) };
 }
 
-/**
- * A request's ownership table (#3979, #2009; r4-483), certified once before its first pass and fixed for every pass: the
- * reads whose receiver owns their step, and the roots whose admission each pass confirms.
- */
-export interface OwnershipTable {
+/** The reads an analysis takes as their receivers' own, and how often each read has entered that set. */
+export interface OwnedReads {
   readonly owned: ReadonlySet<PlaceId>;
-  /**
-   * Each binding an owned read's receiver reads, once, with one read it receives (for the decision's demand); a literal
-   * receiver is an object by its node and has none.
-   */
-  readonly roots: ReadonlyMap<PlaceId, PlaceId>;
+  readonly entered: ReadonlyMap<PlaceId, number>;
 }
 
 /**
- * What a receiver's value comes from, by whole local copies: an object source (literal or named form answer), a
- * collection literal, or neither.
+ * The reads a pass's receivers own (`receives`), or `null` where they are those the pass was made with (`before`): the
+ * request is analysed again until they are (`analyseCore`). It ends: a read enters at most twice, and one dropped after
+ * that keeps the list's reading, whose checks hold for any receiver.
  */
-type Source = "object" | "collection" | "other";
-
-const COLLECTION_LITERALS: ReadonlySet<string> = new Set([
-  "listLiteral",
-  "setLiteral",
-  "dictLiteral",
-]);
-
-/**
- * Whether a value is the answer of an ask its author wrote with a field named as a selection (`namesSelectionField`, on
- * the source, never the identity view): a fresh object of the descriptor's own fields (V30 §20, r4-518).
- */
-function namedForm(program: CoreProgram, place: PlaceId): boolean {
-  const made = program.opOf.get(place);
-  return (
-    made?.kind === "operation" &&
-    made.evidence?.kind === "form" &&
-    made.evidence.fields !== null &&
-    program.namedForms.has(siteKey(made.site))
-  );
-}
-
-/** Each receiver's source by whole local copies (`Source`), and the object's place where it is one, memoized. */
-function receiverSources(program: CoreProgram): {
-  readonly sourceOf: (place: PlaceId) => Source;
-  readonly literalOf: ReadonlyMap<PlaceId, PlaceId>;
-} {
-  const { work } = program;
-  // (each binding's one whole store, or `null` where it has several)
-  const stores = new Map<PlaceId, { readonly value: PlaceId; readonly initial: boolean } | null>();
-  for (const constraint of program.constraints) {
-    work.charge("indexSteps");
-    if (constraint.kind !== "store" || program.place(constraint.into).kind.kind !== "binding")
-      continue;
-    stores.set(
-      constraint.into,
-      stores.has(constraint.into)
-        ? null
-        : { value: constraint.value, initial: constraint.how === "initializer" },
-    );
-  }
-  const sources = new Map<PlaceId, Source>();
-  // (each place whose source is an object literal or a named form's answer, with that value's place)
-  const literalOf = new Map<PlaceId, PlaceId>();
-  const sourceOf = (place: PlaceId): Source => {
-    const way: PlaceId[] = [];
-    const on = new Set<PlaceId>();
-    let found: Source = "other";
-    let literal: PlaceId | undefined;
-    for (let at = place; ;) {
-      work.charge("indexSteps");
-      const known = sources.get(at);
-      if (known !== undefined) {
-        found = known;
-        literal = literalOf.get(at);
-        break;
-      }
-      // (a cycle of copies reaches no literal)
-      if (on.has(at)) break;
-      on.add(at);
-      way.push(at);
-      const binding = program.occurrenceOf.get(at);
-      if (binding === undefined) {
-        const kind = program.place(at).kind;
-        if ((kind.kind === "value" && kind.node === "objectLiteral") || namedForm(program, at)) {
-          found = "object";
-          literal = at;
-        } else if (kind.kind === "value" && COLLECTION_LITERALS.has(kind.node))
-          found = "collection";
-        break;
-      }
-      const declared = program.place(binding).kind;
-      const store = stores.get(binding);
-      if (
-        declared.kind !== "binding" ||
-        declared.declared !== "let" ||
-        declared.written !== null ||
-        store === undefined ||
-        store === null ||
-        !store.initial
-      )
-        break;
-      at = store.value;
-    }
-    for (const each of way) {
-      sources.set(each, found);
-      if (literal !== undefined) literalOf.set(each, literal);
-    }
-    return found;
-  };
-  return { sourceOf, literalOf };
-}
-
-/**
- * Where a request left to the base dispatch is refused (r4-518): the first named form's ask in constraint order
- * (`namedForm`), read or not, where any ownable read's receiver is not a collection literal.
- */
-export function heldForm(program: CoreProgram): SourceSite | null {
-  if (program.namedForms.size === 0) return null;
-  let form: SourceSite | null = null;
-  for (const constraint of program.constraints) {
-    program.work.charge("indexSteps");
-    if (constraint.kind === "operation" && namedForm(program, constraint.result)) {
-      form = constraint.site;
-      break;
-    }
-  }
-  if (form === null) return null;
-  const { sourceOf } = receiverSources(program);
-  return program.ownable.some((read) => sourceOf(program.projOf.get(read)!.owner) !== "collection")
-    ? form
-    : null;
-}
-
-/**
- * The request's table (clauses 1 and 2 of #3979's design round 2), or `null`, the base dispatch for the whole request
- * (#5346): every ownable read, store targets included, classified by its receiver as r4-483 states, and every owned
- * result's use admitted (`usedAsAdmitted`), and every owned receiver's object source (literal or named form answer) kept
- * in local bindings (`keptInBindings`).
- */
-export function certifiedTable(program: CoreProgram): OwnershipTable | null {
-  const { sourceOf, literalOf } = receiverSources(program);
+export function otherReads(
+  program: CoreProgram,
+  before: OwnedReads,
+  receives: (read: PlaceId) => Receiver,
+): OwnedReads | null {
   const owned = Retained.set<PlaceId>("Ownership.owned");
-  const roots = Retained.map<PlaceId, PlaceId>("Ownership.roots");
-  const literals = new Set<PlaceId>();
+  const entered = Retained.map<PlaceId, number>("Ownership.entered");
+  let same = true;
   for (const read of program.ownable) {
-    const { owner } = program.projOf.get(read)!;
-    const source = sourceOf(owner);
-    if (source === "other") return null;
-    if (source === "collection") continue;
-    owned.add(read);
-    literals.add(literalOf.get(owner)!);
-    // (a literal receiver is an object by its node: only a binding's admission can disagree)
-    const root = program.occurrenceOf.get(owner);
-    if (root !== undefined && !roots.has(root)) roots.set(root, read);
+    program.work.charge("checks");
+    const receiver = receives(read);
+    const held = before.owned.has(read);
+    const times = before.entered.get(read) ?? 0;
+    // (a receiver only seen through reads not yet resolved: an object until the analysis with it says otherwise)
+    const owns =
+      receiver === "object" ? held || times < 2 : receiver === "unresolved" && times === 0;
+    if (owns) owned.add(read);
+    if (owns !== held) same = false;
+    if (times > 0 || owns) entered.set(read, owns && !held ? times + 1 : times);
   }
-  return owned.size > 0 && usedAsAdmitted(program, owned) && keptInBindings(program, literals)
-    ? { owned, roots }
-    : null;
+  return same ? null : { owned, entered };
 }
 
 /**
- * Whether no structure holds an owned receiver's object source (literal or named form answer), so no owned read's
- * source is cyclic (#5346): followed through reads, whole stores into bindings, parts and operations whose result may
- * hold it (`carriesOperand`), it is never stored at another place (a property, element or cell), passed as an argument,
- * returned or consumed otherwise, wherever a store would land. Each place and consumption is visited once.
+ * What a read's receiver holds: no kind but an object that has a member of the read's name (a list's `first`, a text's
+ * `length`), a value of reads not yet resolved, or anything else.
  */
-function keptInBindings(program: CoreProgram, literals: ReadonlySet<PlaceId>): boolean {
-  const { work } = program;
-  const seen = new Set<PlaceId>(literals);
-  const pending = [...literals];
-  for (let place = pending.pop(); place !== undefined; place = pending.pop()) {
-    for (const consumption of program.consumersOf.get(place) ?? []) {
-      work.charge("indexSteps");
-      let next: PlaceId;
-      switch (consumption.kind) {
-        case "use":
-        case "access":
-        case "method":
-          continue;
-        case "store":
-          if (program.place(consumption.into).kind.kind !== "binding") return false;
-          next = consumption.into;
-          break;
-        case "read":
-          next = consumption.occurrence;
-          break;
-        case "operand":
-          if (!carriesOperand(consumption.operation)) continue;
-          next = consumption.operation.result;
-          break;
-        case "part":
-          next = consumption.result;
-          break;
-        default:
-          return false;
-      }
-      if (seen.has(next)) continue;
-      seen.add(next);
-      pending.push(next);
-    }
-  }
-  return true;
-}
+export type Receiver = "object" | "unresolved" | "other";
 
-/** The kinds whose values hold no other value, which an operation's result of only these kinds cannot carry. */
-const SCALAR_KINDS: ReadonlySet<string> = new Set([
-  "integer",
-  "number",
-  "string",
-  "boolean",
-  "duration",
-  "calendarDuration",
-  "angle",
-  "date",
-  "time",
-  "datetime",
-  "absoluteDateTime",
-  "regex",
-  "range",
-  "messageHandle",
-  "null",
-]);
-
-/**
- * Whether an operation's result may hold an operand's value: not where its contract declares only scalar results (a
- * type test's, logic's or comparison's boolean, an interpolation's text, a unit's, an angle's, a range's, a message's
- * handle, an operator with rows that all give a scalar, the rowless equality); any other may, an
- * operator without a row included (r4-483: the walk follows its result, #5346).
- */
-function carriesOperand(operation: Extract<Constraint, { readonly kind: "operation" }>): boolean {
-  const { family, name } = operation.contract;
-  switch (family) {
-    case "logic":
-    case "typeTest":
-    case "interpolation":
-    case "unit":
-    case "angle":
-    case "range":
-    case "say":
-      return false;
-    case "operator":
-    case "unary":
-    case "comparison": {
-      if (ROWLESS_SCALARS.has(`${family} ${name}`)) return false;
-      const operator = operatorOf(operation);
-      const rows = OPERATOR_ROWS.filter((row) => row.operator === operator);
-      return rows.length === 0 || rows.some((row) => !SCALAR_KINDS.has(row.result));
-    }
-    default:
-      return true;
-  }
+/** What a receiver of the kinds `tags`, perhaps also a value unknown for `reasons`, holds for a read of `name`. */
+function receiving(name: string, tags: readonly ItemTag[], reasons = 0): Receiver {
+  if (tags.some((tag) => hasProperty(tag, name))) return "other";
+  // (a value of several calls is marked `deferred`, and each of its kinds is among `tags`)
+  if ((reasons & ~(REASON.opaque | REASON.deferred)) !== 0) return "other";
+  return (reasons & REASON.opaque) === 0 ? "object" : "unresolved";
 }
 
 /**
- * The operators the table has no row for that give a scalar: equality's and inequality's boolean.
+ * What the receiver of `read` holds, `null` aside (V30 §15, ADR 0021 §1.4). A place whose stores are checked against its
+ * admitted type holds only that, whatever outside data is stored there. Any other receiver has the kinds its value may
+ * have anywhere, or else those of the value that arrives at the read, where one that is not known may be a list.
  */
-const ROWLESS_SCALARS: ReadonlySet<string> = new Set(["comparison ==", "comparison !="]);
-
-/**
- * Whether each owned read's result is used only as r4-483 admits (clause 2), followed through each admitted edge to its
- * end: a property step right below an owned read, a whole store into a local `let` and its reads, an operation's
- * operand to its result; a flow's use ends a path. Each place and consumption is visited once.
- */
-function usedAsAdmitted(program: CoreProgram, owned: ReadonlySet<PlaceId>): boolean {
-  const { work } = program;
-  const seen = new Set<PlaceId>(owned);
-  const pending = [...owned];
-  for (let place = pending.pop(); place !== undefined; place = pending.pop()) {
-    for (const consumption of program.consumersOf.get(place) ?? []) {
-      work.charge("indexSteps");
-      let next: PlaceId;
-      switch (consumption.kind) {
-        case "use":
-          continue;
-        case "access":
-          if (
-            !owned.has(place) ||
-            program.projOf.get(consumption.step.into)?.step.op !== "property"
-          )
-            return false;
-          next = consumption.step.into;
-          break;
-        case "store": {
-          const into = program.place(consumption.into).kind;
-          if (into.kind !== "binding" || into.declared !== "let") return false;
-          next = consumption.into;
-          break;
-        }
-        case "read":
-          next = consumption.occurrence;
-          break;
-        case "operand":
-          next = consumption.operation.result;
-          break;
-        default:
-          return false;
-      }
-      if (seen.has(next)) continue;
-      seen.add(next);
-      pending.push(next);
-    }
-  }
-  return true;
-}
-
-/**
- * Whether a pass's admission confirms the table (clause 3): at each root, decided through the consumers (`decide`),
- * a nonempty set of kinds that, `null` aside, are all objects, as for a store's receiver (#1275).
- */
-export function confirmed(
-  table: OwnershipTable,
+export function receiverOf(
+  program: CoreProgram,
+  pass: CorePass,
+  read: PlaceId,
   admission: Consumers["admission"],
-  decide: (root: PlaceId, path: readonly string[], read: PlaceId) => void,
-  work: CoreProgram["work"],
-): boolean {
-  for (const [root, read] of table.roots) {
-    work.charge("checks");
-    decide(root, [], read);
-    const kinds = admission.admitted(root, []).filter((kind) => kind !== "null");
-    if (kinds.length === 0 || kinds.some((kind) => kind !== "object")) return false;
+  decide: (root: PlaceId, path: readonly string[]) => void,
+): Receiver {
+  const { owner, step, node } = program.projOf.get(read)!;
+  const name = propertyName(step.stored);
+  const { root, path } = pass.program.targetRoot(program.occurrenceOf.get(owner) ?? owner);
+  const { kind } = program.place(root);
+  if (kind.kind === "binding") {
+    decide(root, path);
+    const admitted = admission.admitted(root, path);
+    if (admitted.some((tag) => tag !== "null" && tag !== "unknown"))
+      return receiving(name, admitted);
   }
-  return true;
+  const holding = (value: Work<readonly Item[]>): Receiver => {
+    const items = withoutMissing(withoutEmpty(pass.solver.run(value)));
+    return receiving(
+      name,
+      items.map(({ tag }) => tag),
+      items.reduce((all, item) => all | (item.tag === "unknown" ? item.reasons : 0), 0),
+    );
+  };
+  const allowed = holding(pass.contract.contractOfValue(owner));
+  return allowed === "object" ? allowed : holding(pass.values.valueItems(owner, node, []));
 }
 
 /** The projections of a program with the steps of `owned` resolved as their receivers own them (`ownedStep`). */
 class OwnedProjections implements ReadonlyMap<PlaceId, Projection> {
-  /** Each owned projection resolved, made at once: a pass's table never changes. */
+  /** Each owned projection resolved, made at once: a pass's owned reads never change. */
   readonly #resolved = Retained.map<PlaceId, Projection>("OwnedProjections.resolved");
 
   public constructor(
@@ -390,9 +153,8 @@ class OwnedProjections implements ReadonlyMap<PlaceId, Projection> {
 }
 
 /**
- * A pass's view of the program under an ownership table (`certifiedTable`): its projections, its accesses' steps and its
- * targets' paths resolved as the table's receivers own them; everything else the program's own. A pass whose table is
- * empty reads the program itself.
+ * A pass's view of the program with the reads their receivers own (`OwnedReads`): its projections, its accesses' steps
+ * and its targets' paths resolved so; everything else the program's own. A pass with none reads the program itself.
  */
 export class OwnedInput implements AnalysisInput {
   readonly flow: AnalysisInput["flow"];
@@ -483,9 +245,8 @@ export class OwnedInput implements AnalysisInput {
   public targetRoot(
     id: PlaceId,
     store?: boolean,
-    owns?: (root: PlaceId, steps: readonly string[], length: number) => boolean,
   ): { readonly root: PlaceId; readonly path: readonly string[] } {
-    return targetPath(this.root, this.projOf, id, store, owns);
+    return targetPath(this.root, this.projOf, id, store);
   }
 
   public spenderOf(node: FlowNode): number {
