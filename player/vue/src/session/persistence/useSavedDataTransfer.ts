@@ -16,11 +16,7 @@ import {
   type PersistenceOwnership,
 } from "../../../../persistence/persistence-ownership.js";
 import type { ScriptStorageProvider } from "../../../../persistence/script-storage.js";
-import {
-  settlingWrite,
-  type KeptSessionStore,
-  type SessionImports,
-} from "../../../../persistence/kept-sessions.js";
+import type { SessionImports } from "../../../../persistence/kept-sessions.js";
 import type { SavedDataHost } from "../../../../persistence/saved-data.js";
 import type { PageRecorder } from "../../../../persistence/debug-recording/page-recorder.js";
 import {
@@ -49,7 +45,6 @@ import type { useSavedValues } from "./useSavedValues.js";
 /** The Playroom's options the saved data's export and import read, as `PlayerSessionOptions` documents them. */
 export interface SavedDataTransferOptions {
   readonly recorder?: PageRecorder;
-  readonly keptSessions?: KeptSessionStore;
   readonly sessionImports?: SessionImports;
   readonly savedData?: SavedDataHost;
   readonly scriptStorage?: ScriptStorageProvider;
@@ -114,31 +109,29 @@ export function useSavedDataTransfer({
   retireRewind,
   sessionInProgress,
 }: SavedDataTransferHost) {
-  // Writes no state of this page retires: another script's, the player's confirmed ones, and the page-memory discard
-  // that finishes values already replaced; made once more where Debug's recording was deleted for a quota refusal.
-  // Another script's session imports do not go through it (#5434).
+  // Writes no state of this page retires: another script's, the player's confirmed ones; made once more where Debug's
+  // recording was deleted for a quota refusal. Another script's `replaceScope` does not go through it (#5434).
   const confirmed = ownershipWhile(
     () => true,
     () => options.recorder?.relieve() ?? Promise.resolve(false),
   );
-  // The session imports through which a saved-data import of the shown script is whole, if the host gives them.
+  // What an import into the shown script writes through; without it, one is refused.
   const sessionImports = options.sessionImports;
-  // Without them, an import refuses unless its kept sessions are this page's memory (docs/DATA-AND-API.md#saved-data-transfer).
-  const unpairedRefuses = sessionImports === undefined && options.keptSessions !== undefined;
   /** The saved data of every script this browser keeps, for an export; scripts without values are left out. */
   async function savedScripts(): Promise<readonly SavedScript[]> {
-    const scopes = new Set(options.savedData?.scopes() ?? []);
+    const scopes = new Set((await options.savedData?.scopes()) ?? []);
     if (scriptStorage) scopes.add(scriptStorage.scope);
     const saved: SavedScript[] = [];
     for (const scope of [...scopes].sort()) {
       const name = options.savedData?.name(scope) ?? null;
       let script: SavedScript;
-      // This Playroom's script is read through its own storage, after the saves its session issued; the debug room is
-      // never exported.
+      // This Playroom's script is read through its own storage, after a keep of its session, which stores what it saved
+      // since the last, unless the browser refuses; the debug room is never exported.
       if (scope === scriptStorage?.scope) {
-        if (room.value === "normal")
+        if (room.value === "normal") {
+          await keptOwner.settleKeepAttempt();
           script = await collectSavedScript(scriptStorage, capturedMedia, name);
-        else {
+        } else {
           const media = ownStoredMedia(scope);
           try {
             script = await collectSavedScript(normalStorage!, media, name);
@@ -194,10 +187,10 @@ export function useSavedDataTransfer({
     return { bundle, images, scripts };
   }
   /**
-   * Imports the chosen scripts of a reviewed bundle, one after another, each whole or not at all but for the kept
-   * sessions' page-memory fallback (docs/DATA-AND-API.md#saved-data-transfer, #4944); the rejection names each script that
-   * kept its data. The shown script's import is a persistence operation of this page (`persistence-ownership.ts`), so a
-   * stale one says nothing; another script's are the player's confirmed writes, which no state of this page retires.
+   * Imports the chosen scripts of a reviewed bundle, one after another, each whole or not at all
+   * (docs/DATA-AND-API.md#saved-data-transfer); the rejection names each script that kept its data. The shown script's
+   * import is a persistence operation of this page (`persistence-ownership.ts`), so a stale one says nothing; another
+   * script's are the player's confirmed writes, which no state of this page retires.
    */
   async function importSavedData(
     review: SavedDataImportReview,
@@ -207,12 +200,12 @@ export function useSavedDataTransfer({
       throw new StorageTransferError("Saved data can't be replaced right now.");
     // In the debug room an import replaces the script's own saved data, which the debug room and its session do not use.
     const inDebugRoom = room.value === "debug";
-    // A shown script its host cannot import whole is refused below, and its session goes on.
+    // Without `sessionImports`, the shown script's import is refused below, and its session goes on.
     const ownChosen =
       scriptStorage !== undefined &&
       chosen.has(scriptStorage.scope) &&
       !inDebugRoom &&
-      !unpairedRefuses;
+      sessionImports !== undefined;
     const releaseImporting = holdImporting();
     // Debug's rewind could restore this script's earlier saved data over the import, so its history ends too, and so
     // does an inspected state, also one that ended.
@@ -236,14 +229,13 @@ export function useSavedDataTransfer({
           // Without durable captured media, imported photos would not outlive this page.
           if (capturedMediaPersistence === undefined && usesImages(script))
             throw new CapturedMediaNotStoredError("This Playroom cannot keep saved photos.");
-          if (unpairedRefuses) throw unpaired();
-          if (inDebugRoom) await replaceOwnInDebugRoom(ctx, script, review.images);
+          if (sessionImports === undefined) throw new Error("This Playroom imports no saved data.");
+          const imports = ctx.imports(sessionImports);
+          if (inDebugRoom) await replaceOwnInDebugRoom(ctx, imports, script, review.images);
           else
             await replaceScript(capturedMedia, script, review.images, {
-              paired: sessionImports === undefined ? undefined : ctx.imports(sessionImports),
+              imports,
               replacingWith: (entries, replace) => operationReplacement(ctx, entries, replace),
-              storage: operationStorage(ctx),
-              discard: () => confirmed.kept(keptOwner.keptSessionsNow()).discard(script.scope),
               slot: keptOwner.keepWork,
             });
         } catch (error) {
@@ -286,6 +278,7 @@ export function useSavedDataTransfer({
   /** Replaces the script's own saved data while the debug room is shown, for the persistence operation `ctx`. */
   async function replaceOwnInDebugRoom(
     ctx: PersistenceOwnership,
+    imports: SessionImports,
     script: StorageBundleScript,
     images: readonly CheckedTransferImage[],
   ): Promise<void> {
@@ -293,10 +286,8 @@ export function useSavedDataTransfer({
     const storage = withCapturedMedia(options.scriptStorage!, media);
     try {
       await replaceScript(media, script, images, {
-        paired: sessionImports === undefined ? undefined : ctx.imports(sessionImports),
+        imports,
         replacingWith: (entries, replace) => storage.replacingWith(ctx, entries, replace),
-        storage: storage.forOperation(ctx),
-        discard: () => confirmed.kept(keptOwner.keptSessionsNow()).discard(script.scope),
         slot: keptOwner.keepWork,
       });
     } finally {
@@ -312,14 +303,15 @@ export function useSavedDataTransfer({
     script: StorageBundleScript,
     images: readonly CheckedTransferImage[],
   ): Promise<void> {
-    const { storage, media, sessionImports } = options.savedData!.persistence(script.scope);
+    const {
+      storage,
+      media,
+      sessionImports: imports,
+    } = options.savedData!.persistence(script.scope);
     try {
-      if (sessionImports === undefined && options.keptSessions !== undefined) throw unpaired();
       await replaceScript(media, script, images, {
-        paired: sessionImports,
+        imports,
         replacingWith: (entries, replace) => storage.replacingWith(confirmed, entries, replace),
-        storage,
-        discard: () => keptOwner.keptSessionsNow().discard(script.scope),
         slot: (work) => work(),
       });
     } finally {
@@ -339,30 +331,22 @@ export function useSavedDataTransfer({
   return { savedScripts, reviewSavedDataImport, importSavedData };
 }
 
-/** A scope whose host keeps sessions without session imports, through which no import of it can be whole. */
-const unpaired = () => new Error("The host's kept sessions take no whole saved-data import.");
-
-/** Where an import of one script's saved data writes, each handle bound to its operation, if any. */
+/** Where an import of one script's saved data writes. */
 interface ImportTarget {
-  /** The scope's session imports; absent only for a kept store in this page's memory. */
-  readonly paired: SessionImports | undefined;
+  readonly imports: SessionImports;
   /** Stores the media `entries` reference, then runs `replace`, in the values' issue order. */
   readonly replacingWith: (
     entries: readonly RuntimeScriptStorageEntrySnapshot[],
     replace: () => Promise<void>,
   ) => Promise<void>;
-  readonly storage: ScriptStorageProvider;
-  /** The kept session's discard in this page's memory, without session imports: the finish, which nothing retires. */
-  readonly discard: () => Promise<void>;
   /** Runs the writes: the shown script's as keep work. */
   readonly slot: (work: () => Promise<void>) => Promise<void>;
 }
 
 /**
  * Replaces one script's saved data with its imported values, its own photos added under new references first, and ends
- * its kept session with them: whole through session imports, the values' head selecting a staged discard
- * (docs/DATA-AND-API.md#saved-data-transfer); without them, the values, then the page-memory discard. Any other
- * reference in its values, such as another script's photo, stays the text it was.
+ * its kept session in the same transaction (docs/DATA-AND-API.md#saved-data-transfer). Any other reference in its
+ * values, such as another script's photo, stays the text it was.
  */
 async function replaceScript(
   media: CapturedMediaStore,
@@ -370,7 +354,7 @@ async function replaceScript(
   images: readonly CheckedTransferImage[],
   target: ImportTarget,
 ): Promise<void> {
-  const { paired, slot } = target;
+  const { imports, replacingWith, slot } = target;
   const own = new Set(script.photos);
   const references = new Map<string, string>();
   const added: string[] = [];
@@ -386,47 +370,14 @@ async function replaceScript(
       value: remapCapturedMediaReferences(entry.value, references),
     }));
     // Issued saves of an ended session finish first: storage runs its operations in issue order.
-    if (paired !== undefined)
-      await target.replacingWith(entries, () =>
-        slot(() => importValues(paired, script.scope, entries)),
-      );
-    else
-      await slot(async () => {
-        await target.storage.replace(entries);
-        await target.discard();
-      });
+    await replacingWith(entries, () =>
+      slot(() => imports.replaceScope(script.scope, entries, null, () => {})),
+    );
   } catch (error) {
     // Media stored before the failure is reclaimed later, as no saved value references it.
     for (const reference of added) media.discard(reference);
     throw error;
   }
-}
-
-/**
- * A saved-data import of `scope`, whole: a staged discard of its session (an earlier import settled first), which the
- * values' head selects as it commits `entries`, then the finish. Refused, or stale, before the commit, its unselected
- * stage is dropped where `imports` admits it, else by a later read that decides the scope; after it, a refused or stale
- * finish is owed to a later write, which settles the selected discard first.
- */
-async function importValues(
-  imports: SessionImports,
-  scope: string,
-  entries: readonly RuntimeScriptStorageEntrySnapshot[],
-): Promise<void> {
-  const generation = imports.reserve();
-  await settlingWrite(imports, scope, () => imports.stageDiscard(scope, generation));
-  try {
-    await imports.commit(scope, generation, entries, () => {});
-  } catch (error) {
-    // A refusal of either kind: an admitted handle throws a stale one at once.
-    try {
-      await imports.drop(scope, generation);
-    } catch {}
-    throw error;
-  }
-  try {
-    await imports.finish(scope, generation);
-  } catch {}
 }
 
 function usesImages(script: StorageBundleScript): boolean {

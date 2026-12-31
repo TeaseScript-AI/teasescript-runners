@@ -22,7 +22,7 @@ const test = skipping(baseTest, import.meta.url);
 
 const keyMessage = "Storage key must be a string.";
 const loadKeyMessage =
-  "Storage key must be a string. To compare the loaded value, write 'let value: string? = load(\"k\", default: null)', then 'value == null'.";
+  "Storage key must be a string. To compare the loaded value, load it on a line before this one, as in 'let value: string? = load(\"k\", default: null)', then use 'value == null'.";
 
 function binding(session: GeneratedRuntimeSession, name: string): SerializableRuntimeValue {
   const found = session.inspectState().chain[0]?.bindings.find((item) => item.name === name);

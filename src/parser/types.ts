@@ -73,13 +73,18 @@ function* parsePostfixTypeTask(
   } else {
     let name = typeName(first);
     if (name === undefined) {
-      const word = first.kind === TokenKind.Identifier ? notAType(first.lexeme) : null;
+      const isEnum = isEnumName(parser, first);
+      const word = isEnum
+        ? enumAsType(first.lexeme)
+        : first.kind === TokenKind.Identifier
+          ? notAType(first.lexeme)
+          : null;
       parser.reportToken(
         parserDiagnosticCode.invalidType,
         word?.message ?? `Expected a type ${SOME_TYPES}.`,
         first,
       );
-      if (word?.meant === undefined || !isTypeWord(first)) return null;
+      if (word?.meant === undefined || !(isEnum || isTypeWord(first))) return null;
       name = word.meant;
     }
     parser.advance();
@@ -215,6 +220,29 @@ export function notATypeAfter(test: "is" | "is not", word: string): string {
   return `'${test}' checks a type, and '${word}' is not one. To compare, ${compare} ${type}`;
 }
 
+/** Whether the file declares an `enum`, also below, with the name that `token` writes. */
+export function isEnumName(parser: Parser, token: Token): boolean {
+  const { tokens, shared } = parser;
+  const names = (shared.enumNames ??= new Set(
+    tokens.flatMap(({ lexeme }, index) =>
+      lexeme === "enum" &&
+      shared.openers[index] === undefined &&
+      (index === 0 || tokens[index - 1]!.kind === TokenKind.Newline)
+        ? [tokens[index + 1]!.lexeme]
+        : [],
+    ),
+  ));
+  return token.kind === TokenKind.Identifier && names.has(token.lexeme);
+}
+
+/** What an enum's name hears as a type, which is then read on as one that a script may write there. */
+function enumAsType(name: string): { readonly message: string; readonly meant: TypeName } {
+  return {
+    message: `'${name}' is an enum. An enum as a type is planned for TeaseScript and does not work yet. For now, choose a supported type that fits the value.`,
+    meant: "string",
+  };
+}
+
 /** Whether `token` names a type, or is a protected earlier name of one, which no variable can have. */
 export function isTypeWord(token: Token): boolean {
   return typeName(token) !== undefined || TEASESCRIPT_PROTECTED_TYPE_NAMES.includes(token.lexeme);
@@ -226,7 +254,7 @@ export function namesType(token: Token): boolean {
 }
 
 /** `speaker`, `set`, and `null` are keywords elsewhere. */
-function typeName(token: Token): TypeName | undefined {
+export function typeName(token: Token): TypeName | undefined {
   switch (token.kind) {
     case TokenKind.Identifier:
       return IDENTIFIER_TYPE_NAMES.get(token.lexeme);

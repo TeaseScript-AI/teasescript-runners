@@ -115,11 +115,6 @@ export function useStorageRoute({
   const operationStorage = (owner: PersistenceOwnership): ScriptStorageProvider => ({
     scope: normalStorage!.scope,
     load: () => routed((route) => route.forOperation(owner).load()),
-    write: (key, value) =>
-      routed((route) => reported(route, route.forOperation(owner).write(key, value))),
-    replace: (entries) =>
-      routed((route) => reported(route, route.forOperation(owner).replace(entries))),
-    clear: () => routed((route) => reported(route, route.forOperation(owner).clear())),
   });
   /** For the persistence operation `owner`: `replace` after the media of `entries` are stored, in issue order. */
   const operationReplacement = (
@@ -131,9 +126,6 @@ export function useStorageRoute({
   const storageProvider: ScriptStorageProvider | undefined = normalStorage && {
     scope: normalStorage.scope,
     load: () => routed((route) => route.provider.load()),
-    write: (key, value) => routed((route) => reported(route, route.provider.write(key, value))),
-    replace: (entries) => routed((route) => reported(route, route.provider.replace(entries))),
-    clear: () => routed((route) => reported(route, route.provider.clear())),
   };
   /**
    * Sends storage operations where `next` resolves from now on. Leaving the debug room's route or the captured route, it
@@ -237,9 +229,9 @@ export function useStorageRoute({
     room,
     debugRoom,
     /**
-     * Hands over the saved values' two entry points, each of which reports a change that landed on the route shown, and
-     * `whenLanded`, which takes the one note of those reports: the revision's owner's (`useSavedValues`). A second call
-     * of either throws, so that note has one taker.
+     * Hands over the saved values' entry points, of which the replacement reports a change that landed on the route
+     * shown, and `whenLanded`, which takes the one note of those reports: the revision's owner's (`useSavedValues`). A
+     * second call of either throws, so that note has one taker.
      */
     handOverValues() {
       if (handedOver) throw new Error("The saved values' entry points were handed over already.");
