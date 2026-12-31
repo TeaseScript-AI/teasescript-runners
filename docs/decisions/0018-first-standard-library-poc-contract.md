@@ -299,11 +299,12 @@ objects (owner decisions on #511). Interaction rules:
 
 A button or dropdown selection submits the selected button's position to the engine. The engine validates it against the active action, derives the canonical visible text from the stored choice option, writes that visible text as the player-authored transcript message, and returns that button's value to the script. The Playroom application does not supply an independent canonical transcript string.
 
-This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is normally a preceding `say`; today compact `askChoice` has no prompt argument (see the amendment below).
+This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is `message:` or a preceding `say` (see the amendment below).
 
-**Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29), accepted and not yet implemented:** `askChoice` gains
-a question, default yes/no buttons and greyed-out buttons, and replaces `askBoolean`; `askChoices` replaces
-`askBooleans` ([V30 §20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)).
+**Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29):** `askChoice` gains a question, default yes/no buttons
+and greyed-out buttons, and replaces `askBoolean`; `askChoices` replaces `askBooleans` ([V30
+§20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)). The question is
+implemented, the rest not yet.
 
 ### Authored button backgrounds
 

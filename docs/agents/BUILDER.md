@@ -229,9 +229,9 @@ Which published errors and warnings a change gains, loses or rewords, each whole
 corpus and the repository: `node tools/compiler-replay.mjs messages BASE HEAD --owner O`, as a background command; for a
 patch on a commit, as a prototype, `messages BASE --patch FILE --onto SHA --owner O`.
 Whether a change to `src/parser/` tells of right scripts with one or two mistakes exactly the errors of these, beside
-the base: `node tools/compiler-replay.mjs crossing FILE BASE HEAD --owner O`, with the same `--patch`, FILE one of
-`tools/compiler-replay/crossings/` or your own list of forms and mistakes (`crossing.mjs`' header), not a script copied
-from another change's evidence.
+the base: `node tools/compiler-replay.mjs crossing tools/compiler-replay/crossings/*.mjs BASE HEAD --owner O`, with the
+same `--patch`: one command for all of them and their totals, or for the files you name, your own list of forms and
+mistakes too (`crossing.mjs`' header), not a script copied from another change's evidence.
 What each held test meets (each refusal of the route, by stage, site and place, past the screen with its operand's
 position and its held reason, or its failing line where it meets none)
 prints on the queue with `sx-job submit --owner O --worktree-onto SHA -- bash -c 'cd "$SX_CHECKOUT" &&

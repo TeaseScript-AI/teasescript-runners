@@ -308,7 +308,7 @@ const HELP: Readonly<Record<CompactCommand, LanguageContextHelp>> = Object.freez
   ),
   askForm: help(
     "askForm",
-    "Asks for several values at once and returns them when the player submits. The fields option is an object or a dict of fields, each a starting value or a descriptor. The submit and cancel options give the texts of their buttons, and with cancel the form returns null when cancelled. An optional outro is said after the descriptions of the fields, and timeout with onTimeout gives the form a time limit.",
+    "Asks for several values at once and returns them when the player submits. The fields option is an object or a dict of fields, each a starting value or a descriptor. The submit and cancel options give the texts of their buttons, and with cancel the form returns null when cancelled. An optional outro is said after the descriptions of the fields, and timeout with onTimeout gives the form a time limit. The question may also be written as message.",
     ASK_HEAD,
   ),
   askBooleans: help(
@@ -319,8 +319,8 @@ const HELP: Readonly<Record<CompactCommand, LanguageContextHelp>> = Object.freez
   ),
   askChoice: help(
     "askChoice",
-    "Waits for one choice and returns the selected button's value: the value written before ':', or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. An optional prefill after the options preselects the button that returns its value.",
-    "[as speaker] [value:] option, [value:] option, ...",
+    "Waits for one choice and returns the selected button's value: the value written before ':', or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. The asking speaker says the optional message in the chat before the buttons open; it may also stand before the options. An optional prefill after the options preselects the button that returns its value.",
+    "[as speaker] [bubble(options)|prose(options)] [value:] option, [value:] option, ...",
     "value",
   ),
   say: Object.freeze({
@@ -475,15 +475,20 @@ export function languageCompletions(
 ): readonly LanguageCompletionItem[] {
   const offset = position.offset;
   if (offset < 0 || offset > document.text.length) return Object.freeze([]);
-  const tokens = tokensWithin(document.text, parseDocument(document.text), 0, offset).filter(
+  const parsed = parseDocument(document.text);
+  const tokens = tokensWithin(document.text, parsed, 0, offset).filter(
     (token) => token.kind !== TokenKind.EndOfFile,
   );
   const significant = tokens.filter((token) => token.kind !== TokenKind.Newline);
   const last = significant.at(-1);
   const lineTokens = tokensAfterLastNewline(tokens);
   const items: LanguageCompletionItem[] = [];
+  // After a `,` of an askChoice, which may end its line, a button or only a setting may follow.
+  const choiceParts =
+    last?.kind === TokenKind.Comma ? parsed.choiceCommas.get(last.span.start.offset) : undefined;
 
-  const statementStart = lineTokens.length === 0 || isStatementBoundary(last);
+  const statementStart =
+    choiceParts === undefined && (lineTokens.length === 0 || isStatementBoundary(last));
   if (statementStart) {
     for (const [word, facts] of Object.entries(RESERVED_WORDS))
       if (facts.completion !== null) items.push(command(word, facts.completion));
@@ -491,7 +496,7 @@ export function languageCompletions(
       items.push(command(name, detail));
   }
 
-  if (isExpressionCompletionContext(last, lineTokens)) {
+  if (choiceParts?.includes("options") ?? isExpressionCompletionContext(last, lineTokens)) {
     for (const [name, detail] of Object.entries(VALUE_COMPLETIONS))
       items.push(
         // `importText` has only the call form (V30 §31).
@@ -1444,7 +1449,7 @@ function askArgumentsOpener(
   tokens: readonly Token[],
   after: number,
 ): number {
-  if (command === "say" || command === "askChoice") return -1;
+  if (command === "say") return -1;
   let opener =
     tokens[after]?.kind === TokenKind.KeywordAs && tokens[after + 1]?.kind === TokenKind.Identifier
       ? after + 2
@@ -1610,6 +1615,10 @@ function activeParameterFor(
         // In the parentheses of a button, a second value without a name is the timeout (V30 §21).
         if (command === "showButton" && argumentsStart > 0 && active === 1)
           active = namedOptionParameter(command, "timeout") ?? active;
+        else if (command === "askChoice") {
+          const [next] = parsed.choiceCommas.get(start + token.span.start.offset) ?? ["options"];
+          if (next !== undefined) active = namedOptionParameter(command, next) ?? 1;
+        }
       } else if (
         depth === 0 &&
         token.kind === TokenKind.Identifier &&

@@ -1,5 +1,5 @@
 import type { Expression, InteractionExpression } from "../../../../src/ast.js";
-import { askParts } from "../../../../src/expression-children.js";
+import { askOperands } from "../../../../src/expression-children.js";
 import { isBlankTextAnswer } from "../../../../src/interaction-answers.js";
 import { RuntimeFault } from "../../../../src/runtime/errors.js";
 import type { SerializableRuntimeValue } from "../../../../src/values/value-shapes.js";
@@ -88,7 +88,7 @@ export function askEnd(ask: InteractionExpression, read: Read): AskEnd {
     said = text.text;
     return null;
   };
-  for (const part of askParts(ask)) {
+  for (const part of askOperands(ask)) {
     values.set(part, read(part));
     if (basic && part === question) {
       const failed = sayQuestion();
