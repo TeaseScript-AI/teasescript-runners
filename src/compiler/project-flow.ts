@@ -1,6 +1,13 @@
 import type { InteractionExpression, Statement, TagQueryExpression } from "../ast.js";
 import { type InstructionPlan, type LoweringTrace } from "./compile-program.js";
-import type { PreparedFormShape, StorageTypePlan, TypeCheckPlan, TypePlan } from "../plan/model.js";
+import type {
+  PlanMissing,
+  PreparedFormShape,
+  StorageTypePlan,
+  TypeCheckPlan,
+  TypePlan,
+} from "../plan/model.js";
+import type { SourceSpan } from "../source.js";
 import { instructionExpressions } from "../plan/instruction-expressions.js";
 import { expressionPlanChildren } from "../plan/expression-children.js";
 import {
@@ -32,6 +39,20 @@ export interface CheckedProject {
   readonly names: readonly FileSemanticResult[];
   readonly known: TypeCheckResult["known"];
   readonly untoldWays: TypeCheckResult["untoldWays"];
+}
+
+/**
+ * A scene that the project does not have yet, and every place that leads to it, the first of them where its warning
+ * stands (`TSV082`). `canRun` says whether a session can reach the place, by the ways the checks follow
+ * (`Reachability.sessionReaches`). So it is `true` also in a parameter's default that every call replaces, and behind a
+ * `call` of a missing scene, where a play has stopped. It is `null` where an error kept the checks from running.
+ */
+export interface MissingProjectScene extends PlanMissing {
+  readonly places: readonly {
+    readonly path: string;
+    readonly span: SourceSpan;
+    readonly canRun: boolean | null;
+  }[];
 }
 
 /**

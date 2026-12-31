@@ -131,9 +131,6 @@ function scenarioPlayer(
       order.push("storage read");
       return entries.map(([key, value]) => ({ key, value }));
     },
-    write: async () => {},
-    replace: async () => {},
-    clear: async () => {},
   };
   const scope = effectScope();
   const player = scope.run(() =>
@@ -154,9 +151,11 @@ function scenarioPlayer(
     prepared.push(create);
     prepare(create);
   });
-  context.mock.method(player, "prepareScript", () => {
+  const prepareScript = player.prepareScript.bind(player);
+  context.mock.method(player, "prepareScript", (plan: string, create: PlanStart) => {
     order.push("prepare script");
-    return Promise.resolve();
+    prepared.push(create);
+    return prepareScript(plan, create);
   });
   return { bridge, player, order, prepared, scope, started, sources };
 }
@@ -238,7 +237,7 @@ test("a scenario's Start reads the click's zone, presentation and clock and the 
 test("a scenario with storage reads the stored values before it is prepared", async (context) => {
   const { player, order } = scenarioPlayer(context);
   await prepareScenario(player, "camera", { storage: true });
-  assert.deepEqual(order, ["storage read", "request prepare", "prepare Start"]);
+  assert.deepEqual(order, ["storage read", "request prepare", "prepare script"]);
 });
 
 test("a scenario the engine's host does not build is the Playroom's error stop, and prepares no Start", async (context) => {
