@@ -390,7 +390,6 @@ function namesRead(instruction: Instruction): readonly string[] {
       case "regex":
       case "duration":
       case "calendarDuration":
-      case "fixed":
       case "debugMode":
       case "playerProfileField":
       case "temporary":

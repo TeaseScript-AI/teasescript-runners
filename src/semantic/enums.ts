@@ -1,10 +1,4 @@
-import type {
-  CallExpression,
-  EnumDeclaration,
-  Expression,
-  PropertyAccessExpression,
-} from "../ast.js";
-import { enumWriteMessage } from "../constant-rules.js";
+import type { EnumDeclaration, Expression, PropertyAccessExpression } from "../ast.js";
 import { unwrap } from "../expression-children.js";
 import { PROTECTED_NAME_CODE } from "../language-facts.js";
 import { isCalledProperty, isListMethod, listProperty } from "../list-methods.js";
@@ -12,21 +6,13 @@ import { nearestName } from "../nearest-name.js";
 import { duplicateEntryMessage, nameList } from "../object-properties.js";
 import { rootName } from "../operation-checks.js";
 import type { SemanticValidator } from "../semantic.js";
-import { argumentCountMessage } from "../argument-rules.js";
 import type { SourceSpan } from "../source.js";
 import { semanticCode } from "./diagnostics.js";
-import { hasData, TO_OBJECT, toObjectFault } from "./enum-data.js";
 import type { SemanticScope } from "./scope.js";
 import { startValuePart } from "./start-values.js";
 
 /** What every enum gives, so what no entry can be named. */
-const ENUM_METHODS: ReadonlySet<string> = new Set([TO_OBJECT, "toDict", "toList", "toSet"]);
-
-/** What every entry gives, so what no field of its data can be named, with where that entry stands and another name. */
-const ENTRY_FIELDS: ReadonlyMap<string, readonly [string, string]> = new Map([
-  ["next", ["after", "nextRoom"]],
-  ["previous", ["before", "previousRoom"]],
-]);
+const ENUM_METHODS: ReadonlySet<string> = new Set(["toObject", "toDict", "toList", "toSet"]);
 
 /** Validates the entries of an enum: each named once, with data that is the same whenever and wherever it is read. */
 export function validateEnum(
@@ -50,15 +36,6 @@ export function validateEnum(
       );
     names.add(name.name);
     if (data === null) continue;
-    for (const { name: field } of data.properties) {
-      const [where, other] = ENTRY_FIELDS.get(field.name) ?? [];
-      if (where !== undefined)
-        validator.report(
-          PROTECTED_NAME_CODE,
-          `'${field.name}' is the word for the entry that comes ${where} this one, so a field of an enum's data needs another name, such as '${other}'.`,
-          field.span,
-        );
-    }
     for (const part of changingParts(data))
       validator.refuse(
         semanticCode.changingEnum,
@@ -93,15 +70,8 @@ function changingParts(data: Expression): Expression[] {
   return changing;
 }
 
-/** What a use that is not built yet says a script can write today: a read of the enum's data, where it has any. */
-function notBuilt({ name, entries }: EnumDeclaration): string {
-  const entry = entries.find(({ data }) => data !== null && data.properties.length > 0);
-  return `This use of an enum is planned for TeaseScript and does not work yet. For now, ${
-    entry === undefined
-      ? `keep the choice as a text, as in 'let choice = "calm"'`
-      : `read its data, as in '${name.name}.${entry.name.name}.${entry.data!.properties[0]!.name.name}', or change your own copy of it, from '${name.name}.toObject()'`
-  }.`;
-}
+const NOT_BUILT =
+  "A script can declare an enum, but using one is planned for TeaseScript and does not work yet. For now, keep its data in an object, as in 'let exercises = { squats: { level: 1 } }'.";
 
 /**
  * What `name` is on a list, or `null` where a list has none: only the spelling is known here, not whether the script
@@ -120,85 +90,22 @@ function onList(name: string): string | null {
     : `For now, use a list of names, for example 'let moods = ["calm", "angry"]'. On a list, ${use}`;
 }
 
-/**
- * Reports a call of an enum's `toObject` that makes nothing: with a value in it, or where no entry has data. Returns
- * whether `method`, which `call` calls, is that `toObject` at all.
- */
-export function reportToObject(
-  validator: SemanticValidator,
-  { object, property }: PropertyAccessExpression,
-  call: CallExpression,
-  scope: SemanticScope,
-): boolean {
-  const declaration = validator.enumOf(object, scope);
-  if (declaration === undefined || property.name !== TO_OBJECT) return false;
-  if (toObjectFault(hasData(declaration), call) === "values")
-    validator.report(
-      semanticCode.argumentCount,
-      argumentCountMessage(TO_OBJECT, "no arguments", call.arguments.length),
-      call.span,
-    );
-  else reportNoData(validator, declaration, call.span);
-  return true;
-}
-
-function reportNoData(
-  validator: SemanticValidator,
-  { name: { name }, entries }: EnumDeclaration,
-  span: SourceSpan,
-): void {
-  validator.report(
-    semanticCode.unknownEntry,
-    `No entry of the enum '${name}' has data, so '${name}.toObject()' has nothing to hold. Give at least one entry its data in the enum, as in '${entries[0]?.name.name ?? "squats"} { level: 1 }'.`,
-    span,
-  );
-}
-
-/**
- * Reports a member of an enum that a script uses by itself, or with `isWrite` sets: no entry of it, a form that is not
- * built yet (#9514), or `toObject` without its parentheses.
- */
+/** Reports `access` to a member of an enum: no entry of it, or one that no script can use yet (#9514). */
 export function reportEnumMember(
   validator: SemanticValidator,
-  declaration: EnumDeclaration,
+  { name: { name }, entries }: EnumDeclaration,
   { property: member, span }: PropertyAccessExpression,
-  isWrite: boolean,
 ): void {
-  const { name } = declaration.name;
-  const names = declaration.entries.map((entry) => entry.name.name);
-  const isEntry = names.includes(member.name);
-  if (isWrite && (isEntry || member.name === TO_OBJECT)) {
-    const use = { name, hasData: hasData(declaration) };
-    validator.report(
-      semanticCode.invalidAssignment,
-      enumWriteMessage(`${name}.${member.name}`, use),
-      span,
-    );
-    return;
-  }
-  if (member.name === TO_OBJECT) {
-    if (!hasData(declaration)) reportNoData(validator, declaration, span);
-    else
-      validator.report(
-        semanticCode.functionValue,
-        `'toObject' makes a new object, so it needs parentheses, as in '${name}.toObject()'. To change that object, keep it in a variable first, as in 'let mine = ${name}.toObject()'.`,
-        span,
-      );
-    return;
-  }
-  if (ENUM_METHODS.has(member.name) || isEntry) {
-    validator.report(
-      semanticCode.functionValue,
-      `'${name}' is an enum. ${notBuilt(declaration)}`,
-      span,
-    );
+  const names = entries.map((entry) => entry.name.name);
+  if (ENUM_METHODS.has(member.name) || names.includes(member.name)) {
+    validator.report(semanticCode.functionValue, `'${name}' is an enum. ${NOT_BUILT}`, span);
     return;
   }
   const nearest = nearestName(member.name, names) ?? null;
   const listed = onList(member.name);
   const help =
     member.name === "entries"
-      ? `A list of them, '${name}.toList()', is planned. ${notBuilt(declaration)}`
+      ? `A list of them, '${name}.toList()', is planned. ${NOT_BUILT}`
       : listed !== null
         ? `A list of its entries, '${name}.toList()', is planned and does not work yet. ${listed}`
         : names.length === 0
@@ -216,14 +123,13 @@ export function reportEnumMember(
 /** Reports a use of an enum's name alone, as in `for exercise in Exercise`. */
 export function reportEnumUse(
   validator: SemanticValidator,
-  declaration: EnumDeclaration,
+  { name: { name }, entries }: EnumDeclaration,
   span: SourceSpan,
 ): void {
-  const { name } = declaration.name;
-  const [first] = declaration.entries;
+  const [first] = entries;
   validator.report(
     semanticCode.functionValue,
-    `'${name}' is an enum, not a value. Planned are a list of its entries, '${name}.toList()'${first === undefined ? "" : `, and an entry by its name, '${name}.${first.name.name}'`}. ${notBuilt(declaration)}`,
+    `'${name}' is an enum, not a value. Planned are a list of its entries, '${name}.toList()'${first === undefined ? "" : `, and an entry by its name, '${name}.${first.name.name}'`}. ${NOT_BUILT}`,
     span,
   );
 }
@@ -242,7 +148,7 @@ export function entryHelp(
   );
   return owner === undefined || project.declares(file, name)
     ? ""
-    : ` '${name}' is an entry of the enum '${owner.name.name}', whose planned spelling is '${owner.name.name}.${name}'. ${notBuilt(owner)}`;
+    : ` '${name}' is an entry of the enum '${owner.name.name}', whose planned spelling is '${owner.name.name}.${name}'. ${NOT_BUILT}`;
 }
 
 /** Reports a `case` value that is an enum or an entry of one, and returns whether it is. */

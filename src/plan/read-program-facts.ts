@@ -59,8 +59,6 @@ export function readGeneratedTable(value: unknown): {
   readonly facts: ProgramFacts;
   readonly debug: DebugRows | null;
   readonly temporaries: Slots["temporaries"];
-  /** The fixed values' places. */
-  readonly fixed: readonly Omit<ProgramPlace, "instruction">[];
 } {
   const fault = generatedTableFault(value);
   if (fault !== null)
@@ -80,12 +78,6 @@ export function readGeneratedTable(value: unknown): {
     facts,
     debug: debug === undefined ? null : { ...debug, marks: readMarks(debug.marks, facts, read) },
     temporaries,
-    fixed: table.fixed.map(({ file, span: written }, at) => {
-      const span = read(file, written);
-      if (span === null)
-        throw new TypeError(`A generated table's fixed[${at}].span ${PAST_LINES}.`);
-      return { file, span };
-    }),
   };
 }
 

@@ -150,7 +150,6 @@ const EXPECTATIONS: { readonly [K in Kind]: Expectation<K> | null } = {
   identifier: (x, { name }, P) =>
     x.declared.has(name) ? x.call("get", name, -1, []) : x.call("global", { name }, P, []),
   debugMode: null,
-  fixed: null,
   playerProfileField: (x, { name }, P) => x.call("playerProfileField", { name }, P, []),
   list: (x, expression, P) =>
     x.call(expression.kind, null, P, [
