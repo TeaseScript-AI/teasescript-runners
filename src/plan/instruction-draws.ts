@@ -74,7 +74,7 @@ function operandDraws(
         case "duration":
         case "calendarDuration":
         case "identifier":
-        case "sessionValue":
+        case "debugMode":
         case "playerProfileField":
         case "temporary":
         case "preparedReference":

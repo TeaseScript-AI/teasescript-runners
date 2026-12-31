@@ -221,8 +221,6 @@ export type SessionFields = {
   debugMode: boolean;
   /** The player profile the host gave at the start: the person fields `playerProfile` reads (V30 §37). */
   readonly playerProfile: RuntimePlayerProfileFieldSnapshot[];
-  /** What the protected `lastVersion` reads: the version of the player's save at the start, which nothing changes. */
-  readonly lastVersion: string;
   /**
    * Controlled randomness (docs/runtime/DEBUGGING.md#controlled-randomness): how many chosen outcomes this state's
    * history accepted, and a draw the engine paused at; `null` until a host chooses an outcome or pauses.
@@ -270,11 +268,6 @@ export interface FreshRuntimeOptions {
   readonly debugMode?: boolean;
   /** The person fields of the player's profile, which `playerProfile` reads (V30 §37); without them it has none. */
   readonly playerProfile?: RuntimePlayerProfileInput;
-  /**
-   * The version of the Tease that the player's saved values are up to date with, as the host's record holds it; left
-   * out where the host has no record (`lastVersionAtStart`).
-   */
-  readonly lastVersion?: string;
   /**
    * The references of stored files that the stored values hold, which the host's file store vouches for, so that
    * `toJson` and `fileToBase64` know them as files (V30 §33).

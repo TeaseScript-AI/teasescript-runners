@@ -43,7 +43,6 @@ import {
   unwrap,
 } from "./expression-children.js";
 import {
-  BUILT_IN_VALUES,
   COMMANDS,
   CORE_RUNTIME_BUILTINS,
   FOREIGN_FORMS,
@@ -76,13 +75,6 @@ import { semanticCode, type NamePassCode } from "./semantic/diagnostics.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
 import { versionFault } from "./semantic/header-version.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
-import {
-  admitLastVersion,
-  readsLastVersion,
-  reportLastVersion,
-  validateVersionCases,
-  validateVersionComparison,
-} from "./semantic/last-version.js";
 import { openUrlMessage } from "./semantic/open-url.js";
 import { reportOwnedKey } from "./semantic/owned-storage-key.js";
 import { ProjectNames } from "./semantic/project-names.js";
@@ -118,7 +110,7 @@ import {
   speakerQuestion,
   variableQuestion,
 } from "./semantic/unknown-names.js";
-import type { HeaderVersion, ScriptHeader } from "./script-header.js";
+import type { HeaderVersion } from "./script-header.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { PLAYER, SPEAKER_NAME_LISTS } from "./speaker-terms.js";
 import { validateSwitchCases } from "./switch-cases.js";
@@ -135,13 +127,15 @@ export interface SemanticValidationResult {
   readonly diagnostics: readonly Diagnostic[];
 }
 
-/** Validates one parsed source as the `main.tease` of a single-file project. */
+/** Validates one source as the `main.tease` of a single-file project. */
 export function validateSemantics(
-  { program, header }: { readonly program: Program; readonly header: ScriptHeader | null },
+  program: Program,
   options: SemanticValidationOptions = {},
 ): SemanticValidationResult {
-  const file = { path: MAIN_FILE_PATH, program, version: header?.version ?? null };
-  return Object.freeze({ diagnostics: validateProjectSemantics([file], options)[0]!.diagnostics });
+  return Object.freeze({
+    diagnostics: validateProjectSemantics([{ path: MAIN_FILE_PATH, program }], options)[0]!
+      .diagnostics,
+  });
 }
 
 /** The name checks of one file; the transfer and initialization checks wait for the flow of the type check. */
@@ -259,7 +253,7 @@ export function validateProjectSemantics(
  * The names that a host may not configure, as a global or a built-in, because the language gives them a meaning of its
  * own: the grammar keywords, such as `if` and `load`, and `wait`, which the lexer reads as a token of its own; the
  * commands and asks, which the parser reads by name; `takePhoto` and `askImage`, whose calls wait for the Playroom;
- * `pi`, which the parser reads as the number it names; and the values that the engine reads from the session.
+ * `pi`, which the parser reads as the number it names; and `debugMode`, which the engine reads from the session.
  */
 const UNCONFIGURABLE_NAMES: ReadonlySet<string> = new Set([
   ...TEASESCRIPT_GRAMMAR_KEYWORDS,
@@ -268,7 +262,7 @@ const UNCONFIGURABLE_NAMES: ReadonlySet<string> = new Set([
   "takePhoto",
   "askImage",
   "pi",
-  ...BUILT_IN_VALUES.keys(),
+  "debugMode",
 ]);
 
 /** A timer expiry block, media cue block, or permanent button block, validated after the function bodies. */
@@ -345,8 +339,6 @@ export class SemanticValidator {
   readonly #askQuestions = new WeakSet<Expression>();
   /** The names called in parentheses, as in `(x)()`, which no declaration makes right. */
   readonly #groupedCallees = new WeakSet<Expression>();
-  /** The reads of `lastVersion` at a place where it may stand (`semantic/last-version.ts`). */
-  readonly admittedVersionReads = new WeakSet<Expression>();
 
   /** The `script(...)` call that a transfer statement being checked names directly, as in `goto script("a.tease")`. */
   #directTarget: {
@@ -828,11 +820,11 @@ export class SemanticValidator {
       case "saveStatement":
         this.validateExpression(statement.value, scope, null);
         this.validateExpression(statement.key, scope, null);
-        reportOwnedKey(this, statement.key, "change");
+        reportOwnedKey(this, statement.key);
         return;
       case "deleteStatement":
         this.validateExpression(statement.key, scope, null);
-        reportOwnedKey(this, statement.key, "change");
+        reportOwnedKey(this, statement.key);
         return;
       case "assignmentStatement":
         this.#validateAssignmentTarget(statement.target, scope);
@@ -853,15 +845,12 @@ export class SemanticValidator {
         }
         return;
       case "switchStatement":
-        admitLastVersion(this, statement.subject);
         this.validateExpression(statement.subject, scope, null);
-        if (readsLastVersion(statement.subject, scope)) validateVersionCases(this, statement.cases);
-        else
-          validateSwitchCases(
-            statement,
-            (name) => scope.resolve(name)?.kind === "speaker",
-            (code, message, span) => this.report(code, message, span),
-          );
+        validateSwitchCases(
+          statement,
+          (name) => scope.resolve(name)?.kind === "speaker",
+          (code, message, span) => this.report(code, message, span),
+        );
         for (const switchCase of statement.cases) {
           yield* compileChild(this.#validateBlock(switchCase.body, scope, loopDepth));
         }
@@ -1138,10 +1127,10 @@ export class SemanticValidator {
       target.kind === "identifier" ? "assigns" : "changes",
     );
     if (target.kind === "identifier") {
-      if (BUILT_IN_VALUES.has(target.name)) {
+      if (target.name === "debugMode") {
         this.report(
           semanticCode.invalidAssignment,
-          `Cannot assign to '${target.name}', which is read-only.`,
+          "Cannot assign to 'debugMode', which is read-only.",
           target.span,
         );
         return;
@@ -1283,7 +1272,6 @@ export class SemanticValidator {
       case "stringLiteral":
         for (const part of expression.parts) {
           if (part.kind === "stringInterpolation") {
-            admitLastVersion(this, part.expression);
             yield* compileChild(
               this.#validateExpressionTask(part.expression, scope, contextualSpeaker),
             );
@@ -1313,12 +1301,8 @@ export class SemanticValidator {
             );
           return;
         }
-        // Protected, so never a binding: the engine reads it from the session. A call of one is reported as such.
-        if (BUILT_IN_VALUES.has(expression.name)) {
-          if (readsLastVersion(expression, scope) && !this.#groupedCallees.has(expression))
-            reportLastVersion(this, expression);
-          return;
-        }
+        // Protected, so never a binding: the engine reads it from the session.
+        if (expression.name === "debugMode") return;
         if (expression.name === "playerProfile") {
           this.report(
             semanticCode.functionValue,
@@ -1434,9 +1418,8 @@ export class SemanticValidator {
         return;
       case "loadExpression":
         yield* compileChild(this.#validateExpressionTask(expression.key, scope, contextualSpeaker));
-        const owned = reportOwnedKey(this, expression.key, "load");
+        reportOwnedKey(this, expression.key);
         if (expression.defaultValue === null) {
-          if (owned) return;
           const key = staticText(expression.key);
           this.report(
             semanticCode.argumentCount,
@@ -1665,7 +1648,6 @@ export class SemanticValidator {
         return;
       }
       case "binaryExpression": {
-        validateVersionComparison(this, expression, scope);
         yield* compileChild(
           this.#validateExpressionTask(expression.left, scope, contextualSpeaker),
         );
@@ -1734,7 +1716,6 @@ export class SemanticValidator {
         this.#validateExpressionTask(parts.presentation, scope, contextualSpeaker),
       );
     if (statement) this.#sayStatementValues.add(parts.value);
-    admitLastVersion(this, parts.value);
     yield* compileChild(this.#validateExpressionTask(parts.value, scope, contextualSpeaker));
     if (parts.pacing !== null && parts.pacing !== "instant")
       yield* compileChild(this.#validateExpressionTask(parts.pacing, scope, contextualSpeaker));
@@ -2007,10 +1988,10 @@ function isPlayerProfileList(expression: Expression): boolean {
   );
 }
 
-/** What `speaker` is where a speaker is current, or what a built-in value is: names that are values without a binding. */
+/** What `speaker` is where a speaker is current, or what `debugMode` is: names that are values without a binding. */
 function unboundValue(name: string, contextualSpeaker: string | null): string | null {
   if (name === "speaker" && contextualSpeaker !== null) return "the current speaker";
-  return BUILT_IN_VALUES.has(name) ? "a read-only value" : null;
+  return name === "debugMode" ? "a read-only value" : null;
 }
 
 function visitExpression(

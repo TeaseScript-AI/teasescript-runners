@@ -41,7 +41,7 @@ test("downstream expression frames traverse each public stage and resume on a co
         let stage='parse';
         try {
           const parsed=parse(source);assert.deepEqual(parsed.diagnostics,[]);
-          stage='semantics';assert.deepEqual(validateSemantics(parsed,{builtins:['escapeMarkup','randomInteger']}).diagnostics,[]);
+          stage='semantics';assert.deepEqual(validateSemantics(parsed.program,{builtins:['escapeMarkup','randomInteger']}).diagnostics,[]);
           stage='lowering';const plan=compileStableProgram(parsed.program);
           stage='external plan validation';assert.equal(validateInstructionPlan(plan).valid,true);
           stage='generation';const build=emittedBuild(compileSource(source).plan,'debug');

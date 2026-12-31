@@ -374,18 +374,6 @@ class Lexer implements HeaderLexer {
         this.#consumeDigits();
       }
     }
-    if (this.#peek() === "." && isDigit(this.#peek(1))) {
-      do {
-        this.#advanceCodeUnit();
-        this.#consumeDigits();
-      } while (this.#peek() === "." && isDigit(this.#peek(1)));
-      this.#report(
-        diagnosticCodes.invalidNumber,
-        `'${this.source.slice(startOffset, this.#offset)}' is not a number, which has one dot at most. A version stands in quotes, as in "2.0.0".`,
-        start,
-        this.#position(),
-      );
-    }
 
     if (this.#peek() === "e" || this.#peek() === "E") {
       this.#advanceCodeUnit();

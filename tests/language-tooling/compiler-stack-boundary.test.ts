@@ -94,7 +94,7 @@ test("flat, parenthesis, collection, object, and block compilation remain iterat
     const valueOf = (session) => session.inspectState().chain[0]?.bindings.find((binding) => binding.name === "value")?.value;
     const source = process.env.TEASESCRIPT_STACK_SOURCE;
     const parsed = parse(source);
-    const semantic = validateSemantics(parsed);
+    const semantic = validateSemantics(parsed.program);
     compileStableProgram(parsed.program);
     const compiledFlat = compileSource(source);
     const compiledNested = compileSource(process.env.TEASESCRIPT_NESTED_SOURCE);

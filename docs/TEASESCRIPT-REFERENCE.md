@@ -1030,7 +1030,7 @@ let menu = ["Back"] + ["Next"]
 **Syntax:** `==` `!=` `<` `<=` `>` `>=` · `and` `or` `not`
 
 - **Takes:** booleans for `and`, `or`, `not`; two values of one kind for `<`, `<=`, `>`, `>=`. Collections and objects
-  compare by contents, [`lastVersion`](#lastversion) by version.
+  compare by contents.
 - **Gives:** a `boolean`. For `==` and `!=`, a missing property, key or index counts as `null`, so
   `game["met"] == true` goes on without a `met`. `and`/`or` skip the right side when the left decides, with a warning
   when it asks or shows something. Precedence, strongest first: `()`;
@@ -1526,8 +1526,8 @@ hideCamera
   scripts, regexes, file references.
 - **Gives:** a copy kept for this player and Tease; `save null` or `delete` removes it.
 - **Fails:** speakers and handles. A failed write keeps the old data and warns. The key `"lastVersion"`, written in
-  quotes in a `save`, `delete` or `load`, is a compile error: a script reads the version of a player's save as
-  [`lastVersion`](#lastversion).
+  quotes in a `save`, `delete` or `load`, is a compile error: TeaseScript reserves it for the version of a player's
+  save.
 - **Status:** Implemented · [§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)
 
 ```tease
@@ -1562,22 +1562,21 @@ let score = load("score", default: 0)
 let nickname: string? = load("nickname", default: null)
 ```
 
-### `lastVersion`
+### `lastVersion` (not built)
 
-**Syntax:** `lastVersion < "2.0.0"` · `switch lastVersion { case "1.0" { … } }` · `"${lastVersion}"` · `say lastVersion`
+**Syntax:** `version: 2.0.0` in the header of `main.tease` · `lastVersion < "2.0.0"` · `save "2.0.0" as "lastVersion"`
 
 - **Gives:** the version of the Tease that the player's save is up to date with, the same for the whole session; for a
-  new player the current one, and `0` where a save has none. Each comparison is by version: `"9.0.0"` comes before
-  `"10.0.0"`, and `"2"` is `"2.0.0"`.
-- **Fails:** any other use, such as a copy, `let from = lastVersion`; a compared version that is not written in quotes
-  or is above the Tease's own; no `version:` in the header of `main.tease`.
-- **Status:** Partly built: `save "2.0.0" as "lastVersion"`, which says that an update is done, from the next session
-  on, is not built (#9524) · [§41](specifications/accepted-syntaxes-v30.md#the-version-of-a-players-save)
+  new player the current one. The `save` says that an update is done, from the next session on. In a script without such
+  a line, the first `save` does it.
+- **Fails:** a copy, as in `let from = lastVersion`; a version above the Tease's own; no `version:` in the header.
+- **Status:** Not built: #9524 · [ADR 0043](decisions/0043-the-version-of-a-tease-and-old-saves.md)
 
 ```tease
 if lastVersion < "2.0.0" {
     let bonus = askBoolean "Do you want five points to start with?"
     if bonus { save 5 as "points" } else { save 0 as "points" }
+    save "2.0.0" as "lastVersion"
 }
 ```
 

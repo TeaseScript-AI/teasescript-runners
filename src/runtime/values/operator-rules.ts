@@ -18,7 +18,6 @@ import {
   formatAngle,
   type StoredAngle,
 } from "../../angle.js";
-import { compareReleases } from "../../release.js";
 import { fault, ownFault, RuntimeFault } from "../errors.js";
 import { joinedItems, joinText } from "./pure-operations.js";
 import { serializableEquals } from "./serializable-values.js";
@@ -70,8 +69,6 @@ import type { SourceSpan as RichSourceSpan } from "../../source.js";
  */
 export interface BinaryContext {
   readonly operator: BinaryExpressionPlan["operator"];
-  /** Whether the two values are versions as text (`BinaryExpressionPlan.versions`). */
-  readonly versions?: true;
   readonly span: SourceSpan;
   readonly left: OperandContext;
   readonly right: OperandContext;
@@ -123,7 +120,6 @@ export function binaryValues(
   a: NativeValue,
   b: NativeValue,
 ): NativeValue {
-  if (expression.versions === true) return comparedVersions(expression, a, b);
   if (typeof a === "number" && typeof b === "number") {
     const result = numbersResult(expression.operator, a, b);
     if (result !== undefined) return result;
@@ -159,17 +155,6 @@ export function binaryValues(
       expression.span,
     );
   throw noArithmeticResult(expression, left, right);
-}
-
-/** A comparison of two versions as text (`isRelease`), by the one rule that orders them (V30 §41). */
-function comparedVersions(expression: BinaryContext, a: NativeValue, b: NativeValue): boolean {
-  const result =
-    typeof a === "string" && typeof b === "string"
-      ? numbersResult(expression.operator, compareReleases(a, b), 0)
-      : undefined;
-  if (typeof result !== "boolean")
-    throw ownFault("TSR035", "Only two texts are compared as versions.", expression.span);
-  return result;
 }
 
 /**

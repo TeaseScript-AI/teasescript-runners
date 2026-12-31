@@ -103,7 +103,7 @@ const READS = {
   duration: true,
   calendarDuration: true,
   identifier: true,
-  sessionValue: true,
+  debugMode: true,
   playerProfileField: true,
   temporary: true,
   preparedReference: true,

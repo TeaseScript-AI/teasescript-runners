@@ -12,7 +12,6 @@ import type {
   TagQueryExpression,
   TimerParts,
 } from "./ast.js";
-import { RELEASE_COMPARISONS } from "./release.js";
 
 /** Whether an ask keeps all its named arguments in written order: `askForm`, `askBoolean`, and `askBooleans`. */
 function hasNamedAskArguments(expression: InteractionExpression): boolean {
@@ -363,17 +362,6 @@ export function unwrap(expression: Expression): Expression {
 export function isPlayerProfile(expression: Expression): boolean {
   const node = unwrap(expression);
   return node.kind === "identifier" && node.name === "playerProfile";
-}
-
-/** Whether `expression` is the protected `lastVersion`, which no binding can have as its name. */
-export function isLastVersion(expression: Expression): boolean {
-  const node = unwrap(expression);
-  return node.kind === "identifier" && node.name === "lastVersion";
-}
-
-/** Whether a comparison has `lastVersion` on a side, and so compares two versions and no texts (V30 §41). */
-export function comparesVersions({ operator, left, right }: BinaryExpression): boolean {
-  return RELEASE_COMPARISONS.has(operator) && (isLastVersion(left) || isLastVersion(right));
 }
 
 /**

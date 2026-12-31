@@ -9,7 +9,6 @@ import type {
 } from "../../ast.js";
 import type { SourceSpan } from "../../source.js";
 import type { ConstantWrite } from "../../constant-rules.js";
-import { isSessionValue } from "../../language-facts.js";
 import {
   type AddCheckPlan,
   type ExpressionPlan,
@@ -39,7 +38,6 @@ import { typeFromAnnotation } from "../../static-types/annotations.js";
 import { typePlan } from "../../type-plans.js";
 import { testedPathPlan } from "../../plan/tested-paths.js";
 import {
-  comparesVersions,
   testsBothSides,
   expressionChildren as instructionEmissionChildren,
   isPlayerProfile,
@@ -134,11 +132,6 @@ export function withFallbackCheck(check: TypeCheckPlan | undefined): {
   fallbackCheck?: TypeCheckPlan;
 } {
   return check === undefined ? {} : { fallbackCheck: check };
-}
-
-/** The optional mark of a comparison whose two sides are `versions` (`BinaryExpressionPlan.versions`). */
-export function withVersions(versions: boolean): { versions?: true } {
-  return versions ? { versions } : {};
 }
 
 /**
@@ -253,9 +246,9 @@ function assembleExpression(
             span: planSpan(expression.span),
           };
     case "identifier":
-      // A protected name, so no binding can have it.
-      if (isSessionValue(expression.name))
-        return { kind: "sessionValue", name: expression.name, span: planSpan(expression.span) };
+      // `debugMode` is protected, so no binding can have its name.
+      if (expression.name === "debugMode")
+        return { kind: "debugMode", span: planSpan(expression.span) };
       return { kind: "identifier", name: expression.name, span: planSpan(expression.span) };
     case "parenthesizedExpression":
       return child(expression.expression);
@@ -368,7 +361,6 @@ function assembleExpression(
         operator: expression.operator,
         left: side(expression.left),
         right: side(expression.right),
-        ...withVersions(comparesVersions(expression)),
         ...withFallbackCheck(core.fallbackChecks.get(expression)),
         span: planSpan(expression.span),
       };
