@@ -394,6 +394,14 @@ export class FunctionPlaces {
       diagnostic.rule.proved !== undefined
     )
       return null;
+    // (an only option's error is about its line, which shows whether it asks or offers buttons whatever a call brings,
+    // V30 §20)
+    if (
+      "rule" in diagnostic &&
+      diagnostic.rule.rule === "choice" &&
+      diagnostic.rule.part === "only"
+    )
+      return null;
     const expression = this.index.findExpressionAt(diagnostic.site);
     const at: Expression | Statement | undefined =
       expression ?? this.index.findStatementAt(diagnostic.site);

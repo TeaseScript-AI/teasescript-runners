@@ -402,7 +402,7 @@ export const VALUE_SHARING_PROGRAMS: readonly {
       "preset: guarded and unguarded adds",
       "let seed = {f0: 1}",
       "let xs = []",
-      'let flag = askBoolean "f"',
+      'let flag = askChoice "f"',
       'xs.add([load("k", default: seed)])',
       "if xs != null {",
       '  xs.add([load("k", default: seed)])',
@@ -511,7 +511,7 @@ export const VALUE_SHARING_PROGRAMS: readonly {
     ],
     [
       "choice: options of a copy cycle's places",
-      'let flag = askBoolean "f"',
+      'let flag = askChoice "f"',
       "let a = {f0: 1}",
       "let b = {f0: 2.5}",
       "if flag {",

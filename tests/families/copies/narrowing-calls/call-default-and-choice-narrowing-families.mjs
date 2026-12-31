@@ -173,7 +173,7 @@ const s10p2bAstraR2RetainedR1Cases = (() => {
         "let sink: integer = source }";
       add(
         "precision/" + shape,
-        'let choice = askBoolean "change?"\nlet source: integer | string | null = null\n' +
+        'let choice = askChoice "change?"\nlet source: integer | string | null = null\n' +
           (shape === "outside" ? inside : "repeat 2 { " + inside + " }"),
         "Loop-local contract input precision control",
       );
@@ -215,7 +215,7 @@ const s10p2bAstraR2WheelFamilies = (() => {
       "mixed-list-wheel": `aggregate = (askChoice [${ids.map((i) => (i === k - 1 ? `v${i}` : `{text: "pick ${i}", value: v${i}}`)).join(", ")}]) otherwise 3`,
     };
     if (!(family in gathers)) throw Error(family);
-    return `let pick = 1\nlet change = askBoolean "optional?"\n${setup}\nlet aggregate: integer? = 3\nif ${vars.map((v) => `${v} != null`).join(" and ")} and aggregate != null {\nrepeat 3 {\n${gathers[family]}\n${ids.map((i) => `let carried${i} = v${(i + 1) % k}`).join("\n")}\n${ids.map((i) => `v${i} = ${i === k - 1 ? "aggregate otherwise null" : `carried${i}`}`).join("\n")}\nlet observed: integer = aggregate\n}\n}\nexit\n`;
+    return `let pick = 1\nlet change = askChoice "optional?"\n${setup}\nlet aggregate: integer? = 3\nif ${vars.map((v) => `${v} != null`).join(" and ")} and aggregate != null {\nrepeat 3 {\n${gathers[family]}\n${ids.map((i) => `let carried${i} = v${(i + 1) % k}`).join("\n")}\n${ids.map((i) => `v${i} = ${i === k - 1 ? "aggregate otherwise null" : `carried${i}`}`).join("\n")}\nlet observed: integer = aggregate\n}\n}\nexit\n`;
   }
   const semanticCases = [];
   function add(name, body) {
@@ -340,5 +340,5 @@ export const recorded = {
     ),
   ],
   sources: 163,
-  sha256: "da45eb692047c26fd3a21fa65d6fa5b6af1dc0dc44fe4d2f13914953a8aca8b5",
+  sha256: "f987d5247ffc6d58474cb9a56db489730a92f06eeefa390cac8c823a8235d818",
 };
