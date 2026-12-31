@@ -1075,7 +1075,7 @@ test("a lifted addAll carries its element check and judges every member before i
   }
 });
 
-// (#3706 design round 1: the argument's walk takes an ask's operands as `askOperands` gives them; at each, a form with no
+// (#3706 design round 1: the argument's walk takes an ask's operands as `askParts` gives them; at each, a form with no
 // complete operand row, a tag query, keeps the add from lifting, refused at `main`'s first gate, the receiver of a
 // literal start; a typed parse, which reads by the place it stands in, lifts (#5771))
 test("each ask operand holding an unenumerated form keeps the add refused, and one holding a typed parse does not", async () => {

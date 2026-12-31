@@ -166,9 +166,11 @@ by side on one page, never the unchanged ones. A difference that nobody can see,
 is no change (owner, 2026-12-24), and the check on the pictures lets it through (`tools/player-pictures/png.mjs`). A
 small touch that is easy to undo does not land unseen here either: he sees it first. Only what is visibly broken for
 anybody who looks, such as digits that run over a timer's ring, is repaired without asking, and the screen keeps its
-look otherwise (owner, 2026-12-23). This keeps his attention for the changes he wants while the comparison catches the
-rest cheaply; it is his intent, not a rule to satisfy to the letter (owner, 2026-12-21: screens he built by hand with
-effort were overturned by rules meant for other screens, and he has no time to look at every picture).
+look otherwise (owner, 2026-12-23); and a picture in which only the pictured script is spelled anew, because the
+language changed as the owner decided, lands without that look (owner, 2026-12-31). This keeps his attention for the
+changes he wants while the comparison catches the rest cheaply; it is his intent, not a rule to satisfy to the letter
+(owner, 2026-12-21: screens he built by hand with effort were overturned by rules meant for other screens, and he has no
+time to look at every picture).
 
 A dialog's buttons stand in `player/vue/src/components/DialogActions.vue`, which places them as the
 [button placement rule](DESIGN-AND-REVIEW-UI.md#defaults-and-the-control-baseline) says (owner, 2026-12-10), stacking

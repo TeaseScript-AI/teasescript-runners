@@ -748,24 +748,24 @@ let picked = askBooleans "Which?", texts: ["Crop", "Cane"], prefill: [true, fals
 
 ### `askChoice`
 
-**Syntax:** `askChoice option, option, …, message: "question", prefill: value` · `askChoice(…)` ·
-`askChoice as speaker prose …`; an option is a value, `key: "Text"`, `5: "Five"`,
-`{ text: t, value: v, background: c }`, or a list or set
+**Syntax:** `askChoice option, option, …` · `askChoice as speaker …` · last `prefill: value`; an option is a value,
+`key: "Text"`, `5: "Five"`, `{ text: t, value: v, background: c }`, or a list or set
 
 - **Takes:** options in one statement. An option without a key returns itself; `name: "Text"` returns `"name"`; a
-  choice object returns its `value`, else its `text`. A list or set gives one button per element. The optional
-  `message:`, before or after the options, asks the question; `bubble` or `prose` before the options shows it so.
+  choice object returns its `value`, else its `text`. A list or set gives one button per element. Today it takes no
+  question: `say` the question first.
 - **Gives:** the chosen value with its type; mixed types need a declared union. `prefill:` marks a button; it never
   answers by itself.
-- **Fails:** no buttons (today); nested lists; `bubble` or `prose` without `message:`; `choose` (now `askChoice`).
-- **Status:** Partly built: the yes/no buttons and `disabled:` are not built (#1111), nor is an entry of an enum or a
-  thing of a class as a `value` ([ADR
+- **Fails:** no buttons (today); nested lists; `choose` (now `askChoice`).
+- **Status:** Partly built: `askChoice(…)` with parentheses, `message:`, the yes/no buttons and `disabled:` are not
+  built (#1111), nor is an entry of an enum or a thing of a class as a `value` ([ADR
   0018](decisions/0018-first-standard-library-poc-contract.md#askchoice)) ·
   [§19](specifications/accepted-syntaxes-v30.md#19-choices),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
 ```tease
-let rounds = askChoice 5, 10, 15, message: "How many rounds?", prefill: 10
+say "How many rounds?"
+let rounds = askChoice 5, 10, 15, prefill: 10
 let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { text: "Corner" }]
 ```
 
@@ -787,12 +787,12 @@ let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { te
 onTimeout: "submit"`
 
 - **Takes:** an object or dict of start values or descriptors `{ value, text, type, options, optional, min, max, hint,
-  background, description }`: a `boolean` becomes a toggle, a list a cycle. The question may also be `message:`.
+  background, description }`: a `boolean` becomes a toggle, a list a cycle.
 - **Gives:** the answers as a new object (or dict); with `cancel:` or `onTimeout: "cancel"` the result is optional and
   `null` when cancelled.
 - **Fails:** invalid fields or options.
-- **Status:** Partly built. Not built: `disabled:` on a field or option, and options with values of different kinds or
-  `null` (#1111); a list to choose from at a field with more than two options (#9554) ·
+- **Status:** Partly built. Not built: `message:`, `disabled:` on a field or option, and options with values of
+  different kinds or `null` (#1111) ·
   [forms](specifications/accepted-syntaxes-v30.md#forms),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 

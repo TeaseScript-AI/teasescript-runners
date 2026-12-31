@@ -673,10 +673,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     "askBoolean",
     () => ["Q?"],
   ),
-  "interactionExpression askChoice.question": fieldText(
-    'let r = askChoice "A", "B", message: (_)',
-    UNSETTLED,
-  ),
   "interactionExpression askForm.question": fieldText(
     'let r = askForm((_), fields: { n: { type: "integer", value: 1 } })',
     "askForm",

@@ -700,14 +700,11 @@ export interface InteractionExpression {
    * speaker's default. Only an ask with a question has one.
    */
   readonly presentation: ObjectLiteral | null;
-  /**
-   * The question, said in the chat by its speaker before the field or the buttons open: `askChoice`'s from `message:`,
-   * another ask's written first, without a name.
-   */
+  /** The question of a basic ask, said in the chat by its speaker before the field opens. */
   readonly question: Expression | null;
   /** The `hint:` text shown in the field only; its position against `prefill:` gives their evaluation order. */
   readonly hint: Expression | null;
-  /** The `prefill:` answer that a basic ask's field starts with, or the value of `askChoice`'s preselected button. */
+  /** The `prefill:` answer that a basic ask's field starts with. */
   readonly prefill: Expression | null;
   readonly options: readonly InteractionChoiceOption[];
   /**

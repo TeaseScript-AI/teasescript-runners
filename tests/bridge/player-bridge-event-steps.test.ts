@@ -541,7 +541,7 @@ const OPS: Readonly<Record<string, OpRow>> = {
   submitComposer: { args: interaction({ text: "x" }) },
   selectChoice: { args: interaction({ optionId: "o1" }) },
   activateButton: { args: interaction() },
-  stepFormField: { args: interaction({ fieldId: "f", draft: null }, false) },
+  stepFormField: { args: interaction({ fieldId: "f", draft: null, option: null }, false) },
   dismissFormField: { args: interaction({}, false) },
   clearFormField: { args: interaction({}, false) },
   draftForm: { args: interaction({ fieldId: "f", text: "x" }, false) },

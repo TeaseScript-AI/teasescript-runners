@@ -293,18 +293,17 @@ objects (owner decisions on #511). Interaction rules:
 - manually submitted text uses exact visible-text matching without trimming, case folding, locale matching, or Unicode normalization;
 - when repeated visible text makes manual submission ambiguous, the typed attempt is invalid and the player must select a rendered control;
 - fuzzy or natural-language matching is not part of deterministic completion;
-- a `prefill:` after the options preselects the first button with that value (owner decision on #512, 2026-10-08;
+- a trailing `prefill:` preselects the first button with that value (owner decision on #512, 2026-10-08;
   [V30 §19](../specifications/accepted-syntaxes-v30.md#preselected-button)): it is marked and Space activates it, but
   it is never chosen by itself.
 
 A button or dropdown selection submits the selected button's position to the engine. The engine validates it against the active action, derives the canonical visible text from the stored choice option, writes that visible text as the player-authored transcript message, and returns that button's value to the script. The Playroom application does not supply an independent canonical transcript string.
 
-This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is `message:` or a preceding `say` (see the amendment below).
+This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is normally a preceding `say`; today compact `askChoice` has no prompt argument (see the amendment below).
 
-**Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29):** `askChoice` gains a question, default yes/no buttons
-and greyed-out buttons, and replaces `askBoolean`; `askChoices` replaces `askBooleans` ([V30
-§20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)). The question is
-implemented, the rest not yet.
+**Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29), accepted and not yet implemented:** `askChoice` gains
+a question, default yes/no buttons and greyed-out buttons, and replaces `askBoolean`; `askChoices` replaces
+`askBooleans` ([V30 §20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)).
 
 **Amendment (owner, 30 December 2026), accepted and not yet implemented.** Dutch in quotation marks is the owner's own
 wording (speech to text); *(Told)* marks what their assistant told them.
@@ -327,10 +326,10 @@ wording (speech to text); *(Told)* marks what their assistant told them.
   ("for otherwise you have to check for `null` again"; "0" is how speech to text writes `null`). *(Told)* So `null`
   comes only where the creator put it in an option, such as "You decide". It replaces "whose values are not `null` and
   share one type" in V30 §20.
-- **A form's field with more than two options opens a list that is attached to the field** (#9554). They chose it from
-  three that they could try, the form as it is, this list, and a row above the form: "Ik vind list attached to the field
-  ook het mooist." ("I too find list attached to the field the nicest.") With ten options, pressing on to the right one
-  is tiresome.
+- **A form's field with more than two options opens a list that is attached to the field** (#9554, built). They chose it
+  from three that they could try, the form as it is, this list, and a row above the form: "Ik vind list attached to the
+  field ook het mooist." ("I too find list attached to the field the nicest.") With ten options, pressing on to the
+  right one is tiresome.
   - Pressing an option sets it and closes the list. The list does not cover the field's own button, and another press on
     that button takes the next option, so that a shortcut pressed a few times gets there too. That is how they described
     it themselves. *(Told)* That a second press does not close the list, and that a long one covers part of the form,
