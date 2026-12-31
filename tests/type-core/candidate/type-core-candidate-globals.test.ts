@@ -417,8 +417,8 @@ test("a start value of operators, earlier globals, loads and host values has its
     ],
     [
       "a random element of a list, also in an object whose type leaves a part open: V30 §12's error, not the part refusal (#5939)",
-      "global a = [1, 2]\nglobal g = a.random()\nglobal h = { x: a.random() }",
-      `${selects("g", "random")} at «a.random()»; ${selects("h", "random")} at «a.random()»`,
+      "global a = [1, 2]\nglobal g = a.random\nglobal h = { x: a.random }",
+      `${selects("g", "random")} at «a.random»; ${selects("h", "random")} at «a.random»`,
     ],
     [
       "an ordinary member read of a list keeps its answer (#5939)",
@@ -427,23 +427,23 @@ test("a start value of operators, earlier globals, loads and host values has its
     ],
     [
       "a random element of a literal list or set, in parentheses or not, also in a speaker's property (#5939)",
-      'global g: integer = ([2, 4]).random()\nglobal h: integer = ((set[2, 4])).random()\nspeaker guide { displayName: ["a", "b"].random() }',
-      `${selects("g", "random")} at «([2, 4]).random()»; ${selects("h", "random")} at «((set[2, 4])).random()»; ${selects("guide", "random", "speaker")} at «["a", "b"].random()»`,
+      'global g: integer = ([2, 4]).random\nglobal h: integer = ((set[2, 4])).random\nspeaker guide { displayName: ["a", "b"].random }',
+      `${selects("g", "random")} at «([2, 4]).random»; ${selects("h", "random")} at «((set[2, 4])).random»; ${selects("guide", "random", "speaker")} at «["a", "b"].random»`,
     ],
     [
       "a random element in a speaker's property (#5939)",
-      'global names = ["a", "b"]\nspeaker guide { displayName: names.random() }',
-      `${selects("guide", "random", "speaker")} at «names.random()»`,
+      'global names = ["a", "b"]\nspeaker guide { displayName: names.random }',
+      `${selects("guide", "random", "speaker")} at «names.random»`,
     ],
     [
       "a random element beside another global's part refusal and a written type's error: V30 §12's error with the other, before the refusal (#5939)",
-      'global g: integer = [1, 2].random()\nglobal pending = hostValue\nglobal h: integer = "s"',
-      `${selects("g", "random")} at «[1, 2].random()»; error at «"s"»`,
+      'global g: integer = [1, 2].random\nglobal pending = hostValue\nglobal h: integer = "s"',
+      `${selects("g", "random")} at «[1, 2].random»; error at «"s"»`,
     ],
     [
       "a random element beside an operator's proved error: both (#5939)",
-      "global g: integer = [1, 2].random()\nfunction f(n) {\n  let result = n + true\n}\nf(4)\nf(5)",
-      `${selects("g", "random")} at «[1, 2].random()»; error at «n + true»`,
+      "global g: integer = [1, 2].random\nfunction f(n) {\n  let result = n + true\n}\nf(4)\nf(5)",
+      `${selects("g", "random")} at «[1, 2].random»; error at «n + true»`,
     ],
     [
       "a list shown in a speaker's property beside a part refusal: V30 §12's error, before the refusal (#5939)",
@@ -452,14 +452,14 @@ test("a start value of operators, earlier globals, loads and host values has its
     ],
     [
       "a random element of outside data, warned and checked when the script runs (#5939)",
-      'global g: integer = (load("op." + "key", default: [1, 2])).random()',
-      'plan, checked at «global g: integer = (load("op." + "key", default: [1, 2])).random()»',
+      'global g: integer = (load("op." + "key", default: [1, 2])).random',
+      'plan, checked at «global g: integer = (load("op." + "key", default: [1, 2])).random»',
     ],
     [
-      "an object's own field named like a selection, which the analysis reads as unknown (#5346): no type a check gives (#4156 step 4)",
-      "global g = { first: 7 }.first",
-      'refused "a part check of a start value" at «{ first: 7 }.first»',
-      "error at «{ first: 7 }.first»",
+      "an object's own field named like a draw, which the analysis reads as unknown (#5346): no draw, no type a check gives (#4156 step 4)",
+      "global g = { random: 7 }.random",
+      'refused "a part check of a start value" at «{ random: 7 }.random»',
+      "error at «{ random: 7 }.random»",
     ],
   ]);
 });

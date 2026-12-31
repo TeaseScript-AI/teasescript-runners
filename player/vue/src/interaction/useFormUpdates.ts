@@ -16,9 +16,14 @@ import { refusalMessage } from "./answerNotices.js";
 import type { ComposerState, FormDraft } from "./useComposerState.js";
 
 /*
- * A form's updates (docs/ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md "Forms") are no answers: no pending record, nothing
- * consumed, nothing greyed. Each goes in click order through the session's input sections; a refusal undoes nothing but
- * a field's label typed in the chat, whose text comes back; a gone question settles silently.
+ * A form's updates (docs/ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md "Forms"): a
+ * field's step, toggle or cycle, a typed field's commit, Back,
+ * Clear and the draft timer's store. They are no answers: no pending record, nothing consumed, never greyed, and a
+ * refusal undoes nothing but a field's label typed in the chat, whose text comes back; each goes in click order through
+ * the session's input sections; a gone question settles silently. A typed field's commit keeps its field read-only, not
+ * greyed, until the form answered it (took or refused it) or input closed. The updates sent and not yet
+ * answered are counted per form action: the form's Submit and Cancel read that count (`useAnswerSubmission`'s
+ * `submitForm`) and skip their local check while it is above zero.
  */
 
 /** The form `session` presents, with its answers so far; `null` for any other interaction or none. */
@@ -109,14 +114,11 @@ export function useFormUpdates(host: {
     }
   }
 
-  /**
-   * Enter in a typed form field, or the press that opens another field's list: checked at once; its field is read-only
-   * until the form answered the commit. `false` where the text is refused at once, with its notice.
-   */
-  function commitField(action: PlayerInteraction, input: "enter" | "send" | "button"): boolean {
+  /** Enter in a typed form field: checked at once; its field is read-only until the form answered the commit. */
+  function commitField(action: PlayerInteraction, input: "enter" | "send") {
     const draft = host.composer.formDraft();
-    if (draft === null || action.ui.kind !== "form" || action.form === undefined) return true;
-    if (commitWindow.value !== null || closed()) return true;
+    if (draft === null || action.ui.kind !== "form" || action.form === undefined) return;
+    if (commitWindow.value !== null || closed()) return;
     let state = action.form;
     if (state.editor?.text !== draft.text) {
       const drafted = applyFormUpdate(action.ui, state, {
@@ -124,17 +126,11 @@ export function useFormUpdates(host: {
         fieldId: draft.fieldId,
         text: draft.text,
       });
-      if (!drafted.ok) {
-        showNotice(drafted.message);
-        return false;
-      }
+      if (!drafted.ok) return showNotice(drafted.message);
       state = drafted.state;
     }
     const committed = applyFormUpdate(action.ui, state, { kind: "commit", fieldId: draft.fieldId });
-    if (!committed.ok) {
-      showNotice(committed.message);
-      return false;
-    }
+    if (!committed.ok) return showNotice(committed.message);
     clearNotice();
     const window = {
       actionId: draft.actionId,
@@ -157,23 +153,10 @@ export function useFormUpdates(host: {
     ).finally(() => {
       if (commitWindow.value === window) commitWindow.value = null;
     });
-    return true;
   }
 
-  /**
-   * Whether a press may open a field's list: not while input is closed, as a step then does nothing either, nor while
-   * the text being edited, which it commits as any field's button does, is refused.
-   */
-  function openList(): boolean {
-    const action = presentedForm(host.session());
-    return action !== null && !closed() && commitField(action, "button");
-  }
-
-  /**
-   * A form field's button, or the option at the index `option` of its list; typed as its label, the chat's text is the
-   * command and comes back on a refusal.
-   */
-  function stepField(fieldId: string, typed = false, option: number | null = null): void {
+  /** A form field's button; typed as its label, the chat's text is the command and comes back on a refusal. */
+  function stepField(fieldId: string, typed = false): void {
     const action = presentedForm(host.session());
     if (action === null || closed()) return;
     const chat = host.chat();
@@ -181,7 +164,7 @@ export function useFormUpdates(host: {
     const sent = typed ? host.composer.takeChat() : null;
     void update(
       action.actionId,
-      (current) => intents.formStep(fieldId, openFieldText(current, draft), option)(current),
+      (current) => intents.formStep(fieldId, openFieldText(current, draft))(current),
       (result) => {
         const taken =
           result.kind === "answered" &&
@@ -240,7 +223,6 @@ export function useFormUpdates(host: {
     commitWindow: computed(() => commitWindow.value),
     commitField,
     stepField,
-    openList,
     dismissField,
     clearField,
     draft,

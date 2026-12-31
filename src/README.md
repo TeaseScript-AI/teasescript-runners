@@ -38,8 +38,7 @@ The Playroom (`player/`) is outside `src/`: `player/README.md`.
   - `lexer.ts` (`lex`), `parser.ts` (`parse`) and `semantic.ts`, the entries of their stages;
   - `language-tooling.ts`, the language tooling that `editor/` maps, with `language-tooling/`.
 - **The compiler's flow checks and the checks beside the passes:**
-  - the flow checks: `reachability.ts` with `reachability-warnings.ts` and `block-runs.ts`, `speaker-flow.ts` and
-    `way-facts.ts`;
+  - the flow checks: `reachability.ts` with `reachability-warnings.ts`, `speaker-flow.ts` and `way-facts.ts`;
   - the checks beside the passes, such as `builtin-call-checks.ts`, `operation-checks.ts`, `switch-cases.ts` and
     `storage-types.ts`.
 - **The compile side's shared infrastructure:** `ast.ts`, `token.ts`, `diagnostics.ts`, `static-types.ts`,
@@ -95,6 +94,6 @@ These are the directions the code has today:
     `runtime/random/random-control.ts` by type only. Each of them but `authored-presentation.ts` is imported by the
     runtime in turn, so `runtime/` and they import each other.
 - The compile side alone reads the plan's control-flow analyses: `plan/control-flow.ts` and `plan/dataflow.ts` the
-  compiler's flow checks (`reachability.ts`, `block-runs.ts`, `speaker-flow.ts`), `plan/control-flow.ts` also `compiler.ts`,
+  compiler's flow checks (`reachability.ts`, `speaker-flow.ts`), `plan/control-flow.ts` also `compiler.ts`,
   `way-facts.ts` and the generator. The runtime reads the generated table's facts, and of `plan/statement-units.ts`
   only its type.

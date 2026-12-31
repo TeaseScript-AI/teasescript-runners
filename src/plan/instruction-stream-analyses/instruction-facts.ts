@@ -75,7 +75,6 @@ function collectExpressionTemporaryReferences(value: unknown, output: Set<number
         pending.push(current.operand);
         break;
       case "typeTest":
-      case "testedPath":
         pending.push(current.value);
         break;
       case "binary":
@@ -127,8 +126,8 @@ export function collectPayloadTemporaryReads(instruction: unknown, output: Set<n
 }
 
 /**
- * The temporaries an instruction sets: its result's, the one that says whether a call needs its default, and the
- * temporary for the tested path's value.
+ * The temporaries an instruction sets: its result's, the one that says whether a call needs its default, and that of the
+ * answer of a type test whose path it prepares.
  */
 export function producedTemporaryIds(instruction: Record<string, unknown>): readonly number[] {
   let value: unknown = null;
@@ -156,8 +155,9 @@ export function producedTemporaryIds(instruction: Record<string, unknown>): read
   ) {
     value = instruction.destinationTemporary;
   }
+  const answer = isRecord(instruction.answer) ? instruction.answer.temporaryId : undefined;
   // EVIDENCE: validation: Number.isSafeInteger proves the returned numeric values.
-  return [value, instruction.defaultTemporary, instruction.reached].filter((id): id is number =>
+  return [value, instruction.defaultTemporary, answer].filter((id): id is number =>
     Number.isSafeInteger(id),
   );
 }

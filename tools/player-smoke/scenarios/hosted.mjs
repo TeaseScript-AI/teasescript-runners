@@ -317,7 +317,7 @@ export async function hostedPlayroomScenario(cdp) {
 
     await sidebarCase(cdp, frame);
     // The sidebar's Exit during the session, a real press: the hallway at once, its Continue focused, no dialog in the
-    // room or the parent until the frame is gone (#6159), and one last keep, which changes no saved value (#7789).
+    // room or the parent until the frame is gone, and no write of the session or saved data at the leave (#6159).
     await evaluate(
       cdp,
       `window.__leaveWrites = 0;
@@ -377,8 +377,8 @@ export async function hostedPlayroomScenario(cdp) {
     stopListening();
     assertEqual(
       await evaluate(cdp, `return [window.__leaveWrites, window.__leaveDialogs].join('|')`),
-      "1|0",
-      "The sidebar's Exit made another write than the last keep's, or the parent showed a dialog",
+      "0|0",
+      "The sidebar's Exit wrote the session or saved data, or the parent showed a dialog",
     );
     assertEqual(roomDialogs.length, 0, "The room showed a dialog on the way out");
     // Also after the parent's dialogs, whose stylesheet stays on the page.
@@ -420,7 +420,18 @@ export async function hostedPlayroomScenario(cdp) {
     // The end, whose Exit returns to the hallway with Start and no room.
     await inFrame(cdp, frame, `${choice("One point")}.click()`);
     await waitInFrame(cdp, frame, `!!document.querySelector('[data-session-end-close]')`);
-    // At once: the leave waits for the keep of the end (#7514, #7789).
+    // The end reaches the parent with the room's next keep, which an Exit before its transaction refuses, leaving the
+    // keep before the end to offer Continue (docs/DATA-AND-API.md, "The parent's port"; #7514).
+    const endShown = performance.now();
+    await waitUntil(
+      cdp,
+      () => parentEnded(cdp),
+      15_000,
+      "The parent did not keep the session's end",
+    );
+    console.log(
+      `player-browser-smoke: hostedPlayroom: waited ${Math.round(performance.now() - endShown)} ms from seeing the end dialog until the parent kept the end`,
+    );
     await inFrame(cdp, frame, `document.querySelector('[data-session-end-close]').click()`);
     await waitFor(
       cdp,
@@ -508,12 +519,12 @@ export async function hostedPlayroomScenario(cdp) {
     await evaluate(cdp, `document.querySelector('[data-hallway-saved="clear"]').click()`);
     await waitFor(
       cdp,
-      `!!document.querySelector('[data-clear-saved-data-confirm]')`,
+      `!!document.querySelector('[data-parent-confirm-clear]')`,
       8_000,
       "Clear did not ask",
     );
     await wakeHallway(cdp);
-    await evaluate(cdp, `document.querySelector('[data-clear-saved-data-confirm]').click()`);
+    await evaluate(cdp, `document.querySelector('[data-parent-confirm-clear]').click()`);
     await waitUntil(
       cdp,
       async () => (await parentRows(cdp)).visits === null,
@@ -1034,22 +1045,22 @@ export async function hostedDebugRoomScenario(cdp) {
       await physicalClick(cdp, clear);
       await waitFor(
         cdp,
-        `!!document.querySelector('[data-clear-saved-data-confirm]')`,
+        `!!document.querySelector('[data-parent-confirm-clear]')`,
         8_000,
         "Clear did not ask",
       );
     };
     await pressClear();
-    await evaluate(cdp, `document.querySelector('[data-clear-saved-data-cancel]').click()`);
+    await evaluate(cdp, `document.querySelector('[data-parent-confirm-cancel]').click()`);
     await waitFor(
       cdp,
-      `!document.querySelector('[data-clear-saved-data-question]')`,
+      `!document.querySelector('[data-parent-confirm]')`,
       8_000,
       "Cancel did not close Clear's question",
     );
     assertEqual((await parentRows(cdp, "debug")).kept, true, "Cancel cleared nothing");
     await pressClear();
-    await evaluate(cdp, `document.querySelector('[data-clear-saved-data-confirm]').click()`);
+    await evaluate(cdp, `document.querySelector('[data-parent-confirm-clear]').click()`);
     await waitFor(
       cdp,
       `!!document.querySelector('${HALLWAY("start", "debug")}') && !document.querySelector('.hallway-saved[data-hallway-room="debug"]')`,
@@ -1149,10 +1160,7 @@ export async function hostedTabsScenario(cdp, debugPort) {
       const shown = `${card("elsewhere")} && !document.querySelector('iframe') && !document.querySelector('.tab-message-action button')`;
       await waitFor(second, shown, 8_000, "Clear in the second tab did not show the first");
       assertEqual(
-        await evaluate(
-          second,
-          `return !!document.querySelector('[data-clear-saved-data-confirm]')`,
-        ),
+        await evaluate(second, `return !!document.querySelector('[data-parent-confirm-clear]')`),
         false,
         "Clear in the second tab asked",
       );
@@ -1328,7 +1336,7 @@ async function withHostedServer(run, launch) {
   const [served] = server.listeners("request");
   const holds = heldRoutes(
     served,
-    (path, end) => path.startsWith("/dev-package/") && path.endsWith(end),
+    (path, end) => path.startsWith("/dev-package/") && path.endsWith(`/${end}`),
   );
   const playroom = (request, response) => {
     if (!holds.takes(request, response)) served(request, response);
@@ -1445,6 +1453,33 @@ function parentRows(cdp, room = "normal") {
         };
       };
       opening.onerror = () => resolve({ kept: false, visits: null, owed: 0 });
+    })`,
+  );
+}
+
+/** Whether the parent keeps the fixture's session as ended by `exit`: its last kept event's kind. */
+function parentEnded(cdp) {
+  return evaluate(
+    cdp,
+    `return new Promise((resolve) => {
+      const opening = indexedDB.open('teasescript-player-data');
+      opening.onsuccess = () => {
+        const key = ['local', 'development-package:kept-session', 'normal'];
+        const tx = opening.result.transaction(['sessions', 'events']);
+        let ended = false;
+        const session = tx.objectStore('sessions').get(key);
+        session.onsuccess = () => {
+          const count = session.result?.eventCount ?? 0;
+          if (count === 0) return;
+          const last = tx.objectStore('events').get([...key, count - 1]);
+          last.onsuccess = () => (ended = JSON.parse(last.result ?? 'null')?.kind === 'exit');
+        };
+        tx.oncomplete = () => {
+          opening.result.close();
+          resolve(ended);
+        };
+      };
+      opening.onerror = () => resolve(false);
     })`,
   );
 }
@@ -1712,99 +1747,48 @@ export async function themeModeKeptScenario(cdp, origin) {
 }
 
 /**
- * A kept session with a stored event the room does not read (#6047): the hallway offers it by its save and last event,
- * having asked the host for the manifest and nothing else; at Continue the room refuses it, and the hallway shows Start
- * with why. The saved data stays, and the session a new Start keeps continues.
- */
-export async function hostedRefusedSessionScenario(cdp) {
-  await withHostedServer(async (parent) => {
-    await setViewport(cdp, 1440, 900);
-    await navigate(cdp, `${parent}/?package=kept-session`);
-    await startKept(cdp);
-    await cdp.call("Page.reload");
-    await waitFor(cdp, `!!document.querySelector('${HALLWAY("continue")}')`, 15_000, "No Continue");
-    await evaluate(
-      cdp,
-      `return new Promise((resolve) => {
-        const opening = indexedDB.open('teasescript-player-data');
-        opening.onsuccess = () => {
-          const events = opening.result.transaction(['events'], 'readwrite').objectStore('events');
-          events.put('{"kind":"none","sequence":1}', ['local', 'development-package:kept-session', 'normal', 0]);
-          events.transaction.oncomplete = () => { opening.result.close(); resolve(); };
-        };
-      })`,
-    );
-    const outdated = `document.querySelector('.hallway:not([hidden])')?.textContent ?? ''`;
-    await cdp.call("Page.reload");
-    await waitFor(cdp, `!!document.querySelector('${HALLWAY("continue")}')`, 15_000, "No Continue");
-    assertEqual(
-      await evaluate(
-        cdp,
-        `return performance.getEntriesByType('resource').map(({ name }) => new URL(name).pathname).filter((path) => path.startsWith('/dev-package/')).join()`,
-      ),
-      "/dev-package/kept-session/manifest.json",
-      "The parent page asked the host for more than the manifest",
-    );
-    await physicalClick(cdp, HALLWAY("continue"));
-    await waitFor(
-      cdp,
-      `!!document.querySelector('${HALLWAY("start")}') && !!document.querySelector('[data-hallway-saved="clear"]') && !document.querySelector('iframe') && ["Your session can't continue", "You'll need to start again. Your saved data won't be lost.", "This Playroom can't read this session (malformed)."].every((text) => (${outdated}).includes(text))`,
-      15_000,
-      "A session the room refused did not return to the hallway's Start",
-    );
-    const { kept, visits } = await parentRows(cdp);
-    assertEqual(
-      JSON.stringify([kept, visits]),
-      JSON.stringify([true, '{"v":1,"value":1}']),
-      "What the parent keeps after the refused Continue",
-    );
-    const frame = await enter(cdp, "start");
-    await waitInFrame(cdp, frame, `document.body.textContent.includes('This is visit 2.')`);
-    await waitUntil(
-      cdp,
-      async () => (await parentRows(cdp)).visits === '{"v":1,"value":2}',
-      8_000,
-      "The new session was not kept",
-    );
-    await cdp.call("Page.reload");
-    const again = await enter(cdp, "continue");
-    await waitInFrame(cdp, again, `document.body.textContent.includes('This is visit 2.')`);
-  });
-}
-
-/**
- * Reads the host does not answer (#6547). On the parent's load, once the limit ends it, an unanswered manifest shows
- * that the Tease cannot be opened, with why. At the hallway's Start, a build the host closes, as the limit ends it in
- * the frame's Worker, shows that the Tease couldn't open here, with Try again, before the parent's own wait for the room
- * ends.
+ * Reads the host does not answer (#6547). On the parent's load, once the limit ends it, an unanswered hallway shows the
+ * hallway untitled with Start, an unanswered build that the Tease cannot be opened, with why. At the hallway's Start, a
+ * build the host closes, as the limit ends it in the frame's Worker, shows that the Tease couldn't open here, with Try
+ * again, before the parent's own wait for the room ends.
  */
 export async function hostedUnansweredReadsScenario(cdp) {
   const clock = await addInitScript(cdp, ANSWER_WAITS);
   try {
-    const shown = `document.querySelector('.hallway')?.textContent.includes("This Tease can't be opened") === true && document.querySelector('.hallway')?.textContent.includes('no answer within 10 seconds') === true`;
-    await withHostedServer(async (parent, holds) => {
-      holds.hold("/manifest.json");
-      await cdp.call("Page.navigate", { url: `${parent}/?package=kept-session` });
-      for (let tries = 0; !holds.requested("/manifest.json"); tries++) {
-        if (tries === 100) throw new Error("The manifest was not requested");
-        await delay(100);
-      }
-      await waitFor(
-        cdp,
-        "window.__answerWaitsPending() === 1",
-        15_000,
-        "Reads other than the manifest unanswered",
-      );
-      assertEqual(await value(cdp, "window.__answerWaitsEnd()"), 1, "Limits on the manifest");
-      await waitFor(cdp, shown, 15_000, "The hallway did not go on after the manifest's limit");
-    });
+    for (const [end, shown] of [
+      [
+        "hallway.json",
+        `!!document.querySelector('${HALLWAY("start")}') && document.querySelector('#hallway-title')?.hidden === true && document.querySelector('.hallway-author')?.hidden === true`,
+      ],
+      [
+        "generated-build.json",
+        `document.querySelector('.hallway')?.textContent.includes("This Tease can't be opened") === true && document.querySelector('.hallway')?.textContent.includes('no answer within 10 seconds') === true`,
+      ],
+    ])
+      await withHostedServer(async (parent, holds) => {
+        holds.hold(end);
+        await cdp.call("Page.navigate", { url: `${parent}/?package=kept-session` });
+        for (let tries = 0; !holds.requested(end); tries++) {
+          if (tries === 100) throw new Error(`${end} was not requested`);
+          await delay(100);
+        }
+        // The other read of the load answered: only the held one's limit is left to end.
+        await waitFor(
+          cdp,
+          "window.__answerWaitsPending() === 1",
+          15_000,
+          `Reads other than ${end} unanswered`,
+        );
+        assertEqual(await value(cdp, "window.__answerWaitsEnd()"), 1, `Limits on ${end}`);
+        await waitFor(cdp, shown, 15_000, `The hallway did not go on after the limit on ${end}`);
+      });
   } finally {
     await removeInitScript(cdp, clock);
   }
   await withHostedServer(async (parent, holds) => {
     await navigate(cdp, `${parent}/?package=kept-session`);
     await waitFor(cdp, `!!document.querySelector('${HALLWAY("start")}')`, 15_000, "No Start");
-    holds.close(".table.json");
+    holds.close("generated-build.json");
     await physicalClick(cdp, HALLWAY("start"));
     await waitFor(
       cdp,

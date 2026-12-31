@@ -9,13 +9,23 @@ import { quotedText } from "../runtime/values/value-text.js";
 import type { KnownValue } from "../static-evaluation.js";
 import { placeKey } from "../way-facts.js";
 import type { HeldNames } from "./backend.js";
-import { testedBy } from "./core/program-syntax.js";
 
 // The names a script asks for that no line fills in (ADR 0021 rule 4.6, #9434): a key of a dict, a property of a loaded
 // object, and a name in the save. A warning where the name is surely missing, and a hint where it may still be there and
 // looks like one that a line fills in. Whether the line runs is not asked: the new checker knows that (#7927).
 
 const MISSING_NAME = "TSV081";
+
+/**
+ * Whether each comparing form tests a dict's key, so that the Tease goes on without the key, or uses it. A method's own
+ * contract says so (`dictMethod`), and every other form uses it.
+ */
+const ASKS = {
+  is: "tests",
+  "==": "uses",
+  "!=": "uses",
+  switch: "uses",
+} as const satisfies Readonly<Record<string, "tests" | "uses">>;
 
 /** How many of a dict's keys a message names. */
 const SHOWN_KEYS = 10;
@@ -40,10 +50,6 @@ interface Ask {
   readonly receiver: Expression;
   readonly name: string;
   readonly held: HeldNames;
-  /**
-   * Whether the Tease goes on without the name: on a tested path (`testedBy`), or where the method's contract says so
-   * (`dictMethod`). Any other form uses the name, and stops.
-   */
   readonly tests: boolean;
 }
 
@@ -104,6 +110,9 @@ function namesIn(
   { asks, saves, loads }: Inventory,
 ): void {
   const tested = new Set<Expression>();
+  const test = (form: keyof typeof ASKS, operand: Expression): void => {
+    if (ASKS[form] === "tests") for (const step of testedPathSteps(operand)) tested.add(step);
+  };
   const ask = (
     of: HeldNames["of"],
     at: Expression,
@@ -133,10 +142,15 @@ function namesIn(
         loads.push({ file, node: code, key: storageKey(code.key, known) });
         break;
       case "typeTestExpression":
+        test("is", code.value);
+        break;
       case "binaryExpression":
+        if (code.operator !== "==" && code.operator !== "!=") break;
+        test(code.operator, code.left);
+        test(code.operator, code.right);
+        break;
       case "switchStatement":
-        for (const path of testedBy(code))
-          for (const step of testedPathSteps(path)) tested.add(step);
+        test("switch", code.subject);
         break;
       case "callExpression": {
         const callee = unwrap(code.callee);

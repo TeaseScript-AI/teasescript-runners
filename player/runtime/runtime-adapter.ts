@@ -276,11 +276,6 @@ export class PlayerRuntimeEngine {
     return this.runtimeAt(at).exportSave();
   }
 
-  /** The script's saved values as publication `at`'s session holds them. */
-  savedValues(at: PlayerRuntimePublication): ReturnType<GeneratedPlayerRunner["savedValues"]> {
-    return this.runtimeAt(at).savedValues();
-  }
-
   /**
    * Begins the recording of publication `at`'s runner at its state (#3040), dropping a catch-up copy, which carries the
    * recording it began from.
@@ -606,10 +601,6 @@ export function playerRuntimeKeptStateJson(session: PlayerRuntimeSession): strin
   return session.engine.exportSave(session);
 }
 
-/** The script's saved values that state holds. */
-export const playerRuntimeSavedValues = (session: PlayerRuntimeSession) =>
-  session.engine.savedValues(session);
-
 /**
  * What Debug's Variables view lists for the session: its variables with bounded previews, read now, and its active
  * calls with their frame identity, from its runner.
@@ -838,14 +829,12 @@ function afterDraft(
 /**
  * Advances a form field one step: a toggle switches, a cycle shows its next option, wrapping around, and a typed field
  * opens in the composer. Each edit names what it selects, so a repeated report changes nothing more. `draft` is the
- * composer's text, which the field being edited takes first. With `option`, the field shows that option instead of its
- * next one; the engine refuses an index the field does not have.
+ * composer's text, which the field being edited takes first.
  */
 export function stepPlayerRuntimeFormField(
   session: PlayerRuntimeSession,
   fieldId: string,
   draft?: string,
-  option: number | null = null,
 ): FormControlResult | null {
   return afterDraft(session, draft, (current) => {
     const action = activeInteraction(current.state);
@@ -854,12 +843,6 @@ export function stepPlayerRuntimeFormField(
     const field = action.ui.fields[index];
     const value = action.form.values[index];
     if (field === undefined) return null;
-    if (option !== null)
-      return updatePlayerRuntimeInteraction(current, action, {
-        kind: "select",
-        fieldId,
-        optionIndex: option,
-      });
     if (field.kind !== "boolean" && field.kind !== "cycle")
       return updatePlayerRuntimeInteraction(current, action, { kind: "edit", fieldId });
     let optionIndex: number;

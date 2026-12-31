@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { startPlaygroundServer } from "../../playground/server.js";
-import { closeAfter, onFreePort } from "./http-fixture.js";
+import { closeAfter } from "./http-fixture.js";
 
 const DOCUMENT = { "sec-fetch-dest": "document" };
 const ROOM = "/player/";
@@ -99,6 +99,22 @@ async function playground(context: TestContext, parentPort: string | undefined) 
     const options = { host: "127.0.0.1", port, projectRoot, packagesRoot: projectRoot };
     closeAfter(context, await startPlaygroundServer(options));
   };
+}
+
+/** `use` with a port that was free, again with another where a process took it, or the one after it, meanwhile. */
+async function onFreePort<T>(use: (port: number) => Promise<T>): Promise<T> {
+  for (let tries = 1; ; tries += 1) {
+    const probe = createServer();
+    const port = await listening(probe, 0);
+    await new Promise((resolve) => probe.close(resolve));
+    try {
+      return await use(port);
+    } catch (error) {
+      const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;
+      const inUse = cause instanceof Error && "code" in cause && cause.code === "EADDRINUSE";
+      if (!inUse || tries === 5) throw error;
+    }
+  }
 }
 
 function listening(server: Server, port: number): Promise<number> {

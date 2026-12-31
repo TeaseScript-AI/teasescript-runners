@@ -117,7 +117,8 @@ const servedWorker = async (): Promise<PlayerBridge> =>
 
 /** The `prepare` request of `script`'s build. */
 const packageSource = (script: string) => {
-  return { kind: "package", id: buildId(SERVED.of(script)) } as const;
+  const id = buildId(SERVED.of(script));
+  return { kind: "package", id, plan: id } as const;
 };
 
 /** What a session shows, comparable across backends. */
@@ -732,7 +733,7 @@ async function playDeepTape(bridge: PlayerBridge): Promise<unknown[]> {
   };
   await send("observeTime", { atMs: 500, media: [] });
   // Debug's storage edit (an input op) with a value 2,000 lists deep, before the script's save is pending.
-  await send("applyStorageEdit", { key: "edited", value: deepStored(2_000), expected: null });
+  await send("applyStorageEdit", { key: "edited", value: deepStored(2_000) });
   await send("observeTime", { atMs: 1_000, media: [] });
   await send("stepTime", { targetMs: 2_000 });
   await send("beginCatchUp", { targetMs: 6_000 });

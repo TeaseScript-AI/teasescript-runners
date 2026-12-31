@@ -59,7 +59,6 @@ export function tableFacts(analyses: PlanAnalyses, place: OperandPlace): TableFa
     })),
     variables: names.variables.map((variable) => variableRow(flow, variable)),
     images: plan.images,
-    release: plan.release,
     storageTypes: plan.storageTypes,
     boundaries: layout.boundaries,
     untaken: layout.untaken,

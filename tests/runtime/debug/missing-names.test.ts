@@ -68,9 +68,6 @@ const FORMS: readonly (readonly [
   told: readonly [name: string, near: string | null] | null,
 ])[] = [
   ['say "${game["moood"] is string}", instant', ["moood", "mood"]],
-  ['say "${game["moood"] == "calm"}", instant', ["moood", "mood"]],
-  ['say "${"calm" != game[later("moood")]}", instant', ["moood", "mood"]],
-  ['switch game["moood"] { default { say "None.", instant } }', ["moood", "mood"]],
   ['say "${box.nmae is string}", instant', ["nmae", "name"]],
   // (a key that a call gives; a step before one, at one, and one that the call takes away)
   ['say "${game[later("moood")] is null}", instant', ["moood", "mood"]],
@@ -174,7 +171,7 @@ repeat 2 {
   say "\${rooms[0].stats[rooms.removeFirst().which] is string}", instant
 }
 let colours = dict{ "${long}color": 1 }
-say "\${colours.contains(["${long}colour"].random())}", instant
+say "\${colours.contains(["${long}colour"].random)}", instant
 exit`,
   );
   session.run();

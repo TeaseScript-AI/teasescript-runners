@@ -214,22 +214,27 @@ test("an end warns or fails only where the ways into its file decide it, for eve
                 ? `${again}${block(blockKind, ends(count, "again"))}\nwait 5 s\nexit`
                 : 'say "scene"\nwait 2 s\nend');
           const main = `call "far.tease"\nlet data = load "data", default: { count: 0 }\n${prelude}${transfer}`;
-          // The oracle. An end of the top level fails for certain where only a goto that names the file leads there: where
-          // a call does too, a block may leave the file first (V30 §30). A block of the file may run while no call waits,
-          // so its end warns. The caller's runs only while the called file does: a goto leaves the entry that made it.
+          // The oracle. Called, the file's ends have a call to return to. Entered by a goto with none, an end of its top
+          // level fails for certain when the goto names the file, also when a call reaches it too; a computed target
+          // hides that. A block of the file may run while no call waits, so its end warns. A block of the calling file
+          // runs only while the called file runs, or never, as a goto leaves the entry that created it.
           const scenes = where === "top" ? count : 1;
           const named = kind === "literal" || kind === "tagged";
           const expected: string[] = [];
           if (entry !== "call" && where !== "scene")
             for (let index = 0; index < scenes; index += 1)
-              expected.push(`scene.tease ${named && entry === "goto" ? "TSV070" : "TSV071"}`);
-          if (where === "scene" && entry !== "call")
-            for (let index = 0; index < count; index += 1) expected.push("scene.tease TSV071");
+              expected.push(`scene.tease ${named ? "TSV070" : "TSV071"}`);
           // A loaded reference may name any file: the declarations of lib.tease, far.tease, which ends, or main.tease,
-          // whose call fails then, so no second copy of a block comes of it (V30 §29).
+          // which may then start again, as the checks see it, with a second copy of a block that outlives its file
+          // entry: one of main.tease, or a media block.
+          const copies = kind === "load" && entry !== "goto";
+          if (where === "scene" && (entry !== "call" || (copies && blockKind === "media")))
+            for (let index = 0; index < count; index += 1) expected.push("scene.tease TSV071");
+          if (where === "caller" && copies)
+            for (let index = 0; index < count; index += 1) expected.push("main.tease TSV071");
           if (kind === "load" && entry !== "call")
             expected.push("main.tease TSV074", "far.tease TSV071");
-          if (kind === "load" && entry !== "goto") expected.push("main.tease TSV073");
+          if (copies) expected.push("main.tease TSV073");
           const label = `${where} ${where === "top" ? "" : blockKind}, ${entry}, ${count} end(s), ${kind}`;
           assert.deepEqual(
             compileProject(project(main, { ...noise, "scene.tease": scene }))

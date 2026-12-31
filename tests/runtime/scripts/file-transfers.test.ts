@@ -244,7 +244,7 @@ test("a file call over the limit, counting function calls, fails before its targ
     [
       'let rooms = [script("a.tease"), script("b.tease")]',
       "function visit {",
-      "    call (rooms.random())",
+      "    call (rooms.random)",
       "}",
       "visit()",
       "exit",

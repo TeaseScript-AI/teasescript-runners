@@ -3,7 +3,7 @@ export const cases = (() => {
   const cases = [];
   for (const origin of ["index", "random"])
     for (const nullValue of [true, false]) {
-      const setup = `let boxes = [{n: 2, items: [1], text: "hi"}, null]\nlet box = ${origin === "index" ? `boxes[${nullValue ? 1 : 0}]` : "boxes.random()"}\n`;
+      const setup = `let boxes = [{n: 2, items: [1], text: "hi"}, null]\nlet box = ${origin === "index" ? `boxes[${nullValue ? 1 : 0}]` : "boxes.random"}\n`;
       for (const [name, original, pasted] of [
         [
           "unit",
@@ -57,5 +57,5 @@ export const recorded = {
     ],
   ],
   sources: 33,
-  sha256: "a9b88a85697b1886a5f1c396248fcf71ffb19a07b1057035f0669f54b2c138a8",
+  sha256: "96dda7fe28ea6bd65f42a2eab241ff16100f9389bbcb208414847d55bd9e5f0f",
 };

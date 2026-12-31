@@ -11,7 +11,7 @@ if part == "kinds" {
     let die = randomInteger(1..=6)
     say "integer ${die}", instant
     let colours = ["red", "green", "blue"]
-    let colour = colours.random()
+    let colour = colours.random
     say "pick ${colour}", instant
     let weight = randomWeighted(dict{ "light": 3, "none": 0, "heavy": 1 })
     say "weighted ${weight}", instant

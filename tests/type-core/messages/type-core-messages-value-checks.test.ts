@@ -482,7 +482,7 @@ test("the result the evidence tools count from gives each error the compile give
     // (the analysis's own error at the argument gives way to the argument's: one error)
     ["say round(2.5, decimals: 1.5)", "TSV043", "1.5"],
     ['let t = timer async 5 s { say "x" }\nlet a = load("k", default: t)', "TSV043", "t"],
-    ["global g: integer = [1, 2].random()", "TSV055", "[1, 2].random()"],
+    ["global g: integer = [1, 2].random", "TSV055", "[1, 2].random"],
   ];
   for (const [line, code, at] of rows) {
     const source = `${line}\nexit\n`;

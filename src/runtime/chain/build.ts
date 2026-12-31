@@ -317,11 +317,8 @@ export function loadBuild<Library>(
   };
 }
 
-/**
- * Refuses a table of another release, which names another engine interface or table version, whatever else it holds; the
- * parent page asks it of the code a manifest names, which has the interface alone.
- */
-export function refuseOtherInterface(table: unknown): void {
+/** Refuses a table of another release, which names another engine interface or table version, whatever else it holds. */
+function refuseOtherInterface(table: unknown): void {
   if (!isRecord(table)) return;
   const { runtimeAbi, version } = table;
   if (positiveSafeInteger(runtimeAbi) && runtimeAbi !== RUNTIME_ABI)

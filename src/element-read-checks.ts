@@ -1,4 +1,4 @@
-// The element reads the compiler knows fail (V30 §16, §40): `first`, `last` or `random()` of a list or set whose known
+// The element reads the compiler knows fail (V30 §16, §40): `.first`, `.last` or `.random` of a list or set whose known
 // value is empty, and a key a dict literal certainly lacks. Every other read keeps the runtime's check (TSR018, TSR019,
 // TSR061).
 
@@ -45,6 +45,5 @@ export function missingLiteralKeyMessage(dict: Expression, key: Expression): str
     quotedText(messageText(text)),
     expressionLabel(dict),
     expressionLabel(key),
-    true,
   );
 }

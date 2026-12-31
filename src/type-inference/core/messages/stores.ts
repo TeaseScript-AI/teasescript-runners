@@ -351,7 +351,9 @@ export function storeFix(
   const place = known(rule.type).filter((kind) => kind !== "null");
   const conversion = conversionFix(rule, place, values, text, at, source, diagnosed, whole);
   if (conversion !== "")
-    return whole ? conversion : conversion + unionBesideText(rule, place, values, source);
+    return whole
+      ? conversion
+      : conversion + unionBesideText(rule, place, values, source, diagnosed);
   const nullOnly = values.length > 0 && values.every((kind) => kind === "null");
   const both = typeText([...rule.type, ...kinds]);
   const collection = elementOf(rule);
@@ -484,29 +486,25 @@ function conversionFix(
 }
 
 /**
- * How to keep both types (V30 §12), beside the text form, for a whole number or a truth value stored in a variable or a
- * parameter that holds text: an example, since every other use and caller decides whether the script's own declaration
- * takes the union (`docs/DIAGNOSTICS.md`, "How far a hint goes"). "" with `number` and at a `global`.
+ * The written union beside the text form (V30 §12), for a whole number or a truth value stored in a variable or a
+ * parameter that holds text; "" where the union may be refused: with `number`, by loads anywhere in the project
+ * (`Reads.held`); at every `global` (rulings 153290 and 155117); and by the code around it (`takesUnion`).
  */
 function unionBesideText(
   rule: StoreRule,
   place: readonly Known[],
   values: readonly Known[],
   source: MessageSource,
+  diagnosed: Diagnosed,
 ): string {
   const { root, steps, type } = rule;
   if (place[0] !== "string" || steps.length > 0 || values.includes("number")) return "";
   if (root?.kind !== "let" && root?.kind !== "parameter") return "";
+  if (root.site === null || !source.takesUnion(root.name, root.site.file)) return "";
   const both = typeText([...type, ...values]);
   if (both === null) return "";
-  const example = `${source.exampleName("answer")}: ${both}`;
-  const how =
-    root.kind === "parameter"
-      ? "A parameter can hold several types. List all the types it can get from calls and assignments, " +
-        `as in '${example}'.`
-      : "To keep different types in one variable, list them where you declare it, " +
-        `as in 'let ${example} = "yes"'.`;
-  return ` ${how} If a use needs just one type, keep the other values in a separate variable.`;
+  const declared = declaration(root, both, source, diagnosed, `'${root.name}'`);
+  return declared === null ? "" : ` To allow both, ${declared}.`;
 }
 
 /** The text a text literal without `${...}` holds, its code on one line, else `null`. */

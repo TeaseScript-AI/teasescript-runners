@@ -86,7 +86,7 @@ test("Continue of a kept draw after another loaded plan ran on the same Worker: 
   for (let draw = 0; draw < 2; draw += 1)
     await player.resolveRandomDraw(player.randomDraw.value!.drawId, "natural");
 
-  const prepared = await player.prepareGeneratedPackage(other, second.release.named);
+  const prepared = await player.prepareGeneratedPackage(other, other);
   assert.equal(prepared.result.kind, "prepared");
   const held = {
     plan: prepared.result.plan!,
@@ -117,7 +117,6 @@ test("Continue of a kept draw after another loaded plan ran on the same Worker: 
     marks: kept.marks as KeptSessionUpdate["marks"],
     eventsFrom: 0,
     eventsJson: kept.events.map((event) => JSON.stringify(event)),
-    values: { rows: [], changed: [], at: repositories.debugRooms.placeSeen(SCOPE) },
   });
   await shown.prepare();
   assert.equal(player.activation.value, "continue");

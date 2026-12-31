@@ -32,15 +32,7 @@ const SELECTION_STORES = ["first", "last", "random"].flatMap((k) => [
     ]),
   ),
   [`final-${k}`, stored(`let box = {${k}:1}`, `box.${k}`, "hostValue")],
-  [
-    `list-${k}`,
-    stored(
-      "let boxes = [{n:1}]",
-      `boxes.${k === "random" ? "random()" : k}.n`,
-      "hostValue",
-      "boxes[0].n",
-    ),
-  ],
+  [`list-${k}`, stored("let boxes = [{n:1}]", `boxes.${k}.n`, "hostValue", "boxes[0].n")],
 ]);
 const reviewed = [
   [
@@ -438,7 +430,7 @@ export const recorded = {
     ["node review.mjs growth", "R/astra-m4-i1272-review/run-growth.sh:4"],
   ],
   sources: 174,
-  sha256: "b00384e6a2c1c05befd6f352c1e50e49b6228a6b19b6ca231abdf05d1dc4a3e8",
+  sha256: "4389e3dfbd18bd0a6e2f8877798ba64bc35bfaa639025bb19286d7527d64cbf0",
   dropped: [
     [
       "8f7eef8342525556df13e59dce385c1e5632c0633cf302a5fdab107462fffc52",

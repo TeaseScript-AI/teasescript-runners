@@ -4,24 +4,10 @@ import { randomUuid } from "../../media/captured-media.js";
 import { capturedMediaReferences } from "../../media/captured-media-persistence.js";
 import type { ImageDecoder } from "../../media/image-file.js";
 import type { PlayerEvent } from "../../runtime/runtime-adapter.js";
+import { capturedMediaReferencesIn, endsSession } from "../kept-sessions.js";
 import {
-  capturedMediaReferencesIn,
-  endsSession,
-  sessionEvents,
-  storedObject,
-} from "../kept-sessions.js";
-import { readGeneratedSave } from "../../../src/generated-route.js";
-import {
-  loadBuildData,
-  type PlayerBuild,
-  UNCALLED_PROGRAM,
-} from "../../engine-bridge/build-data.js";
-import { type KeptBuildIdentity, keptIdentityOf } from "../kept-build-identity.js";
-import {
-  DebugUnavailable,
   readPlayerTransferFile,
   readPlayerTransferText,
-  refuseOtherValues,
   restoreRefusal,
 } from "../session-transfer-read.js";
 import {
@@ -56,7 +42,7 @@ import {
   Refused,
   stageCandidate,
   type BuildAuthority,
-  type OpenedSave,
+  type SaveAdmission,
   type StageCandidate,
 } from "./candidate.js";
 import type { MediaRecord, Receipt } from "./contract.js";
@@ -69,7 +55,7 @@ import type {
   Scope,
   ScopeCut,
 } from "./database.js";
-import { savedValuesOf, storedEntries, storedText } from "../script-storage.js";
+import { storedEntries } from "./frame-stores.js";
 
 /**
  * An import whose review the saved data moved past (a Clear, a keep, a save or another import since) is refused, and its
@@ -91,15 +77,8 @@ export interface TransferHost {
   readonly scope: Scope;
   /** The title the frame shows for it, or `null`. */
   readonly title: string | null;
-  readonly build: BuildAuthority;
-  /**
-   * That build's generated table in `form`, as the host serves it now, with the code its manifest names; `null` where
-   * the host has no such form. Loaded for the review of an imported session alone, whose save must decode before it
-   * replaces the one that is kept (201281 on #6047).
-   */
-  readonly tableOf: (
-    form: "release" | "debug",
-  ) => Promise<{ readonly code: KeptBuildIdentity; readonly table: string } | null>;
+  /** The bound build: a keep's reader for the import's candidate, and a restore's admission of its save. */
+  readonly build: BuildAuthority & SaveAdmission;
   readonly data: PlayerData;
   readonly decodeImage: ImageDecoder;
   /**
@@ -126,15 +105,6 @@ export interface TransferHost {
 
 type Row = { -readonly [K in keyof SavedDataImportScript]: SavedDataImportScript[K] };
 type SessionReview = { -readonly [K in keyof SessionImportReview]: SessionImportReview[K] };
-
-/** The shown Tease's kept session as an export offers it: its events read, and the files it and its values name. */
-interface OfferedSession {
-  readonly save: string;
-  readonly events: readonly PlayerEvent[];
-  /** Those its save holds, which its import checks and its Continue brings back. */
-  readonly values: ReadonlyMap<string, string>;
-  readonly references: ReadonlySet<string>;
-}
 
 /**
  * The parent's side of the Playroom's export and import dialogs over its database (#5456): an export reads one commit
@@ -171,42 +141,37 @@ export function parentTransfers(host: TransferHost) {
   /**
    * The export's view at one commit (`PlayerData.exportCatalogue`, design round 2 on #5800): each Tease of the player
    * with saved values, the shown one first, and the shown Tease's kept session, the last point the Playroom kept. That
-   * is offered unless `refused` (the frame's lasting reason), its events fail their check or include an ending (`none`; a
-   * keep may hold one before its last), the hallway would not offer its Continue (`none`; `continuable`), or the saved
-   * values its save holds cannot be read (`none`).
+   * is offered unless `refused` (the frame's lasting reason) or Continue would not go on with it on the bound build:
+   * absent, ended, or of a save the build does not admit (`none`; `continuable`).
    */
   async function exportView(refused: string | null, none: string): Promise<ExportView> {
-    const offered: { session?: OfferedSession } = {};
-    const { stamp, cuts } = await data.exportCatalogue(
-      scope,
-      ({ keptRevision, session, values }) => {
-        const references = valueReferences(values);
-        // The shown Tease's: another is read without its session.
-        if (refused !== null || session === null) return references;
-        const events = sessionEvents(session.events.map(storedObject));
-        if (events === null || events.some(endsSession)) return references;
-        if (!continuable(host.build, scope.room, keptRevision, { ...session, ended: false }))
-          return references;
-        const saved = host.build.openSave(session.save);
-        const held = "refusal" in saved ? null : savedValuesOf(saved.state);
-        if (held === null) return references;
-        const named = capturedMediaReferencesIn(session.save, events);
-        for (const reference of valueReferences([...held])) named.add(reference);
-        for (const reference of named) references.add(reference);
-        offered.session = { save: session.save, events, values: held, references: named };
-        return references;
-      },
-    );
+    const { stamp, cuts } = await data.exportCatalogue(scope, ({ session, values }) => {
+      const named = valueReferences(values);
+      if (session !== null)
+        for (const reference of capturedMediaReferencesIn(
+          session.save,
+          session.events.map(keptEvent),
+        ))
+          named.add(reference);
+      return named;
+    });
     const scripts = [...cuts]
       .sort(([a], [b]) => Number(b === scope.tease) - Number(a === scope.tease))
       .map(([tease, cut]) => savedScriptOf(tease, cut))
       .filter((saved) => saved.script.entries.length > 0);
-    const { session } = offered;
+    const shown = cuts.get(scope.tease);
+    const kept = shown?.session ?? null;
+    const offered =
+      refused === null &&
+      (await continuable(
+        host.build,
+        kept && { ...kept, ended: kept.events.map(keptEvent).some(endsSession) },
+      ));
     const view: ExportView = {
       scripts,
       session: {
-        unavailable: refused ?? (session === undefined ? none : null),
-        read: async () => sessionExport(session, cuts.get(scope.tease)?.files ?? []),
+        unavailable: refused ?? (offered ? null : none),
+        read: async () => sessionExport(shown),
       },
     };
     stamps.set(view, stamp);
@@ -258,16 +223,17 @@ export function parentTransfers(host: TransferHost) {
   }
 
   /**
-   * The shown Tease's kept session `offered`, with its values and those of the `files` both name: the last point the
+   * The shown Tease's kept session as `cut` read it with its values and the files both name: the last point the
    * Playroom kept, which can trail the step it shows.
    */
-  async function sessionExport(
-    offered: OfferedSession | undefined,
-    stored: ScopeCut["files"],
-  ): Promise<SessionExport> {
-    if (offered === undefined) throw new Error("No session is offered.");
-    const { save, events, values, references } = offered;
-    const files = new Map(stored.map((file) => [file.reference, file]));
+  async function sessionExport(cut: ScopeCut | undefined): Promise<SessionExport> {
+    if (cut === undefined || cut.session === null) throw new Error("No session is kept.");
+    const entries = storedEntries(cut.values);
+    const events = cut.session.events.map(keptEvent);
+    const references = capturedMediaReferencesIn(cut.session.save, events);
+    for (const entry of entries)
+      for (const reference of capturedMediaReferences(entry.value)) references.add(reference);
+    const files = new Map(cut.files.map((file) => [file.reference, file]));
     const media: SessionTransferMedium[] = [];
     let missing = 0;
     for (const reference of references) {
@@ -280,8 +246,8 @@ export function parentTransfers(host: TransferHost) {
         scope: scope.tease,
         release: null,
         name: host.title,
-        session: { checkpointJson: save, events },
-        entries: storedEntries(values),
+        session: { checkpointJson: cut.session.save, events },
+        entries,
         media,
       },
       missing,
@@ -476,6 +442,7 @@ export function parentTransfers(host: TransferHost) {
       files.push(candidate);
     }
     let keep;
+    let ended = false;
     try {
       keep = keepCandidate(
         {
@@ -483,7 +450,6 @@ export function parentTransfers(host: TransferHost) {
           kind: "start",
           from: 0,
           base: null,
-          changed: [],
           identity: host.build.identity,
           save: checkpointJson,
           events: events.map((event) => JSON.stringify(event)),
@@ -494,22 +460,21 @@ export function parentTransfers(host: TransferHost) {
         },
         host.build,
       );
+      await keep.checked;
+      // The save admitted as a restore admits it, these exact bytes, which the confirmed import installs (78816), from
+      // the keep's read of it.
+      const admitted = await host.build.admitSave(keep.opened);
+      if ("refusal" in admitted) throw new Refused(admitted.refusal, admitted.error);
+      ended = admitted.ended;
     } catch (error) {
       // The save reader's refusal, classified as the direct Playroom classifies it; events that do not read have none.
       if (error instanceof Refused && error.cause !== undefined)
         throw restoreRefusal(error.cause, checkpointJson);
       throw playerRefusal(error, "session");
     }
-    if (keep.opened.ended)
+    if (ended)
       throw new StorageTransferError("This session has ended, so there is nothing to continue.");
-    const build = await readerOf(keep.opened, checkpointJson);
-    try {
-      // Decoded as a restore decodes it, these exact bytes, which the confirmed import installs (78816).
-      readGeneratedSave(build, keep.opened);
-    } catch (error) {
-      throw restoreRefusal(error, checkpointJson);
-    }
-    refuseOtherValues(transfer.entries, [...keep.values]);
+    const values = valueRows(transfer.entries);
     const made: SessionReview = {
       transfer: read,
       name: transfer.name ?? host.title,
@@ -518,35 +483,14 @@ export function parentTransfers(host: TransferHost) {
     sessionReviews.set(made, {
       reviewed: { keptRevision: cut.keptRevision, savedRevision: cut.savedRevision },
       operationId: randomUuid(),
-      candidate: { keep, files, digest: digestOf(["session.import", checkpointJson]) },
+      candidate: {
+        keep,
+        values,
+        files,
+        digest: digestOf(["session.import", checkpointJson, values]),
+      },
     });
     return made;
-  }
-
-  /**
-   * The bound build in the form that reads the save `text`, one at a debug stop by the debug form, from the host's table
-   * with no program. Throws what the player reads where the host does not give it now.
-   */
-  async function readerOf({ atDebugStop }: OpenedSave, text: string): Promise<PlayerBuild> {
-    const form = atDebugStop ? "debug" : "release";
-    try {
-      const found = await host.tableOf(form);
-      if (found === null) throw new Error("The host has no such form of this package.");
-      const build = loadBuildData(found.table, form, found.code, UNCALLED_PROGRAM);
-      if (keptIdentityOf(build) !== host.build.identity)
-        throw new Error("The host's table is of another build.");
-      return build;
-    } catch (error) {
-      if (atDebugStop)
-        throw restoreRefusal(
-          new DebugUnavailable("The debug form did not load.", { cause: error }),
-          text,
-        );
-      throw new StorageTransferError(
-        "A session can't be imported right now. Try again in a moment.",
-        { cause: error },
-      );
-    }
   }
 
   /** Imports a reviewed session as one transaction; the frame then opens on it. */
@@ -635,7 +579,9 @@ async function savedDataCandidate(
 }
 
 const valueRows = (entries: readonly RuntimeScriptStorageEntrySnapshot[]) =>
-  entries.map((entry) => [entry.key, storedText(entry.value)] as const);
+  entries.map(
+    (entry) => [entry.key, serializeValidatedRuntimeJson({ v: 1, value: entry.value })] as const,
+  );
 
 /** The photos and files the stored values name. */
 function valueReferences(values: ScopeCut["values"]): Set<string> {
@@ -666,4 +612,10 @@ async function sameFile(stored: MediaRecord, imported: MediaRecord): Promise<boo
   const a = new Uint8Array(left);
   const b = new Uint8Array(right);
   return a.length === b.length && a.every((byte, index) => byte === b[index]);
+}
+
+/** A kept event's text read back. */
+function keptEvent(text: string): PlayerEvent {
+  // EVIDENCE: validation: each kept event's text is one a keep's check admitted as an interpreter event.
+  return JSON.parse(text) as PlayerEvent;
 }

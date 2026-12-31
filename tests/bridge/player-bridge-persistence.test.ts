@@ -78,7 +78,9 @@ const PLAN_TEXT = identity(PLAN);
 /** `plan`'s token in the host of `bridge`, prepared as a package's build. */
 async function prepared(bridge: PlayerBridge, plan = PLAN): Promise<string> {
   const id = ids.get(plan)!;
-  const reply = await bridge.client.request("prepare", { source: { kind: "package", id } });
+  const reply = await bridge.client.request("prepare", {
+    source: { kind: "package", id, plan: id },
+  });
   // EVIDENCE: validation: `prepare` replies from the same build with its result.
   const result = reply.result as PrepareResult;
   assert.equal(result.kind, "prepared");
@@ -160,11 +162,7 @@ test("a read waits for the session's earlier requests, so it shows what was post
     );
     // Posted together: an observation, Debug's storage edit waiting for its reply, then the read, which follows both.
     const observed = bridge.request(session, "observeTime", { atMs: 1_000, media: [] });
-    const edited = bridge.request(session, "applyStorageEdit", {
-      key: "edited",
-      value: 7,
-      expected: null,
-    });
+    const edited = bridge.request(session, "applyStorageEdit", { key: "edited", value: 7 });
     const read = keepOf(bridge, session, null);
     await Promise.all([observed, edited]);
     const keep = await read;

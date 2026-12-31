@@ -209,7 +209,7 @@ global level = load "level", default: 1
    rule is for `global speaker`, and a `let speaker` lives as any `let`.
 4. Initializers, including speaker properties, may use literals, earlier globals, side-effect-free operators, and
    `load … , default:`; a `script(...)` reference counts as a literal, with arguments under the same rules. They may
-   not use local values, interactions, other calls, or random numbers, including the random element that `random()` or
+   not use local values, interactions, other calls, or random numbers, including the random element that `.random` or
    a list in `${...}` selects. A global's initializer may also read a value the host page provides, as in
    `global level: integer = hostLevel`, with the usual warning for outside data and a check against the global's type
    when the session starts (owner decision, 2026-12-07, #5938). Nested and lazy parts, such as a `load` default, follow

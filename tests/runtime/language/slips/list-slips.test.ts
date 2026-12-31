@@ -440,13 +440,13 @@ say "Your reward: \${reward}"
 exit`,
     hears: [
       "To show '10' as text, write '\"${10}\"'",
-      "To keep different types in one variable, list them where you declare it, as in 'let answer: string | integer = \"yes\"'",
+      "To allow both, declare 'reward' as 'let reward: string | integer = \"a long break\"'",
     ],
     line: 2,
     errors: 1,
     from: "let reward =",
     to: "let reward: string | integer =",
-    takes: ": string | integer =",
+    takes: "let reward: string | integer =",
     meant: `let reward: string | integer = "a long break"
 reward = 10
 say "Your reward: \${reward}"

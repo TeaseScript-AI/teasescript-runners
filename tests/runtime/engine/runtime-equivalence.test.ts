@@ -295,7 +295,7 @@ test("a prepared receiver through any property that its value does not hold fail
 test("a draw after a restored or forked stop takes the generator where the stop left it", async () => {
   const draws = [
     'let values = ["a", "b", "c", "d"]',
-    "say values.random()",
+    "say values.random",
     "wait 1 s",
     "say random()",
     "wait 1 s",

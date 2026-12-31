@@ -4,8 +4,8 @@ import type { ScriptFailure } from "../start-and-end/ScriptProblems.vue";
 import type { PlayerSessionHost } from "../session/usePlayerSession";
 
 /**
- * A hosted room's way back to its parent's hallway (#5853): the end and stop dialogs' Exit asks the parent, which hides
- * the room at once (92775 on #5853) and removes it after its last keep (150999 on #7789).
+ * A hosted room's way back to its parent's hallway (#5853): the end and stop dialogs' Exit asks the parent, which
+ * removes the room at once (92775 on #5853).
  */
 export interface RoomExit {
   exit(): void;
@@ -17,36 +17,30 @@ export interface RoomExit {
  */
 export function hostedRoom(
   stores: Pick<HostedStores, "entry" | "exit" | "room">,
-  player: Pick<
-    PlayerSessionHost,
-    "activation" | "boundRead" | "activate" | "startAnew" | "leaveRoom"
-  >,
+  player: Pick<PlayerSessionHost, "activation" | "boundRead" | "activate" | "startAnew">,
   failure: Readonly<Ref<ScriptFailure | null>>,
 ): RoomExit {
-  // Ready once the room read the selection its choice was offered at and can do what the player chose there (91351 on
-  // #5853, clauses 1 and 2): Start and Restart begin anew, whatever is kept; Continue needs that session. The selection
-  // moved: changed. The kept record refused by its reader at Continue: refused. The read refused, or anything else that
-  // keeps the room from what was chosen, as a build that did not load or a save that did not restore: failed.
+  // Ready once the room read the selection its choice was offered at and can do what the player chose there: Start, or
+  // Continue, or Restart over the session Continue would go on with (91351 on #5853, clauses 1 and 2). That selection
+  // moved: changed. Its read refused, or what the room found not what the hallway offered at the same revision: failed.
   const decided = watch(
     () => [player.activation.value, player.boundRead.value, failure.value] as const,
-    ([activation, bound, failed]) => {
-      const read = bound === "refused" && stores.entry !== "continue" ? null : bound;
+    ([activation, read, failed]) => {
       if (activation === null && read === null && failed === null) return;
       decided();
+      const chosen = activation === (stores.entry === "restart" ? "continue" : stores.entry);
       stores.room.prepared(
         read === "changed"
           ? "changed"
-          : failed !== null
-            ? "failed"
-            : (read ??
-              (stores.entry !== "continue" || activation === "continue" ? "ready" : "failed")),
+          : failed === null && read === null && chosen
+            ? "ready"
+            : "failed",
       );
     },
   );
   stores.room.onBegin(() => {
-    if (stores.entry !== "continue") player.startAnew();
+    if (stores.entry === "restart") player.startAnew();
     void player.activate();
   });
-  stores.room.onLeave(() => player.leaveRoom());
   return { exit: () => stores.exit() };
 }

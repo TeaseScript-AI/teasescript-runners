@@ -298,7 +298,7 @@ export const REPAIRED_SHARING_FAULTS: readonly {
           "let chosen = [xs.first, null].first",
           "chosen = 1",
           "repeat xs.last {}",
-          "repeat xs.random() {}",
+          "repeat xs.random {}",
         ].join("\n")}\nexit\n`,
       },
     ],

@@ -27,8 +27,7 @@ exit
 ```
 
 1. Every file may start with a header between two `---` lines, with one `field: value` per line and values written as
-   TeaseScript literals, but for the version (rule 6). It is not YAML: indentation has no meaning, and nothing in it
-   executes or reads variables.
+   TeaseScript literals. It is not YAML: indentation has no meaning, and nothing in it executes or reads variables.
 2. `title`, `author`, and `description` are shown on the website and in an editor overview of many files.
 3. `tags` drives selection inside the package. `keywords` (main file) feeds the future website catalog search and never
    affects selection.
@@ -36,11 +35,6 @@ exit
    required; kinks rated by the author and matched against the player's own ratings; body or gender requirements.
 5. `main.tease`'s header also takes `check: "strict"`, for the whole Tease (owner, 2026-12-30; [ADR
    0021](0021-static-types.md) rule 1.10). Not built: #7927.
-6. `main.tease`'s header also takes `version: 2.0.0`, the Tease's own version, which the creator types (owner,
-   2026-12-30; comment 200618 on #9524). It is no TeaseScript literal: [V30
-   §41](../specifications/accepted-syntaxes-v30.md#file-header) gives its form and how two versions compare. The website
-   makes sure that the published version is the script's, and not lower than the one published before (the same
-   decision). Not built: the website's part.
 
 ### 2. Tags
 
@@ -88,15 +82,13 @@ call tagged "chastity", from: "modules/*.tease"
 
 ```tease
 let pool = findScripts(from: "modules/*.tease", where: "punishment" > 3)
-if pool.length > 0 { goto (pool.random()) } else { goto "fallback.tease" }
+if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }
 let photos = findImages(where: "bedroom" and "punishment")
 ```
 
 1. `findScripts` returns script references (ADR 0022). `findImages` returns image references, which are text.
-2. A `goto tagged` or `call tagged` that provably matches no file is a compile error, under the conditions in
-   [V30 §41](../specifications/accepted-syntaxes-v30.md#tagged-selection). A `showImage tagged` that provably matches no
-   image is a warning, since the photos may still be added, and the script goes on without an image (owner, 2026-12-30,
-   #9538). A query used as a list may be empty.
+2. A directly selected query that provably matches nothing in the package is a compile error, under the conditions in
+   [V30 §41](../specifications/accepted-syntaxes-v30.md#tagged-selection). A query used as a list may be empty.
 
 ### 5. Image tags
 

@@ -48,7 +48,6 @@ import { coreClick, type PermanentButtonProjection } from "../background/permane
 import type { MessagePresentation } from "../../message-presentation.js";
 import type { PresentationSettings } from "../../temporal.js";
 import { admittedCapabilityBuiltins, type RuntimeCapabilities } from "../host-data/capabilities.js";
-import type { RuntimeScriptStorageEntrySnapshot } from "../host-data/script-storage.js";
 import { keepMissingName, type MissingName } from "../debug/missing-names.js";
 import { stepPlace } from "../debug/step-places.js";
 import type { RuntimeSessionCallPath } from "../debug/session-views.js";
@@ -1392,11 +1391,6 @@ export class GeneratedRuntimeSession {
         this.#creators,
       ),
     );
-  }
-
-  /** A copy of the script's saved values as the session holds them, which `exportSave` writes too; by key, each once. */
-  public savedValues(): readonly RuntimeScriptStorageEntrySnapshot[] {
-    return this.#read(() => copyPlainData(this.#state.snapshot.scriptStorage, "publish"));
   }
 
   /**

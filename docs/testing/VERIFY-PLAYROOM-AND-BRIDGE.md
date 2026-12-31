@@ -17,11 +17,7 @@ Chromium DevTools smoke route has no browser-automation package dependency; it p
 however the run ends. `pnpm run test:player:preview <preview-url>` runs against a running `pnpm run dev:player`
 server of this checkout instead, and refuses one that serves another. Both require `playwright-cli` on `PATH` and an
 available Chromium browser. Both run outside `pnpm run check` and are not a final
-cross-browser or production-host E2E suite. No CI run plays them: `check-changed.mjs` names them for a change to what
-their groups exercise or to the checks, with a command that also takes changes not yet committed, and its
-`--quick --needed` queues them (for a change to `player/` from a pushed commit, as it queues the browser smoke too).
-Preview groups use fresh browser contexts, and a run goes on after a group that fails: its last line names each that
-did. A run that does not pass, as
+cross-browser or production-host E2E suite. Preview groups use fresh browser contexts. A run that does not pass, as
 when a group fails, a started preview does not start or ends early, or the browser does not close, keeps its
 artifacts and names their folder: a screenshot and Playwright trace of a failing group, the Playwright CLI's output,
 and the started preview's log. When `SX_OUT` is set and not empty, as it is in a queue job, the folder is made there,
@@ -116,7 +112,7 @@ A run goes on past a failing scenario, each next one in a fresh tab, and ends no
 failed; `PLAYER_SMOKE_STOP_AT_FIRST=1`, for work on one scenario, stops it at its first failure. A later failure can
 come from what an earlier failed scenario left in the profile or the smoke's server; run such a scenario alone to tell.
 How often a scenario fails, `PLAYER_SMOKE_ONLY=scriptStorage PLAYER_SMOKE_TIMES=8` shows: it plays the one scenario that
-many times, each in a fresh browser, prints the count after each play, and ends with each failure's text and the count.
+many times, each in a fresh browser, and ends with each failure's text and the count.
 On a build with local changes Debug reads no recording: a run with a scenario of its rewind or recovery that failed
 nothing ends with 77, NOT PLAYED.
 
@@ -181,7 +177,7 @@ appear (its plan contains no photo-capture or camera-view instruction);
 checks
 script storage, a session kept across a reload with an image the script asked for, a kept session that stays kept when
 a quota refuses the first save of a session started over it (#4506), saved data exported and imported into
-a fresh profile, a session exported from one fresh profile and continued in another, also, on a second server over a package of one of the scripts in `tests/helpers/generated-waiting/modules/`, a session exported and continued in another profile (`ask`), a saved value found by a second play and after its export and import (`storage-default-waits`) the `lock-file` fixture played to its end, `media-start` with its audio, `media-cue-pass` with its cue and finish blocks, and with the fake camera the `capture` fixture, and, on the smoke's own server, played by the build that server generates from its files, the test package `porch` to its end, also in the development preview, and `button-press` with its button pressed, each showing what its source says, three damaged release tables refused at the start, one of them in the parent page and three of Debug's in Debug, a table of other code refused in all three, and a stop's place without its line of code where the server does not answer (`publishedFiles`), a package address with the Debug menu off, where only that switch is new, and its Debug room with live values, a storage edit, the end and Open in Debug (`debugMenuOff`, `debugRoom`), the rewind history's IndexedDB store, Debug's recording of every session with its sweep, stop and Clear (`debugRecording`) and what of it survives each way the browser's storage refuses it (`debugRecordingStorage`), readable text once photo
+a fresh profile, a session exported from one fresh profile and continued in another, also, on a second server over packages `tools/generated-build/write-package.mjs` writes, a session exported and continued in another profile (`ask`), a saved value found by a second play and after its export and import (`storage-default-waits`) the `lock-file` fixture played to its end, `media-start` with its audio, `media-cue-pass` with its cue and finish blocks, and with the fake camera the `capture` fixture, and, on the smoke's own server, played by the build that server generates from its files, the test package `porch` to its end, also in the development preview, and `button-press` with its button pressed, each showing what its source says, a package address with the Debug menu off, where only that switch is new, and its Debug room with live values, a storage edit, the end and Open in Debug (`debugMenuOff`, `debugRoom`), the rewind history's IndexedDB store, Debug's recording of every session with its sweep, stop and Clear (`debugRecording`) and what of it survives each way the browser's storage refuses it (`debugRecordingStorage`), readable text once photo
 colours and the vignette have settled, a stop by a fault of the engine's own, with its report and Exit (`ownFault`), destructive text on a dialog, each glyph pixel painted as a copy of the text laid out by the scenario's `LAYOUT` list paints it in the written colour on the written backing, and readable there (#4674; a layout property outside the list fails the scenario; the other places destructive text shows, colour transitions, displays other than 8-bit sRGB, and glyphs a stylesheet rule by tag, descendant or `::first-letter` hides on the copy as on the text are not claimed), a photo shown again from the Playroom's cache with its colour, the reading position
 while messages change and enter, and the camera with Chromium's two fake cameras, also the camera view's mirror and
 Switch camera buttons clicked on a phone-sized screen and a camera that stops delivering frames opening again. Firefox

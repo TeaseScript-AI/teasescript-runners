@@ -231,7 +231,6 @@ function expressionGuaranteesTemporaryEvaluation(value: unknown, temporaryId: nu
     case "angleUnit":
       return expressionGuaranteesTemporaryEvaluation(value.operand, temporaryId);
     case "typeTest":
-    case "testedPath":
       return expressionGuaranteesTemporaryEvaluation(value.value, temporaryId);
     case "binary":
       // The right operand of a short-circuit operator may not run.

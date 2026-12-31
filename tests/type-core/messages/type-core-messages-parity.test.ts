@@ -473,7 +473,7 @@ const INTENDED: readonly Intended[] = [
     matches: ({ current, named }) =>
       /^Speaker '[^']+' has no /.test(current) && !current.startsWith(`Speaker '${named.subject}'`),
     // (a receiver that is no stable path gets the sentence alone, #1195: a store into
-    // `people.random().n` sets another speaker's than the read takes)
+    // `people.random.n` sets another speaker's than the read takes)
     replacement: ({ named }) =>
       exact(
         stablePath(named.subject)
@@ -628,7 +628,7 @@ const CLASSIFIED: readonly string[] = [
   "let xs: integer?[] = [1]\nsay (xs + null).length\nexit\n",
   "let xs = [1]\nlet n = 1\nsay (xs + (n..(n + 2))).length\nexit\n",
   "let xs = [1]\nlet n = 1\nsay (((n + 1)..4) + xs).length\nexit\n",
-  "let lists = [[1]]\nsay (1..3) + lists.random()\nexit\n",
+  "let lists = [[1]]\nsay (1..3) + lists.random\nexit\n",
 ];
 
 test("each member, conversion and list fix of the current checker is kept on the classified pairs (#1241)", () => {

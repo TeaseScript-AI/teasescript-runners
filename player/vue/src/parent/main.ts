@@ -1,7 +1,6 @@
 import {
-  buildNamed,
-  loadManifest,
-  loadPublishedFile,
+  loadGeneratedBuild,
+  loadHallwayFacts,
   MissingPackage,
 } from "../../../../playground/package-catalog.js";
 import { randomUuid } from "../../../media/captured-media.js";
@@ -18,93 +17,83 @@ import {
 import { CONNECT_MS } from "../../../persistence/player-data/frame-port.js";
 import {
   admitFrame,
+  clearConfirmed,
+  clearReview,
   type FramePort,
   type ParentPage,
   type Reservation,
 } from "../../../persistence/player-data/parent-port.js";
 import { succession, type Turn } from "../../../succession.js";
-import type { TransferHost } from "../../../persistence/player-data/parent-transfers.js";
 import { pageMagnified } from "../interaction/pageMagnified";
 import { type Choices, type Chosen, hallway, type RoomOffer, type SavedData } from "./hallway";
 import { parentLaunch } from "./launch";
 import { type Choice, type DebugOn, type Mounted, teaseTabs, type View } from "./ownership";
-import { cardOf, LAST_SAVE, showTabMessage, SLOW_MS, UNREAD } from "./tab-message";
+import { cardOf, showTabMessage, SLOW_MS, UNREAD } from "./tab-message";
 
 // The host's parent page of a hosted Playroom (docs/DATA-AND-API.md "The parent's port"): it frames the Playroom of
 // the package the address asks for, on the Playroom's own origin, and keeps that Tease's data in its own database.
 const launch = await parentLaunch(new URLSearchParams(window.location.search));
 /** The scope of the Tease's `room`: the Playroom's, or the Debug room's beside it. */
 const scopeOf = (room: Room): Scope => ({ ...launch.scope, room });
-/**
- * The Tease's manifest: the build this page reads saves by, and that build's table, which only the review of an imported
- * session loads (`parent-transfers.ts`).
- */
-async function readTease() {
-  const id = launch.packageId;
-  const manifest = await loadManifest(id);
-  if (manifest === null) throw new Error("The server's published Tease is malformed.");
-  if ("incompatible" in manifest) throw new Error(manifest.incompatible);
-  const { identity } = manifest;
-  if (manifest.kind === "errors") return { kind: manifest.kind, identity, errors: manifest.errors };
-  if (manifest.kind === "unavailable") throw new Error(`Package '${id}': ${manifest.reason}`);
-  const release = manifest.build;
-  const tableOf: TransferHost["tableOf"] = async (form) => {
-    const named = form === "release" ? release : await buildNamed(id, form);
-    if ("reason" in named) return null;
-    return { code: named.code, table: await loadPublishedFile(id, named.table) };
-  };
-  return { kind: manifest.kind, identity, bound: { build: buildAuthority(release.code), tableOf } };
-}
-/** The Tease as `readTease` gives it, or why it could not be read: `missing` where the host has no such Tease. */
-const teaseRead = () =>
-  readTease().catch((error: unknown) => ({
-    kind: "unread" as const,
-    identity: null,
-    missing: error instanceof MissingPackage,
-    failure: error instanceof Error ? error.message : String(error),
-  }));
-type TeaseRead = Awaited<ReturnType<typeof teaseRead>>;
-/** What stops every way in, whatever the tabs do: the hallway shows it in place of its choices. */
-function stopsOf(read: TeaseRead): Choices | null {
-  switch (read.kind) {
-    case "playable":
-      return null;
-    case "errors":
-      return { kind: "cannotStart", errors: read.errors };
-    case "unread":
-      return {
-        kind: "cannotOpen",
-        missing: read.missing,
-        reason: read.missing ? null : read.failure,
-      };
-  }
-}
-/** One the parent cannot read refuses every keep, and its empty identity opens no Tease in the frame. */
-const UNREAD_BUILD: Extract<TeaseRead, { readonly kind: "playable" }>["bound"] = {
-  build: { identity: "", openSave: () => ({ refusal: "wrongBuild" }), refusedAt: new Map() },
-  tableOf: async () => null,
-};
-const opened = await teaseRead();
+// What the hallway shows of the Tease before any room opens: its title and author, and the errors that keep it from
+// starting; `missing` where the host has no such Tease, `null` where it could not say.
+const readFacts = () =>
+  loadHallwayFacts(launch.packageId).catch((error: unknown) =>
+    error instanceof MissingPackage ? ("missing" as const) : null,
+  );
+const facts = readFacts();
+// Why the build could not be read, which the hallway shows where its facts do not say more.
+let buildFailure: string | null = null;
+const readBuild = () =>
+  loadGeneratedBuild(launch.packageId).then((loaded) => {
+    if ("kind" in loaded) throw new Error(loaded.reason);
+    return buildAuthority(loaded.table, async () => {
+      const debug = await loadGeneratedBuild(launch.packageId, "debug");
+      return "kind" in debug ? null : debug.table;
+    });
+  });
 // The build this page binds for each frame's lifetime: the welcome names its kept identity, and the frame plays only
-// that build.
-let bound = opened.kind === "playable" ? opened.bound : UNREAD_BUILD;
-let identity = opened.identity;
-let stopped = stopsOf(opened);
+// that build. One the parent cannot read refuses every keep, and its empty identity opens no Tease in the frame.
+let build: Awaited<ReturnType<typeof readBuild>> = await readBuild().catch(
+  (error: unknown): Awaited<ReturnType<typeof readBuild>> => {
+    buildFailure = error instanceof Error ? error.message : String(error);
+    return {
+      identity: "",
+      openSave: () => ({ refusal: "wrongBuild" }),
+      openKeep: () => ({ refusal: "wrongBuild" }),
+      admitSave: async () => ({ refusal: "wrongBuild" }),
+    };
+  },
+);
+let known = await facts;
+let identity = known === null || known === "missing" ? null : known.identity;
+/** What stops every way in, whatever the tabs do: the hallway shows it in place of its choices. */
+const stopsOf = (facts: typeof known): Choices | null =>
+  facts === "missing"
+    ? { kind: "cannotOpen", missing: true, reason: null }
+    : facts !== null && facts.errors.length > 0
+      ? { kind: "cannotStart", errors: facts.errors }
+      : buildFailure !== null
+        ? { kind: "cannotOpen", missing: false, reason: buildFailure }
+        : null;
+let stopped = stopsOf(known);
 /**
  * Whether the hallway shows anew: a build published since this page read its own is served now, which the page then
  * binds with the Tease's facts for the next room (report 1 clause 2, 85146 on #5853; 91624 on #6099); or the build is
- * not served and the Tease cannot start or is gone, which the page shows over its own build (91824). Any other failed
- * request is a passing one: it leaves the page's build, and the choice is tried again.
+ * not served and the facts say the Tease cannot start or is gone, which the page shows over its own build (91824). Any
+ * other failed request leaves the page's build.
  */
 async function rebound(): Promise<boolean> {
-  const next = await teaseRead();
-  if (next.kind === "unread" && !next.missing) return false;
-  if (next.kind === "playable") {
-    if (next.bound.build.identity === bound.build.identity) return false;
-    bound = next.bound;
-  }
-  identity = next.identity;
-  stopped = stopsOf(next);
+  const next = await readBuild().catch(() => null);
+  if (next !== null && next.identity === build.identity) return false;
+  // A build the host no longer serves stops the hallway only where the Tease's facts say so, as on load (it does not
+  // compile, or it is gone); any other failed request is a passing one, and the choice is tried again.
+  const facts = await readFacts();
+  if (next === null && stopsOf(facts) === null) return false;
+  if (next !== null) build = next;
+  known = facts;
+  identity = known === null || known === "missing" ? null : known.identity;
+  stopped = stopsOf(known);
   showTitle();
   return true;
 }
@@ -347,7 +336,7 @@ function reserved(port: FramePort): Reservation {
         await leaving;
         const { showTransfer } = await import("./dialogs");
         if (!current()) return false;
-        close = showTransfer(asked, bound, {
+        close = showTransfer(asked, build, {
           current,
           closed: release,
           committing(work) {
@@ -416,15 +405,10 @@ if (!ended) history.replaceState({ hallway: true }, "");
 let shownView: View = { kind: "opening" };
 let hallwayReads = 0;
 // What the hallway's latest read offered its choices at, which a press binds its choice to: each room's kept revision,
-// and its saved revision, which its Clear binds too, and whether the Debug room was ever made; `null` while no choice is
-// offered.
+// and of the Debug room its saved revision, which its Clear binds too, and whether it was ever made; `null` while no
+// choice is offered.
 let offered: {
-  readonly normal: {
-    readonly kept: number;
-    readonly saved: number;
-    /** Whether a session not proved ended is kept, also one that Start is offered beside: Clear's question names it. */
-    readonly unfinished: boolean;
-  };
+  readonly normal: number;
   readonly debug: {
     readonly kept: number;
     readonly saved: number;
@@ -434,9 +418,6 @@ let offered: {
 } | null = null;
 // Whether that read offered the Playroom's Continue.
 let offersContinue = false;
-/** What the hallway offers for `session`, read in `room` at the `reviewed` kept revision, on the build the page binds. */
-const offerOf = (room: Room, { reviewed, session }: Awaited<ReturnType<typeof data.selected>>) =>
-  keptOffer(bound.build, room, reviewed.keptRevision, session);
 // The room the tenure's frame plays, or played last: its title names it, and the hallway after it takes the focus to its
 // group.
 let shownRoom: Room = "normal";
@@ -452,7 +433,7 @@ function showTitle() {
 }
 /** How long a welcomed room may take to say it prepared the player's choice. A proposal: the owner sets it. */
 const PREPARE_MS = 30_000;
-/** How long the hallway waits for its read of the selection (92775 on #5853, point 7). */
+/** How long the hallway waits for its read of the selection and its admission (92775 on #5853, point 7). */
 const OFFER_MS = 10_000;
 // The tabs' check, as when the page is shown again (`onWake`).
 let recheck = () => {};
@@ -463,10 +444,10 @@ const tabs = teaseTabs(
     claim: () => data.claim(launch.scope),
     keptRevision: async (room) => (await data.revisions(scopeOf(room))).keptRevision,
     async sourceCut() {
-      const found = await data.selected(launch.scope);
-      const { reviewed } = found;
+      const { session, reviewed } = await data.selectedForClear(launch.scope);
       // The hallway's Continue rule, for the build the Debug room opens.
-      return offerOf("normal", found).entry === "continue"
+      const offer = await keptOffer(build, session);
+      return offer.entry === "continue"
         ? { kept: reviewed.keptRevision, saved: reviewed.savedRevision }
         : null;
     },
@@ -483,7 +464,6 @@ const tabs = teaseTabs(
           throw error;
         },
       ),
-    refused: ({ room = "normal", kept }) => void bound.build.refusedAt.set(room, kept),
     mount(epoch, { room = "normal", entry, kept }, live, events) {
       const next = document.createElement("iframe");
       next.title = room === "debug" ? "TeaseScript Debug room" : "TeaseScript Playroom";
@@ -512,7 +492,7 @@ const tabs = teaseTabs(
         launch.frameOrigin,
         scopeOf(room),
         epoch,
-        bound.build,
+        build,
         data,
         {
           admits: live,
@@ -579,18 +559,6 @@ const tabs = teaseTabs(
             port.begin();
           } else owedBegin = () => frame === next && port.begin();
         },
-        async leave() {
-          next.dataset["room"] = "left";
-          next.inert = true;
-          if (document.fullscreenElement === next) void document.exitFullscreen().catch(() => {});
-          let waiting: ReturnType<typeof setTimeout> | undefined;
-          // A keep that does not end, as from a script that does not answer, is given up; the hallway's read follows.
-          await Promise.race([
-            port.leave(),
-            new Promise<void>((ended) => (waiting = setTimeout(ended, OFFER_MS))),
-          ]);
-          clearTimeout(waiting);
-        },
         remove() {
           clearTimeout(deadline);
           removal.disconnect();
@@ -621,7 +589,7 @@ const tabs = teaseTabs(
         identity,
         cardOf(view) !== null
           ? { kind: "card" }
-          : view.kind === "hallway" || view.kind === "leaving"
+          : view.kind === "hallway"
             ? { kind: "reading" }
             : { kind: "waiting" },
         press,
@@ -639,12 +607,6 @@ const tabs = teaseTabs(
         tabs.act();
       })();
     });
-    if (view.kind === "leaving")
-      setTimeout(() => {
-        if (shownView !== view) return;
-        hall.show(identity, { kind: "waiting" }, press, undefined, shownRoom);
-        status.textContent = LAST_SAVE;
-      }, SLOW_MS);
     if (view.kind === "hallway" && stopped === null) void showOffer(hallwayReads);
     // A check may still go on with the press (its take found the Tease let go meanwhile): its marker stays until then.
     if (!["opening", "playing", "ending", "checking"].includes(view.kind)) retire();
@@ -663,30 +625,26 @@ const tabs = teaseTabs(
 );
 /**
  * Shows what the hallway offers, each room's group by one rule, while `read` is its latest read: a choice only from a
- * read that succeeded; a read refused offers none, and its card's Try again reads again (91351 on #5853, clause 1). A
- * session kept with another build is judged by the build the host serves now, which the page then binds (`rebound`,
- * 92047 on #6099).
+ * read that succeeded; a read refused, or an admission it could not decide, offers none, and its card's Try again reads
+ * again (91351 on #5853, clause 1). A session kept with another build is judged by the build the host serves now, which
+ * the page then binds (`rebound`, 92047 on #6099).
  */
 async function showOffer(read: number) {
   let deadline: ReturnType<typeof setTimeout> | undefined;
-  const otherBuild = (found: Awaited<ReturnType<typeof data.selected>> | null) =>
-    found?.session != null &&
-    !found.session.ended &&
-    found.session.identity !== bound.build.identity;
+  const otherBuild = (found: Awaited<ReturnType<typeof data.selectedForClear>> | null) =>
+    found?.session != null && !found.session.ended && found.session.identity !== build.identity;
   const observed = await Promise.race([
     // After a leave the read sees the room's last writes: the database starts it only after every write transaction
     // begun before it ended, and the retired port refuses a write not yet in one (93306 on #6099).
     (async () => {
-      const playroom = await data.selected(launch.scope);
-      const debugRoom = launch.debug ? await data.selected(scopeOf("debug")) : null;
+      const playroom = await data.selectedForClear(launch.scope);
+      const debugRoom = launch.debug ? await data.selectedForClear(scopeOf("debug")) : null;
       const stored = launch.debug ? await data.reviewOf(scopeOf("debug")) : null;
       if (otherBuild(playroom) || otherBuild(debugRoom)) await rebound();
-      const debugOffer = debugRoom === null ? null : offerOf("debug", debugRoom);
+      const debugOffer = debugRoom === null ? null : await keptOffer(build, debugRoom.session);
       return {
-        offer: offerOf("normal", playroom),
+        offer: await keptOffer(build, playroom.session),
         kept: playroom.reviewed.keptRevision,
-        saved: playroom.reviewed.savedRevision,
-        unfinished: playroom.session !== null && !playroom.session.ended,
         debug:
           debugRoom === null || debugOffer === null || stored === null
             ? null
@@ -707,7 +665,7 @@ async function showOffer(read: number) {
               },
       };
     })().catch(() => null),
-    // A read with no answer by then offers none either.
+    // A read or an admission with no answer by then, as a reply lost, offers none either.
     new Promise<null>((ended) => (deadline = setTimeout(() => ended(null), OFFER_MS))),
   ]);
   clearTimeout(deadline);
@@ -725,8 +683,8 @@ async function showOffer(read: number) {
     hall.show(identity, stopped, press, undefined, shownRoom);
     return;
   }
-  const { offer, kept, saved, unfinished, debug } = observed;
-  offered = { normal: { kept, saved, unfinished }, debug };
+  const { offer, kept, debug } = observed;
+  offered = { normal: kept, debug };
   offersContinue = offer.entry === "continue";
   const choices: Choices = {
     kind: "offer",
@@ -757,9 +715,8 @@ let savedOpen = false;
 async function openSaved(action: SavedData, room: Room, button: HTMLButtonElement) {
   if (savedOpen) return;
   savedOpen = true;
-  // Clear binds the offer it was pressed on, kept through its question.
-  const at = offered?.[room] ?? null;
-  const endsSession = room === "debug" || offered?.normal.unfinished === true;
+  // The Debug room's Clear binds the offer it was pressed on, kept through its question.
+  const at = offered?.debug ?? null;
   // Current while its dialog is open: a read of the hallway meanwhile, as at a wake, leaves it so; a press cannot come
   // while the dialog covers the choices, and the commit's epoch and lock query refuse what another tab took.
   const current = () => savedOpen;
@@ -769,15 +726,17 @@ async function openSaved(action: SavedData, room: Room, button: HTMLButtonElemen
   try {
     const { showConfirm, showTransfer } = await import("./dialogs");
     if (!current()) return;
-    if (action === "clear")
+    if (action === "clear" && room === "debug")
       changed =
         at !== null &&
-        (await clearRoom(
-          room,
+        (await clearDebugRoom(
           at,
-          () => showConfirm({ kind: "clear", room, endsSession, dark, hallway: true }),
+          (asked) => showConfirm({ kind: "clear", room, ...asked }),
+          dark,
           current,
         ));
+    else if (action === "clear")
+      changed = await clearHere((asked) => showConfirm({ kind: "clear", ...asked }), dark, current);
     else
       await new Promise<void>((closed) =>
         showTransfer(
@@ -795,7 +754,7 @@ async function openSaved(action: SavedData, room: Room, button: HTMLButtonElemen
             scope: launch.scope,
             data,
           },
-          bound,
+          build,
           {
             current,
             closed,
@@ -826,33 +785,72 @@ async function openSaved(action: SavedData, room: Room, button: HTMLButtonElemen
   }
 }
 /**
- * The hallway's Clear of `room`, its session with its saved data (97671 on #6097): its question where no tab plays the
- * Tease, checked again after it, then the commit at both revisions of the offer `at` it was pressed on, marking the
- * recordings the next room deletes. Resolves whether the hallway reads again, also where the room moved since (`stale`);
- * not where the player declined or another tab plays the Tease, which the tabs' check then shows.
+ * Clear from the hallway: its question once Clear's review read the Tease (none where a session can continue now), then
+ * the commit under the Tease's epoch, where no tab plays it, marking the recordings the next room deletes (`owes`).
+ * Resolves whether it cleared: not where the player declined, nor where a session can continue or another tab plays the
+ * Tease, which the tabs' check then shows; rejects where its review or commit failed.
  */
-async function clearRoom(
-  room: Room,
-  at: { readonly kept: number; readonly saved: number },
-  ask: () => { readonly answer: Promise<boolean> },
+async function clearHere(
+  ask: (asked: { readonly dark: boolean; readonly hallway: true }) => {
+    readonly answer: Promise<boolean>;
+  },
+  dark: boolean,
   current: () => boolean,
 ): Promise<boolean> {
-  const playedElsewhere = async () => {
-    const played = await playingElsewhere(launch.scope);
-    if (played) recheck();
-    return played;
-  };
-  if ((await playedElsewhere()) || !(await ask().answer) || !current()) return false;
+  const review = await clearReview(data, launch.scope, build);
+  if (review.continueOffered) {
+    recheck();
+    return false;
+  }
+  if (!(await ask({ dark, hallway: true }).answer) || !current()) return false;
   const epoch = await data.epoch(launch.scope);
-  if (await playedElsewhere()) return false;
+  if (await playingElsewhere(launch.scope)) {
+    recheck();
+    return false;
+  }
+  const operationId = randomUuid();
+  await clearConfirmed(
+    data,
+    launch.scope,
+    { id: randomUuid(), epoch },
+    build,
+    operationId,
+    digestOf(["saved.clear", review.savedRevision]),
+    review,
+    data.durable,
+    current,
+  );
+  return true;
+}
+/**
+ * The Debug room's Clear (97821 on #6097): its question, then, where no tab plays the Tease, the commit under its epoch
+ * at both revisions of the offer `at` it was pressed on (`PlayerData.clear`'s session form). Resolves whether the
+ * hallway reads again: also where the room moved since (`stale`), asking nothing again; not where the player declined
+ * or another tab plays the Tease, which the tabs' check then shows.
+ */
+async function clearDebugRoom(
+  at: NonNullable<NonNullable<typeof offered>["debug"]>,
+  ask: (asked: { readonly dark: boolean; readonly hallway: true }) => {
+    readonly answer: Promise<boolean>;
+  },
+  dark: boolean,
+  current: () => boolean,
+): Promise<boolean> {
+  if (!(await ask({ dark, hallway: true }).answer) || !current()) return false;
+  const epoch = await data.epoch(launch.scope);
+  if (await playingElsewhere(launch.scope)) {
+    recheck();
+    return false;
+  }
   try {
     await data.clear(
-      scopeOf(room),
+      scopeOf("debug"),
       { id: randomUuid(), epoch },
       randomUuid(),
       digestOf(["saved.clear", "session", at.kept, at.saved]),
-      { keptRevision: at.kept, savedRevision: at.saved },
-      room === "normal" && data.durable,
+      { keptRevision: at.kept, savedRevision: at.saved, continueOffered: false },
+      false,
+      true,
     );
   } catch (error) {
     if (!(
@@ -875,7 +873,7 @@ async function enter(choice: Chosen, room: Room) {
   if (at === null || (room === "debug" && debug === null)) return;
   const chosen: Choice =
     room === "normal"
-      ? { entry: choice, kept: at.normal.kept }
+      ? { entry: choice, kept: at.normal }
       : choice === "start" && !debug!.made
         ? { room, entry: "start", kept: debug!.kept, copied: "saved" }
         : { room, entry: choice, kept: debug!.kept };
@@ -918,7 +916,7 @@ async function debugOn(port: FramePort, dark: boolean) {
   if (held === null) return;
   let granted: DebugOn | null = null;
   try {
-    const seen = await data.selected(scopeOf("debug")).catch(() => null);
+    const seen = await data.selectedForClear(scopeOf("debug")).catch(() => null);
     if (seen === null) return;
     const { session, reviewed } = seen;
     if (session !== null && !(await held.confirm({ kind: "overwrite", dark }).catch(() => false)))

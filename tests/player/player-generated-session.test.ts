@@ -3,9 +3,11 @@ import test, { before, type TestContext } from "node:test";
 import { effectScope, type Ref } from "vue";
 
 import {
+  keepsImports,
   keptSession,
   memoryKeptSessionStore,
-  type SavedDataStore,
+  sessionImports,
+  type KeptSessionStore,
   type SessionImports,
 } from "../../player/persistence/kept-sessions.js";
 import { INSTRUCTION_PLAN_FORMAT, INSTRUCTION_PLAN_VERSION } from "../../src/plan/model.js";
@@ -25,10 +27,16 @@ import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import type { PlayerRuntimeSessionOptions } from "../../player/runtime/runtime-adapter.js";
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
+import {
+  PUBLISHED_SCRIPT_FORMAT,
+  PUBLISHED_SCRIPT_VERSION,
+} from "../../playground/package-catalog.js";
 import { stateTooLarge } from "../../src/runtime/snapshot/checkpoint-json.js";
+import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import type { PlanStart } from "../helpers/prepared-plan.js";
 import { readForImport, type SessionRead } from "../helpers/player/transfer-read.js";
+import { headGenerations } from "../helpers/player/import-storage.js";
 import { waitingPlan } from "../helpers/generated-waiting/waiting-side.js";
 import { fixedStartSeeds } from "../helpers/player/start-seed.js";
 import { rewrittenSave } from "../helpers/runtime/rewritten-save.js";
@@ -41,8 +49,7 @@ import {
   until,
   withinHostTime,
 } from "../helpers/player/worker-topology.js";
-import { buildOfPlan, manifestFor, packageOf } from "../helpers/player/generated-builds.js";
-import type { PublishedBuild } from "../../player/publication/manifest.js";
+import { packageOf, buildOfPlan } from "../helpers/player/generated-builds.js";
 
 /*
  * A session of generated code played by the real composable (#2831): kept at the hidden page while it waits, continued
@@ -71,7 +78,7 @@ interface GeneratedHost {
   loadScriptStorage(): Promise<void>;
   prepareGeneratedPackage(
     id: string,
-    named: PublishedBuild,
+    plan: string,
     build?: string,
   ): Promise<{ readonly result: { readonly kind: string; readonly plan?: string } }>;
   prepareScript(plan: string, create: PlanStart): Promise<void>;
@@ -97,7 +104,7 @@ let usePlayerSession: (options: {
   readonly bridge: Promise<PlayerBridge>;
   readonly nextConnection?: () => Promise<PlayerBridge>;
   readonly scriptStorage?: ScriptStorageProvider;
-  readonly keptSessions?: SavedDataStore;
+  readonly keptSessions?: KeptSessionStore;
   readonly sessionImports?: SessionImports;
   readonly room?: "normal" | "debug";
   readonly debug?: boolean;
@@ -217,7 +224,6 @@ function browser(context: TestContext) {
   const document = Object.assign(new EventTarget(), { visibilityState: "visible" });
   const surface = {
     document,
-    location: new URL("http://127.0.0.1/"),
     window: new EventTarget(),
     Audio: class extends EventTarget {
       src = "";
@@ -254,7 +260,7 @@ function browser(context: TestContext) {
  */
 async function page(
   context: TestContext,
-  kept: SavedDataStore,
+  kept: KeptSessionStore,
   bridge: Promise<PlayerBridge>,
   nextConnection?: () => Promise<PlayerBridge>,
   place: { readonly scope?: string; readonly room?: "debug"; readonly debug?: boolean } = {},
@@ -266,16 +272,23 @@ async function page(
       ...(nextConnection === undefined ? {} : { nextConnection }),
       ...(place.room === undefined ? {} : { room: place.room }),
       ...(place.debug === undefined ? {} : { debug: place.debug }),
-      scriptStorage: { scope: place.scope ?? generatedScope(), load: async () => [] },
+      scriptStorage: {
+        scope: place.scope ?? generatedScope(),
+        load: async () => [],
+        write: async () => {},
+        replace: async () => {},
+        clear: async () => {},
+      },
       keptSessions: kept,
-      sessionImports: kept,
+      // Session imports over the kept sessions, whose values' head is kept in memory.
+      ...(keepsImports(kept) ? { sessionImports: sessionImports(kept, headGenerations()) } : {}),
     }),
   )!;
   context.after(() => scope.stop());
   await player.loadScriptStorage();
   const prepared = await player.prepareGeneratedPackage(
     "wait-say",
-    packageBuilds()["wait-say"]!.named,
+    validatedPlanSha256(waitingPlan("wait-say")),
   );
   const plan = prepared.result.plan;
   assert.ok(plan !== undefined, "the script was prepared");
@@ -315,7 +328,7 @@ async function waitsAfterBefore(player: GeneratedHost) {
 }
 
 /** Waits until the store keeps the waiting session of the generated route's scope, with the hidden page's keep. */
-async function keptWaiting(kept: SavedDataStore) {
+async function keptWaiting(kept: KeptSessionStore) {
   for (const within = withinHostTime(); ;) {
     const stored = await kept.session(generatedScope());
     if (stored !== null && stored.events.length > 0) return stored;
@@ -358,7 +371,6 @@ test("a waiting session of generated code kept at the hidden page offers Continu
       snapshotJson: JSON.stringify(save),
       eventsFrom: 0,
       eventsJson: stored.events.map((event) => JSON.stringify(event)),
-      values: { rows: [], changed: [], at: kept.placeSeen(generatedScope()) },
     });
   };
   /** What a reload offers, and why Start shows, once `change` changed the kept session, by the build `bridge` loads. */
@@ -603,16 +615,23 @@ test("a waiting session of generated code exported as a session transfer is impo
   assert.equal(second.player.hostError.value, null);
 });
 
-test("a package address prepares the generated build that the server's manifest names: the current page's offers Start; an absent build, one other than the build a hosted frame's parent bound, or one whose module throws an error whose name or message is not a string, is refused before Start, and files that do not compile show their card (#3155, #1695, #4984, #5456)", async (context) => {
+test("a package address prepares only the generated build of the plan the server published: the current page's offers Start; an absent or stale build, one other than the build a hosted frame's parent bound, or one whose module throws an error whose name or message is not a string, is refused before Start, files that do not compile show their card, and a publication whose plan's hash is malformed asks for none; none falls back to the interpreter (#3155, #1695, #4984, #5456)", async (context) => {
   browser(context);
-  // The manifest each page loads names `wait-say`'s build; `absent` has none in the host; `named`'s and `messaged`'s
-  // module throws; `broken`'s files do not compile.
-  const waitSay = packageBuilds()["wait-say"]!;
-  const manifest = manifestFor(waitSay);
-  const { build: _, ...unbuilt } = manifest;
-  const errors = [
-    { path: "main.tease", line: 1, column: 1, severity: "error", code: "TSV002", message: "M" },
-  ];
+  const waitSay = validatedPlanSha256(waitingPlan("wait-say"));
+  const wait = validatedPlanSha256(waitingPlan("wait"));
+  // The published script each page loads, while the server builds `wait-say` for `current`, `bound` and `stale`:
+  // `stale` published `wait`, its files changed since; `absent` has no build; `named`'s and `messaged`'s module throws;
+  // `broken`'s files do not compile; `unhashed` names a plan in no hash's form.
+  const published = new Map<string, unknown>([
+    ["current", { kind: "prepared", planSha256: waitSay }],
+    ["bound", { kind: "prepared", planSha256: waitSay }],
+    ["named", { kind: "prepared", planSha256: waitSay }],
+    ["messaged", { kind: "prepared", planSha256: waitSay }],
+    ["absent", { kind: "prepared", planSha256: waitSay }],
+    ["stale", { kind: "prepared", planSha256: wait }],
+    ["broken", { kind: "notCompiled", diagnostics: [] }],
+    ["unhashed", { kind: "prepared", planSha256: "wrong" }],
+  ]);
   const caches: (string | null)[] = [];
   const previous = Object.getOwnPropertyDescriptor(globalThis, "fetch");
   Object.defineProperty(globalThis, "fetch", {
@@ -620,8 +639,18 @@ test("a package address prepares the generated build that the server's manifest 
     writable: true,
     value: async (input: string | URL, init?: { readonly cache?: string }) => {
       caches.push(init?.cache ?? null);
-      const broken = String(input).endsWith("/dev-package/broken/manifest.json");
-      return Response.json(broken ? { ...unbuilt, errors } : manifest);
+      const id = /\/dev-package\/([^/]+)\/published\.json$/u.exec(String(input))?.[1] ?? "";
+      const catalog = { images: [], media: [], sources: [], unreadable: [] };
+      const identity = { title: null, author: null };
+      const result = published.get(id);
+      const body = {
+        format: PUBLISHED_SCRIPT_FORMAT,
+        version: PUBLISHED_SCRIPT_VERSION,
+        catalog,
+        identity,
+        result,
+      };
+      return new Response(JSON.stringify(body));
     },
   });
   context.after(() => {
@@ -630,32 +659,42 @@ test("a package address prepares the generated build that the server's manifest 
   });
   // Each page on its own engine's host, of one set of builds; its preparations are counted, and it waits for its notice
   // or its Start.
+  const builds = packageBuilds();
   const open = async (id: string, bound?: string) => {
     // `named`'s and `messaged`'s module throws an error whose name, or message, is not a string (#4984).
     const thrown = { named: "{ name: 5 }", messaged: "{ message: 17 }" }[id];
     const bridge = inProcessBackend({
       packageBuild: async (asked) => {
-        if (asked === "absent")
+        const build = ["current", "bound", "stale", "named", "messaged"].includes(asked)
+          ? builds["wait-say"]
+          : undefined;
+        if (build === undefined)
           throw new Error(`The server has no generated build of package '${asked}'.`);
-        if (thrown === undefined) return waitSay;
+        if (thrown === undefined) return build;
         const statement = `throw Object.assign(new Error("Missing module configuration"), ${thrown});`;
-        return { ...waitSay, module: `${waitSay.module}\n${statement}\n` };
+        return { ...build, module: `${build.module}\n${statement}\n` };
       },
     });
     const scope = effectScope();
     const player = scope.run(() =>
       usePlayerSession({
         bridge,
-        scriptStorage: { scope: `development-package:${id}`, load: async () => [] },
+        scriptStorage: {
+          scope: `development-package:${id}`,
+          load: async () => [],
+          write: async () => {},
+          replace: async () => {},
+          clear: async () => {},
+        },
         keptSessions: memoryKeptSessionStore(),
       }),
     )!;
     const asked: string[] = [];
     const counted: GeneratedHost = {
       ...player,
-      prepareGeneratedPackage: (package_, named, build) => {
-        asked.push(named.code.plan);
-        return player.prepareGeneratedPackage(package_, named, build);
+      prepareGeneratedPackage: (package_, plan, build) => {
+        asked.push(plan);
+        return player.prepareGeneratedPackage(package_, plan, build);
       },
     };
     try {
@@ -686,14 +725,15 @@ test("a package address prepares the generated build that the server's manifest 
       scope.stop();
     }
   };
+  // The published hash is the one the build's table has.
   const current = await open("current");
-  assert.deepEqual(current.asked, [waitSay.named.code.plan]);
+  assert.deepEqual(current.asked, [waitSay]);
   assert.deepEqual(
     { failure: current.failure, activation: current.activation },
     { failure: null, activation: "start" },
   );
   const absent = await open("absent");
-  assert.deepEqual(absent.asked, [waitSay.named.code.plan]);
+  assert.deepEqual(absent.asked, [waitSay]);
   assert.deepEqual(absent.failure, {
     title: "This Tease can't be opened",
     summary: "Something went wrong while loading this Tease. Please reload the page to try again.",
@@ -710,6 +750,20 @@ test("a package address prepares the generated build that the server's manifest 
         "Something went wrong while loading this Tease. Please reload the page to try again.",
       problems: [{ message }],
     });
+  const stale = await open("stale");
+  assert.deepEqual(stale.asked, [wait]);
+  assert.notEqual(wait, waitSay);
+  assert.deepEqual(stale.failure, {
+    title: "This Tease can't be opened",
+    summary: "Something went wrong while loading this Tease. Please reload the page to try again.",
+    problems: [
+      {
+        message:
+          "The server's generated build of package 'stale' is of other files than this page loaded.",
+      },
+    ],
+  });
+  assert.equal(stale.session, null);
   // A build of the published plan whose identity is not the one the parent bound: another generator, say.
   const unbound = await open("bound", "another build");
   assert.deepEqual(unbound.failure.problems, [
@@ -723,7 +777,16 @@ test("a package address prepares the generated build that the server's manifest 
   const broken = await open("broken");
   assert.deepEqual(broken.asked, []);
   assert.equal(broken.failure.title, "This Tease can't start");
-  assert.deepEqual(new Set(caches), new Set(["no-store"]));
+  const unhashed = await open("unhashed");
+  assert.deepEqual(unhashed.asked, []);
+  assert.equal(unhashed.failure.title, "This Tease can't be opened");
+  assert.deepEqual(unhashed.failure.problems, [
+    { message: "The server's published Tease is malformed." },
+  ]);
+  assert.deepEqual(
+    caches,
+    Array.from(published.keys(), () => "no-store"),
+  );
 });
 
 for (const topology of TOPOLOGIES)
@@ -884,7 +947,6 @@ test("a session of generated code kept with Debug's flag on continues on a page 
     }),
     eventsFrom: 0,
     eventsJson: stored.events.map((event) => JSON.stringify(event)),
-    values: { rows: [], changed: [], at: kept.placeSeen(generatedScope()) },
   });
   const sent: { readonly op: string; readonly args: unknown }[] = [];
   const bridge = generatedBackend((port) => ({

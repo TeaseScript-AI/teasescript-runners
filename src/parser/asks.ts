@@ -13,7 +13,6 @@ import type {
 import type { SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "./statement-parser.js";
-import { askArguments } from "../capture-call.js";
 import { staticText } from "../expression-children.js";
 import { KEYWORD_TOKENS, isIdentifierPart, isIdentifierStart } from "../language-facts.js";
 import {
@@ -846,7 +845,11 @@ export function* parseAskImageForm(parser: Parser): ParseTask<CallExpression | n
     parser.withinDelimiters(parser.finishCall(parser.identifier(command), parser.advance())),
   );
   if (presentation === null) return Object.freeze({ ...call, ...asked });
-  if (!askArguments(call).some(({ name }) => name === "message"))
+  if (
+    !call.arguments.some(
+      (argument) => argument.kind === "positionalArgument" || argument.name.name === "message",
+    )
+  )
     reportQuestionlessPresentation(parser, command, presentation);
   return Object.freeze({ ...call, ...asked, presentation });
 }

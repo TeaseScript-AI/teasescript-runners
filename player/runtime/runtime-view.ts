@@ -554,10 +554,6 @@ export function playerRuntimeAwaitsHost(
   );
 }
 
-/** Whether `session` has nothing more to play; one paused at its first draw is `ready` and has. */
-export const hasEnded = ({ state }: { readonly state: Pick<PlayerRunnerView, "status"> }) =>
-  state.status === "halted" || state.status === "failed";
-
 /**
  * Whether the session waits for the player or for time, and for nothing else: the states at which Debug's rewind admits
  * a Back (decision 84435 point 1). It waits at an ask, a lock's dialog, a wait, a reading time or a media wait, or has
@@ -958,7 +954,6 @@ export function playerRuntimeForm(session: PlayerSessionView): PlayerFormPresent
         pressed: false,
         state: value === null ? null : formValueText(value, presentation),
         states: Object.freeze([]),
-        shown: null,
         optional: field.optional,
         editing,
         ...(field.background === undefined ? {} : { authoredFill: field.background }),
@@ -977,7 +972,6 @@ export function playerRuntimeForm(session: PlayerSessionView): PlayerFormPresent
       pressed: value === true,
       state: option?.text ?? null,
       states: Object.freeze(field.options?.map((candidate) => candidate.text) ?? []),
-      shown: typeof value === "number" ? value : null,
       optional: false,
       editing: false,
       ...(authoredFill === undefined ? {} : { authoredFill }),

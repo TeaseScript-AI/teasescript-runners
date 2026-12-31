@@ -20,7 +20,6 @@ import {
 import type { KeptSessionStore } from "../../player/persistence/kept-sessions.js";
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
 import type { SerializableRuntimeValue } from "../../src/index.js";
-import { type HeldValues, keptBeside } from "../helpers/player/kept-beside.js";
 import { FakeMediaRepository } from "../helpers/player/media/fake-media-repository.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { answerWith, type Intent } from "../helpers/player/player-input.js";
@@ -188,7 +187,7 @@ async function answer(host: ImageHost, reference: string) {
 test("a chosen image is session media: kept durably only when saved, and released when the Playroom unmounts", async (context) => {
   stubBrowser(context);
   const entries = new Map<string, SerializableRuntimeValue>();
-  const provider: HeldValues = {
+  const provider: ScriptStorageProvider = {
     scope: "images",
     load: async () => [...entries].map(([key, value]) => ({ key, value })),
     write: async (key, value) =>
@@ -205,7 +204,6 @@ test("a chosen image is session media: kept durably only when saved, and release
     usePlayerSession({
       bridge: inProcessBackend(),
       scriptStorage: provider,
-      keptSessions: keptBeside(provider),
       capturedMedia: { repository },
       decodeImage: async () => ({ width: 2, height: 2 }),
     }),
@@ -213,12 +211,13 @@ test("a chosen image is session media: kept durably only when saved, and release
   assert.ok(host);
   context.after(() => scope.stop());
   await host.loadScriptStorage();
-  const create = await sourceStart(
-    host.bridge,
-    'let first = askImage("First")\nlet second = askImage("Second")\nsave second as "kept"\nexit',
-    () => host.scriptStorageOptions(),
+  host.prepare(
+    await sourceStart(
+      host.bridge,
+      'let first = askImage("First")\nlet second = askImage("Second")\nsave second as "kept"\nexit',
+      () => host.scriptStorageOptions(),
+    ),
   );
-  await host.prepareScript(create.plan, create);
   await host.activate();
   assert.equal(playerRuntimeForeground(host.session.value!)?.kind, "ask-image");
 
@@ -231,7 +230,7 @@ test("a chosen image is session media: kept durably only when saved, and release
   await answer(host, first);
   const second = await chosen(host, "second.png");
   await answer(host, second);
-  await until(() => entries.has("kept"), "the ended session was not kept");
+  await until(() => host.session.value?.state.status === "halted", "the save was not serviced");
 
   // Only the saved image became durable, under the script's storage scope.
   assert.deepEqual([...entries], [["kept", second]]);

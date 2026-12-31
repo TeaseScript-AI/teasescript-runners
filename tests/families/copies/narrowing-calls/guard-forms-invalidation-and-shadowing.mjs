@@ -143,8 +143,8 @@ export const cases = [
     "let xs = [null, 3]\nlet index = 1\nif xs[index + 0] != null { \nsay xs[index + 0] }\nexit\n",
   ],
   [
-    "path/xs.random()/control",
-    "let xs = [null, 3]\nif xs.random() != null { \nsay xs.random() }\nexit\n",
+    "path/xs.random/control",
+    "let xs = [null, 3]\nif xs.random != null { \nsay xs.random }\nexit\n",
   ],
   ["mutator/add(4)", "let xs = [null, 3]\nif xs[1] != null { xs.add(4)\nsay xs[1] }\nexit\n"],
   ["mutator/clear()", "let xs = [null, 3]\nif xs[1] != null { xs.clear()\nsay xs[1] }\nexit\n"],
@@ -673,7 +673,7 @@ export const recorded = {
     ],
   ],
   sources: 198,
-  sha256: "1aa17c689418b14cd34b34b02562d106b2b274cdf9e308ac90031f2f1b7bba9a",
+  sha256: "16da02296aaf7a316d08f3787a39c42460218f8bab1af6b3ae971f45a27130b1",
   dropped: [
     [
       "66405dbb3af2d849163946ac799643e1ef32554fe3ce3ac4d2ba74a62c14f7c7",
