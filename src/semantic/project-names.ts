@@ -1,5 +1,6 @@
 import type {
   Block,
+  EnumDeclaration,
   ForStatement,
   FunctionDeclaration,
   GlobalStatement,
@@ -23,7 +24,13 @@ import { textsMayName, textsMayReach, type UnreadablePackageFile } from "../proj
 import type { ProjectProgram, SemanticValidationOptions } from "../semantic.js";
 import type { SourceSpan } from "../source.js";
 import { PLAYER } from "../speaker-terms.js";
-import { LEAVES_TYPES_CHECKABLE, semanticCode, type NamePassCode } from "./diagnostics.js";
+import {
+  LEAVES_TYPES_CHECKABLE,
+  semanticCode,
+  type NamePassCode,
+  type NamePassWarningCode,
+} from "./diagnostics.js";
+import type { KeyUse } from "./key-ids.js";
 import { ProjectFiles } from "./nearest-file.js";
 import { SemanticScope, type Binding, type ProjectDeclaration } from "./scope.js";
 
@@ -61,6 +68,7 @@ function declaredNames(
     // EVIDENCE: invariant: the parser gives each kind named here only to its own node; any other node takes no case.
     const declaration = node as
       | Block
+      | EnumDeclaration
       | ForStatement
       | FunctionDeclaration
       | GlobalStatement
@@ -83,6 +91,7 @@ function declaredNames(
       case "letStatement":
         add(declaration.name, declaration, blocks.get(declaration));
         break;
+      case "enumDeclaration":
       case "globalStatement":
       case "labelStatement":
       case "speakerDeclaration":
@@ -126,6 +135,9 @@ export class ProjectNames {
 
   /** The lists of files already in `referencedScripts`, each added once. */
   readonly #referred = new WeakSet<readonly string[]>();
+
+  /** Every `load`, `save` and `delete` of the validated files, with its file. */
+  readonly keyUses = new Map<KeyUse, number>();
 
   /** The files each `script(...)` text with `${...}` may name, by the texts around its `${...}`. */
   readonly #patterns = new Map<string, readonly string[]>();
@@ -368,5 +380,9 @@ export class ProjectNames {
     const diagnostic = createDiagnostic(DiagnosticSeverity.Error, code, message, span);
     if (checkable) LEAVES_TYPES_CHECKABLE.add(diagnostic);
     this.diagnostics[file]!.push(diagnostic);
+  }
+
+  public warn(file: number, code: NamePassWarningCode, message: string, span: SourceSpan): void {
+    this.diagnostics[file]!.push(createDiagnostic(DiagnosticSeverity.Warning, code, message, span));
   }
 }
