@@ -95,7 +95,7 @@ test("globals and speakers are set up before the story: main.tease first, then b
       {
         path: "main.tease",
         source: [
-          'say "${first} ${second} ${third} ${fromHandler} ${fromAsk} ${bell.firstName} ${host.lastName}"',
+          'say "${first} ${second} ${third} ${fromHandler} ${host.lastName}"',
           "first = 7",
           "again()",
           'say "${first}"',
@@ -121,10 +121,6 @@ test("globals and speakers are set up before the story: main.tease first, then b
           "  global second = first + 1",
           "}",
           'timer async 1 s { global fromHandler = "h" }',
-          'let go = askForm("Go?", fields: { a: false }, onTimeout: "submit", timeout: (timer async 1 s {',
-          '  global fromAsk = "a"',
-          '  speaker bell { firstName: "Bo" }',
-          "}).remaining)",
           "end",
         ].join("\n"),
       },
@@ -136,17 +132,9 @@ test("globals and speakers are set up before the story: main.tease first, then b
   const trace = await played(plan);
   assert.equal(trace.ending, "halted");
   // Every declaration has its value before main.tease starts, though no other file and no block around them ran.
-  assert.deepEqual(said(trace), ["1 2 3 h a Bo Second is 2", "7"]);
+  assert.deepEqual(said(trace), ["1 2 3 h Second is 2", "7"]);
   // Reaching a declaration later does nothing.
-  assert.deepEqual(globalNames(trace), [
-    "first",
-    "second",
-    "fromHandler",
-    "fromAsk",
-    "bell",
-    "host",
-    "third",
-  ]);
+  assert.deepEqual(globalNames(trace), ["first", "second", "fromHandler", "host", "third"]);
 });
 
 test("a start value uses only literals, earlier globals, operators, and load", async () => {
@@ -278,7 +266,7 @@ test("a global with default: starts with that value and assigns its value where 
       },
     ]),
     [
-      "Global 'attempts' needs a value from the start of the session, before the story runs, so it cannot start with 'localCount'. Give 'attempts' a start value that suits every place that reads it before its new value comes. Do that with 'default:', as in '= points, default: 0', or declare it with that value, as in '= 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.",
+      "Global 'attempts' needs a value from the start of the session, before the story runs, so it cannot start with 'localCount'. Give 'attempts' a start value that suits every place that reads it before its new value comes. Do that with 'default:', as in 'global score = points, default: 0', or declare it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.",
     ],
   );
   // A compact ask takes the prefill, so the start value would ask the player; grouping gives a default to the global.
@@ -350,7 +338,7 @@ test("globals follow the let type rules with one type environment for all files"
     [["main.tease", "TSV043", 3]],
   );
   assert.deepEqual(messages([{ path: "main.tease", source: "global x = 1\nx = null\nexit" }]), [
-    "'x' holds a whole number (integer), so it cannot be set to null. To allow null, put the type before '=' in the declaration, as in ': integer?'.",
+    "'x' holds a whole number (integer), so it cannot be set to null. To allow null, declare it as 'global x: integer? = ...'.",
   ]);
 
   // A declared type is checked at runtime for a value the compiler cannot know.

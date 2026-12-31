@@ -8,12 +8,7 @@ test("parses an empty immutable program", () => {
   const result = parse("");
 
   assert.deepEqual(result.diagnostics, []);
-  assert.deepEqual(result.program, {
-    kind: "program",
-    statements: [],
-    lastingIds: [],
-    span: sourceSpan("", 0, 0),
-  });
+  assert.deepEqual(result.program, { kind: "program", statements: [], span: sourceSpan("", 0, 0) });
   assert.equal(Object.isFrozen(result), true);
   assert.equal(Object.isFrozen(result.program), true);
   assert.equal(Object.isFrozen(result.program.statements), true);

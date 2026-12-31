@@ -5,6 +5,7 @@ import { keptPhotoReferences } from "../../player/persistence/kept-sessions.js";
 import { localScriptStorageGenerations } from "../../player/persistence/script-storage.js";
 import type { SessionTransfer } from "../../player/persistence/session-transfer.js";
 import { HOST_ANSWER_WAIT_MS, loadGeneratedBuild } from "../../playground/package-catalog.js";
+import { MANIFEST_FORMAT, MANIFEST_VERSION } from "../../player/publication/manifest.js";
 import {
   browser,
   FORMS,
@@ -660,12 +661,12 @@ for (const { cause, choice, refused } of AFTER_FAILED_RESTART)
   });
 
 /*
- * A Debug room's session saved at a statement stop, whose restart after a loss meets its Debug form unavailable, by a
- * 404 or by the package reader's deadline (#6393): the dialog keeps Continue, with the start page's explanation and its
+ * A Debug room's session saved at a statement stop, whose restart after a loss meets its Debug form unavailable, by its
+ * manifest or by the package reader's deadline (#6393): the dialog keeps Continue, with the start page's explanation and its
  * reason in Technical details; a Continue that meets it again shows that explanation with Start, and only that Start
  * replaces the save. Reopened with the form available, the save continues at its stop.
  */
-for (const cause of ["404", "deadline"] as const)
+for (const cause of ["manifest", "deadline"] as const)
   for (const then of ["reopen", "Start"] as const)
     test(`a Debug session saved at a stop, its restart's Debug form unavailable by ${cause}: Continue, then ${then}`, async (context) => {
       const surface = browser(context);
@@ -688,20 +689,25 @@ for (const cause of ["404", "deadline"] as const)
         return timeout(run, ms);
       }) as typeof setTimeout);
       context.mock.method(globalThis, "fetch", async (url: URL, init?: RequestInit) => {
-        assert.match(url.pathname, /generated-debug-build\.json$/);
-        if (cause === "404") return new Response("No stepping support.", { status: 404 });
+        assert.match(url.pathname, /\/debug-manifest\.json$/);
+        if (cause === "manifest")
+          return Response.json({
+            format: MANIFEST_FORMAT,
+            version: MANIFEST_VERSION,
+            reason: "No stepping support.",
+          });
         return new Promise<Response>((_resolve, reject) => {
           init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
           queueMicrotask(deadline);
         });
       });
-      // Each replacement host's read of the form, `unavailable` after a 404 or rejected at the deadline.
+      // Each replacement host's read of the form, `unavailable` by the manifest or rejected at the deadline.
       const unavailable = () => {
         const read = loadGeneratedBuild("test", "debug");
         read.catch(() => {});
         return read;
       };
-      const reason = cause === "404" ? /No stepping support\./ : /10 seconds/;
+      const reason = cause === "manifest" ? /No stepping support\./ : /10 seconds/;
       const p = await page(context, repositories, FORMS.debug, true, FORMS.release, {
         wire: replies(),
         next: [{ debug: unavailable() }, { debug: unavailable() }],

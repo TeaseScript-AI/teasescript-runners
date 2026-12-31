@@ -11,7 +11,7 @@ import {
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import type { PlayerRuntimeSessionOptions } from "../../player/runtime/runtime-adapter.js";
 import { playerLastKnownPlace, type PlayerSession } from "../../player/runtime/runtime-view.js";
-import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
+import type { PublishedBuild } from "../../player/publication/manifest.js";
 import { waitingPlan } from "../helpers/generated-waiting/waiting-side.js";
 import { buildOfPlan } from "../helpers/player/generated-builds.js";
 import { answerWith, runtimeInput } from "../helpers/player/player-input.js";
@@ -68,7 +68,7 @@ interface StopHost {
   loadScriptStorage(): Promise<void>;
   prepareGeneratedPackage(
     id: string,
-    plan: string,
+    named: PublishedBuild,
   ): Promise<{ readonly result: { readonly kind: string; readonly plan?: string } }>;
   prepareScript(plan: string, create: PlanStart): Promise<void>;
   activate(): Promise<void>;
@@ -413,7 +413,7 @@ async function page(context: TestContext, topology: Topology, source: { readonly
   await player.loadScriptStorage();
   const prepared = await player.prepareGeneratedPackage(
     source.id,
-    validatedPlanSha256(waitingPlan("ask")),
+    buildOfPlan(waitingPlan("ask")).named,
   );
   const plan = prepared.result.plan;
   assert.ok(plan !== undefined, "the script was prepared");

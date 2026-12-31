@@ -16,6 +16,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import {
   PLAYER_BROWSER_SMOKE,
+  PLAYER_PREVIEW,
   PROJECTS,
   UNKNOWN_TO_COSTLY,
   checksOf,
@@ -464,7 +465,7 @@ test("its last line names what ran, what failed, and what it did not run: the ch
   }
 });
 
-test("a change under player/ or tests/fixtures/packages/ adds the browser smoke to what its last line did not run, and its verdict stays (#2484)", () => {
+test("the last line names the browser checks a changed path owes as not run, and its verdict stays (#2484, #9582)", () => {
   const lastLine = (changed) => {
     const { directory } = repository({ passing: true, changed });
     try {
@@ -479,8 +480,15 @@ test("a change under player/ or tests/fixtures/packages/ adds the browser smoke 
       rmSync(directory, { recursive: true, force: true });
     }
   };
-  for (const changed of ["player/runtime-adapter.ts", "tests/fixtures/packages/garden/main.tease"])
-    assert.ok(lastLine(changed).endsWith(`, ${PLAYER_BROWSER_SMOKE}`), changed);
+  for (const [changed, preview] of [
+    ["player/presentation/notices.ts", true],
+    ["player/runtime-adapter.ts", false],
+    ["tests/fixtures/packages/garden/main.tease", false],
+  ]) {
+    const line = lastLine(changed);
+    assert.equal(line.includes(`, ${PLAYER_PREVIEW} (`), preview, changed);
+    assert.ok(line.endsWith(`, ${PLAYER_BROWSER_SMOKE}`), changed);
+  }
 });
 
 test(
@@ -1092,18 +1100,19 @@ test("--quick tells focused-run when it began, which then starts it no second ti
   assert.equal(quick({ FOCUSED_RUN_LIGHT: "7" }), "began 7\n");
 });
 
-test("--needed queues each check --quick names as still needed, once, waits for all of it, and ends with what passed, failed or still runs (#9511)", (t) => {
-  const { directory } = repository({ passing: true, toolTests: true, changed: "tools/x.mjs" });
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  // (a queue whose job of the name FAILS fails, whose job named OPEN does not end, and which refuses the name REFUSED)
+/**
+ * A run of `--quick` in `directory` beside a stand-in queue, whose job of the name FAILS fails, whose job named OPEN does
+ * not end, and which refuses the name REFUSED: the run, `said` without its seconds, and what the queue was `asked`.
+ */
+function withQueue(directory) {
   const folder = program(
     "sx-job",
     '#!/bin/sh\nprintf "%s\\n" "$*" >> "$CALLS"\n' +
-      'name() { case "$1" in job0000001) echo test:verification;; *) echo selected;; esac; }\n' +
+      'name() { case "$1" in job0000001) echo test:verification;; job0000003) echo quick-checks;; *) echo selected;; esac; }\n' +
       'state() { case "$(name "$1")" in "$FAILS") echo failed;; "$OPEN") echo running;; *) echo done;; esac; }\n' +
       'case "$1 $*" in\n' +
       '  submit*"--name $REFUSED "*) echo "sx-job submit: refused" >&2; exit 2;;\n' +
-      "  submit*test:verification*) echo job0000001;;\n  submit*) echo job0000002;;\n" +
+      "  submit*test:verification*) echo job0000001;;\n  submit*quick-checks*) echo job0000003;;\n  submit*) echo job0000002;;\n" +
       '  wait*) shift; for id; do case "$id" in job*) echo "$id  $(name "$id")  $(state "$id")  9s  its last words";; esac; done\n' +
       '    if [ -n "$OPEN" ]; then echo "sx-job wait: NOT ENDED: 1 of 2 still run"; exit 3; fi\n' +
       '    echo "sx-job wait: all 2 ended"; [ "$FAILS" = none ]; exit $?;;\n' +
@@ -1111,7 +1120,7 @@ test("--needed queues each check --quick names as still needed, once, waits for 
       '    printf \'%s{"id":"%s","state":"%s"}\' "$sep" "$id" "$(state "$id")"; sep=,;; esac; done; echo "]";;\nesac\n',
   );
   const calls = join(folder, "calls");
-  const check = (more, ...args) => {
+  return (more, ...args) => {
     writeFileSync(calls, "");
     const run = runSync(process.execPath, [tool, "--quick", "--base", "main", ...args], {
       cwd: directory,
@@ -1130,6 +1139,12 @@ test("--needed queues each check --quick names as still needed, once, waits for 
     const said = run.stdout.replace(/ \([\d.]+ s\)\n$/u, "\n");
     return { ...run, said, asked: readFileSync(calls, "utf8").trimEnd().split("\n") };
   };
+}
+
+test("--needed queues each check --quick names as still needed and --quick itself, once, waits for all of it, and ends with what passed, failed or still runs (#9511)", (t) => {
+  const { directory } = repository({ passing: true, toolTests: true, changed: "tools/x.mjs" });
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const check = withQueue(directory);
   const quick = check({}).stdout.trimEnd().split("\n");
   assert.equal(
     quick.at(-2),
@@ -1142,12 +1157,16 @@ test("--needed queues each check --quick names as still needed, once, waits for 
 
   const last = "check-changed --quick --needed:";
   const passing = check({}, "--needed");
-  assert.equal(passing.said, `${last} passed: test:verification, tool tests; FAILED: none\n`);
+  assert.equal(
+    passing.said,
+    `${last} passed: quick checks, test:verification, tool tests; FAILED: none\n`,
+  );
   assert.equal(passing.status, 0, passing.stderr);
   const submits = passing.asked.filter((line) => line.startsWith("submit "));
   const job = `--owner focused-run --campaign needed-${basename(directory)} --name`;
-  assert.equal(submits.length, 2, submits.join("\n"));
+  assert.equal(submits.length, 3, submits.join("\n"));
   for (const [name, command] of [
+    ["quick-checks", 'node tools/check-changed.mjs --quick --base "$SX_MERGED_BASE"'],
     ["test:verification", "pnpm run test:verification"],
     ["selected", "node tools/test-output-filter.mjs dist/tests/runs-tool.test.js"],
   ])
@@ -1157,27 +1176,32 @@ test("--needed queues each check --quick names as still needed, once, waits for 
       ),
       submits.join("\n"),
     );
-  assert.ok(passing.asked.some((line) => /^wait job\d+ job\d+ --max 50m$/u.test(line)));
+  assert.ok(passing.asked.some((line) => /^wait job\d+ job\d+ job\d+ --max 50m$/u.test(line)));
+  // (a type error, which ends a job before its command, would hide what else the quick checks find)
+  assert.deepEqual(
+    submits.map((line) => line.includes(" --no-typecheck ")),
+    submits.map((line) => line.includes("--name quick-checks ")),
+  );
 
   const failing = check({ FAILS: "test:verification" }, "--needed");
   assert.equal(
     failing.said,
     "job0000001  test:verification  failed  9s  its last words\n" +
-      `${last} passed: tool tests; FAILED: test:verification (sx-job log job0000001)\n`,
+      `${last} passed: tool tests, quick checks (before, on this state); FAILED: test:verification (sx-job log job0000001)\n`,
   );
   assert.equal(failing.status, 1);
   const open = check({ OPEN: "selected" }, "--needed");
   assert.match(open.said, /^sx-job wait: NOT ENDED: /mu);
   assert.match(
     open.said,
-    /passed: test:verification; FAILED: none; NOT ENDED: tool tests \(sx-job wait job0000002\)\n$/u,
+    /passed: test:verification, quick checks [^;]*; FAILED: none; NOT ENDED: tool tests \(sx-job wait job0000002\)\n$/u,
   );
   assert.equal(open.status, 3);
   const refused = check({ REFUSED: "selected" }, "--needed");
   assert.match(refused.said, /^tool tests was not queued: sx-job submit: refused$/mu);
   assert.match(
     refused.said,
-    /passed: test:verification; FAILED: tool tests \(not queued, above\)\n$/u,
+    /passed: test:verification, quick checks [^;]*; FAILED: tool tests \(not queued, above\)\n$/u,
   );
   assert.equal(refused.status, 1);
 
@@ -1208,6 +1232,70 @@ test("--needed queues each check --quick names as still needed, once, waits for 
     / passed: .*held tests the change frees or alters \(above\).*; FAILED: none\n$/u,
   );
   assert.equal(pushed.status, 0);
+  // (a change to a module of the preview checks owes them, with the command that queues them)
+  writeFileSync(join(directory, "tools/failure-artifacts.mjs"), "export {};\n");
+  const { stdout } = check({});
+  assert.match(
+    stdout,
+    new RegExp(`^not run ${PLAYER_PREVIEW}: .*node tools/player-preview-`, "mu"),
+  );
+  assert.match(stdout, new RegExp(`; STILL NEEDED for this change, .*${PLAYER_PREVIEW}`, "u"));
+});
+
+test("--needed counts --quick as passed only where the whole of it passed on the same files and base, and else runs it (#9597)", (t) => {
+  const { directory } = repository({ passing: true, toolTests: true, changed: "tools/x.mjs" });
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const check = withQueue(directory);
+  const git = (...args) => runSync("git", args, { cwd: directory, encoding: "utf8" });
+  const write = (text) => writeFileSync(join(directory, "tools/x.mjs"), text);
+  // (a run on the queue that ends as STATUS says, a file saved during it where SAVED names one)
+  const folder = program(
+    "focused-run",
+    '#!/bin/sh\nif [ -n "$SAVED" ]; then echo "export {};" > "$SAVED"; fi\nexit $STATUS\n',
+  );
+  const quick = (more, ...args) => {
+    const run = runSync(process.execPath, [cli, "--quick", "--base", "main", ...args], {
+      cwd: directory,
+      encoding: "utf8",
+      env: {
+        ...environment,
+        STATUS: "0",
+        ...more,
+        FOCUSED_RUN_COMMAND: join(folder, "focused-run"),
+      },
+    });
+    assert.equal(run.status, Number(more.STATUS ?? 0), run.stdout + run.stderr);
+  };
+  const counted = () => {
+    const { status, said, asked } = check({ FAILS: "quick-checks" }, "--needed");
+    const ran = asked.some((line) => line.includes("--name quick-checks "));
+    const verdict = ran
+      ? /; FAILED: quick checks \(sx-job log job0000003\)\n$/u
+      : /, quick checks \(before, on this state\); FAILED: none\n$/u;
+    assert.match(said, verdict);
+    assert.equal(status, ran ? 1 : 0);
+    return !ran;
+  };
+  assert.equal(counted(), false, "never run");
+  for (const STATUS of ["1", "3"]) {
+    quick({ STATUS });
+    assert.equal(counted(), false, `exit ${STATUS}`);
+  }
+  quick({}, "tools/x.mjs");
+  assert.equal(counted(), false, "named files");
+  quick({ SAVED: "tools/during.mjs" });
+  assert.equal(counted(), false, "a file saved during the run");
+  quick({});
+  assert.equal(counted(), true);
+  write("export const changed = 2;\n");
+  assert.equal(counted(), false, "a changed file");
+  write("export const changed = 1;\n");
+  assert.equal(counted(), true, "the same files again");
+  git("add", "-A");
+  git("commit", "-q", "-m", "more");
+  assert.equal(counted(), true, "the same files, committed");
+  git("branch", "-f", "main", "HEAD~1");
+  assert.equal(counted(), false, "another base");
 });
 
 test("check-changed runs the pin-suite rules for a change to a family or any test module, in both modes, and skips them for one to neither (#5602)", () => {

@@ -190,26 +190,6 @@ repeat 2 {
 say total // 10; step is not visible here
 ```
 
-### Lasting IDs: `name~k3x9m`
-
-**Syntax:** `global name~ID = value` · `global const name~ID = value` · `function name~ID { … }` · `speaker name~ID { … }` ·
-at the top level of a file `let name~ID = value` · `const name~ID = value`
-
-The ID stays when a creator renames the thing, so that a save still finds it. The tools are to write it; never make one
-up. It stands once, where the name is made; everywhere else write the name alone.
-
-- **Fails:** an ID at a use, a local variable, a parameter or a label; signs other than five digits or small letters
-  without `i`, `l`, `o` and `u`; one ID on two things.
-- **Status:** Partly built: the compiler reads and checks the IDs, but the Playroom does not play a script with one yet
-  (#9512), and a storage key cannot have one (#9513) ·
-  [§14](specifications/accepted-syntaxes-v30.md#lasting-ids)
-
-```tease
-let score~k3x9m = 0
-score += 5
-say "You have ${score} points."
-```
-
 ### Types
 
 **Syntax:** `string` `boolean` `integer` `number` `date` `time` `datetime` `absoluteDateTime` `duration`
@@ -549,12 +529,8 @@ query `q` is `"name"` or `"name" >= value`, joined with `and`, `or`, `not`
 
 - **Gives:** a random matching file or image; `findScripts` a `script[]` and `findImages` a `string[]`, maybe empty.
   Image tags come from XMP keywords and tagged photos.
-  A `showImage tagged` that finds no image clears the Stage, and the script goes on; one that provably matches no
-  image gives a compile warning.
-- **Fails:** invalid tag names; a `goto tagged` or `call tagged` that finds no file, at compile time where that is
-  provable.
-- **Status:** Partly built: a `goto tagged` or `call tagged` that provably finds no file still compiles and fails when
-  it runs (#2720) · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
+- **Fails:** invalid tag names; a pick that is provably empty, otherwise one that finds nothing at runtime.
+- **Status:** Implemented · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
 
 ```tease
 let pool: script[] = findScripts(where: "punishment" > 3)
@@ -1446,7 +1422,7 @@ say predict(laps, 3)
 
 **Syntax:** `showImage "path"` · `showImage null` · `hideImage` · `showImage tagged …` ([tags](#tags-and-tagged-picks))
 
-- **Gives:** an image until replaced or hidden; `null`, or tags that no image matches, clears it with a warning.
+- **Gives:** an image until replaced or hidden; `null` clears it with a warning.
 - **Status:** Implemented · [stage image](specifications/accepted-syntaxes-v30.md#stage-image)
 
 ```tease

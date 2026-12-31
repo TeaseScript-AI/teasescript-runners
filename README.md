@@ -86,6 +86,9 @@ package that does not compile lists each diagnostic with its file and line. A fi
 an image whose tags it cannot read, is a diagnostic of that compilation too. Edits in the playground stay in the page.
 Hidden folders and links are not packages. A package's images and its MP3, WAV, Ogg, MP4, and WebM files are served only
 from that package, and the Playroom plays its audio; browser video playback is not implemented yet.
+The first visitor of a package waits while the server compiles it. A host can
+[prepare the publications before](docs/runtime/HOST-INTEGRATION.md#prepared-publications) and start the server with
+`node dist/playground/launch.js`, which reads them.
 
 The playground compiles a source and shows its diagnostics and plan; the Playroom plays it.
 
