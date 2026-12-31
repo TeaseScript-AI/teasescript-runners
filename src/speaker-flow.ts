@@ -1243,7 +1243,7 @@ class SpeakerFlow {
           : ` ${capitalize(line)} assigns ${sources.length === 1 ? "it" : `'${store.source}'`}, but ${store.runs ? "never before this line runs" : "that line never runs"}.`;
     }
     return missingSpeakerPropertyMessage(
-      { speaker, name, sources: field ? sources : [], example: speaker },
+      { speaker, name, sources: field ? sources : [] },
       { kind: "notYet", late, given: [...(this.#givenProperties.get(speaker) ?? [])] },
     );
   }

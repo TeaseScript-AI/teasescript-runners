@@ -480,21 +480,51 @@ const CODE = /(?:such as|with|Use|Write|write) '([^']+)'( on a line of its own)?
 /** A warning's fallback (ADR 0021 rule 1.9), which stands in place of its subject. */
 const FALLBACK = /give a fallback, as in '([^']+)'/;
 
+/** The type a list join's fix puts before the `=` of the list's own declaration. */
+const LIST_TYPE = /put the type of the list before '=' in the declaration, as in '(: [^']+)'/;
+
 /**
- * The declaration a list join's fix offers whole (#1268): its head, the name it declares, and its text
- * from the `=` on, which stand in the source's own declaration, with any type it writes.
+ * The parameter a list join's fix offers whole (#1268): its name, and its text from the `=` on, which stand in the
+ * source's own parameter, with any type it writes.
  */
-const DECLARATION =
-  /declare (?:the list|the parameter) as '(((?:let |global )?[A-Za-z_]\w*): [^=']+?( = [^']*)?)'/;
+const PARAMETER = /declare the parameter as '(([A-Za-z_]\w*): [^=']+?( = [^']*)?)'/;
 
 /** Text matched as itself in a regular expression. */
 const literally = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /**
+ * `source` with `type` in the declaration of the list that the line of `site` declares or stores into, in place of any
+ * type it has: unchanged, and failing, where that declaration is not there.
+ */
+function typedList(
+  source: string,
+  type: string,
+  site: { readonly start: number; readonly end: number },
+): Pasted {
+  const line = source.slice(source.lastIndexOf("\n", site.start - 1) + 1);
+  const name = /^\s*(?:(?:let|const|global(?: const)?) )?([A-Za-z_]\w*)/.exec(line)?.[1] ?? "";
+  const own = new RegExp(`((?:let|const|global(?: const)?) ${name})(?:: [^=\\n]+?)?(?= =)`);
+  const found = own.exec(source);
+  if (found === null) return { code: type, source, at: site };
+  const typed = found[1]! + type;
+  const after = found.index + found[0].length;
+  const span = {
+    start: found.index,
+    end: found.index + typed.length + source.indexOf("\n", after) - after,
+  };
+  return {
+    code: type,
+    source: source.slice(0, found.index) + typed + source.slice(after),
+    at: span,
+    declared: span,
+  };
+}
+
+/**
  * The code forms the core's errors in `source` offer at or inside `[start, end)`, each pasted at its position: in place
  * of the diagnosed expression, or as a line of its own before the case's line, the list it changes in place of the
- * expression; a declaration in place of the source's own; a warning's fallback in place of its subject; whether the
- * expression gets any diagnostic.
+ * expression; a type before the `=` of the source's own declaration, a parameter in place of its own; a warning's
+ * fallback in place of its subject; whether the expression gets any diagnostic.
  */
 export function pastedForms(
   source: string,
@@ -542,8 +572,10 @@ export function pastedForms(
       continue;
     }
     const fixes = message.slice(message.indexOf(". ") + 2);
-    // (a declaration in place of the source's own: unchanged, and failing, where its own text is not there)
-    const declared = DECLARATION.exec(fixes);
+    const type = LIST_TYPE.exec(fixes)?.[1];
+    if (type !== undefined) forms.push(typedList(source, type, diagnostic.site));
+    // (a parameter in place of the source's own: unchanged, and failing, where its own text is not there)
+    const declared = PARAMETER.exec(fixes);
     if (declared !== null) {
       const [, code, head, start = ""] = declared;
       // (its written type up to its `=`, or a parameter's up to the list's next `,` or `)`)
