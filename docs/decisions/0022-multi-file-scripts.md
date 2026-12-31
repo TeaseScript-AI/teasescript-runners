@@ -4,7 +4,7 @@
 **Decision source:** Owner decisions in issue #570 (2026-10-04); files entered only at their top, `call` of another
 file, and no `fallback` (owner, 2026-10-22 and 2026-10-23); a `let` that a `goto` can skip, and no ending after a call
 that always ends the session (§3.4 and §4.3; owner, 2026-12-29; #9369; not built: #7927); a scene that is missing, empty
-or without an end (§4.5; owner, 2026-12-30; not built: #9418 and #9564)
+or without an end (§4.5; owner, 2026-12-30; #9418; a missing or empty one not built: #9564)
 
 ## Context
 
@@ -101,13 +101,13 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
 ### 4. Endings
 
 1. `exit` is the only normal way to finish the session, and it is always required, in `main.tease` too: the author marks
-   the end of a script deliberately. A project with no reachable `exit` does not compile.
+   the end of a script deliberately. A project with no reachable `exit` compiles with a warning (point 5).
 2. `end` ends the current file and returns to the file that `call`ed it. There is no `fallback`: `call` covers every
    returning use, as a hub that calls its scenes, or `main.tease` that calls the whole story and then exits.
-3. A reachable end of a file without `end`, `exit`, or a transfer is a compile error in every file, with a friendly
-   message. Branches that all end or transfer need nothing extra, and loops and recursion are fine. A file of
-   declarations only (functions, global functions, speakers, and globals without `default:`) runs nothing on its own,
-   so it needs no ending; a `goto` into such a file is a compile error.
+3. A reachable end of a file without `end`, `exit`, or a transfer is a warning in every file, with a friendly message
+   (point 5). Branches that all end or transfer need nothing extra, and loops and recursion are fine. A file of
+   declarations only (functions, global functions, speakers, globals without `default:`, and labels) runs nothing on its
+   own, so it needs no ending; a `goto` into such a file is a compile error.
    [ADR 0032](0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global` (#7203); this
    rule is for `global speaker`, and a `let speaker` lives as any `let`.
    The compiler follows the statements, with constant conditions, loops that certainly run once or never,
@@ -133,8 +133,8 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    | `end` in a file started with `call` | stops there with a message |
    | an `exit` that can ever be reached, as with an endless loop | goes on |
 
-   Not built: #9564 for the first two rows, #9418 for the others, and publishing. Until then each is a compile error
-   (points 1 and 3, §2).
+   The last three rows are built (#9418); they were compile errors. Not built: #9564 for the first two rows, and
+   publishing. Until then each of those two is a compile error (point 3, §2).
 
    - **What it is for:** a creator who is still writing may want to see whether their code is right, and the error
      "tijdens development misschien even irritant kan zijn" (may perhaps be irritating for a moment during development).
@@ -170,7 +170,9 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
      overnemen" (instead of simply taking over the advice). They were told that only `exit` can stand there where
      nothing in the Tease calls a file, and that the message while playing names the ending that was missing. The owner
      remarked that one may also want to go on to a next page; that the text could name `goto` for that is their
-     assistant's suggestion, not chosen. What the warning says where no `exit` can be reached was not discussed.
+     assistant's suggestion, not chosen. What the warning says where no `exit` can be reached was not discussed. The
+     builder's note on it (#9418), not their words: the warning can stand at an end that no play reaches, which costs one
+     ending that never runs.
    - **For the talk on publishing,** two thoughts of theirs on other warnings, neither chosen: a warning that the
      autoplayer proves right must be mended first, or whoever publishes is warned that there is still a bug in it.
 

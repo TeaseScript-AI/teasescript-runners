@@ -272,5 +272,6 @@ export function callShapeResult(request: CoreAnalysisRequest): TypeCheckResult |
     speakerFlow: { reads: new Map(), stores: new Map(), defaults: new Map() },
     storageTypes: [],
     known: () => undefined,
+    untoldWays: null,
   };
 }

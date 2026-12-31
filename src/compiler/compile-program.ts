@@ -34,7 +34,7 @@ import {
   type PendingDestination,
   type ProjectFunctions,
 } from "./lowering/compiler.js";
-import { sessionDeclarations } from "../project-globals.js";
+import { runsOnItsOwn, sessionDeclarations } from "../project-globals.js";
 
 export type { InstructionPlan } from "../plan/model.js";
 export type { ControlOrigin, LoweringTrace } from "./lowering/compiler.js";
@@ -61,12 +61,9 @@ export function compileStableProgram(
 }
 
 /**
- * Lowers parser-owned AST data of every project file after source parsing and semantic validation. Each file becomes
- * one block of the instruction stream: its root statements, then its functions and handlers. The root region of
- * `main.tease` starts with the start values of the globals and speakers of every file, in session-start order.
- * `typeChecks` are the runtime checks the type check recorded for values the compiler cannot know, and `images` is the
- * validated image catalog, in path order. `trace` receives what an analysis of the plan needs to read it back as
- * source (see `LoweringTrace`). `coreChecks` are the runtime checks only the coarse core owes (`CoreRuntimeChecks`).
+ * Lowers the validated AST of every project file: each file one block of instructions, its root statements, then its
+ * functions and handlers. `main.tease`'s starts with the start values of every file's globals and speakers, in
+ * session-start order. `images` is the validated image catalog, in path order.
  */
 export function compileStableProject(
   projectFiles: readonly StableProjectFile[],
@@ -121,9 +118,15 @@ export function compileStableProject(
     compiler.compileStatements(
       program.statements.filter((statement) => statement.kind !== "functionDeclaration"),
     );
-    // The compiler rejects a reachable end of the file, so this `end` only closes the region.
-    const fileEnd = createSourceSpan(program.span.end, program.span.end);
-    instructions.push({ kind: "end", span: sourceSpanToPlanLocation(fileEnd) });
+    // The `end` that closes the region stands where the file's own ending belongs, up to the end of the file: below its
+    // last code or label, or its last declaration in a file of those only. A play that runs on to it stops there,
+    // unless the file runs nothing and a call waits (`rt.end`).
+    const last =
+      program.statements.findLast(
+        (statement) => statement.kind === "labelStatement" || runsOnItsOwn(statement),
+      ) ?? program.statements.at(-1);
+    const below = createSourceSpan((last ?? program).span.end, program.span.end);
+    instructions.push({ kind: "end", span: sourceSpanToPlanLocation(below) });
     const rootEndInstruction = instructions.length;
     compiler.compileFunctions();
     compiler.resolveGotos();

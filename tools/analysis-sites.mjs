@@ -18,8 +18,8 @@
 // `compile-error` of the core's result as the compiler reads it (`checkedResult` of `analyseCore` of the request the
 // compile made, its static checks too), also where the route refuses; and every other error the compile gives: of the
 // checks before the analysis (a name's, a load's), of syntax alone (a built-in call's shape) and of the checks after it
-// (a markup colour's, a speaker's field read before it is assigned, a project's, as `TSV052`). Those after it do not run
-// where the route refuses, nor the plan's and the flow's (`TSV052`, the speaker's) beside another error, so that such an
+// (a markup colour's, a speaker's field read before it is assigned, a project's, as `TSV070`). Those after it do not run
+// where the route refuses, nor the plan's and the flow's (`TSV070`, the speaker's) beside another error, so that such an
 // error goes or comes with a refusal or an error beside it. Listed though the compiler shows it as a warning: an error
 // in code that never runs. Not listed: a refusal's own `TSC014`, which `route` gives, and any warning, which
 // `refusal-count.mjs` counts. Instead of `errors`: `analysis`, `limit` where the analysis stopped at a
