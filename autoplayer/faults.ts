@@ -2,7 +2,7 @@
 import { instructionOfPlace } from "../src/plan/instruction-places.js";
 import { isOwnFault } from "../src/runtime/errors.js";
 import { exact } from "./acts.js";
-import { type Changed, type Fault, faultOf, NOT_THERE, said } from "./earlier.js";
+import { type Changed, type Fault, faultOf, said } from "./earlier.js";
 import { lineOf, placeIn, type Script } from "./engine.js";
 import type { Change } from "./kinds-watch.js";
 import type { Lost } from "./save-watch.js";
@@ -61,8 +61,6 @@ function failureAt(
 ): Met {
   const { script } = world;
   const { code, message, path, span } = failure;
-  if (code === NOT_THERE)
-    return { ...standing(script, at), kind: "scene", key: `scene ${message}`, code, message };
   const [start, end] = [span.start.offset, span.end.offset];
   const caller = callerOf(world);
   return {

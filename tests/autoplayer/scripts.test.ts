@@ -16,7 +16,6 @@ import { typed, workedOut } from "../../autoplayer/texts.js";
 import { LIMITS, World } from "../../autoplayer/world.js";
 import { GeneratedRuntimeSession, playOn } from "../../src/runtime/chain/session.js";
 import { writeSave } from "../../src/runtime/snapshot/save-envelope.js";
-import { playedIn } from "../helpers/autoplayer/let-through.js";
 import { PlayHost } from "../helpers/generated-play/fixtures.js";
 
 // Small examples, among them the planning document's own (docs/planning/AUTOPLAYER.md), each played for a set number of
@@ -153,51 +152,6 @@ test("says how much code lies behind a crash no session gets past", async () => 
     textOf(report),
     new RegExp(`left out: ${behindCrash} .* it is ${percentWithAll(report)}%`, "u"),
   );
-});
-
-test("lists a scene that is not there yet once, behind the crashes, until it is there", async () => {
-  const main = `let way = askChoice "bed", "hall", "well", "door"
-if way == "bed" { goto (script("\${way}.tease")) }
-if way == "well" { say "\${100 / (way.length - 4)}" }
-if way == "hall" {
-  call (script("\${way}.tease"))
-  say "Back from the hall."
-}
-if hashText(way) == "never" {
-  call "attic.tease"
-  say "Back from the attic."
-}
-let door = askChoice "hall"
-call (script("\${door}.tease"))
-say "Back through the door."`;
-  /** The report's rows of finds, the first as it stands and the others in one order. Of two calls either can be named. */
-  const rowsOf = (report: Report): string[] => {
-    const rows = textOf(report).match(/^ {2}(?:FOUND|SCENE|GONE|UNSURE) .*/gmu)!;
-    const [first, ...others] = rows.map((row) =>
-      row.replace(/ \([^)]*\dx\)/u, "").replace(/tease:(?:5|13):/u, "tease:5 or 13:"),
-    );
-    return [first!, ...others.sort()];
-  };
-  const crash =
-    "  FOUND crash TSR036 at main.tease:3: Division by zero: 100 / 0 has no result. Check that the divisor is not 0 first.";
-  const hall =
-    "  SCENE NOT THERE YET at main.tease:5 or 13: Here comes 'hall.tease'. It is not written yet.";
-  const bed = "at main.tease:2: Here comes 'bed.tease'. It has nothing to play yet.";
-  const empty = { "main.tease": main, "bed.tease": "function rest { return 1 }" };
-  const { report } = await playedIn(empty, 120);
-  assert.deepEqual(rowsOf(report), [crash, `  SCENE NOT THERE YET ${bed}`, hall]);
-  // What comes after a `call` counts for nothing yet: of the one that no play came to, only the `call` itself.
-  assert.equal(report.lines.reachable - report.lines.reached, 1);
-  const written = { "main.tease": main, "bed.tease": 'let next = askChoice "Sleep"\nexit' };
-  // As reports of before #9654 say it, one of them of before the file was there.
-  const before = report.findings.map((each) => ({ ...each, kind: "crash" as const }));
-  const missing = before.map((each) => ({
-    ...each,
-    message: each.message.replace("It has nothing to play yet.", "It is not written yet."),
-  }));
-  const earlier = { ...report, findings: [...before, ...missing] };
-  const later = await playedIn(written, 120, { earlier });
-  assert.deepEqual(rowsOf(later.report), [crash, `  GONE scene TSR073, last seen ${bed}`, hall]);
 });
 
 test("leaves out only code that stands behind crashes which ended each session", async () => {
