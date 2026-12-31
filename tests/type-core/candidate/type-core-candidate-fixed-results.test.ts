@@ -525,7 +525,7 @@ function useItems(cell: Cell, source: string, at: Span, hasReceiverItem: boolean
   });
   const fix = (name: string, type: string): string =>
     hasReceiverItem
-      ? `put the type before '=', as in ': ${type}'.`
+      ? `declare it with the type '${type}'.`
       : `declare it as 'let ${name}: ${type} = ${call}'.`;
   switch (cell.use) {
     case "a condition":
@@ -563,7 +563,7 @@ function useItems(cell: Cell, source: string, at: Span, hasReceiverItem: boolean
         kind === "integer" || kind === "boolean"
           ? `To allow both, ${fix("s", `${kind} | string`)}`
           : kind === "string"
-            ? `To show '3' as text, write '"\${3}"'. To keep different types in one variable, list them before its '=', as in ': string | integer'. If a use needs just one type, keep the other values in a separate variable.`
+            ? `To show '3' as text, write '"\${3}"'. To allow both, ${fix("s", "string | integer").replace(" it ", " 's' ")}`
             : `Convert the text with the ${kind === "datetime" ? "toDateTime" : "toAbsoluteDateTime"} function.`;
       return [
         error(

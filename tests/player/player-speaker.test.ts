@@ -394,7 +394,7 @@ test("a speaker's alias is always text: another value is a compile error whose f
       ],
       [
         "TSV041",
-        "'n' is declared as number, so it cannot start as text (string). To allow both, put the type before '=', as in ': number | string'.",
+        "'n' is declared as number, so it cannot start as text (string). To allow both, declare it as 'let n: number | string = ...'.",
         "boss.alias",
       ],
     ],

@@ -222,16 +222,7 @@ export function isTypeWord(token: Token): boolean {
 
 /** Whether `token` names a type here or in another language, as `int` does. */
 export function namesType(token: Token): boolean {
-  return isWord(token) && isTypeName(token.lexeme);
-}
-
-/** Whether the word `word` names a type here or in another language. */
-export function isTypeName(word: string): boolean {
-  return (
-    TYPE_NAMES.some((name) => name === word) ||
-    TEASESCRIPT_PROTECTED_TYPE_NAMES.includes(word) ||
-    renamedType(word) !== undefined
-  );
+  return isTypeWord(token) || (isWord(token) && renamedType(token.lexeme) !== undefined);
 }
 
 /** `speaker`, `set`, and `null` are keywords elsewhere. */

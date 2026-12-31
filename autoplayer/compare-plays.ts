@@ -12,6 +12,8 @@
 //    came to. Each package counts once, however long it plays; one that plays under MIN_SECONDS is not timed. Where the
 //    two sides play differently, it compares different work.
 // 2. Reach: the share of the reachable code that ran within the asked seconds of processor time, as each side played.
+//    It also counts code that stands only behind a crash no session got past, which `Report.percent` leaves out: else a
+//    side that finds one more crash would seem to reach more.
 //    What a side would lose by being slower is not estimated from figure 1.
 // 3. Found: a fault counts once for a package. The head's plays stand against the base's first ones, one a unit. A
 //    place that held several kinds is one too, but not where it only takes what comes from outside: those are counted
@@ -190,13 +192,14 @@ function tableOf(rows: readonly Row[]): string[] {
 
 /** `full` adds what holds names and text of the Teases. */
 function tell(
-  { id, hash, kind, code, at: place, replayed, message, way }: Find,
+  { id, hash, kind, code, at: place, replayed, after, message, way }: Find,
   full: boolean,
 ): string[] {
   const where = place === null ? "" : ` at ${full ? place : `line ${place.split(":").at(-1)}`}`;
   return [
-    `- ${id}: \`${hash}\` ${kind} ${code}${where}, ${way.length} inputs${replayed ? "" : ", NOT REPLAYED"}`,
+    `- ${id}: \`${hash}\` ${kind} ${code}${where}, ${way.length} inputs${replayed ? "" : ", NOT REPLAYED"}${after === undefined ? "" : ", only after GOD put in another value from outside"}`,
     ...(full ? [`  - ${message}`, `  - way: ${way.join(" > ") || "start"}`] : []),
+    ...(full && after !== undefined ? [`  - after ${after}`] : []),
   ];
 }
 
@@ -270,7 +273,7 @@ export function figuresOf(units: readonly Unit[], asked: Asked, full = false): s
     "",
     `**1. How much slower,** in processor time for the same steps: ${head.time}.`,
     `- Noise, the base against itself: ${noise.time}.`,
-    `**2. How much it reaches in the same time:** ${percent("head")} % of the reachable code, the base ${percent("base")} %: ${head.reach}.`,
+    `**2. How much it reaches in the same time:** ${percent("head")} % of the reachable code, the base ${percent("base")} %: ${head.reach}. This also counts code that stands only behind a crash no session got past, which the percentage of a report leaves out since #9339. A default that no call leaves out does not count as reachable since then, so a side from before it counts a little more.`,
     `- Noise, the base against itself: ${noise.reach}.`,
     `**3. What it found:** ${found!.size} faults, ${without(found!, base!).length} of them not among the ${base!.size} of the base's first plays; it missed ${without(base!, found!).length} of those.`,
     `- Noise, the base against itself: ${again!.size} faults, ${without(again!, base!).length} of them not among those, and ${without(base!, again!).length} missed.`,

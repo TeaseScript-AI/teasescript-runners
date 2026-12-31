@@ -19,7 +19,7 @@ import {
   isIdentifierStart,
   KEYWORD_TOKENS,
 } from "./language-facts.js";
-import { createToken, TokenKind, type Token, type WrittenLastingId } from "./token.js";
+import { createToken, TokenKind, type Token } from "./token.js";
 import {
   type StringScanTextPart,
   type StringScanPart,
@@ -48,7 +48,6 @@ import {
   writtenEnd,
 } from "./lexer-open-text.js";
 import { mayLeadValue, PRESENTATION_MODES } from "./parser/tokens.js";
-import { damagedIdEnd } from "./lexer-damaged-id.js";
 
 export interface LexResult {
   readonly tokens: readonly Token[];
@@ -284,36 +283,11 @@ class Lexer {
 
     const lexeme = this.source.slice(startOffset, this.#offset);
     const kind = KEYWORD_TOKENS.get(lexeme);
-    const lastingId = this.#takeLastingId(lexeme);
-    const parts = { lexeme, span: createSourceSpan(start, this.#position()), ...lastingId };
-    this.#tokens.push(
-      createToken(
-        kind === undefined
-          ? { kind: TokenKind.Identifier, value: lexeme, ...parts }
-          : { kind, ...parts },
-      ),
-    );
-  }
-
-  /**
-   * Passes a `~` right behind the word `name` and the signs behind it, with any further `~` and signs, and in the head of
-   * a declaration also the signs that no ID has (`damagedIdEnd`).
-   */
-  #takeLastingId(name: string): { readonly lastingId?: WrittenLastingId } {
-    if (this.#peek() !== "~") return {};
-    const from = this.#offset;
-    const start = this.#position();
-    while (this.#peek() === "~" && isIdentifierPart(this.#peek(1))) {
-      this.#advanceCodeUnit();
-      while (isIdentifierPart(this.#peek())) this.#advanceCodeUnit();
+    if (kind === undefined) {
+      this.#emitValuedToken(TokenKind.Identifier, startOffset, start, this.#position(), lexeme);
+    } else {
+      this.#emitToken(kind, startOffset, start, this.#position());
     }
-    const damaged = damagedIdEnd(this.source, from, this.#tokens.at(-1)?.lexeme ?? "");
-    if (damaged !== null && damaged <= this.#end)
-      while (this.#offset < damaged) this.#advanceCodeUnit();
-    if (this.#offset === from) return {};
-    const id = this.source.slice(from + 1, this.#offset);
-    const span = createSourceSpan(start, this.#position());
-    return { lastingId: Object.freeze({ name, id, span }) };
   }
 
   #scanNumber(): void {

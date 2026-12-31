@@ -403,7 +403,7 @@ test("+ does not convert: text or a list with another kind is a compile error th
   ]);
   // Today's text drops the holder's name (#6410).
   assert.deepEqual(message('let name = "Ann"\nname += 5'), [
-    "'+' joins text only with other text, not with a whole number (integer). To add numbers, ask with askInteger or askNumber if the text is an answer, or convert the text, with a default for text that is not a number, as in 'toNumber(text, default: 0)', or with toInteger for a whole number. To join text, put the value in the text as '${5}' instead.",
+    "'+' joins text only with other text, not with a whole number (integer). To add numbers, ask with askInteger or askNumber if the text is an answer, or convert the text, with a default for text that is not a number, as in 'let amount = toNumber(text, default: 0)', or with toInteger for a whole number. To join text, put the value in the text as '${5}' instead.",
   ]);
   assert.deepEqual(message('let names = ["Ann"]\nlet more = names + "Bo"'), [
     "'+' cannot combine a list and text (string). Write 'names + [\"Bo\"]' for a new list.",

@@ -87,10 +87,8 @@ let photos = findImages(where: "bedroom" and "punishment")
 ```
 
 1. `findScripts` returns script references (ADR 0022). `findImages` returns image references, which are text.
-2. A `goto tagged` or `call tagged` that provably matches no file is a compile error, under the conditions in
-   [V30 §41](../specifications/accepted-syntaxes-v30.md#tagged-selection). A `showImage tagged` that provably matches no
-   image is a warning, since the photos may still be added, and the script goes on without an image (owner, 2026-12-30,
-   #9538). A query used as a list may be empty.
+2. A directly selected query that provably matches nothing in the package is a compile error, under the conditions in
+   [V30 §41](../specifications/accepted-syntaxes-v30.md#tagged-selection). A query used as a list may be empty.
 
 ### 5. Image tags
 

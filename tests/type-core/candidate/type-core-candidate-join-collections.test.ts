@@ -195,10 +195,7 @@ test("a chain of joins declares its whole result's collection, the error the kin
       'say [1].union(set[2].union(["elm"]))\nexit\n',
       {
         codes: ["TSV044"],
-        holds: [
-          "A set holds",
-          "put the type of the list before '=', as in ': (integer | string)[]'",
-        ],
+        holds: ["A set holds", "declare the list with the type '(integer | string)[]'"],
       },
     ] as const,
   ])

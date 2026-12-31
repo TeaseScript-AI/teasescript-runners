@@ -124,7 +124,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let n = 1\nn = "text"\nexit\n',
     [
       "E TSV041 '\"text\"': 'n' holds a whole number (integer) since line 1, so it cannot take text (string). " +
-        "To allow both, put the type before '=', as in ': integer | string'.",
+        "To allow both, declare it as 'let n: integer | string = 1'.",
     ],
   ],
   // (#1749: a whole value whose part conflicts: no conversion of the whole, the place's own fix)
@@ -155,7 +155,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     "let n: integer = 1\nn = null\nexit\n",
     [
       "E TSV041 'null': 'n' is declared as a whole number (integer), so it cannot take null. To allow null, " +
-        "put the type before '=', as in ': integer?'.",
+        "declare it as 'let n: integer? = 1'.",
     ],
   ],
   // (#2289: a copy of a declared variable holds its type, without its strictness (V30 §12, #4262), and declares nothing
@@ -197,16 +197,15 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let items: object[] = [{price: 1}]\nlet item = items[0]\nitem.price = "free"\nexit\n',
     [
       "E TSV041 '\"free\"': 'item.price' holds a whole number (integer) since line 2, so it cannot take text " +
-        "(string). To allow both, put the type of 'item' before '=', as in ': object'.",
+        "(string). To allow both, declare 'item' as 'let item: object = items[0]'.",
     ],
   ],
   [
     'let name: string = "Ann"\nlet copy = name\ncopy = 3\nexit\n',
     [
       "E TSV041 '3': 'copy' holds text (string) because it is a copy of 'name', declared 'string' on line 1, so " +
-        "it cannot take a whole number (integer). To show '3' as text, write '\"${3}\"'. To keep different types in " +
-        "one variable, list them before its '=', as in ': string | integer'. If a use needs " +
-        "just one type, keep the other values in a separate variable.",
+        "it cannot take a whole number (integer). To show '3' as text, write '\"${3}\"'. To allow both, declare " +
+        "'copy' as 'let copy: string | integer = name'.",
     ],
   ],
   [
@@ -222,7 +221,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let lives: integer = 3\nlet copy = lives\nlet again = copy\nagain = "s"\nexit\n',
     [
       "E TSV041 '\"s\"': 'again' holds a whole number (integer) since line 3, so it cannot take text (string). To " +
-        "allow both, put the type before '=', as in ': integer | string'.",
+        "allow both, declare it as 'let again: integer | string = copy'.",
     ],
   ],
   [
@@ -454,7 +453,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     [
       // (the current checker's sentences, the elements' own types)
       "E TSV044 '\"x\"': This list mixes a whole number (integer) and text (string). A list holds one type. To " +
-        "allow both, put the type before '=', as in ': (integer | string)[]'.",
+        "allow both, declare it as 'let a: (integer | string)[] = [1, \"x\"]'.",
     ],
   ],
   [
@@ -499,7 +498,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let n = [1]\nn[0] = "x"\nexit\n',
     [
       "E TSV041 '\"x\"': 'n' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To " +
-        "allow both, put the type before '=', as in ': (integer | string)[]'.",
+        "allow both, declare it as 'let n: (integer | string)[] = [1]'.",
     ],
   ],
   // ADR 0021 rule 1.1 (A2): a property only copies bring, where the copy meets the place

@@ -20,7 +20,7 @@ import { kindOf, type Script, type Watch } from "./engine.js";
 import { type Met, metAt, metIn } from "./faults.js";
 import { answerOf, Attempt, type Verdict } from "./gone.js";
 import type { KindsFound } from "./kinds-watch.js";
-import { swapped, swapsOf } from "./outside.js";
+import { otherText, stepText, swapped, swapsOf } from "./outside.js";
 import { BESIDE, Moves } from "./moves.js";
 import { PlayMap } from "./play-map.js";
 import { Reach } from "./reach.js";
@@ -28,6 +28,7 @@ import type { Risk } from "./risks.js";
 import { Rows } from "./rows.js";
 import { SaveWatch } from "./save-watch.js";
 import { stepsOf, told } from "./ways.js";
+import { ValueWatch } from "./value-watch.js";
 import { fitting, foundPart, ofLength, partsOf, type Typed, typed, workedOut } from "./texts.js";
 import { formsOf, PAUSES_MS, TYPED } from "./tries.js";
 import {
@@ -40,7 +41,9 @@ import {
   type Payload,
   photo,
   type Played,
+  UNWATCHED,
   watchedBy,
+  watchFor,
   watching,
   type When,
   World,
@@ -235,6 +238,8 @@ export class Search implements Watch {
   replayed = { finds: 0, steps: 0, seconds: 0, covered: 0 };
   lastNews = 0;
   stoppedBy = "";
+  /** 1 for each instruction that a session got past: it went on from there, or waited or ended there. */
+  readonly passed: Uint8Array;
   /** How many instructions had run by which step and second, at each news, each `MARKS` steps and the end. */
   readonly curve: { step: number; seconds: number; covered: number }[] = [];
 
@@ -242,6 +247,8 @@ export class Search implements Watch {
   readonly known: readonly Earlier[];
   /** The watch on what a save keeps, or `null` where it is off. */
   readonly saves: SaveWatch | null;
+  /** The watch on what each expression leaves, likewise. */
+  readonly values: ValueWatch | null;
   /** What the watch on kinds found, once play is over. */
   kinds: readonly KindsFound[] = [];
   /** The plays with a changed value from outside, how many more there were to try, and the seconds they took. */
@@ -325,6 +332,7 @@ export class Search implements Watch {
     this.options = options;
     const count = script.plan.instructions.length;
     this.seen = new Uint8Array(count * 3);
+    this.passed = new Uint8Array(count);
     this.#ways = new Uint8Array(count);
     this.done = new Uint8Array(script.placeInstruction.length);
     this.results = new Uint8Array(script.placeInstruction.length);
@@ -334,6 +342,7 @@ export class Search implements Watch {
     this.#moves = new Uint8Array(script.placeInstruction.length);
     this.#random = options.seed >>> 0 || 1;
     this.saves = options.off.has("save") ? null : new SaveWatch();
+    this.values = options.off.has("values") ? null : new ValueWatch(script);
     this.known = options.off.has("earlier") ? [] : (options.earlier ?? []).map(([one]) => one!);
     script.kinds.on = !options.off.has("kinds");
   }
@@ -972,6 +981,11 @@ export class Search implements Watch {
     // What an earlier way leads to is none of the search's own finds.
     const seen = this.#recall === null ? 1 : 0;
     const met = metIn(world);
+    const { meter } = this.script;
+    const crash = stop.kind === "failed" ? met?.instruction : undefined;
+    // It got past all that ran in this step, but for a crash where it stood for the first time.
+    for (const id of meter.trail)
+      if (id < this.passed.length && (id !== crash || meter.ranAgain(id))) this.passed[id] = 1;
     if (met === null) return;
     if (stop.kind === "failed" && met.kind === "crash") {
       const { start, end } = stop.failure.span;
@@ -997,7 +1011,7 @@ export class Search implements Watch {
    * `seen` as in `Finding`.
    */
   collect({ faults, way }: World, seen: 0 | 1): string[] {
-    const met = faults.map((lost) => metAt(this.script, lost));
+    const met = faults.map((lost) => metAt(this.script, lost, this.script.kinds.change));
     for (const each of met) this.#note({ ...each, way, seen });
     return met.map(({ key }) => key);
   }
@@ -1123,11 +1137,9 @@ export class Search implements Watch {
     session.splice(0, 1 + Math.floor(this.#draw() * BACK));
     const { watch } = this.script;
     watch.current = null;
-    watching.save = null;
     const steps = session.reverse().map((step) => ({ input: inputOf(step), draws: step.draws }));
-    const world = this.replay(steps);
+    const world = watchedBy(UNWATCHED, () => this.replay(steps));
     watch.current = this;
-    watching.save = this.saves;
     return world === null ? node! : { world, cell: "", picks: 0, news: 0 };
   }
 
@@ -1381,6 +1393,7 @@ export class Search implements Watch {
     this.#started += this.seconds;
     this.script.watch.current = this;
     watching.save = this.saves;
+    watching.values = this.values;
     watching.collect = (world) => this.collect(world, this.#recall === null ? 1 : 0);
     chance.decide = (draw) => this.#decide(draw);
     const { meter } = this.script;
@@ -1464,20 +1477,21 @@ export class Search implements Watch {
     const { kinds, watch } = this.script;
     watch.current = null;
     watching.save = null;
-    watching.collect = null;
-    if (!kinds.on) return;
-    this.#changePlays();
-    this.kinds = kinds.found();
+    if (kinds.on) {
+      this.#changePlays();
+      this.kinds = kinds.found();
+    }
     // What a report plays again is no play of the search.
     kinds.on = false;
+    Object.assign(watching, UNWATCHED);
   }
 
   // ---- Playing with other values from outside.
 
   /**
    * Plays ways again on which something from outside comes into a place, with one part of it of another kind: that is
-   * what a save or a page can hold as well, and the compiler cannot check it. Only the watch on kinds learns from it:
-   * nothing that happens in such a play counts as reached or found.
+   * what a save or a page can hold as well, and the compiler cannot check it. Only the watches on kinds and on values
+   * learn from it: nothing else that happens in such a play counts as reached or found.
    */
   #changePlays(): void {
     const { kinds } = this.script;
@@ -1515,7 +1529,9 @@ export class Search implements Watch {
       if (plays === CHANGED.plays || isOver()) break;
       plays += 1;
       kinds.play += 1;
-      kinds.change = { at: Number(source.split(" ")[1]), kind: swap.kind };
+      const { kind, path } = swap;
+      const [part, value] = [path.map(stepText).join(""), otherText(kind)];
+      kinds.change = { at: Number(source.split(" ")[1]), part, kind, value };
       const isLoad = source.startsWith("load");
       if (!isLoad)
         kinds.swap = (from, value) =>
@@ -1541,11 +1557,12 @@ export class Search implements Watch {
     for (const step of steps) {
       if (world.stop.kind === "broken" || world.stop.kind === "frozen" || isOver()) return;
       this.#replaying = step.draws.map(plain);
-      if (world.do(inputOf(step))) continue;
-      const options = this.options_(world);
-      if (options.length === 0) return;
-      this.#replaying = null;
-      world.do(this.#pick(options));
+      if (!world.do(inputOf(step))) {
+        const options = this.options_(world);
+        if (options.length === 0) return;
+        this.#replaying = null;
+        world.do(this.#pick(options));
+      }
     }
   }
 
@@ -1596,14 +1613,17 @@ export class Search implements Watch {
    * looking each time. It teaches the search nothing, so that the search is the same with the watch off.
    */
   #retest(finds: readonly Earlier[]): void {
-    const isOff = this.saves === null;
     const ways = new Map<string, Earlier[]>();
     for (const found of finds) {
-      const way = JSON.stringify(found.steps);
+      const way = JSON.stringify([found.kind, found.steps]);
       ways.set(way, [...(ways.get(way) ?? []), found]);
     }
     for (const same of ways.values()) {
-      const watch = new SaveWatch(new Set(same.flatMap(({ look }) => lookOf(look) ?? [])));
+      const looks = same.flatMap(({ look }) => look ?? []);
+      const { kind } = same[0]!;
+      const isOff = (kind === "save" ? this.saves : this.values) === null;
+      const watches = watchFor(this.script, kind, looks);
+      const { saw } = (watches.save ?? watches.values)!;
       const met = new Set<string>();
       const collect = (world: World): void => {
         for (const key of this.collect(world, 0)) met.add(key);
@@ -1614,12 +1634,11 @@ export class Search implements Watch {
         if (end !== null) this.#note({ ...this.#asOne(end), way: world.way, seen: 0 });
         return world.way;
       };
-      const now = isOff ? [] : told(this.script, watchedBy({ save: watch, collect }, play), true);
+      const now = isOff ? [] : told(this.script, watchedBy({ ...watches, collect }, play), true);
       for (const found of same) {
-        const saw = watch.saw.get(lookOf(found.look) ?? "");
         const answer = isOff
           ? ({ state: "unsure", why: "the watch that finds it is off" } as const)
-          : answerOf(found, now, saw, met.has(faultOf(found)));
+          : answerOf(found, now, saw.get(lookOf(found.look) ?? ""), met.has(faultOf(found)));
         this.past.push({ ...found, ...answer, added: [...found.added] });
       }
     }
@@ -1629,6 +1648,8 @@ export class Search implements Watch {
   #playedAgain(steps: readonly Witness[]): World {
     const { script } = this;
     const moves = new Moves(script, steps, false, 0);
+    const { on } = script.kinds;
+    script.kinds.on = false;
     script.watch.current = null;
     this.#recall = (draw) => moves.luck(draw) ?? null;
     const world = new World(script);
@@ -1636,6 +1657,7 @@ export class Search implements Watch {
     while (!isOver() && moves.next(world, (each) => world.do(each)) === true);
     this.#recall = null;
     script.watch.current = this;
+    script.kinds.on = on;
     return world;
   }
 

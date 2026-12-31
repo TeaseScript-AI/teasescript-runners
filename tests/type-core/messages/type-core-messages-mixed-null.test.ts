@@ -631,11 +631,11 @@ test("a mixed join names its leaf null as the occurrence holds it (#1828)", () =
     // admitted null, a literal's and a written copy's, as the current checker names it; the joins area)
     [
       'let box = {first: {items: [1, null]}}\nbox.first.items += ["x"]\nexit\n',
-      "'+=' would mix a whole number (integer) or null and text (string). A list holds one type. To allow both, put the type of the list before '=', as in ': (integer | string | null)[]'.",
+      "'+=' would mix a whole number (integer) or null and text (string). A list holds one type. To allow both, declare the list with the type '(integer | string | null)[]'.",
     ],
     [
       'let typed: (integer | boolean | null)[] = [1]\nlet box = {first: {items: typed}}\nbox.first.items += ["x"]\nexit\n',
-      "'+=' would mix a whole number (integer), true or false (boolean), or null and text (string). A list holds one type. To allow both, put the type of the list before '=', as in ': (integer | boolean | string | null)[]'.",
+      "'+=' would mix a whole number (integer), true or false (boolean), or null and text (string). A list holds one type. To allow both, declare the list with the type '(integer | boolean | string | null)[]'.",
     ],
   ];
   for (const mode of MODES)

@@ -34,7 +34,7 @@ test("a list's '+' mixes element types as a literal does, with the current check
   // (the declaration whose start value the joined list is, with its own start value; else the type in words: #1268)
   const declared = (code: string): string => `declare the list as '${code}'`;
   const typed = (type = "(integer | string)[]"): string =>
-    `put the type of the list before '=', as in ': ${type}'`;
+    `declare the list with the type '${type}'`;
   for (const [source, expected] of [
     [
       'let xs = [1]\nlet more = xs + ["x"]\nsay more.length\nexit',

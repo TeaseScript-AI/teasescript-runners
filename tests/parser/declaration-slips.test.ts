@@ -14,7 +14,8 @@ function errors(source: string): [string, string][] {
   );
 }
 
-test("a slip in a declaration is one error that says how it is written", () => {
+test("a slip in a declaration is one error that shows how it is written", () => {
+  const examples = new Set<string>();
   for (const [message, ...slips] of [
     [
       "A name is one word, without a space or a sign such as '-' in it, as in 'petName' or 'pet_name'.",
@@ -25,12 +26,12 @@ test("a slip in a declaration is one error that says how it is written", () => {
       ["speaker miss vera { }", "TSP002 1:14"],
     ],
     [
-      `The name of a function is one word, without a space or a sign such as '-' in it, as in 'openDoor'. The values it takes stand between parentheses after the name, as in 'greet(name)'.`,
+      `The name of a function is one word, without a space or a sign such as '-' in it, as in 'openDoor'. The values it takes stand between parentheses after the name, as in 'function greet(name) { say "Hi \${name}" }'.`,
       ["function open-door(x) { exit }", "TSP018 1:14"],
       ["function greet name { exit }", "TSP018 1:16"],
     ],
     [
-      "A name is one word, without a space or a sign such as '-' in it, as in 'petName' or 'pet_name'. A type stands after the name and a ':', as in 'score: integer'.",
+      "A name is one word, without a space or a sign such as '-' in it, as in 'petName' or 'pet_name'. A type stands after the name and a ':', as in 'let score: integer = 5'.",
       ["let y as integer = 5", "TSP014 1:7"],
       ["let y as float = 5", "TSP014 1:7"],
       ['global string x = "Bo"', "TSP014 1:15"],
@@ -38,7 +39,7 @@ test("a slip in a declaration is one error that says how it is written", () => {
       ['let date night = "Friday"', "TSP014 1:10"],
     ],
     [
-      "A new variable starts with 'let', and its type stands after the name and a ':', as in 'score: integer'.",
+      "A new variable starts with 'let', and its type stands after the name and a ':', as in 'let score: integer = 5'.",
       ["integer score = 5", "TSP001 1:1"],
       ['text name = "Bo"', "TSP001 1:1"],
       // A name that is also a unit.
@@ -46,34 +47,34 @@ test("a slip in a declaration is one error that says how it is written", () => {
       ["integer y = 5", "TSP033 1:9"],
     ],
     [
-      "A name is one word, as in 'petName'. For a variable, write 'let' alone before its name.",
+      "A name is one word, as in 'petName'. For a variable, write 'let' alone before its name, as in 'let score = 1'.",
       ['let var name = "Bo"', "TSP014 1:9"],
       ["let let limit = 5", "TSP014 1:9"],
     ],
     [
-      "A name is one word, as in 'petName'. For a variable that all files share, write 'global' alone before its name.",
+      "A name is one word, as in 'petName'. For a variable that all files share, write 'global' alone before its name, as in 'global score = 1'.",
       ["global let score = 1", "TSP014 1:12"],
       ["let global score: integer = 1", "TSP014 1:12"],
       ["global var score = 1", "TSP014 1:12"],
       ["global global score = 1", "TSP014 1:15"],
     ],
     [
-      "A name is one word, as in 'petName'. For a constant, write 'const' alone before its name. For one that all files share, write 'global const'.",
+      "A name is one word, as in 'petName'. For a constant, write 'const' alone before its name, as in 'const limit = 5'. For one that all files share, write 'global const', as in 'global const limit = 5'.",
       ["let const limit = 5", "TSP014 1:11"],
       ["const global limit = 5", "TSP014 1:14"],
       ["global const let limit = 5", "TSP014 1:18"],
     ],
     [
-      "One '=' gives a variable its value, as in '= 5'. '==' asks whether two values are equal.",
+      "One '=' gives a variable its value, as in 'let score = 5'. '==' asks whether two values are equal.",
       ["let y == 5", "TSP014 1:7"],
       ["global y: integer == 5", "TSP014 1:19"],
     ],
     [
-      "A variable gets its value with '=' alone, as in '= 5'. After the name, a ':' introduces a type, as in ': integer'.",
+      "A variable gets its value with '=' alone, as in 'let score = 5'. After the name, a ':' introduces a type, as in 'let score: integer = 5'.",
       ["let y := 5", "TSP021 1:8"],
     ],
     [
-      "A variable gets its value with '=', as in '= 1'. For several variables, write each declaration on a line of its own.",
+      "A variable gets its value with '=', as in 'let score = 1'. For several variables, each has a declaration on a line of its own, as in 'let score = 1' and below it 'let lives = 3'.",
       ["let a, b = 1, 2", "TSP014 1:6"],
       ["let a: integer, b: integer = 1, 2", "TSP014 1:15"],
       ["let ready, true", "TSP014 1:10"],
@@ -92,7 +93,11 @@ test("a slip in a declaration is one error that says how it is written", () => {
   ] as const) {
     for (const [slip, place] of slips)
       assert.deepEqual(errors(`${slip}\nexit`), [[place, message]], slip);
+    for (const [, example] of message.matchAll(/'((?:let|const|global) [^']+ = \d+)'/g))
+      examples.add(example!);
   }
+  assert.equal(examples.size, 7);
+  for (const example of examples) assert.deepEqual(errors(`${example}\nexit`), [], example);
 });
 
 test("a declaration that may be another slip keeps the general answer", () => {
