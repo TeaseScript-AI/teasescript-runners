@@ -1,14 +1,14 @@
 import { mayMatchTags } from "../../../tag-query.js";
 import type { TypeCheckOptions } from "../../backend.js";
 import { staticCode } from "../messages.js";
-import type { StaticDiagnostic, StaticErrorRule } from "../result.js";
+import type { StaticDiagnostic } from "../result.js";
 import type { SliceIndex } from "./slice-index.js";
 
 /**
  * V30 §41 "Tagged selection": each `showImage tagged` that no package image can match by its tag tests and literal tag
- * lists, a compile error (TST002), where the compilation was given the images and no file takes a photo with tags,
- * which may join the catalog when the script runs; a comparison and a computed list count as possibly true, and an
- * image whose tags are unknown as one that may match.
+ * lists, a warning that the photos are still to come (TST002), where the compilation was given the images and no file
+ * takes a photo with tags, which may join the catalog when the script runs; a comparison and a computed list count as
+ * possibly true, and an image whose tags are unknown as one that may match.
  */
 export function emptyPicks(
   index: SliceIndex,
@@ -33,13 +33,12 @@ export function emptyPicks(
       empty.set(key, matchesNone);
     }
     if (!matchesNone) continue;
-    const rule: StaticErrorRule = { rule: "empty-pick", none: imageCatalog.length === 0 };
+    const rule = { rule: "empty-pick" } as const;
     found.push({
-      class: "compile-error",
+      class: "warning",
       kind: "static",
       code: staticCode(rule),
       site: index.site(query),
-      at: query,
       rule,
     });
   }

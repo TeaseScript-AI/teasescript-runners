@@ -23,7 +23,7 @@ import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-d
 import { parse } from "./parser.js";
 import type { ScriptRepair } from "./parser/slip-reading.js";
 import type { ScriptHeader } from "./script-header.js";
-import { runsOnItsOwn } from "./project-globals.js";
+import { capturesTaggedPhotos, runsOnItsOwn } from "./project-globals.js";
 import type { Tag } from "./tags.js";
 import { type PlanValidationError, validateCapturedInstructionPlan } from "./plan/validation.js";
 import {
@@ -45,7 +45,6 @@ import {
   type TypeCheckPlan,
 } from "./plan/model.js";
 import { imageCatalog, type CatalogImage, type ProjectImageFile } from "./image-catalog.js";
-import { capturesTaggedPhotos } from "./capture-call.js";
 import {
   compareProjectPaths,
   liesIn,
