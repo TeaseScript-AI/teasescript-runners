@@ -1808,15 +1808,15 @@ export async function hostedRefusedSessionScenario(cdp) {
 }
 
 /**
- * Reads the host does not answer (#6547). On the parent's load, once the limit ends it, an unanswered manifest shows
- * that the Tease cannot be opened, with why. At the hallway's Start, a build the host closes, as the limit ends it in
- * the frame's Worker, shows that the Tease couldn't open here, with Try again, before the parent's own wait for the room
- * ends.
+ * Reads the host does not answer (#6547): on the parent's load an unanswered manifest ends at the limit, with why; at
+ * Start a build the host closes, as the limit does in the frame's Worker, gives Try again before the parent's own wait
+ * for the room ends. An answer that began and is still worked on (#9606) meets no limit: the hallway waits.
  */
 export async function hostedUnansweredReadsScenario(cdp) {
   const clock = await addInitScript(cdp, ANSWER_WAITS);
   try {
-    const shown = `document.querySelector('.hallway')?.textContent.includes("This Tease can't be opened") === true && document.querySelector('.hallway')?.textContent.includes('no answer within 10 seconds') === true`;
+    // (a screen reader hears it too, where it last heard that the Tease opens)
+    const shown = `document.querySelector('.hallway')?.textContent.includes("This Tease can't be opened") === true && document.querySelector('.hallway')?.textContent.includes('no answer within 10 seconds') === true && document.querySelector('.tab-status').textContent.startsWith("This Tease can't be opened.")`;
     await withHostedServer(async (parent, holds) => {
       holds.hold("/manifest.json");
       await cdp.call("Page.navigate", { url: `${parent}/?package=kept-session` });
@@ -1832,6 +1832,30 @@ export async function hostedUnansweredReadsScenario(cdp) {
       );
       assertEqual(await value(cdp, "window.__answerWaitsEnd()"), 1, "Limits on the manifest");
       await waitFor(cdp, shown, 15_000, "The hallway did not go on after the manifest's limit");
+    });
+    await withHostedServer(async (parent, holds) => {
+      holds.holdEnd("/manifest.json");
+      await cdp.call("Page.navigate", { url: `${parent}/?package=kept-session` });
+      await waitFor(
+        cdp,
+        `document.querySelector('.hallway[data-waiting]') !== null && document.querySelector('.tab-status').textContent === 'Opening this Tease…'`,
+        15_000,
+        "The hallway did not say that it waits",
+      );
+      await waitUntil(
+        cdp,
+        async () => holds.requested("/manifest.json"),
+        15_000,
+        "The host did not come to the manifest's end",
+      );
+      await waitFor(
+        cdp,
+        "window.__answerWaitsPending() === 0",
+        15_000,
+        "A limit on an answer that began",
+      );
+      holds.release("/manifest.json");
+      await waitFor(cdp, `!!document.querySelector('${HALLWAY("start")}')`, 15_000, "No Start");
     });
   } finally {
     await removeInitScript(cdp, clock);

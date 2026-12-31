@@ -86,7 +86,21 @@ const UNREAD_BUILD: Extract<TeaseRead, { readonly kind: "playable" }>["bound"] =
   build: { identity: "", openSave: () => ({ refusal: "wrongBuild" }), refusedAt: new Map() },
   tableOf: async () => null,
 };
+// Present from the start, so that a screen reader announces each message's words as they change.
+const status = document.createElement("div");
+status.className = "tab-status";
+status.setAttribute("role", "status");
+// Kept open to a screen reader under this page's dialogs, which hide what has no `aria-live` of its own.
+status.setAttribute("aria-live", "polite");
+const hall = hallway(status);
+document.body.append(hall.layer, status);
+// A server that still compiles the Tease keeps the page waiting (#9606), which then waits as for a room that opens.
+const slowRead = setTimeout(() => {
+  hall.show(null, { kind: "waiting" }, () => {});
+  showTabMessage(hall.cardPlace, hall.cardAction, status, { kind: "opening" }, () => {});
+}, SLOW_MS);
 const opened = await teaseRead();
+clearTimeout(slowRead);
 // The build this page binds for each frame's lifetime: the welcome names its kept identity, and the frame plays only
 // that build.
 let bound = opened.kind === "playable" ? opened.bound : UNREAD_BUILD;
@@ -125,15 +139,7 @@ const data = new PlayerData({
     return result;
   },
 });
-// Present from the start, so that a screen reader announces each message's words as they change.
-const status = document.createElement("div");
-status.className = "tab-status";
-status.setAttribute("role", "status");
-// Kept open to a screen reader under this page's dialogs, which hide what has no `aria-live` of its own.
-status.setAttribute("aria-live", "polite");
-const hall = hallway(status);
 const press = (choice: Chosen, room: Room) => void enter(choice, room);
-document.body.append(hall.layer, status);
 // The ports whose room the tabs let begin: the grant's phase starts there.
 const readyPorts = new WeakSet<FramePort>();
 // A leave under way, waiting for an import's commit (`leaveRoom`): until it ends, the room takes neither the page nor
@@ -601,31 +607,29 @@ const tabs = teaseTabs(
     const room = view.kind === "playing" || view.kind === "ending";
     hall.layer.hidden = room;
     showTitle();
-    if (stopped !== null && view.kind === "hallway")
-      hall.show(identity, stopped, press, undefined, shownRoom);
-    else
+    // The hallway announces its own words, as why it offers no way in.
+    if (view.kind === "hallway")
+      hall.show(identity, stopped ?? { kind: "reading" }, press, undefined, shownRoom);
+    else {
       hall.show(
         identity,
-        cardOf(view) !== null
-          ? { kind: "card" }
-          : view.kind === "hallway"
-            ? { kind: "reading" }
-            : { kind: "waiting" },
+        cardOf(view) !== null ? { kind: "card" } : { kind: "waiting" },
         press,
         undefined,
         shownRoom,
       );
-    showTabMessage(hall.cardPlace, hall.cardAction, status, view, () => {
-      // Try again after a room did not open is a press of its own, unless a build was published since: then the
-      // hallway offers anew on it.
-      void (async () => {
-        if (view.kind === "failed") {
-          if (await rebound()) return tabs.act(null);
-          await mark();
-        }
-        tabs.act();
-      })();
-    });
+      showTabMessage(hall.cardPlace, hall.cardAction, status, view, () => {
+        // Try again after a room did not open is a press of its own, unless a build was published since: then the
+        // hallway offers anew on it.
+        void (async () => {
+          if (view.kind === "failed") {
+            if (await rebound()) return tabs.act(null);
+            await mark();
+          }
+          tabs.act();
+        })();
+      });
+    }
     if (view.kind === "hallway" && stopped === null) void showOffer(hallwayReads);
     // A check may still go on with the press (its take found the Tease let go meanwhile): its marker stays until then.
     if (!["opening", "playing", "ending", "checking"].includes(view.kind)) retire();
