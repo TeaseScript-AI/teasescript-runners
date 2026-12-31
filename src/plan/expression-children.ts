@@ -16,7 +16,6 @@ export function expressionPlanChildren(expression: ExpressionPlan): readonly Exp
     case "calendarDuration":
     case "identifier":
     case "debugMode":
-    case "lastVersion":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":
@@ -71,7 +70,6 @@ export function pathStep(expression: ExpressionPlan): PathStepPlan | null {
     case "calendarDuration":
     case "identifier":
     case "debugMode":
-    case "lastVersion":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":
@@ -113,7 +111,6 @@ export function heldRoot(
     case "duration":
     case "calendarDuration":
     case "debugMode":
-    case "lastVersion":
     case "playerProfileField":
     case "temporary":
     case "list":
@@ -160,7 +157,6 @@ export function temporaryRead(expression: ExpressionPlan): number | null {
     case "calendarDuration":
     case "identifier":
     case "debugMode":
-    case "lastVersion":
     case "playerProfileField":
     case "list":
     case "set":
@@ -205,7 +201,6 @@ export function callTarget(callee: ExpressionPlan): CallTarget {
     case "duration":
     case "calendarDuration":
     case "debugMode":
-    case "lastVersion":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":
@@ -259,7 +254,6 @@ export function conditionalExpressionPlanChildren(
     case "calendarDuration":
     case "identifier":
     case "debugMode":
-    case "lastVersion":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":
@@ -322,7 +316,6 @@ export function storedLoad(expression: ExpressionPlan): StorageLoadExpressionPla
     case "calendarDuration":
     case "identifier":
     case "debugMode":
-    case "lastVersion":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":
@@ -365,7 +358,6 @@ export function methodReceiver(expression: ExpressionPlan): PreparedReferenceExp
     case "calendarDuration":
     case "identifier":
     case "debugMode":
-    case "lastVersion":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":

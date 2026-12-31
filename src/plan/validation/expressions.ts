@@ -7,7 +7,6 @@ import { dictMethod } from "../../dict-operations.js";
 import { listMethod, receiverChangingMethodNames } from "../../list-methods.js";
 import { compileRegex, isCanonicalRegexFlags } from "../../regex.js";
 import { isPathGlob, packageGlobProblem, packagePathProblem } from "../../project-paths.js";
-import { isRelease } from "../../release.js";
 import { normalizeTagName } from "../../tags.js";
 import {
   type PlanValidationError,
@@ -37,7 +36,6 @@ const EXPRESSION_KIND_FIELDS: Readonly<Record<ExpressionPlan["kind"], readonly s
   calendarDuration: ["months", "days", "milliseconds"],
   identifier: ["name"],
   debugMode: [],
-  lastVersion: [],
   playerProfileField: ["name"],
   temporary: ["temporaryId"],
   preparedReference: ["temporaryId"],
@@ -63,7 +61,7 @@ const EXPRESSION_KIND_FIELDS: Readonly<Record<ExpressionPlan["kind"], readonly s
   angleUnit: ["operand", "unit"],
   typeTest: ["value", "type", "negated"],
   testedPath: ["value"],
-  binary: ["operator", "left", "right", "versions", "fallbackCheck"],
+  binary: ["operator", "left", "right", "fallbackCheck"],
   range: ["start", "end", "inclusive"],
   storageLoad: ["key", "default", "type", "repair"],
   tagQuery: ["catalog", "from", "select", "operands", "steps"],
@@ -263,7 +261,6 @@ function validateExpressionNode(
       requireString(value.name, `${path}.name`, errors);
       return;
     case "debugMode":
-    case "lastVersion":
       return;
     case "playerProfileField":
       if (typeof value.name !== "string" || !PERSON_FIELDS.has(value.name))
@@ -536,25 +533,6 @@ function validateExpressionNode(
         errors.push(
           planError("TSC002", "Only 'otherwise' checks a fallback.", `${path}.fallbackCheck`),
         );
-      if ("versions" in value) {
-        if (value.versions !== true || !comparisonOperators.has(value.operator))
-          errors.push(
-            planError(
-              "TSC002",
-              "Only a comparison marks its sides as versions.",
-              `${path}.versions`,
-            ),
-          );
-        for (const side of [value.left, value.right])
-          if (
-            isRecord(side) &&
-            side.kind === "literal" &&
-            !(typeof side.value === "string" && isRelease(side.value))
-          )
-            errors.push(
-              planError("TSC002", "A text compared as a version is one.", `${path}.versions`),
-            );
-      }
       if (value.operator === "in") {
         // The one lowering that writes `in`, a switch's range case, gives it a range.
         let right = value.right;
@@ -732,8 +710,6 @@ function isScalar(value: unknown): boolean {
     (typeof value === "number" && Number.isFinite(value))
   );
 }
-
-const comparisonOperators: ReadonlySet<unknown> = new Set(["==", "!=", "<", "<=", ">", ">="]);
 
 const binaryOperators = new Set([
   "*",

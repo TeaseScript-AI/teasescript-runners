@@ -216,8 +216,6 @@ export interface OperandFacts {
 /** A binary operator and what its failures say of its operands. */
 export interface BinaryConstant {
   readonly operator: BinaryExpressionPlan["operator"];
-  /** For a comparison of two versions as text (`BinaryExpressionPlan.versions`). */
-  readonly versions?: true;
   readonly left: OperandFacts;
   readonly right: OperandFacts;
 }
@@ -386,7 +384,7 @@ export function valueEntries<S extends EntryState<S>>(state: SessionState<S>): V
 /** `binary` of any two operands, its faults at `place`. */
 function binaryAtPlace(
   state: Pick<SessionState, "here" | "instructionSpan" | "span">,
-  { operator, versions, left, right }: BinaryConstant,
+  { operator, left, right }: BinaryConstant,
   place: PlaceId,
   a: NativeValue,
   b: NativeValue,
@@ -397,7 +395,6 @@ function binaryAtPlace(
       : binaryValues(
           {
             operator,
-            ...(versions === undefined ? {} : { versions }),
             span: state.span(place),
             left: { label: left.label, span: state.span(left.place) },
             right: { label: right.label, span: state.span(right.place) },

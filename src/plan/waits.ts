@@ -220,7 +220,6 @@ function blocksItMayStart(instruction: Instruction): {
       case "calendarDuration":
       case "identifier":
       case "debugMode":
-      case "lastVersion":
       case "playerProfileField":
       case "temporary":
       case "preparedReference":

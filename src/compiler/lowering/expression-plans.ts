@@ -38,7 +38,6 @@ import { typeFromAnnotation } from "../../static-types/annotations.js";
 import { typePlan } from "../../type-plans.js";
 import { testedPathPlan } from "../../plan/tested-paths.js";
 import {
-  comparesVersions,
   testsBothSides,
   expressionChildren as instructionEmissionChildren,
   isPlayerProfile,
@@ -133,11 +132,6 @@ export function withFallbackCheck(check: TypeCheckPlan | undefined): {
   fallbackCheck?: TypeCheckPlan;
 } {
   return check === undefined ? {} : { fallbackCheck: check };
-}
-
-/** The optional mark of a comparison whose two sides are `versions` (`BinaryExpressionPlan.versions`). */
-export function withVersions(versions: boolean): { versions?: true } {
-  return versions ? { versions } : {};
 }
 
 /**
@@ -252,9 +246,9 @@ function assembleExpression(
             span: planSpan(expression.span),
           };
     case "identifier":
-      // Both are protected, so no binding can have their name.
-      if (expression.name === "debugMode" || expression.name === "lastVersion")
-        return { kind: expression.name, span: planSpan(expression.span) };
+      // `debugMode` is protected, so no binding can have its name.
+      if (expression.name === "debugMode")
+        return { kind: "debugMode", span: planSpan(expression.span) };
       return { kind: "identifier", name: expression.name, span: planSpan(expression.span) };
     case "parenthesizedExpression":
       return child(expression.expression);
@@ -367,7 +361,6 @@ function assembleExpression(
         operator: expression.operator,
         left: side(expression.left),
         right: side(expression.right),
-        ...withVersions(comparesVersions(expression)),
         ...withFallbackCheck(core.fallbackChecks.get(expression)),
         span: planSpan(expression.span),
       };

@@ -46,7 +46,6 @@ import {
 } from "../../type-inference/backend.js";
 import { runCompileTask, compileChild, type CompileTask } from "../../compile-continuation.js";
 import {
-  comparesVersions,
   expressionChildren as instructionEmissionChildren,
   isPlayerProfile,
   tagQueryOperands,
@@ -86,7 +85,6 @@ import {
   withTypeCheck,
   withPlaceType,
   withFallbackCheck,
-  withVersions,
   repairedBy,
   unitOf,
   planSpan,
@@ -1185,7 +1183,6 @@ export class InstructionCompiler {
             operator: expression.operator,
             left: left!.plan,
             right: right!.plan,
-            ...withVersions(comparesVersions(expression)),
             ...withFallbackCheck(this.coreChecks.fallbackChecks.get(expression)),
             span: planSpan(expression.span),
           },

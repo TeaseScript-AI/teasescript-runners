@@ -79,7 +79,6 @@ export function expressionEffects(node: ExpressionPlan): EffectFacts {
     case "calendarDuration":
     case "identifier":
     case "debugMode":
-    case "lastVersion":
     case "playerProfileField":
     case "list":
     case "object":
@@ -204,7 +203,6 @@ export function drawKind(
     case "calendarDuration":
     case "identifier":
     case "debugMode":
-    case "lastVersion":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":

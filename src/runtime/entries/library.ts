@@ -182,11 +182,6 @@ export interface RuntimeLibrary
    * place: it reads nothing else and cannot fail.
    */
   debugMode(): boolean;
-  /**
-   * `lastVersion` (V30 §41): the version of the player's save as text, fixed when the session started. Without a
-   * constant and a place, as `debugMode`.
-   */
-  lastVersion(): string;
 }
 
 /**
@@ -219,15 +214,6 @@ export function runtimeLibrary<S extends EntryState<S>>(state: SessionState<S>):
       // The host sets it, so a read has no recorded origin (#3027 step 7).
       state.trace?.hostStateRead(stateKey("debugMode"), "debugMode", state.snapshot.debugMode);
       return state.snapshot.debugMode;
-    },
-    lastVersion: () => {
-      // The host's record gave it at the start, so a read has no recorded origin (#3027 step 7).
-      state.trace?.hostStateRead(
-        stateKey("lastVersion"),
-        "lastVersion",
-        state.snapshot.lastVersion,
-      );
-      return state.snapshot.lastVersion;
     },
     ...globalEntries(state),
     ...checkEntries(state),

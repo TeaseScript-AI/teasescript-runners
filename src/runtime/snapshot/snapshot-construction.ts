@@ -25,7 +25,6 @@ import {
   type RuntimeScriptStorageEntrySnapshot,
 } from "../host-data/script-storage.js";
 import { playerProfileFromInput } from "../host-data/player-profile.js";
-import { lastVersionAtStart } from "../host-data/last-version.js";
 import { addStoredFiles } from "../host-data/stored-files.js";
 import { frozenTemporalCaptures } from "../host-data/temporal-captures.js";
 import { admitCapturedValue, containsRuntimeIdentity } from "../values/serializable-values.js";
@@ -104,13 +103,6 @@ export function createFreshGeneratedState(
   const debugMode = capturedOptions.debugMode === undefined ? false : capturedOptions.debugMode;
   if (typeof debugMode !== "boolean") throw new TypeError("debugMode must be a boolean.");
   const playerProfile = playerProfileFromInput(capturedOptions.playerProfile);
-  // EVIDENCE: validation: admitScriptStorageEntries accepted these captured entries above.
-  const saved = (scriptStorage as readonly unknown[]).length > 0;
-  const lastVersion = lastVersionAtStart(
-    capturedOptions.lastVersion,
-    saved,
-    facts.release?.version ?? null,
-  );
   const storedFiles = capturedOptions.storedFiles === undefined ? [] : capturedOptions.storedFiles;
   if (!Array.isArray(storedFiles) || !storedFiles.every(isStoredFileReference))
     throw new TypeError("storedFiles must be a list of stored file references.");
@@ -181,7 +173,6 @@ export function createFreshGeneratedState(
     liveMessages: [],
     debugMode,
     playerProfile,
-    lastVersion,
     randomControl: null,
     maxCallDepth,
     status: "ready",

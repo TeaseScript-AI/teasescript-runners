@@ -1,6 +1,6 @@
 # ADR 0043: The version of a Tease, and the saves of an older one
 
-**Status:** Accepted; partly built
+**Status:** Accepted; not built
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant: `lastVersion` (19:32Z; comment
 **199893** on #9524), what happens around an update (20:36Z; comment **200202** on #8390), the version in the script
 (22:23Z; comment **200618** on #9524), when a save is up to date (22:33Z and 22:34Z; comment **200673** on #9530), and
@@ -8,8 +8,8 @@ no copy (23:25Z; comment **200960** on #9524). Dutch in quotation marks is their
 English after it is this record's rendering. *(Told)* marks what their assistant told them, *(Assistant)* its reading of
 their words, and *(Record)* what this record adds.
 
-Not built: #9524 for decision 3, the save and the record it moves; what publishing checks (decision 1); #8390 for
-decision 5. Publishing does not exist yet.
+Not built: #9524 for decisions 1 to 4, but for what publishing checks; #8390 for decision 5. Publishing does not exist
+yet.
 
 ## Context
 
@@ -23,7 +23,7 @@ Their own idea was that a script can ask which version a save is from, so that a
 and puts the save right. SexScript had nothing for it, so there the creator of a Tease had hacked it in; here it is to
 be part of the language.
 
-The example does not compile until decision 3 is built:
+The example does not compile until this is built:
 
 ```text
 ---

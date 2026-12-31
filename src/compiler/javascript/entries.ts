@@ -108,17 +108,10 @@ const ENTRIES = [
   "release",
   "scope",
   "debugMode",
-  "lastVersion",
 ] as const satisfies readonly (keyof GeneratedLibrary)[];
 
 /** An entry called as `rt.<entry>(K, P, values…)`. */
-export type Entry = Exclude<
-  (typeof ENTRIES)[number],
-  "copy" | "release" | "scope" | SessionValueEntry
->;
-
-/** The entries that read a value the session holds, each the plan leaf of its name. */
-type SessionValueEntry = "debugMode" | "lastVersion";
+export type Entry = Exclude<(typeof ENTRIES)[number], "copy" | "release" | "scope" | "debugMode">;
 
 /** Entry `N`'s constant, as its own first parameter declares it. */
 export type Constant<N extends Entry> = Parameters<GeneratedLibrary[N]>[0];
@@ -187,9 +180,9 @@ export function scopeCode(): string {
   return "rt.scope()";
 }
 
-/** `rt.debugMode()` or `rt.lastVersion()`, a read of a value the session holds, also without a constant and a place. */
-export function sessionValueCode(entry: SessionValueEntry): string {
-  return `rt.${entry}()`;
+/** `rt.debugMode()`, a read of the session's flag, also without a constant and a place. */
+export function debugModeCode(): string {
+  return "rt.debugMode()";
 }
 
 /**

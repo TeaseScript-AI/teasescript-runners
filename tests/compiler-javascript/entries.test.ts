@@ -36,7 +36,7 @@ const EMITTERS = new Set([
   "releaseCode",
   "unadmittedCode",
   "frameCode",
-  "sessionValueCode",
+  "debugModeCode",
 ]);
 
 /** Whether `node` is a module specifier naming `entries.ts`. */

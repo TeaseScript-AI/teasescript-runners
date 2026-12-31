@@ -305,7 +305,6 @@ function expressionBlocks(root: ExpressionPlan): {
       case "calendarDuration":
       case "identifier":
       case "debugMode":
-      case "lastVersion":
       case "playerProfileField":
       case "temporary":
       case "preparedReference":
