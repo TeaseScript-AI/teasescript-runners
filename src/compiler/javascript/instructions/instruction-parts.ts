@@ -1,16 +1,24 @@
-import { type HANDED, handedOperand, temporaryWrite } from "./trace-hooks.js";
-import type { TraceSite } from "./trace-declarations.js";
-import type { ExpressionPlan, TypeCheckPlan } from "../../plan/model.js";
-import { entryCode } from "./entries.js";
+import {
+  type HANDED,
+  handedOperand,
+  type OwnerCode,
+  slotOwner,
+  temporaryWrite,
+} from "../trace-hooks.js";
+import type { TraceSite } from "../trace-declarations.js";
+import type { ExpressionPlan, TypeCheckPlan } from "../../../plan/model.js";
+import type { Variable } from "../../../plan/names.js";
+import { entryCode } from "../entries.js";
 import {
   type ExpressionCode,
   expressionCode,
   type ExpressionContext,
+  FRAME_LOCALS,
   type TestExit,
-} from "./expressions.js";
-import type { Generation, SharedField } from "./generate.js";
-import { countValue } from "./meter.js";
-import type { Look } from "./model.js";
+} from "../expressions.js";
+import type { Generation, SharedField } from "../generation-state.js";
+import { countValue } from "../meter.js";
+import type { Look } from "../model.js";
 
 /** Where a variable's value is: its frame slot, or the field of a record a block shares it in. */
 export interface VariableAccess {
@@ -179,4 +187,15 @@ export function typeCheckCode(
   value: string,
 ): string {
   return `${entryCode(generation.pool, "typeCheck", check, place, value)};`;
+}
+
+/** Frame slot `index` of a region: its native local, or its element of `f` from `FRAME_LOCALS` on. */
+export function frameSlot(index: number): string {
+  return index < FRAME_LOCALS ? `r${index}` : `f[${index}]`;
+}
+
+/** A variable's owner as the trace's hooks take it: a block-shared one's record, or its slot. */
+export function ownerOf(generation: Generation, variable: Variable): OwnerCode {
+  const field = generation.records.get(variable.id);
+  return field === undefined ? slotOwner(variable) : { owner: "record", record: field.record };
 }

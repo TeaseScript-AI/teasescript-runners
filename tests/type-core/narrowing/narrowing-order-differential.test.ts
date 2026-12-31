@@ -91,9 +91,9 @@ const CONSTRUCTS: readonly Construct[] = [
     line: ([a, b]) => `let a = askText "Q", ${a}, ${b}`,
   },
   {
-    name: "a yes/no askChoice's button texts",
-    parts: [named("true", TEXT), named("false", TEXT)],
-    line: ([a, b]) => `let a = askChoice message: "Q", ${a}, ${b}`,
+    name: "askBoolean's named arguments",
+    parts: [named("yesText", TEXT), named("noText", TEXT)],
+    line: ([a, b]) => `let a = askBoolean "Q", ${a}, ${b}`,
   },
   {
     name: "askBooleans' named arguments",

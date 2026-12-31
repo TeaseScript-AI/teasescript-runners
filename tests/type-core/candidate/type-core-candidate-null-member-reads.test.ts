@@ -77,12 +77,12 @@ test("a receiver of no one family of known kinds beside null, or a read the anal
     ],
     // (the error at the read's span is the store's into `q`, rule 1.9 at `q`; the read itself is only warned)
     "a store's null error at the read's span": [
-      'let p = [[takePhoto()]]\nif askChoice("Discard it?") { p[0] = null }\nlet q: string = p[0].first\nsay q\nexit\n',
+      'let p = [[takePhoto()]]\nif askBoolean("Discard it?") { p[0] = null }\nlet q: string = p[0].first\nsay q\nexit\n',
       ["TSV041@p[0].first"],
     ],
     // (the outer read `….length` has its own null error, which starts where the inner read does)
     "an inner read the analysis only warns at, inside a read it errs at": [
-      'let p = [[takePhoto()]]\nif askChoice("Discard it?") { p[0] = null }\nsay p[0].first.length\nexit\n',
+      'let p = [[takePhoto()]]\nif askBoolean("Discard it?") { p[0] = null }\nsay p[0].first.length\nexit\n',
       ["TSV043@p[0].first.length"],
       "p[0].first",
     ],

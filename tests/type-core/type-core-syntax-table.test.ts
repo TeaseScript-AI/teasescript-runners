@@ -678,7 +678,7 @@ const CONDITIONS: readonly Condition[] = [
   },
   {
     row: "interactionExpression",
-    condition: "a truth value literal prefill only on `askChoice`",
+    condition: "a truth value literal prefill only on `askBoolean`",
     source: 'let r = askText("q", prefill: true)',
     at: 'askText("q", prefill: true)',
     what: "this ask",

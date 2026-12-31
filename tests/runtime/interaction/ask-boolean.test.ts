@@ -54,13 +54,13 @@ function dialogue(trace: PlayTrace): readonly unknown[] {
   );
 }
 
-test("a yes/no askChoice says its question, shows Yes and No or its own texts, and returns the chosen boolean", async () => {
+test("askBoolean says its question, shows Yes and No or its own texts, and returns the chosen boolean", async () => {
   const trace = await played(
     [
       PRELUDE,
-      'let ready = askChoice as mistress "Ready?"',
-      'if askChoice "Again?" {\n    say "again", instant\n}',
-      'let sure = askChoice(message: "Sure?", true: "Sure!", false: "No, thanks")',
+      'let ready = askBoolean as mistress "Ready?"',
+      'if askBoolean "Again?" {\n    say "again", instant\n}',
+      'let sure = askBoolean("Sure?", yesText: "Sure!", noText: "No, thanks")',
       'say "${ready} ${sure}", instant',
       "exit",
     ].join("\n"),
@@ -82,25 +82,20 @@ test("a yes/no askChoice says its question, shows Yes and No or its own texts, a
   ]);
 });
 
-test("compact and parenthesized yes/no questions and askBooleans compile to the same plan", () => {
+test("compact and parenthesized askBoolean and askBooleans compile to the same plan", () => {
   const program = (source: string) =>
     JSON.stringify(compileValidPlan(`${PRELUDE}${source}\nexit`), (key: string, value: unknown) =>
       key === "span" || key === "sourceSpan" ? undefined : value,
     );
   const plan = (expression: string) => program(`let result = ${expression}`);
   for (const [bounded, compact] of [
-    ["askChoice()", "askChoice"],
-    ['askChoice("Ready?")', 'askChoice "Ready?"'],
-    // (what cannot start a button belongs to the text around the ask)
-    ["[askChoice() and true, askChoice() == true]", "[askChoice and true, askChoice == true]"],
+    ["askBoolean()", "askBoolean"],
+    ['askBoolean("Ready?")', 'askBoolean "Ready?"'],
     [
-      'askChoice as mistress (\n    message: "Ready?",\n    true: "Sure!", false: "No"\n)',
-      'askChoice as mistress message: "Ready?",\n    true: "Sure!", false: "No"',
+      'askBoolean as mistress (\n    "Ready?",\n    yesText: "Sure!", noText: "No"\n)',
+      'askBoolean as mistress "Ready?",\n    yesText: "Sure!", noText: "No"',
     ],
-    [
-      'askChoice(message: question(), true: "Yep", false: "Nope")',
-      'askChoice message: question(), true: "Yep", false: "Nope"',
-    ],
+    ['askBoolean(question(), noText: "Nope")', 'askBoolean question(), noText: "Nope"'],
     [
       'askBooleans("Which?", texts: ["A", "B"], prefill: [true, false], cancel: "Back")',
       'askBooleans "Which?", texts: ["A", "B"], prefill: [true, false], cancel: "Back"',
@@ -112,22 +107,31 @@ test("compact and parenthesized yes/no questions and askBooleans compile to the 
   ])
     assert.equal(plan(bounded!), plan(compact!), bounded);
   // The block's `{` ends a compact ask without a question in the head of a block statement.
-  for (const head of ["if askChoice", "while askChoice", "repeat askInteger"]) {
+  for (const head of ["if askBoolean", "while askBoolean", "repeat askInteger"]) {
     const block = (ask: string) => program(`${ask} {\n    say "Again", instant\n}`);
     assert.equal(block(`${head}()`), block(head), head);
   }
 
   const errors = (source: string) =>
     compileSource(`${source}\nexit`).diagnostics.map((diagnostic) => diagnostic.message);
+  assert.deepEqual(errors('let a = askBoolean "Q", message: "M"'), [
+    "askBoolean has a question and 'message:'. Keep one.",
+  ]);
+  assert.deepEqual(errors('let a = askBoolean "Q", yes: "Sure"'), [
+    "Unknown askBoolean option 'yes'. Use 'yesText:' or 'noText:' or 'prefill:' or 'message:'.",
+  ]);
+  assert.deepEqual(errors('let a = askBoolean "Q", yesText: ["Sure"]'), [
+    'A list cannot be a button text. Select one element with "${list}" or list.random().',
+  ]);
   assert.deepEqual(errors('let a = askBooleans "Q", texts: ["A"]'), [
     `askBooleans needs prefill:, as in 'askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]'.`,
   ]);
 });
 
-test("a yes/no askChoice evaluates runtime operands once, in written order, and keeps its buttons across a save", async () => {
+test("askBoolean evaluates runtime operands once, in written order, and keeps its buttons across a save", async () => {
   const trace = await played(
     [
-      'let a = askChoice(false: askText("No text?"), true: "Yes", message: askText("Question?"))',
+      'let a = askBoolean(noText: askText("No text?"), message: askText("Question?"))',
       'say "${a}", instant',
       "exit",
     ].join("\n"),
@@ -137,11 +141,11 @@ test("a yes/no askChoice evaluates runtime operands once, in written order, and 
       RUN,
       answer("text", submitted("Ready?")),
       RUN,
-      answer("choice", selected(0)),
+      answer("choice", selected(1)),
       RUN,
     ],
   );
-  assert.deepEqual([saidBy(trace, 4), buttons(trace, 4)], [["narrator: Ready?"], ["Nope", "Yes"]]);
+  assert.deepEqual([saidBy(trace, 4), buttons(trace, 4)], [["narrator: Ready?"], ["Yes", "Nope"]]);
   assert.equal(trace.ending, "halted");
   assert.deepEqual(said(trace), ["No text?", "Question?", "Ready?", "false"]);
 });

@@ -714,7 +714,7 @@ export interface TypeTestExpression {
 
 export interface InteractionExpression {
   readonly kind: "interactionExpression";
-  /** `boolean` is an `askChoice` without options, which shows the default yes/no buttons; `booleans` is `askBooleans`. */
+  /** `boolean` is `askBoolean` and `booleans` is `askBooleans`. */
   readonly interactionKind:
     | "text"
     | "number"
@@ -746,14 +746,14 @@ export interface InteractionExpression {
   readonly prefill: Expression | null;
   readonly options: readonly InteractionChoiceOption[];
   /**
-   * The named arguments of `askForm` and `askBooleans`, such as `fields:` and `texts:`, in written order; empty for
-   * other asks.
+   * The named arguments of `askForm`, `askBoolean`, and `askBooleans`, such as `fields:` and `yesText:`, in written
+   * order; empty for other asks.
    */
   readonly formArguments: readonly FormArgument[];
   readonly span: SourceSpan;
 }
 
-/** One named argument of `askForm` or `askBooleans`, such as `fields: { ... }`. */
+/** One named argument of `askForm`, `askBoolean`, or `askBooleans`, such as `fields: { ... }`. */
 export interface FormArgument {
   readonly name: Identifier;
   readonly value: Expression;
@@ -762,7 +762,7 @@ export interface FormArgument {
 /** One compact `askChoice` option: an optional authored value before `:`, then its expression. */
 export interface InteractionChoiceOption {
   readonly kind: "interactionChoiceOption";
-  readonly value: Identifier | NumberLiteral | BooleanLiteral | null;
+  readonly value: Identifier | NumberLiteral | null;
   readonly colonSpan: SourceSpan | null;
   readonly expression: Expression;
   readonly separatorSpan: SourceSpan | null;
