@@ -754,7 +754,7 @@ test("text operations have static result types", () => {
   assert.deepEqual(diagnostics('let t = "a"\nlet at: string = t.indexOf("a")\nexit'), [
     [
       "TSV041",
-      "'at' is declared as text (string), so it cannot take a whole number (integer) or null. To allow both, put the type before '=' in the declaration, as in ': string | integer | null'.",
+      "'at' is declared as text (string), so it cannot take a whole number (integer) or null. To allow both, declare it as 'let at: string | integer | null = t.indexOf(\"a\")'.",
       't.indexOf("a")',
     ],
   ]);

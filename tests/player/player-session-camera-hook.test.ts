@@ -150,7 +150,6 @@ RERUN.rows(
         entries.clear();
         for (const { key, value } of next) entries.set(key, value);
       },
-      move: async () => {},
       clear: async () => entries.clear(),
     };
     const transport = await topologyBridge(context, topology);

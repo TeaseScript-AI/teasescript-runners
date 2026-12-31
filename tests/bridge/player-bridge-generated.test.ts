@@ -195,7 +195,6 @@ const INTRODUCTION_KEYS = {
   ...PUBLICATION_KEYS,
   planToken: true,
   metadata: true,
-  keys: true,
   liveEventSequence: true,
   historyKey: true,
 } as const satisfies Carried<Introduction>;
@@ -1079,7 +1078,7 @@ for (const [backend, open] of [
 const stepTo =
   (fieldId: string): Answer =>
   (recorder, session, actionId) =>
-    recorder.request(session, "stepFormField", { actionId, fieldId, draft: null });
+    recorder.request(session, "stepFormField", { actionId, fieldId, draft: null, option: null });
 
 /** The composer's `text` for the waiting form's field `fieldId`, not committed. */
 const draftAt =

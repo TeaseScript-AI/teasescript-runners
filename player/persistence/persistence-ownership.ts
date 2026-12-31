@@ -82,7 +82,6 @@ export function persistenceOwnership(
     scope: provider.scope,
     load: () => admit(() => provider.load()),
     write: (key, value) => admit(() => provider.write(key, value)),
-    move: (moves) => admit(() => provider.move(moves)),
     replace: (entries) => admit(() => provider.replace(entries)),
     clear: () => admit(() => provider.clear()),
   });

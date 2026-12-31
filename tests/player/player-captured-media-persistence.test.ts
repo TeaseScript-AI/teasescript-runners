@@ -55,7 +55,6 @@ class FakeProvider implements ScriptStorageProvider {
     this.entries.clear();
     for (const { key, value } of entries) this.entries.set(key, value);
   }
-  async move() {}
   async clear() {
     this.log.push("clear");
     this.entries.clear();

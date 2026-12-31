@@ -82,7 +82,7 @@ test("operations on numeric arguments must fit the receiving place", () => {
   );
   assert.equal(
     mismatches(inFunction("let y: boolean = x / 4", "say y"))[0]?.[1] ?? "",
-    "'y' is declared as true or false (boolean), so it cannot take a number. To allow both, put the type before '=' in the declaration, as in ': boolean | number'.",
+    "'y' is declared as true or false (boolean), so it cannot take a number. To allow both, declare it as 'let y: boolean | number = x / 4'.",
   );
   assert.equal(
     // #6410: the suggested interpolation uses a placeholder in place of x / 4.
@@ -130,7 +130,7 @@ test("an add of a quotient decides the list before a conflicting text element", 
     [
       [
         "TSV041",
-        "'ys', declared on line 2, holds numbers (number[]) since line 3, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (number | string)[]'.",
+        "'ys', declared on line 2, holds numbers (number[]) since line 3, so it cannot contain text (string). To allow both, declare it as 'let ys: (number | string)[] = []'.",
         '"a"',
       ],
     ],

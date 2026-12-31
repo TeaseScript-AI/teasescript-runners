@@ -264,7 +264,6 @@ test("a store applies publications by revision and requires their events to cont
     history: [],
     planToken: plan,
     metadata: null,
-    keys: [],
     liveEventSequence: 0,
     historyKey: "l0",
   });

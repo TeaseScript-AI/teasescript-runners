@@ -43,7 +43,6 @@ test("Vue host reloads before each Start and falls back to session-local storage
       writes++;
     },
     replace: async () => {},
-    move: async () => {},
     clear: async () => {},
   });
   const first = await start(
@@ -99,7 +98,6 @@ test("Vue host clears once, and no Start begins until the clear settles", async 
     load: async () => stored,
     write: async () => {},
     replace: async () => {},
-    move: async () => {},
     clear: async () => {
       clears++;
       await clearing.promise;
@@ -140,7 +138,6 @@ test("Vue host resolves the player's zone and presentation again at Start and at
       load: async () => [],
       write: async () => {},
       replace: async () => {},
-      move: async () => {},
       clear: async () => {},
     },
     () => {
@@ -192,7 +189,6 @@ test("Vue host keeps a recovery notice until its condition resolves", async (con
     load: async () => [],
     write: async () => {},
     replace: async () => {},
-    move: async () => {},
     clear: async () => {},
   });
   host.publishNotice({
@@ -221,7 +217,6 @@ test("Play again starts from the values the previous run saved and deleted", asy
       else stored.set(key, value);
     },
     replace: async () => {},
-    move: async () => {},
     clear: async () => {},
   });
   // Each stored write reports in a later task; play on until the run ends.
@@ -263,7 +258,6 @@ test("Play again while storage stays unavailable starts from the defaults again 
     },
     write: async (key) => void writes.push(key),
     replace: async () => void writes.push("replace"),
-    move: async () => {},
     clear: async () => {},
   });
   await start(host, 'let k = load("k", default: 0) + 1\nsave k as "k"\nsay "${k}", instant\nexit');
