@@ -13,9 +13,18 @@ export interface Meter {
    * `valueVariable` as 1. What goes into a global or a part of a value goes through the library's entries.
    */
   write(instruction: number, old: unknown, value: unknown, nth?: number): void;
+  /** The value an expression has left where it stands, `look` its number among the program's `looks`. */
+  value(look: number, value: unknown): void;
 }
 
-const [AT, WAY, WRITE]: readonly [keyof Meter, keyof Meter, keyof Meter] = ["at", "way", "write"];
+/** The names of the calls, which nothing else in a module of the counted form has. */
+export const METER_CALLS = [
+  "at",
+  "way",
+  "write",
+  "value",
+] as const satisfies readonly (keyof Meter)[];
+const [AT, WAY, WRITE, VALUE] = METER_CALLS;
 
 /** The count of a run of instruction `index`. */
 export function countVisit(index: number): string {
@@ -30,4 +39,9 @@ export function countWay(index: number, holds: string): string {
 /** The word that instruction `index` puts `value` into a variable, `old` the code that reads what it holds. */
 export function countWrite(index: number, old: string, value: string, nth = 0): string {
   return `m.${WRITE}(${index}, ${old}, ${value}${nth === 0 ? "" : `, ${nth}`});`;
+}
+
+/** The word that the expression with number `look` left its value in `code`. */
+export function countValue(look: number, code: string): string {
+  return `m.${VALUE}(${look}, ${code});`;
 }

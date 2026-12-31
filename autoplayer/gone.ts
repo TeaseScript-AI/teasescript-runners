@@ -19,6 +19,7 @@ import {
 import type { Script } from "./engine.js";
 import { metIn } from "./faults.js";
 import type { Reach } from "./reach.js";
+import type { Sight } from "./save-watch.js";
 import { toldStep } from "./ways.js";
 import type { Fell, Played, World } from "./world.js";
 
@@ -71,8 +72,9 @@ const isAt = ({ site }: World, then: Parameters<typeof exactSite>[0]): boolean =
 
 /** Why the report of `found` proves nothing of it, or `null` where it does. */
 function unproven(found: Earlier): string | null {
-  const { kind, look, replayed, steps } = found;
+  const { changed, kind, look, replayed, steps } = found;
   const way = deedsOf(steps);
+  if (changed !== undefined) return "it takes a value from outside that GOD had put in";
   if (!replayed) return "the report's own replay of its way did not lead to it";
   if (way.some(({ text }) => text === null))
     return "the report does not say exactly what its way did";
@@ -87,13 +89,13 @@ function unproven(found: Earlier): string | null {
 
 /**
  * The answer to `found`, a watch's find, from a play that did its way again as far as it went. `now` is what play did,
- * `saw` what the watch found lost at the very look that showed it, `undefined` where play did not come there, and
- * `isMet` whether the same was lost anywhere on the way.
+ * `saw` what the watch saw at the very look that showed it, `undefined` where play did not come there, and `isMet`
+ * whether the same was wrong anywhere on the way.
  */
 export function answerOf(
   found: Earlier,
   now: readonly Witness[],
-  saw: readonly string[] | undefined,
+  saw: Sight | undefined,
   isMet: boolean,
 ): Pick<Past, "state" | "why"> {
   const why = unproven(found);
@@ -103,10 +105,11 @@ export function answerOf(
   if (at >= 0) return unsure(apart(then[at]!, done[at]));
   if (done.length > then.length) return unsure(unknown(done[then.length]!));
   if (saw === undefined) return unsure(`its way no longer comes to ${found.line} as it did`);
-  if (saw.includes(found.part!)) return { state: "same", why: WHOLE };
-  if (saw.length > 0) return unsure(`something else is lost now at ${found.line}`);
+  if (saw.wrong.includes(found.part!)) return { state: "same", why: WHOLE };
+  if (saw.wrong.length > 0) return unsure(`something else is wrong now at ${found.line}`);
+  if (!saw.isWhole) return unsure(`nobody knows now of all that is at ${found.line} what is right`);
   return isMet
-    ? unsure(`nothing is lost there now, but the same is elsewhere on its way`)
+    ? unsure(`it is right there now, but the same is wrong elsewhere on its way`)
     : { state: "gone", why: WHOLE };
 }
 
