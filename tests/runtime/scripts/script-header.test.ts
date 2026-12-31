@@ -41,6 +41,7 @@ test("a header holds the file's metadata and never executes", () => {
     title: "Strict punishment",
     author: "Mistress X",
     description: "Corner time with lines, for after a failed task.",
+    version: null,
     tags: [
       { name: "chastity", value: null },
       { name: "punishment", value: 4 },
@@ -68,6 +69,7 @@ test("every header field is optional, and only blank lines and comments may prec
     title: null,
     author: null,
     description: null,
+    version: null,
     tags: [],
     keywords: [],
     span: header("---\n---\nexit")!.span,
@@ -222,6 +224,64 @@ test("each malformed tag explains the accepted spelling", () => {
       line,
     );
   }
+});
+
+test("a field without a value gets one error and leaves the field below it alone", () => {
+  for (const [lines, code, line] of [
+    ["title:\nauthor: 5", "TSH006", 1],
+    ["author:\ntitle: 5", "TSH006", 1],
+    ["description:\n\n// none yet\ntitle: 5", "TSH006", 1],
+    ['tags:\ntitle: "Hall"\nauthor: 5', "TSH016", 1],
+    ["keywords:\ntitle: 5", "TSH016", 1],
+    ['tags: "calm",\npunishment:\n4,\ntitle: "Hall"\nauthor: 5', "TSH016", 3],
+  ] as const) {
+    // The last line's own error shows that it is read as a field.
+    const last = lines.split("\n").length;
+    assert.deepEqual(
+      codes(`---\n${lines}\n---\nexit`),
+      [
+        [code, "error", line],
+        ["TSH006", "error", last],
+      ],
+      lines,
+    );
+  }
+});
+
+test("a tag at the start of a line with the name of a field is a tag, and a warning says how to write the field", () => {
+  const compiled = compileSource(
+    '---\ntags: "calm",\ntitle: // weight\n  4,\ntags: -1, version: 2\n---\nexit',
+  );
+  assert.deepEqual(compiled.header!.tags, [
+    { name: "calm", value: null },
+    { name: "title", value: 4 },
+    { name: "tags", value: -1 },
+    { name: "version", value: 2 },
+  ]);
+  const tag = (name: string) =>
+    `The list of tags goes on here, so '${name}' is a tag. If you mean the tag, write it on the line above.`;
+  assert.deepEqual(
+    compiled.diagnostics.map(({ code, severity, message, span }) => [
+      code,
+      severity,
+      span.start.line,
+      message,
+    ]),
+    [
+      [
+        "TSH019",
+        "warning",
+        2,
+        `${tag("title")} If you mean the field, leave out the comma or the empty 'tags:' above it and write title: "…".`,
+      ],
+      [
+        "TSH019",
+        "warning",
+        4,
+        `${tag("tags")} If you mean more tags, put them all behind one 'tags:'.`,
+      ],
+    ],
+  );
 });
 
 test("a header must be closed and must come first", () => {
