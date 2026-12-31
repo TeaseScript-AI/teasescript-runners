@@ -67,7 +67,12 @@ test("compact interaction forms preserve immutable command, speaker, button labe
 
 // Accepted compact forms are enumerated with their spans by the variant matrix below.
 test("malformed compact interaction forms recover at the next statement", () => {
-  for (const source of ["showButton", 'let x = askChoice "A",', "let x = askText as"]) {
+  for (const source of [
+    "showButton",
+    "let x = askChoice",
+    'let x = askChoice "A",',
+    "let x = askText as",
+  ]) {
     const result = parse(`${source}\nsay "recovered"`);
     assert.ok(result.diagnostics.length > 0, source);
     assert.equal(result.program.statements.at(-1)?.kind, "sayStatement", source);
@@ -154,16 +159,26 @@ test("compact choice keys continue across a newline after ':'", () => {
   );
 });
 
-test("a choice inside another reports its missing option once, and none where it has no options of its own", () => {
-  const missing = (source: string) =>
+test("nested compact choices report missing options once per affected invocation", () => {
+  const insertionDiagnostics = (source: string) =>
     parse(source).diagnostics.map((diagnostic) => [
       diagnostic.code,
       diagnostic.span.start.offset,
       diagnostic.span.end.offset,
     ]);
-  assert.deepEqual(missing("let result = askChoice [askChoice, askChoice]"), []);
-  const outer = "let result = askChoice askChoice,";
-  assert.deepEqual(missing(outer), [["TSP030", outer.length, outer.length]]);
+
+  // The inner invocation reports its missing option at the token that ends it.
+  const nestedOnly = "let result = askChoice [askChoice]";
+  const closing = nestedOnly.indexOf("]");
+  assert.deepEqual(insertionDiagnostics(nestedOnly), [["TSP030", closing, closing]]);
+
+  // The inner invocation ends at the separator; the outer one then misses its next option at the end.
+  const nestedAndOuter = "let result = askChoice askChoice,";
+  const separator = nestedAndOuter.indexOf(",");
+  assert.deepEqual(insertionDiagnostics(nestedAndOuter), [
+    ["TSP030", separator, separator],
+    ["TSP030", nestedAndOuter.length, nestedAndOuter.length],
+  ]);
 
   const continued = parse('let result = askChoice first: askChoice "A",\nsay "recovered"');
   assert.deepEqual(
@@ -245,12 +260,6 @@ test("askChoice reads its question and its options the same way in both forms, a
       "TSP032",
       ",",
       "Remove this ',': askChoice takes nothing more here. To add a button, write it before 'message:'.",
-    ],
-    [
-      'askChoice message: "One", prefill: true,',
-      "TSP032",
-      ",",
-      "Remove this ',': askChoice takes nothing more here. For buttons of your own, write them before 'message:'.",
     ],
     ['askChoice(1, message: "One",\n  -3,\n  4)', "TSP032", ",\n  -3", ONE],
     // The name of the next setting is offered only where no command before the comma would take it.

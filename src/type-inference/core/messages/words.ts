@@ -6,7 +6,6 @@ import {
   CHOICE_ELEMENT_RULE,
   CHOICE_OPTION_RULE,
   CHOICE_VALUE_RULE,
-  ONLY_OPTION_RULE,
 } from "../../../choice-rules.js";
 import { dictProperty } from "../../../dict-operations.js";
 import { isCalledProperty, listProperty, SORT_RULE } from "../../../list-methods.js";
@@ -407,12 +406,7 @@ export const ELEMENT_RULES: {
 
 const CHOICE_RULES: {
   readonly [P in Extract<DiagnosticRule, { readonly rule: "choice" }>["part"]]: string;
-} = {
-  value: CHOICE_VALUE_RULE,
-  option: CHOICE_OPTION_RULE,
-  only: ONLY_OPTION_RULE,
-  element: CHOICE_ELEMENT_RULE,
-};
+} = { value: CHOICE_VALUE_RULE, option: CHOICE_OPTION_RULE, element: CHOICE_ELEMENT_RULE };
 
 /** The rules whose sentence begins with the rule an operand breaks (`operandRule`). */
 type OperandRuled = Extract<

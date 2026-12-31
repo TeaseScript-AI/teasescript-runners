@@ -8,6 +8,6 @@ let first = chance(50)
 let second = chance(50)
 say "drawn mode ${debugMode}", instant
 save 1 as "handoff.visits"
-let finish = askChoice end: ["End"]
+let finish = askChoice end: "End"
 say "end mode ${debugMode}", instant
 exit
