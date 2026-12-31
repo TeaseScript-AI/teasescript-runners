@@ -116,6 +116,7 @@ test("says nothing where the compiler knows no kind, allows several, or made the
     'function same(value) { return value }\nsay same(1)\nsay same("one")\nsay same([1, 2]).length\nexit',
     'let total = 0\nfor each in [1, 2.5] { total += each }\nlet text = ""\ntext += "a"\nsay "${total} ${text}"\nexit',
     'let answer = askChoice "Which?", "One", "Two"\nsay "${answer}"\nexit',
+    'let o = dict{ a: dict{ b: 2 } }\nfunction later(key) {\n  wait 1 ms\n  return key\n}\nif o["a"][later("b")] is integer { say "yes" }\nif o["x"][later("b")] is not integer { say "no" }\nexit',
   ])
     assert.deepEqual(told(await played(source, 100)), [], source);
   // Two lists at the same offsets of their files, which run in the first file.
@@ -124,6 +125,18 @@ test("says nothing where the compiler knows no kind, allows several, or made the
     "other.tease": 'global tags = ["a"]\nsay "${ages.length} ${tags.length}"\nexit',
   };
   assert.deepEqual(told(await played(files)), []);
+  // Only whether the first steps lead somewhere is the compiler's own there: what the whole test gives is the script's.
+  const waits =
+    'let o = dict{ a: dict{ b: 2 } }\nfunction later(key) {\n  wait 1 ms\n  return key\n}\nlet ok = o["b"][later("c")] is integer\nsay "${ok}"\nexit';
+  const { looks, alone } = (await playedIn(waits)).script.expected;
+  const kept = looks.flatMap(({ kind, span }, look) =>
+    kind === "temporary" && span.sl === 5 ? [[span.eo - span.so, alone[look]]] : [],
+  );
+  assert.deepEqual(kept, [
+    ['o["b"]'.length, "made"],
+    ['later("c")'.length, null],
+    ['o["b"][later("c")] is integer'.length, null],
+  ]);
 });
 
 test("plays the way of a wrong value again, and finds one that only another value from outside leads to", async () => {

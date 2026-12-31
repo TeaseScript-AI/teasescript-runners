@@ -183,7 +183,8 @@ const wordsAt = (instruction: number, { so, eo }: PlanSourceLocation): string =>
 
 /**
  * What the compiler made in `plan`: the temporaries that say whether a default is still to be worked out, and the words
- * of an instruction at which several expressions stand, since the checker answers for one of them only.
+ * of an instruction at which several expressions stand, since the checker answers for one of them only, or at which it
+ * asks whether the steps of an `is` before a key that waits lead somewhere.
  */
 function madeIn(plan: InstructionPlan): {
   readonly flags: ReadonlySet<number | undefined>;
@@ -195,6 +196,9 @@ function madeIn(plan: InstructionPlan): {
   for (const [index, instruction] of plan.instructions.entries()) {
     const flag = "defaultTemporary" in instruction ? instruction.defaultTemporary : null;
     if (typeof flag === "number") flags.add(flag);
+    // The jump behind them reads that at their words. Later it holds what the whole `is` gives, which is the script's.
+    if (instruction.kind === "prepareReference" && instruction.answer !== undefined)
+      words.add(wordsAt(index + 1, instruction.span));
     const open = [...instructionExpressions(instruction)];
     for (let next = open.pop(); next !== undefined; next = open.pop()) {
       const key = wordsAt(index, next.span);
