@@ -34,7 +34,8 @@ export function answerComparisons(answers: Answers, index: SliceIndex): StaticDi
   const byPlace = new Map<PlaceId, Answered | null>();
   /** What `expression` holds where it is an `askChoice`, or a variable of such answers alone, else `null`. */
   const answeredAt = (expression: Expression): Answered | null => {
-    if (expression.kind === "interactionExpression") return answeredBy([expression]);
+    if (expression.kind === "interactionExpression")
+      return expression.interactionKind === "choice" ? answeredBy([expression]) : null;
     if (expression.kind !== "identifier") return null;
     const node = flowNodeAt(answers, index, expression);
     const place = node === undefined ? null : answers.bindingAt(node);
@@ -92,7 +93,7 @@ function answeredBy(asks: readonly InteractionExpression[] | null): Answered | n
     if (buttons === undefined) return null;
     for (const button of buttons) {
       returned.set(scalarKey(button.value).key, button.value);
-      const text = typeof button.text === "object" ? staticVisibleText(button.text) : button.text;
+      const text = button.text === undefined ? undefined : staticVisibleText(button.text);
       if (text === undefined) continue;
       const code = isCode(button.value) ? asCode(button.value) : null;
       texts.set(text, !texts.has(text) || texts.get(text) === code ? code : null);

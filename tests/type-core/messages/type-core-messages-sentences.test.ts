@@ -327,7 +327,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   ],
   // a store into a speaker or an object: what happens to each (#1195 rule 3)
   [
-    'let flagHost = askChoice "f"\nlet x: speaker | object = player\nif flagHost { x = {m: 1} }\nx.n = 1\nexit\n',
+    'let flagHost = askBoolean "f"\nlet x: speaker | object = player\nif flagHost { x = {m: 1} }\nx.n = 1\nexit\n',
     [
       "W TSV043 'x.n': 'x' may not have property 'n' here. If it does not, the Tease stops with an error at this " +
         "line. Only 'player' takes a new property. 'x' may be a speaker, whose properties are known only when the " +

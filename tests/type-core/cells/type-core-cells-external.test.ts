@@ -323,7 +323,7 @@ test("the carrier table names each operand's role and evaluation position (S6-CA
  */
 test("two equal computations over host data keep each ingress's boundary (S6-CARRIERS)", () => {
   const source =
-    'let flagHost = askChoice "flag"\nlet box = {payload: hostValue otherwise null}\n' +
+    'let flagHost = askBoolean "flag"\nlet box = {payload: hostValue otherwise null}\n' +
     "if flagHost { box = {payload: hostValue otherwise null} }\nlet count: integer = box.payload\nexit\n";
   const request = coreRequest([{ path: "main.tease", source }]);
   assert.ok(request !== null);
@@ -331,8 +331,8 @@ test("two equal computations over host data keep each ingress's boundary (S6-CAR
   const expected: CompactRecord = {
     outcome: "warning-runtime-check",
     diagnostics: [
-      { kind: "written-target", class: "warning-runtime-check", site: at(157, 168), context: null },
-      { kind: "written-target", class: "warning-runtime-check", site: at(157, 168), context: null },
+      { kind: "written-target", class: "warning-runtime-check", site: at(158, 169), context: null },
+      { kind: "written-target", class: "warning-runtime-check", site: at(158, 169), context: null },
     ],
     checks: [
       {
@@ -340,17 +340,17 @@ test("two equal computations over host data keep each ingress's boundary (S6-CAR
         target: "count",
         against: ["integer"],
         boundary: false,
-        site: at(157, 168),
+        site: at(158, 169),
       },
       {
         kind: "null-check",
         target: "count",
         against: ["integer"],
         boundary: false,
-        site: at(157, 168),
+        site: at(158, 169),
       },
-      { kind: "copy-type", target: "box", against: ["object"], boundary: true, site: at(52, 61) },
-      { kind: "copy-type", target: "box", against: ["object"], boundary: true, site: at(108, 117) },
+      { kind: "copy-type", target: "box", against: ["object"], boundary: true, site: at(53, 62) },
+      { kind: "copy-type", target: "box", against: ["object"], boundary: true, site: at(109, 118) },
     ],
   };
   const forward = compactAnalysis(request);
@@ -460,8 +460,8 @@ test("the landing index keeps F18's own check, sites a member's C1 at its read a
       valid(boundary("fromJson.result", "integer", at(19, 58))),
     ],
     [
-      'let out = askChoice [{text: load("x", default: "one"), value: "two"}]\nsay "AFTER"\n',
-      valid(boundary("load.result", "string", at(28, 53))),
+      'let out = askChoice {text: load("x", default: "one"), value: "two"}\nsay "AFTER"\n',
+      valid(boundary("load.result", "string", at(27, 52))),
     ],
     [
       'let rows = [1]\nrows.add(hostValue.field)\nsay "AFTER"\n',

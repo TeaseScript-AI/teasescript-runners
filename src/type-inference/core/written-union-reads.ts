@@ -23,7 +23,6 @@ import {
   declarations,
   flowNodeAt,
   isTransfer,
-  nodeOf,
   OutsideContract,
   type SliceIndex,
   storedValue,
@@ -38,7 +37,6 @@ import { termAt, typeKinds, writtenOf } from "./contract/terms.js";
 import type { IdentityView } from "./identity-view.js";
 import type { ItemTag } from "./items.js";
 import { runCheckedWarning } from "./messages/run-checked.js";
-import { leaves } from "./narrowing/kind-bits.js";
 import { programSyntax } from "./program-syntax.js";
 import { propertyStep } from "./projection-steps.js";
 import { namesOnly, type Outside, runChecked, screenReads } from "./slice-syntax.js";
@@ -558,17 +556,12 @@ function consumed(reads: Reads, read: Expression, carried: Carried): boolean | "
     // (beside a conversion's `default:`, V30 §13 asks no warning: the conversion's own gate decides, `slice-answers.ts`;
     // else a kind the read holds outside the row's kinds, or text at a conversion that may fail on it)
     if (parent.kind === "callExpression" && conversionDefaulted(parent)) return true;
-    const rule = operandRules(parent.kind)?.[position];
-    const takes = rule?.takes ?? [];
+    const takes = operandRules(parent.kind)?.[position]?.takes ?? [];
     const textMayFail =
       parent.kind === "callExpression" &&
       parent.callee.kind === "identifier" &&
       failsOnText(parent.callee.name);
-    const allowed =
-      rule?.tested === true
-        ? reads.answers.provedAllowed(nodeOf(reads.answers, index, read))
-        : null;
-    const members = (carried.tags ?? (["unknown"] as const)).filter((tag) => leaves(allowed, tag));
+    const members = carried.tags ?? ["unknown"];
     return members.some((tag) => !takes.includes(tag) || (textMayFail && tag === "string"))
       ? "warn"
       : true;

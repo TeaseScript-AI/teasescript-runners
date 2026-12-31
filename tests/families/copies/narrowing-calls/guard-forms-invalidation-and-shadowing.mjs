@@ -1,6 +1,6 @@
 // S10 part 1: the six case lists its probe ran. The two multi-file cases it read unchanged come from an earlier run;
 // the two `const` attempts, which no tree parses, are dropped.
-const GATED = 'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\n';
+const GATED = 'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\n';
 export const cases = [
   // each predicate on the value, which is read (control) or changed and read in the branch that narrows it: the then
   // branch (`true`) or the else branch (`false`)
@@ -22,91 +22,91 @@ export const cases = [
   ),
   [
     "and",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value != null and value is integer and value > 2 { say value }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value != null and value is integer and value > 2 { say value }\nexit\n',
   ],
   [
     "or",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null or value is not integer or value < 2 { say "skip" } else { say value }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null or value is not integer or value < 2 { say "skip" } else { say value }\nexit\n',
   ],
   [
     "while",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nwhile value != null { say value\n break }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nwhile value != null { say value\n break }\nexit\n',
   ],
   [
     "while-outside",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nwhile value != null { value = null }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nwhile value != null { value = null }\nsay value\nexit\n',
   ],
   [
     "leave",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null { if gateA { exit } else { exit } }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null { if gateA { exit } else { exit } }\nsay value\nexit\n',
   ],
   [
     "nonleave",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null { if gateA { exit } }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null { if gateA { exit } }\nsay value\nexit\n',
   ],
   [
     "false-condition",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif false { if value != null { say value } }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif false { if value != null { say value } }\nexit\n',
   ],
   [
     "loop-preserving",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value != null { repeat 3 { value = value * 2\nsay value } }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value != null { repeat 3 { value = value * 2\nsay value } }\nexit\n',
   ],
   [
     "loop-breaking",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value != null { repeat 3 { say value\nvalue = null } }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value != null { repeat 3 { say value\nvalue = null } }\nexit\n',
   ],
   [
     "loop-null-preserving",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null { repeat 3 { value = null\nsay value } }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null { repeat 3 { value = null\nsay value } }\nexit\n',
   ],
   [
     "loop-fraction",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value is integer { repeat 3 { value = value / 2\nsay value } }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value is integer { repeat 3 { value = value / 2\nsay value } }\nexit\n',
   ],
   [
     "save",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value != null { save value as "elsewhere"\nsay value }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value != null { save value as "elsewhere"\nsay value }\nexit\n',
   ],
   [
     "untaken-owner",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nfunction edit { value = null }\nif value != null { say value }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nfunction edit { value = null }\nif value != null { say value }\nexit\n',
   ],
   [
     "call-control",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nfunction observe { return 1 }\nif value != null { observe()\nsay value }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nfunction observe { return 1 }\nif value != null { observe()\nsay value }\nexit\n',
   ],
   [
     "call-changing",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nfunction edit { value = null }\nif value != null { edit()\nsay value }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nfunction edit { value = null }\nif value != null { edit()\nsay value }\nexit\n',
   ],
   [
     "call-argument-control",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nfunction edit(x) { value = null }\nif value != null { edit(value) }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nfunction edit(x) { value = null }\nif value != null { edit(value) }\nexit\n',
   ],
   [
     "call-argument-changed",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nfunction edit { value = null\nreturn 1 }\nfunction observe(a,b) { return 1 }\nif value != null { observe(edit(), value) }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nfunction edit { value = null\nreturn 1 }\nfunction observe(a,b) { return 1 }\nif value != null { observe(edit(), value) }\nexit\n',
   ],
   [
     "handler",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\ntimer(duration: 1 s, async: true) { value = null }\nif value != null { say value }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\ntimer(duration: 1 s, async: true) { value = null }\nif value != null { say value }\nexit\n',
   ],
   [
     "handler-unrelated",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nlet other = 1\ntimer(duration: 1 s, async: true) { other = null }\nif value != null { say value }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nlet other = 1\ntimer(duration: 1 s, async: true) { other = null }\nif value != null { say value }\nexit\n',
   ],
   [
     "handler-inside",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value != null { timer(duration: 1 s, async: true) { say value } }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value != null { timer(duration: 1 s, async: true) { say value } }\nexit\n',
   ],
   [
     "entered-label",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null { exit }\nlabel again\nsay value\nif gateA { goto again }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null { exit }\nlabel again\nsay value\nif gateA { goto again }\nexit\n',
   ],
   [
     "unentered-label",
-    'let gateA = askChoice "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null { exit }\nlabel again\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet value = 6\nif gateA { value = null }\nif value == null { exit }\nlabel again\nsay value\nexit\n',
   ],
   [
     "path/box.n/control",
@@ -182,87 +182,87 @@ export const cases = [
   ],
   [
     "route/seed",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { value = null }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { value = null }\nsay value\nexit\n',
   ],
   [
     "route/kill",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { value = null\nvalue = 8 }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { value = null\nvalue = 8 }\nsay value\nexit\n',
   ],
   [
     "route/writer-leaves",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { value = null\nexit }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { value = null\nexit }\nsay value\nexit\n',
   ],
   [
     "route/middle-open",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { value = null }\nif gateB { value = 8 }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { value = null }\nif gateB { value = 8 }\nsay value\nexit\n',
   ],
   [
     "route/middle-closed",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { value = null }\nif gateB { value = 8 } else { value = 9 }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { value = null }\nif gateB { value = 8 } else { value = 9 }\nsay value\nexit\n',
   ],
   [
     "route/test-open",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { value = null }\nif value != null { say "ready" }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { value = null }\nif value != null { say "ready" }\nsay value\nexit\n',
   ],
   [
     "route/test-closed",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { value = null }\nif value == null { exit }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { value = null }\nif value == null { exit }\nsay value\nexit\n',
   ],
   [
     "route/consumer-kill",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { value = null }\nif gateB { value = 7\nsay value }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { value = null }\nif gateB { value = 7\nsay value }\nexit\n',
   ],
   [
     "route/consumer-call",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nfunction restore { value = 9\nreturn true }\nif gateA { value = null }\nif restore() { say value }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nfunction restore { value = 9\nreturn true }\nif gateA { value = null }\nif restore() { say value }\nexit\n',
   ],
   [
     "route/consumer-noncall",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nfunction restore { value = 9\nreturn true }\nif gateA { value = null }\nif gateB { say value }\nrestore()\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nfunction restore { value = 9\nreturn true }\nif gateA { value = null }\nif gateB { say value }\nrestore()\nexit\n',
   ],
   [
     "route/mixed-call-leave",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nfunction restore { value = 9 }\nif gateA { value = null }\nif gateB { restore() } else { exit }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nfunction restore { value = 9 }\nif gateA { value = null }\nif gateB { restore() } else { exit }\nsay value\nexit\n',
   ],
   [
     "route/mixed-call-kill",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nfunction restore { value = 9 }\nif gateA { value = null }\nif gateB { restore() } else { value = 8 }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nfunction restore { value = 9 }\nif gateA { value = null }\nif gateB { restore() } else { value = 8 }\nsay value\nexit\n',
   ],
   [
     "route/call-conditional",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nfunction restore { value = 9 }\nif gateA { value = null }\nif gateB { restore() }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nfunction restore { value = 9 }\nif gateA { value = null }\nif gateB { restore() }\nsay value\nexit\n',
   ],
   [
     "route/loop-header-exit",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { repeat 2 { value = null } }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { repeat 2 { value = null } }\nsay value\nexit\n',
   ],
   [
     "route/loop-only-break",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { while true { value = null\nbreak } }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { while true { value = null\nbreak } }\nsay value\nexit\n',
   ],
   [
     "route/handler-flat",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\ntimer(duration: 1 s, async: true) { value = 9 }\nif gateA { value = null }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\ntimer(duration: 1 s, async: true) { value = 9 }\nif gateA { value = null }\nsay value\nexit\n',
   ],
   [
     "route/handler-other",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nlet other = 4\ntimer(duration: 1 s, async: true) { other = 9 }\nif gateA { value = null }\nsay value\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nlet other = 4\ntimer(duration: 1 s, async: true) { other = 9 }\nif gateA { value = null }\nsay value\nexit\n',
   ],
   [
     "route/scalar-copy",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { value = null }\nlet saved = value\nsay saved\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { value = null }\nlet saved = value\nsay saved\nexit\n',
   ],
   [
     "route/scalar-killed-copy",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { value = null\nvalue = 9 }\nlet saved = value\nsay saved\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { value = null\nvalue = 9 }\nlet saved = value\nsay saved\nexit\n',
   ],
   [
     "route/sibling-consumer",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nif gateA { value = null } else { say value }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nif gateA { value = null } else { say value }\nexit\n',
   ],
   [
     "route/predecessor-read",
-    'let gateA = askChoice "gateA"\nlet gateB = askChoice "gateB"\nlet value = 4\nsay value\nif gateA { value = null }\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet gateB = askBoolean "gateB"\nlet value = 4\nsay value\nif gateA { value = null }\nexit\n',
   ],
   ["route/producer-load", 'let value = load("rev", default: null)\nsay value\nexit\n'],
   ["route/producer-parse", 'let value = fromJson("4", default: null)\nsay value\nexit\n'],
@@ -272,15 +272,15 @@ export const cases = [
   ["route/default-supplied", "function read(value = null) { say value }\nread(4)\nexit\n"],
   [
     "route/prefix-store",
-    'let gateA = askChoice "gateA"\nlet box = { n: 2, other: 4 }\nif gateA { box = { n: null, other: 4 } }\nsay box.n\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet box = { n: 2, other: 4 }\nif gateA { box = { n: null, other: 4 } }\nsay box.n\nexit\n',
   ],
   [
     "route/prefix-then-leaf",
-    'let gateA = askChoice "gateA"\nlet box = { n: 2, other: 4 }\nif gateA { box = { n: null, other: 4 }\nbox.n = 9 }\nsay box.n\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet box = { n: 2, other: 4 }\nif gateA { box = { n: null, other: 4 }\nbox.n = 9 }\nsay box.n\nexit\n',
   ],
   [
     "route/leaf-then-prefix",
-    'let gateA = askChoice "gateA"\nlet box = { n: 2, other: 4 }\nif gateA { box.n = null\nbox = { n: 9, other: 4 } }\nsay box.n\nexit\n',
+    'let gateA = askBoolean "gateA"\nlet box = { n: 2, other: 4 }\nif gateA { box.n = null\nbox = { n: 9, other: 4 } }\nsay box.n\nexit\n',
   ],
   [
     "call-before-body",
@@ -377,23 +377,23 @@ export const cases = [
   ["time-literal", "let value = hostValue\nswitch value { case 2 s { say value } }\nexit\n"],
   [
     "fallback-literal",
-    'let flagA = askChoice "gate"\nlet value = 5\nif flagA { value = null otherwise null }\nrepeat value {}\nexit\n',
+    'let flagA = askBoolean "gate"\nlet value = 5\nif flagA { value = null otherwise null }\nrepeat value {}\nexit\n',
   ],
   [
     "leave-break-control",
-    'let gateA = askChoice "gate"\nlet value = 3\nif gateA { value = null }\nrepeat 2 { if value == null { break }\nrepeat value {} }\nexit\n',
+    'let gateA = askBoolean "gate"\nlet value = 3\nif gateA { value = null }\nrepeat 2 { if value == null { break }\nrepeat value {} }\nexit\n',
   ],
   [
     "leave-break-changed",
-    'let gateA = askChoice "gate"\nlet value = 3\nif gateA { value = null }\nrepeat 2 { if value == null { break }\nvalue = null\nrepeat value {} }\nexit\n',
+    'let gateA = askBoolean "gate"\nlet value = 3\nif gateA { value = null }\nrepeat 2 { if value == null { break }\nvalue = null\nrepeat value {} }\nexit\n',
   ],
   [
     "leave-continue-control",
-    'let gateA = askChoice "gate"\nlet value = 3\nif gateA { value = null }\nrepeat 2 { if value == null { continue }\nrepeat value {} }\nexit\n',
+    'let gateA = askBoolean "gate"\nlet value = 3\nif gateA { value = null }\nrepeat 2 { if value == null { continue }\nrepeat value {} }\nexit\n',
   ],
   [
     "leave-continue-changed",
-    'let gateA = askChoice "gate"\nlet value = 3\nif gateA { value = null }\nrepeat 2 { if value == null { continue }\nvalue = null\nrepeat value {} }\nexit\n',
+    'let gateA = askBoolean "gate"\nlet value = 3\nif gateA { value = null }\nrepeat 2 { if value == null { continue }\nvalue = null\nrepeat value {} }\nexit\n',
   ],
   [
     "leave-return-control",
@@ -425,115 +425,115 @@ export const cases = [
   ],
   [
     "written-union-null",
-    'let gateA = askChoice "gate"\nlet value: integer | string | null = 3\nif gateA { value = null }\nrepeat value {}\nexit\n',
+    'let gateA = askBoolean "gate"\nlet value: integer | string | null = 3\nif gateA { value = null }\nrepeat value {}\nexit\n',
   ],
   [
     "written-union-text",
-    'let gateA = askChoice "gate"\nlet value: integer | string | null = 3\nif gateA { value = "missing" }\nrepeat value {}\nexit\n',
+    'let gateA = askBoolean "gate"\nlet value: integer | string | null = 3\nif gateA { value = "missing" }\nrepeat value {}\nexit\n',
   ],
   [
     "and-nested-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif ((value != null) and (quietCall() and resetValue())) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif ((value != null) and (quietCall() and resetValue())) { say value }\nexit\n',
   ],
   [
     "and-nested-quiet",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif ((value != null) and (quietCall() and quietCall())) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif ((value != null) and (quietCall() and quietCall())) { say value }\nexit\n',
   ],
   [
     "and-right-tree-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif quietCall() and ((value != null) and resetValue()) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif quietCall() and ((value != null) and resetValue()) { say value }\nexit\n',
   ],
   [
     "and-right-tree-quiet",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif quietCall() and ((value != null) and quietCall()) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif quietCall() and ((value != null) and quietCall()) { say value }\nexit\n',
   ],
   [
     "and-mixed-tail-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value != null and (guardFlag or resetValue()) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value != null and (guardFlag or resetValue()) { say value }\nexit\n',
   ],
   [
     "and-mixed-tail-quiet",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value != null and (guardFlag or quietCall()) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value != null and (guardFlag or quietCall()) { say value }\nexit\n',
   ],
   [
     "or-nested-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value == null) or (quietCall() or resetValue()) {} else { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value == null) or (quietCall() or resetValue()) {} else { say value }\nexit\n',
   ],
   [
     "or-nested-quiet",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value == null) or (quietCall() or quietCall()) {} else { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value == null) or (quietCall() or quietCall()) {} else { say value }\nexit\n',
   ],
   [
     "or-right-tree-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif guardFlag or ((value == null) or resetValue()) {} else { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif guardFlag or ((value == null) or resetValue()) {} else { say value }\nexit\n',
   ],
   [
     "or-right-tree-quiet",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif guardFlag or ((value == null) or quietCall()) {} else { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif guardFlag or ((value == null) or quietCall()) {} else { say value }\nexit\n',
   ],
   [
     "leave-or-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value == null or (guardFlag or resetValue()) { exit }\nsay value\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value == null or (guardFlag or resetValue()) { exit }\nsay value\nexit\n',
   ],
   [
     "leave-or-quiet",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value == null or (guardFlag or quietCall()) { exit }\nsay value\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value == null or (guardFlag or quietCall()) { exit }\nsay value\nexit\n',
   ],
   [
     "leave-and-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value != null and (quietCall() and resetValue()) {} else { exit }\nsay value\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value != null and (quietCall() and resetValue()) {} else { exit }\nsay value\nexit\n',
   ],
   [
     "leave-and-quiet",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value != null and (quietCall() and quietCall()) {} else { exit }\nsay value\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value != null and (quietCall() and quietCall()) {} else { exit }\nsay value\nexit\n',
   ],
   [
     "while-nested-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nwhile quietCall() and ((value != null) and resetValue()) { say value\nbreak }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nwhile quietCall() and ((value != null) and resetValue()) { say value\nbreak }\nexit\n',
   ],
   [
     "while-nested-quiet",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nwhile quietCall() and ((value != null) and quietCall()) { say value\nbreak }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nwhile quietCall() and ((value != null) and quietCall()) { say value\nbreak }\nexit\n',
   ],
   [
     "not-null-nested-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif not ((value == null)) and (resetValue() and guardFlag) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif not ((value == null)) and (resetValue() and guardFlag) { say value }\nexit\n',
   ],
   [
     "not-null-nested-quiet",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif not ((value == null)) and (quietCall() and guardFlag) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif not ((value == null)) and (quietCall() and guardFlag) { say value }\nexit\n',
   ],
   [
     "is-type-nested-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value is integer) and (resetValue() and quietCall()) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value is integer) and (resetValue() and quietCall()) { say value }\nexit\n',
   ],
   [
     "is-type-nested-quiet",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value is integer) and (quietCall() and quietCall()) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value is integer) and (quietCall() and quietCall()) { say value }\nexit\n',
   ],
   [
     "not-is-type-else-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value is not integer) or (guardFlag or resetValue()) {} else { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value is not integer) or (guardFlag or resetValue()) {} else { say value }\nexit\n',
   ],
   [
     "not-is-type-else-quiet",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value is not integer) or (guardFlag or quietCall()) {} else { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif (value is not integer) or (guardFlag or quietCall()) {} else { say value }\nexit\n',
   ],
   [
     "call-before-fresh-test",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif resetValue() and (value != null) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif resetValue() and (value != null) { say value }\nexit\n',
   ],
   [
     "nested-call-tail",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nfunction echoValue(a) { return a }\nif value != null and echoValue(resetValue()) { say value }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nfunction echoValue(a) { return a }\nif value != null and echoValue(resetValue()) { say value }\nexit\n',
   ],
   [
     "earlier-argument-read",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nfunction inspectArgs(a,b) { return true }\nif value != null and inspectArgs(value, resetValue()) { say 1 }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nfunction inspectArgs(a,b) { return true }\nif value != null and inspectArgs(value, resetValue()) { say 1 }\nexit\n',
   ],
   [
     "later-argument-read",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nfunction inspectArgs(a,b) { return true }\nif value != null and inspectArgs(resetValue(), value) { say 1 }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nfunction inspectArgs(a,b) { return true }\nif value != null and inspectArgs(resetValue(), value) { say 1 }\nexit\n',
   ],
   [
     "if-mutator-add(12)",
@@ -597,23 +597,23 @@ export const cases = [
   ],
   [
     "handler-handler",
-    'let value = 3\ntimer(duration: 1 s, async: true) { value = null }\nif value != null and askChoice "continue" { say value }\nexit\n',
+    'let value = 3\ntimer(duration: 1 s, async: true) { value = null }\nif value != null and askBoolean "continue" { say value }\nexit\n',
   ],
   [
     "handler-control",
-    'let value = 3\ntimer(duration: 1 s, async: true) { say "tick" }\nif value != null and askChoice "continue" { say value }\nexit\n',
+    'let value = 3\ntimer(duration: 1 s, async: true) { say "tick" }\nif value != null and askBoolean "continue" { say value }\nexit\n',
   ],
   [
     "handler-mutation-handler",
-    'let basket = [4,null]\ntimer(duration: 1 s, async: true) { basket.reverse() }\nwhile basket[0] != null and askChoice "continue" { say basket[0]\nbreak }\nexit\n',
+    'let basket = [4,null]\ntimer(duration: 1 s, async: true) { basket.reverse() }\nwhile basket[0] != null and askBoolean "continue" { say basket[0]\nbreak }\nexit\n',
   ],
   [
     "handler-mutation-None",
-    'let basket = [4,null]\ntimer(duration: 1 s, async: true) { say "tick" }\nwhile basket[0] != null and askChoice "continue" { say basket[0]\nbreak }\nexit\n',
+    'let basket = [4,null]\ntimer(duration: 1 s, async: true) { say "tick" }\nwhile basket[0] != null and askBoolean "continue" { say basket[0]\nbreak }\nexit\n',
   ],
   [
     "nested-shadow-test",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value != null and resetValue() { if value != null { say value } }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif value != null and resetValue() { if value != null { say value } }\nexit\n',
   ],
   [
     "register-after-value = null",
@@ -649,11 +649,11 @@ export const cases = [
   ],
   [
     "and-nested-changes",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif ((value != null) and (quietCall() and resetValue())) { repeat value {} }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif ((value != null) and (quietCall() and resetValue())) { repeat value {} }\nexit\n',
   ],
   [
     "call-before-fresh-test",
-    'let value = 9\nlet guardFlag = askChoice "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif resetValue() and (value != null) { repeat value {} }\nexit\n',
+    'let value = 9\nlet guardFlag = askBoolean "gate"\nfunction resetValue { value = null\nreturn true }\nfunction quietCall { return true }\nif resetValue() and (value != null) { repeat value {} }\nexit\n',
   ],
   [
     "register-after-value = null",
@@ -673,7 +673,7 @@ export const recorded = {
     ],
   ],
   sources: 198,
-  sha256: "f436cd57192e75b4c56cc602d9818ce0d8b21f7fd20db4907c4acacac8913862",
+  sha256: "16da02296aaf7a316d08f3787a39c42460218f8bab1af6b3ae971f45a27130b1",
   dropped: [
     [
       "66405dbb3af2d849163946ac799643e1ef32554fe3ce3ac4d2ba74a62c14f7c7",

@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
-import {
+import files, {
   chmod,
   copyFile,
   mkdir,
   mkdtemp,
   readFile,
+  rename,
   rm,
   stat,
   symlink,
+  truncate,
   utimes,
   writeFile,
 } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import baseTest from "node:test";
@@ -20,6 +23,7 @@ import { compilePlayerProject } from "../../player/runtime/compile-project.js";
 import { closeAfter, get, listening, writableCopy } from "./http-fixture.js";
 import { PackageFolder } from "../../playground/package-folder.js";
 import { createPlaygroundServer } from "../../playground/server.js";
+import { readImageXmpKeywords } from "../../src/xmp-keywords.js";
 import {
   compileWorkspaceProject,
   compileWorkspaceSource,
@@ -107,6 +111,67 @@ test("the development package folder offers its images with their XMP keywords, 
     compiled.diagnostics[0]!.message,
     `The tags of 'packed.png' could not be read, so 'findImages' and 'showImage tagged' do not find 'packed.png' by its tags. ${packed}`,
   );
+});
+
+test("an image keeps its keywords however far into the file they stand", async (context) => {
+  const root = await mkdtemp(join(tmpdir(), "teasescript-images-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const jpeg = await readFile(join(fixtures, "keywords.jpg"));
+  const png = await readFile(join(fixtures, "keywords.png"));
+  // A comment of the most bytes a JPEG segment holds, and a private PNG chunk of 300 KB, each before the XMP.
+  const comment = Buffer.concat([Buffer.from([0xff, 0xfe, 0xff, 0xff]), Buffer.alloc(0xfffd)]);
+  const chunk = Buffer.alloc(12 + 300 * 1024);
+  chunk.writeUInt32BE(300 * 1024);
+  chunk.write("teSt", 4);
+  const far = {
+    "far.jpg": Buffer.concat([jpeg.subarray(0, 2), comment, jpeg.subarray(2)]),
+    "far.png": Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]),
+  };
+  for (const [path, bytes] of Object.entries(far)) await writeFile(join(root, path), bytes);
+  // Its image data goes on for 2 GiB, which Node reads into no buffer: the answer comes from the start alone.
+  await writeFile(join(root, "vast.jpg"), jpeg);
+  await truncate(join(root, "vast.jpg"), 2 ** 31);
+  assert.deepEqual(
+    (await new PackageFolder(root).scan()).images,
+    [...Object.keys(far), "vast.jpg"].map((path) => ({ path, keywords })),
+  );
+});
+
+test("a photo that is replaced while the folder is read has the keywords of either file", async (context) => {
+  const root = await mkdtemp(join(tmpdir(), "teasescript-images-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  await writeFile(join(root, "room.jpg"), await readFile(join(fixtures, "no-xmp.jpg")));
+  await writeFile(join(root, ".saved"), await readFile(join(fixtures, "keywords.jpg")));
+  // As a photo tool saves tags: a larger file takes the place of the one whose size was just asked for.
+  const ask = files.stat;
+  const saved = context.mock.method(files, "stat", async (path: string) => {
+    const information = await ask(path);
+    await rename(join(root, ".saved"), path);
+    return information;
+  });
+  syncBuiltinESMExports();
+  context.after(() => {
+    saved.mock.restore();
+    syncBuiltinESMExports();
+  });
+  assert.deepEqual((await new PackageFolder(root).scan()).images, [{ path: "room.jpg", keywords }]);
+  assert.equal(saved.mock.callCount(), 1);
+});
+
+test("an image cut off after its signature has the answer of the whole image, or is called invalid", async () => {
+  // `PackageFolder` relies on this where it reads no more of an image than its start.
+  const images = ["jpg", "png", "webp", "gif", "tif"].map((format) => `no-xmp.${format}`);
+  images.push("keywords.jpg", "exiv2-keywords.jpg", "keywords.png", "compressed-xmp.png");
+  images.push("keywords.webp", "keywords.gif");
+  images.push("keywords-little-endian.tif", "keywords-big-endian.tif");
+  for (const name of images) {
+    const bytes = await readFile(join(fixtures, name));
+    const whole = readImageXmpKeywords(bytes);
+    for (let length = 12; length < bytes.length; length += 1) {
+      const start = readImageXmpKeywords(bytes.subarray(0, length));
+      if (start.kind !== "invalid") assert.deepEqual(start, whole, `${name}, ${length} bytes`);
+    }
+  }
 });
 
 test("the catalog follows edits that keep a file's size and time, and skips what it cannot read", async (context) => {

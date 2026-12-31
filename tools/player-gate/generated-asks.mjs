@@ -1,5 +1,6 @@
-// The Playroom answering a session of generated code's asks in a real browser (#3032): a package's build
-// (`tools/generated-build/write-package.mjs`; `ask-play` unless `--package ask-form-play`) at
+// The Playroom answering a session of generated code's asks in a real browser (#3032): a package (`ask-play` unless
+// `--package ask-form-play`; `--packages` holds `<name>/main.tease`, a copy of the script of that name in
+// `tests/helpers/generated-waiting/modules/`) at
 // `/player/?package=<name>`, started; each ask answered and each form edited through its own control
 // (`ask-play`'s reading time skipped with Space, on the Pixel a tap on the chat); the page reloaded at one ask, with no
 // hiding, from the keep at a newly presented ask; Continue; every later ask answered, to the end dialog. The same in

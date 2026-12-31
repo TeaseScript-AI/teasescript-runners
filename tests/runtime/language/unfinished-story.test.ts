@@ -158,7 +158,7 @@ test("a missing end does not hide that the story has no exit, and a missing exit
     "main.tease:3 warning TSV052",
   ]);
   // Nor does a call of the file that the story ends in make two of it.
-  const visited = project('if askChoice "Visit?" { call "scene.tease" }\ngoto "scene.tease"', {
+  const visited = project('if askBoolean "Visit?" { call "scene.tease" }\ngoto "scene.tease"', {
     "scene.tease": 'say "s", instant',
   });
   assert.deepEqual(codes(told(visited)), ["scene.tease:1 warning TSV052"]);

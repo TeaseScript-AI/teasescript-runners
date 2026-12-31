@@ -1,5 +1,5 @@
 import { chmod, cp, readdir, stat } from "node:fs/promises";
-import { request, type Server } from "node:http";
+import { createServer, request, type Server } from "node:http";
 import type { Server as HttpsServer } from "node:https";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
@@ -49,17 +49,37 @@ export async function listening(server: Server): Promise<Server> {
   return server;
 }
 
+/** `use` with a port that was free, again with another where a process took it, or the one after it, meanwhile. */
+export async function onFreePort<T>(use: (port: number) => Promise<T>): Promise<T> {
+  for (let tries = 1; ; tries += 1) {
+    const probe = await listening(createServer());
+    const port = portOf(probe);
+    await new Promise((resolve) => probe.close(resolve));
+    try {
+      return await use(port);
+    } catch (error) {
+      const cause = error instanceof Error && error.cause !== undefined ? error.cause : error;
+      const inUse = cause instanceof Error && "code" in cause && cause.code === "EADDRINUSE";
+      if (!inUse || tries === 5) throw error;
+    }
+  }
+}
+
+function portOf(server: Server): number {
+  const address = server.address();
+  if (address === null || typeof address === "string") throw new Error("Expected a port.");
+  return address.port;
+}
+
 /** A GET of `path` from `server` with `headers`: the status, the content encoding and type, and the body. */
 export function get(
   server: Server,
   path: string,
   headers: Record<string, string> = {},
 ): Promise<{ status: number; encoding: string | undefined; contentType: string; body: Buffer }> {
-  const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("Expected a port.");
   return new Promise((resolve, reject) => {
     const outgoing = request(
-      { host: "127.0.0.1", port: address.port, path, headers },
+      { host: "127.0.0.1", port: portOf(server), path, headers },
       (response) => {
         const chunks: Buffer[] = [];
         response.on("data", (chunk: Buffer) => chunks.push(chunk));

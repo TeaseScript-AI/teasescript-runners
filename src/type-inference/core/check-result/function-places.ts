@@ -394,16 +394,6 @@ export class FunctionPlaces {
       diagnostic.rule.proved !== undefined
     )
       return null;
-    // (an only option that outside data of no known type reaches: its line does not show whether it asks or offers
-    // buttons, whatever a call brings, V30 §20)
-    if (
-      "rule" in diagnostic &&
-      diagnostic.rule.rule === "choice" &&
-      diagnostic.rule.part === "only" &&
-      "kinds" in diagnostic &&
-      diagnostic.kinds.includes("unknown")
-    )
-      return null;
     const expression = this.index.findExpressionAt(diagnostic.site);
     const at: Expression | Statement | undefined =
       expression ?? this.index.findStatementAt(diagnostic.site);

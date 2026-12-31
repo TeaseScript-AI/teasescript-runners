@@ -40,8 +40,8 @@ function source(c) {
     c.place === "straight"
       ? `${update}\n`
       : c.place === "loop"
-        ? `while askChoice("again?") {\n  ${update}\n}\n`
-        : `label again\n${update}\nif askChoice("again?") {\n  goto again\n}\n`;
+        ? `while askBoolean("again?") {\n  ${update}\n}\n`
+        : `label again\n${update}\nif askBoolean("again?") {\n  goto again\n}\n`;
   return (
     PASS_ON +
     (c.helper === "loader" ? LOADER : "") +
@@ -94,5 +94,5 @@ export const recorded = {
     ],
   ],
   sources: 64,
-  sha256: "b861b8b9752cc85d64dbe0c1b31c38baa87e13b10b0475a9033c93bea130a7b1",
+  sha256: "51f302dd366d8bbd8d143449576f78a8eaee3ff541cfaa31ae4ea99f16c82746",
 };

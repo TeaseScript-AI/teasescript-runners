@@ -43,10 +43,10 @@ import { mayRunAt, nodeOf, SliceIndex, SLICE_DEPTH } from "./check-result/slice-
 import { closedType, pastValueDepth, VALUE_DEPTH } from "./contract-descriptors.js";
 import type { CoreDiagnostic } from "./result.js";
 import { oneType } from "./consumers/kinds.js";
-import { makeItem, REASON, type Item, type ItemTag, unknownNull } from "./items.js";
+import { REASON, type Item, type ItemTag, unknownNull } from "./items.js";
 import { type RunCheck, runCheckedWarning } from "./messages/run-checked.js";
 import { declaredProperty, selectsElement } from "./method-categories.js";
-import { leaves, tagBits } from "./narrowing/kind-bits.js";
+import { tagBits } from "./narrowing/kind-bits.js";
 import { propertyStep, siteKey } from "./program.js";
 import { givesDefault, operandErrors } from "./check-result/operand-errors.js";
 import {
@@ -1076,15 +1076,13 @@ function onlyNull(
     return null;
   const takes = liftedDomain(answers, index, node, position, rule);
   const whole = takesWholeAlone(node, takes, rule.elements);
-  const left = kindsLeft(answers, index, operand, rule);
   if (
     takes.includes("null") ||
     operandAdmitted(answers, index, node, position, operand, rule) ||
-    (left === null && kindsFit(answers, index, operand, takes, whole))
+    kindsFit(answers, index, operand, takes, whole)
   )
     return null;
   const items =
-    left?.map((tag) => makeItem(tag, null, { cert: "pos" })) ??
     answers.writtenUnionAt(nodeOf(answers, index, operand)) ??
     judgedItems(answers, index, operand, []);
   const item = items.find(({ tag }) => tag === "null");
@@ -1092,41 +1090,9 @@ function onlyNull(
   return item === undefined ||
     fits.length === 0 ||
     misfits(fits, takes, whole).length > 0 ||
-    (left === null && !placeFits(answers, index, operand, [], takes, whole))
+    !placeFits(answers, index, operand, [], takes, whole)
     ? null
     : { item, fits, takes, rule };
-}
-
-/**
- * Where `rule` asks for them (`OperandRule.tested`): the kinds an operand of unknown type may hold, those of its place's
- * written type that the tests at the read leave; else `null`.
- */
-function kindsLeft(
-  answers: Answers,
-  index: SliceIndex,
-  operand: Expression,
-  rule: OperandRule,
-): readonly ItemTag[] | null {
-  if (rule.tested !== true) return null;
-  const node = nodeOf(answers, index, operand);
-  const answer = answers.at(node);
-  const read = answer?.place ?? null;
-  if (read === null || !(answer?.items ?? []).some(({ tag }) => tag === "unknown")) return null;
-  const { admitted } = answers.place(read.id, read.path);
-  if (admitted.by !== "written" || admitted.kinds.includes("unknown")) return null;
-  const allowed = answers.provedAllowed(node);
-  return admitted.kinds.filter((kind) => leaves(allowed, kind));
-}
-
-/** Whether every kind an operand may hold by its written type and the tests at its read (`kindsLeft`) fits its row. */
-function testsLeaveFits(
-  answers: Answers,
-  index: SliceIndex,
-  operand: Expression,
-  rule: OperandRule,
-): boolean {
-  const left = kindsLeft(answers, index, operand, rule);
-  return left !== null && left.length > 0 && left.every((kind) => rule.takes.includes(kind));
 }
 
 /**
@@ -1180,7 +1146,6 @@ function fromOutside(
 ): RunCheck | null {
   if (
     writtenNull(rule, operand) ||
-    testsLeaveFits(answers, index, operand, rule) ||
     (node.kind === "callExpression" && givesDefault(node, position)) ||
     mayRunAt(answers, index, index.site(operand), operand) === false
   )
@@ -1737,7 +1702,6 @@ function operandAdmitted(
 ): boolean {
   if (rule.form !== undefined && !rule.form(operand)) return false;
   if (writtenNull(rule, operand)) return true;
-  if (testsLeaveFits(answers, index, operand, rule)) return true;
   // (a form button's label: only one `labelProved` proves text, whatever the default rule would admit, #5749)
   if (rule.label !== undefined) return labelProved(answers, index, operand, rule.takes, rule.label);
   // (a conversion's value by the kinds that reach it, V30 §13: beside a `default:` proved of its row's kinds, one whose

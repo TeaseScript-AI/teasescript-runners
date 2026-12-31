@@ -612,10 +612,11 @@ page, or of the prototype or the design. Where the change moves something, the r
 [records it in use](../testing/VERIFY-PLAYROOM-AND-BRIDGE.md#local-browser-smoke-and-future-host-e2e-gate) and watches
 that as a video, or has a model watch it that can: pictures and single frames do not show whether it moves well (owner,
 2026-12-16, 2026-12-18, 2026-12-19). Where that failed, the review says what was tried. The reviewer first lays the
-pictures beside the design the owner approved for that screen and says whether it is still that design. Only after that
-does it give scores (owner, 2026-12-19). It scores the change as a whole and each screen, dialog or feature on its own
-([Scores](#perspectives-and-scores)). Findings follow the normal finding classes. An existing screen or text is judged
-as a new one would be: being on `main` does not make it right, and what looks wrong is reported (owner, 2026-12-07).
+pictures beside the design the owner approved for that screen (`tools/player-pictures/sheet.mjs` makes labelled sheets
+of the two) and says whether it is still that design. Only after that does it give scores (owner, 2026-12-19). It
+scores the change as a whole and each screen, dialog or feature on its own ([Scores](#perspectives-and-scores)).
+Findings follow the normal finding classes. An existing screen or text is judged as a new one would be: being on `main`
+does not make it right, and what looks wrong is reported (owner, 2026-12-07).
 
 The review follows the person's whole journey through the changed flow, from where it starts through completion or
 recovery, across the screens that already exist, and uses each working control on the way to check that it does what

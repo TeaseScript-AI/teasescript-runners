@@ -11,7 +11,7 @@ import type {
   TypeAnnotation,
 } from "../../../../src/ast.js";
 import { parse } from "../../../../src/parser.js";
-import { askOperands } from "../../../../src/expression-children.js";
+import { askParts } from "../../../../src/expression-children.js";
 import { VALUE_KIND_NAMES } from "../../../../src/values/value-kinds.js";
 
 /*
@@ -586,7 +586,7 @@ export function expressions(statements: readonly Statement[]): Expression[] {
     else if (expression.kind === "indexExpression") {
       walk(expression.object);
       walk(expression.index);
-    } else if (expression.kind === "interactionExpression") askOperands(expression).forEach(walk);
+    } else if (expression.kind === "interactionExpression") askParts(expression).forEach(walk);
     else if (expression.kind === "stringLiteral")
       for (const part of expression.parts)
         if (part.kind === "stringInterpolation") walk(part.expression);

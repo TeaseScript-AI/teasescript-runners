@@ -278,7 +278,6 @@ let result = askChoice as mistress "Bratty", "Very submissive"
 let result = askChoice bratty: "Bratty", submissive: "Very submissive"
 let result = askChoice as mistress first: "Mystery", second: "Mystery"
 let result = askChoice 1: "Open the door", 2: "Walk away"
-let result = askChoice true: "Sure!", false: "No, thanks"
 let result = askChoice back: "Back", offenses, "Corner"
 ```
 
@@ -287,25 +286,24 @@ objects (owner decisions on #511). Interaction rules:
 
 - all compact options belong to one statement;
 - options are comma-separated;
-- identifiers, finite numeric literals, `true` and `false` are supported as values before `:`;
-- they may be mixed; values of different types are kept only by a place declared with a union type ([V30
-  §19](../specifications/accepted-syntaxes-v30.md#19-choices));
+- identifiers and finite numeric literals are supported as values before `:` to preserve accepted V30 capability;
+- identifiers and numeric literals may be mixed; values of different types are kept only by a place declared with a
+  union type ([V30 §19](../specifications/accepted-syntaxes-v30.md#19-choices));
 - buttons may repeat values and visible text because selecting a rendered control identifies one button;
 - manually submitted text uses exact visible-text matching without trimming, case folding, locale matching, or Unicode normalization;
 - when repeated visible text makes manual submission ambiguous, the typed attempt is invalid and the player must select a rendered control;
 - fuzzy or natural-language matching is not part of deterministic completion;
-- a `prefill:` after the options preselects the first button with that value (owner decision on #512, 2026-10-08;
+- a trailing `prefill:` preselects the first button with that value (owner decision on #512, 2026-10-08;
   [V30 §19](../specifications/accepted-syntaxes-v30.md#preselected-button)): it is marked and Space activates it, but
   it is never chosen by itself.
 
 A button or dropdown selection submits the selected button's position to the engine. The engine validates it against the active action, derives the canonical visible text from the stored choice option, writes that visible text as the player-authored transcript message, and returns that button's value to the script. The Playroom application does not supply an independent canonical transcript string.
 
-This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is `message:`, the one text by itself, as in `askChoice "Ready?"`, or a preceding `say` (see the amendment below).
+This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is normally a preceding `say`; today compact `askChoice` has no prompt argument (see the amendment below).
 
-**Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29):** `askChoice` gains a question, default yes/no buttons
-and greyed-out buttons, and replaces the earlier `askBoolean`; `askChoices` replaces `askBooleans` ([V30
-§20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)). The question
-and the yes/no buttons are implemented, the rest not yet.
+**Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29), accepted and not yet implemented:** `askChoice` gains
+a question, default yes/no buttons and greyed-out buttons, and replaces `askBoolean`; `askChoices` replaces
+`askBooleans` ([V30 §20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)).
 
 **Amendment (owner, 30 December 2026), accepted and not yet implemented.** Dutch in quotation marks is the owner's own
 wording (speech to text); *(Told)* marks what their assistant told them.
