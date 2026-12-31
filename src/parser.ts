@@ -108,6 +108,7 @@ function selectReading(
     again.shared.capitalWords = words;
     if (smallLetters !== null) again.shared.smallLetters = { tokens, replaced: [] };
     again.shared.wrongHeaderOpening = wrongHeaderOpening;
+    again.shared.lastingIds = parser.shared.lastingIds;
     again.shared.closerHeads = closerHeads;
     return again;
   };
@@ -217,6 +218,9 @@ function parseSource(
     parser.shared.lexerErrors = new Set(lexerDiagnostics.map(({ span }) => span.start.offset));
     parser.shared.divisions = failed?.reading.divisions ?? null;
     parser.shared.wrongHeaderOpening = header.wrongOpening;
+    parser.shared.lastingIds = Object.freeze(
+      lexed.tokens.flatMap(({ lastingId }) => lastingId ?? []),
+    );
     // A lexer error may lie outside the statement that a proof reads, so with one no fix is proved.
     if (offers && lexerDiagnostics.length === 0) {
       parser.shared.source = source;

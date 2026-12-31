@@ -671,7 +671,7 @@ test("get decides the element type of an empty list from its default, as a first
   assert.deepEqual(diagnostics('let l = []\nsay l.get(0, default: 0)\nl.add("x")\nexit'), [
     [
       "TSV041",
-      "'l' holds integer values (integer[]) since line 2, so it cannot contain text (string). To allow both, declare it as 'let l: (integer | string)[] = ...'.",
+      "'l' holds integer values (integer[]) since line 2, so it cannot contain text (string). To allow both, put the type before '=', as in ': (integer | string)[]'.",
       '"x"',
     ],
   ]);

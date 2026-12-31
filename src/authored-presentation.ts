@@ -9,7 +9,7 @@ import type {
   PropertyAccessExpression,
   Statement,
 } from "./ast.js";
-import { isAskImageCall } from "./capture-call.js";
+import { askArguments, isAsk } from "./capture-call.js";
 import { markupColorProblem, messageColorProblem, normalizeColor } from "./color.js";
 import {
   knownVisibleText,
@@ -18,7 +18,7 @@ import {
   type KnownValue,
 } from "./static-evaluation.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
-import { namedAskArguments, unwrap } from "./expression-children.js";
+import { unwrap } from "./expression-children.js";
 import { rejectedColorTag } from "./message-markup.js";
 import { syntaxNodes } from "./parser/syntax-nodes.js";
 import { messageText } from "./runtime/values/text-length.js";
@@ -194,16 +194,8 @@ function parkedWhereDead(
  * `description:` of its fields written in place (`literalFields`); none for a call that is no ask.
  */
 function saidByAsk(ask: InteractionExpression | CallExpression): readonly Expression[] {
-  const named =
-    ask.kind === "interactionExpression"
-      ? namedAskArguments(ask)
-      : isAskImageCall(ask)
-        ? ask.arguments.map((argument) => ({
-            name: argument.kind === "namedArgument" ? argument.name.name : "message",
-            value: argument.value,
-          }))
-        : [];
-  return named.flatMap(({ name, value }) =>
+  if (!isAsk(ask)) return [];
+  return askArguments(ask).flatMap(({ name, value }) =>
     name === "message" || name === "outro"
       ? [value]
       : name === "fields"

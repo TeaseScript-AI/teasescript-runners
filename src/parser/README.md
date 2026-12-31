@@ -46,7 +46,8 @@ hands each construct to, and the command tables the language tooling and the nam
   - `src/semantic/call-arguments.ts`: those of `buttons-and-popups.ts`;
   - `syntaxNodes` (`syntax-nodes.ts`): the warnings of `src/day-waits.ts` and `src/short-circuit-warnings.ts`, the
     errors of `src/authored-presentation.ts`, `src/static-evaluation.ts`, `src/source-debug-sidecar.ts` and
-    `src/language-tooling/token-classification.ts`;
+    `src/language-tooling/token-classification.ts`, and `someNode` in `src/project-globals.ts`, through which the name
+    pass and the type checker ask;
   - `tests/language-tooling/language-tooling.test.ts`: those of `buttons-and-popups.ts`, `media.ts` and `timers.ts`.
 
   For ask option names and required options, start at `src/ask-options.ts`; both grammar and editor read it.

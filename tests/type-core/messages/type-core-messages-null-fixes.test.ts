@@ -345,7 +345,7 @@ const WORDED: readonly (readonly [string, string])[] = [
   // a start value over lines (#1273's sibling)
   [
     'let mood⟦⟧ = [\n  1\n][0]\nmood = "happy"\nexit\n',
-    "To allow both, declare it with the type 'integer | string'.",
+    "To allow both, put the type before '=', as in ': integer | string'.",
   ],
   [
     'function use(n⟦: integer⟧ = [\n  1\n][0]) { say n }\nuse("x")\nexit\n',

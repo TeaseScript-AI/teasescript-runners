@@ -4,6 +4,7 @@ import type {
   AssignmentTarget,
   Block,
   CallExpression,
+  DeclaredName,
   DurationLiteral,
   Expression,
   ExpressionStatement,
@@ -33,9 +34,10 @@ import {
   type StatementCommand,
   type ValueCommand,
 } from "../language-facts.js";
+import { lastingIdOf } from "../lasting-id.js";
 import { HEADER_LINE_MESSAGE, readMisplacedHeader } from "../script-header.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "../source.js";
-import { TokenKind, type Token } from "../token.js";
+import { TokenKind, type Token, type WrittenLastingId } from "../token.js";
 import {
   findBlock,
   followerHere,
@@ -51,6 +53,7 @@ import {
   CLOSING_TOKENS,
   tokenValue,
   copySpan,
+  wordSpan,
   delimiterClosers,
   isAssignmentOperator,
   isBinaryOperatorKind,
@@ -264,6 +267,8 @@ export interface SharedParse {
   lexerErrors: ReadonlySet<number>;
   /** See `HeaderReadResult.wrongOpening`. */
   wrongHeaderOpening: Token | null;
+  /** See `Program.lastingIds`. */
+  lastingIds: readonly WrittenLastingId[];
   capitalWords: CapitalWords;
   /** The words read with a small first letter, or `null` in a reading that takes each word as it is written. */
   smallLetters: SmallLetters | null;
@@ -482,6 +487,7 @@ export class Parser {
       readPart: null,
       lexerErrors: new Set(),
       wrongHeaderOpening: null,
+      lastingIds: [],
       capitalWords: { names: new Set(), met: false },
       smallLetters: null,
     },
@@ -558,6 +564,7 @@ export class Parser {
     return Object.freeze({
       kind: "program",
       statements,
+      lastingIds: this.shared.lastingIds,
       span: createSourceSpan(createSourcePosition(0, 0, 0), this.peek().span.end),
     });
   }
@@ -1698,7 +1705,7 @@ export class Parser {
   }
 
   public identifier(token: Token): Identifier {
-    return Object.freeze({ kind: "identifier", name: token.lexeme, span: copySpan(token.span) });
+    return Object.freeze({ kind: "identifier", name: token.lexeme, span: wordSpan(token) });
   }
 
   public stringText(token: Token): StringText {
@@ -2096,7 +2103,7 @@ export class Parser {
     message: string | EqualsRule,
     token: Token,
   ): void {
-    this.reportSpan(code, message, token.span);
+    this.reportSpan(code, message, wordSpan(token));
   }
 
   public reportSpan(
@@ -2173,7 +2180,7 @@ export class Parser {
     if (!named.failedSince(mark) && named.#atStatementEnd()) return false;
 
     const message = capitalWordMessage(small.lexeme);
-    const error = createDiagnostic(DiagnosticSeverity.Error, code, message, token.span);
+    const error = createDiagnostic(DiagnosticSeverity.Error, code, message, wordSpan(token));
     smallLetters.replaced.push({ index: this.current, token, error });
     smallLetters.tokens[this.current] = small;
     return true;
@@ -2229,7 +2236,7 @@ export class Parser {
    * which gives the name check's diagnostic (TSV001) also here, where the name is read, so it is reported when a later
    * use of the name, such as `${timer}`, cannot be parsed and the name check does not run.
    */
-  public declarationName(declaration: "label" | "speaker" | "other"): Identifier {
+  public declarationName(declaration: "label" | "speaker" | "other"): DeclaredName {
     const token = this.advance();
     if (declaration !== "label") this.shared.capitalWords.names.add(token.lexeme);
     if (PROTECTED_NAMES.has(token.lexeme))
@@ -2238,7 +2245,7 @@ export class Parser {
         protectedNameMessage(token.lexeme, declaration),
         token,
       );
-    return this.identifier(token);
+    return Object.freeze({ ...this.identifier(token), ...lastingIdOf(token) });
   }
 
   public advance(): Token {

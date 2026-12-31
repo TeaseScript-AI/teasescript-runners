@@ -1,11 +1,9 @@
 import type {
   Block,
-  Expression,
   ForStatement,
   FunctionDeclaration,
   GlobalStatement,
   Identifier,
-  InteractionExpression,
   LabelStatement,
   LetStatement,
   Program,
@@ -59,15 +57,13 @@ function declaredNames(
     if (others === undefined) names.set(name, [declaration]);
     else others.push(declaration);
   };
-  const roots = new Set<Program | Expression>([program]);
-  const visit = (node: { readonly kind?: unknown }): boolean => {
+  someNode(program, (node) => {
     // EVIDENCE: invariant: the parser gives each kind named here only to its own node; any other node takes no case.
     const declaration = node as
       | Block
       | ForStatement
       | FunctionDeclaration
       | GlobalStatement
-      | InteractionExpression
       | LabelStatement
       | LetStatement
       | SpeakerDeclaration;
@@ -91,14 +87,9 @@ function declaredNames(
       case "labelStatement":
       case "speakerDeclaration":
         add(declaration.name);
-        break;
-      // `someNode` stops at an ask's named arguments, whose values can hold a block, as a timer's (#5689).
-      case "interactionExpression":
-        for (const argument of declaration.formArguments) roots.add(argument.value);
     }
     return false;
-  };
-  for (const root of roots) someNode(root, visit);
+  });
   return names;
 }
 

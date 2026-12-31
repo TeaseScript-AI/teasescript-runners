@@ -29,7 +29,7 @@ const COMMA_IN_NUMBER = `A number has no comma in it: a decimal has a dot, as in
 /** A list in a text shows one element at random, so this speaks of a number alone. */
 const SHOW_A_NUMBER = `To show a number from a variable in it, write it as in 'say "Score: \${score}"'.`;
 
-const HANDLE = `A sound, a video or a timer is controlled through the variable that holds it, as in 'let music = playAudio async "song.mp3"' and later 'music.pause()', 'music.resume()' or 'music.stop()'. A function of the script runs with parentheses after its name, as in 'openDoor()'.`;
+const HANDLE = `A sound, a video or a timer is controlled through the variable it is stored in, as in 'music.pause()', 'music.resume()' or 'music.stop()'. A function of the script runs with parentheses after its name, as in 'openDoor()'.`;
 const PARENTHESES_OR_END = "or put the whole value in parentheses";
 const ONE_WORD = `A name is one word, without a space or a sign such as '-' in it, as in 'petName' or 'pet_name'.`;
 /** A line that starts with a symbol of other languages for `word`. */
@@ -76,23 +76,23 @@ const SENTENCES = {
   labelName: `The name of a label is one word, without a space or a sign such as '-' or '.' in it, as in 'label darkRoom'. A 'goto' takes the same word, as in 'goto darkRoom'.`,
   labelOrStatement: `The name of a label is one word, without a space or a sign such as '-' or '.' in it, as in 'label darkRoom', and a 'goto' takes the same word. A statement after it starts on a line of its own.`,
   oneWord: ONE_WORD,
-  functionName: `The name of a function is one word, without a space or a sign such as '-' in it, as in 'openDoor'. The values it takes stand between parentheses after the name, as in 'function greet(name) { say "Hi \${name}" }'.`,
-  typeAfterName: `${ONE_WORD} A type stands after the name and a ':', as in 'let score: integer = 5'.`,
-  typeFirst: `A new variable starts with 'let', and its type stands after the name and a ':', as in 'let score: integer = 5'.`,
-  letAlone: `A name is one word, as in 'petName'. For a variable, write 'let' alone before its name, as in 'let score = 1'.`,
-  globalAlone: `A name is one word, as in 'petName'. For a variable that all files share, write 'global' alone before its name, as in 'global score = 1'.`,
-  constantAlone: `A name is one word, as in 'petName'. For a constant, write 'const' alone before its name, as in 'const limit = 5'. For one that all files share, write 'global const', as in 'global const limit = 5'.`,
-  oneEqual: `One '=' gives a variable its value, as in 'let score = 5'. '==' asks whether two values are equal.`,
-  equalAlone: `A variable gets its value with '=' alone, as in 'let score = 5'. After the name, a ':' introduces a type, as in 'let score: integer = 5'.`,
-  valueThenNext: `A variable gets its value with '=', as in 'let score = 1'. For several variables, each has a declaration on a line of its own, as in 'let score = 1' and below it 'let lives = 3'.`,
+  functionName: `The name of a function is one word, without a space or a sign such as '-' in it, as in 'openDoor'. The values it takes stand between parentheses after the name, as in 'greet(name)'.`,
+  typeAfterName: `${ONE_WORD} A type stands after the name and a ':', as in 'score: integer'.`,
+  typeFirst: `A new variable starts with 'let', and its type stands after the name and a ':', as in 'score: integer'.`,
+  letAlone: `A name is one word, as in 'petName'. For a variable, write 'let' alone before its name.`,
+  globalAlone: `A name is one word, as in 'petName'. For a variable that all files share, write 'global' alone before its name.`,
+  constantAlone: `A name is one word, as in 'petName'. For a constant, write 'const' alone before its name. For one that all files share, write 'global const'.`,
+  oneEqual: `One '=' gives a variable its value, as in '= 5'. '==' asks whether two values are equal.`,
+  equalAlone: `A variable gets its value with '=' alone, as in '= 5'. After the name, a ':' introduces a type, as in ': integer'.`,
+  valueThenNext: `A variable gets its value with '=', as in '= 1'. For several variables, write each declaration on a line of its own.`,
   nameAlone: `This word is no command. If it should be one, check its spelling, capital letters included. A function runs only with parentheses after its name, as in 'openDoor()'.`,
   nameThenValue: `This word is no command. If it should be one, check its spelling, capital letters included. A function takes its values in parentheses, as in 'openDoor("main")', and a variable gets a value with '=', as in 'score = 20'.`,
   handle: HANDLE,
   stopAlone: `'exit' ends the Tease, and 'break' leaves a loop. ${HANDLE}`,
   pause: `To wait, write how long, as in 'wait 5 s'. ${HANDLE}`,
-  procedure: `A function starts with 'function' instead of 'procedure', as in 'function greet(name) { say "Hi \${name}" }'.`,
-  record: `An object has no 'record' before it, as in 'let result = { points: 4 }'. Its fields need no declaration.`,
-  setVariable: `To give a variable a new value, leave out 'set', as in 'score = 20'. A new variable takes 'let', as in 'let score = 20'. Only a set of values has 'set' before it, as in 'let tags = set["red", "blue"]'.`,
+  procedure: `A function starts with 'function' instead of 'procedure'. The values it takes stand between parentheses after the name, as in 'greet(name)'.`,
+  record: `An object has no 'record' before it, as in '{ points: 4 }'. Its fields need no declaration.`,
+  setVariable: `To give a variable a new value, leave out 'set', as in 'score = 20'. A new variable takes 'let' before its name. Only a set of values has 'set' before it, as in 'set["red", "blue"]'.`,
   otherAssignment: `Only '+=' and '-=' calculate and store at once. For another calculation, write the variable again after '=', as in 'score = score * (2 + 1)'.`,
   powerAssignment: `Only '+=' and '-=' calculate and store at once. For a power, write the variable again after '=', as in 'score = pow(score, 2)'.`,
   operatorFirst: `No statement starts with an operator, such as '+', '..' or 'and'. To go on with the value above, move the operator directly after that value, before any comment, ${PARENTHESES_OR_END}.`,
