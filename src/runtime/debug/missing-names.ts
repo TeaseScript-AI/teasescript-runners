@@ -1,4 +1,4 @@
-import { likelyName } from "../../nearest-name.js";
+import { nearestName } from "../../nearest-name.js";
 import type { PlanSourceLocation } from "../../plan/model.js";
 import type { NamesThere } from "../values/access-rules.js";
 import { messageText } from "../values/text-length.js";
@@ -10,7 +10,7 @@ export interface MissingName {
   /** The line that asked, from 1. */
   readonly line: number;
   readonly name: string;
-  /** The name that was there and looks like it (`likelyName`), or `null`. A long name is cut, both so that they differ. */
+  /** The name that was there and looks like it (`nearestName`), or `null`. A long name is cut, both so that they differ. */
   readonly near: string | null;
   /** Whether `near` differs from `name` only in its spaces. */
   readonly onlySpaces: boolean;
@@ -46,7 +46,7 @@ export function keepMissingName(
 ): void {
   const read = `${span.so}-${span.eo} ${path}`;
   if (kept.has(read)) return;
-  const near = there === undefined ? null : likelyName(name, there.keys());
+  const near = (there && nearestName(name, there.keys())) ?? null;
   const names = near === null ? { name: messageText(name), near } : shown(name, near);
   kept.set(
     read,

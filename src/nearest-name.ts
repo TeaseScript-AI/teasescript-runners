@@ -60,19 +60,6 @@ export function nearestName(
   return chosen(name, near, () => true);
 }
 
-/**
- * The name that `nearestName` gives, or `null` for none, whichever way there is none. Only a name with the numbers of
- * `name` can be given (`inSeries`), so where there is none of those, nothing is compared: a Tease may ask for many new
- * names of one long series.
- */
-export function likelyName(name: string, known: Iterable<string>): string | null {
-  const names = [...known];
-  const numbers = numbersOf(name);
-  return names.some((candidate) => hasNumbers(candidate, numbers))
-    ? (nearestName(name, names) ?? null)
-    : null;
-}
-
 /** The nearest name of the engine. Its many words are asked about more strictly: `sound` is no slip for `round`. */
 export function nearestEngineName(
   name: string,
@@ -158,23 +145,6 @@ function standsAlone(name: string, at: number): boolean {
 
 function numbersOf(name: string): string {
   return (name.match(/\d+/gu) ?? []).join(" ");
-}
-
-/**
- * Whether `numbersOf(name)` is `numbers`, read no further than the first digit that differs: among thousands of names,
- * collecting the numbers of each can take longer than the search it is asked for.
- */
-function hasNumbers(name: string, numbers: string): boolean {
-  let at = 0;
-  let inNumber = false;
-  for (let index = 0; index < name.length; index += 1) {
-    const code = name.charCodeAt(index);
-    const digit = code >= 48 && code <= 57;
-    if (digit && !inNumber && at > 0 && numbers[at++] !== " ") return false;
-    if (digit && numbers.charCodeAt(at++) !== code) return false;
-    inNumber = digit;
-  }
-  return at === numbers.length;
 }
 
 function knownName(name: string): KnownName {
