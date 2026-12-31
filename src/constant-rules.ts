@@ -1,3 +1,5 @@
+import type { EnumUse } from "./ast.js";
+
 /** A write into the value of a constant (V30 §12, Constants), as its sentences name it. */
 export interface ConstantWrite {
   /**
@@ -13,6 +15,18 @@ export interface ConstantWrite {
 }
 
 const COPY = "Copy it into a 'let' variable to make changes.";
+
+/** What to change instead of the data of the enum `name`. */
+export function enumCopyAdvice(name: string): string {
+  return `Make your own copy of its data, as in 'let mine = ${name}.toObject()', and change that.`;
+}
+
+/** TSV004 for a write to an entry of an enum or into its data (V30 §15). */
+export function enumWriteMessage(path: string, { name, hasData }: EnumUse): string {
+  return `Cannot change '${path}', since an enum never changes. ${
+    hasData ? enumCopyAdvice(name) : "Keep what has to change in a variable."
+  }`;
+}
 
 function declared({ name, line, file }: ConstantWrite): string {
   return `'${name}' was declared with 'const' on line ${line}${file === null ? "" : ` of ${file}`}`;

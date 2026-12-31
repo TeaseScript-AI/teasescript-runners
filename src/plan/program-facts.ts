@@ -73,7 +73,7 @@ function planPart<Value>(
 }
 
 export const INSTRUCTION = numberOf("instruction");
-const FILE = numberOf("file");
+export const FILE = numberOf("file");
 /** An author function or a block, by its ID: its number among the functions of all files, from 1. */
 const FUNCTION = numberOf("function");
 const VARIABLE = numberOf("variable");

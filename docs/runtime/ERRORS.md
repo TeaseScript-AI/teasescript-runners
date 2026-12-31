@@ -14,6 +14,8 @@ _defect_ means that the plan, the engine's state, or the host is wrong rather th
 checkpoint or restart, and report the failure. No failure a script causes has such a code: `isOwnFault`
 (`src/runtime/errors.ts`) holds the list, by which the Playroom's stop dialog and notice and the autoplayer tell a fault
 of ours from the script's. Every code is registered in `src/diagnostic-codes.ts`, and [`DIAGNOSTICS.md`](../DIAGNOSTICS.md) lists the codes of compiler diagnostics.
+A failure in the data of an enum stands at the mistake in the declaration, and its message ends with the line where the
+script uses the value (`rt.fixed`, `src/runtime/entries/fixed-values.ts`).
 [Codes with more than one owner](../DIAGNOSTICS.md#codes-with-more-than-one-owner) states when a runtime failure uses a
 compiler code and its text; the [catalog of runtime error codes](#code-catalog) lists the runtime's own
 codes.
