@@ -1,7 +1,7 @@
 // What the checks of built-in operations share: the problem they report, the known values they read, the type an
 // operation acts on, and how a message names an expression.
 
-import type { Expression, Identifier } from "./ast.js";
+import type { Expression } from "./ast.js";
 import { unwrap } from "./expression-children.js";
 import type { SourceSpan } from "./source.js";
 import { type KnownValue } from "./static-evaluation.js";
@@ -32,14 +32,8 @@ export function expressionLabel(expression: Expression): string | null {
     current = unwrap(current.object);
   }
   if (current.kind !== "identifier") return null;
-  names.push(writtenName(current));
+  names.push(current.name);
   return names.reverse().join(".");
-}
-
-/** `identifier` as the source writes it: one that `bindEnums` put there has a name of the compiler's own. */
-export function writtenName({ name, ofEnum }: Identifier): string {
-  if (ofEnum === undefined) return name;
-  return ofEnum.method === undefined ? ofEnum.name : `${ofEnum.name}.${ofEnum.method}()`;
 }
 
 /**

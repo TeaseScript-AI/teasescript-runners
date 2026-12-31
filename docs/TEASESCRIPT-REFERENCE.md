@@ -466,13 +466,11 @@ say "${rope.name} is at level ${rope.level}."
   none yet; its data can be read. `toObject()` and `toDict()` give data of your own that you can change, `toList()` and
   `toSet()` the entries. `"${entry}"` is the entry's name.
   `exercise.next` and `.previous` are the entry after and before it, and `null` past the end.
-- **Fails:** changing the data of an entry itself; an entry or a field twice; a field named `next` or `previous`; data
-  with a variable, a call other than `script("…")`, a question or a text with `${…}`; a field with another type in
-  another entry; an entry that the enum
+- **Fails:** changing the data of an entry itself; an entry or a field twice; data with a variable, a call other than
+  `script("…")`, a question or a text with `${…}`; a field with another type in another entry; an entry that the enum
   does not have; an enum in a block; the enum's name for anything else in the file but a label or a name inside a
   `global function`.
-- **Status:** Partly built: the declaration, a read of an entry's data by its name (`Exercise.squats.level`) and
-  `toObject()`. Every other use of an enum, also as a type, is an error yet (#9514) ·
+- **Status:** Partly built: the declaration. Every use of an enum, also as a type, is an error yet (#9514) ·
   [enums](specifications/accepted-syntaxes-v30.md#enums), [ADR 0041](decisions/0041-enums.md)
 
 ```tease

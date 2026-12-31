@@ -1,6 +1,5 @@
 import type { PlanSourceLocation } from "./model.js";
 import {
-  FILE,
   holdsLastingIds,
   INSTRUCTION,
   PLACE,
@@ -29,9 +28,9 @@ import { isRecord } from "../values/records.js";
 // reads (`program-facts.ts`), and what the debug form's play reads beside them.
 
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
-export const GENERATED_TABLE_VERSION = 9;
+export const GENERATED_TABLE_VERSION = 7;
 /** The version of a table that gives a name a lasting ID, which a play does not read yet and refuses by it (#9512). */
-export const LASTING_ID_TABLE_VERSION = 10;
+export const LASTING_ID_TABLE_VERSION = 8;
 
 const LEVEL = such(whole, (level) => level > 0, "must be a whole number from 1");
 
@@ -87,8 +86,6 @@ const FORM = record({
    * `first` of `openingInstructions` come first.
    */
   places: list<number | { readonly instruction: number; readonly span: TableSpan }>(placeRow()),
-  /** The places that the code of the plan's fixed values names, by an ID of their own. */
-  fixed: list(record({ file: FILE, span: TABLE_SPAN })),
   /** By file: what gives the spans in its source their lines and columns. */
   spanLines: list(SPAN_LINES),
   /**

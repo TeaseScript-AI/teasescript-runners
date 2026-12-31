@@ -1,6 +1,5 @@
 import type { ResumePlace } from "../../plan/instruction-places.js";
 import { loweredOperand, planLabel } from "../../operand-labels.js";
-import { pathStep } from "../../plan/expression-children.js";
 import type { ExpressionPlan, InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { NameTarget } from "../../plan/names.js";
 import { mayFindNothing } from "../../plan/tested-paths.js";
@@ -152,7 +151,7 @@ export const FRAME_LOCALS = 1024;
 /**
  * The most native bindings any function the stage emits declares (the README's "Native bindings"): a region's function
  * has `fr`, `a`, `f`, `V`, its catch's `e`, `p` where it dispatches, at most `FRAME_LOCALS` frame slots `r<j>`, and at
- * most `LOCAL_SLOTS` expression slots `e<n>` and `s`; a `say`'s callback has fewer, and so has `program(rt)`.
+ * most `LOCAL_SLOTS` expression slots `e<n>` and `s`; a `say`'s callback has fewer; `program(rt)` has `rt`.
  */
 export const NATIVE_BINDINGS = FRAME_LOCALS + LOCAL_SLOTS + 7;
 
@@ -162,8 +161,8 @@ export const NATIVE_BINDINGS = FRAME_LOCALS + LOCAL_SLOTS + 7;
  * (`in` only with a range on its right; an `otherwise` with or without a fallback check), templates, lists, objects,
  * sets, dicts, property and index reads, units, angle units, ranges, type tests, temporaries, names of the region's
  * file's top-level variables, of locals and of globals, calls of built-in and host functions (`callStep`) and of
- * methods, reads of the player's profile, storage loads without a default or with an expression default, tag queries,
- * and the plan's fixed values. Any other kind or form is refused by its name.
+ * methods, reads of the player's profile, storage loads without a default or with an expression default, and tag
+ * queries. Any other kind or form is refused by its name.
  *
  * The plan is walked with an explicit stack: each operation is one statement that assigns a slot from a call whose
  * arguments are literals and slots, so the generator does not recurse on the expression's depth. A chain of one of
@@ -425,15 +424,6 @@ export class ExpressionWalk {
   /** The next occurrence of `expression` the walk writes goes through `rt.copy` in its slot, unless it is a literal. */
   public capture(expression: ExpressionPlan): void {
     this.#captured.add(expression);
-  }
-
-  /**
-   * Whether a property or index read reads a part of the current expression's value: it changes nothing in it, and who
-   * keeps the part copies it, as with a variable's. (A change selects its place by `referencePath`.)
-   */
-  public get isPartRead(): boolean {
-    const parent = this.#stack.at(-2);
-    return parent !== undefined && pathStep(parent.expression)?.object === this.#frame.expression;
   }
 
   #captureWritten(): void {
