@@ -18,8 +18,6 @@ temporaries, loops and pending jump targets, and compiles functions and blocks.
   - `control-flow.ts`: `if`, `switch`, loops, and an `and`/`or`/`otherwise` whose right side runs instructions.
   - `file-store-and-lock.ts`: file store and lock calls.
   - `expression-plans.ts`: the plan of an expression that runs no instructions, and the parts the others share.
-  - `fixed-values.ts`: an enum's data, each entry's written once in the plan (`InstructionPlan.fixed`) and referred to
-    by its uses.
 - **Imports:**
   - `src/plan/model.ts` and `src/plan/source-location.ts`;
   - the type analysis's result types (`src/type-inference/backend.ts`);

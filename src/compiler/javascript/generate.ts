@@ -70,7 +70,6 @@ import { hasRole } from "../../plan/instruction-roles.js";
 import { type PlaceRegistry, ProgramTable } from "./places.js";
 import { type GivenNumbers, holdTable } from "./held-table.js";
 import { programModule } from "./program-module.js";
-import { fixedValuesCode } from "./fixed-values.js";
 import { regionCode } from "./region.js";
 import {
   PLACES,
@@ -544,7 +543,6 @@ function generated(
   }
   // What the check and Debug's prefix read is kept from the table's writer: this registry, and the list of marks.
   const places = programTable.places;
-  const fixed = fixedValuesCode(plan, shared.pool, programTable);
   const table = programTable.table(analyses, {
     ...(shared.stop ? { unadmitted: "stop" } : {}),
     ...(stops === null
@@ -565,7 +563,6 @@ function generated(
   const program: GeneratedProgram = {
     module: programModule(table, [...constants.keys()], {
       counted,
-      fixed,
       files: roots.map(({ generation: region, slots, cases, dispatches }, at) =>
         regionCode({
           name: `file${at}`,
@@ -618,7 +615,6 @@ function generated(
     program,
     given: {
       places,
-      fixedPlaces: programTable.fixedPlaces,
       callees: shared.callees,
       calls: shared.calls,
       debug: stops === null ? null : { stops, events: shared.events! },

@@ -14,7 +14,7 @@ import type { FileNameKind, VariableDeclaration } from "./project-names.js";
 import { isConstant, type Binding, type SemanticScope } from "./scope.js";
 
 type NamedKind =
-  "variable" | "function" | "enum" | "speaker" | "label" | "file" | "command" | "profile" | "value";
+  "variable" | "function" | "speaker" | "label" | "file" | "command" | "profile" | "value";
 
 /**
  * What a name that is not known may have been meant as (#8114): the kind of thing and its spelling. It has no place for
@@ -275,7 +275,7 @@ export function nameInUseMessage(
   place: SourceSpan,
   statement: LetStatement | null,
 ): string {
-  const declared = first.site ?? first.declaration ?? first.enum;
+  const declared = first.site ?? first.declaration;
   // A host's global and the handle that a media block has of its own media have no line.
   if (declared === undefined) return `Declaration '${name}' duplicates a visible name.`;
   const { span } =
@@ -311,9 +311,8 @@ export function fileNameHelp(
 }
 
 /**
- * Why a `goto` or `call` cannot go to `name`, which is no label of the file but a variable or function in reach, or for
- * a `call` an enum. `null` where there is no such thing. Whether the variable holds a reference or a path there is not
- * known, so the message says what each needs.
+ * Why a `goto` or `call` cannot go to `name`, which is no label of the file but a variable or function in reach, or
+ * `null`. Whether the variable holds a reference or a path there is not known, so the message says what each needs.
  */
 export function otherTargetMessage(
   validator: SemanticValidator,
@@ -322,9 +321,7 @@ export function otherTargetMessage(
   scope: SemanticScope,
 ): string | null {
   const kind = (scope.lookup(name) ?? validator.laterVariable(name))?.kind;
-  if (kind === "enum" && transfer === "callFileStatement")
-    return `A 'call' starts another file, at its top, and '${name}' is an enum. Write the path of the file, as in 'call "scenes/evening.tease"'.`;
-  if (kind === undefined || kind === "speaker" || kind === "enum") return null;
+  if (kind === undefined || kind === "speaker") return null;
   const keyword = transfer === "gotoStatement" ? "goto" : "call";
   const labels = keyword === "goto" && validator.globalFunction === null;
   const problem =

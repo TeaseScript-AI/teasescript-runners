@@ -1,6 +1,5 @@
 import type { ResumePlace } from "../../plan/instruction-places.js";
 import { loweredOperand, planLabel } from "../../operand-labels.js";
-import { pathStep } from "../../plan/expression-children.js";
 import type { ExpressionPlan, InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { NameTarget } from "../../plan/names.js";
 import { mayFindNothing } from "../../plan/tested-paths.js";
@@ -425,17 +424,6 @@ export class ExpressionWalk {
   /** The next occurrence of `expression` the walk writes goes through `rt.copy` in its slot, unless it is a literal. */
   public capture(expression: ExpressionPlan): void {
     this.#captured.add(expression);
-  }
-
-  /** The last of the property and index reads that lead on from the current expression, or `null` without any. */
-  public partRead(): ExpressionPlan | null {
-    let last: ExpressionPlan | null = null;
-    for (let at = this.#stack.length - 2; at >= 0; at -= 1) {
-      const { expression } = this.#stack[at]!;
-      if (pathStep(expression)?.object !== (last ?? this.#frame.expression)) break;
-      last = expression;
-    }
-    return last;
   }
 
   #captureWritten(): void {

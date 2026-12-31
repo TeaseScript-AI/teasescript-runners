@@ -521,9 +521,7 @@ differs. It rests on two facts. A native local is part of the function's frame o
 declaration the generator writes; it writes no `var`, and labels (`L<id>`, `B<n>`) are no bindings:
 
 - the module: `K`, the constant pool, and `program`;
-- `program(rt)`: `rt`, since it returns each region as a function expression, however many the plan has, and `X` where
-  the plan has fixed values;
-- a fixed value's function: its own expression slots, at most `LOCAL_SLOTS` and `s`;
+- `program(rt)`: `rt`, since it returns each region as a function expression, however many the plan has;
 - a region's function, `file<k>(fr)` or `f<id>(fr)`: `fr`, `a`, `f` and `V`, its catch's `e`, and `p` where it dispatches
   (`region.ts`); the frame slots, at most `FRAME_LOCALS` locals
   `r<j>`; the expression slots, as many locals
@@ -658,12 +656,6 @@ form: the host gives `loadBuild` a program that passes `m`.
   an operand by its place, so those the code does not name are registered after the code's. `facts` is everything else a play reads of the plan
   (`src/plan/program-facts.ts`), written once from the plan's analyses, so the build load runs none of them;
   `debug.receivers` are the reads a method is called on.
-- **Fixed values** (`fixed-values.ts`): each of the plan's `fixed` is a function of `X`, which works the value out where
-  a use calls it, `rt.fixed(null, P, X[n], isPart)`: anew, but once a session for the uses that only read a part of it
-  by properties and indexes, `isPart` `true`, whose result is copied by `rt.copy` where that path ends, so that a read
-  in a loop does not grow with the value. `rt.fixedValues` gives these functions a library of their own, whose
-  `P` is one of the table's `fixed`: a list of the values' places, since a value belongs to no instruction. Both forms
-  have the same code for them, so Debug's trace shows a use as one value.
 - **The table is read back** (`held-table.ts`, `holdTable`). The module names a place, a slot, a function or a Debug stop
   by its number, and a play finds what it is in the table. So before a generation gives a program out, in any form, it
   reads the table as a play does (`readGeneratedTable`) and compares all it finds, the whole of `ProgramFacts`, with a
