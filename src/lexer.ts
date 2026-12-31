@@ -1,6 +1,7 @@
 import { codePointWidth } from "./code-points.js";
 import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import { parseChild, runParse, type ParseTask } from "./parse-continuation.js";
+import type { WrittenLastingId } from "./lasting-id.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import {
   createSourcePosition,
@@ -283,11 +284,29 @@ class Lexer {
 
     const lexeme = this.source.slice(startOffset, this.#offset);
     const kind = KEYWORD_TOKENS.get(lexeme);
-    if (kind === undefined) {
-      this.#emitValuedToken(TokenKind.Identifier, startOffset, start, this.#position(), lexeme);
-    } else {
-      this.#emitToken(kind, startOffset, start, this.#position());
+    const lastingId = this.#takeLastingId(lexeme);
+    const parts = { lexeme, span: createSourceSpan(start, this.#position()), ...lastingId };
+    this.#tokens.push(
+      createToken(
+        kind === undefined
+          ? { kind: TokenKind.Identifier, value: lexeme, ...parts }
+          : { kind, ...parts },
+      ),
+    );
+  }
+
+  /** Passes a `~` right behind the word `name` and the signs behind it, with any further `~` and signs. */
+  #takeLastingId(name: string): { readonly lastingId?: WrittenLastingId } {
+    const from = this.#offset;
+    const start = this.#position();
+    while (this.#peek() === "~" && isIdentifierPart(this.#peek(1))) {
+      this.#advanceCodeUnit();
+      while (isIdentifierPart(this.#peek())) this.#advanceCodeUnit();
     }
+    if (this.#offset === from) return {};
+    const id = this.source.slice(from + 1, this.#offset);
+    const span = createSourceSpan(start, this.#position());
+    return { lastingId: Object.freeze({ name, id, span }) };
   }
 
   #scanNumber(): void {

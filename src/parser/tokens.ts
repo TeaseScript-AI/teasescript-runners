@@ -138,6 +138,11 @@ export function copySpan(span: SourceSpan): SourceSpan {
   return createSourceSpan(span.start, span.end);
 }
 
+/** The span of the word of `token`, without the lasting ID behind it. */
+export function wordSpan({ span, lastingId }: Token): SourceSpan {
+  return createSourceSpan(span.start, lastingId?.span.start ?? span.end);
+}
+
 interface Closer {
   readonly kind:
     typeof TokenKind.RightParenthesis | typeof TokenKind.RightBracket | typeof TokenKind.RightBrace;
