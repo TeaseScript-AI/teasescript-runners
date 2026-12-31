@@ -9,8 +9,6 @@ import {
   type TestExit,
 } from "./expressions.js";
 import type { Generation, SharedField } from "./generate.js";
-import { countValue } from "./meter.js";
-import type { Look } from "./model.js";
 
 /** Where a variable's value is: its frame slot, or the field of a record a block shares it in. */
 export interface VariableAccess {
@@ -158,17 +156,7 @@ export function expressionContext(
     },
     constant: generation.pool,
     place: (span) => generation.table.place(index, span),
-    ...(generation.looks === null
-      ? {}
-      : { told: (expression, code) => toldCode(generation.looks!, index, expression, code) }),
   };
-}
-
-function toldCode(looks: Look[], index: number, expression: ExpressionPlan, code: string): string {
-  const { kind, span } = expression;
-  const read = expression.kind === "temporary" ? { temporary: expression.temporaryId } : {};
-  looks.push({ instruction: index, kind, span, ...read });
-  return countValue(looks.length - 1, code);
 }
 
 /** The check of a stored value's type (`TSR058`), at `place`. */

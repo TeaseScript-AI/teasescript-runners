@@ -43,9 +43,7 @@ import { PlayHost } from "../tests/helpers/generated-play/fixtures.js";
 import { instructionOfPlace } from "../src/plan/instruction-places.js";
 import { placeIn, type Script, siteOf } from "./engine.js";
 import type { SessionCalls } from "./call-chains.js";
-import type { Fault, Look } from "./earlier.js";
-import { type Lost, SaveWatch } from "./save-watch.js";
-import { ValueWatch } from "./value-watch.js";
+import type { Lost, SaveWatch } from "./save-watch.js";
 
 interface Completion {
   readonly actionId: number;
@@ -150,14 +148,11 @@ let playing: Script | null = null;
 interface Watching {
   /** Looks at each session where it waits. */
   save: SaveWatch | null;
-  /** Looks at what each expression leaves. */
-  values: ValueWatch | null;
   /** Gets each world in which a watch found something in its last step, once the way to there is written down. */
   collect: ((world: World) => void) | null;
 }
-export const UNWATCHED: Readonly<Watching> = { save: null, values: null, collect: null };
 /** What looks while a world plays: set by whoever plays. */
-export const watching: Watching = { ...UNWATCHED };
+export const watching: Watching = { save: null, collect: null };
 
 /** Has these alone look while `play` runs. */
 export function watchedBy<T>(watches: Readonly<Watching>, play: () => T): T {
@@ -169,16 +164,6 @@ export function watchedBy<T>(watches: Readonly<Watching>, play: () => T): T {
     Object.assign(watching, before);
   }
 }
-
-/** The watch that finds what is of `kind`, if one does, looking each time; it keeps what it saw at the looks `wanted`. */
-export const watchFor = (
-  script: Script,
-  kind: Fault["kind"],
-  wanted: readonly Look[] = [],
-): Pick<Watching, "save" | "values"> => ({
-  save: kind === "save" ? new SaveWatch(wanted) : null,
-  values: kind === "value" ? new ValueWatch(script, wanted) : null,
-});
 const CONTROL = {
   randomControl: {
     decide: (draw: RandomDrawView) => {
@@ -217,7 +202,7 @@ export class World {
   /** How much of this session the player paused and the script was not seen to wait, by `#think`. */
   #pausedMs = 0;
   view: GeneratedSessionView;
-  /** What the watches found since the last input. */
+  /** What a watch found at the waits since the last input. */
   faults: readonly Lost[] = [];
   /** How play came here, written down as it was played. */
   way: Played;
@@ -248,7 +233,6 @@ export class World {
       playing = script;
       [this.session, this.#calls] = script.kinds.made(() => this.#fresh());
       this.view = this.session.view();
-      this.#watch();
       this.settle();
       const start: Input = { do: "start", key: "start" };
       const act: Act = { act: "start" };
@@ -340,7 +324,6 @@ export class World {
     fell = [];
     playing = this.script;
     this.#steps = way.depth + 1;
-    this.#watch();
     let own = 0;
     let answers: Done["answers"];
     let act: Act | null;
@@ -367,9 +350,7 @@ export class World {
   /** The last step is done, and written down in `way`: the one place that tells of it. */
   #came(): void {
     this.script.kinds.came(this.way);
-    const { collect, values } = watching;
-    if (values !== null) this.faults = [...this.faults, ...values.found];
-    if (this.faults.length > 0) collect?.(this);
+    if (this.faults.length > 0) watching.collect?.(this);
   }
 
   /** `done` with the edits of the form, of which the first `own` were there before those of its input. */
@@ -622,12 +603,6 @@ export class World {
     } catch (error) {
       this.#threw(error);
     }
-  }
-
-  /** Has the watch on values look at what this world runs in the step that begins. */
-  #watch(): void {
-    this.script.meter.values = watching.values;
-    watching.values?.begins(this.#steps);
   }
 
   #look(): void {

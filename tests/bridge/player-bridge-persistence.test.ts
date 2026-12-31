@@ -78,7 +78,9 @@ const PLAN_TEXT = identity(PLAN);
 /** `plan`'s token in the host of `bridge`, prepared as a package's build. */
 async function prepared(bridge: PlayerBridge, plan = PLAN): Promise<string> {
   const id = ids.get(plan)!;
-  const reply = await bridge.client.request("prepare", { source: { kind: "package", id } });
+  const reply = await bridge.client.request("prepare", {
+    source: { kind: "package", id, plan: id },
+  });
   // EVIDENCE: validation: `prepare` replies from the same build with its result.
   const result = reply.result as PrepareResult;
   assert.equal(result.kind, "prepared");

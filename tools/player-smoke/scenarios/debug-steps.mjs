@@ -2,6 +2,8 @@
 // in its states (the prepared Start, armed and not; at a stop of each phase; running; no debug form), Now at a stop, and
 // the panel at 360 px, as pictures for the look's review. `PLAYER_SMOKE_PICTURES` names the folder they go to; unset,
 // none is written.
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import {
   addInitScript,
   delay,
@@ -20,8 +22,6 @@ import {
 import { tone } from "./generated-media.mjs";
 
 const START = "[data-session-start]";
-/** Why the smoke's server has no debug form, as a manifest says it. */
-const NO_DEBUG_FORM = "No generated debug form: the generator refuses it.";
 const LAUNCHER = '[data-tools-focus="launcher:Debug"]';
 const STEP = '[data-debug-steps-action="step"]';
 const RUN = '[data-debug-steps-action="run"]';
@@ -53,7 +53,7 @@ const settled = `(() => {
 })()`;
 
 /** Turns Settings' Debug menu on and opens the Debug panel. */
-export async function openDebug(cdp) {
+async function openDebug(cdp) {
   if (!(await value(cdp, visible("[data-settings-trigger]"))))
     await physicalClick(cdp, "[data-player-top-bar] [data-sidebar=trigger]");
   await waitFor(cdp, visible("[data-settings-trigger]"));
@@ -212,11 +212,9 @@ export async function debugStepsPanelScenario(cdp, origin) {
 }
 
 /** `wait-say`, whose build a tool wrote: Steps says it has no debug form, and why. */
-/** `debug-steps` with no debug form, as a package has whose debug form the generator refuses. */
-export async function debugStepsUnavailableScenario(cdp, origin, build) {
-  build.none(NO_DEBUG_FORM);
+export async function debugStepsUnavailableScenario(cdp, origin) {
   await setViewport(cdp, 1440, 900);
-  await navigate(cdp, `${origin}/player/?package=debug-steps`);
+  await navigate(cdp, `${origin}/player/?package=wait-say`);
   await waitFor(cdp, visible(START));
   await openDebug(cdp);
   await waitFor(
@@ -264,10 +262,11 @@ function keptScopes(cdp) {
 }
 
 /**
- * `debug-steps` served at `origin`: a session kept at a stop, then the server has no debug form of the package, and the
- * page loads again: the start page's card says why the kept stop cannot continue, at 1440 and 360 px.
+ * A copy of `debug-steps` at `packagesRoot`, served at `origin`: a session kept at a stop, then a tool writes the
+ * package's build, so it has no debug form, and the page loads again: the start page's card says why the kept stop
+ * cannot continue, at 1440 and 360 px.
  */
-export async function debugStepsKeptScenario(cdp, origin, build) {
+export async function debugStepsKeptScenario(cdp, origin, packagesRoot) {
   await setViewport(cdp, 1440, 900);
   await navigate(cdp, `${origin}/player/?package=debug-steps`);
   await waitFor(cdp, visible(START));
@@ -288,7 +287,10 @@ export async function debugStepsKeptScenario(cdp, origin, build) {
   await waitFor(cdp, visible(START), 8_000, "the start page again");
   const offered = await value(cdp, `document.querySelector('${START}')?.textContent.trim()`);
   if (!offered.startsWith("Continue")) throw new Error(`A reload at the stop offers ${offered}.`);
-  build.none(NO_DEBUG_FORM);
+  // The server's own release build, written into the folder as a tool writes one: the same plan, no debug form.
+  const response = await fetch(`${origin}/dev-package/debug-steps/generated-build.json`);
+  if (!response.ok) throw new Error(`The release build was not served: ${response.status}`);
+  await writeFile(join(packagesRoot, "debug-steps", "generated-build.json"), await response.text());
   const card = "[data-outdated-session]";
   for (const [width, height, prefix] of [
     [1440, 900, "wide"],
@@ -319,7 +321,7 @@ export async function debugStepsKeptScenario(cdp, origin, build) {
   await press(cdp, `${card} [data-problem-technical-toggle]`);
   await waitFor(
     cdp,
-    `document.querySelector('${card}')?.textContent.includes(${JSON.stringify(NO_DEBUG_FORM)})`,
+    `document.querySelector('${card}')?.textContent.includes('The prebuilt version')`,
     8_000,
     "the reason",
   );
@@ -328,7 +330,7 @@ export async function debugStepsKeptScenario(cdp, origin, build) {
   for (const part of [
     "Debug isn't available for this Tease right now, so this session can't continue yet.",
     "Try again later, or choose Start debug session to start over (this replaces the kept session).",
-    NO_DEBUG_FORM,
+    "The prebuilt version of this Tease has no stepping support.",
   ])
     if (!text.includes(part)) throw new Error(`The card lacks "${part}": ${text}`);
   // Start begins anew: the card goes.
