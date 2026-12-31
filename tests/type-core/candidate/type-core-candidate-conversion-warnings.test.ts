@@ -80,9 +80,9 @@ test("where a question would take the default: for its own, the warning shows ho
     ['askChoice "5", "10"', '(askChoice "...", "...")', '(askChoice "5", "10")'],
     ['askText prose "?"', '(askText "...")', '(askText prose "?")'],
     [
-      'hostValue otherwise askBoolean "?", yesText: "Y"',
-      '(askBoolean "...")',
-      'hostValue otherwise (askBoolean "?", yesText: "Y")',
+      'hostValue otherwise askChoice "?"',
+      '(askChoice "...")',
+      'hostValue otherwise (askChoice "?")',
       "toBoolean",
     ],
     ['load "k", default: askText "?"', closed, 'load "k", default: askText("?")'],

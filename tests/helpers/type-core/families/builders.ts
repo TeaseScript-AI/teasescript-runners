@@ -4,7 +4,7 @@ import type { SourceFile } from "../../type-core-analysis.js";
  * The work families of the coarse core (checkpoint 9), as the reference model's gate generator writes them: per family
  * a program of size k whose shape once made a product of two program dimensions in some realization of the core. Each
  * family names the structure whose bound it measures. The harness's boolean host flag is an interaction, as the
- * expectation set writes it: a file that reads `flagHost` starts with `let flagHost = askBoolean "flag"`.
+ * expectation set writes it: a file that reads `flagHost` starts with `let flagHost = askChoice "flag"`.
  */
 export interface WorkFamily {
   readonly name: string;
@@ -36,7 +36,7 @@ export const cells = (k: number, cell: string): string =>
 export function file(path: string, source: string): SourceFile {
   return {
     path,
-    source: source.includes("flagHost") ? `let flagHost = askBoolean "flag"\n${source}` : source,
+    source: source.includes("flagHost") ? `let flagHost = askChoice "flag"\n${source}` : source,
   };
 }
 
