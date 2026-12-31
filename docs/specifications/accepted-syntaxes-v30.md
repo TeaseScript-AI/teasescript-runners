@@ -1840,7 +1840,8 @@ This section describes the normal setting.
 Where the story goes next may still be open while the creator writes: a scene that is missing, empty or without an end
 is a warning, on the strict setting too, and the play stops there
 ([ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5; owner decision, 2026-12-30). Publishing, which is not built,
-is refused while one is left. A missing or empty scene is a compile error until #9564 builds it.
+is refused while one is left. Until #9564 builds them, an empty scene, a missing label, a pattern without a file and a
+missing file in `script(...)` are compile errors.
 
 Valid code always compiles. The one exception is the analysis limit of the new type checker (O4): an analysis that
 exceeds its work limit, its statement nesting, its read depth or its value depth (a type nested more than 255 levels in
@@ -5451,10 +5452,14 @@ Rules:
 - A `goto label` in a block of an entry other than the running one continues that entry at the label, with its own
   variables. If that entry called the running file, the calls above it are abandoned and its own callers stay; if the
   session had left that entry, it takes the place of the running one.
-- A path that leaves the package and a missing file are compile errors. When #9564 builds
-  [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5, a missing file is a warning, on the strict setting too, and
-  the play stops there with a message that names it (owner decision, 2026-12-30). That holds below too, for a glob
-  without a file, a missing file in `script(...)`, and a `goto` to a file that runs nothing.
+- A path that leaves the package is a compile error.
+- A `goto` or `call` of a file that is not there yet is a warning, on the strict setting too, so that a creator can play
+  what stands (owner decision, 2026-12-30, #9564; [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5). The play
+  stops there with a message that names the file (`TSR073`), also at a `call`. One missing file is one warning
+  (`TSV082`), at the first line that leads there; it names the other files that do, and asks "Did you mean …?" where the
+  project has a file of nearly that name. The lines behind such a `call` are checked as if the file were there and came
+  back. When #9564 builds the rest, that holds below too, for a glob without a file, a missing file in `script(...)`, and
+  a `goto` to a file that runs nothing.
 - In a glob, `*` stands for any characters within one folder or file name. Globs are expanded at compile time. A glob
   only picks files that do something: the matched files that do not hold declarations only. A glob with no such file
   is a compile error. A `goto` glob may pick the file it stands in.
@@ -5467,9 +5472,10 @@ Rules:
   must be a reference.
 - A `script(...)` whose path is literal, quoted text without `${...}`, is checked like a file target: a path that leaves
   the package, a missing file, a glob, and a `goto` to a file of declarations only are compile errors, also for another
-  reference whose target the compiler can see. Any other reference is checked when a transfer uses it: a missing file,
-  or a `goto` to a file of declarations only, is a runtime error, and a `goto` that may lead to such a file is a
-  warning (`TSV074`). A reference read back from storage is such a reference: it keeps the path it was saved with, also
+  reference whose target the compiler can see. Any other reference is checked when a transfer uses it: at a missing
+  file, or a `goto` to a file of declarations only, the play stops with a message that names it (`TSR073`), and a `goto`
+  that may lead to a file of declarations only is a warning (`TSV074`). A reference read back from storage is such a
+  reference: it keeps the path it was saved with, also
   when a later version of the package has no file at that path, and its file is checked only when a transfer uses it.
   [ADR 0040](../decisions/0040-lasting-ids-under-names.md) has a renamed file found by a lasting ID when #9512 builds it
   (owner decision, 2026-12-30).
@@ -5510,7 +5516,8 @@ Behavior:
     not say whether a play always comes there or only may, and can stand where none does, as after two `if`s that
     together cover every answer or beside a timer whose `exit` always comes first;
   - no way reaches an `exit` (`TSV053`, on the last statement of `main.tease`). Not where the story reaches a file's end
-    that `TSV052` tells of without entering a `call`: that is the ending it lacks.
+    that `TSV052` tells of without entering a `call`, or a file that is not there yet (`TSV082`): that is the ending it
+    lacks, or may hold it.
 - A play that runs past the end of a file stops there with a message (`TSR072`), below the file's last code or label,
   where the ending belongs. It does not go back to the file that called it: only `end` does that.
 - `end` ends the current file, also from inside a function or block, and returns to the file that `call`ed it.

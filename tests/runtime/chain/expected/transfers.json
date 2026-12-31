@@ -1,5 +1,5 @@
 {
-"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/transfers.test.js, after a build","commit":"1b0375266296ade93906c6f33a6b114c393686eb","start":{"format":"teasescript-runtime-snapshot","version":100,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/transfers.test.js, after a build","commit":"6d9fe704245d9b726b98d24035fcb3aa6cba5ba3","start":{"format":"teasescript-runtime-snapshot","version":100,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
 "tests": {
 "a goto of a file from a root and from a function plays as its rows, also restored and forked at each stop": [
 {"source": "fixture:goto-file", "fresh": {"seed":7}, "ending": "halted", "operations": [
@@ -276,11 +276,11 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
-{"kind":"runtimeFailure","sequence":3,"code":"TSR069","message":"This goto names the file 'missing.tease', but the project has no such file. Paths start at the package root, such as \"rooms/hall.tease\".","path":"main.tease","span":{"start":{"offset":204,"line":13,"column":0},"end":{"offset":221,"line":13,"column":17}}}
+{"kind":"runtimeFailure","sequence":3,"code":"TSR073","message":"Here comes 'missing.tease'. It is not written yet.","path":"main.tease","span":{"start":{"offset":204,"line":13,"column":0},"end":{"offset":221,"line":13,"column":17}}}
 ], "changed": {
 "nextEventSequence": 4,
 "status": "failed",
-"failure": {"code":"TSR069","message":"This goto names the file 'missing.tease', but the project has no such file. Paths start at the package root, such as \"rooms/hall.tease\".","path":"main.tease","span":{"start":{"offset":204,"line":13,"column":0},"end":{"offset":221,"line":13,"column":17}}}
+"failure": {"code":"TSR073","message":"Here comes 'missing.tease'. It is not written yet.","path":"main.tease","span":{"start":{"offset":204,"line":13,"column":0},"end":{"offset":221,"line":13,"column":17}}}
 }}
 ], "variables": [{"name":"next","value":"missing.tease"}]},
 {"source": "fixture:goto-computed", "fresh": {"seed":7}, "ending": "failed", "operations": [
@@ -304,11 +304,11 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
-{"kind":"runtimeFailure","sequence":3,"code":"TSR069","message":"'notes.tease' holds declarations only and runs nothing, so going there would end nowhere. Use its global functions, speakers, and globals in any file without going there.","path":"main.tease","span":{"start":{"offset":204,"line":13,"column":0},"end":{"offset":221,"line":13,"column":17}}}
+{"kind":"runtimeFailure","sequence":3,"code":"TSR073","message":"Here comes 'notes.tease'. It has nothing to play yet.","path":"main.tease","span":{"start":{"offset":204,"line":13,"column":0},"end":{"offset":221,"line":13,"column":17}}}
 ], "changed": {
 "nextEventSequence": 4,
 "status": "failed",
-"failure": {"code":"TSR069","message":"'notes.tease' holds declarations only and runs nothing, so going there would end nowhere. Use its global functions, speakers, and globals in any file without going there.","path":"main.tease","span":{"start":{"offset":204,"line":13,"column":0},"end":{"offset":221,"line":13,"column":17}}}
+"failure": {"code":"TSR073","message":"Here comes 'notes.tease'. It has nothing to play yet.","path":"main.tease","span":{"start":{"offset":204,"line":13,"column":0},"end":{"offset":221,"line":13,"column":17}}}
 }}
 ], "variables": [{"name":"next","value":"notes.tease"}]}
 ],
@@ -646,11 +646,11 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":3,"code":"TSR069","message":"This call names the file 'missing.tease', but the project has no such file. Paths start at the package root, such as \"rooms/hall.tease\".","path":"main.tease","span":{"start":{"offset":163,"line":11,"column":0},"end":{"offset":179,"line":11,"column":16}}}
+{"kind":"runtimeFailure","sequence":3,"code":"TSR073","message":"Here comes 'missing.tease'. It is not written yet.","path":"main.tease","span":{"start":{"offset":163,"line":11,"column":0},"end":{"offset":179,"line":11,"column":16}}}
 ], "changed": {
 "nextEventSequence": 4,
 "status": "failed",
-"failure": {"code":"TSR069","message":"This call names the file 'missing.tease', but the project has no such file. Paths start at the package root, such as \"rooms/hall.tease\".","path":"main.tease","span":{"start":{"offset":163,"line":11,"column":0},"end":{"offset":179,"line":11,"column":16}}}
+"failure": {"code":"TSR073","message":"Here comes 'missing.tease'. It is not written yet.","path":"main.tease","span":{"start":{"offset":163,"line":11,"column":0},"end":{"offset":179,"line":11,"column":16}}}
 }}
 ], "variables": [{"name":"how","value":"missing.tease"}]},
 {"source": "fixture:call-computed", "fresh": {"seed":7}, "ending": "failed", "operations": [
