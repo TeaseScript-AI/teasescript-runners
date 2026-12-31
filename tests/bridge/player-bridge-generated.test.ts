@@ -66,7 +66,7 @@ import { ADMITTED_KINDS, PARKED_KINDS } from "../../src/runtime/chain/waiting-ki
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import type { MediaLoadReport } from "../../src/playback.js";
-import { RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
+import { otherInterface } from "../../src/runtime/entries/abi.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { createSourcePosition, createSourceSpan } from "../../src/source.js";
 import { createInProcessBackend, hatch, inProcessBridge } from "../helpers/bridge/in-process.js";
@@ -96,6 +96,7 @@ import {
 } from "../helpers/bridge/frozen-record.js";
 import { RECORD_FROZEN, recordAgain } from "../helpers/frozen-files.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
+import type { MalformedTable } from "../helpers/malformed-table.js";
 import { FIXTURE_COMPILE_OPTIONS, waitingPlan } from "../helpers/generated-waiting/waiting-side.js";
 import { skipping } from "../helpers/core-refusals.js";
 import { GENERATED_TABLE_VERSION } from "../../src/plan/generated-table.js";
@@ -2657,11 +2658,17 @@ test("a malformed table is refused before its module is imported, and a module w
   const tables: readonly [string, RegExp][] = [
     ["{", /is JSON/u],
     [
-      JSON.stringify({ ...fixture.table, places: [fixture.plan.instructions.length] }),
+      JSON.stringify({
+        ...fixture.table,
+        places: [fixture.plan.instructions.length],
+      } satisfies MalformedTable),
       /places\[0\] names no instruction/u,
     ],
     [
-      JSON.stringify({ ...fixture.table, facts: { ...fixture.table.facts, files: [] } }),
+      JSON.stringify({
+        ...fixture.table,
+        facts: { ...fixture.table.facts, files: [] },
+      } satisfies MalformedTable),
       /facts\.files must have an item/u,
     ],
   ];
@@ -2677,15 +2684,18 @@ test("a malformed table is refused before its module is imported, and a module w
     ...Object.fromEntries(
       modules.map((module, index) => [`module${index}`, { ...bundle, module }]),
     ),
-    olderInterface: { ...bundle, table: JSON.stringify({ runtimeAbi: 1 }) },
-    olderTable: { ...bundle, table: JSON.stringify({ ...fixture.table, version: 3 }) },
+    olderInterface: {
+      ...bundle,
+      table: JSON.stringify({ runtimeAbi: 1 } satisfies MalformedTable),
+    },
+    olderTable: {
+      ...bundle,
+      table: JSON.stringify({ ...fixture.table, version: 3 } satisfies MalformedTable),
+    },
   });
   // A table of another engine interface, in whatever format, or of another version is refused for good.
   for (const [id, message] of [
-    [
-      "olderInterface",
-      `The generated table needs engine interface 1; this runtime has ${RUNTIME_ABI}.`,
-    ],
+    ["olderInterface", otherInterface("The generated table", 1)],
     [
       "olderTable",
       `The generated table is of version 3; this runtime reads version ${GENERATED_TABLE_VERSION}.`,

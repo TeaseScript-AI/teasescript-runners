@@ -28,7 +28,7 @@ import type { RegionSlot } from "../../plan/slot-order.js";
 import type { RegionSlotFacts, VariableSlot } from "../../plan/table-slots.js";
 import type { DebugStops } from "./debug-stops.js";
 import type { EventEdges } from "./event-edges.js";
-import type { Generation } from "./generate.js";
+import type { Generation } from "./generation-state.js";
 import { type PlaceRegistry, sameSpan } from "./places.js";
 import { POSITIONS } from "./resume-dispatch.js";
 import type { StatementMark } from "./statement-marks.js";

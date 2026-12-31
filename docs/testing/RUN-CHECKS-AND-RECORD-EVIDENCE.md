@@ -240,6 +240,8 @@ runs both trees where the base has none, or with `--two-trees`. `--baseline` is 
 fill a full store of the base for it, unless `--fill` asks for that (#7764). The set of a builder's `submit` or
 `evidence`, and the packages, likewise read the base's runs from an earlier replay's results while the queue keeps
 them, and run the head alone (#7779); `--two-trees` turns that off too, and a landing replay never does it. A builder's
+`evidence` and `landing-submit` take the converted Teases as `--packages current`, the set the catalog serves; they take
+another folder too, and say, as `landing-read` does, that it is not the current set (#9671). A builder's
 replay against the store
 (`--baseline`, or a store it found) and a landing replay (`landing-submit`: `submit --baseline --store --capped --github`) run
 capped: every area up to size 256 and

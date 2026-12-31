@@ -141,11 +141,12 @@ export function tried(
 }
 // (no maintenance: Git starts it after a fetch and waits for it, which took a minute and more in a clone of many refs)
 const FETCH = ["fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance"];
-// The numbers a change moves for its own new contract, each stored or exchanged format's by its name: two changes that
-// move one to the same value merge cleanly, as both write the same line, and `main` would keep one number for two
-// contracts (#6019, #8139).
-const NUMBERS = "^(export )?const ([A-Z0-9_]+_)?(VERSION|REVISION|ABI) = [0-9]+;$";
+// The numbers a change moves for its own new contract, each stored or exchanged format's by its name. Two changes that
+// move one to the same value would write the same line, which git joins without a word, and `main` would keep one number
+// for two contracts (#6019, #8139): so each writes whose it is behind it, `= 119; // #9630`, and git sees two (#9721).
+const NUMBERS = "^(export )?const ([A-Z0-9_]+_)?(VERSION|REVISION|ABI) = [0-9]+;( //.*)?$";
 const NUMBERED = ["src", "player", "playground"];
+const INTERFACE = "src/runtime/entries/abi.ts";
 const USAGE = `usage:
   node tools/issues/integration.mjs check LIST [--wait M] [--fill-after]
   … integration.mjs assemble LIST [--dry-run | --local] [--fill-after]
@@ -185,7 +186,9 @@ check     before the approval, writing nothing; a change may list no "approval" 
           the pattern scan (generated files by name, debug code and secrets on added lines, a secret by kind only),
           the baseline inputs it changes (listed at main or at its head; an added or deleted one named so), the files
           it grows over 2,000 lines, the lines of the accepted record that the change takes out and that commit would
-          keep, as its pages merge by union (one fails the item, #8712), whether that commit keeps main's baseline key
+          keep, as its pages merge by union (one fails the item, #8712), the items of its reading list that lack the
+          builder's or the reviewer's answer (one fails the item, which prints them ready to fill in; none is asked of
+          a pull request opened before the list, #9676), whether that commit keeps main's baseline key
           (tools/same-code.mjs --baseline
           from main's tip; a key that moves fails the item, naming its files, unless they differ in spacing and plain
           comments only, which needs no replay, or a landing replay LIST names as "replayed" stands for that commit or
@@ -256,7 +259,10 @@ assemble  squash each head onto main's tip as one commit "<title> (#N)" (a title
           out), refuse two changes touching one path unless the later one's head descends from the earlier one's (a
           stack: it adds what it holds beyond that head and the main it holds) or Git joins them in one of
           ${Object.keys(LINE_LISTS).join(", ")}
-          (lists, which check judges as joined), and two changes, or one and main,
+          (lists, which check judges as joined), a change that moves a format's number to one main has, or without its
+          pull request or issue behind it (the refusal gives the line to write), one that moves the oldest interface
+          level (OLDEST_RUNTIME_ABI)
+          and does not leave it at the level its commit has, and two changes, or one and main,
           that give one number of the accepted record to two entries or leave a pointer or index row of it wrong (drop
           too: its pages merge by union, so git calls it no conflict; check's quick checks judge it on the same
           commits), push the branch, open the pull
@@ -577,7 +583,7 @@ async function readChange(ctx, change) {
   return undefined;
 }
 
-/** The NUMBERS in the files `paths` at the commit `rev`, each `{ path, name, value }`. */
+/** The NUMBERS in the files `paths` at the commit `rev`, each `{ path, name, value, note }`, with what is behind the `;`. */
 function numbersAt(ctx, rev, paths) {
   if (paths.length === 0) return [];
   // (what a person's Git settings can add to a line, off)
@@ -587,11 +593,12 @@ function numbersAt(ctx, rev, paths) {
   // (1: none)
   if (found.status !== 0 && found.status !== 1)
     throw new GitError(`git ${args.slice(1, 8).join(" ")}: ${(found.stderr ?? "").trim()}`);
-  const line = /^[^:]+:([^\0]+)\0(?:export )?const (\w+) = (\d+);$/gmu;
-  return [...found.stdout.matchAll(line)].map(([, path, name, value]) => ({
+  const line = /^[^:]+:([^\0]+)\0(?:export )?const (\w+) = (\d+);(.*)$/gmu;
+  return [...found.stdout.matchAll(line)].map(([, path, name, value, note]) => ({
     path,
     name,
     value: Number(value),
+    note,
   }));
 }
 
@@ -669,19 +676,29 @@ async function inspect(ctx, changes, main, stacks) {
     // (few changes hold such a number)
     const holding = [...new Set(atHead.map(({ path }) => path))];
     const [before, onMain] = [ownBase, main].map((rev) => numbersAt(ctx, rev, holding));
-    for (const { path, name, value: to } of atHead) {
-      const [from, now] = [before, onMain].map(
-        (numbers) => numbers.find((each) => each.path === path && each.name === name)?.value,
+    for (const { path, name, value: to, note } of atHead) {
+      const [was, landed] = [before, onMain].map((numbers) =>
+        numbers.find((each) => each.path === path && each.name === name),
       );
-      if (to === from) continue;
+      const [from, now] = [was?.value, landed?.value];
+      const isSame = (other) => other?.value === to && other.note === note;
+      const isBack = from !== undefined && to < from;
+      // (main's own, note and all: that of a change this one was stacked on)
+      if (isSame(was) || (note && isSame(landed) && !isBack)) continue;
       // a number only rises: past main's value, and past the one it builds on
-      if ((now !== undefined && now >= to) || (from !== undefined && to < from))
-        refusals.push(
-          `${key} ${from === undefined ? "introduces" : `moves ${name} from ${from} to`} ` +
-            `${from === undefined ? `${name} at ${to}` : to}, but main has ${now ?? "none"}` +
-            `${from === undefined ? "" : ` and it builds on ${from}`}: ` +
-            `move it to ${Math.max(now ?? 0, from ?? 0) + 1} (${path})`,
-        );
+      const isTaken = (now !== undefined && now >= to) || isBack;
+      if (!isTaken && (!was || (/^ \/\/ #\d+$/u.test(note) && note !== was.note))) continue;
+      const next = isTaken ? Math.max(now ?? 0, from ?? 0) + 1 : to;
+      refusals.push(
+        `${key} ${from === undefined ? "introduces" : `moves ${name} from ${from} to`} ` +
+          `${from === undefined ? `${name} at ${to}` : to}` +
+          (isTaken
+            ? `, but main has ${now ?? "none"}${from === undefined ? "" : ` and it builds on ${from}`}`
+            : " without its own pull request or issue behind it") +
+          `: write "= ${next}; // ${key}"` +
+          (isTaken ? ", or, if it changes no format itself, merge main and keep main's line" : "") +
+          ` (${path})`,
+      );
     }
     for (const path of paths) {
       if (path === "" || Object.hasOwn(LINE_LISTS, path)) continue;
@@ -1100,12 +1117,30 @@ function squashTree(ctx, tip, head, below) {
   return from.refusal === undefined ? mergeTree(ctx, tip, head, from.base) : from;
 }
 
-/** Why `change` cannot be squashed, from what `squashTree` gave, as `build` and `land` refuse it; or undefined. */
-function squashRefusal(change, { conflicts, refusal }) {
+/** Why `change` cannot land on `tip`, from what `squashTree` gave, as `build` and `land` refuse it; or undefined. */
+function squashRefusal(ctx, tip, change, { tree, conflicts, refusal }) {
   if (refusal !== undefined) return `${change.key}: ${refusal}`;
   if (conflicts !== undefined)
     return `${change.key} does not merge onto main cleanly: ${conflicts.join(", ")}`;
-  return undefined;
+  return staleOldest(ctx, tip, change, tree);
+}
+
+/**
+ * The refusal of `tree`, `change` as it lands on `tip`, where it moves the oldest interface level to another than its
+ * level; or undefined. One rebased over a change that raised the level alone can take the next level and leave the oldest
+ * at that change's, whose code then loads and stops midway (#9492).
+ */
+function staleOldest(ctx, tip, change, tree) {
+  const [before, after] = [tip, tree].map((rev) =>
+    Object.fromEntries(numbersAt(ctx, rev, [INTERFACE]).map(({ name, value }) => [name, value])),
+  );
+  const { OLDEST_RUNTIME_ABI: oldest, RUNTIME_ABI: level } = after;
+  if (oldest === undefined || oldest === before.OLDEST_RUNTIME_ABI || oldest === level)
+    return undefined;
+  return (
+    `${change.key}: OLDEST_RUNTIME_ABI becomes ${oldest} while RUNTIME_ABI is ${level}: a change that moves the ` +
+    `oldest level leaves it at the new one: set it to ${level} (${INTERFACE})`
+  );
 }
 
 /**
@@ -1119,7 +1154,7 @@ function build(ctx, changes, main, stamps = []) {
     // A change stacked on an earlier one of the list adds what it holds beyond that one's head and the main it holds.
     const below = headBelow(ctx, changes, index);
     const squash = squashTree(ctx, tip, change.head, below);
-    const refused = squashRefusal(change, squash);
+    const refused = squashRefusal(ctx, tip, change, squash);
     if (refused !== undefined) return { refusal: refused, commits };
     const { tree } = squash;
     if (tree === ctx.git(["rev-parse", `${tip}^{tree}`]))
@@ -1556,7 +1591,7 @@ function chainOf(ctx, changes, main, head, number) {
   const refusals = changes.flatMap((change, index) => {
     const sha = commits[index];
     const squash = squashTree(ctx, `${sha}^`, change.head, headBelow(ctx, changes, index));
-    const refused = squashRefusal(change, squash);
+    const refused = squashRefusal(ctx, `${sha}^`, change, squash);
     if (refused !== undefined) return [refused];
     return squash.tree === ctx.git(["rev-parse", `${sha}^{tree}`])
       ? []
@@ -1960,6 +1995,14 @@ async function check(ctx, list, changes) {
     const tip = built.commits[index - 1]?.sha ?? main;
     const from = below === undefined ? base : stackBase(ctx, tip, change.head, below).base;
     const same = sameNumbers(ctx, { from, head: change.head, tip, tree: commit.sha }, []);
+    const { answersOf } = await import("../reading-list.mjs");
+    const { head, pull: number } = change;
+    const reading = await answersOf({ ...ctx, base: from, head, number }).catch((error) => {
+      if (!(error instanceof ForgeError)) throw error;
+      return { lines: [`reading list: not read: ${error.message}`], missing: 1 };
+    });
+    failed ||= reading.missing > 0;
+    for (const line of reading.lines) out(`  ${line}`);
     if (same.length > 0) {
       const [{ path, text }] = same;
       const other = ctx.git([

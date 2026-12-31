@@ -29,9 +29,9 @@ import { isRecord } from "../values/records.js";
 // reads (`program-facts.ts`), and what the debug form's play reads beside them.
 
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
-export const GENERATED_TABLE_VERSION = 9;
+export const GENERATED_TABLE_VERSION = 9; // #9616
 /** The version of a table that gives a name a lasting ID, which a play does not read yet and refuses by it (#9512). */
-export const LASTING_ID_TABLE_VERSION = 10;
+export const LASTING_ID_TABLE_VERSION = 10; // #9616
 
 const LEVEL = such(whole, (level) => level > 0, "must be a whole number from 1");
 
@@ -75,7 +75,7 @@ const FORM = record({
     `must be ${GENERATED_TABLE_VERSION} or ${LASTING_ID_TABLE_VERSION}`,
   ),
   generator: LEVEL,
-  /** The interface level of the entries the module calls (`RUNTIME_ABI`), which a build load requires to be its own. */
+  /** The interface level of the entries the module calls (`RUNTIME_ABI`), one the engine that loads it must run. */
   runtimeAbi: LEVEL,
   /** The plan it was generated from, as Debug's source sidecar binds to it (`validatedPlanSha256`). */
   planSha256: such(text, (hash) => /^[0-9a-f]{64}$/u.test(hash), "must be a SHA-256"),

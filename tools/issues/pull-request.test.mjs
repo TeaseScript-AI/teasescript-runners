@@ -892,6 +892,57 @@ test("retarget changes a ready pull request's base to a branch the forge has, in
   ]);
 });
 
+test("push says how many items of the reading list have no answer, where to read them, and refuses nothing; an older pull request's are not counted (#9676)", async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const work = join(folder, "work");
+  const env = gitIsolated(process.env);
+  const git = (...args) => execFileSync("git", args, { cwd: work, env, encoding: "utf8" }).trim();
+  mkdirSync(join(work, "tools"), { recursive: true });
+  git("init", "-q", "-b", "tools/a");
+  git("commit", "-q", "--allow-empty", "-m", "base");
+  const forge = fakeForge({
+    pulls: [
+      [9, "main"],
+      [1_000_000, "main"],
+      [1_000_001, "tools/lower"],
+    ].map(([number, ref]) => ({
+      number,
+      title: "WIP: Say a",
+      base: { ref },
+      head: { ref: "tools/a", sha: git("rev-parse", "HEAD") },
+    })),
+  });
+  const push = async (number) => {
+    const args = ["push", `#${number}`, "--by", "O2"];
+    const options = { forge, cwd: work, env: { ...process.env, FORGE_GIT: "true" } };
+    const { status, stdout } = await pullRequest(args, options);
+    assert.equal(status, 0);
+    return stdout;
+  };
+  const done = "#1000000 pushed to tools/a\n";
+  const list = "node tools/review-list.mjs --base origin";
+  assert.equal(
+    await push(1_000_000),
+    `reading list: not counted; for the reason: ${list}/main\n${done}`,
+  );
+  git("update-ref", "refs/remotes/origin/main", "HEAD");
+  assert.equal(await push(1_000_000), done);
+  writeFileSync(join(work, "tools/a.mjs"), `function f(a) {\n${"  if (a) a();\n".repeat(19)}}\n`);
+  git("add", "-A");
+  git("commit", "-q", "-m", "grow");
+  assert.equal(await push(1_000_000), `reading list: 1 without an answer: ${list}/main\n${done}`);
+  // (stacked on a branch that holds that function, and both with a later commit of main: none is its own)
+  env.GIT_COMMITTER_DATE = "2099-01-01T00:00:00Z";
+  const main = git("commit-tree", "-p", "HEAD~1", "-m", "main", "HEAD~1^{tree}");
+  const lower = git("commit-tree", "-p", "HEAD", "-p", main, "-m", "lower", "HEAD^{tree}");
+  git("update-ref", "refs/remotes/origin/main", main);
+  git("update-ref", "refs/remotes/origin/tools/lower", lower);
+  git("merge", "-q", "--no-edit", main);
+  assert.equal(await push(1_000_001), "#1000001 pushed to tools/a\n");
+  assert.equal(await push(9), "#9 pushed to tools/a\n");
+});
+
 test("push sends HEAD to a ready pull request's branch only while the caller holds the CI turn and waits for its check, and to a draft's at any time", async () => {
   const folder = mkdtempSync(join(tmpdir(), "pull-request-"));
   try {

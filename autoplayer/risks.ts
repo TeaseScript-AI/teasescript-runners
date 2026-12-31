@@ -14,6 +14,7 @@ import { RANDOM_CONTRACTS } from "../src/random-functions.js";
 import { isTextMethod, TEXT_METHODS, type TextMethod } from "../src/text-operations.js";
 import type { Knowledge } from "./knowledge.js";
 import type { ProgramPlace } from "../src/plan/program-facts.js";
+import { mayFindNothing } from "../src/plan/tested-paths.js";
 
 export type Operator = "==" | "<" | "<=" | ">" | ">=";
 
@@ -179,20 +180,27 @@ export class Risks {
     });
     plan.instructions.forEach((instruction, at) => {
       if (knowledge.reachable[at] === 0) return;
-      const visit = (node: unknown): void => {
+      // `tested`: `node` stands right under a tested path, or under a step on one, which goes on where nothing is there.
+      const visit = (node: unknown, tested: boolean): void => {
         if (typeof node !== "object" || node === null) return;
+        let isPath = false;
         if ("kind" in node && "span" in node) {
           // EVIDENCE: a validated plan's node with a kind is an expression or has a kind `#expression` leaves alone.
           const expression = node as ExpressionPlan;
-          const found = this.#expression(expression, at);
+          const goesOn = tested && mayFindNothing(expression);
+          isPath = goesOn || expression.kind === "testedPath";
+          const found = goesOn ? null : this.#expression(expression, at);
           // A dict takes a new key.
           const stores = "target" in instruction && node === instruction.target;
           if (found !== null)
             add(at, expression.span, stores ? { ...found, applies: Array.isArray } : found);
         }
-        for (const [key, value] of Object.entries(node)) if (key !== "span") visit(value);
+        // (the steps before a key that waits are an instruction of their own)
+        if (node === instruction && instruction.kind === "prepareReference")
+          isPath = instruction.reached !== undefined;
+        for (const [key, value] of Object.entries(node)) if (key !== "span") visit(value, isPath);
       };
-      visit(instruction);
+      visit(instruction, false);
       if (instruction.kind === "wait" || instruction.kind === "startTimer") {
         const safe = this.#isTime(instruction.duration, at);
         const what = "a time below zero or an empty range";

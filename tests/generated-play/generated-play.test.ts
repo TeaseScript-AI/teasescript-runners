@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import type { InterpreterEvent } from "../../src/runtime/events.js";
+import type { GeneratedTable } from "../../src/plan/generated-table.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 import { playGenerated } from "../helpers/generated-play/generated-play.js";
 import { program, say } from "../runtime/entries/hand-written.js";
@@ -62,7 +63,7 @@ test("a play whose generated code reaches rt.unadmitted throws, naming the form"
       plan,
       generate: () => ({
         module,
-        table: { ...table.table(planAnalyses(plan)), unadmitted: "stop" },
+        table: { ...table.table(planAnalyses(plan)), unadmitted: "stop" } satisfies GeneratedTable,
       }),
     }),
     /reached rt\.unadmitted for instruction:say:paced/u,

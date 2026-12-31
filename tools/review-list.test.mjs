@@ -92,6 +92,30 @@ test("the lists name a change's new comment, its added, changed and removed test
   assert.deepEqual(exports, ["src/a.ts added"]);
 });
 
+test("the command ends with the reading list, ready to answer, and with how, where the change has an item", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "review-list-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  git(root, "init", "-q", "-b", "main");
+  write(root, { "tools/a.mjs": "" });
+  git(root, "add", ".");
+  git(root, "commit", "-q", "-m", "base");
+  const at = git(root, "rev-parse", "HEAD").slice(0, 10);
+  const script = fileURLToPath(new URL("review-list.mjs", import.meta.url));
+  // (from a folder of the checkout as well as its top)
+  const listed = () => {
+    const args = [script, "--base", "HEAD"];
+    const cwd = join(root, "tools");
+    const out = execFileSync(process.execPath, args, { cwd, encoding: "utf8" });
+    return out.slice(out.indexOf("\nReading list ") + 1);
+  };
+  assert.equal(listed(), `Reading list ${at} on ${at}: 0 items\n`);
+  write(root, { "tools/a.mjs": `function f(a) {\n${"  if (a) a();\n".repeat(19)}}\n` });
+  const items =
+    `Reading list ${at} on ${at}: 1 item, answered by <the builder | the reviewer>\n` +
+    "1. f (tools/a.mjs:1): 20 branches, new or under another name\n   -> \n\nWrite behind each arrow stays, simpler, test, gone or noted, ";
+  assert.equal(listed().slice(0, items.length), items);
+});
+
 test("the other comments of a unit the change touches are listed apart from those on changed lines", (t) => {
   const root = mkdtempSync(join(tmpdir(), "review-list-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -117,6 +141,58 @@ test("the other comments of a unit the change touches are listed apart from thos
       "1. src/a.ts:2-2 Why one. (in function f (lines 1-5))",
     ].join("\n"),
   );
+});
+
+test("a base branch that is not on main lists the stacked change alone and says what it compared with; one that conflicts is refused, and a tree is taken as it is (#9691)", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "review-list-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const commit = (branch, files) => {
+    git(root, "switch", "-q", branch);
+    write(root, files);
+    git(root, "add", ".");
+    git(root, "commit", "-q", "-m", "step");
+    return git(root, "rev-parse", "--short=10", "HEAD").trim();
+  };
+  git(root, "init", "-q", "-b", "main");
+  git(root, "commit", "-q", "--allow-empty", "-m", "start");
+  commit("main", { "src/a.ts": "export const a = 1;\n" });
+  git(root, "switch", "-q", "-c", "lower");
+  const lower = commit("lower", { "src/a.ts": "export const b = 1;\n" });
+  git(root, "switch", "-q", "-c", "upper");
+  commit("upper", { "src/upper.ts": "export const upper = 1;\n" });
+  const main = commit("main", { "src/main.ts": "export const main = 1;\n" });
+  git(root, "update-ref", "refs/remotes/origin/main", "main");
+  git(root, "switch", "-q", "upper");
+  git(root, "merge", "-q", "--no-edit", "main");
+  const script = fileURLToPath(new URL("review-list.mjs", import.meta.url));
+  const run = (base) =>
+    spawnSync(process.execPath, [script, "--base", base], { cwd: root, encoding: "utf8" });
+  const listed = (base, from) => {
+    const { stdout, stderr } = run(base);
+    const first = `review-list: the working tree against ${base} (${from})\n`;
+    assert.equal(stdout.slice(0, first.length), first, stderr);
+    assert.match(
+      stdout,
+      /\n## New exports: 1\n1\. src\/upper\.ts upper\n\nReading list \w+ on \w+: 0 items\n$/u,
+    );
+  };
+  listed("lower", `what HEAD holds of it and of origin/main: ${lower} and ${main}`);
+  const tree = git(root, "merge-tree", "--write-tree", "lower", "main").trim();
+  listed(tree, "that tree itself");
+
+  const other = commit("main", { "src/a.ts": "export const c = 1;\n" });
+  git(root, "update-ref", "refs/remotes/origin/main", "main");
+  git(root, "switch", "-q", "upper");
+  git(root, "merge", "-q", "--no-edit", "-X", "ours", "main");
+  const refused = run("lower");
+  assert.deepEqual([refused.status, refused.stdout], [2, ""]);
+  assert.equal(
+    refused.stderr,
+    `review-list: no one base for lower (what HEAD holds of it and of origin/main: ${lower} and ${other}; ` +
+      "conflict on src/a.ts): give a tree as --base, such as the first line of " +
+      `git merge-tree --write-tree ${lower} ${other}, which lists those files too\n`,
+  );
+  assert.match(run("nothing").stderr, /nothing is no commit and no tree/u);
 });
 
 test("a test edited only by removing a line is listed as changed", (t) => {
@@ -273,7 +349,15 @@ test("from a checkout without packages, the touched units compare against the fa
     rmSync(bare, { recursive: true, force: true });
     rmSync(root, { recursive: true, force: true });
   });
-  for (const path of ["review-list.mjs", "oxlint", "repository-checks", "test-runner"])
+  for (const path of [
+    "review-list.mjs",
+    "reading-list.mjs",
+    "issues/forge.mjs",
+    "issues/stacks.mjs",
+    "oxlint",
+    "repository-checks",
+    "test-runner",
+  ])
     cpSync(join(import.meta.dirname, path), join(bare, "tools", path), { recursive: true });
   const packages = pathToFileURL(join(import.meta.dirname, "../")).href;
   const hook = (refused) => {

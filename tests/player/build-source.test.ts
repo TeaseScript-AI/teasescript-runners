@@ -4,6 +4,7 @@ import test from "node:test";
 import { loadBuildSource } from "../../player/engine-bridge/build-source.js";
 import { GeneratedBuildRefused } from "../../src/generated-route.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
+import type { MalformedTable } from "../helpers/malformed-table.js";
 import { buildOfPlan } from "../helpers/player/generated-builds.js";
 
 // The engine's host loads a build as the form (#3027) it asked for and of the code its manifest names: whatever its table
@@ -16,7 +17,7 @@ const { table: release } = build;
 const { table: debug } = debugBuild;
 const source = (table: string) => ({ ...build, table, module: 'throw new Error("imported");' });
 const changed = (table: string, field: string, value: unknown) =>
-  JSON.stringify({ ...JSON.parse(table), [field]: value });
+  JSON.stringify({ ...JSON.parse(table), [field]: value } satisfies MalformedTable);
 
 test("the engine's host refuses a build before it imports the module: of the other form, without event rows, of an older version, or of other code than its manifest names", async () => {
   await assert.rejects(loadBuildSource(source(debug)), {

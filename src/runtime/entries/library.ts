@@ -42,9 +42,6 @@ import type { UnadmittedEntries } from "./unadmitted.js";
 import { valueEntries, type ValueEntries } from "./values.js";
 import type { HeldNameLists } from "../expression-rules/held-name-lists.js";
 
-// The entries' interface level, in a file of its own so that the generator reads it without loading the entries.
-export { RUNTIME_ABI } from "./abi.js";
-
 /** An index into the generated table's places: one instruction's file and one span in it. */
 export type PlaceId = number;
 

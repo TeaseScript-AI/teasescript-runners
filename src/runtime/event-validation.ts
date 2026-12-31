@@ -35,7 +35,8 @@ const isText = (value: unknown): value is string => typeof value === "string";
 const SPAN: FieldRule = [validSpan, "a source span"];
 const TEXT: FieldRule = [isText, "a text"];
 const COUNT: FieldRule = [nonNegativeSafeInteger, "a whole number from 0"];
-const NUMBER: FieldRule = [(value) => typeof value === "number", "a number"];
+/** Finite, since JSON text such as `1e400` reads as infinity, which an export would write as `null`. */
+const NUMBER: FieldRule = [Number.isFinite, "a finite number"];
 const MARKUP: FieldRule = [isMessageMarkup, "message markup"];
 const PRESENTATION: FieldRule = [isMessagePresentation, "a message presentation"];
 

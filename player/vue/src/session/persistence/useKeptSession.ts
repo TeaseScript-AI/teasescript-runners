@@ -64,7 +64,11 @@ import {
   otherRevisionIn,
   type OtherRevision,
 } from "../../../../persistence/session-revision.js";
-import { keptBuildIdentity, keptBuildPair } from "../../../../persistence/kept-build-identity.js";
+import {
+  type KeptBuildIdentity,
+  keptBuildIdentity,
+  keptBuildPair,
+} from "../../../../persistence/kept-build-identity.js";
 import type { PlayerEvent } from "../../../../runtime/runtime-adapter.js";
 import type {
   DebugRewoundWhileDebugging,
@@ -877,8 +881,8 @@ export function useKeptSession({
       const { code, path, message } = error.info;
       const keptPlan = formatIn(found.planJson) === INSTRUCTION_PLAN_FORMAT;
       // A save of another engine interface or generator names an update only as a pair with its identity, of the held
-      // build (`keptBuildPair`), whose generator is the supported one.
-      let heldGenerator: number | null = null;
+      // build (`keptBuildPair`), whose code is the supported one.
+      let held: KeptBuildIdentity | null = null;
       if (!keptPlan && (code === "TSK005" || code === "TSK006")) {
         const pair = keptBuildPair(
           found.planJson,
@@ -886,10 +890,10 @@ export function useKeptSession({
           (await heldText(host)) ?? "",
         );
         if (pair === null) return {};
-        heldGenerator = pair.held.generator;
+        held = pair.held;
       }
       const format = keptPlan ? RUNTIME_SNAPSHOT_FORMAT : SAVE_FORMAT;
-      const other = otherRevisionIn(found.snapshotJson, format, error.info, heldGenerator);
+      const other = otherRevisionIn(found.snapshotJson, format, error.info, held);
       if (other === null) return {};
       return { outdated: { code, path, message: `${message} ${revisionsText(other)}` } };
     }
