@@ -923,10 +923,6 @@ export const ADOPTIONS: Readonly<Record<string, readonly [Adoption, readonly str
     "introduction",
     ["HeldSession.publish"],
   ],
-  "player/engine-bridge/ops/persistence.ts keptStateOps > restoreKept > run > keptRead:callback": [
-    "introduction",
-    ["HeldSession.publish"],
-  ],
   // A Debug Start's session, introduced once the plan's debug form is loaded.
   "player/engine-bridge/ops/session.ts sessionRunOps > start > run > then:callback#2": [
     "introduction",

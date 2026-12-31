@@ -19,7 +19,6 @@ import test from "node:test";
 import { NO_MARKS } from "../../player/debug/debug-history-marks.js";
 import { deliveryOwner } from "../../player/engine-bridge/delivery.js";
 import { BRIDGE_VERSION } from "../../player/engine-bridge/protocol.js";
-import { generatedBuildOf } from "../helpers/player/generated-builds.js";
 import { createSourcePosition, createSourceSpan } from "../../src/source.js";
 import type { OpAdmitted, OpName } from "../../player/engine-bridge/op-catalogue.js";
 import { playerBridgeOps, playerOpsContext } from "../../player/engine-bridge/player-ops.js";
@@ -210,17 +209,15 @@ const ANSWER = <const T extends Readonly<Record<string, unknown>>>(answer: T) =>
     },
   );
 
-const NAMED = generatedBuildOf("exit").named;
 const ROWS = {
   prepare: record(
     { source: { kind: "package", id: "development-package" } },
     { source: O },
     {
-      // The closed list `prepare` admits: a package, with the build its manifest names and a bound build's identity or
-      // none, and
+      // The closed list `prepare` admits: a package, with its plan's hash and a bound build's identity or none, and
       // each development scenario.
       also: [
-        { source: { kind: "package", id: "development-package", named: NAMED } },
+        { source: { kind: "package", id: "development-package", plan: "0".repeat(64) } },
         { source: { kind: "package", id: "development-package", build: "identity" } },
         { source: { kind: "scenario", name: "opening" } },
         { source: { kind: "scenario", name: "camera" } },

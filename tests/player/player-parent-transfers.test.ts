@@ -4,21 +4,21 @@ import type { DebugFormUnavailable, PackageBuild } from "../../player/engine-bri
 import { memoryBackend } from "../../player/persistence/player-data/backend.js";
 import { buildAuthority } from "../../player/persistence/player-data/build-authority.js";
 import {
+  continuable,
   digestOf,
   keepCandidate,
   keptOffer,
 } from "../../player/persistence/player-data/candidate.js";
 import { PlayerData, type Scope, STORES } from "../../player/persistence/player-data/database.js";
-import { clearReview } from "../../player/persistence/player-data/parent-port.js";
 import {
   parentTransfers,
   REVIEW_CHANGED,
-  type TransferHost,
 } from "../../player/persistence/player-data/parent-transfers.js";
 import {
   sessionTransferText,
   type SessionTransfer,
 } from "../../player/persistence/session-transfer.js";
+import { DebugUnavailable } from "../../player/persistence/session-transfer-read.js";
 import {
   bundleSavedScripts,
   ImportedPartly,
@@ -47,17 +47,6 @@ const BUILD = generatedBuildOf(SCRIPT);
 
 const scope = (tease = "tease-a"): Scope => ({ player: "local", tease, room: "normal" });
 const newData = () => new PlayerData(memoryBackend(STORES));
-/** What the parent's import reads of `release` as its host serves it, and of its debug form, where `debug` has one. */
-const served = (
-  release: PackageBuild,
-  debug: () => Promise<PackageBuild | null> = async () => null,
-): Pick<TransferHost, "build" | "tableOf"> => ({
-  build: buildAuthority(release.named.code),
-  tableOf: async (form) => {
-    const build = form === "debug" ? await debug() : release;
-    return build === null ? null : { code: build.named.code, table: build.table };
-  },
-});
 /** A lifetime of the tab that plays `tease` now, at its epoch. */
 const life = async (data: PlayerData, tease = "tease-a") => ({
   id: "life",
@@ -95,7 +84,7 @@ async function exported(photo = PNG) {
 /**
  * The parent page's transfers of `tease` over `data`, played in this tab at the epoch `data` has, and the Teases whose
  * frame an import opened anew, at the epoch the import left; `elsewhere` names the Teases another tab plays,
- * `request.current` whether the dialog's request still holds the page, and `build` the bound build, by `authority`.
+ * `request.current` whether the dialog's request still holds the page, and `build` the bound build.
  */
 function parentOf(
   data: PlayerData,
@@ -103,7 +92,6 @@ function parentOf(
   elsewhere = (_at: Scope): boolean | Promise<boolean> => false,
   epoch = 0,
   build = BUILD,
-  authority = served(build).build,
 ) {
   const replaced: string[] = [];
   const tab = { epoch };
@@ -111,8 +99,7 @@ function parentOf(
   const transfers = parentTransfers({
     scope: scope(tease),
     title: "Tease A",
-    ...served(build),
-    build: authority,
+    build: buildAuthority(build.table, async () => null),
     data,
     decodeImage: async () => ({ width: 4, height: 3 }),
     replacedShown() {
@@ -299,12 +286,13 @@ test("saved data exported from one Tease imports into the parent's Teases, each 
 });
 
 test("a refused session reads on the parent's page what the direct Playroom gives, a sentence of the closed list or the default, never the reader's words", async () => {
-  const { source, text, cases } = await generatedTransferCases();
-  const transfersOf = (host: Partial<TransferHost> = {}) =>
+  const { tableText, text, cases } = await generatedTransferCases();
+  const authority = buildAuthority(tableText, async () => null);
+  const transfersOf = (build = authority) =>
     parentTransfers({
       scope: scope(CASES_SCOPE),
       title: "Story",
-      ...served(source),
+      build,
       data: newData(),
       decodeImage: async () => ({ width: 4, height: 3 }),
       replacedShown: () => assert.fail("nothing was imported"),
@@ -312,7 +300,6 @@ test("a refused session reads on the parent's page what the direct Playroom give
       endsShown: true,
       playingElsewhere: async () => false,
       current: () => true,
-      ...host,
     });
   /** What the parent's dialog functions answer for `from`: the stage that refused it and its words, or `reviewed`. */
   const answer = async (from: string, transfers = transfersOf()) => {
@@ -337,14 +324,11 @@ test("a refused session reads on the parent's page what the direct Playroom give
     );
   // A reader failure no class names, raised or given as a refusal: a sentence, never its words.
   const planted = new TypeError("A planted reader failure.");
-  const { build } = served(source);
-  for (const openSave of [
-    () => {
-      throw planted;
-    },
-    () => ({ refusal: "malformed" as const, error: planted }),
+  for (const admitSave of [
+    async () => Promise.reject(planted),
+    async () => ({ refusal: "malformed" as const, error: planted }),
   ]) {
-    const refused = await answer(text, transfersOf({ build: { ...build, openSave } }));
+    const refused = await answer(text, transfersOf({ ...authority, admitSave }));
     assert.ok(typeof refused === "object" && refused.stage === "review");
     assert.match(
       refused.message,
@@ -352,17 +336,9 @@ test("a refused session reads on the parent's page what the direct Playroom give
     );
     assert.doesNotMatch(refused.message, /planted/u);
   }
-  // The build's table not loaded, absent or of another build: nothing is known of the file, so nothing is imported now.
-  const otherBuild = served(BUILD);
-  for (const tableOf of [() => Promise.reject(planted), async () => null, otherBuild.tableOf])
-    assert.deepEqual(await answer(text, transfersOf({ tableOf })), {
-      stage: "review",
-      name: "StorageTransferError",
-      message: "A session can't be imported right now. Try again in a moment.",
-    });
 });
 
-test("a session saved at a debug stop reads Debug's sentence on both mounts while the debug form is unavailable or its load fails, and reviews once a failed load succeeds; the hallway offers its Continue, whose room has that form", async () => {
+test("a session saved at a debug stop reads Debug's sentence on both mounts while the debug form is unavailable or its load fails, and reviews once a failed load succeeds; the hallway offers nothing while it fails (91624 on #6099)", async () => {
   const script = 'say "start", instant\nwait 1 s\nsay "a", instant\nexit\n';
   const release = generatedBuildOf(script);
   const debug = generatedBuildOf(script, "debug");
@@ -413,11 +389,11 @@ test("a session saved at a debug stop reads Debug's sentence on both mounts whil
         (error: unknown) => (error instanceof Error ? error.message : String(error)),
       );
   };
-  const hostedOf = (form: () => Promise<PackageBuild | null>) => {
+  const hostedOf = (table: () => Promise<string | null>) => {
     const transfers = parentTransfers({
       scope: scope(),
       title: "Tease A",
-      ...served(release, form),
+      build: buildAuthority(release.table, table),
       data: newData(),
       decodeImage: async () => ({ width: 4, height: 3 }),
       replacedShown: () => assert.fail("nothing was imported"),
@@ -433,7 +409,7 @@ test("a session saved at a debug stop reads Debug's sentence on both mounts whil
       );
   };
   assert.equal(await direct(writer), "reviewed");
-  assert.equal(await hostedOf(async () => debug)(), "reviewed");
+  assert.equal(await hostedOf(async () => debug.table)(), "reviewed");
   const DEBUG = "This session needs Debug, which isn't available right now. Try again later.";
   // None, then a load that fails until it succeeds: the failure is not kept.
   const none = await directOf(async () => ({ kind: "unavailable", reason: "No debug form here." }));
@@ -441,75 +417,42 @@ test("a session saved at a debug stop reads Debug's sentence on both mounts whil
   const failing = () => (down ? Promise.reject(new Error("HTTP 503")) : Promise.resolve());
   const failed = await directOf(async () => failing().then(() => debug));
   const hostedNone = hostedOf(async () => null);
-  const hostedFailed = hostedOf(async () => failing().then(() => debug));
+  const hostedFailed = hostedOf(async () => failing().then(() => debug.table));
   assert.deepEqual(
     [await direct(none), await hostedNone(), await direct(failed), await hostedFailed()],
     [DEBUG, DEBUG, DEBUG, DEBUG],
   );
-  down = false;
-  assert.deepEqual([await direct(failed), await hostedFailed()], ["reviewed", "reviewed"]);
-  // Nor does the debug form of files that changed since read it.
-  const changed = generatedBuildOf('say "Other files.", instant\nexit\n', "debug");
-  assert.equal(await hostedOf(async () => changed)(), DEBUG);
-  const { build } = served(release);
-  assert.deepEqual(
-    keptOffer(build, "normal", 1, {
-      identity: build.identity,
+  // The hallway's offer: a debug form the host does not have offers Start; one that did not load decides nothing, so
+  // no offer, until it loads.
+  const offerOf = (authority: ReturnType<typeof buildAuthority>) => () =>
+    keptOffer(authority, {
+      identity: authority.identity,
       save: capture.checkpointJson,
       ended: false,
-    }),
-    { entry: "continue" },
-  );
-});
-
-test("a room's refusal takes Continue from its session at that kept revision, for the hallway, Clear and the export; not from the same save in the other room, imported again, or kept at the next revision", async () => {
-  const { transfer, text } = await exported();
-  const save = transfer.session.checkpointJson;
-  const data = newData();
-  const { build } = served(BUILD);
-  const { transfers } = parentOf(data, undefined, undefined, 0, BUILD, build);
-  const imported = async () => transfers.commitSession(await reviewedSession(transfers, text));
-  await imported();
-  const debug: Scope = { ...scope(), room: "debug" };
-  const { keptRevision: kept, savedRevision: saved } = await data.revisions(scope());
-  await data.copyInto(debug, scope(), await life(data), "copy", {
-    source: { kept, saved },
-    destination: { kept: 0, saved: 0 },
-    current: () => true,
-  });
+    }).then(
+      (offer) => offer.entry,
+      (error: unknown) => (error instanceof DebugUnavailable ? "unavailable" : String(error)),
+    );
+  const offerNone = offerOf(buildAuthority(release.table, async () => null));
+  const failedForm = buildAuthority(release.table, async () => failing().then(() => debug.table));
+  const offerFailed = offerOf(failedForm);
+  // Clear's review and the export's session offer read it as no Continue (92533 on #6099).
+  const kept = { identity: failedForm.identity, save: capture.checkpointJson, ended: false };
   assert.deepEqual(
-    [(await data.readSession(debug)).selection?.save, (await data.revisions(debug)).keptRevision],
-    [save, kept],
-    "the Debug room keeps the same save at the same revision",
+    [await offerNone(), await offerFailed(), await continuable(failedForm, kept)],
+    ["start", "unavailable", false],
   );
-  /** What is offered of the Playroom's session: the hallway's choice, Clear's, and what withholds its export. */
-  const offered = async () => {
-    const { reviewed, session } = await data.selectedForClear(scope());
-    return {
-      hallway: keptOffer(build, "normal", reviewed.keptRevision, session),
-      clear: (await clearReview(data, scope(), build)).continueOffered,
-      withheld: (await transfers.exportView(null, "none")).session?.unavailable,
-    };
-  };
-  const continues = { hallway: { entry: "continue" }, clear: true, withheld: null };
-  build.refusedAt.set("debug", kept);
-  assert.deepEqual(await offered(), continues, "refused in the other room");
-  build.refusedAt.set("normal", kept);
-  assert.deepEqual(await offered(), {
-    hallway: { entry: "start", outdated: "This Playroom can't read this session (malformed)." },
-    clear: false,
-    withheld: "none",
-  });
-  await imported();
-  assert.equal((await data.readSession(scope())).selection?.save, save);
-  assert.deepEqual(await offered(), continues, "the same save at the next revision");
-});
-
-test("the build authority refuses the code of another engine interface in the table loader's words", () => {
-  const { code } = BUILD.named;
-  assert.throws(() => buildAuthority({ ...code, runtimeAbi: code.runtimeAbi + 1 }), {
-    message: `The generated table needs engine interface ${code.runtimeAbi + 1}; this runtime has ${code.runtimeAbi}.`,
-  });
+  down = false;
+  assert.deepEqual(
+    [await direct(failed), await hostedFailed(), await offerFailed()],
+    ["reviewed", "reviewed", "continue"],
+  );
+  // Nor is a debug form of files that changed since kept: it decides nothing until the form of this build is served.
+  let table = generatedBuildOf('say "Other files.", instant\nexit\n', "debug").table;
+  const offerChanged = offerOf(buildAuthority(release.table, async () => table));
+  assert.equal(await offerChanged(), "unavailable");
+  table = debug.table;
+  assert.equal(await offerChanged(), "continue");
 });
 
 test("a session whose save ended is refused at its import's review, also with its exit event left out, and nothing changes; kept, its export is not offered", async () => {
@@ -532,7 +475,7 @@ test("a session whose save ended is refused at its import's review, also with it
   const transfers = parentTransfers({
     scope: scope(),
     title: "Tease A",
-    ...served(build),
+    build: buildAuthority(build.table, async () => null),
     data,
     decodeImage: async () => ({ width: 4, height: 3 }),
     replacedShown: () => assert.fail("nothing was imported"),
@@ -544,16 +487,7 @@ test("a session whose save ended is refused at its import's review, also with it
   const before = await data.exportCut(scope());
   assert.match(await rejection(reviewedSession(transfers, text)), /This session has ended/u);
   assert.deepEqual(await data.exportCut(scope()), before);
-  const authority = buildAuthority(build.named.code);
-  // The hallway offers Start alone for it by its save, where no event kept says so.
-  assert.deepEqual(
-    keptOffer(authority, "normal", 1, {
-      identity: authority.identity,
-      save: saveOf(runner),
-      ended: false,
-    }),
-    { entry: "start", outdated: null },
-  );
+  const authority = buildAuthority(build.table, async () => null);
   const keep = keepCandidate(
     {
       operationId: "keep",
@@ -569,6 +503,7 @@ test("a session whose save ended is refused at its import's review, also with it
     },
     authority,
   );
+  await keep.checked;
   await data.keep(scope(), await life(data), "keep", authority.identity, keep);
   assert.notEqual((await data.readSession(scope())).selection, null);
   assert.equal((await transfers.exportView(null, "none")).session?.unavailable, "none");
@@ -615,7 +550,7 @@ test("from the hallway, where no frame shows the Tease, its import commits under
     parentTransfers({
       scope: scope(),
       title: "Tease A",
-      ...served(BUILD),
+      build: buildAuthority(BUILD.table, async () => null),
       data,
       decodeImage: async () => ({ width: 4, height: 3 }),
       replacedShown() {},

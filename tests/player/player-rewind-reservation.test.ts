@@ -25,7 +25,6 @@ import { memoryStorage } from "../helpers/player/rewind-host.js";
 import { holdClocks } from "../helpers/player/page-clocks.js";
 import { untypedClient } from "../helpers/bridge/untyped.js";
 import { clockTicket } from "../helpers/clock-ticket.js";
-import type { PublishedBuild } from "../../player/publication/manifest.js";
 import { generatedBuildOf } from "../helpers/player/generated-builds.js";
 import {
   inProcessBackend,
@@ -75,10 +74,7 @@ interface Host {
   scriptStorageOptions(): object;
   prepare(create: PlanStart): void;
   prepareRestore(given: PlayerSession): void;
-  prepareGeneratedPackage(
-    id: string,
-    named: PublishedBuild,
-  ): Promise<{ result: { plan?: string } }>;
+  prepareGeneratedPackage(id: string, plan: string): Promise<{ result: { plan?: string } }>;
   activate(): Promise<void>;
   observe(): Promise<PlayerSession | null>;
   pressPermanentButton(buttonId: number): Promise<void>;

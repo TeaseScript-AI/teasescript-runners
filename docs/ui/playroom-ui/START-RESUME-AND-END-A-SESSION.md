@@ -119,14 +119,14 @@ once, from the host, then for the Playroom one choice:
 **Continue** where a session is kept and not ended, with **Restart session** below it, else **Start**. The primary choice takes
 focus, after a room's Exit the one of that room's group. During the initial read of the kept session, the choices' place stays empty; a choice comes only from a read that
 succeeded. A read that fails or does not answer within 10 seconds, on load, when the page is shown again or on the
-return from the room, shows the card "Browser
+return from the room, and a save whose check cannot finish (its Debug form did not load), show the card "Browser
 storage didn't respond" and "We couldn't load your session or saved data. Try again." with **Try again**, focused, which
 reads again: the button stays, focused and unavailable, and after a moment the card says "Checking again…" (owner, 92775
 and 94397 on #5853; "Checking again…" a proposal). A card's one action stands centred under it, as Start does (94397).
 In its place, a Tease that cannot start shows "This Tease can't start" and "The
 creator needs to fix an error in this Tease.", one that cannot be found "This Tease can't be opened" and "This Tease
 couldn't be found.", and a kept session that cannot continue, as one kept with another build than the one served or
-whose save the build or, once chosen, its room refuses, "Your session can't continue" and "You'll need to start again. Your saved data won't be
+whose save the build refuses, "Your session can't continue" and "You'll need to start again. Your saved data won't be
 lost." above Start (owner, 92775 and 94397 on #5853; 97671 on #6097), with **Technical details** saying why; a file it cannot
 read, or a load that failed, keeps the start page's words. A session kept with a build other than the page's is judged by the build the host
 serves now, which the page then plays (92047 on #6099). The unhosted Playroom and its debug room keep their start pages, which read a kept
@@ -193,11 +193,10 @@ error" and "The session stopped. This Tease did not cause
 this. You can reload the page to try again.", without its first sentence when no session shows. Its **Technical
 details**, collapsed, give the script error's file and line ("rules.tease, line 3"), the error code with the runtime's
 message ("TSR036: Division by zero: '1 / zero' has no result because 'zero' is 0. Check that 'zero' is not 0 first."),
-the failing line in the colours Debug gives code, with the failing expression marked, and, for an error
+the failing line in the colours Debug gives code, with the failing expression marked, when the host supplied the
+script's source, and, for an error
 inside a function, called file, or timer, media, or button block, the call path, such as "in punish(), called from
-main.tease:6"; after a Playroom exception, the error's name. The dialog asks the server for the line as it opens:
-without an answer it says nothing about it, and a line that comes while Technical details is open shows the next time
-they are opened, so that nothing moves under a press. For a script error while Debug runs, **Open in Debug**
+main.tease:6"; after a Playroom exception, the error's name. For a script error while Debug runs, **Open in Debug**
 closes it and opens the Debug panel's Now tab, which names the error and its statement. **Close**, which takes focus when the dialog opens, and Escape close it, not a click beside
 it; focus then goes to the start page's control where the start page shows, else to the notification bell. An error
 notice with **Details**, which opens the dialog again, stays until a new session starts. In a hosted room its **Close** is
