@@ -114,8 +114,8 @@ function queued(
 
 /**
  * The packages that `wants(name, root)` says, of the shards' result folders `outs`, compiled at each of `changes`
- * (`movers`), in jobs of more memory where one was `large`: `{ outs, partial }`, the folders of the jobs that ended well
- * and the lines that name the others (`endedOf`); null for `--dry`.
+ * (`movers`), in jobs of more memory where one was `large`: `{ outs, short }`, the folders of the jobs that ended well
+ * and the ids of the others; null for `--dry`.
  */
 export function madeByChange(prefix, manifest, changes, outs, { wants, large }, options) {
   const records = outs
@@ -140,8 +140,8 @@ export function madeByChange(prefix, manifest, changes, outs, { wants, large }, 
   if (options.jobs === undefined)
     raiseReading(prefix.replace(/-evidence$/u, ""), options.owner, ids);
   const again = `${byChangeCommand(prefix, options)} --jobs ${ids.join(",")}`;
-  const { ended, partial } = endedOf(campaign, options.owner, ids, records, again);
-  return { outs: ended.filter(Boolean).map(({ out }) => out), partial };
+  const { ended, short } = endedOf(campaign, options.owner, ids, records, again);
+  return { outs: ended.filter(Boolean).map(({ out }) => out), short };
 }
 
 /** The command that asks this of the run `prefix`, with the caller's own files. */

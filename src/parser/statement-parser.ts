@@ -1,17 +1,24 @@
 import { parseChild, runParse, type ParseTask } from "../parse-continuation.js";
+import { isCalledProperty } from "../list-methods.js";
 import type {
+  AssignmentStatement,
+  AssignmentTarget,
   Block,
   CallExpression,
-  DeclaredName,
-  EnumDeclaration,
+  DurationLiteral,
   Expression,
+  ExpressionStatement,
   Identifier,
   Program,
+  PlayMediaStatement,
+  NumberLiteral,
   Statement,
+  StringLiteral,
   StringText,
+  TimerParts,
 } from "../ast.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "../diagnostics.js";
-import { DiagnosticLog } from "./diagnostic-log.js";
+import { DiagnosticLog, type DiagnosticSegment } from "./diagnostic-log.js";
 import {
   COMMANDS,
   commandFacts,
@@ -23,10 +30,11 @@ import {
   STATEMENT_WORDS,
   TEASESCRIPT_PROTECTED_NAMES,
   type ForeignForm,
+  type StatementTokenKind,
   type StatementCommand,
   type ValueCommand,
 } from "../language-facts.js";
-import { lastingIdOf } from "../lasting-id.js";
+import { HEADER_LINE_MESSAGE, readMisplacedHeader } from "../script-header.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
 import {
@@ -36,14 +44,16 @@ import {
   reportOpenAtEnd,
   stringEnd,
   type AtFollower,
+  type Braces,
 } from "./blocks.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
+import type { CloserReport } from "./closed-brackets.js";
 import {
   CLOSING_TOKENS,
   tokenValue,
   copySpan,
-  wordSpan,
   delimiterClosers,
+  isAssignmentOperator,
   isBinaryOperatorKind,
   isExpressionStart,
   OPENERS,
@@ -53,37 +63,82 @@ import {
   spanFrom,
   withSmallLetter,
 } from "./tokens.js";
-import { NO_STORAGE_DELIMITERS, type StorageDelimiter } from "./storage.js";
-import { equalsMessage, type EqualsRule } from "./name-and-value.js";
-import { wordBehindDot } from "./word-behind-dot.js";
+import { type MissingPacing, parseSayParts, parseSpeakerStatement } from "./say.js";
+import {
+  parseExportTextStatement,
+  parseShowButtonStatement,
+  parseShowPermanentButtonParts,
+  parseShowPopupStatement,
+} from "./buttons-and-popups.js";
+import { parseTimerStatement, parseWaitStatement } from "./timers.js";
+import {
+  parseHideCameraStatement,
+  parseHideImageStatement,
+  parseMediaParts,
+  parseShowCameraParts,
+  parseShowImageStatement,
+  parseStopAudioStatement,
+} from "./media.js";
+import {
+  NO_STORAGE_DELIMITERS,
+  parseDeleteStatement,
+  parseSaveStatement,
+  type StorageDelimiter,
+} from "./storage.js";
+import {
+  parseExitStatement,
+  parseForStatement,
+  parseIfStatement,
+  parseLabelStatement,
+  parseLoopControl,
+  parseRepeatStatement,
+  parseSwitchStatement,
+  parseTransferStatement,
+  parseWhileStatement,
+} from "./control-flow.js";
+import {
+  parseFunctionDeclaration,
+  parseGlobalStatement,
+  parseLetStatement,
+  parseReturnStatement,
+} from "./declarations.js";
+import { EQUALS_FOR_COLON, equalsMessage, type EqualsRule } from "./name-and-value.js";
+import { wordBehindDot, type PartGroup } from "./word-behind-dot.js";
 import {
   afterStatementMessage,
   capitalWordMessage,
   numberWithCommaMessage,
   statementEndMessage,
+  statementStartMessage,
+  typeFirstMessage,
 } from "./statement-end.js";
+import type { ParseResult } from "../parser.js";
+import { syntaxNodes } from "./syntax-nodes.js";
 import { atComparedValue, finishCall, matchNot, parseOr } from "./expressions.js";
-import {
-  type CommandComma,
-  type NameTaker,
-  type Segment,
-  type RangeEntry,
-  type RangeSegment,
-  rangesIn,
-} from "./source-ranges.js";
-import {
-  type SharedParse,
-  type PartForm,
-  type ValueForm,
-  type LineBreaks,
-  type ParsedPart,
-  sharedParse,
-} from "./shared-parse.js";
-import { type FixPaste, type FixOffer, settleFixOffers } from "./fix-offers.js";
-import { parseStatement, parseAssignmentOrExpressionStatement } from "./statements.js";
 
 /** See `Parser.noteAtEnd`. A function looks at what follows only where the statement does end there. */
 type EndNote = string | EqualsRule | null | (() => string | undefined);
+
+/**
+ * Source offsets of a statement, from its first token to the line break, `}`, or end of file that ended it, or of the
+ * inside of a statement block, from after its `{` to its `}` or the end of file.
+ */
+export interface StatementRange {
+  readonly kind: "statement" | "block";
+  readonly start: number;
+  readonly end: number;
+}
+
+/**
+ * Source offsets of a command's arguments, from the start of its name to the end of its last argument, and of the `{`
+ * of its block of statements, when one follows them.
+ */
+export interface CommandRange {
+  readonly kind: "command";
+  readonly start: number;
+  readonly end: number;
+  readonly block: number | null;
+}
 
 const PROTECTED_NAMES: ReadonlySet<string> = new Set(TEASESCRIPT_PROTECTED_NAMES);
 
@@ -94,13 +149,194 @@ const PROTECTED_NAMES: ReadonlySet<string> = new Set(TEASESCRIPT_PROTECTED_NAMES
 const LINE_STATEMENTS: ReadonlySet<string> = new Set(
   Object.keys(COMMANDS).filter((name) => commandFacts(name)?.statement === "line"),
 );
+/**
+ * Code that a message offers in place of the source from `start` up to `end`, and with `expression` one that must be one
+ * expression there, which keeps a reading from changing how the code around it groups (see `Parser.offerFix`).
+ */
+interface FixPaste {
+  readonly start: number;
+  readonly end: number;
+  readonly code: string;
+  readonly expression: boolean;
+}
+
+/** Whether `program` has a node from offset `start` up to `end`, which then holds all of that source. */
+function spansNode(program: Program, start: number, end: number): boolean {
+  for (const node of syntaxNodes(program)) {
+    // EVIDENCE: invariant: a record of the parser's tree with a string `kind` and a `span` is a node over that span.
+    const { kind, span } = node as { kind?: unknown; span?: SourceSpan };
+    if (typeof kind === "string" && span?.start.offset === start && span.end.offset === end)
+      return true;
+  }
+  return false;
+}
+
+/** What the parsers over one token list share. */
+export interface SharedParse {
+  /**
+   * For each token, the index of its innermost enclosing opener, if any, which only a closer of its kind closes: inside
+   * `(` or `[` a newline may continue a type, and an expression directly inside `${` does not continue before an
+   * operator (V30 §1).
+   */
+  readonly openers: readonly (number | undefined)[];
+  /** For each opening delimiter, the index of the delimiter that closes it, once one is looked up. */
+  closers: ReadonlyMap<number, number> | null;
+  /** The kind of the token behind the name or key after a `,`, by the index of that `,` (`Parser.atNamedPartAfterComma`). */
+  readonly signsAfterName: Map<number, TokenKind | undefined>;
+  /**
+   * Each error of a compact `say` that left the `,` for its pacing to a named part, with the index of that `,` and an
+   * example of the message in parentheses (see `adviseBoundedSay`).
+   */
+  readonly missingPacings: WeakMap<Diagnostic, MissingPacing>;
+  /** The `,` behind the text of a `say` that each of those errors stands at. */
+  readonly pacingCommas: Set<number>;
+  /** Each `(` and `[` that was read as a call or an index though it stands apart from the value before it. */
+  readonly bracketsApart: Set<number>;
+  /** What `listsBefore` answers for each token, or `null` until a repair asks for it. */
+  listsBefore: readonly (number | null)[] | null;
+  /** The braces of the file, or `null` until a missing `}` asks for them. */
+  braces: Braces | null;
+  /**
+   * The `say` values and statement blocks that a speculation read, by token position. Telling a mode or skip word from
+   * a value, or the bounded text of a `say` statement from a grouped value, parses ahead, over every `say` and block
+   * nested there; a statement inside the value is in a block. Each is read once per form and context, and every later
+   * parse takes over what it left behind; read again at every level, nesting is exponential (see `Parser.parseOnce`).
+   */
+  readonly parsedParts: Map<number, ParsedPart[]>;
+  /**
+   * Strings with an interpolation that reported an error. They keep what parsed, so that what they belong to stays in
+   * the program; where only text written out in quotes is allowed, they count as failed, without a further error.
+   */
+  readonly recoveredStrings: WeakSet<StringLiteral>;
+  /**
+   * The `otherwise` expressions with an error of their own: a `??`, a fallback that starts with `not`, or arithmetic or a
+   * range next to it. An operator around one adds no second error (see `reportOtherwiseOperand`).
+   */
+  readonly faultyOtherwise: WeakSet<Expression>;
+  /** The literals read that are an error if the program keeps them: not finite themselves (see `nonFiniteDiagnostics`). */
+  readonly nonFiniteLiterals: Set<NumberLiteral | DurationLiteral>;
+  /** Each timer read, by the index of the token after it, for what stands wrongly there (see `statementEndMessage`). */
+  readonly timers: Map<number, TimerParts>;
+  /**
+   * For each newline token, the index of the first newline of its run and of the token after the run, so that skipping
+   * a run, or giving it back after a missing closer, costs the same at every level of nesting.
+   */
+  readonly newlineRuns: { readonly starts: Int32Array; readonly ends: Int32Array };
+  /** What `blockAhead` found from each token it walked, so that a line of clauses without blocks is walked once. */
+  readonly blocksAhead: Map<number, number | undefined>;
+  /**
+   * Errors that only follow the lexer's report of a string or regex without its closing delimiter, as "Expected an
+   * expression" after `let text = "unfinished`. The parse keeps them, so that every decision it makes is the same as
+   * without this set, but `parse` leaves them out (see `Parser.reportMissing`).
+   */
+  readonly followUps: WeakSet<Diagnostic>;
+  /** The reports of a missing closer, of which `parse` leaves out those that are certainly wrong. */
+  readonly closerReports: WeakMap<Diagnostic, CloserReport>;
+  /** The errors on a `=` where `:` belongs, each with what its place says to it. */
+  readonly equalsReports: WeakMap<Diagnostic, EqualsRule>;
+  /** The offset of each option that the parser reads though a later check refuses its name. */
+  readonly refusedOptions: Set<number>;
+  /** The offset of each option whose name an error calls unknown. */
+  readonly unknownNames: Set<number>;
+  /** The index of the opener of each `PartGroup` that the parser read, and which of them it is. */
+  readonly partGroups: Map<number, PartGroup>;
+  /** Each `{` that the parser read as that of a block, of the cases of a switch, or of the properties of a speaker. */
+  readonly blockBraces: Set<Token>;
+  /** Errors on a missing `}` that cannot tell which block lacks it (see `repairLostBrace`). */
+  readonly unsureBlocks: WeakSet<Diagnostic>;
+  /** Errors on the one block that can lack its `}`, each with the words that say on which line it belongs. */
+  readonly sureBlocks: WeakMap<Diagnostic, string>;
+  /** Whether a repair was asked for at a `}` right behind a head that lacks its `{`: one object for all readings of a file. */
+  closerHeads: { seen: boolean };
+  /** The token at which the block starts that each error at the end of the file calls open. */
+  readonly openAtEnd: WeakMap<Diagnostic, Token>;
+  /**
+   * Where the texts of a source that does not compile are ended at their line, the divisions of the reading before that
+   * (`FailedReading.divisions`), which stay divisions where a text behind them is open; otherwise `null`.
+   */
+  divisions: ReadonlySet<number> | null;
+  /** The source, where offered fixes are proved (see `Parser.offerFix`), or `null` in the parses that prove them. */
+  source: string | null;
+  /** How many characters the parses that prove those fixes may still read. */
+  proofBudget: number;
+  /** Reads a part of that source with such a fix in it: set before the parse wherever `proofBudget` is above 0. */
+  readPart: ((part: string) => ParseResult) | null;
+  /** The offsets at which the lexer reported an error. */
+  lexerErrors: ReadonlySet<number>;
+  /** See `HeaderReadResult.wrongOpening`. */
+  wrongHeaderOpening: Token | null;
+  capitalWords: CapitalWords;
+  /** The words read with a small first letter, or `null` in a reading that takes each word as it is written. */
+  smallLetters: SmallLetters | null;
+}
+/** What the readings of a script as it is written learn for the one with small first letters (see `parse`). */
+export interface CapitalWords {
+  /**
+   * The names that a reading saw the script declare, besides its labels. Such a word keeps the answer it had, which can
+   * mention the parentheses of a call. A declaration that the parser did not reach is not among them.
+   */
+  readonly names: Set<string>;
+  /** Whether a word with a capital first letter stands where that reading could take it for a word of the language. */
+  met: boolean;
+}
+export interface SmallLetters {
+  /** The parser's own token list, in which each such word is replaced. */
+  readonly tokens: Token[];
+  readonly replaced: {
+    readonly index: number;
+    readonly token: Token;
+    readonly error: Diagnostic;
+  }[];
+}
 /** A point in a parse, from which `Parser.reportMissing` tells what a failed part reported. */
 export interface ParseMark {
   readonly diagnostics: number;
   readonly unclosedLiterals: number;
   readonly missingPacings: number;
 }
-const VALUE_FORMS: ReadonlySet<PartForm> = new Set<ValueForm>(["sayValue", "choice", "lineValue"]);
+/** A fix that `Parser.offerFix` offers for the error at `index`, which waits for its statement to end. */
+interface FixOffer {
+  readonly index: number;
+  readonly error: Diagnostic;
+  readonly quoted: string;
+  readonly pastes: readonly FixPaste[];
+}
+/**
+ * What `Parser.parseOnce` reads: a `say` value, a value on the line below a comma or `:`, or the block of a statement or
+ * of media.
+ */
+type PartForm = "sayValue" | "lineValue" | "block" | "mediaBlock";
+/**
+ * What a line break means where the parser is (V30 §1). In a `statement` it ends an expression. In a `group`, which is
+ * `()`, `[]`, or an object literal, it does not. A parser that reads ahead there whether a `/` behind a mode or skip word
+ * divides goes on in the next line only before the `.` of a property (`dotOnly`).
+ */
+type LineBreaks = "statement" | "group" | "dotOnly";
+/** A part that a speculation read at a token position in one form and parsing context, with what its parse left behind. */
+interface ParsedPart {
+  readonly form: PartForm;
+  readonly lineBreaks: LineBreaks;
+  readonly storageDelimiters: ReadonlySet<StorageDelimiter>;
+  readonly blockEndsCompactInteraction: boolean;
+  readonly recoveredAtStatementBoundary: boolean;
+  /** What the parse of `form` returned. */
+  readonly result: unknown;
+  /** How many brace blocks are around it, which its recovery reads (see `Parser.atBraceCloser`). */
+  readonly braceDepth: number;
+  readonly end: number;
+  readonly diagnostics: DiagnosticSegment;
+  /** The literals without their closing delimiter that its parse failed to read (see `Parser.unclosedLiterals`). */
+  readonly unclosedLiterals: number;
+  /** See `Parser.missingPacings`. */
+  readonly missingPacings: number;
+  /** The offsets of the `/` where its parse expected a value (see `Parser.regexStarts`). */
+  readonly regexStarts: Segment<number>;
+  /** The statement and command ranges its parse recorded. */
+  readonly ranges: RangeSegment;
+  /** The fixes offered for its errors that wait for the statement around it, by their index among `diagnostics`. */
+  readonly fixOffers: readonly FixOffer[];
+  readonly recovered: boolean;
+}
 /**
  * Whether two sets of storage delimiters hold the same ones: a compact `load` makes a new set each time it is read, so a
  * part read again inside one is the same context (see `Parser.parseOnce`).
@@ -111,6 +347,16 @@ function sameStorageDelimiters(
 ): boolean {
   return left === right || (left.size === right.size && [...left].every((each) => right.has(each)));
 }
+/**
+ * The statement ranges from `from` up to `to` in `list`, which only grows. A parser that reuses a part lists its
+ * segment rather than a copy of its ranges, so a part nested in others is not copied into each of them.
+ */
+export interface Segment<T> {
+  readonly list: readonly (T | Segment<T>)[];
+  readonly from: number;
+  readonly to: number;
+}
+type RangeSegment = Segment<StatementRange | CommandRange>;
 
 /** The public members serve `parse` and the modules in `parser/`, and are internal to the parser. */
 export class Parser {
@@ -128,10 +374,10 @@ export class Parser {
   /** The last `=` at which a call said that `:` belongs there, and at which an assignment to the call would start. */
   public equalsInCall: number | null = null;
   /**
-   * The statement and command ranges, and what is known of the commas between parts. A speculative parser keeps its own,
-   * so only those of the parse that counts are listed, also those of a part it takes over (see `parseOnce`).
+   * The statement and command ranges. A speculative parser keeps its own, so only those of the parse that counts are
+   * listed, also those of a part it takes over (see `parseOnce`).
    */
-  public readonly statementRanges: (RangeEntry | RangeSegment)[] = [];
+  public readonly statementRanges: (StatementRange | CommandRange | RangeSegment)[] = [];
   /**
    * The offsets of each `/` where this parse expected a value, which a regex literal starts there; like its diagnostics,
    * a speculative parser keeps its own.
@@ -175,12 +421,12 @@ export class Parser {
   public equalOfInnerValue = -1;
   /** Whether this parser only tries a statement, which ends where a parse that counts would skip the rest of it. */
   #onTrial = false;
-  /** Whether it tries the statement only up to its first block (see `readCapitalStatement`). */
+  /** Whether it tries the statement only up to its first block (see `#readCapitalStatement`). */
   #headOnly = false;
   /** Whether it came to that block. */
   #blockReached = false;
   /** The index of a word that starts the next clause or cue, unless a statement starts with it (see `AtFollower`). */
-  public followerWord = -1;
+  #followerWord = -1;
   /** The values before a `calendar` without a unit, so that after a `say` mode or skip word, `calendar` is the text. */
   public readonly unitlessCalendars = new WeakSet<Expression>();
   /**
@@ -204,50 +450,65 @@ export class Parser {
 
   public constructor(
     public readonly tokens: readonly Token[],
-    shared: SharedParse = sharedParse(tokens),
+    shared: SharedParse = {
+      openers: innermostOpeners(tokens),
+      closers: null,
+      signsAfterName: new Map(),
+      missingPacings: new WeakMap(),
+      pacingCommas: new Set(),
+      bracketsApart: new Set(),
+      listsBefore: null,
+      braces: null,
+      parsedParts: new Map(),
+      recoveredStrings: new WeakSet(),
+      faultyOtherwise: new WeakSet(),
+      nonFiniteLiterals: new Set(),
+      timers: new Map(),
+      newlineRuns: newlineRuns(tokens),
+      blocksAhead: new Map(),
+      followUps: new WeakSet(),
+      closerReports: new WeakMap(),
+      equalsReports: new WeakMap(),
+      refusedOptions: new Set(),
+      unknownNames: new Set(),
+      partGroups: new Map(),
+      blockBraces: new Set(),
+      unsureBlocks: new WeakSet(),
+      sureBlocks: new WeakMap(),
+      closerHeads: { seen: false },
+      openAtEnd: new WeakMap(),
+      divisions: null,
+      source: null,
+      proofBudget: 0,
+      readPart: null,
+      lexerErrors: new Set(),
+      wrongHeaderOpening: null,
+      capitalWords: { names: new Set(), met: false },
+      smallLetters: null,
+    },
   ) {
     this.shared = shared;
   }
 
-  /** What `statementRanges` lists, with that of each part taken over (see `parseOnce`). */
-  public ranges(): ReturnType<typeof rangesIn> {
-    return rangesIn(this.statementRanges);
-  }
-
-  /** Records what may follow the `,` of `offsetAfterComma` in the command named at token `at` (see `CommandComma`). */
-  public recordComma(
-    at: number,
-    { command, next, value }: Pick<CommandComma, "command" | "next" | "value">,
-  ): void {
-    this.statementRanges.push(
-      Object.freeze({
-        kind: "comma",
-        ...this.#placeBehind(this.commaIndex()),
-        command,
-        range: copySpan(this.tokens[at]!.span),
-        next,
-        value,
-      }),
-    );
-  }
-
-  /** Records that nothing was read behind the `,` at token `comma` (see `UnreadComma`). */
-  public recordUnreadComma(comma: number): void {
-    this.statementRanges.push(Object.freeze({ kind: "unread", ...this.#placeBehind(comma) }));
-  }
-
-  #placeBehind(comma: number): Pick<CommandComma, "start" | "end"> {
-    const after = this.shared.newlineRuns.ends[comma + 1]!;
-    return {
-      start: this.tokens[comma]!.span.start.offset,
-      end: this.tokens[after]!.span.start.offset,
-    };
-  }
-
-  /** Records that the command that ends before the `,` of `offsetAfterComma` would take one of `names` written there. */
-  public recordNameTaker(names: NameTaker["names"]): void {
-    const { start } = this.tokens[this.commaIndex()]!.span;
-    this.statementRanges.push(Object.freeze({ kind: "nameTaker", start: start.offset, names }));
+  /** The statement and command ranges, with those of each part taken over (see `parseOnce`), read once without recursion. */
+  public ranges(): {
+    readonly statements: readonly StatementRange[];
+    readonly commands: readonly CommandRange[];
+  } {
+    const statements: StatementRange[] = [];
+    const commands: CommandRange[] = [];
+    const pending: RangeSegment[] = [
+      { list: this.statementRanges, from: 0, to: this.statementRanges.length },
+    ];
+    for (let segment = pending.pop(); segment !== undefined; segment = pending.pop()) {
+      for (let index = segment.from; index < segment.to; index += 1) {
+        const entry = segment.list[index]!;
+        if ("list" in entry) pending.push(entry);
+        else if (entry.kind === "command") commands.push(entry);
+        else statements.push(entry);
+      }
+    }
+    return { statements, commands };
   }
 
   /**
@@ -274,8 +535,6 @@ export class Parser {
 
   /** The token at which each statement of the file starts, also of one that did not parse. */
   public readonly fileStarts: number[] = [];
-  /** The enums that the file declares, in order. */
-  public readonly enums: EnumDeclaration[] = [];
   /** How many errors were reported before each of those statements. */
   public readonly errorsBefore: number[] = [];
 
@@ -300,26 +559,159 @@ export class Parser {
     return Object.freeze({
       kind: "program",
       statements,
-      ...(this.enums.length === 0 ? {} : { enums: Object.freeze([...this.enums]) }),
-      lastingIds: this.shared.lastingIds,
       span: createSourceSpan(createSourcePosition(0, 0, 0), this.peek().span.end),
     });
   }
 
-  public parseStatement(): ParseTask<Statement | null> {
-    return parseStatement(this);
+  public *parseStatement(): ParseTask<Statement | null> {
+    const misplacedHeader = readMisplacedHeader(this.tokens, this.current);
+    if (misplacedHeader !== null) {
+      this.diagnostics.push(misplacedHeader.diagnostic);
+      this.current = misplacedHeader.next;
+      return null;
+    }
+    yield* parseChild(this.#readCapitalStatement());
+    const command = this.commandAt("statement");
+    switch (command) {
+      case null:
+        break;
+      case "showButton":
+        return yield* parseChild(parseShowButtonStatement(this));
+      case "timer":
+        return yield* parseChild(parseTimerStatement(this));
+      case "showPermanentButton": {
+        const parts = yield* parseChild(parseShowPermanentButtonParts(this));
+        return parts === null
+          ? null
+          : Object.freeze({ kind: "showPermanentButtonStatement", ...parts });
+      }
+      case "showImage":
+        return parseShowImageStatement(this);
+      case "hideImage":
+        return parseHideImageStatement(this);
+      case "showCamera": {
+        const parts = parseShowCameraParts(this);
+        return parts === null ? null : Object.freeze({ kind: "showCameraStatement", ...parts });
+      }
+      case "hideCamera":
+        return parseHideCameraStatement(this);
+      case "showPopup":
+        return yield* parseChild(parseShowPopupStatement(this));
+      case "exportText":
+        return yield* parseChild(parseExportTextStatement(this));
+      case "stopAudio":
+        return parseStopAudioStatement(this);
+      case "save":
+        return parseSaveStatement(this);
+      case "delete":
+        return parseDeleteStatement(this);
+      case "switch":
+        return yield* parseChild(parseSwitchStatement(this));
+      case "label":
+        return parseLabelStatement(this);
+      case "goto":
+      case "call":
+        return yield* parseChild(parseTransferStatement(this));
+      case "end":
+        return Object.freeze({ kind: "endStatement", span: copySpan(this.advance().span) });
+      case "global":
+        return yield* parseChild(parseGlobalStatement(this));
+      case "playAudio":
+      case "playVideo": {
+        const parts = yield* parseChild(parseMediaParts(this));
+        return parts === null
+          ? null
+          : Object.freeze({ kind: "playMediaStatement", ...parts } satisfies PlayMediaStatement);
+      }
+      default:
+        return command satisfies never;
+    }
+    if (
+      this.check(TokenKind.KeywordWait) &&
+      this.peek(1).kind === TokenKind.LeftParenthesis &&
+      this.peek(2).kind === TokenKind.RightParenthesis
+    ) {
+      return this.#parseAssignmentOrExpressionStatement();
+    }
+    // A case takes only a token whose reserved word has a statement role (`StatementTokenKind`).
+    switch (this.peek().kind) {
+      case TokenKind.KeywordSpeaker satisfies StatementTokenKind:
+        return parseSpeakerStatement(this);
+      case TokenKind.KeywordSay satisfies StatementTokenKind: {
+        const parts = yield* parseChild(parseSayParts(this, true));
+        return parts === null ? null : Object.freeze({ kind: "sayStatement", ...parts });
+      }
+      case TokenKind.KeywordWait satisfies StatementTokenKind:
+        return parseWaitStatement(this);
+      case TokenKind.KeywordExit satisfies StatementTokenKind:
+        return parseExitStatement(this);
+      case TokenKind.KeywordLet satisfies StatementTokenKind:
+      case TokenKind.KeywordConst satisfies StatementTokenKind:
+        return parseLetStatement(this);
+      case TokenKind.KeywordIf satisfies StatementTokenKind:
+        return yield* parseChild(parseIfStatement(this));
+      case TokenKind.KeywordRepeat satisfies StatementTokenKind:
+        return yield* parseChild(parseRepeatStatement(this));
+      case TokenKind.KeywordFor satisfies StatementTokenKind:
+        return yield* parseChild(parseForStatement(this));
+      case TokenKind.KeywordWhile satisfies StatementTokenKind:
+        return yield* parseChild(parseWhileStatement(this));
+      case TokenKind.KeywordBreak satisfies StatementTokenKind:
+        return parseLoopControl(this, "breakStatement");
+      case TokenKind.KeywordContinue satisfies StatementTokenKind:
+        return parseLoopControl(this, "continueStatement");
+      case TokenKind.KeywordFunction satisfies StatementTokenKind:
+        return yield* parseChild(parseFunctionDeclaration(this, null));
+      case TokenKind.KeywordReturn satisfies StatementTokenKind:
+        return parseReturnStatement(this);
+      default: {
+        const foreign = this.foreignStatementWord();
+        if (foreign !== undefined) return yield* parseChild(this.#parseForeignStatement(foreign));
+        if (isExpressionStart(this.peek())) {
+          return this.#parseAssignmentOrExpressionStatement();
+        }
+        this.reportToken(
+          parserDiagnosticCode.expectedStatement,
+          statementStartMessage(this.tokens, this.current) ?? UNKNOWN_STATEMENT,
+          this.peek(),
+        );
+        this.synchronizeStatement();
+        return null;
+      }
+    }
   }
 
   /**
-   * Whether a mode or skip word is an ordinary name here: a complete value, also a recovered one, starts at it, with its
-   * `pacing` where it may have one. With a `[` behind it (`afterModifier`) only one that did not fail counts, as a list
-   * may start there (V30 §16). At a `/` a regex may start (V30 §8), as in `say prose /one, two/`: there no `,` ends the
-   * value, and any error counts, also a text ended at its line (`newDivisionEndsOpen`). See #9005.
+   * A statement that starts with a word of another language (`foreignStatementWord`): reports the word, which the parse
+   * of the TeaseScript word then reads in its place.
+   */
+  *#parseForeignStatement(
+    word: NonNullable<ForeignForm["statement"]>,
+  ): ParseTask<Statement | null> {
+    this.reportForeignWord();
+    switch (word) {
+      case "let":
+        return parseLetStatement(this);
+      case "say": {
+        const parts = yield* parseChild(parseSayParts(this, true));
+        return parts === null ? null : Object.freeze({ kind: "sayStatement", ...parts });
+      }
+      case "else if":
+        return yield* parseChild(parseIfStatement(this));
+      default:
+        return word satisfies never;
+    }
+  }
+
+  /**
+   * Whether a mode or skip word is an ordinary name here: a complete value, also a recovered one, starts at it. With a
+   * `[` behind it (`afterModifier`) only one that did not fail counts, as a list may start there (V30 §16). At a `/` a
+   * regex may start, with a `,` or the words of a message in it (V30 §8), as in `say prose /one, two, three/`: there no
+   * `,` ends the value, and any error counts, also a text ended at its line (`newDivisionEndsOpen`). See #9005.
    */
   public *canParseCompleteSayValue(
     statement: boolean,
     afterModifier: Token | null,
-    pacing = true,
   ): ParseTask<boolean> {
     const speculative = this.speculation(this.current);
     const divides = afterModifier?.kind === TokenKind.Slash;
@@ -333,7 +725,6 @@ export class Parser {
 
     // At a `,` with no pacing the text is whole, and the message that reads it reports the `,`.
     if (
-      pacing &&
       !speculative.atNamedPartAfterComma() &&
       !speculative.#atTrailingComma() &&
       speculative.match(TokenKind.Comma)
@@ -342,7 +733,8 @@ export class Parser {
       if (speculative.canParseInstantPacingAlias()) {
         speculative.advance();
       } else {
-        if ((yield* parseChild(speculative.parseOr())) === null) return false;
+        const pacing = yield* parseChild(speculative.parseOr());
+        if (pacing === null) return false;
       }
     }
 
@@ -497,7 +889,7 @@ export class Parser {
    * as a name, and the rest of the line fits the small word, or a block of statements opens behind it before a recovery
    * skips anything. A word in a list, a call or parentheses stays as it is.
    */
-  public *readCapitalStatement(): ParseTask<void> {
+  *#readCapitalStatement(): ParseTask<void> {
     const { smallLetters } = this.shared;
     const opener = this.openerKind();
     if (opener !== undefined && opener !== TokenKind.LeftBrace) return;
@@ -553,10 +945,10 @@ export class Parser {
    * Parses with `parse` the part of `form` that starts here, or takes over all that a speculation left behind when it
    * read that part at this position and in this context. So no part is read twice in one context, however deeply the
    * parts that parse ahead nest (see `SharedParse.parsedParts`), but for the head of a statement on trial
-   * (`readCapitalStatement`).
+   * (`#readCapitalStatement`).
    */
   public *parseOnce<T>(form: PartForm, parse: ParseTask<T>): ParseTask<T> {
-    if (this.#headOnly && !VALUE_FORMS.has(form)) {
+    if (this.#headOnly && form !== "sayValue" && form !== "lineValue") {
       this.#blockReached = true;
       this.#endTrial();
       // EVIDENCE: invariant: each block form also returns `null`, or has a caller that takes it for no block.
@@ -773,7 +1165,7 @@ export class Parser {
       const startIndex = this.current;
       const diagnosticCount = this.diagnostics.length;
       const follower = atFollower === undefined ? null : followerHere(this, leftBrace, atFollower);
-      this.followerWord = follower === "word" ? startIndex : -1;
+      this.#followerWord = follower === "word" ? startIndex : -1;
       const statement = follower === "certain" ? null : yield* parseChild(this.parseStatement());
       if (follower !== null && this.current === startIndex) {
         reportMissingBeforeFollower(this, leftBrace);
@@ -792,6 +1184,109 @@ export class Parser {
       kind: "block",
       statements: Object.freeze(statements),
       span: spanFrom(leftBrace.span, this.previous().span),
+    });
+  }
+
+  #parseAssignmentOrExpressionStatement(): AssignmentStatement | ExpressionStatement | null {
+    const start = this.current;
+    // `set score = 20`: no set starts here, so the `[` that a value needs after `set` is not what is missing.
+    const setMessage = this.check(TokenKind.KeywordSet)
+      ? statementStartMessage(this.tokens, start)
+      : null;
+    if (setMessage !== null) {
+      this.advance();
+      this.reportInsertion(parserDiagnosticCode.expectedDelimiter, setMessage);
+      this.synchronizeStatement();
+      return null;
+    }
+    const typeFirst = typeFirstMessage(this.tokens, start);
+    const reported = this.diagnostics.length;
+    const expression = this.parseExpression();
+    // In `integer y = 5` the name was read as a unit.
+    const unitError = typeFirst === null ? undefined : this.diagnostics.at(reported);
+    if (unitError !== undefined)
+      this.diagnostics.set(reported, Object.freeze({ ...unitError, message: typeFirst! }));
+    if (expression === null) {
+      this.synchronizeStatement();
+      return null;
+    }
+    if (isAssignmentOperator(this.peek())) {
+      const equalsInCall = this.current === this.equalsInCall;
+      const operatorKind = this.advance().kind;
+      const operator: AssignmentStatement["operator"] =
+        operatorKind === TokenKind.PlusEqual
+          ? "+="
+          : operatorKind === TokenKind.MinusEqual
+            ? "-="
+            : "=";
+      this.skipContinuationNewlines();
+      const value = this.parseRequiredExpression();
+      if (value === null) {
+        this.synchronizeStatement();
+        return null;
+      }
+      if (!isAssignmentTarget(expression)) {
+        if (unitError !== undefined) return null;
+        this.reportSpan(
+          parserDiagnosticCode.invalidAssignmentTarget,
+          equalsInCall
+            ? EQUALS_FOR_COLON.call
+            : (typeFirst ??
+                "The left side of an assignment must be a variable, property, or index."),
+          expression.span,
+        );
+        return null;
+      }
+      return Object.freeze({
+        kind: "assignmentStatement",
+        operator,
+        target: expression,
+        value,
+        span: spanFrom(expression.span, value.span),
+      });
+    }
+    if (
+      expression.kind !== "callExpression" &&
+      !(
+        expression.kind === "propertyAccessExpression" && isCalledProperty(expression.property.name)
+      ) &&
+      !(expression.kind === "tagQueryExpression" && expression.select === "list") &&
+      // A statement may discard the answer of `askBooleans(...)`, as that of a call.
+      !(expression.kind === "interactionExpression" && expression.interactionKind === "booleans")
+    ) {
+      if (expression.kind === "identifier") {
+        // The word alone, without a unit after it, is no statement: it is given back as the start of what follows.
+        if (this.current - 1 === this.#followerWord) {
+          this.current = this.#followerWord;
+          return null;
+        }
+        this.reportSpan(
+          parserDiagnosticCode.expectedStatement,
+          expression.name === "fallback"
+            ? "TeaseScript has no 'fallback': an 'end' returns to the file that called this one. Use 'call' to start a file that should come back here, and 'goto' or 'exit' where no call waits."
+            : (statementStartMessage(this.tokens, start) ?? UNKNOWN_STATEMENT),
+          expression.span,
+        );
+        // `yes` in `[askBoolean "Ready?",` with `yes:` below it, whose name the line above has reported.
+        if (this.shared.unknownNames.has(expression.span.start.offset))
+          this.shared.followUps.add(this.diagnostics.at(-1)!);
+        this.synchronizeStatement();
+        return null;
+      }
+      this.reportSpan(
+        parserDiagnosticCode.invalidExpressionStatement,
+        this.tokens[start] === this.shared.wrongHeaderOpening
+          ? HEADER_LINE_MESSAGE
+          : (statementStartMessage(this.tokens, start) ??
+              "Only function or method calls may be used as expression statements."),
+        expression.span,
+      );
+      return null;
+    }
+    return Object.freeze({
+      kind: "expressionStatement",
+      expression,
+      span: copySpan(expression.span),
     });
   }
 
@@ -1024,6 +1519,48 @@ export class Parser {
       this.#fixOffers.push({ index, error: this.diagnostics.get(index), quoted, pastes });
   }
 
+  /**
+   * Settles the fixes offered for the statement that starts at token `start`, whose errors begin at `diagnosticCount`.
+   * A statement inside a block, such as a media cue, may not parse on its own, so a fix that fails there although the
+   * statement has no other error is tried again in the statement around it, up to one of the file (`outermost`).
+   */
+  #settleFixOffers(start: number, diagnosticCount: number, outermost: boolean): void {
+    const offers = this.#fixOffers;
+    let first = offers.length;
+    while (first > 0 && offers[first - 1]!.index >= diagnosticCount) first -= 1;
+    if (first === offers.length) return;
+    const source = this.shared.source!;
+    const from = this.tokens[start]!.span.start.offset;
+    const to = this.lastEnd();
+    const alone = this.diagnostics.length === diagnosticCount + 1;
+    const retried: typeof offers = [];
+    for (const offer of offers.splice(first)) {
+      if (
+        !alone ||
+        this.diagnostics.get(offer.index) !== offer.error ||
+        offer.pastes.some(({ start, end }) => start < from || end > to)
+      )
+        continue;
+      const pasted = offer.pastes.map(
+        ({ start, end, code }) => `${source.slice(from, start)}${code}${source.slice(end, to)}`,
+      );
+      const cost = pasted.reduce((sum, text) => sum + text.length, 0);
+      if (cost > this.shared.proofBudget) continue;
+      this.shared.proofBudget -= cost;
+      const proved = offer.pastes.every(({ start, code, expression }, index) => {
+        const result = this.shared.readPart!(pasted[index]!);
+        return (
+          result.diagnostics.length === 0 &&
+          (!expression || spansNode(result.program, start - from, start - from + code.length))
+        );
+      });
+      if (proved)
+        this.diagnostics.set(offer.index, Object.freeze({ ...offer.error, message: offer.quoted }));
+      else if (!outermost) retried.push(offer);
+    }
+    for (const offer of retried) offers.push(offer);
+  }
+
   /** `default:` at `offset` tokens ahead, the named fallback of `load` or the session-start value of a `global`. */
   public atNamedDefault(offset: number): boolean {
     const token = this.peek(offset);
@@ -1052,11 +1589,6 @@ export class Parser {
     }
     this.#commaLookahead = { at: this.current, insideDelimiters: this.insideDelimiters, offset };
     return offset;
-  }
-
-  /** The index of the `,` that `offsetAfterComma` finds here, which inside delimiters may start the next line. */
-  public commaIndex(): number {
-    return this.shared.newlineRuns.ends[this.current]!;
   }
 
   /** Whether the token here, behind the duration of a short timer, starts its label. */
@@ -1170,7 +1702,7 @@ export class Parser {
   }
 
   public identifier(token: Token): Identifier {
-    return Object.freeze({ kind: "identifier", name: token.lexeme, span: wordSpan(token) });
+    return Object.freeze({ kind: "identifier", name: token.lexeme, span: copySpan(token.span) });
   }
 
   public stringText(token: Token): StringText {
@@ -1223,14 +1755,7 @@ export class Parser {
     // Recovery has already stopped at the next statement.
     if (this.recoveredAtStatementBoundary) this.recoveredAtStatementBoundary = false;
     else this.#finishStatement(statement, start, inBlock);
-    this.#lostChoice = undefined;
-    settleFixOffers(this, this.#fixOffers, start, diagnosticCount, !inBlock);
-    if (this.diagnostics.length > diagnosticCount)
-      this.shared.doubtfulIds?.faults.set(
-        start,
-        this.diagnostics.get(diagnosticCount).span.start.offset,
-      );
-    else if (statement !== null) this.shared.doubtfulIds?.faults.set(start, Infinity);
+    this.#settleFixOffers(start, diagnosticCount, !inBlock);
     let end = this.current;
     // A statement with an error may be unfinished, such as one that ends in a comma or misses a list's `]`, so it also
     // holds the line breaks after it, where an author completes it, as a recovered one does.
@@ -1328,35 +1853,7 @@ export class Parser {
    */
   #skip(): void {
     if (this.#onTrial) this.#endTrial();
-    else this.#skipToken();
-  }
-
-  /**
-   * Where a choice failed in this statement: the opener of the brackets it stands in, `null` outside any, or `"anywhere"`
-   * once its own word was skipped. The commas there that recovery skips are unread.
-   */
-  #lostChoice: number | "anywhere" | null | undefined;
-
-  /** Says that the choice being read failed here. */
-  public loseChoice(): void {
-    this.#lostChoice = this.shared.openers[this.current] ?? null;
-  }
-
-  #skipToken(): void {
-    const at = this.current;
-    const { kind, lexeme } = this.advance();
-    const lost = this.#lostChoice;
-    if (kind === TokenKind.Identifier) {
-      if (commandFacts(lexeme)?.interaction === "choice" && !this.check(TokenKind.Colon))
-        this.#lostChoice = "anywhere";
-    } else if (kind === TokenKind.Comma && lost !== undefined)
-      if (lost === "anywhere" || lost === (this.shared.openers[at] ?? null))
-        this.recordUnreadComma(at);
-  }
-
-  /** Skips the tokens before the one at `end`. */
-  public skipTo(end: number): void {
-    while (this.current < end) this.#skipToken();
+    else this.advance();
   }
 
   /**
@@ -1371,7 +1868,7 @@ export class Parser {
       !this.check(TokenKind.EndOfFile) &&
       !(stopAtRightBrace ? this.check(TokenKind.RightBrace) : this.atBraceCloser())
     ) {
-      this.#skipToken();
+      this.advance();
     }
   }
 
@@ -1419,32 +1916,21 @@ export class Parser {
     return this.shared.closers.get(opener);
   }
 
-  /** Whether the bracket around the token here has its closer. */
-  public groupCloses(): boolean {
-    const opener = this.shared.openers[this.current];
-    return opener !== undefined && this.closerOf(opener) !== undefined;
-  }
-
   /**
-   * Skips the rest of a malformed compact interaction: outside delimiters, to the line end or the first right brace while
-   * inside a block; inside a grouping, to its closing delimiter, which its reader then takes, or without one to a
-   * statement that starts a line. The end of a `${…}` or a text around it ends every bracket left open.
+   * Skips the rest of a malformed compact interaction: to the end of its statement, or inside a grouping to the
+   * grouping's closing delimiter, which the grouping then reads, so the statements after it still parse.
    */
   public skipInteractionRest(): void {
-    this.loseChoice();
-    const { insideDelimiters } = this;
-    const closes = insideDelimiters && this.groupCloses();
-    const open: TokenKind[] = [];
+    if (!this.insideDelimiters) {
+      this.synchronizeStatement();
+      return;
+    }
+    let depth = 0;
     while (!this.check(TokenKind.EndOfFile)) {
-      const { kind } = this.peek();
-      if (!insideDelimiters && (kind === TokenKind.Newline || this.atBraceCloser())) return;
-      if (!closes && this.previous().kind === TokenKind.Newline && this.atStatementStart()) return;
-      const text = TEXT_OPENERS.get(kind);
-      if (OPENING_TOKENS.has(kind) || kind === TokenKind.StringStart) open.push(kind);
-      else if (text !== undefined || (insideDelimiters && CLOSING_TOKENS.has(kind))) {
-        const opener = text === undefined ? open.length - 1 : open.lastIndexOf(text);
-        if (opener < 0) return;
-        open.length = opener;
+      if (OPENING_TOKENS.has(this.peek().kind)) depth += 1;
+      else if (CLOSING_TOKENS.has(this.peek().kind)) {
+        if (depth === 0) return;
+        depth -= 1;
       }
       this.#skip();
     }
@@ -1456,7 +1942,7 @@ export class Parser {
       !this.check(TokenKind.RightBrace) &&
       !this.check(TokenKind.EndOfFile)
     ) {
-      this.#skipToken();
+      this.advance();
     }
   }
 
@@ -1614,7 +2100,7 @@ export class Parser {
     message: string | EqualsRule,
     token: Token,
   ): void {
-    this.reportSpan(code, message, wordSpan(token));
+    this.reportSpan(code, message, token.span);
   }
 
   public reportSpan(
@@ -1687,11 +2173,11 @@ export class Parser {
     const named = this.speculation(this.current);
     named.#onTrial = true;
     const mark = named.mark();
-    parseAssignmentOrExpressionStatement(named);
+    named.#parseAssignmentOrExpressionStatement();
     if (!named.failedSince(mark) && named.#atStatementEnd()) return false;
 
     const message = capitalWordMessage(small.lexeme);
-    const error = createDiagnostic(DiagnosticSeverity.Error, code, message, wordSpan(token));
+    const error = createDiagnostic(DiagnosticSeverity.Error, code, message, token.span);
     smallLetters.replaced.push({ index: this.current, token, error });
     smallLetters.tokens[this.current] = small;
     return true;
@@ -1747,7 +2233,7 @@ export class Parser {
    * which gives the name check's diagnostic (TSV001) also here, where the name is read, so it is reported when a later
    * use of the name, such as `${timer}`, cannot be parsed and the name check does not run.
    */
-  public declarationName(declaration: "label" | "speaker" | "other"): DeclaredName {
+  public declarationName(declaration: "label" | "speaker" | "other"): Identifier {
     const token = this.advance();
     if (declaration !== "label") this.shared.capitalWords.names.add(token.lexeme);
     if (PROTECTED_NAMES.has(token.lexeme))
@@ -1756,7 +2242,7 @@ export class Parser {
         protectedNameMessage(token.lexeme, declaration),
         token,
       );
-    return Object.freeze({ ...this.identifier(token), ...lastingIdOf(token) });
+    return this.identifier(token);
   }
 
   public advance(): Token {
@@ -1774,6 +2260,8 @@ export class Parser {
   }
 }
 
+const UNKNOWN_STATEMENT = "Expected a supported TeaseScript statement.";
+
 const STATEMENT_START_TOKENS: ReadonlySet<TokenKind> = new Set(
   Object.values(RESERVED_WORDS).flatMap((facts) =>
     facts.token !== null && facts.statement === "line" ? [facts.token] : [],
@@ -1782,6 +2270,15 @@ const STATEMENT_START_TOKENS: ReadonlySet<TokenKind> = new Set(
 
 export function isStatementStart(kind: TokenKind): boolean {
   return STATEMENT_START_TOKENS.has(kind);
+}
+
+function isAssignmentTarget(expression: Expression): expression is AssignmentTarget {
+  return (
+    expression.kind === "identifier" ||
+    (expression.kind === "propertyAccessExpression" &&
+      !isCalledProperty(expression.property.name)) ||
+    expression.kind === "indexExpression"
+  );
 }
 
 /**
@@ -1810,11 +2307,29 @@ function startsBinaryOperator(tokens: readonly Token[], index: number): boolean 
   return isBinaryOperatorKind(token.kind);
 }
 
-/** What opens the text or the `${…}` that a token of each kind ends. */
-const TEXT_OPENERS: ReadonlyMap<TokenKind, TokenKind> = new Map([
-  [TokenKind.InterpolationEnd, TokenKind.InterpolationStart],
-  [TokenKind.StringEnd, TokenKind.StringStart],
-]);
+function newlineRuns(tokens: readonly Token[]): SharedParse["newlineRuns"] {
+  const starts = new Int32Array(tokens.length);
+  const ends = new Int32Array(tokens.length);
+  const newline = (index: number) => tokens[index]?.kind === TokenKind.Newline;
+  for (let index = 0; index < tokens.length; index += 1)
+    starts[index] = newline(index) && newline(index - 1) ? starts[index - 1]! : index;
+  for (let index = tokens.length - 1; index >= 0; index -= 1)
+    ends[index] = !newline(index) ? index : newline(index + 1) ? ends[index + 1]! : index + 1;
+  return { starts, ends };
+}
+
+function innermostOpeners(tokens: readonly Token[]): (number | undefined)[] {
+  const contexts: (number | undefined)[] = [];
+  const openers: number[] = [];
+  for (const [index, token] of tokens.entries()) {
+    const innermost = openers.at(-1);
+    contexts.push(innermost);
+    if (OPENING_TOKENS.has(token.kind)) openers.push(index);
+    else if (innermost !== undefined && tokens[innermost]!.kind === OPENERS[token.kind])
+      openers.pop();
+  }
+  return contexts;
+}
 
 /**
  * Whether `value` starts with the say mode or skip word `word` itself and a unit after it: the bare word, or a mode with

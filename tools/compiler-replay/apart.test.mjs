@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { sourceKey } from "../../tests/families/sources.mjs";
-import { kindsOf, linesNoticed } from "./noticed.mjs";
+import { kindsOf } from "./noticed.mjs";
 import { apart, jobId, mode, queueThatRuns, ran, results, tool, write } from "./test-fixtures.mjs";
 
 /**
@@ -37,8 +37,6 @@ const modules = (head) => {
       { kind: ${own("kind")} ? "ask" : "say" },
       { kind: "store", ...(${own("checked")} || (${!head} && source.includes("unchecks")) ? { typeCheck: { place: "a" } } : {}) },
     ],
-    // (deeper than a walk by recursion reaches, #9639, and with more places than are shown)
-    ...(source.includes("deep") ? { test: JSON.parse('{"left":'.repeat(30000) + '${head ? '{"list":[1,1,1,1,1,1],"typeCheck":{"place":"b"}}' : '{"list":[2,2,2,2,2,2]}'}' + "}".repeat(30000)) } : {}),
     // (a version of the head's own, at another place, tells nothing, #8593)
     ${head ? "version: 2," : ""}
   };
@@ -134,7 +132,6 @@ test("apart makes each differing source of a replay again on both trees and prin
     differing("typed and occurs", { part: 0 }),
     differing("kind and checked"),
     differing("wider"),
-    differing("deep"),
     differing("refused"),
     differing("passes", { check: "stops natural", part: undefined, parts: undefined }),
     differing("alike", { part: 0 }),
@@ -185,10 +182,10 @@ test("apart makes each differing source of a replay again on both trees and prin
     const all = run(["--json", join(home, "out.json")], { REPLAY_LEVEL: "landing" });
     assert.equal(all.status, 1, all.stderr + all.stdout);
     const [head, ...lines] = all.stdout.trimEnd().split("\n");
-    assert.equal(head, "31 sources of p, 11 without the difference recorded, or not shown whole");
+    assert.equal(head, "30 sources of p, 11 without the difference recorded, or not shown whole");
     assert.equal(
       lines[0],
-      "sources by part that differs: errors and warnings 10, plan 8, diagnostics 7, checks 3, record 1, answers 5, occurrences 4, stops 1",
+      "sources by part that differs: errors and warnings 10, plan 7, diagnostics 7, checks 2, record 1, answers 5, occurrences 4, stops 1",
     );
     // (what a creator would notice: alike now, not shown or not whole is never the analysis alone, Q-777)
     const counts = lines.slice(
@@ -202,8 +199,8 @@ test("apart makes each differing source of a replay again on both trees and prin
         "  analysis alone: 8 (rings 8), as recorded",
         "  not shown: 4 (rings 4), as typed but unasked",
         "  plan+not shown: 4 (rings 3, set 1), as kind, not its answers",
-        "  plan: 3 (rings 3), as inserts and unchecks",
         "  reworded: 2 (rings 1, set 1), as words",
+        "  plan: 2 (rings 2), as inserts and unchecks",
         "  reworded+diagnostics: 2 (rings 2), as words and wider",
         "  outcome+gone: 2 (rings 2), as limits",
         "  reworded+plan: 1 (rings 1), as by mode",
@@ -215,12 +212,6 @@ test("apart makes each differing source of a replay again on both trees and prin
         "outcomes: plan → threw 2, plan → declined 1",
         "new, the outcome the same: warning TSV001 1",
         "gone, with another outcome: warning TSV001 3",
-        // (a field that a change gives many plans is one line, a source where another differs too another, #9638)
-        "sources whose plan differs, by the fields that do:",
-        "  kind: 5, as by mode",
-        "  instructions.length, instructions[]: 1, as inserts and unchecks",
-        "  kind, typeCheck: 1, as kind and checked",
-        "  list[], typeCheck: 1, as deep",
       ],
     );
     const blockOf = (source) => {
@@ -244,12 +235,6 @@ test("apart makes each differing source of a replay again on both trees and prin
     ];
     const notShown = (part) =>
       `  NOT SHOWN: the replay recorded ${part}, and what differs here is no part of that`;
-    // (a long path is cut in its middle)
-    const shown = /^ {4}(\S*\.list)\[0\]: /mu.exec(all.stdout)[1];
-    const [start, end, ...more] = shown.split("…");
-    const whole = `.test${".left".repeat(30000)}.list`;
-    assert.ok(start !== "" && whole.startsWith(start) && whole.endsWith(end), shown);
-    assert.deepEqual([more, `${start}${end}[0]`.length], [[], 200]);
     for (const [source, block] of [
       // (one run stands for the modes whose hashes are alike, and names them; each of two that differ is made)
       ["words", ["plan (src-on and rev-off publication, recorded: route)", ...wording]],
@@ -436,18 +421,6 @@ test("apart makes each differing source of a replay again on both trees and prin
         ],
       ],
       [
-        "deep",
-        [
-          "plan (src-on publication, recorded: route)",
-          "  checks:",
-          '    + {"place":"b"}',
-          "  plan:",
-          // (the fields count the places that are not shown, #9638)
-          ...Array.from({ length: 6 }, (_, i) => `    ${shown}[${i}]: 2 | 1`),
-          "    and 1 more places; the fields of all: list[], typeCheck",
-        ],
-      ],
-      [
         "refused",
         ["base plan | head declined: a form (src-on publication, recorded: route)", ...unended],
       ],
@@ -499,7 +472,7 @@ test("apart makes each differing source of a replay again on both trees and prin
       ),
       all.stdout,
     );
-    assert.equal(JSON.parse(readFileSync(join(home, "out.json"), "utf8")).length, 31);
+    assert.equal(JSON.parse(readFileSync(join(home, "out.json"), "utf8")).length, 30);
     // (its jobs run on the trees of the replay's plan job, in a campaign apart from the replay's)
     const [submitted, raised, waited] = calls();
     for (const words of [
@@ -516,15 +489,12 @@ test("apart makes each differing source of a replay again on both trees and prin
     assert.deepEqual([read.status, read.stdout], [1, all.stdout]);
     assert.equal(calls().filter(([step]) => step !== "wait").length, 2);
     // (a job that did not end beside them: its sources named, the others' shown)
-    const beside = run(["--jobs", `${jobs},ffffffffffffff`], {
-      STATES: '{"ffffffffffffff":"running"}',
-    });
-    const [partial, again, ...rest] = beside.stdout.replaceAll(",ffffffffffffff", "").split("\n");
+    const beside = run(["--jobs", `${jobs},ffffffffffffff`]);
     assert.deepEqual(
-      [beside.status, partial, rest.join("\n")],
-      [3, "PARTIAL: 1 of 2 jobs read, 1 not ended; what follows leaves theirs out", all.stdout],
+      [beside.status, beside.stdout.replace(",ffffffffffffff", "")],
+      [3, all.stdout],
     );
-    assert.match(again, /^once they have ended, .* node \S+ apart p .* --jobs \d{14}$/u);
+    assert.match(beside.stderr, /not ended well: f{14} /u);
     // (jobs that can have run for another selection: no source is laid at one of them)
     const other = run(["--jobs", "ffffffffffffff", "--place", place(areas[0])]);
     assert.equal(other.status, 3);
@@ -543,14 +513,13 @@ test("apart makes each differing source of a replay again on both trees and prin
         ["words", "reworded"],
         ["inserts and unchecks", "plan"],
         ["kind and checked", "plan"],
-        ["deep", "plan"],
         ["words in the set", "reworded"],
       ],
     );
     assert.ok(listed.stdout.startsWith(all.stdout.slice(0, all.stdout.indexOf("list those"))));
-    assert.equal(listed.stdout.match(/^(?:rings|set) \[.* recorded: /gmu).length, 5);
+    assert.equal(listed.stdout.match(/^(?:rings|set) \[.* recorded: /gmu).length, 4);
     const taken = run(["--sources", some]);
-    assert.match(taken.stdout, /^5 sources of p, 0 without the difference/u);
+    assert.match(taken.stdout, /^4 sources of p, 0 without the difference/u);
     assert.ok(taken.stderr.includes(` --sources '${some}' --results '${root}' --jobs `));
     const typo = run(["--jobs", jobs, "--sources", some, "--kind", "rewordde"]);
     assert.deepEqual(
@@ -582,11 +551,8 @@ test("apart makes each differing source of a replay again on both trees and prin
     assert.match(work.stdout, /plan \(reversed, recorded: work\)\n {2}ALIKE when made again/u);
     const lost = run([], { LOST: "1" });
     assert.equal(lost.status, 3);
-    assert.equal(lost.stdout.match(/not made again: job \d{14} not ended well/gu).length, 31);
-    assert.match(
-      lost.stdout,
-      /^PARTIAL: 0 of 1 jobs read, 1 ended badly; .*\nended badly: \d{14}: run the step again without --jobs/u,
-    );
+    assert.equal(lost.stdout.match(/not made again: job \d{14} not ended well/gu).length, 30);
+    assert.match(lost.stderr, /not ended well: \d{14} .*--jobs \d{14}\n/u);
     // (a job that the queue ran again after a lost attempt is read by its last)
     const retried = run(["--part", "rings", "--place", place(areas[0])], { RETRIED: "1" });
     assert.equal(retried.status, 0, retried.stderr);
@@ -609,7 +575,7 @@ test("apart makes each differing source of a replay again on both trees and prin
           "no differing source of p of class no such class",
           "rings: sources not compared: threw on the head alone 1, threw on both trees 1",
           `rings ${place(areas.find(({ source }) => source === "threw on 1"))}: threw on the head alone`,
-          "rings: 28 sources without facts, so of no class",
+          "rings: 27 sources without facts, so of no class",
           "set: 4 sources without facts, so of no class\n",
         ].join("\n"),
       ],
@@ -653,17 +619,4 @@ test("a difference that its kinds do not know is a kind of its own, never the an
   const swapped = told([`${said} A.`], ["warning TSV002 main.tease:1:5 B."]);
   const field = { diagnostics: { places: places(1), more: 0 } };
   assert.equal(kinds({ ...swapped, ...field }), "new+gone+diagnostics");
-  // (two plans that differ in the last of many fields alone are two lines, though that one is not shown)
-  const many = Array.from({ length: 20 }, (_, i) => `field${i + 10}`);
-  const rows = ["y", "z"].map((last) => {
-    const plan = { places: places(1), more: 20, fields: [...many, last] };
-    return {
-      part: "p",
-      place: last,
-      kinds: ["plan"],
-      runs: [{ base: "plan", head: "plan", apart: { plan } }],
-    };
-  });
-  const named = `  ${many.join(", ")} and 1 more fields: 1, as p`;
-  assert.deepEqual(linesNoticed(rows).slice(-2), [`${named} y`, `${named} z`]);
 });

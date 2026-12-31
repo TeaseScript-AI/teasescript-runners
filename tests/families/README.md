@@ -222,8 +222,8 @@ whole list, and `submit <file> <options…> -- <command>` checks it, then runs `
 items option and the rest, so the items the check accepted are exactly the items the queue receives: it forwards only
 the options that cannot change or multiply them, by full name (`--name`, `--owner`, `--campaign`, `--priority`,
 `--for`, `--mem`, `--class`, `--timeout`, `--host`, `--node`, `--commit`, `--checkout`, `--patch`, `--in`, `--after`,
-`--in-result`, `--needs-baseline`, `--data`, `--alone`, `--target`, `--dry`), and refuses any other, as `--shards` or
-another `--items`. A job reads its batch from
+`--in-result`, `--needs-baseline`, `--data`, `--alone`, `--write`, `--target`, `--big`, `--writable-trees`,
+`--sandbox`, `--dry`), and refuses any other, as `--shards` or another `--items`. A job reads its batch from
 `$SX_ITEMS`, one item a line, its shard last. A pool can also hand out sources (#1826): `items.mjs sources <area>
 [--full-sizes]` prints one place a line (`[generator, name, key]`, a repeated source once), `check <file> --area <area>
 [--full-sizes]` asks it to hold the area's every source once, and a job runs its batch with `run.mjs <area> <base>

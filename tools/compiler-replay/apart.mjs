@@ -46,7 +46,6 @@ import { queueBatch } from "./base-records.mjs";
 import { changesOf, linesByChange, madeIn, movesOf, queuedByChange } from "./by-change.mjs";
 import { differingIn, uncomparedIn, unitFiles } from "./class-sources.mjs";
 import {
-  ENDED,
   ROOT,
   Usage,
   forWhom,
@@ -57,7 +56,7 @@ import {
   raiseReading,
   usage,
 } from "./common.mjs";
-import { fieldsShown, kindName, kindsOf, linesNoticed } from "./noticed.mjs";
+import { kindName, kindsOf, linesNoticed } from "./noticed.mjs";
 import { campaignCoverage, jobsOf, lastLine, lines, ranOut, resultsOf } from "./results.mjs";
 
 const COMPILE = fileURLToPath(new URL("apart-compile.mjs", import.meta.url));
@@ -242,64 +241,18 @@ export function queued(
 }
 
 /**
- * The first lines of a step that read `ids` without those in `short` (#9657): that what follows is partial, how many jobs
- * have not ended, with `again`, the command that waits for them, and which ended badly, which no wait helps, both as the
- * queue says it: a job cancelled before it started, or whose results were lost, has no record of its own.
- */
-function partialLines(ids, short, states, again) {
-  if (short.length === 0) return [];
-  const [bad, unknown] = [(state) => ENDED.includes(state), (state) => state === undefined].map(
-    (are) => short.filter((id) => are(states.get(id))),
-  );
-  const open = short.length - bad.length - unknown.length;
-  return [
-    `PARTIAL: ${ids.length - short.length} of ${ids.length} jobs read` +
-      (open > 0 ? `, ${open} not ended` : "") +
-      (bad.length > 0 ? `, ${bad.length} ended badly` : "") +
-      (unknown.length > 0 ? `, ${unknown.length} of which the queue gives no state` : "") +
-      "; what follows leaves theirs out",
-    ...(open > 0
-      ? [
-          `once ${bad.length + unknown.length > 0 ? `the ${open} have ended, this reads theirs too` : "they have ended, this waits for them and reads all"}: ${again}`,
-        ]
-      : []),
-    ...(bad.length > 0
-      ? [
-          `ended badly: ${bad.join(", ")}: run the step again without --jobs, after their cause is gone (sx-job status ID says it)`,
-        ]
-      : []),
-    ...(unknown.length > 0
-      ? [`no state: ${unknown.join(", ")}: ask sx-job status before a new run without --jobs`]
-      : []),
-  ];
-}
-
-/** The queue's state of each of `ids`, those it does not give left out. */
-function statesOf(ids) {
-  const asked = ["status", ...ids, "--json", "--fields", "id,state"];
-  try {
-    const jobs = JSON.parse(spawnSync("sx-job", asked, { encoding: "utf8" }).stdout);
-    return new Map(jobs.map(({ id, state }) => [id, state]));
-  } catch {
-    return new Map();
-  }
-}
-
-/**
  * Waits for the jobs `ids` of `campaign`, which make `sources`: `ended`, each one's record and folder or undefined where
- * it did not end well; `short`, those; and `partial`, the lines that say so (`partialLines`), which each step prints
- * first. Ids of another campaign, whose name says what they ran on, are a usage error: `again` would never read them.
+ * it did not end well, and `short`, those, named on stderr with `again`, the command that reads them later. Ids of another
+ * campaign, whose name says what they ran on, are a usage error: `again` would never read them.
  */
 export function endedOf(campaign, owner, ids, sources, again) {
   process.stderr.write(
     `${sources.length} sources in ${ids.length} jobs; cut off, read them with: ${again}\n`,
   );
-  spawnSync("sx-job", ["wait", ...ids, "--max", WAIT], {
+  const waited = spawnSync("sx-job", ["wait", ...ids, "--max", WAIT], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
   });
-  // (asked before the results are read, so that one that ends meanwhile is not taken for one without a result)
-  const states = statesOf(ids);
   // (a job the queue ran again keeps its earlier attempts beside it, named after it: its own folder comes first)
   const results = resultsOf(campaign, { owner });
   const own = jobsOf(results, campaign);
@@ -315,7 +268,11 @@ export function endedOf(campaign, owner, ids, sources, again) {
     .map((id) => own.find((job) => job.id === id))
     .map((job) => (job !== undefined && ranOut(job.record, [0]) ? job : undefined));
   const short = ids.filter((_, i) => ended[i] === undefined);
-  return { ended, short, partial: partialLines(ids, short, states, again) };
+  if (short.length > 0)
+    process.stderr.write(
+      `not ended well: ${short.join(", ")} (sx-job wait exited ${waited.status}); once they have: ${again}\n`,
+    );
+  return { ended, short };
 }
 
 /** Refuses a job of `ended` that ran on others than `commits` or was given another text than `inputs` has by file name. */
@@ -338,12 +295,12 @@ export function ranOn(ended, commits, inputs) {
 
 /**
  * Waits for the jobs `ids` of `campaign` and gives each of `sources` its row; a source without one `{ part, place,
- * failed }`. `short` and `partial` are `endedOf`'s, `again` the command that reads the jobs later.
+ * failed }`. `short`: the jobs that did not end well, named on stderr with `again`, the command that reads them later.
  * `given`: whether the ids are the caller's (`--jobs`), which can have run for another selection; with `commits`, one
  * that ran on others than those, or on other sources than all of these, is a usage error.
  */
 export function rowsOf(campaign, owner, ids, sources, { again, given, commits }) {
-  const { ended, short, partial } = endedOf(campaign, owner, ids, sources, again);
+  const { ended, short } = endedOf(campaign, owner, ids, sources, again);
   if (given && commits !== undefined)
     ranOn(ended, commits, { "sources.jsonl": linesFile(sources) });
   const made = new Map(
@@ -366,7 +323,7 @@ export function rowsOf(campaign, owner, ids, sources, { again, given, commits })
         : "no line in its job";
     return made.get(JSON.stringify([part, place])) ?? { part, place, failed };
   });
-  return { rows, short, partial };
+  return { rows, short };
 }
 
 const outcomes = ({ base, head }) => (base === head ? base : `base ${base} | head ${head}`);
@@ -430,17 +387,12 @@ function linesOf({ part, place, runs, failed }) {
             `  NOT SHOWN: the replay recorded ${run.recorded}, and what differs here is no part of that`,
           ]),
       ...Object.entries(run.apart).flatMap(
-        ([name, { lost = [], gained = [], places = [], more, fields }]) => [
+        ([name, { lost = [], gained = [], places = [], more }]) => [
           `  ${name}:`,
           ...lost.map((text) => `    - ${text}`),
           ...gained.map((text) => `    + ${text}`),
           ...places.map(([at, base, head]) => `    ${at}: ${base} | ${head}`),
-          ...(more > 0
-            ? [
-                `    and ${more} more places` +
-                  (fields === undefined ? "" : `; the fields of all: ${fieldsShown(fields)}`),
-              ]
-            : []),
+          ...(more > 0 ? [`    and ${more} more places`] : []),
         ],
       ),
     ];
@@ -467,13 +419,13 @@ function changesStep(
   if (options.jobs === undefined) raiseReading(prefix, owner, ids);
   if (ids.length !== cuts.length)
     throw new Usage(`--jobs: ${ids.length} jobs for the base and ${changes.length} changes`);
-  const { ended, short, partial } = endedOf(campaign, owner, ids, chosen, again(ids));
+  const { ended, short } = endedOf(campaign, owner, ids, chosen, again(ids));
   const inputs = { "sources.jsonl": linesFile(chosen) };
   for (const [k, job] of ended.entries()) ranOn([job], { cut: cuts[k] }, inputs);
   const rows = movesOf(changes, chosen, ended.map(madeIn));
   const names = ["base", ...changes.map(({ name }) => name)];
   const absent = names.filter((_, k) => ended[k] === undefined);
-  print([...partial, ...linesByChange(prefix, changes, rows, absent), ...notes]);
+  print([...linesByChange(prefix, changes, rows, absent), ...notes]);
   json(rows);
   if (short.length > 0 || !whole) return 3;
   const sure = ({ moves, missing, unasked: left }) =>
@@ -564,7 +516,6 @@ export async function apart({ positional: [prefix], options }) {
     for (const name of new Set(runs.flatMap((run) => Object.keys(run.apart))))
       differ.set(name, (differ.get(name) ?? 0) + 1);
   print([
-    ...made.partial,
     `${rows.length} sources of ${prefix}, ${lacking.length} without the difference recorded, or not shown whole`,
     `sources by part that differs: ${[...differ].map(([name, n]) => `${name} ${n}`).join(", ") || "none"}`,
     ...linesNoticed(rows),

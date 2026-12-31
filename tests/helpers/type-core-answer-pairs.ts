@@ -88,10 +88,7 @@ type Raw = ProjectDiagnostic;
  * has something to say. `shapeOf` is their one reader; `changes` adds the absent optional keys.
  */
 export const RECORD_KEYS = {
-  result: {
-    written: { files: "list", diagnostics: "list", plan: "plan", missingScenes: "list" },
-    optional: {},
-  },
+  result: { written: { files: "list", diagnostics: "list", plan: "plan" }, optional: {} },
   diagnostic: {
     written: { path: "text", severity: "text", code: "text", message: "text", span: "record" },
     // (the gate a warning records where the route plans past it, #5691)

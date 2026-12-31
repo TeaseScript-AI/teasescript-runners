@@ -49,7 +49,7 @@ export function startValueMessage(owner: StartValueOwner, use: StartValueUse): s
   // (who reads the global before its new value comes does not show here, so no value is named for it)
   const start = `Give '${name}' a start value that suits every place that reads it before its new value comes.`;
   const later =
-    "it with that value, as in '= 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
+    "it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
   // (a later assignment, which the global's fixes name, is an error for a constant, V30 §12)
   const constantFix =
     "Use a value that is available then. For a later value, change 'global const' to 'global'.";
@@ -76,6 +76,6 @@ export function startValueMessage(owner: StartValueOwner, use: StartValueUse): s
         return `Constant '${name}' cannot start with '${use.name}': ${before}, and '${use.name}' has no value yet. ${assignedFix}`;
       if (use.defaulted)
         return `The default of global '${name}' cannot use '${use.name}': it is the value '${name}' has from the start of the session, before '${use.name}' has one. Use a literal or a global declared before it.`;
-      return `Global '${name}' needs a value from the start of the session, before the story runs, so it cannot start with '${use.name}'. ${start} Do that with 'default:', as in '= points, default: 0', or declare ${later}`;
+      return `Global '${name}' needs a value from the start of the session, before the story runs, so it cannot start with '${use.name}'. ${start} Do that with 'default:', as in 'global score = points, default: 0', or declare ${later}`;
   }
 }

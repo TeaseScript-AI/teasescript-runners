@@ -96,14 +96,14 @@ export { described, pathPhrase } from "./messages/words.js";
 
 /**
  * The message source of a project's files and their diagnostics, each fact of a file worked out once, on first need.
- * `names`: the analysis's names for a kept value (`Answers.keptName`), else surveyed here; `charge`: where the walks to a
- * landing and an owner count their work, else nowhere; `paths`: the files' paths, without which a line of another file is
- * named by its number alone.
+ * `names`: the analysis's names for a kept value and an example (`Answers.keptName`, `exampleName`), else surveyed here;
+ * `charge`: where the walks to a landing and an owner count their work, else nowhere; `paths`: the files' paths, without
+ * which a line of another file is named by its number alone.
  */
 export function messageSource(
   sources: readonly string[],
   diagnostics: readonly CheckedDiagnostic[],
-  names?: { keptName(base: string): string },
+  names?: { keptName(base: string): string; exampleName(base: string): string },
   charge?: Charge,
   paths: readonly string[] = [],
   givesField: (speakers: readonly string[], property: string) => boolean = () => false,
@@ -330,6 +330,7 @@ export function messageSource(
   };
   return {
     freeName: (base) => names?.keptName(base) ?? surveyedName(base),
+    exampleName: (base) => names?.exampleName(base) ?? surveyedName(base),
     charge: (units) => {
       if (units > 0) charge?.(units);
     },

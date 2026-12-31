@@ -1,7 +1,7 @@
 # Parser
 
-The parser (`Parser`, `statement-parser.ts`), the grammar's statement and expression families, which read each construct
-with it, and the command tables the language tooling and the name pass also read. Tokens come from
+The parser of statements (`Parser`, `statement-parser.ts`), the grammar's statement and expression families, which it
+hands each construct to, and the command tables the language tooling and the name pass also read. Tokens come from
 `src/lexer.ts`; the result is the AST of `src/ast.ts`, with the parser's diagnostics.
 
 - **Entry:** `src/parser.ts` (`parse`, which returns a `ParseResult`): it reads a source with `Parser`, where needed more
@@ -15,15 +15,8 @@ with it, and the command tables the language tooling and the name pass also read
   `tests/parser/parser-nesting-boundaries.test.ts` also reads `DiagnosticLog` (`diagnostic-log.ts`) to instrument it.
   The option names and tables also have the readers below.
 - **Files:**
-  - `statement-parser.ts`: `Parser`, a reading of one token list: its place there, statement lists and blocks, reading
-    ahead, reports and recovery.
-  - `statements.ts`: which statement starts here, and the assignment and expression statements.
-  - `shared-parse.ts`: what all readings of one token list share (`SharedParse`), with its first values.
-  - `source-ranges.ts`: the source ranges of statements, blocks and commands, and the places behind their commas.
-  - `fix-offers.ts`: proves the code an error's message offers before the message shows it.
   - `say.ts`, `asks.ts`, `buttons-and-popups.ts`, `media.ts`, `timers.ts`, `storage.ts`, `tag-queries.ts`: commands.
-  - `control-flow.ts`, `declarations.ts`, `enums.ts`: statements, and the `enum`, which is a declaration of the file and
-    no statement (`Program.enums`).
+  - `control-flow.ts`, `declarations.ts`: statements.
   - `blocks.ts`: where a statement block starts and ends after a mistake, and what the error says there. Where the
     braces leave open which block lacks its `}`, `parse` lets the indentation name it, in the words of the result alone.
   - `closed-brackets.ts`: which reports of a missing closer `parse` leaves out, as they are certainly wrong.
