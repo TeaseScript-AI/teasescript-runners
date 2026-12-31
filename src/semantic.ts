@@ -26,7 +26,6 @@ import { choiceTookDefaultFix } from "./ask-options.js";
 import { isAskImageCall, isLockCall, isTakePhotoCall } from "./capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "./compile-continuation.js";
 import type { Diagnostic } from "./diagnostics.js";
-import type { PlanMissing } from "./plan/model.js";
 import { changesEntries } from "./dict-operations.js";
 import { constantWriteMessage } from "./constant-rules.js";
 import {
@@ -97,11 +96,6 @@ import {
   type TargetFiles,
 } from "./semantic/transfers.js";
 import {
-  reportMissingScenes,
-  type MissingScene,
-  type MissingTarget,
-} from "./semantic/missing-scenes.js";
-import {
   assignmentQuestion,
   builtinValueMessage,
   declaredElsewhere,
@@ -149,10 +143,6 @@ export interface FileSemanticResult {
   readonly diagnostics: readonly Diagnostic[];
   /** The files each glob target may pick, in project order. */
   readonly picks: ReadonlyMap<FileTarget, readonly string[]>;
-  /** The targets that the project does not have yet, where a play stops (ADR 0022 §4.5). */
-  readonly missing: ReadonlyMap<FileTarget, PlanMissing>;
-  /** The missing scenes of the whole project, with every place that leads to them (see `reportMissingScenes`). */
-  readonly missingScenes: readonly MissingScene[];
   /** The files the host could not load that a path or glob written out in the file names (see `reportUnreadableFiles`). */
   readonly unreadableNamed: ReadonlySet<string>;
   /** The files each `goto tagged` or `call tagged` may pick, by the tags of their headers (see `taggedCandidates`). */
@@ -238,13 +228,10 @@ export function validateProjectSemantics(
     validator.validate(file.program);
     return validator;
   });
-  const missingScenes = reportMissingScenes(validators);
   return project.diagnostics.map((diagnostics, index) =>
     Object.freeze({
       diagnostics: Object.freeze([...diagnostics]),
       picks: validators[index]?.picks ?? new Map<FileTarget, readonly string[]>(),
-      missing: validators[index]?.missing ?? new Map<FileTarget, PlanMissing>(),
-      missingScenes,
       unreadableNamed: validators[index]?.unreadableNamed ?? new Set<string>(),
       taggedPicks: validators[index]?.taggedPicks ?? new Map<Statement, readonly string[]>(),
       fileCalls: validators[index]?.fileCalls ?? new Map<Statement, FileCallTarget>(),
@@ -399,9 +386,6 @@ export class SemanticValidator {
 
   /** The files each glob target may pick. */
   readonly picks = new Map<FileTarget, readonly string[]>();
-
-  /** The targets that the project does not have yet. */
-  readonly missing = new Map<FileTarget, MissingTarget>();
 
   /** The files the host could not load that a path or glob written out in this file names. */
   readonly unreadableNamed = new Set<string>();
@@ -983,7 +967,7 @@ export class SemanticValidator {
           }
           return;
         }
-        if (!validateTransferTarget(this, statement, target, scope)) return;
+        if (!validateTransferTarget(this, target, statement.kind, scope)) return;
         if (target.kind === "fileTarget") {
           if (statement.kind === "callFileStatement")
             this.fileCalls.set(statement, {

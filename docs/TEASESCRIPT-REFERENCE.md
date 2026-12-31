@@ -471,10 +471,10 @@ say "${exercise.text}: level ${mine[exercise].level}"
   `script(path)` is a value that can be stored and compared. A saved one keeps its path, also when a new version no
   longer has that file; only a `goto` or `call` to it fails then.
 - **Gives:** `goto` continues at the top of the file; `call` returns after its `end`; a glob picks one file at random.
-- **Warns:** a file that is not there yet; on strict too. The play stops there with a message that names it.
-- **Fails:** a pattern without a file; a missing file in `script(...)`; `goto` to a file of declarations only; a label
-  after the path; `call` of the running file.
-- **Status:** Implemented. Not built: the first three of these will warn, as a missing file does (#9564) ·
+- **Fails:** a missing target; `goto` to a file of declarations only; a label after the path; `call` of the running
+  file.
+- **Status:** Implemented. Not built: a target that is not there yet, or that has nothing to play, warns, on strict too,
+  and the play stops there with a message (#9564) ·
   [§29](specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)
 
 ```tease

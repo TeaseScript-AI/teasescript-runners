@@ -4,7 +4,7 @@
 **Decision source:** Owner decisions in issue #570 (2026-10-04); files entered only at their top, `call` of another
 file, and no `fallback` (owner, 2026-10-22 and 2026-10-23); a `let` that a `goto` can skip, and no ending after a call
 that always ends the session (§3.4 and §4.3; owner, 2026-12-29; #9369; not built: #7927); a scene that is missing, empty
-or without an end (§4.5; owner, 2026-12-30; #9418 and #9564, which also names what of it is not built)
+or without an end (§4.5; owner, 2026-12-30; #9418; a missing or empty one not built: #9564)
 
 ## Context
 
@@ -32,8 +32,8 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
 ```
 
 1. `goto` and `call` accept the same file targets, and a file is entered only at its top: a file target, a glob, a
-   tagged pick, and a script reference take no label. A missing file is a warning, and the play stops there (§4.5). A
-   `call` starts another file, so a `call` that can start the running file is a compile error
+   tagged pick, and a script reference take no label. A missing file is a compile error, until #9564 builds §4.5, by
+   which it is a warning. A `call` starts another file, so a `call` that can start the running file is a compile error
    where the compiler can prove it, and otherwise is checked when it runs, as where a computed target or a block, which
    runs later, hides it (V30 §29). A local `goto label` stays within its file; a function is the returning part of a
    file.
@@ -44,7 +44,7 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    never draws again.
 4. `script(path)` returns a script reference, of type `script`. Plain text is not a jump target. References can be
    stored in lists, dicts, and globals. A bare variable as a target is grouped: `goto (next)`. A missing file is a
-   compile error when known, until #9564 builds §4.5 for it, and else stops the play. A reference names its file by path,
+   compile error when known, until #9564 builds §4.5, and otherwise a runtime error. A reference names its file by path,
    so it keeps its meaning when saved; a transfer checks it when it runs. When #9512 builds
    [ADR 0040](0040-lasting-ids-under-names.md), a saved one finds its file by a lasting ID, also after a rename (owner,
    2026-12-30).
@@ -133,12 +133,8 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    | `end` in a file started with `call` | stops there with a message |
    | an `exit` that can ever be reached, as with an endless loop | goes on |
 
-   Built: the last three rows (#9418), and the file of the first (#9564); they were compile errors. Not built: #9564 for
-   the label of a `goto`, the second row, a glob without a file and a missing file in `script(...)`, which stay compile
-   errors until then (point 3, §2), and publishing. For publishing, the compile lists each missing scene with every
-   place that leads there and whether that place can run, by the ways the checks follow. "Can run" is said also of a
-   default that every call replaces (§3.4), and of a line behind a `call` of a missing scene. Where an error keeps the
-   checks from running, the list leaves it open.
+   The last three rows are built (#9418); they were compile errors. Not built: #9564 for the first two rows, and
+   publishing. Until then each of those two is a compile error (point 3, §2).
 
    - **What it is for:** a creator who is still writing may want to see whether their code is right, and the error
      "tijdens development misschien even irritant kan zijn" (may perhaps be irritating for a moment during development).
