@@ -56,7 +56,7 @@ const LIST = { kind: "list", items: [1] } satisfies SerializableRuntimeValue;
 function prefillRefusal(source: string): string {
   const ask = askOf(source);
   const prefill = /prefill: (.*)\)$/.exec(ask)?.[1];
-  return prefill !== undefined && /^ask(Text|Number|Integer|Boolean)\(/.test(ask)
+  return prefill !== undefined && /^ask(Text|Number|Integer|Choice)\("[^"]*", prefill:/.test(ask)
     ? `an operand its instruction does not take: ${prefill}`
     : `this ask: ${ask}`;
 }
@@ -70,7 +70,7 @@ const ANSWERS: readonly (readonly [string, string])[] = [
   ['askTime("q")', "time"],
   ['askDateTime("q")', "datetime"],
   ['askPassword("q")', "string"],
-  ['askBoolean("q")', "boolean"],
+  ['askChoice("q")', "boolean"],
   ["askChoice 1, 2", "integer"],
   ['askChoice "a", "b"', "string"],
 ];
@@ -107,9 +107,9 @@ test("an ask's answer stored where it does not fit is today's compile error, and
 test("an ask as a speaker, declared or the player, and in a message, a condition, a count and an index runs as today's", () => {
   for (const source of [
     'speaker boss {\n  displayName: "Boss"\n}\nlet r: integer = askInteger as boss("q")\nsay as boss "after"\nexit\n',
-    'let r: boolean = askBoolean as player "q", yesText: "y", noText: "n"\nexit\n',
+    'let r: boolean = askChoice as player message: "q", true: "y", false: "n"\nexit\n',
     'say askText("q")\nexit\n',
-    'if askBoolean("q") {\n  say "y"\n}\nexit\n',
+    'if askChoice("q") {\n  say "y"\n}\nexit\n',
     'repeat askInteger("q") {\n  say "r"\n}\nexit\n',
     'let r = askText bubble(color: hostValue) "q"\nexit\n',
   ])
@@ -223,30 +223,25 @@ function prefillRows(rows: readonly PrefillRow[]): void {
 }
 
 /** Each prefilled ask's fitting value, written (#3102). */
-const FITTING = {
-  askText: '"Ada"',
-  askNumber: "2.5",
-  askInteger: "3",
-  askBoolean: "true",
-} as const;
+const FITTING = { askText: '"Ada"', askNumber: "2.5", askInteger: "3", askChoice: "true" } as const;
 type PrefilledAsk = keyof typeof FITTING;
 /** What each ask opens with where its prefill is its fitting value: the field's text, or the button (Yes is 0). */
 const OPENED: Readonly<Record<PrefilledAsk, string>> = {
   askText: "Ada/-",
   askNumber: "2.5/-",
   askInteger: "3/-",
-  askBoolean: "-/0",
+  askChoice: "-/0",
 };
 /** How an ask opens whose prefill is `value` (V30 §20). */
 function openedBy(ask: PrefilledAsk, value: SerializableRuntimeValue): string {
   if (value === null || (typeof value === "string" && value.trim() === "")) return "-/-";
   if (ask === "askText") return typeof value === "string" ? `${value}/-` : "TSR052";
-  if (ask === "askBoolean") return typeof value === "boolean" ? `-/${value ? 0 : 1}` : "TSR052";
+  if (ask === "askChoice") return typeof value === "boolean" ? `-/${value ? 0 : 1}` : "TSR052";
   return typeof value === "number" && (ask === "askNumber" || Number.isInteger(value))
     ? `${value}/-`
     : "TSR052";
 }
-const EVERY_ASK: readonly PrefilledAsk[] = ["askText", "askNumber", "askInteger", "askBoolean"];
+const EVERY_ASK: readonly PrefilledAsk[] = ["askText", "askNumber", "askInteger", "askChoice"];
 const NUMBERS: readonly PrefilledAsk[] = ["askNumber", "askInteger"];
 
 /**
@@ -289,12 +284,12 @@ const ADMITTED_FORMS: readonly (readonly [
   ],
   [
     "`otherwise` after a known `null`",
-    ["askText", "askNumber", "askBoolean"],
+    ["askText", "askNumber", "askChoice"],
     (ask, v) => ask(`null otherwise ${v}`),
   ],
   [
     "a call of an author function",
-    ["askText", "askNumber", "askBoolean"],
+    ["askText", "askNumber", "askChoice"],
     (ask, v) => `function f {\n  return ${v}\n}\n${ask("f()")}`,
   ],
   ["`+`", NUMBERS, (ask) => ask("(3) + 2"), "5/-"],
@@ -305,10 +300,10 @@ const ADMITTED_FORMS: readonly (readonly [
   ["arithmetic on a read", NUMBERS, (ask) => `let p = 3\n${ask("p + 2")}`, "5/-"],
   ["a sign", NUMBERS, (ask) => ask("-(3)"), "-3/-"],
   ["a sign of a read", NUMBERS, (ask) => `let p = 3\n${ask("-p")}`, "-3/-"],
-  ["a comparison", ["askBoolean"], (ask) => ask("3 == 3")],
-  ["`and`", ["askBoolean"], (ask) => ask("true and true")],
-  ["`or`", ["askBoolean"], (ask) => ask("false or false"), "-/1"],
-  ["`not`", ["askBoolean"], (ask) => `let b = true\n${ask("not b")}`, "-/1"],
+  ["a comparison", ["askChoice"], (ask) => ask("3 == 3")],
+  ["`and`", ["askChoice"], (ask) => ask("true and true")],
+  ["`or`", ["askChoice"], (ask) => ask("false or false"), "-/1"],
+  ["`not`", ["askChoice"], (ask) => `let b = true\n${ask("not b")}`, "-/1"],
   ["an interpolation", ["askText"], (ask) => `let t = "Ada"\n${ask('"${t}"')}`],
   [
     "a conversion with `default:`",
@@ -330,7 +325,7 @@ const ADMITTED_FORMS: readonly (readonly [
   ],
   [
     "a conversion with `default:`",
-    ["askBoolean"],
+    ["askChoice"],
     (ask) => ask("toBoolean(hostValue, default: false)"),
     (value) => (value === true ? "-/0" : "-/1"),
   ],
@@ -338,7 +333,7 @@ const ADMITTED_FORMS: readonly (readonly [
     [
       ["askText", "toString", (value) => openedBy("askText", String(value))],
       ["askNumber", "toNumber", (value) => (typeof value === "number" ? `${value}/-` : "TSR058")],
-      ["askBoolean", "toBoolean", (value) => (value === true ? "-/0" : "TSR058")],
+      ["askChoice", "toBoolean", (value) => (value === true ? "-/0" : "TSR058")],
     ] satisfies readonly (readonly [
       PrefilledAsk,
       string,
@@ -451,10 +446,10 @@ test("known prefill misfits give TSV039 on both routes", () => {
       ),
       unconverted("toInteger"),
     ]),
-    erredRow('let r = askBoolean("q", prefill: randomInteger(1..=3))', [
+    erredRow('let r = askChoice("q", prefill: randomInteger(1..=3))', [
       tsv039(
         "randomInteger(1..=3)",
-        "The prefill of askBoolean must be true or false, not a whole number (integer).",
+        "The prefill of the default yes/no buttons must be true or false, not a whole number (integer).",
       ),
     ]),
   ]);
@@ -464,11 +459,11 @@ test("a computed prefill today's checker refuses: today's error where every valu
   prefillRows([
     // (text at a prefill where a blank text opens the field empty, V30 §20: refused, #3971)
     [
-      'let s = "x"\nlet r = askBoolean("q", prefill: s)',
+      'let s = "x"\nlet r = askChoice("q", prefill: s)',
       [
         tsv039(
           "prefill: «s»",
-          "The prefill of askBoolean must be true or false, but 's' holds text (string).",
+          "The prefill of the default yes/no buttons must be true or false, but 's' holds text (string).",
         ),
       ],
       { refused: NOT_TAKEN, at: "prefill: «s»" },
@@ -587,7 +582,7 @@ test("a prefill that is null on every way to the ask is V30's TSV039 error; one 
     ["askText", "string", '"x"'],
     ["askNumber", "number", "2.5"],
     ["askInteger", "integer", "3"],
-    ["askBoolean", "boolean", "true"],
+    ["askChoice", "boolean", "true"],
     ["askDate", "date", 'toDate("2026-10-05")'],
   ] as const) {
     const prefilled = `let r = ${ask}("q", prefill: v)\nexit\n`;
@@ -696,7 +691,7 @@ test("a prefill the decision of an untyped parameter takes answers as the same s
       "'f' takes 'p' as a number, so it cannot take text (string). To allow both, declare the parameter as 'p: number | string = 1.5'.",
     ],
     [
-      "askBoolean",
+      "askChoice",
       "false",
       "1",
       "'f' takes 'p' as true or false (boolean), so it cannot take a whole number (integer). To allow both, declare the parameter as 'p: boolean | integer = false'.",
@@ -746,7 +741,7 @@ test("a literal prefill the request takes is shown or preselects its button; on 
     ['askText("q", prefill: "p")', "p/-"],
     ['askNumber("q", prefill: 2)', "2/-"],
     ['askInteger("q", prefill: (2))', "2/-"],
-    ['askBoolean("q", prefill: false)', "-/1"],
+    ['askChoice("q", prefill: false)', "-/1"],
     ["askChoice 1, 2, prefill: null", "-/-"],
     ['askChoice "a", "b", prefill: "c"', "-/-"],
   ] as const) {
@@ -782,13 +777,13 @@ function runAsk(
 
 test("literal and computed prefills run with their stated warnings", () => {
   // on the list: a literal the request takes, in parentheses or not, called or compact, by `prefill:` on a basic ask
-  // and on a choice, and by `askBoolean`'s named argument
+  // and on a choice, one without buttons of its own too
   for (const source of [
     'let r = askText("q", prefill: ("p"))\nexit\n',
     'let r = askText "q", prefill: "p"\nexit\n',
     'let r = askNumber "q", hint: "h", prefill: 2.5\nexit\n',
-    'let r = askBoolean "q", prefill: true\nexit\n',
-    'let r = askBoolean("q", yesText: "y", prefill: false)\nexit\n',
+    'let r = askChoice "q", prefill: true\nexit\n',
+    'let r = askChoice(message: "q", true: "y", false: "n", prefill: false)\nexit\n',
     "let r = askChoice 1, 2, prefill: (null)\nexit\n",
   ])
     runAsk(source);
@@ -803,7 +798,7 @@ for (const [name, source] of [
   ["askText warns on a null prefill", 'let r = askText("q", prefill: null)\nexit\n'],
   ["askDate warns on a null prefill", 'let r = askDate "q", prefill: null\nexit\n'],
   ["askText warns on a blank prefill", 'let r = askText("q", prefill: "  ")\nexit\n'],
-  ["askBoolean warns on a null prefill", 'let r = askBoolean("q", prefill: null)\nexit\n'],
+  ["askChoice warns on a null prefill", 'let r = askChoice("q", prefill: null)\nexit\n'],
 ] as const)
   test(name, () => {
     assert.deepEqual(
@@ -828,7 +823,7 @@ test("the prefill list, decided on syntax alone: each token on its side", () => 
   for (const source of [
     'let r = askNumber("q", prefill: "2")\nexit\n',
     'let r = askInteger("q", prefill: 2.5)\nexit\n',
-    'let r = askBoolean "q", prefill: 1\nexit\n',
+    'let r = askChoice "q", prefill: 1\nexit\n',
   ])
     refusedAsToday(source, "TSV039", `this ask: ${askOf(source)}`);
 });
@@ -893,7 +888,7 @@ test("null prefill errors and a shorthand askForm that plans", () => {
       host,
     ],
     [
-      'let m: string? = hostValue\nif m != null {\n  exit\n}\nfor x in [m otherwise m] {\n  let r = askBoolean("q", prefill: x)\n}\nexit\n',
+      'let m: string? = hostValue\nif m != null {\n  exit\n}\nfor x in [m otherwise m] {\n  let r = askChoice("q", prefill: x)\n}\nexit\n',
       host,
     ],
     [
@@ -964,12 +959,12 @@ test("the prefills, choices and asks today's checker refuses: the route's error 
     "this written type: null",
   );
   refusedAsToday(
-    'let m: null = hostValue\nfor x in [m otherwise m] {\n  let r = askBoolean("q", prefill: x)\n}\nexit\n',
+    'let m: null = hostValue\nfor x in [m otherwise m] {\n  let r = askChoice("q", prefill: x)\n}\nexit\n',
     "TSV039",
     "this written type: null",
   );
   // text at an ask of another kind, blank or not (blank text is none to the runtime, V30 §20: some text runs, so refused)
-  for (const ask of ["askNumber", "askInteger", "askDate", "askTime", "askDateTime", "askBoolean"])
+  for (const ask of ["askNumber", "askInteger", "askDate", "askTime", "askDateTime", "askChoice"])
     for (const [prelude, prefill] of [
       ['let b = ""\n', "b"],
       ['let b = "  "\n', "b"],
@@ -1062,8 +1057,8 @@ test("a labelled option's list elements and choice objects, and a computed choic
     ['let r = askChoice a: [{text: "t", background: "nope"}]', "TSV029", '"nope"'],
     ["let r = askChoice a: [{text: [1]}]", "TSV040", "[1]"],
     ["let m: dict = hostValue\nlet r = askChoice a: [m]", "TSV029", "m"],
-    ["let o = {text: [1]}\nlet r = askChoice a: o", "TSV040", "o"],
-    ["let o = {text: [1], value: 1}\nlet r = askChoice o", "TSV040", "o"],
+    ['let o = {text: [1]}\nlet r = askChoice a: o, "B"', "TSV040", "o"],
+    ['let o = {text: [1], value: 1}\nlet r = askChoice o, "B"', "TSV040", "o"],
     ["let o = [{text: [1], value: 1}]\nlet r = askChoice o", "TSV040", "o"],
     ["let o = {text: [1], value: 1}\nlet r = askChoice [o]", "TSV040", "o"],
   ] as const)
@@ -1078,8 +1073,8 @@ test("choice objects with displayable or unknown text run as today's", () => {
   // a text that may show, or that the script cannot know, is the runtime's to check, as today
   for (const source of [
     'let r = askChoice a: [{text: "t"}]',
-    "let o = {text: hostValue}\nlet r = askChoice a: o",
-    'let o = {text: "t", value: 1}\nlet r = askChoice o',
+    'let o = {text: hostValue}\nlet r = askChoice a: o, "B"',
+    'let o = {text: "t", value: 1}\nlet r = askChoice o, 2',
   ])
     asToday(`${source}\nexit\n`);
 });
@@ -1093,10 +1088,16 @@ test("a button that never fits is an error at it; one that may not fit warns, pl
   error('let c = askChoice {text: "A", value: /x/}, "C"\nexit\n', "/x/");
   error('let names = ["a"]\nlet c = askChoice [names]\nexit\n', "[«names»]");
   error('let b = {text: "A", value: /x/}\nlet c = askChoice b, "C"\nexit\n', "askChoice «b»");
-  // (an error inside a button is none of the button: this one has no `text` too, and the choice stops)
-  const inside =
-    'let c = askChoice {value: false and (1 + true)}, {text: "C", value: true}\nexit\n';
-  assert.ok("refused" in routed(inside).answer, inside);
+  // (a button without its `text` is told as such, beside what is wrong inside its value)
+  const both = 'let c = askChoice {value: false and (1 + true)}, {text: "C", value: true}\nexit\n';
+  answers(both, {
+    plan: false,
+    diagnostics: sitedIn(
+      both,
+      "error TSV029 {value: false and (1 + true)}",
+      "warning TSV043 (1 + «true»)",
+    ),
+  });
 
   // `hostValue` 1 brings the misfit, 2 does not
   const swapped = (start: string, wrong: string, option = "b") =>
@@ -1158,8 +1159,8 @@ test("a button without a value returns its text, also beside a store into anothe
   // (never let through without a word: a button that may have neither part, and one whose value may be missing or from
   // outside)
   for (const wrong of [
-    'let one = { text: "A" }\nif askBoolean "?" {\n  one = { background: "red" }\n}',
-    'let one = { text: "A" }\nif askBoolean "?" {\n  one = { text: "A", value: hostValue }\n}',
+    'let one = { text: "A" }\nif askChoice "?" {\n  one = { background: "red" }\n}',
+    'let one = { text: "A" }\nif askChoice "?" {\n  one = { text: "A", value: hostValue }\n}',
   ]) {
     const { answer } = routed(`${far}${wrong}\nsay askChoice one, "C"\nexit\n`);
     assert.notDeepEqual(answer, { plan: true, diagnostics: [] }, wrong);
@@ -1188,8 +1189,7 @@ test("the derived oracle ends an ask's run as the route's plan does: its questio
     ['let r = askInteger("q", hint: hostValue)\nexit\n', LIST],
     ['let r = askText("q", hint: hostValue)\nexit\n', LIST],
     ['let r = askDate("q", hint: hostValue)\nexit\n', LIST],
-    ['let r = askBoolean("q", yesText: hostValue)\nexit\n', LIST],
-    ['let r = askBoolean("q", noText: hostValue)\nexit\n', LIST],
+    ["let r = askChoice(message: hostValue)\nexit\n", LIST],
     ["let r = askText(hostValue)\nexit\n", LIST],
     ['let r = askInteger("q", hint: hostValue, prefill: 2)\nexit\n', "h"],
   ];

@@ -1,6 +1,6 @@
 {
   "recorded": {
-    "commit": "74d68bfdb7a7f50bf25804cb682048f5461952de",
+    "commit": "877afb46ad052c0729503d9742736414601d28f2",
     "sweep": "TEASESCRIPT_SWEEP=full",
     "how": "each play of a row whose run V30 does not state, on generated code (playGenerated with its records), first recorded where compareGenerated matched today's engine on the same play; recorded again with TEASESCRIPT_SWEEP=full node tools/test-runner/record-frozen.mjs on the test file (tests/helpers/type-core/per-call-route.ts, frozenPlays), a play recorded again reviewed as the change's difference, never accepted wholesale",
     "what": "per play: how it ended, the 16-hex SHA-256 digest of each operation's projected record with its call stack (canonicalDigest), and each operation's projected events; a play equal to that of a key sorted before it is stored as that key's name"
@@ -9,15 +9,15 @@
     "a loop's head, grouped, integer then number | hostValue null": {
       "ended": "halted",
       "records": [
-        "2475f8940d95c3c7",
-        "fa647714f0935011",
-        "20165dca707f7971",
-        "23d9240bbbb8d4bf",
-        "c04811b351bf1c26",
-        "4e7000ca979cda0a",
-        "dca93a2dd0d89bb0",
-        "7ed3f03dba6025a0",
-        "5fed41857208f0b8"
+        "70d75bbb4fc585df",
+        "d338db1963cbf480",
+        "76471b9cfe708712",
+        "c177545d358dd696",
+        "8157958660163258",
+        "2a1930de4b9c4006",
+        "ad05a2a262f70eb7",
+        "7b037f9fb37bd2cf",
+        "f0787280e50f52a0"
       ],
       "events": [
         [
@@ -431,15 +431,15 @@
     "a loop's head, grouped, integer then other integer | hostValue null": {
       "ended": "halted",
       "records": [
-        "2475f8940d95c3c7",
-        "fa647714f0935011",
-        "ad02d5b823d77bcc",
-        "5d97663e0b330f08",
-        "cab778e54cfd5b4c",
-        "b817f23d3393b55c",
-        "52f33597e3835423",
-        "4b582d545549afec",
-        "53878c39b4d807be"
+        "70d75bbb4fc585df",
+        "d338db1963cbf480",
+        "bc8673125ca4d7e8",
+        "f4a073051a824bb7",
+        "0219ebca93338d42",
+        "525ecf120d9a2f01",
+        "b494804380b7e305",
+        "6d8da0c17f580e37",
+        "26e9612479a61d2a"
       ],
       "events": [
         [
@@ -853,15 +853,15 @@
     "a loop's head, grouped, integer then text | hostValue null": {
       "ended": "halted",
       "records": [
-        "2475f8940d95c3c7",
-        "fa647714f0935011",
-        "76b9d95ec0681422",
-        "23d9240bbbb8d4bf",
-        "c04811b351bf1c26",
-        "4e7000ca979cda0a",
-        "dca93a2dd0d89bb0",
-        "7ed3f03dba6025a0",
-        "5fed41857208f0b8"
+        "70d75bbb4fc585df",
+        "d338db1963cbf480",
+        "68dfcc736eef70aa",
+        "c177545d358dd696",
+        "8157958660163258",
+        "2a1930de4b9c4006",
+        "ad05a2a262f70eb7",
+        "7b037f9fb37bd2cf",
+        "f0787280e50f52a0"
       ],
       "events": [
         [
@@ -1275,15 +1275,15 @@
     "a loop's head, named, integer then number | hostValue null": {
       "ended": "halted",
       "records": [
-        "2ec8f8c5898a46cf",
-        "cdddf3fb8ac5aec8",
-        "38259dc3ef95ce84",
-        "7cd611dadf739c9c",
-        "cab778e54cfd5b4c",
-        "b817f23d3393b55c",
-        "52f33597e3835423",
-        "4b582d545549afec",
-        "53878c39b4d807be"
+        "761d55cda365b170",
+        "a66aef577be107ed",
+        "607ec1e9b8f12d70",
+        "21b2d70da23a8361",
+        "0219ebca93338d42",
+        "525ecf120d9a2f01",
+        "b494804380b7e305",
+        "6d8da0c17f580e37",
+        "26e9612479a61d2a"
       ],
       "events": [
         [
@@ -1697,15 +1697,15 @@
     "a loop's head, named, integer then other integer | hostValue null": {
       "ended": "halted",
       "records": [
-        "2ec8f8c5898a46cf",
-        "cdddf3fb8ac5aec8",
-        "970a983d1ea426f1",
-        "81e3ee496e693e9a",
-        "80d5d2b2e87486b7",
-        "4f8bdbddac70026b",
-        "ab8370fa347b1c7c",
-        "48f87b4a672cc7ab",
-        "ce32ce9783e5660f"
+        "761d55cda365b170",
+        "a66aef577be107ed",
+        "7e40920a7eda2835",
+        "a819062abc676998",
+        "a4e2e85484e552c4",
+        "57dfe35626a287c6",
+        "6c6e164c09d2340c",
+        "b0e7f3ca1e0c79fc",
+        "dbe8dfbf5926c31e"
       ],
       "events": [
         [
@@ -2119,15 +2119,15 @@
     "a loop's head, named, integer then text | hostValue null": {
       "ended": "halted",
       "records": [
-        "2ec8f8c5898a46cf",
-        "cdddf3fb8ac5aec8",
-        "dd55ceadcf3db011",
-        "7cd611dadf739c9c",
-        "cab778e54cfd5b4c",
-        "b817f23d3393b55c",
-        "52f33597e3835423",
-        "4b582d545549afec",
-        "53878c39b4d807be"
+        "761d55cda365b170",
+        "a66aef577be107ed",
+        "8ced7ab115170931",
+        "21b2d70da23a8361",
+        "0219ebca93338d42",
+        "525ecf120d9a2f01",
+        "b494804380b7e305",
+        "6d8da0c17f580e37",
+        "26e9612479a61d2a"
       ],
       "events": [
         [
@@ -2541,15 +2541,15 @@
     "a loop's head, positional, integer then number | hostValue null": {
       "ended": "halted",
       "records": [
-        "09c40422621073db",
-        "977ae9d199ba0133",
-        "850725eef1fa1ffb",
-        "0fa2db4464d0e6e7",
-        "472657c107c6dac0",
-        "79fd6c3bb906270c",
-        "d00937b92eef40e4",
-        "f92a4f93da539870",
-        "f0e4bdaf8dc35c14"
+        "3ee51cdf55778864",
+        "fff961fdc247cfc8",
+        "a01ca878b7c2183c",
+        "21b16577e112bdc5",
+        "d3ded10a402adb7d",
+        "ad7b6a4337bfafb6",
+        "f3e867dfd0b7c30a",
+        "e3f744a058386e8d",
+        "c7b2a15389c4ea5e"
       ],
       "events": [
         [
@@ -2963,15 +2963,15 @@
     "a loop's head, positional, integer then other integer | hostValue null": {
       "ended": "halted",
       "records": [
-        "09c40422621073db",
-        "977ae9d199ba0133",
-        "8d83052be6da8fc6",
-        "09274f6458de01d0",
-        "91e112024b0bbe4e",
-        "431bd05696d81e53",
-        "c0054c588f0b4251",
-        "febc06047b1acfb8",
-        "e29f09edbb2dabeb"
+        "3ee51cdf55778864",
+        "fff961fdc247cfc8",
+        "6023a081e5e4eb7f",
+        "f0525bed68e248ba",
+        "74f5da875588378d",
+        "acc215c8a97b19f5",
+        "2d039f2777dfa197",
+        "e56e9b2de712df9d",
+        "66de7ed1e5495af7"
       ],
       "events": [
         [
@@ -3385,15 +3385,15 @@
     "a loop's head, positional, integer then text | hostValue null": {
       "ended": "halted",
       "records": [
-        "09c40422621073db",
-        "977ae9d199ba0133",
-        "af0324cb2626789f",
-        "0fa2db4464d0e6e7",
-        "472657c107c6dac0",
-        "79fd6c3bb906270c",
-        "d00937b92eef40e4",
-        "f92a4f93da539870",
-        "f0e4bdaf8dc35c14"
+        "3ee51cdf55778864",
+        "fff961fdc247cfc8",
+        "ff13772669cb7127",
+        "21b16577e112bdc5",
+        "d3ded10a402adb7d",
+        "ad7b6a4337bfafb6",
+        "f3e867dfd0b7c30a",
+        "e3f744a058386e8d",
+        "c7b2a15389c4ea5e"
       ],
       "events": [
         [
@@ -3807,13 +3807,13 @@
     "another function's default, grouped, integer then number | hostValue null": {
       "ended": "halted",
       "records": [
-        "166b8aa1ad2036f1",
-        "908a7372e4614df9",
-        "0512ba9d5767ccd4",
-        "6166f11e4c8a6ace",
-        "044bca1252935bfa",
-        "9d8c93cc2f3d8f00",
-        "a06b07a499560085"
+        "38997cf78ca826b3",
+        "3ef5460ec6bc9ae7",
+        "e36ebbce15cce936",
+        "30eb3cceae4a955a",
+        "dd0ea6a81f33a892",
+        "0369516e08867c48",
+        "afcdd0c087d11056"
       ],
       "events": [
         [
@@ -4130,13 +4130,13 @@
     "another function's default, grouped, integer then other integer | hostValue null": {
       "ended": "halted",
       "records": [
-        "5f45e59ac1c2b62b",
-        "cc687500ced0fe6b",
-        "ad029732de873e57",
-        "34b5cdff28438a3a",
-        "e55c14d80217e35d",
-        "4207288e0e0926d2",
-        "80aed5747f9b8071"
+        "976acf75082a1510",
+        "cf4a0e6507fe80a2",
+        "91e27e2b1a9d04e0",
+        "ecf5c0f40930a956",
+        "8fb4a39e3adeb77d",
+        "cabbe1045101b183",
+        "be89bd0fcdd2d511"
       ],
       "events": [
         [
@@ -4453,13 +4453,13 @@
     "another function's default, grouped, integer then text | hostValue null": {
       "ended": "halted",
       "records": [
-        "166b8aa1ad2036f1",
-        "908a7372e4614df9",
-        "6eeec82fac8f0bdc",
-        "6166f11e4c8a6ace",
-        "044bca1252935bfa",
-        "9d8c93cc2f3d8f00",
-        "a06b07a499560085"
+        "38997cf78ca826b3",
+        "3ef5460ec6bc9ae7",
+        "9504658451f13d1f",
+        "30eb3cceae4a955a",
+        "dd0ea6a81f33a892",
+        "0369516e08867c48",
+        "afcdd0c087d11056"
       ],
       "events": [
         [
@@ -4776,13 +4776,13 @@
     "another function's default, named, integer then number | hostValue null": {
       "ended": "halted",
       "records": [
-        "cbd3e3a31f7e8b1a",
-        "929c287323ce8805",
-        "8ef0eae9c4c25d11",
-        "f55450addcd9991a",
-        "e55c14d80217e35d",
-        "4207288e0e0926d2",
-        "80aed5747f9b8071"
+        "04c670449c523019",
+        "21a3a29a8164ee46",
+        "60099cc58696a680",
+        "348065950206aac2",
+        "8fb4a39e3adeb77d",
+        "cabbe1045101b183",
+        "be89bd0fcdd2d511"
       ],
       "events": [
         [
@@ -5099,13 +5099,13 @@
     "another function's default, named, integer then other integer | hostValue null": {
       "ended": "halted",
       "records": [
-        "078398f06584ae4d",
-        "f429b1153da37bc2",
-        "a979a0978160fc1a",
-        "23db1ab342657aa3",
-        "d07ea8bccfbac893",
-        "e63cc89507625f21",
-        "44bda5f93d8801fc"
+        "559b4b6602524640",
+        "f4aac02200c7b4f2",
+        "08b4b2b9649da935",
+        "182cd414ce33301d",
+        "cdb15b284016384a",
+        "1b49b39d9d5d0940",
+        "de5b2e04b3002d6a"
       ],
       "events": [
         [
@@ -5422,13 +5422,13 @@
     "another function's default, named, integer then text | hostValue null": {
       "ended": "halted",
       "records": [
-        "cbd3e3a31f7e8b1a",
-        "929c287323ce8805",
-        "6ec0d5bd02c832bd",
-        "f55450addcd9991a",
-        "e55c14d80217e35d",
-        "4207288e0e0926d2",
-        "80aed5747f9b8071"
+        "04c670449c523019",
+        "21a3a29a8164ee46",
+        "3235e545794b6c02",
+        "348065950206aac2",
+        "8fb4a39e3adeb77d",
+        "cabbe1045101b183",
+        "be89bd0fcdd2d511"
       ],
       "events": [
         [
@@ -5745,13 +5745,13 @@
     "another function's default, positional, integer then number | hostValue null": {
       "ended": "halted",
       "records": [
-        "1863085d34e59dda",
-        "41769f4a82db31fb",
-        "1dcb78d7b4ad5279",
-        "8f41ce4aa582cdd5",
-        "eef165f3e7c0fe92",
-        "ccf9de84c7135868",
-        "f38b4d4724fabba9"
+        "0d00710abc81c8cd",
+        "fdf897ac317a0654",
+        "49e626b2b00e38e7",
+        "49b61c532a761601",
+        "a581555f81b24307",
+        "9f5276d2319d8e79",
+        "6623de7aace060a0"
       ],
       "events": [
         [
@@ -6068,13 +6068,13 @@
     "another function's default, positional, integer then other integer | hostValue null": {
       "ended": "halted",
       "records": [
-        "2b30ac0a7ff79e82",
-        "782bb30b150bb17e",
-        "44dfd4c6b98a3498",
-        "9d2f534bb42f7c81",
-        "f2ed59bcd3e65c07",
-        "e43210a4e6196e80",
-        "b0448fbc1129f8de"
+        "2740573dc8f1d776",
+        "9df243b234296941",
+        "ccc427c499912619",
+        "b9b686e38278cfe6",
+        "7e5d0070ed97a2f0",
+        "0d6d2c303108c76d",
+        "932ca1220c74aac6"
       ],
       "events": [
         [
@@ -6391,13 +6391,13 @@
     "another function's default, positional, integer then text | hostValue null": {
       "ended": "halted",
       "records": [
-        "1863085d34e59dda",
-        "41769f4a82db31fb",
-        "5a00b0bd7872cc7b",
-        "8f41ce4aa582cdd5",
-        "eef165f3e7c0fe92",
-        "ccf9de84c7135868",
-        "f38b4d4724fabba9"
+        "0d00710abc81c8cd",
+        "fdf897ac317a0654",
+        "b87611319fef948c",
+        "49b61c532a761601",
+        "a581555f81b24307",
+        "9f5276d2319d8e79",
+        "6623de7aace060a0"
       ],
       "events": [
         [
@@ -6714,7 +6714,7 @@
     "the actual a host value | hostValue null": {
       "ended": "failed",
       "records": [
-        "d487ed4844b60c0f"
+        "3563b77fdda9d088"
       ],
       "events": [
         [

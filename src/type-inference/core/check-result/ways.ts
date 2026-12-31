@@ -103,9 +103,7 @@ export function publishedWays(
         speaker !== undefined
           ? []
           : node.kind === "interactionExpression"
-            ? node.interactionKind === "choice"
-              ? choiceButtons(node, fold)?.map((button) => button.value)
-              : undefined
+            ? choiceButtons(node, fold)?.map((button) => button.value)
             : wrap(fold.scalar(node));
       listing =
         values === undefined

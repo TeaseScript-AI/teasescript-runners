@@ -32,7 +32,7 @@ function textsOf(ui) {
     case "choice":
       return ui.options.map(({ text }) => text);
     case "button":
-      return [ui.buttonLabel];
+      return [ui.text];
     case "image":
       return ui.allowSkip ? ["Skip"] : [];
     default:

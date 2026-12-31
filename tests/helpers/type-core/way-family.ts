@@ -193,7 +193,7 @@ const DOMAINS: readonly Domain[] = [
   },
   {
     name: "boolean buttons",
-    producer: "askChoice true",
+    producer: "askChoice [true]",
     holding: { kind: "listed", values: [true] },
     literals: [w("true", true), w("false", false)],
     other: "= false",
@@ -234,7 +234,7 @@ const DOMAINS: readonly Domain[] = [
   },
   {
     name: "an asked boolean",
-    producer: 'askBoolean "q"',
+    producer: 'askChoice "q"',
     holding: { kind: "listed", values: [true, false] },
     literals: [w("true", true), w("false", false)],
     other: "= false",
@@ -542,11 +542,8 @@ export function rows(): Row[] {
         // (an operand's way reads its left side's answer as an `if` does, so one route of each suffices; `and` runs its
         // right side after a true left side, `or` after a false one)
         if (form === "and" || form === "or" || route !== "in place") continue;
-        row("operand", `${form}, and`, `let r = (${source}) and askBoolean "x"`, truth);
-        row("operand", `${form}, or`, `let r = (${source}) or askBoolean "x"`, [
-          truth[1],
-          truth[0],
-        ]);
+        row("operand", `${form}, and`, `let r = (${source}) and askChoice "x"`, truth);
+        row("operand", `${form}, or`, `let r = (${source}) or askChoice "x"`, [truth[1], truth[0]]);
       }
       for (const { source, form, truth } of conditions(
         subject,
@@ -595,8 +592,8 @@ function conditions(
   for (const type of ["integer", "string?"].map(typeCase)) {
     const test = tested("type", `${subject} is ${type.source}`, type.passes);
     list.push(
-      { source: `(${test.source}) and askBoolean "k"`, form: "and", truth: [test.truth[0], true] },
-      { source: `(${test.source}) or askBoolean "k"`, form: "or", truth: [true, test.truth[1]] },
+      { source: `(${test.source}) and askChoice "k"`, form: "and", truth: [test.truth[0], true] },
+      { source: `(${test.source}) or askChoice "k"`, form: "or", truth: [true, test.truth[1]] },
     );
   }
   return list;

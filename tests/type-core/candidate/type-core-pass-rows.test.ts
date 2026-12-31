@@ -131,7 +131,8 @@ function pairs(row: SyntaxKind): { readonly command: string; readonly operand: s
     .flatMap((template) =>
       NESTED_OPERANDS.map((nested) => ({
         command: template.replace("hostValue", nested),
-        operand: nested,
+        // (a button's own text: its object is the operand)
+        operand: template.includes("{ text: hostValue }") ? `{ text: ${nested} }` : nested,
       })),
     );
 }

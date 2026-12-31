@@ -1,7 +1,7 @@
 // S10 part 2a: k nullable integer subjects, a reset function, conditional null writes, k guarded reset calls and k
 // switch demands, at k = 64 to 1,024 (`scale.mjs`, run by `scale-series.mjs`).
 function source(k) {
-  const lines = ['let bypass = askBoolean "skip reset?"'];
+  const lines = ['let bypass = askChoice "skip reset?"'];
   for (let i = 0; i < k; i++) lines.push(`let subject${i}: integer? = 12`);
   lines.push("function resetAll {");
   for (let i = 0; i < k; i++) lines.push(`subject${i} = 12`);
@@ -32,5 +32,5 @@ export const recorded = {
     ],
   ],
   sources: 5,
-  sha256: "0e2ea718fbfd1ce195d8e49a40c1e9cc60e3c3679a553b17b793eb95653a2ea7",
+  sha256: "455ab8d4054321e9f4ed42b6f794b538efd83fc3e74a572929a3b2092e78c95b",
 };

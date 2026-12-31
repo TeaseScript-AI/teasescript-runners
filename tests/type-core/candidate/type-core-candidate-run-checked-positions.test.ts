@@ -662,17 +662,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
       ],
     ]),
   ),
-  "interactionExpression askBoolean.question": fieldText("let r = askBoolean (_)", "askBoolean"),
-  "interactionExpression askBoolean.yesText": fieldText(
-    'let r = askBoolean "Q?", yesText: (_)',
-    "askBoolean",
-    () => ["Q?"],
-  ),
-  "interactionExpression askBoolean.noText": fieldText(
-    'let r = askBoolean "Q?", noText: (_)',
-    "askBoolean",
-    () => ["Q?"],
-  ),
   "interactionExpression askChoice.question": fieldText(
     'let r = askChoice "A", "B", message: (_)',
     UNSETTLED,
@@ -717,6 +706,12 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     ...fieldText("let b = showButton _", "showButton", () => []),
     unparenthesized: true,
   },
+  "showButtonStatement caption": fieldText("showButton { text: (_) }", "showButton", () => []),
+  "showButtonExpression caption": fieldText(
+    "let b = showButton { text: (_) }",
+    "showButton",
+    () => [],
+  ),
   "showPopupStatement message": fieldText("showPopup (_)", "showPopup", () => []),
   "showPopupStatement buttonText": fieldText(
     'showPopup("m", buttonText: (_))',
@@ -816,6 +811,12 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
   ),
   "showPermanentButtonExpression text": goesOn(
     fieldText('let b = showPermanentButton (_) {\n  say "x"\n}', "showPermanentButton"),
+  ),
+  "showPermanentButtonStatement caption": goesOn(
+    fieldText('showPermanentButton { text: (_) } {\n  say "x"\n}', "showPermanentButton"),
+  ),
+  "showPermanentButtonExpression caption": goesOn(
+    fieldText('let b = showPermanentButton { text: (_) } {\n  say "x"\n}', "showPermanentButton"),
   ),
   // (V30 §19: a choice's button shows its option, or its choice object's `text`, as `${…}` does; these options return
   // the value written before `:`; a list or a set option gives one button per element, of which none is a list or a
@@ -962,6 +963,20 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
   "showButtonExpression background": button('let b = showButton "Go", background: _', '"gold"', [
     ["red", []],
   ]),
+  "showPermanentButtonStatement background": goesOn({
+    ...button('showPermanentButton "Go", background: _ {\n  say "x"\n}', '"gold"', [
+      ["red", []],
+      ["nope", "TSR052"],
+    ]),
+    faultAt: "showPermanentButton",
+  }),
+  "showPermanentButtonExpression background": goesOn({
+    ...button('let b = showPermanentButton "Go", background: _ {\n  say "x"\n}', '"gold"', [
+      ["red", []],
+      ["nope", "TSR052"],
+    ]),
+    faultAt: "showPermanentButton",
+  }),
   // (V30 §21: a timeout is an exact duration greater than zero; any other value, a calendar one too, is an error)
   "showButtonStatement timeout": button('showButton "Go", timeout: _', "2 ms", [
     [wholeDuration(2), []],
@@ -1393,11 +1408,18 @@ function played(plan: InstructionPlan, hostValue: SerializableRuntimeValue, wait
   };
 }
 
+/** Positions where outside data is an error, so that only a possible `null` or a type the analysis lost lifts there. */
+const OUTSIDE_ERRS: ReadonlySet<string> = new Set([
+  // ("the only option of askChoice is a list or set …" and "an only option that brings null …" play it, V30 §20)
+  "interactionExpression askChoice.only",
+]);
+
 test("every position the route plans past with TSV078 has its witness, and no other (#5691)", () => {
   const lifted = Object.entries(OPERAND_POSITIONS).flatMap(([kind, positions]) =>
     Object.keys(positions)
       .filter((position) => runCheckedPosition(kind, position))
-      .map((position) => `${kind} ${position}`),
+      .map((position) => `${kind} ${position}`)
+      .filter((position) => !OUTSIDE_ERRS.has(position)),
   );
   assert.deepEqual(lifted.sort(), Object.keys(WITNESSES).sort());
 });

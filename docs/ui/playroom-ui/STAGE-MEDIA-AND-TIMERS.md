@@ -224,8 +224,10 @@ controls and status", while its content scrolls (#8635).
 ### Background controls and status
 
 Permanent buttons ([V30 §28](../../specifications/accepted-syntaxes-v30.md#28-permanent-buttons)) are the implemented
-momentary buttons. Toggles, selects, and status items are not yet implemented; the development preview demonstrates
-them only as local fixtures while the script shows no permanent button.
+momentary buttons. One that the script colours takes that colour as a foreground button does
+([Action button design rationale](ANSWER-AND-USE-DIALOGS.md#action-button-design-rationale)). Toggles, selects, and
+status items are not yet implemented; the development preview demonstrates them only as local fixtures while the script
+shows no permanent button.
 
 The Standard rail presentation supports:
 
