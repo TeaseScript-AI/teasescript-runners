@@ -116,6 +116,7 @@ const FIELD_FORMS: ReadonlyMap<string, string> = new Map([
   ["keywords", 'keywords: "…"'],
 ]);
 const FIELDS: readonly string[] = [...FIELD_FORMS.keys()];
+const LIST_FIELDS: readonly string[] = ["tags", "keywords"];
 
 /** What the parser says at `HeaderReadResult.wrongOpening`. */
 export const HEADER_LINE_MESSAGE =
@@ -284,18 +285,22 @@ class HeaderReader {
   }
 
   #readValue(name: Token, values: HeaderValues): void {
-    if (!this.#readFieldValue(name, values)) {
-      this.#skipLine();
-      return;
-    }
-    if (!this.#atLineEnd()) {
-      this.#report(
-        headerDiagnosticCode.expectedLineEnd,
-        `Expected the end of the line after the header field '${name.lexeme}'.`,
-        this.#peek().span,
-      );
-      this.#skipLine();
-    }
+    do {
+      if (!this.#readFieldValue(name, values)) this.#skipLine();
+      else if (!this.#atLineEnd()) {
+        this.#report(
+          headerDiagnosticCode.expectedLineEnd,
+          `Expected the end of the line after the header field '${name.lexeme}'.`,
+          this.#peek().span,
+        );
+        this.#skipLine();
+      }
+    } while (LIST_FIELDS.includes(name.lexeme) && this.#behindLastComma());
+  }
+
+  /** Whether a comma ends the line just read, which only a line with an error leaves: the list goes on below it. */
+  #behindLastComma(): boolean {
+    return this.#peek(-1).kind === TokenKind.Comma && this.#peek().kind === TokenKind.Newline;
   }
 
   /** Whether a value stood behind the field's `:` and was read whole; a version is judged by the name pass alone. */
