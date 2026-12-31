@@ -115,9 +115,9 @@ if total > 4 { say "Five" }
 
 - **Fails:** declaring a keyword, type name or built-in. Keywords: `let const function return if else switch case
   default repeat for in while break continue noInterrupts and or not set true false null speaker say as label goto
-  call end exit global tagged save load delete is otherwise`. Words such as `async`, `hidden`, `times`, `at`,
-  `finish` and `calendar` are special only in their own construct. A keyword can still name a property or a named
-  argument (`options.default`).
+  call end exit global enum tagged save load delete is otherwise`. Words such as `async`, `hidden`, `times`, `at`,
+  `finish` and `calendar` are special only in their own construct. A keyword can still name a property, an entry of an
+  enum or a named argument (`options.default`).
 - **Status:** Implemented ·
   [§38](specifications/accepted-syntaxes-v30.md#38-keywords-and-protected-built-ins)
 
@@ -437,16 +437,20 @@ rope.raise(1)
 say "${rope.name} is at level ${rope.level}."
 ```
 
-### Enums: `enum` (not built)
+### Enums: `enum`
 
-**Syntax:** `enum Name { a { field: v } b { field: v } }` · `Name.a` · `Name.toObject()` `.toDict()` `.toList()`
-`.toSet()` · `mine[entry]`
+**Syntax:** `enum Name { a, b }` · `enum Name { a { field: v } }`, each entry on its own line or after a comma ·
+`Name.a` · `Name.toObject()` `.toDict()` `.toList()` `.toSet()` · `mine[entry]`
 
 - **Gives:** a fixed list of entries, with data at each where wanted. A variable holds which entry it is, or `null` for
   none yet; its data can be read. `toObject()` and `toDict()` give data of your own that you can change, `toList()` and
   `toSet()` the entries. `"${entry}"` is the entry's name.
-- **Fails:** changing the data of an entry itself.
-- **Status:** Not built: #7581 · [ADR 0041](decisions/0041-enums.md)
+- **Fails:** changing the data of an entry itself; an entry or a field twice; data with a variable, a call other than
+  `script("…")`, a question or a text with `${…}`; a field with another type in another entry; an entry that the enum
+  does not have; an enum in a block; the enum's name for anything else in the file but a label or a name inside a
+  `global function`.
+- **Status:** Partly built: the declaration. Every use of an enum, also as a type, is an error yet (#9514) ·
+  [enums](specifications/accepted-syntaxes-v30.md#enums), [ADR 0041](decisions/0041-enums.md)
 
 ```tease
 enum Exercise {
