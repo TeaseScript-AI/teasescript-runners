@@ -75,7 +75,7 @@ export function undeclaredSpeakerProperty(
   return fault(
     "TSR017",
     missingSpeakerPropertyMessage(
-      { speaker, name, sources: [], example: speaker },
+      { speaker, name, sources: [] },
       { kind: "never", properties, names },
     ),
     span,

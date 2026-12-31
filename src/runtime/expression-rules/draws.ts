@@ -134,12 +134,11 @@ export function matchTagQuery(
     context.trace?.readState(stateKey("photos"), null, null, null, false);
   }
   if (query.select === "list") return { kind: "list", items: found };
-  if (found.length === 0)
-    throw fault(
-      "TSR082",
-      query.catalog === "scripts" ? "No file has these tags." : "No image has these tags.",
-      query.span,
-    );
+  if (found.length === 0) {
+    // V30 "Tagged selection": without an image the script goes on; without a file it has nowhere to go on.
+    if (query.catalog === "images") return null;
+    throw fault("TSR082", "No file has these tags.", query.span);
+  }
   return found[drawIndex(context, query.span, "tagQuery", found, (index) => found[index]!)]!;
 }
 
