@@ -110,9 +110,18 @@ export async function publishedFilesScenario(cdp) {
       await navigate(cdp, address);
       await refused(cdp, reason, `At the start, ${what}`);
     };
-    const inParent = async (reason, what) => {
+    // The parent page reads the manifest alone: its hallway offers Start, whose room refuses the table.
+    const inParent = async (_reason, what) => {
+      const start = '.hallway:not([hidden]) [data-hallway-entry="start"]:not([aria-disabled])';
       await navigate(cdp, `http://127.0.0.1:${parent.address().port}/?package=${ID}`);
-      await refused(cdp, reason, `In the parent page, ${what}`);
+      await waitFor(cdp, visible(start), 15_000, `In the parent page, ${what}: no Start`);
+      await physicalClick(cdp, start);
+      await waitFor(
+        cdp,
+        `document.querySelector('.tab-message')?.dataset.tabView === 'failed'`,
+        15_000,
+        `In the parent page, ${what}: the room opened`,
+      );
     };
     const inDebug = async (reason, what) => {
       await navigate(cdp, address);
