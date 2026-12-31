@@ -21,7 +21,6 @@ import {
   type UnitPlan,
 } from "../../plan/model.js";
 import { canonicalRegexFlags } from "../../regex.js";
-import { enumData } from "../../semantic/enum-data.js";
 import { sourceSpanToPlanLocation } from "../../plan/source-location.js";
 import {
   isAskImageCall,
@@ -87,7 +86,7 @@ export function compileExpression(
   const work: { expression: Expression; expanded: boolean }[] = [{ expression, expanded: false }];
   while (work.length) {
     const frame = work.pop()!;
-    const current = enumData(unwrap(frame.expression));
+    const current = unwrap(frame.expression);
     if (frame.expanded) {
       const plan = assembleExpression(current, child, typeChecks, core);
       const cellCheck = core.cellChecks?.get(current);
@@ -105,7 +104,7 @@ export function compileExpression(
   }
   return child(expression);
   function child(expression: Expression): ExpressionPlan {
-    return plans.get(enumData(unwrap(expression)))!;
+    return plans.get(unwrap(expression))!;
   }
 }
 

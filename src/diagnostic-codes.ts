@@ -196,7 +196,7 @@ export const DIAGNOSTIC_CODES = {
     ...entry(["name pass", "type checker"], "error", "Duplicate property or key", DOCS.values),
     shared: {
       parts: [
-        "a property name that a speaker declaration or an object literal gives twice, or an entry that an enum does " +
+        "a property name that a speaker declaration or an object literal gives twice " +
           "(`duplicateEntryMessage`)",
         "the same rule with the same text for a key whose text a dict literal writes twice; " +
           "a key from a variable is not compared",
@@ -252,7 +252,7 @@ export const DIAGNOSTIC_CODES = {
   TSV024: entry(["name pass"], "error", "Missing argument", DOCS.values),
   TSV025: entry(["name pass"], "error", "Default that uses a later parameter", DOCS.values),
   TSV026: entry(["name pass"], "error", "Assignment to a function", DOCS.values),
-  TSV028: entry(["name pass"], "error", "Function, built-in or enum used as a value", DOCS.values),
+  TSV028: entry(["name pass"], "error", "Function or built-in used as a value", DOCS.values),
   TSV029: entry(["type checker"], "error", "Invalid choice", DOCS.values),
   TSV032: entry(["name pass"], "error", "Blocking command in a parameter default", DOCS.values),
   TSV033: entry(["name pass"], "error", "Invalid timer or handler return", DOCS.values),
@@ -468,8 +468,6 @@ export const DIAGNOSTIC_CODES = {
     "Value the compiler cannot check here yet, checked when the script runs",
     DOCS.values,
   ),
-  TSV085: entry(["name pass"], "error", "Entry or data that an enum does not have", DOCS.values),
-  TSV086: entry(["name pass"], "error", "Enum data that is not fixed", DOCS.values),
 
   TST001: entry(["parser"], "error", "Invalid tag query", DOCS.tags),
   TST002: entry(["type checker"], "error", "Tag query that matches nothing", DOCS.tags),

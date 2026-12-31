@@ -521,7 +521,6 @@ export class InstructionCompiler {
         this.#emitTransfer("call", statement.target, statement.span);
         return;
       case "letStatement": {
-        if (statement.ofEnum !== undefined) return;
         const initializer = unwrap(statement.initializer);
         if (initializer.kind === "playMediaExpression") {
           this.selfHandleByInitializer.set(initializer, statement.name.name);

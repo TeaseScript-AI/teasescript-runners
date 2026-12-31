@@ -10,7 +10,8 @@ skips a side of a test, what a followed variable leaves out, and following into 
 small exceptions of 2026-11-29 (rules 1.5, 1.10, and 1.11), a value that perhaps does not fit though its type does
 (rule 1.10), comparing something missing, and a misspelled name (rule 4.6), and `default: null` without a written type
 (rule 6.2); #9308, a value from outside in a sentence (rule 1.7); #9359, only the odd part of a save or JSON is lost,
-and a list that fits no side of a union (rules 2.6 and 6.5); #9418, a story without an end (rule 1.10); and the strict
+and a list that fits no side of a union (rules 2.6 and 6.5); #9418 and #9564, a scene without an end, and one that is
+missing or empty (rules 1.10 and 1.11); #9550, what a timer or button block knows (rules 1.3 and 5.5); and the strict
 setting with its categories and levels (rule 1.10).
 **Decision source:** Owner decisions in issues #504 and #536 (dicts) (2026-10-04); §6: Owner decision, 2026-10-07; the
 rules for the new type checker (O4): Owner decisions of 2026-10-19 to 2026-10-25; where an integer is required and
@@ -44,7 +45,9 @@ written union, and unknown data follow without a test too, and a `number` where 
 1.7, 1.9, 1.10, 2.2, 2.6, 3.5, 5.6, and 7.4), and the small exceptions of 2026-11-29 (rules 1.5, 1.10, and 1.11): Owner
 decisions of 2026-12-29 (#9369); a value that perhaps does not fit, how strict is set, and its categories (rule 1.10), a
 list that fits no side of a union (rule 2.6), comparing something missing (rule 4.6), and `default: null` without a
-written type (rule 6.2): Owner decisions of 2026-12-30 (#7927, comments 196797 and 197195)
+written type (rule 6.2): Owner decisions of 2026-12-30 (#7927, comments 196797 and 197195); what strict is for, and a
+scene that is not there yet (rules 1.10 and 1.11): Owner decisions of 2026-12-30 (#9564, comment 200889); what a timer
+or button block knows (rule 5.5): Owner decision of 2026-12-30 (#9550, comments 200466 and 200467)
 
 Since #5692 the compiler checks these rules with the new type checker, as V30's transition note says. What stands here
 as the compiler coordinator's reading with a comment on #7927 binds that build; today's compiler may answer otherwise.
@@ -164,7 +167,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    integers, also where it is empty". Two more readings of the coordinator:
    - The element type that a copy carries is one that a store can have given the list on some way to the copy: in a
      straight line a store before it, in a loop also one later in the loop's body, and in the body of a function or a
-     block any store that may run. With `let picks = []` at the top and a function that starts with `let mine = picks`,
+     block any store that may run (when #9550 builds rule 5.5, for a block only a store whose value can still stand
+     there when the block starts). With `let picks = []` at the top and a function that starts with `let mine = picks`,
      `mine = [1]` there is no error in a call that comes before the first `picks = ["a"]`: the compiler says nothing
      where it can show that `picks` is still empty at every call, and where it is not sure it warns and the script
      checks when it runs (comment 195417, point 3, on the advice of the research for the owner's assistant). In a
@@ -631,8 +635,15 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     not been counted, and how the compiler looks for such a play, and what that may cost at a compile, is not settled.
     Not built: #7927.
 
-    **A story without an end is a warning on normal and an error on strict** (owner, 2026-12-30). [ADR
-    0022](0022-multi-file-scripts.md) §4.5 has it. Not built: #9418.
+    **Where the story goes next may still be open, on strict too: a warning** (owner, 2026-12-30). A scene that is
+    missing, empty or without an end is no error, also where the compiler is sure that the play stops there; publishing
+    is refused while one is left. [ADR 0022](0022-multi-file-scripts.md) §4.5 has it. Not built: #9418 and #9564.
+
+    **It says what strict is for:** "Want dan zit je op strikt omdat je de types goed wilt hebben" (for then you are on
+    strict because you want to have the types right), and not to hear that the story is unfinished: "denk je van ja, dat
+    weet ik ook. Ik ben net bezig hem aan te maken" (you think, yes, I know that; I am just making it). "strikt hoef je
+    niet per se irritant te betekenen" (strict does not have to mean irritating). Their assistant put it back to them
+    as: strict is about whether your code is right, not about whether you are done.
 
     **Strict stands in the header of `main.tease`, for the whole Tease,** and the Writer's Den shows it as a switch and
     writes the line (owner, 2026-12-30; #7927, comment 196797):
@@ -939,7 +950,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
       until #7927 builds rule 1.10, a property written twice in one object;
     - syntax, with it a regex that does not parse, a `case` value that is invalid or, until #7927 builds rule 1.10, that
       repeats or overlaps an earlier one (V30 §32), and a `from:` pattern that is no path of the package;
-    - transfers, with the `from:` of a `goto tagged` or `call tagged` that matches no file.
+    - transfers, with the `from:` of a `goto tagged` or `call tagged` that matches no file. When #9564 builds ADR 0022
+      §4.5, only those stay that no new file or label can make right, such as a path that leaves the package.
 
     The counts, the property, the regex, the `case` value and the pattern are the compiler coordinator's reading
     (decision 142993 on #7728): they are found before anything knows what can run, or no plan can hold them.
@@ -1306,10 +1318,33 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    does not inherit the checks of the code around it; V30 §13 says what a use there gets. That changes for a function
    where values are followed into calls (rule 1.11): a use in its body that then surely goes well at every call that may
    run gets nothing (rule 1.10). It is the reading of the compiler coordinator and the owner's assistant of those two
-   decisions, not the owner's words. For a timer, media, or button block nothing changes, since it starts at a moment
-   that the code around it does not fix. What a constant's declaration shows of its ordinary value is no such check and
+   decisions, not the owner's words. What a constant's declaration shows of its ordinary value is no such check and
    holds there too, as nothing else gives it a value (V30 §12; the compiler coordinator's reading, #7927, comment
    190558, point 2).
+
+   **A timer or button block knows what stands in a variable at the line that starts or shows it, if we can build it**
+   (owner, 2026-12-30; #9550). "ik wil het wel graag. Dus als jullie het voor elkaar krijgen om het erin te krijgen, dan
+   is dat mooi en dan moeten we de regel aanpassen dat het daar zo hoort" (I would like to have it; so if you manage to
+   get it in, that is good, and then we must change the rule to say so). That such a block takes nothing over from the
+   code around it was only a technical limit, met in the old type checker, "niet omdat ik het niet wou" (not because I
+   did not want it). They were shown this script, which gets a needless message:
+
+   ```text
+   let name = null
+   name = "Ann"
+   showPermanentButton "Greet" {
+       say "Hello " + name, instant
+   }
+   ```
+
+   They were told: the block goes by what holds when the button appears, and by everything that can still change after
+   that, so with `name = null` further on the warning stays, and rightly; it is to hold for sound and video too; and
+   where it does not work for some cases, the warning stays there.
+
+   The wording that a prototype gives it, for the build, and not the owner's: a block begins with what its variables
+   hold once the line that starts or shows it is done, or with what any store that may run after that line puts there,
+   in the script or in a block, its own included. Where the compiler cannot tell whether a store comes later, it counts
+   as later (#9550, comment 200704). Not built: #9550; until then nothing of this changes.
 6. A use that needs a check is a compile error when the compiler proves it invalid. When some route to it has no check,
    it gets a warning and is checked when the script runs (owner, 2026-12-29; rule 1.10). Not built: #7927; until then
    that is a compile error too.
