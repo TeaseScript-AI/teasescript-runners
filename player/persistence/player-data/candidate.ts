@@ -1,4 +1,4 @@
-import { serializeValidatedRuntimeJson } from "../../../src/canonical-json.js";
+import type { SerializableRuntimeValue } from "../../../src/index.js";
 import { textSha256 } from "../../../src/text-hash.js";
 import type { SaveRead } from "../../../src/generated-route.js";
 import type { HistoryMarks } from "../../debug/debug-history-marks.js";
@@ -9,7 +9,12 @@ import {
 } from "../../media/captured-media.js";
 import type { RecordingLink } from "../debug-recording/recording-link.js";
 import { capturedMediaReferencesInData, sessionEvents } from "../kept-sessions.js";
-import { admittedStorageEntries } from "../script-storage.js";
+import {
+  admittedStorageEntries,
+  savedValuesOf,
+  storedEntries,
+  storedText,
+} from "../script-storage.js";
 import type { MediaRecord, Payload, Refusal } from "./contract.js";
 import type { Room } from "./database.js";
 
@@ -48,7 +53,7 @@ export interface BuildAuthority {
 type SaveRefused = { readonly refusal: "wrongBuild" | "malformed"; readonly error?: unknown };
 
 /**
- * Whether `keptOffer` offers Continue for `session` on `build`: Clear's review and the export's session offer take it.
+ * Whether `keptOffer` offers Continue for `session` on `build`: the export's session offer takes it.
  */
 export const continuable = (...of: Parameters<typeof keptOffer>): boolean =>
   keptOffer(...of).entry === "continue";
@@ -101,6 +106,8 @@ export interface KeepCandidate {
    * selected, or `null` where nothing binds it. A hosted keep's is the one its lifetime may write at (`selection-gate.ts`).
    */
   readonly base: number | null;
+  /** The keys of `values` its run changed, which alone are written; an import's session replaces them all. */
+  readonly changed: readonly string[];
   readonly identity: string | null;
   readonly save: string;
   readonly events: readonly string[];
@@ -114,6 +121,8 @@ export interface KeepCandidate {
   readonly required: readonly string[];
   /** The file references the save and its new events name besides: each stored file among them becomes selected. */
   readonly named: readonly string[];
+  /** The saved values the save holds, by key, as the store keeps each one's text. */
+  readonly values: ReadonlyMap<string, string>;
   readonly digest: string;
   /** The save as `build` opened it, which an import's review decodes without parsing it again. */
   readonly opened: OpenedSave;
@@ -125,7 +134,7 @@ export interface KeepCandidate {
  * name. Throws `Refused` otherwise.
  */
 export function keepCandidate(payload: Payload<"keep">, build: BuildAuthority): KeepCandidate {
-  const { kind, from, base, identity, save, events, marks, recording, files } = payload;
+  const { kind, from, base, changed, identity, save, events, marks, recording, files } = payload;
   if ((kind === "start" && identity === null) || (identity !== null && identity !== build.identity))
     throw new Refused("wrongBuild");
   // The Playroom's saves escape a lone surrogate (`JSON.stringify`); one left in the text would hash as U+FFFD does
@@ -157,10 +166,13 @@ export function keepCandidate(payload: Payload<"keep">, build: BuildAuthority): 
     required.add(reference);
   }
   for (const reference of required) named.delete(reference);
+  const values = savedValuesOf(read.state);
+  if (values === null) throw new Refused("malformed");
   return {
     kind,
     from,
     base,
+    changed,
     identity,
     save,
     events,
@@ -170,6 +182,7 @@ export function keepCandidate(payload: Payload<"keep">, build: BuildAuthority): 
     recording,
     required: [...required],
     named: [...named],
+    values,
     // The save's checksum, which the reader verified and which fixes its whole text, so that the digest's text holds no
     // escaped copy of it and the save is hashed once.
     digest: digestOf([
@@ -177,6 +190,7 @@ export function keepCandidate(payload: Payload<"keep">, build: BuildAuthority): 
       kind,
       from,
       base,
+      changed,
       identity,
       read.checksum,
       events,
@@ -189,19 +203,24 @@ export function keepCandidate(payload: Payload<"keep">, build: BuildAuthority): 
 }
 
 /**
- * A saved value's write checked before its transaction: valid script storage, with the files the frame staged for it,
+ * A saved value's edit checked before its transaction: valid script storage, with the files the frame staged for it,
  * which must be stored, and the other file references it names.
  */
 export interface ValueCandidate {
-  readonly key: string;
+  readonly rows: readonly [string, ...string[]];
   readonly value: string | null;
+  /** The value the edit started from, which must still be the stored one; `null` for none. */
+  readonly expected: SerializableRuntimeValue;
   readonly required: readonly string[];
   readonly named: readonly string[];
   readonly digest: string;
 }
 
-export function valueCandidate(payload: Payload<"values.write">): ValueCandidate {
-  const { key, value, files } = payload;
+export function valueCandidate(payload: Payload<"values.edit">): ValueCandidate {
+  const { rows, value, expected, files } = payload;
+  const [key] = rows;
+  const shown = expected === null ? null : storedEntries([[key, expected]])[0];
+  if (shown === undefined) throw new Refused("malformed");
   const named = new Set<string>();
   if (value !== null) {
     let stored: unknown;
@@ -226,17 +245,17 @@ export function valueCandidate(payload: Payload<"values.write">): ValueCandidate
     }
     // The stored text is the canonical one the browser's local provider writes, so that equal values compare equal;
     // a field beside `v` and `value` makes it another text.
-    if (serializeValidatedRuntimeJson({ v: 1, value: entries[0]!.value }) !== value)
-      throw new Refused("malformed");
+    if (storedText(entries[0]!.value) !== value) throw new Refused("malformed");
     for (const reference of capturedMediaReferences(entries[0]!.value)) named.add(reference);
   }
   for (const reference of files) if (!named.delete(reference)) throw new Refused("malformed");
   return {
-    key,
+    rows,
     value,
+    expected: shown === null ? null : shown.value,
     required: files,
     named: [...named],
-    digest: digestOf(["values.write", key, value, files]),
+    digest: digestOf(["values.edit", rows, value, expected, files]),
   };
 }
 

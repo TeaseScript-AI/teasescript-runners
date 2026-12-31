@@ -431,6 +431,7 @@ type Reader =
   | "inspectState"
   | "mediaPlaybackProjection"
   | "permanentButtonProjection"
+  | "savedValues"
   | "stageProjection"
   | "missingNames"
   | "standing"
