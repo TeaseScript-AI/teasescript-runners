@@ -24,6 +24,8 @@ export interface Braces {
   readonly stray: boolean;
   /** For each `{`, the one after it. */
   readonly next: ReadonlyMap<Token, Token>;
+  /** Where each `{` and its `}` stand. */
+  readonly closers: ReadonlyMap<number, number>;
 }
 
 /**
@@ -232,20 +234,25 @@ function isLastBrace(parser: Parser, leftBrace: Token): boolean {
   return next === undefined || next.span.start.offset >= parser.peek().span.start.offset;
 }
 
-function bracesOf({ shared, tokens }: Parser): Braces {
+export function bracesOf({ shared, tokens }: Parser): Braces {
   if (shared.braces === null) {
-    const open: Token[] = [];
+    const open: number[] = [];
     const next = new Map<Token, Token>();
+    const closers = new Map<number, number>();
     let last: Token | undefined;
     let stray = false;
-    for (const token of tokens) {
-      if (token.kind === TokenKind.RightBrace && open.pop() === undefined) stray = true;
+    for (const [index, token] of tokens.entries()) {
+      if (token.kind === TokenKind.RightBrace) {
+        const opener = open.pop();
+        if (opener === undefined) stray = true;
+        else closers.set(opener, index);
+      }
       if (token.kind !== TokenKind.LeftBrace) continue;
-      open.push(token);
+      open.push(index);
       if (last !== undefined) next.set(last, token);
       last = token;
     }
-    shared.braces = { unclosed: open[0], stray, next };
+    shared.braces = { unclosed: tokens[open[0]!], stray, next, closers };
   }
   return shared.braces;
 }

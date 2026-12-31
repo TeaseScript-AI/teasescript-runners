@@ -7,6 +7,7 @@ import type {
   PartCheckPlan,
   PropertyExpressionPlan,
   TypeCheckPlan,
+  PlanMissing,
 } from "./model.js";
 
 /**
@@ -219,12 +220,14 @@ export type TransferDestination =
   | { readonly kind: "file"; readonly file: number }
   /** One of these, drawn. */
   | { readonly kind: "pick"; readonly files: readonly number[] }
+  | ({ readonly kind: "missing" } & PlanMissing)
   | { readonly kind: "computed" };
 
 export function transferDestination({
   destination,
 }: Extract<Instruction, { readonly kind: "transfer" }>): TransferDestination {
   if ("value" in destination) return { kind: "computed" };
+  if ("missing" in destination) return { kind: "missing", ...destination.missing };
   return "pick" in destination
     ? { kind: "pick", files: destination.pick.map(({ file }) => file) }
     : { kind: "file", file: destination.file };
