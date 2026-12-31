@@ -28,12 +28,11 @@ the build it names to the Worker, which loads its table and its module (#1695) a
 session's plan text. One function loads every file a manifest names (`loadPublishedFile`,
 `playground/package-catalog.ts`): it gives the bytes only where their size and SHA-256 are the manifest's, before the
 table is read or the module runs; a page without `crypto.subtle`, over plain HTTP, works the hash out itself. One
-function loads every table, for the Worker, Debug and the parent page's review of an imported session (`loadBuildData`,
+function loads every table, for the Worker, Debug and the parent page (`loadBuildData`,
 `player/engine-bridge/build-data.ts`): only one of the code its manifest names. A
 malformed or missing manifest, one of another version, a build the server or the Worker refuses, with its reason in
 Technical details (#5269), and a table or a module of the release that is gone or is not the one its manifest names, as
-after a new publication, show "This Tease can't be opened". A hosted Playroom's parent shows that for the manifest
-alone; what the room then cannot load shows "This Tease couldn't open here" with Try again, once the player chose. A script error's line of code is not loaded until its dialog
+after a new publication, show "This Tease can't be opened". A script error's line of code is not loaded until its dialog
 opens, which then fetches the source file; without it the dialog has no line. The
 Worker loads the build's debug form (`/dev-package/<id>/debug-manifest.json` and the files that names), with the source
 file for Debug's draw code ([Random draws](../DEBUGGER.md#random-draws)), when a held plan first needs it,
@@ -143,6 +142,36 @@ request too, never a malformed one, and what is kept stays.
 The host sends a strong `ETag` on release media and honors matching `If-Range` so the same device can replay a cached
 clip, though Chromium needed the server again before playing any of a partly received clip.
 When the server does not answer, that clip and uncached media get the existing sound or image notice and the script goes on.
+
+## Prepared publications
+
+The playground server compiles a package when its first visitor asks for it, which takes more than ten seconds for the
+largest converted ones, and keeps the last 16 it made in memory. A host whose packages are played can make them before
+(#9544):
+
+```shell
+node dist/playground/launch.js --prepare PACKAGES_ROOT FOLDER [ID…]
+PLAYGROUND_PACKAGES=PACKAGES_ROOT PLAYGROUND_PUBLICATIONS=FOLDER node dist/playground/launch.js
+```
+
+The first publishes the named packages, or all, in both forms, and several runs may fill one `FOLDER` side by side. A
+server uses a publication only where the same build made it, of the package's scripts, image tags and media paths as
+they are now, and compiles any other package as it does without the folder. The build and the folder may each be moved
+as a whole. Nothing removes what an earlier build made.
+
+`playground/launch.ts` names a build by Node's version, by what each import of the server resolved to, and by the text
+Node loaded for each file, imported JSON included. This holds for a program started as shown above; a tool that is
+loaded before it must stay visible in Node's options. Where the build has no name, the run that prepares ends with
+status 1 and the server compiles every package, and each says why on standard error:
+
+- Node was started with options, or with `NODE_OPTIONS` other than one `--max-old-space-size=N`; another program
+  imported it; or `server.js` was started itself.
+- A file of the build is neither an ES module nor JSON, is loaded by `require`, or is not found or cannot be read when
+  it is imported.
+- A module is imported only after the start. This is said when it happens: from then on the server compiles, and
+  nothing more is prepared.
+
+A name holds no setting: code that makes a publication may read none, neither from a file nor from the environment.
 
 ## What a host gives the parent page
 

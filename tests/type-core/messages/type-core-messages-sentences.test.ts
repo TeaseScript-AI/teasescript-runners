@@ -204,8 +204,9 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let name: string = "Ann"\nlet copy = name\ncopy = 3\nexit\n',
     [
       "E TSV041 '3': 'copy' holds text (string) because it is a copy of 'name', declared 'string' on line 1, so " +
-        "it cannot take a whole number (integer). To show '3' as text, write '\"${3}\"'. To allow both, declare " +
-        "'copy' as 'let copy: string | integer = name'.",
+        "it cannot take a whole number (integer). To show '3' as text, write '\"${3}\"'. To keep different types in " +
+        "one variable, list them where you declare it, as in 'let answer: string | integer = \"yes\"'. If a use needs " +
+        "just one type, keep the other values in a separate variable.",
     ],
   ],
   [

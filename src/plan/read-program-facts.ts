@@ -138,6 +138,7 @@ function programFacts(
     mainSpan: fileSpan(numbered, 0),
     startup,
     images: table.images,
+    release: table.release,
     storageTypes: table.storageTypes,
     draws: allDraws(table, sites, places),
     files,

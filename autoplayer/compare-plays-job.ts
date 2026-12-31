@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { commandOf, type Ended, isReport, kindsOf, outcomeOf, PLAY_SECONDS } from "./both-sets.js";
 import { faultOf, type Found } from "./earlier.js";
-import { putIn } from "./new-teases.js";
+import { faultOfPlace, putIn } from "./new-teases.js";
 import type { KindPlace, Report } from "./report.js";
 import { publish } from "./runs.js";
 import { nameOf, type TimedUnit, unitsOf } from "./timed-units.js";
@@ -36,6 +36,8 @@ export interface Play extends Pick<Report, "steps" | "curve" | "watches"> {
   })[];
   /** The places that take whatever comes from outside, which is no fault. */
   readonly outside: readonly string[];
+  /** The names that the script asked for and that this play never held, which is no fault either. */
+  readonly names: readonly string[];
 }
 
 /** A place that held several kinds, as a find; its way is the last one that the report has for a kind. */
@@ -51,7 +53,7 @@ function findOf({ id, about, place, written, seen }: KindPlace): Play["finds"][n
     message: `${place}${written === null ? "" : `, written as ${written}`}: ${kinds.join(", ")}`,
     way: seen.findLast(({ way }) => way !== null)?.way ?? [],
     replayed: false,
-    fault: `kinds ${id}`,
+    fault: faultOfPlace(id),
   };
 }
 
@@ -100,7 +102,7 @@ async function inTurn(commands: readonly (readonly string[])[]): Promise<Ended[]
 }
 
 function playOf(report: Report): Play {
-  const { steps, curve, watches, instructions, findings } = report;
+  const { steps, curve, watches, instructions, findings, names } = report;
   const finds = findings.map((found) => {
     const { kind, code, at, changed, message, way, replayed } = found;
     const after = changed && { after: putIn(changed) };
@@ -115,6 +117,7 @@ function playOf(report: Report): Play {
     reachable: instructions.reachable,
     finds: [...finds, ...places.filter((each) => !isOutside(each)).map(findOf)],
     outside: places.filter(isOutside).map(({ id }) => id),
+    names: (names?.never ?? []).map(({ holder, name }) => `${holder} ${name}`),
   };
 }
 

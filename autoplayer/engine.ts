@@ -22,10 +22,12 @@ import { NativeDict, type NativeValue } from "../src/runtime/native/values/nativ
 import { serializeValidatedRuntimeJson } from "../src/runtime/snapshot/checkpoint-json.js";
 import { type Call, printOf, type Site } from "./acts.js";
 import { compileConcluding, type Concluded, expected, type Expected } from "./concluded.js";
-import { tellingCalls, tellingKinds } from "./kind-stores.js";
+import { readByKinds, tellingCalls, tellingKinds } from "./kind-stores.js";
 import { KindsWatch } from "./kinds-watch.js";
 import { Meter } from "./meter.js";
+import { NamesWatch, tellingNames } from "./names-watch.js";
 import { Wording } from "./earlier.js";
+import { tellingReadings } from "./readings.js";
 import { Knowledge } from "./knowledge.js";
 import { type Risk, Risks } from "./risks.js";
 import type { GeneratedTable } from "../src/plan/generated-table.js";
@@ -65,6 +67,8 @@ export interface Script {
   readonly risks: Risks;
   /** The watch on what each place holds. */
   readonly kinds: KindsWatch;
+  /** The watch on names that no play held. */
+  readonly names: NamesWatch;
   /** What the compiler concluded of each expression that the program tells of. */
   readonly expected: Expected;
   readonly warnings: readonly Warning[];
@@ -172,12 +176,25 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   const knowledge = new Knowledge(plan, flow, build.calls);
   const risks = new Risks(plan, places, knowledge, flow);
   const kinds = new KindsWatch(plan, flow, places);
+  const wording = new Wording(sources);
+  const names = new NamesWatch(
+    () => kinds.change !== null,
+    (place) => {
+      const { instruction, span } = places[place]!;
+      return wording.part(plan.files[flow.fileOf(instruction)]!.path, span.so, span.eo);
+    },
+  );
   const meter = new Meter(plan.instructions.length, loopHeads(flow), kinds);
   program = (rt) => {
     const library = tellingCalls(kinds, watched(rt, watch, risks));
-    return module.default(kinds.on ? tellingKinds(kinds, plan, places, library) : library, meter);
+    if (kinds.on || names.on)
+      tellingReadings(plan, places, library, (reading) => {
+        names.reads(reading);
+        return kinds.on ? readByKinds(kinds, plan, places, reading) : reading.value;
+      });
+    if (names.on) tellingNames(names, library);
+    return module.default(kinds.on ? tellingKinds(kinds, places, library) : library, meter);
   };
-  const wording = new Wording(sources);
   return {
     name: basename(path).replace(/\.tease$/u, ""),
     plan,
@@ -190,6 +207,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     knowledge,
     risks,
     kinds,
+    names,
     expected: expected(kept.looks, kept.concluded, (at) => flow.fileOf(at)),
     warnings,
     wording,
@@ -326,6 +344,12 @@ export function kindOf(value: unknown): string {
 export function lineOf(script: Script, instruction: number): string {
   const { files, instructions } = script.plan;
   return `${files[script.flow.fileOf(instruction)]!.path}:${instructions[instruction]!.span.sl + 1}`;
+}
+
+/** `path:line` of a place of the generated table: where its own expression begins, in an instruction of several lines. */
+export function lineAt({ build, flow, plan }: Script, place: number): string {
+  const { instruction, span } = build.places[place]!;
+  return `${plan.files[flow.fileOf(instruction)]!.path}:${span.sl + 1}`;
 }
 
 /** `path:line:column` of an instruction, as a draw names its own place. */

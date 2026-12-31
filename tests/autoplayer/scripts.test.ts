@@ -5,6 +5,7 @@ import { join } from "node:path";
 import test, { after, afterEach } from "node:test";
 
 import type { Act } from "../../autoplayer/acts.js";
+import { inOlder } from "../../autoplayer/both-sets.js";
 import { readEarlier } from "../../autoplayer/earlier.js";
 import { loadScript } from "../../autoplayer/engine.js";
 import { playScript } from "../../autoplayer/play.js";
@@ -474,6 +475,30 @@ test("calls a session long by the script's time alone, also when it meets that f
   assert.deepEqual(shown(await playChanged(slowBread(DAY - 1), 500, first)), [["long", "unsure"]]);
 });
 
+test("knows a session of days again by its own way, which goes on once a day has passed", async () => {
+  const press = (each: string): string => `showButton "${each}"\n`;
+  const bake = (first: readonly string[], last = [press("Eat"), "timer 5 min\n"]): string =>
+    [...first.map(press), `timer ${DAY + 1} min\n`, ...last, "exit\n"].join("");
+  const from = await playChanged(bake(["Mix", "Knead"]), 500);
+  assert.deepEqual(
+    from.findings.map(({ kind, way }) => [kind, way.at(-1)]),
+    [["long", 'press "Eat"']],
+  );
+  // As it was, with a question less, one more, and without the one after that day.
+  for (const [changed, older] of [
+    [bake(["Mix", "Knead"]), "same"],
+    [bake(["Knead"]), "like"],
+    [bake(["Mix", "Knead", "Prove"]), "like"],
+    [bake(["Mix", "Knead"], []), "like"],
+  ] as const) {
+    const report = await playChanged(changed, 0, from);
+    assert.deepEqual(
+      [shown(report), inOlder(from.findings[0]!, report)],
+      [[["long", null, true]], older],
+    );
+  }
+});
+
 test("counts no session as long for a pause, and tells a long one without a needless pause", async () => {
   const longs = async (minutes: number) => {
     const path = join(cache, `walk-${minutes}.tease`);
@@ -865,6 +890,7 @@ exit
 const played = ({
   watches: _watches,
   kinds: _kinds,
+  names: _names,
   answers: _answers,
   outcomes: _outcomes,
   ...report
@@ -886,14 +912,19 @@ test("plays the same with a watch on as off, finds nothing in a right save, and 
     assert.deepEqual(played(on), played(off), name);
     const names = [on, off].map(({ watches }) => watches.map((each) => each.name));
     assert.deepEqual(names, [
-      ["save", "kinds", "values"],
-      ["kinds", "values"],
+      ["save", "kinds", "values", "names"],
+      ["kinds", "values", "names"],
     ]);
     assert.ok(on.watches[0]!.looks > 0, name);
     assert.ok(!on.findings.some(({ kind }) => kind === "save" || kind === "value"), name);
     if (name !== "full-house") continue;
-    const [noKinds, noValues] = [await play(name, 300, "kinds"), await play(name, 300, "values")];
-    for (const other of [noKinds, noValues]) assert.deepEqual(played(on), played(other));
+    const [noKinds, noValues, noNames] = [
+      await play(name, 300, "kinds"),
+      await play(name, 300, "values"),
+      await play(name, 300, "names"),
+    ];
+    for (const other of [noKinds, noValues, noNames]) assert.deepEqual(played(on), played(other));
+    assert.deepEqual([on.names === undefined, noNames.names === undefined], [false, true]);
     assert.ok(on.watches[1]!.looks > 0 && on.watches[1]!.places!.filled > 0);
     assert.match(textOf(on), /The watch on kinds does not see: /u);
     assert.doesNotMatch(textOf(noKinds), /watch on kinds/u);

@@ -9,7 +9,9 @@ import {
   changed,
   copyForPlay,
   hashOf,
+  idOf,
   KINDS_UNSEEN,
+  NAMES_UNSEEN,
   VALUES_UNSEEN,
   listOf,
   packagesOf,
@@ -121,9 +123,10 @@ test("tells which finds the older set has too, and lists them without a word of 
   assert.equal(
     list,
     `Without a failure: 7 played, 1 that do not compile, 0 unchanged and not played.
-Watches: save looked at 16 of the 16 waits play came to; kinds looked at all stores, into 18 places, 16 of them filled by one line only; values looked at values of 72 expressions, 0 of them the compiler's own and 0 of a kind it does not know.
+Watches: save looked at 16 of the 16 waits play came to; kinds looked at all stores, into 18 places, 16 of them filled by one line only; values looked at values of 72 expressions, 0 of them the compiler's own and 0 of a kind it does not know; names counted 0 reads that found nothing under their name, and could not keep the name of 0; each seed by itself, JSON needed its default every time at 0 lines.
 The watch on kinds does not see: ${KINDS_UNSEEN}.
 The watch on values does not see: ${VALUES_UNSEEN}.
+The watch on names does not see: ${NAMES_UNSEEN}.
 - Compiled in the older set, and no more: \`refused\` TSV001 at line 2
 
 **New, or not known to be old: 6**
@@ -183,12 +186,13 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
     message: "",
     way: [],
     replayed: true,
+    fault: "one",
     seeds: [1],
     older: "none",
     length: null,
     olderLength: null,
   } as const;
-  const list = listOf([
+  const played: Parameters<typeof listOf>[0] = [
     {
       hash: "tease",
       state: "played",
@@ -203,7 +207,7 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
       unreached: [],
       finds: [
         { ...find, kind: "crash", code: "TSR036" },
-        { ...find, kind: "ours", code: "TSR023" },
+        { ...find, kind: "ours", code: "TSR023", fault: "other" },
         { ...find, kind: "broken", code: "RUNTIME", at: null },
         { ...find, kind: "save", code: "SAVE" },
         {
@@ -214,6 +218,15 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
         },
       ],
       watches: [],
+      names: ["a name of the script", "another"].map((name) => ({
+        holder: "save",
+        name,
+        at: ["main.tease:2"],
+        near: null,
+        seeds: [1],
+        older: "none",
+      })),
+      namesUnsure: 0,
       kinds: (["compiler", "outside"] as const).map((about) => ({
         id: about,
         place: "a name of the script",
@@ -224,7 +237,8 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
         older: "none",
       })),
     },
-  ]);
+  ];
+  const list = listOf(played);
   assert.deepEqual(
     list.split("\n").flatMap((line) => /^\*\*.*: \d+\*\*$|^- `tease` \w+ \w+/u.exec(line) ?? []),
     [
@@ -240,11 +254,21 @@ test("lists a fault of the engine or the compiler apart from the finds about a T
       "- `tease` number at",
       "**Places that take whatever comes from outside, with the kinds seen there: 1**",
       "- `tease` number at",
+      "**Names that the script asked for and that no play ever held: 2**",
+      "- `tease` 2 in",
     ],
   );
   assert.doesNotMatch(list, /a name of the script/u);
   assert.match(list, /VALUE at line 2 \(after GOD put "red" into a part of what line 1 reads\)/u);
   assert.doesNotMatch(list, /secret/u);
+  const ids = ["other", "lacking", "kinds outside"].map((fault) => idOf("tease", fault));
+  const named = listOf(played, false, ids).split("**The finds you named: 3**\n\n")[1]!;
+  assert.equal(
+    named.split("\n\n")[0],
+    `- ${ids[0]}: \`tease\` ours TSR023 at line 2; seed 1, 0 inputs; the older set lacks the package
+- ${ids[1]}: this search did not find it, so not known
+- ${ids[2]}: \`tease\` number at line 2; seed 1; the older set lacks the package`,
+  );
 });
 
 test("sees whether a package compiles with the options it was given", () => {

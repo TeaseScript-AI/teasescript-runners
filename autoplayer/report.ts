@@ -25,11 +25,21 @@ import {
   WATCH_EVIDENCE,
   type Witness,
 } from "./earlier.js";
-import { kindOf, lineOf, type Script } from "./engine.js";
+import { kindOf, lineAt, lineOf, type Script } from "./engine.js";
 import { changedAt, type Met, metAt, metIn } from "./faults.js";
 import { Knowledge } from "./knowledge.js";
 import type { KindSeen, KindsFound } from "./kinds-watch.js";
-import { KIND_HEADS, KINDS_UNSEEN, putIn, VALUES_UNSEEN } from "./new-teases.js";
+import { type NeverThere, neverThere, type Seen } from "./names-watch.js";
+import {
+  HOLDER_WORDS,
+  KIND_HEADS,
+  KINDS_UNSEEN,
+  NAMES_ABOUT,
+  NAMES_HEAD,
+  NAMES_UNSEEN,
+  putIn,
+  VALUES_UNSEEN,
+} from "./new-teases.js";
 import type { SaveWatch } from "./save-watch.js";
 import { amount, crashOf, type Finding, LONG, type Search, type Target } from "./search.js";
 import { stepsOf, told } from "./ways.js";
@@ -38,6 +48,8 @@ import { LIMITS, watchedBy, watchFor, type World } from "./world.js";
 
 /** So many wrong values get their ways shortened: one fault of the compiler can show at hundreds of expressions. */
 const SHORTENED = 12;
+/** So many names that the same lines asked for are told by name. */
+const NAMED = 3;
 
 /** How long all finds of a play may be played again together, in processor time: a script that computes for long can need hours. */
 const REPLAYS_S = 90;
@@ -199,13 +211,22 @@ export interface Report {
   readonly watches: readonly Watched[];
   /** The places that held several kinds of value, by the watch on kinds. */
   readonly kinds: readonly KindPlace[];
+  /** What the watch on names saw, where it was on. */
+  readonly names?: Names;
+}
+
+/** What the script asked for that no play held, and what they did hold, by which another run's names are judged. */
+interface Names extends Seen {
+  readonly never: readonly NeverThere[];
+  /** The lines with a read of JSON that needed its default every time. */
+  readonly defaultedJson: readonly string[];
 }
 
 interface Watched {
-  readonly name: "save" | "kinds" | "values";
+  readonly name: "save" | "kinds" | "values" | "names";
   /**
    * For `kinds` the stores, and for `values` the values that expressions left; those of the plays with a changed value
-   * from outside among them, as in `lost`.
+   * from outside among them, as in `lost`. For `names` the reads that found nothing under their name.
    */
   readonly looks: number;
   /** For `save`: how many waits play came to, and at how many of them it looked. */
@@ -215,10 +236,13 @@ interface Watched {
    * did not know the call, and the plays in which GOD gave a value from outside another kind.
    */
   readonly places?: { readonly filled: number; readonly single: number };
+  /** For `names` those of its looks whose name it could not keep. */
   readonly lost?: number;
   readonly changed?: { readonly plays: number; readonly left: number };
   /** For `values`: how many expressions left them, by whether there was something to hold them against. */
   readonly expressions?: Omit<ValueWatch["counts"], "values">;
+  /** For `names`: how many lines have a read of JSON that needed its default every time. */
+  readonly defaultedJson?: number;
   /** For `kinds` only those plays: a store is too small to time. A value is too, so `values` has none. */
   readonly seconds?: number;
 }
@@ -423,6 +447,7 @@ function behindCrashes({ findings, passed, script, seen }: Search): {
 
 export function reportOf(search: Search): Report {
   const { script, seen } = search;
+  const names = search.options.off.has("names") ? null : namesOf(script);
   const reach = script.knowledge.reachable;
   const { open, behind } = behindCrashes(search);
   const lines = new Map<string, boolean>();
@@ -549,6 +574,16 @@ export function reportOf(search: Search): Report {
             },
           ]),
       ...(search.values === null ? [] : [valuesWatched(search.values)]),
+      ...(names === null
+        ? []
+        : [
+            {
+              name: "names" as const,
+              looks: script.names.looks,
+              lost: script.names.lost,
+              defaultedJson: names.defaultedJson.length,
+            },
+          ]),
     ],
     kinds: search.kinds.map((found) => ({
       ...found,
@@ -561,6 +596,17 @@ export function reportOf(search: Search): Report {
         changed: change && changedAt(script, change),
       })),
     })),
+    ...(names !== null && { names }),
+  };
+}
+
+function namesOf(script: Script): Names {
+  const at = (place: number): string => lineAt(script, place);
+  const seen = script.names.seen(at);
+  return {
+    ...seen,
+    never: neverThere([seen]).never,
+    defaultedJson: [...new Set(script.names.defaultedJson().map(at))],
   };
 }
 
@@ -578,7 +624,9 @@ function watchedText(watched: Watched): string {
     const { held, made, unknown } = expressions;
     return `${name} (looked at ${looks} values of ${held + made + unknown} expressions, ${made} of them the compiler's own and ${unknown} of a kind it does not know)`;
   }
-  return `${name} (looked at ${looks} stores into ${places!.filled} places, ${places!.single} of them filled by one line only, and could not at ${lost} more; ${changed!.plays} plays with another value from outside, ${changed!.left} left to try, ${seconds} s)`;
+  if (places === undefined)
+    return `${name} (${looks} reads found nothing under their name, and of ${lost} it could not keep the name)`;
+  return `${name} (looked at ${looks} stores into ${places.filled} places, ${places.single} of them filled by one line only, and could not at ${lost} more; ${changed!.plays} plays with another value from outside, ${changed!.left} left to try, ${seconds} s)`;
 }
 
 /** `way` for a reader: its first and last steps where it is long. */
@@ -610,6 +658,39 @@ function kindsText({ kinds, watches }: Report): string[] {
     }
   }
   return [...out, `  The watch on kinds does not see: ${KINDS_UNSEEN}.`];
+}
+
+/** `all` as a list that says how many it leaves out past `limit`. */
+const listed = (all: readonly string[], limit: number): string =>
+  `${all.slice(0, limit).join(", ")}${all.length > limit ? ` and ${all.length - limit} more` : ""}`;
+
+/** The names that no play held; of those that the same lines asked for, as `"room${n}"` does, the first few. */
+function namesText({ names, watches }: Report, limit: number): string[] {
+  if (names === undefined) return [];
+  const { never, defaultedJson } = names;
+  const lost = watches.find(({ name }) => name === "names")?.lost ?? 0;
+  const groups = Map.groupBy(never, ({ holder, at }) => `${holder} ${at.join()}`);
+  const out = never.length === 0 ? [] : [`  ${NAMES_HEAD}: ${never.length}`, `    ${NAMES_ABOUT}`];
+  for (const some of [...groups.values()].slice(0, limit)) {
+    const { holder, at } = some[0]!;
+    const told = some.map(
+      ({ name, times, near }) =>
+        `${JSON.stringify(name)} ${times === 1 ? "once" : `${times} times`}${near === null ? "" : ` (there was a ${JSON.stringify(near)})`}`,
+    );
+    out.push(
+      `    in ${HOLDER_WORDS[holder]}, asked by ${listed(at, limit)}: ${listed(told, NAMED)}`,
+    );
+  }
+  if (groups.size > limit) out.push(`    ... from ${groups.size - limit} more places`);
+  if (lost > 0)
+    out.push(
+      `  Some names are missing here: ${lost} ${lost === 1 ? "read" : "reads"} asked for a name that was too long, or one too many, for GOD to keep. The counts and the lists of lines may be incomplete`,
+    );
+  if (defaultedJson.length > 0)
+    out.push(
+      `  A read of JSON needed its default every time at ${listed(defaultedJson, limit)}: a name that only the right data holds counts as never there`,
+    );
+  return [...out, `  The watch on names does not see: ${NAMES_UNSEEN}.`];
 }
 
 /** The report as text; `limit` caps each list but those of the finds, of this play and of earlier ones. */
@@ -666,7 +747,7 @@ export function textOf(report: Report, limit = 12): string {
         ? `    the same answers and the same luck no longer lead to it: ${why}`
         : `    its way could not be played as it was: ${why}`,
     );
-  out.push(...kindsText(report));
+  out.push(...kindsText(report), ...namesText(report, limit));
   if (report.watches.some(({ name }) => name === "values"))
     out.push(`  The watch on values does not see: ${VALUES_UNSEEN}.`);
   for (const [list, words] of [

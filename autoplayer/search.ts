@@ -8,6 +8,7 @@ import {
   byWorth,
   type Earlier,
   faultOf,
+  isSameWay,
   isWatched,
   LONG_MS,
   lookOf,
@@ -18,7 +19,7 @@ import {
 } from "./earlier.js";
 import { kindOf, type Script, type Watch } from "./engine.js";
 import { type Met, metAt, metIn } from "./faults.js";
-import { answerOf, Attempt, type Verdict } from "./gone.js";
+import { answerOf, Attempt, unproven, type Verdict } from "./gone.js";
 import type { KindsFound } from "./kinds-watch.js";
 import { otherText, stepText, swapped, swapsOf } from "./outside.js";
 import { BESIDE, Moves } from "./moves.js";
@@ -345,6 +346,7 @@ export class Search implements Watch {
     this.values = options.off.has("values") ? null : new ValueWatch(script);
     this.known = options.off.has("earlier") ? [] : (options.earlier ?? []).map(([one]) => one!);
     script.kinds.on = !options.off.has("kinds");
+    script.names.on = !options.off.has("names");
   }
 
   /** The computer time this play took, so that a busy machine does not shorten it. */
@@ -1483,6 +1485,7 @@ export class Search implements Watch {
     }
     // What a report plays again is no play of the search.
     kinds.on = false;
+    this.script.names.on = false;
     Object.assign(watching, UNWATCHED);
   }
 
@@ -1491,7 +1494,7 @@ export class Search implements Watch {
   /**
    * Plays ways again on which something from outside comes into a place, with one part of it of another kind: that is
    * what a save or a page can hold as well, and the compiler cannot check it. Only the watches on kinds and on values
-   * learn from it: nothing else that happens in such a play counts as reached or found.
+   * learn from it, and the one on names which were there: nothing else in such a play counts as reached or found.
    */
   #changePlays(): void {
     const { kinds } = this.script;
@@ -1704,7 +1707,19 @@ export class Search implements Watch {
       return true;
     });
     if (!isShown) return attempt.verdict(world);
-    return this.#showed(found.kind === "long" ? LONG : this.#met, found, world, attempt.isExact);
+    const isLong = found.kind === "long";
+    const isExact = attempt.isExact || (isLong && this.#isWholeAgain(found));
+    return this.#showed(isLong ? LONG : this.#met, found, world, isExact);
+  }
+
+  /**
+   * Whether all of the way of `found`, a session of days, can be played as it was. Play knows such a session once a day has
+   * passed, and its way can go on. This teaches the search nothing.
+   */
+  #isWholeAgain(found: Earlier): boolean {
+    if (unproven(found) !== null) return false;
+    const world = watchedBy(UNWATCHED, () => this.#playedAgain(found.steps));
+    return world.leastScriptMs > LONG_MS && isSameWay(found.steps, told(this.script, world.way));
   }
 
   // ---- Playing a path again.

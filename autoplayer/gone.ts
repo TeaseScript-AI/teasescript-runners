@@ -71,7 +71,7 @@ const isAt = ({ site }: World, then: Parameters<typeof exactSite>[0]): boolean =
   exactSite(then) !== null && exactSite(then) === exactSite(site);
 
 /** Why the report of `found` proves nothing of it, or `null` where it does. */
-function unproven(found: Earlier): string | null {
+export function unproven(found: Earlier): string | null {
   const { changed, kind, look, replayed, steps } = found;
   const way = deedsOf(steps);
   if (changed !== undefined) return "it takes a value from outside that GOD had put in";
