@@ -19,7 +19,7 @@ import type { SourceSpan } from "../../source.js";
 import type { PlaceId } from "../graph.js";
 import type { RunCheckRecord } from "../../diagnostics.js";
 import {
-  askOperands,
+  askParts,
   expressionChildren,
   expressionParts,
   handlerBlocks,
@@ -30,7 +30,6 @@ import {
   statementExpressions,
   staticText,
   unwrap,
-  permanentButtonOperands,
 } from "../../expression-children.js";
 import {
   copiesPlayerProfile,
@@ -418,11 +417,8 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   hideCameraStatement: pass({}),
   showPopupStatement: pass(checksOf("showPopupStatement")),
   exportTextStatement: pass(checksOf("exportTextStatement")),
-  // (its text and its colour, then its block, V30 §28)
-  showPermanentButtonStatement: modelled((node) => [
-    ...permanentButtonOperands(node),
-    node.handler,
-  ]),
+  // (its text, then its block, V30 §28)
+  showPermanentButtonStatement: modelled((node) => [node.text, node.handler]),
   playMediaStatement: { row: "modelled", visit: playParts },
   stopAudioStatement: pass({}),
   saveStatement: pass(checksOf("saveStatement")),
@@ -586,11 +582,12 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   interactionExpression: {
     row: "modelled",
     // (the asks of `SLICE_ASKS`, with a prefill `askPrefillAdmitted` admits and an `askForm`'s fields as their check
-    // admits; its operands in evaluation order; `as` names its speaker by an identifier, not walked)
+    // admits; its parts in evaluation order, `askParts`: options, presentation, question, `hint:` and `prefill:` as
+    // written, or the named arguments; `as` names its speaker by an identifier, not walked)
     visit: (node) =>
       !SLICE_ASKS.has(node.interactionKind) || !askPrefillAdmitted(node)
         ? refuse(node.span, "this ask")
-        : (formRefusal(node) ?? walk([...askOperands(node)])),
+        : (formRefusal(node) ?? walk([...askParts(node)])),
   },
   // (a say value's operands as the statement's; its value, the message handle, the analysis takes only where the route
   // answers it, `HANDLE_POSITIONS`)
@@ -614,11 +611,8 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   playMediaExpression: { row: "modelled", visit: playParts },
   // (a camera view's handle, V30 §22: no operand)
   showCameraExpression: modelled(),
-  // (a permanent button's handle: its text and its colour, then its block, V30 §28)
-  showPermanentButtonExpression: modelled((node) => [
-    ...permanentButtonOperands(node),
-    node.handler,
-  ]),
+  // (a permanent button's handle: its text, then its block, V30 §28)
+  showPermanentButtonExpression: modelled((node) => [node.text, node.handler]),
   // (a load without `default:` is ADR 0021 rule 6.1's error, which the name pass gives; the storage rules over a key's
   // loads, rules 6.2 and 6.3, are the analysis's: `storageKeyDiagnostics`)
   loadExpression: modelled((node) => [node.key, node.defaultValue]),

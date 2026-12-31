@@ -34,7 +34,6 @@ import { outsideParts } from "./consumers/reports/origins.js";
 import { keyLabel } from "./consumers/names.js";
 import type { Waiver } from "./consumers/stores/stepped-copies.js";
 import { nullAtOperand, warnedNull } from "./consumers/reports/warnings.js";
-import { soleOptionAt, type SoleOption } from "./consumers/sole-option.js";
 import { hostFunctions, outsideSyntax } from "./slice-syntax.js";
 import { propertyNames, type PropertyNamesTask } from "./property-names.js";
 import { Admission } from "./admission.js";
@@ -720,8 +719,6 @@ export interface Answers {
   exactDefinition(node: FlowNode): Definition | null;
   /** Whether a value is read under a test of its key (`GuardIndex.guardedRead`): the per-call admission's relays. */
   guardedRead(value: PlaceId): boolean;
-  /** The answer at the only option of an `askChoice` read at `node` (`soleOption`), or `null` for no such read. */
-  soleOption(node: FlowNode): SoleOption | null;
   /** Whether the script holds a type test (`CoreProgram.holdsTypeTest`). */
   holdsTypeTest(): boolean;
   /** #2768: whether the call at `node` is answered in its callee's environment (`invocations/environments.ts`). */
@@ -798,6 +795,11 @@ export interface Answers {
    * selection charged as a shared build, to the analysis's total and to no demand.
    */
   keptName(base: string): string;
+  /**
+   * The same for the name in an example that a message teaches with, at no cost to the analysis: its words never decide
+   * whether a script is too costly (`docs/DIAGNOSTICS.md`, #8079). No fix's kept variable has its `base`.
+   */
+  exampleName(base: string): string;
   /**
    * Counts `units` of a message's work over the source (`MessageSource.landing` and `owner`) as a shared build,
    * to the analysis's total and to no demand.
@@ -1192,8 +1194,6 @@ function demandWork(pass: CorePass, key: string): Work<readonly Item[]> {
       return contract.valueReceiver(Number(parts[0]));
     case "wp":
       return contract.writtenStores(parts.join("|"));
-    case "cl":
-      return contract.contractOfLiteral(Number(parts[0]), splitPath(parts[1] ?? ""));
     case "cop":
     case "cpv":
       return contract.contractOfValue(Number(parts[0]));
@@ -1608,6 +1608,10 @@ class CoreAnswers implements Answers {
     return name;
   }
 
+  public exampleName(base: string): string {
+    return this.#program.work.apart(() => this.keptName(base));
+  }
+
   public messageWork(units: number): void {
     const { work } = this.#pass.program;
     const spender = work.spender;
@@ -1685,11 +1689,6 @@ class CoreAnswers implements Answers {
 
   public guardedRead(value: PlaceId): boolean {
     return this.#pass.guards.guardedRead(value);
-  }
-
-  public soleOption(node: FlowNode): SoleOption | null {
-    const value = this.placeAt(node);
-    return value === null ? null : soleOptionAt(this.#consumers, value);
   }
 
   public holdsTypeTest(): boolean {

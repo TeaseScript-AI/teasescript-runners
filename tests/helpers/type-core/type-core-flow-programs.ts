@@ -65,7 +65,7 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
       'let waited = showButton "Go"',
       'showPopup("Look")',
       'exportText("x", title: "Notes", fileName: "notes.txt")',
-      'if askChoice("Ready?") and askInteger("How many?") > 1 { say "A" }',
+      'if askBoolean("Ready?") and askInteger("How many?") > 1 { say "A" }',
       "u.stop()",
       'say "Z"',
       "exit",
@@ -149,7 +149,7 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
       'n = load "key${[t.pause()].length}", default: next(xs.length)',
       "n = [].get(0, default: [t.pause()].length) + next(xs.length)",
       'let pick = askChoice "a ${[t.pause()].length}", "b ${xs.length}", prefill: "b ${xs.length}"',
-      'let sure = askChoice(message: "Go ${[t.pause()].length}?", true: "Yes ${xs.length}", false: "No")',
+      'let sure = askBoolean("Go ${[t.pause()].length}?", yesText: "Yes ${xs.length}")',
       'let form = askForm("Go ${[t.pause()].length}?", fields: {name: "Ada"})',
       'let image = askImage("Pick ${[t.pause()].length}")',
       "let grouped = ([t.pause(), null]) + [next(1)]",
@@ -209,7 +209,7 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
     name: "nested-ifs",
     files: `${m("A")}\nif hostFlag { if hostFlag { ${m("B")} }\n ${m("C")} }\n${m("D")}\nexit`,
   },
-  { name: "if-ask", files: `${m("A")}\nif askChoice "Go?" { ${m("B")} }\n${m("C")}\nexit` },
+  { name: "if-ask", files: `${m("A")}\nif askBoolean "Go?" { ${m("B")} }\n${m("C")}\nexit` },
   {
     name: "switch-host",
     files: `${m("A")}\nswitch hostValue { case 1 { ${m("B")} } case 2 { ${m("C")} } default { ${m("D")} } }\n${m("E")}\nexit`,
@@ -380,10 +380,6 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
       { path: "part.tease", source: `${m("C")}\ngoto "tail.tease"\n${m("D")}` },
       { path: "tail.tease", source: `${m("E")}\nend` },
     ],
-  },
-  {
-    name: "call-and-goto-of-a-missing-file",
-    files: `${m("A")}\ncall "part.tease"\n${m("B")}\ngoto "tail.tease"\n${m("C")}`,
   },
   {
     name: "end-in-function-of-called-file",

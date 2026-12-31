@@ -33,7 +33,7 @@ async function keptDraw({ debugRooms }: Stores) {
 test("Debug off during automatic restart settles the next draw and runs past the statement stop", async (context) => {
   const surface = browser(context);
   const forms = formsOf(
-    'let both = chance(50) == chance(50)\nsay "Run mode ${debugMode}", instant\nlet finish = askChoice ["End"]\nexit',
+    'let both = chance(50) == chance(50)\nsay "Run mode ${debugMode}", instant\nlet finish = askChoice "End"\nexit',
   );
   const fresh = replies();
   const repositories = stores();
@@ -141,7 +141,7 @@ test("Continue of a kept draw after another loaded plan ran on the same Worker: 
 test("a sleep while a draw waits is not lost: the moment is right once the session goes on (#8560)", async (context) => {
   browser(context);
   const forms = formsOf(
-    'let one = chance(50)\nwait 100 ms\nsay getAbsoluteDateTime().toISO(), instant\nlet finish = askChoice ["End"]\nexit',
+    'let one = chance(50)\nwait 100 ms\nsay getAbsoluteDateTime().toISO(), instant\nlet finish = askChoice "End"\nexit',
   );
   const { player, debug } = await page(context, stores(), forms.debug, true, forms.release);
   await until(() => debug.random.value?.available.value === true, "the plan's form", "host");

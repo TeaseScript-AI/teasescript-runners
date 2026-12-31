@@ -120,8 +120,8 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
 - Before the first round, and before a full test wave, sweep the change twice and repair what you find. Where it
   removes or renames a mechanism (a function, an option, a refusal, the word the text uses for it), search `src`,
   `tests` and `docs` for the old words and correct each place that still describes it as it was. Then read each comment
-  in the list of `node tools/review-list.mjs --base origin/<base branch>` against the code at the head. Found by a
-  reviewer, either costs review time, but starts no round by itself.
+  in the list of `node tools/review-list.mjs --base <merge base>` against the code at the head. Found by a reviewer,
+  either costs review time, but starts no round by itself.
 - A run before a reviewer: where something says what is right (today's checker, the change's base), the first code round
   starts only when your comparison over the build's case file is clean, or
   every difference is classed in the comparison ledger as an improvement or neutral; where nothing does, first write the script that lists every member (form, consumer,
@@ -166,12 +166,12 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
   and plant one wrong row per kind the comparison must reject, to see it rejected. A bound: name its dimensions and
   probe them crossed (width by depth), not one at a time, and again after each repair of a growth finding, over any
   dimension the repair adds. Each counterexample a reviewer finds outside your sample costs a round.
-- Put the whole output of `node tools/review-list.mjs --base origin/<base branch>`, run in a checkout of the head, in
-  the round's folder as `review-list.txt`. The command reads exports by pattern, so a destructured
-  `export const { a } =` is not listed: add such an export to that list yourself. A change to `src/type-inference/`
-  puts beside it the output of `node tools/oxlint/type-core/new-walks.mjs --base <merge base>` as `new-walks.txt`:
-  each walk over the program the change adds, beside the walks over the same structure that stand. A reader
-  says which items work out again what stands, and why; nobody answers it item by item.
+- Put the whole output of `node tools/review-list.mjs --base <merge base>`, run in a checkout of the head, in the
+  round's folder as `review-list.txt`. The command reads exports by pattern, so a destructured `export const { a } =` is not
+  listed: add such an export to that list yourself. A change to `src/type-inference/` puts beside it the output of
+  `node tools/oxlint/type-core/new-walks.mjs --base <merge base>` as `new-walks.txt`: each walk over the program the
+  change adds, beside the walks over the same structure that stand. A reader says which items work out again what
+  stands, and why; nobody answers it item by item.
 - Put one line per claim in the round's folder as `plants.tsv`: the claim, the planted change, its verdict, and the test
   and suite it fails in. Either runner below writes it from `claims.tsv` beside the patches (`NAME<tab>CLAIM` a line).
   READY names the file and its count. Plant them with the mutant runner, not a script of your own:

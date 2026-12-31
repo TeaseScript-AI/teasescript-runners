@@ -22,9 +22,9 @@ function route(analysed: Analysed, marker: string, delta: number, tag: ItemTag =
 
 test("N3 proves a route without a check, and refuses every corridor the design closes", () => {
   const restore = "function restore { n = 2 }";
-  const clear = 'let clear = askChoice "c"';
-  const fork = 'let fork = askChoice "f"';
-  const choose = 'let pick = askChoice "pick"';
+  const clear = 'let clear = askBoolean "c"';
+  const fork = 'let fork = askBoolean "f"';
+  const choose = 'let pick = askBoolean "pick"';
   const nullable = [clear, "let n = 1", "if clear { n = null }"];
   const corridor = (
     name: string,
@@ -50,7 +50,7 @@ test("N3 proves a route without a check, and refuses every corridor the design c
         "killed in its block",
         [
           clear,
-          'let r = askChoice "r"',
+          'let r = askBoolean "r"',
           "let n = 1",
           "if clear { if r { n = null }\n n = 2 }",
           REPEAT,
@@ -59,7 +59,13 @@ test("N3 proves a route without a check, and refuses every corridor the design c
       ),
       corridor(
         "both arms kill",
-        ['let r = askChoice "r"', "let n = 1", "n = null", "if r { n = 2 } else { n = 3 }", REPEAT],
+        [
+          'let r = askBoolean "r"',
+          "let n = 1",
+          "n = null",
+          "if r { n = 2 } else { n = 3 }",
+          REPEAT,
+        ],
         "none",
       ),
       corridor(
@@ -72,7 +78,7 @@ test("N3 proves a route without a check, and refuses every corridor the design c
       corridor(
         "the consumer side",
         [
-          'let enter = askChoice "e"',
+          'let enter = askBoolean "e"',
           choose,
           ...nullable,
           "if enter { if pick { n = 2 } else { n = 3 }\n repeat n {} }",
@@ -128,7 +134,7 @@ test("N3 proves a route without a check, and refuses every corridor the design c
       ),
       corridor(
         "routes, not runs",
-        ['let b = askChoice "Clear?"', "let n = 1", "if b { n = null }", "if not b { say n + 1 }"],
+        ['let b = askBoolean "Clear?"', "let n = 1", "if b { n = null }", "if not b { say n + 1 }"],
         "null",
         "say n",
         4,
@@ -144,7 +150,7 @@ test("N3 proves a route without a check, and refuses every corridor the design c
   );
 });
 
-const c = 'let c = askChoice "c"';
+const c = 'let c = askBoolean "c"';
 const cases: readonly (readonly [string, readonly string[], string, number, ItemTag, string])[] = [
   [
     "load default",

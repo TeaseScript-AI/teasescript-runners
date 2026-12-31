@@ -66,7 +66,6 @@ export const RESERVED_WORDS = Object.freeze({
   end: { token: null, statement: "line", completion: null },
   exit: { token: TokenKind.KeywordExit, statement: "line", completion: null },
   global: { token: null, statement: "line", completion: null },
-  enum: { token: null, statement: "line", completion: null },
   tagged: { token: null, statement: null, completion: null },
   save: { token: null, statement: "line", completion: null },
   load: { token: null, statement: null, completion: null },
@@ -269,6 +268,7 @@ const TEASESCRIPT_PROTECTED_ENGINE_NAMES = Object.freeze([
   "importText",
   "notify",
   "askInteger",
+  "askBoolean",
   "askBooleans",
   "askForm",
   "askDate",
@@ -468,7 +468,7 @@ export const FOREIGN_FORMS: ReadonlyMap<string, ForeignForm> = new Map([
     },
     null,
   ),
-  foreignForm("??", "otherwise", 'say nickname otherwise "pet"'),
+  foreignForm("??", "otherwise", 'let name = nickname otherwise "pet"'),
   foreignForm("===", "==", 'if a == b { say "same" }'),
   foreignForm("!==", "!=", 'if a != b { say "different" }'),
   foreignForm("~=", "!=", 'if a != b { say "different" }'),
@@ -509,9 +509,7 @@ export const FOREIGN_FORMS: ReadonlyMap<string, ForeignForm> = new Map([
     'for i in 0..5 { say "${i}" }',
     { name: "call" },
   ),
-  foreignForm("var", { words: "TeaseScript writes 'let' instead of 'var'." }, null, {
-    statement: "let",
-  }),
+  foreignForm("var", "let", "let count = 1", { statement: "let" }),
   ...["elif", "elsif", "elseif"].map((word) =>
     foreignForm(word, "else if", 'if a { say "a" } else if b { say "b" }', {
       statement: "else if",
@@ -525,16 +523,9 @@ export const FOREIGN_FORMS: ReadonlyMap<string, ForeignForm> = new Map([
     'say "Hello"',
     { statement: "say", name: "call" },
   ),
-  // Without an example: an assignment to show the word in would take the place of a name with its lasting ID.
-  ...[
-    ...NULL_WORDS.map((word) => [word, "null"] as const),
-    ["True", "true"] as const,
-    ["False", "false"] as const,
-  ].map(([word, own]) =>
-    foreignForm(word, { words: `TeaseScript writes '${own}' instead of '${word}'.` }, null, {
-      name: true,
-    }),
-  ),
+  ...NULL_WORDS.map((word) => foreignForm(word, "null", "let answer = null", { name: true })),
+  foreignForm("True", "true", "let done = true", { name: true }),
+  foreignForm("False", "false", "let done = false", { name: true }),
 ]);
 
 /** The invisible characters that a creator most often pastes along, by the name that a message gives them. */
@@ -636,7 +627,6 @@ export const COMMANDS = Object.freeze({
   call: { statement: RESERVED_WORDS.call.statement },
   end: { statement: RESERVED_WORDS.end.statement },
   global: { statement: RESERVED_WORDS.global.statement },
-  enum: { statement: RESERVED_WORDS.enum.statement },
   load: { value: true, callForm: "any" },
   showButton: { statement: "line", value: true, interaction: "button" },
   showPopup: { statement: "line", value: true, callForm: "any" },
@@ -668,6 +658,7 @@ export const COMMANDS = Object.freeze({
   askTime: { value: true, interaction: "time" },
   askDateTime: { value: true, interaction: "datetime" },
   askPassword: { value: true, interaction: "password" },
+  askBoolean: { value: true, interaction: "boolean" },
   askForm: { value: true, interaction: "form" },
   askBooleans: { value: true, interaction: "booleans" },
   askChoice: { value: true, interaction: "choice" },

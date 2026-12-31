@@ -1,14 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  rmSync,
-  mkdirSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -44,7 +36,7 @@ function nodeCommit(node) {
 
 test("evidence queues the plan job, then the set under that plan with its owed job, each package folder as data, and the checks against the base, alone where neither the set nor a package is asked; it refuses an area and a test file not compiled, and records the packages' owed list", () => {
   const bin = mkdtempSync(join(tmpdir(), "compiler-replay-bin-"));
-  const home = realpathSync(mkdtempSync(join(tmpdir(), "compiler-replay-home-")));
+  const home = mkdtempSync(join(tmpdir(), "compiler-replay-home-"));
   const calls = standInQueue(bin, "11111111111111", { distinct: true });
   const folder = join(home, "work", "k packages");
   for (const name of ["one", "two words", "three"]) {
@@ -60,7 +52,6 @@ test("evidence queues the plan job, then the set under that plan with its owed j
     CASES_JSON: "/w/evidence/cases.json",
     PATH: `${bin}:${process.env.PATH}`,
     HOME: home,
-    SX_ASK_SET: join(home, "converted-set"),
   };
   const run = (...args) =>
     spawnSync(process.execPath, [tool, "evidence", ...args], { encoding: "utf8", env });
@@ -126,14 +117,9 @@ test("evidence queues the plan job, then the set under that plan with its owed j
     }
     // (the packages without the checks job; refused where a test file or nothing else is asked, #7843)
     const bare = ["--owner", "o", "--areas", "", "--no-checks", "--dry"];
-    writeFileSync(env.SX_ASK_SET, `${folder}\n`);
-    const packaged = run(head, head, ...bare, "--packages", "current", "--package-shards", "1");
+    const packaged = run(head, head, ...bare, "--packages", folder, "--package-shards", "1");
     const [only, ...more] = dryJobs(packaged.stdout);
     assert.deepEqual([only.includes("packages-0of1"), more], [true, []]);
-    // (which the run says is the current set, with what it owes, before it counts its jobs, #9671)
-    const says = `packages: ${folder} (owed 3 of 3 listed); k packages is the current set of the converted Teases\njobs: 1\n`;
-    assert.ok(packaged.stdout.includes(says), packaged.stdout);
-    assert.ok(only.at(-1).includes(`--root '${folder}'`));
     for (const [given, why] of [
       [[], /--no-checks without the set or a package asks for nothing/u],
       [["--packages", folder, "--tests", "dist/a.test.js"], /--tests run in the checks job/u],

@@ -9,7 +9,6 @@ src/ast.ts
 src/authored-presentation.ts
 src/block-runs.ts
 src/builtin-call-checks.ts
-src/button-features.ts
 src/capture-call.ts
 src/changed-copy-messages.ts
 src/choice-rules.ts
@@ -56,9 +55,7 @@ src/image-input.ts
 src/interaction-answers.ts
 src/interaction-limits.ts
 src/language-facts.ts
-src/lasting-id.ts
 src/lazy-defaults.ts
-src/lexer-damaged-id.ts
 src/lexer-open-text.ts
 src/lexer-string-text.ts
 src/lexer.ts
@@ -83,14 +80,11 @@ src/parser/asks.ts
 src/parser/before-comments.ts
 src/parser/blocks.ts
 src/parser/buttons-and-popups.ts
-src/parser/choice-ask.ts
 src/parser/closed-brackets.ts
 src/parser/control-flow.ts
-src/parser/damaged-ids.ts
 src/parser/declarations.ts
 src/parser/diagnostic-codes.ts
 src/parser/diagnostic-log.ts
-src/parser/enums.ts
 src/parser/expressions.ts
 src/parser/finite-literals.ts
 src/parser/first-cue.ts
@@ -162,7 +156,6 @@ src/plan/validation/file-store-lock-media.ts
 src/plan/validation/files.ts
 src/plan/validation/instructions.ts
 src/plan/validation/interaction.ts
-src/plan/validation/lasting-ids.ts
 src/plan/validation/startup-prefix.ts
 src/plan/validation/type-plans.ts
 src/plan/waits.ts
@@ -207,13 +200,9 @@ src/script-header.ts
 src/semantic.ts
 src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
-src/semantic/enum-data.ts
-src/semantic/enums.ts
 src/semantic/expressions.ts
 src/semantic/header-version.ts
 src/semantic/initialization.ts
-src/semantic/lasting-ids.ts
-src/semantic/missing-scenes.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts
 src/semantic/owned-storage-key.ts
@@ -355,7 +344,6 @@ src/type-inference/core/check-result/tested-steps.ts
 src/type-inference/core/check-result/transfers.ts
 src/type-inference/core/check-result/waived-paths.ts
 src/type-inference/core/check-result/ways.ts
-src/type-inference/core/check-result/written-buttons.ts
 src/type-inference/core/check-result/written-literal-lets.ts
 src/type-inference/core/checks/interactions.ts
 src/type-inference/core/constant-at.ts
@@ -379,7 +367,6 @@ src/type-inference/core/consumers/reports/expected.ts
 src/type-inference/core/consumers/reports/origins.ts
 src/type-inference/core/consumers/reports/proved.ts
 src/type-inference/core/consumers/reports/warnings.ts
-src/type-inference/core/consumers/sole-option.ts
 src/type-inference/core/consumers/stores/bindings.ts
 src/type-inference/core/consumers/stores/enclosing.ts
 src/type-inference/core/consumers/stores/fresh.ts

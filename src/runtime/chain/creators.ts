@@ -434,7 +434,6 @@ export function savedButtonAction(
     button: {
       buttonId: button.buttonId,
       text: button.text,
-      ...(button.background === undefined ? {} : { background: button.background }),
       persist: button.persist,
       handlerFunctionId: button.handlerFunctionId,
       activation: records.activation(creator.activation),

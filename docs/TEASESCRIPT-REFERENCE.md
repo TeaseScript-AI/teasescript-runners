@@ -115,9 +115,9 @@ if total > 4 { say "Five" }
 
 - **Fails:** declaring a keyword, type name or built-in. Keywords: `let const function return if else switch case
   default repeat for in while break continue noInterrupts and or not set true false null speaker say as label goto
-  call end exit global enum tagged save load delete is otherwise`. Words such as `async`, `hidden`, `times`, `at`,
-  `finish` and `calendar` are special only in their own construct. A keyword can still name a property, an entry of an
-  enum or a named argument (`options.default`).
+  call end exit global tagged save load delete is otherwise`. Words such as `async`, `hidden`, `times`, `at`,
+  `finish` and `calendar` are special only in their own construct. A keyword can still name a property or a named
+  argument (`options.default`).
 - **Status:** Implemented ·
   [§38](specifications/accepted-syntaxes-v30.md#38-keywords-and-protected-built-ins)
 
@@ -188,26 +188,6 @@ repeat 2 {
     total += step
 }
 say total // 10; step is not visible here
-```
-
-### Lasting IDs: `name~k3x9m`
-
-**Syntax:** `global name~ID = value` · `global const name~ID = value` · `function name~ID { … }` · `speaker name~ID { … }` ·
-at the top level of a file `let name~ID = value` · `const name~ID = value`
-
-The ID stays when a creator renames the thing, so that a save still finds it. The tools are to write it; never make one
-up. It stands once, where the name is made; everywhere else write the name alone.
-
-- **Fails:** an ID at a use, a local variable, a parameter or a label; signs other than five digits or small letters
-  without `i`, `l`, `o` and `u`; one ID on two things.
-- **Status:** Partly built: the compiler reads and checks the IDs, but the Playroom does not play a script with one yet
-  (#9512), and a storage key cannot have one (#9513) ·
-  [§14](specifications/accepted-syntaxes-v30.md#lasting-ids)
-
-```tease
-let score~k3x9m = 0
-score += 5
-say "You have ${score} points."
 ```
 
 ### Types
@@ -457,21 +437,17 @@ rope.raise(1)
 say "${rope.name} is at level ${rope.level}."
 ```
 
-### Enums: `enum`
+### Enums: `enum` (not built)
 
-**Syntax:** `enum Name { a, b }` · `enum Name { a { field: v } }`, each entry on its own line or after a comma ·
-`Name.a` · `Name.toObject()` `.toDict()` `.toList()` `.toSet()` · `mine[entry]`
+**Syntax:** `enum Name { a { field: v } b { field: v } }` · `Name.a` · `Name.toObject()` `.toDict()` `.toList()`
+`.toSet()` · `mine[entry]`
 
 - **Gives:** a fixed list of entries, with data at each where wanted. A variable holds which entry it is, or `null` for
   none yet; its data can be read. `toObject()` and `toDict()` give data of your own that you can change, `toList()` and
   `toSet()` the entries. `"${entry}"` is the entry's name.
   `exercise.next` and `.previous` are the entry after and before it, and `null` past the end.
-- **Fails:** changing the data of an entry itself; an entry or a field twice; data with a variable, a call other than
-  `script("…")`, a question or a text with `${…}`; a field with another type in another entry; an entry that the enum
-  does not have; an enum in a block; the enum's name for anything else in the file but a label or a name inside a
-  `global function`.
-- **Status:** Partly built: the declaration. Every use of an enum, also as a type, is an error yet (#9514) ·
-  [enums](specifications/accepted-syntaxes-v30.md#enums), [ADR 0041](decisions/0041-enums.md)
+- **Fails:** changing the data of an entry itself.
+- **Status:** Not built: #9514 · [ADR 0041](decisions/0041-enums.md)
 
 ```tease
 enum Exercise {
@@ -495,10 +471,10 @@ say "${exercise.text}: level ${mine[exercise].level}"
   `script(path)` is a value that can be stored and compared. A saved one keeps its path, also when a new version no
   longer has that file; only a `goto` or `call` to it fails then.
 - **Gives:** `goto` continues at the top of the file; `call` returns after its `end`; a glob picks one file at random.
-- **Warns:** a file that is not there yet; on strict too. The play stops there with a message that names it.
-- **Fails:** a pattern without a file; a missing file in `script(...)`; `goto` to a file of declarations only; a label
-  after the path; `call` of the running file.
-- **Status:** Implemented. Not built: the first three of these will warn, as a missing file does (#9564) ·
+- **Fails:** a missing target; `goto` to a file of declarations only; a label after the path; `call` of the running
+  file.
+- **Status:** Implemented. Not built: a target that is not there yet, or that has nothing to play, warns, on strict too,
+  and the play stops there with a message (#9564) ·
   [§29](specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)
 
 ```tease
@@ -521,7 +497,7 @@ end
   [§30](specifications/accepted-syntaxes-v30.md#30-script-endings)
 
 ```tease
-if askChoice "Stop now?" { exit }
+if askBoolean "Stop now?" { exit }
 ```
 
 ### File header: `---`
@@ -753,46 +729,43 @@ let count = askInteger("How many?", prefill: 3) + 1
 let start = askTime as mistress "When?", prefill: toTime("20:00")
 ```
 
-### `askBooleans`
+### `askBoolean`, `askBooleans`
 
-**Syntax:** `askBooleans "question", texts: list, prefill: list, cancel: t`
+**Syntax:** `askBoolean "question", yesText: t, noText: t, prefill: b` ·
+`askBooleans "question", texts: list, prefill: list, cancel: t`
 
-- **Gives:** a `boolean[]`, or with `cancel:` a `boolean[]?`.
+- **Gives:** a `boolean`; `askBooleans` a `boolean[]`, or with `cancel:` a `boolean[]?`.
 - **Fails:** lists of different lengths; `hint:` or `timeout:`.
-- **Status:** Implemented · [§20](specifications/accepted-syntaxes-v30.md#multiple-boolean-choices). `askChoices`
-  replaces it
+- **Status:** Implemented · [boolean](specifications/accepted-syntaxes-v30.md#boolean-input). `askChoice` and
+  `askChoices` replace them
   ([questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)); the
-  build of #1111 removes it.
+  build of #1111 removes them.
 
 ```tease
+let ready = askBoolean "Ready?", yesText: "Sure!", noText: "No"
 let picked = askBooleans "Which?", texts: ["Crop", "Cane"], prefill: [true, false]
 ```
 
 ### `askChoice`
 
-**Syntax:** `askChoice "yes/no question"` · `askChoice option, option, …, message: "question", prefill: value` ·
-`askChoice(…)` · `askChoice as speaker prose …`; an option is a value, `key: "Text"`, `5: "Five"`, `true: "Sure"`,
-`{ text: t, value: v, background: c }`, or a list or set
+**Syntax:** `askChoice option, option, …` · `askChoice as speaker …` · last `prefill: value`; an option is a value,
+`key: "Text"`, `5: "Five"`, `{ text: t, value: v, background: c }`, or a list or set
 
 - **Takes:** options in one statement. An option without a key returns itself; `name: "Text"` returns `"name"`; a
-  choice object returns its `value`, else its `text`. A list or set gives one button per element. The optional
-  `message:`, before or after the options, asks the question; `bubble` or `prose` before the options shows it so.
-  Without options the buttons are "Yes" and "No"; the question is then the one text, literal or with `${…}`, or
-  `message:`.
-- **Gives:** the chosen value with its type, `true` or `false` for Yes and No; mixed types need a declared union.
-  `prefill:` marks a button; it never answers by itself.
-- **Fails:** no buttons, as an empty list; one option that is no list or set, or of an unclear type (`showButton` is
-  one button; `message:` asks a question); nested lists; `bubble` or `prose` without a question; `choose` (now
-  `askChoice`).
-- **Status:** Partly built: `disabled:` and a dict as buttons are not built (#1111), nor is an entry of an enum or a
-  thing of a class as a `value` ([ADR
+  choice object returns its `value`, else its `text`. A list or set gives one button per element. Today it takes no
+  question: `say` the question first.
+- **Gives:** the chosen value with its type; mixed types need a declared union. `prefill:` marks a button; it never
+  answers by itself.
+- **Fails:** no buttons (today); nested lists; `choose` (now `askChoice`).
+- **Status:** Partly built: `askChoice(…)` with parentheses, `message:`, the yes/no buttons and `disabled:` are not
+  built (#1111), nor is an entry of an enum or a thing of a class as a `value` ([ADR
   0018](decisions/0018-first-standard-library-poc-contract.md#askchoice)) ·
   [§19](specifications/accepted-syntaxes-v30.md#19-choices),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
 ```tease
-let ready = askChoice "Ready?"
-let rounds = askChoice 5, 10, 15, message: "How many rounds?", prefill: 10
+say "How many rounds?"
+let rounds = askChoice 5, 10, 15, prefill: 10
 let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { text: "Corner" }]
 ```
 
@@ -814,12 +787,12 @@ let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { te
 onTimeout: "submit"`
 
 - **Takes:** an object or dict of start values or descriptors `{ value, text, type, options, optional, min, max, hint,
-  background, description }`: a `boolean` becomes a toggle, a list a cycle. The question may also be `message:`.
+  background, description }`: a `boolean` becomes a toggle, a list a cycle.
 - **Gives:** the answers as a new object (or dict); with `cancel:` or `onTimeout: "cancel"` the result is optional and
   `null` when cancelled.
 - **Fails:** invalid fields or options.
-- **Status:** Partly built. Not built: `disabled:` on a field or option, and options with values of different kinds or
-  `null` (#1111) ·
+- **Status:** Partly built. Not built: `message:`, `disabled:` on a field or option, and options with values of
+  different kinds or `null` (#1111) ·
   [forms](specifications/accepted-syntaxes-v30.md#forms),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
@@ -846,9 +819,8 @@ let picture = askImage("Show me your setup", allowSkip: true) otherwise "images/
 
 - **Gives:** waits until the player clicks, types the label or presses Space; as a value, the time waited. A timeout
   ends the wait without a message. When the same statement immediately repeats the same label, a last-moment press can
-  count on the next beat. A number may change if the label contains a letter and nothing was said between beats. The
-  text may be a button object `{ text: t, background: c }`.
-- **Fails:** a timeout without a unit or not above 0; a `background:` that is no opaque colour.
+  count on the next beat. A number may change if the label contains a letter and nothing was said between beats.
+- **Fails:** a timeout without a unit or not above 0.
 - **Status:** Partly built: an option before `text:` in the parentheses is not built (#7574) ·
   [§21](specifications/accepted-syntaxes-v30.md#21-blocking-button)
 
@@ -858,15 +830,14 @@ let waited = showButton "Continue", timeout: 30 s
 
 ### Permanent buttons
 
-**Syntax:** `showPermanentButton "Text" { }` · `…, background: c, persist: true, priorityInterrupt: true { }` ·
+**Syntax:** `showPermanentButton "Text" { }` · `…, persist: true, priorityInterrupt: true { }` ·
 `let button = showPermanentButton …` · `button.remove()`
 
 - **Takes:** `persist:` and `priorityInterrupt:` must be the literal `true` or `false`.
 - **Gives:** a button that stays; a click interrupts at the next safe point, runs the block, then resumes. Without
   `persist: true`, a `goto` (also to a local label) or `end` removes it; a `call` keeps it. `exit` removes all.
   With `priorityInterrupt: true` the block also interrupts the block of a timer, button, sound or video that lacks it.
-  The text may be a button object `{ text: t, background: c }`.
-- **Fails:** no block; a `background:` that is no opaque colour; `removePermanentButton` (now `button.remove()`).
+- **Fails:** no block; `removePermanentButton` (now `button.remove()`).
 - **Status:** Partly built: `disabled:` is not built (#1111) ·
   [§28](specifications/accepted-syntaxes-v30.md#28-permanent-buttons),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
@@ -1603,7 +1574,7 @@ let nickname: string? = load("nickname", default: null)
 
 ```tease
 if lastVersion < "2.0.0" {
-    let bonus = askChoice "Do you want five points to start with?"
+    let bonus = askBoolean "Do you want five points to start with?"
     if bonus { save 5 as "points" } else { save 0 as "points" }
     save "2.0.0" as "lastVersion"
 }
