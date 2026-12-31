@@ -550,29 +550,19 @@ async function pointOne(cdp, origin, width, height) {
   await value(cdp, `${choice("Left")}.scrollIntoView({ block: "center" })`);
   await delay(300);
   await press(cdp, choice("Left"), "the second ask");
-  // The third ask's message too: until it is drawn, the first answer's row can still stand from before it (#9412).
-  await waitFor(
-    cdp,
-    `!!${choice("Stay")} && !!${textOf("Last, decide whether to stay.")}`,
-    15_000,
-    "the third ask",
-  );
+  await waitFor(cdp, `!!${choice("Stay")}`, 15_000, "the third ask");
   const beforeRed = `document.querySelector('[data-back-to-here][aria-label$="answered ${RED}"]')`;
-  // The first answer is far above the end: the view goes to the transcript's first rows, after its leading space, until
-  // that answer's control is drawn, then puts it in the middle, clear of the composer, in the look that found it.
-  await waitFor(
-    cdp,
-    `(() => {
-      const control = ${beforeRed};
-      const view = document.querySelector('.transcript-scroll');
-      if (control === null) view.scrollTop = view.clientHeight - 80;
-      else control.scrollIntoView({ block: "center" });
-      return control !== null;
-    })()`,
-    15_000,
-    "Back to here before Red was not drawn at the transcript's first rows",
-  );
+  // The first answer is far above the end: the view goes to the transcript's first rows, after its leading space.
+  for (let attempt = 0; attempt < 10 && !(await value(cdp, `!!${beforeRed}`)); attempt += 1) {
+    await value(
+      cdp,
+      "(() => { const view = document.querySelector('.transcript-scroll'); view.scrollTop = view.clientHeight - 80; })()",
+    );
+    await delay(300);
+  }
   if (await refusedHere(cdp, "debugRewindEntry", beforeRed)) return false;
+  // Its control in the middle of the view, clear of the composer, whatever the rows above it measure.
+  await value(cdp, `${beforeRed}.scrollIntoView({ block: "center" })`);
   await delay(300);
   for (let attempt = 0; attempt < 20 && (await value(cdp, STATUS)) === null; attempt += 1) {
     await press(cdp, beforeRed, "Back to here before Red");

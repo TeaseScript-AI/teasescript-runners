@@ -31,7 +31,6 @@ export interface CheckedProject {
   readonly ways: WayFacts;
   readonly names: readonly FileSemanticResult[];
   readonly known: TypeCheckResult["known"];
-  readonly untoldWays: TypeCheckResult["untoldWays"];
 }
 
 /**
@@ -315,17 +314,4 @@ export function fileCalls(
       });
     }
   return calls;
-}
-
-/** The files that one of `calls` (see {@link fileCalls}) names or may name, by index, of the project's `count`. */
-export function calledFiles(
-  calls: ReadonlyMap<number, FileCall>,
-  count: number,
-): ReadonlySet<number> {
-  const every = Array.from({ length: count }, (_, file) => file);
-  const called = new Set<number>();
-  for (const { files, starts } of calls.values())
-    for (const file of files ?? every)
-      if (!called.has(file) && starts(file) !== false) called.add(file);
-  return called;
 }

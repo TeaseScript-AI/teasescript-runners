@@ -65,9 +65,8 @@ writes code.
 - Before the first queue job, run `node tools/check-changed.mjs --quick`: it runs the fast checks CI runs on your
   changed files and the tool tests that load a tool you changed, and names the slow rest with their commands. Its last
   line names, after `STILL NEEDED`, those your change calls for, such as the held tests it frees: run them before READY
-  with the one command it prints above (`--quick --needed`, which queues them all, with `--quick` itself where it has
-  not passed on these files, and waits), since what nobody runs fails first in the landing's CI run. On the LXC
-  `--quick` runs its light checks here, and queues
+  with the one command it prints above (`--quick --needed`, which queues them all and waits), since what nobody runs
+  fails first in the landing's CI run. On the LXC it runs its light checks here, and queues
   nothing where one fails; else it hands itself to `focused-run`, which runs it on the queue, but for a change of
   documents alone, whose document checks it runs here (its header); the browser smoke runs there only as queue jobs, the
   whole of it with `node tools/player-smoke/queue-smoke.mjs`, and scenarios of your own in Chromium, Firefox and WebKit,
@@ -78,7 +77,7 @@ writes code.
   priority, never plainly; it also runs where `node_modules` is a symlink, where `pnpm exec` refuses to run. The whole
   suite is not among them; it runs in the landing's CI run.
 - Before a queue job, check a `--route` case file for syntax errors, `TSV001` (a declared name that is protected or
-  already in use, as a parameter named like a global) and `TSV052` (a case that can run past its end, where it stops)
+  already in use, as a parameter named like a global) and `TSV052` (a case that can run past its end, so plays nothing)
   with `pnpm run probe --syntax --cases <file.json>`, and one name against the protected ones with
   `node tools/protected-names.mjs [NAME]`; both read the source with no build.
 - Format once, at the end of an edit batch, with the repository's formatter on the files you changed, not after every
@@ -133,10 +132,7 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
   a change moves where a block may start or Debug stops, with each message's time with `--message-times` where it
   matters when a line is said, not with a harness or hooks of your own; a commit
   that lacks today's probe (a prototype, a build begun before the probe changed) with main's probe and `--tree`, whose
-  queue job `tools/probe.mjs`' header gives, not with the probe's files laid over that commit; show whether a session
-  kept before a change goes on after it with `node tools/probe.mjs --play --saves-from FIRST_TREE <cases.txt>`, which
-  saves each case at its waits on one commit and goes on with another's engine, in the release and the Debug build
-  (`tools/probe/play.mjs`' header gives its queue job), not with a script of your own; compare the
+  queue job `tools/probe.mjs`' header gives, not with the probe's files laid over that commit; compare the
   base's output with the head's with `node tools/probe.mjs --compare-route BASE HEAD`, that the head keeps each plan
   the base makes with `--compare-route --plans-kept BASE HEAD` (a moved refusal does not fail it), the warnings the
   head adds or drops where both plan, by code, place and first words, with `--compare-route --warnings BASE HEAD`
@@ -233,9 +229,9 @@ Which published errors and warnings a change gains, loses or rewords, each whole
 corpus and the repository: `node tools/compiler-replay.mjs messages BASE HEAD --owner O`, as a background command; for a
 patch on a commit, as a prototype, `messages BASE --patch FILE --onto SHA --owner O`.
 Whether a change to `src/parser/` tells of right scripts with one or two mistakes exactly the errors of these, beside
-the base: `node tools/compiler-replay.mjs crossing tools/compiler-replay/crossings/*.mjs BASE HEAD --owner O`, with the
-same `--patch`: one command for all of them and their totals, or for the files you name, your own list of forms and
-mistakes too (`crossing.mjs`' header), not a script copied from another change's evidence.
+the base: `node tools/compiler-replay.mjs crossing FILE BASE HEAD --owner O`, with the same `--patch`, FILE one of
+`tools/compiler-replay/crossings/` or your own list of forms and mistakes (`crossing.mjs`' header), not a script copied
+from another change's evidence.
 What each held test meets (each refusal of the route, by stage, site and place, past the screen with its operand's
 position and its held reason, or its failing line where it meets none)
 prints on the queue with `sx-job submit --owner O --worktree-onto SHA -- bash -c 'cd "$SX_CHECKOUT" &&

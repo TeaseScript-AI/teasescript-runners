@@ -18,13 +18,11 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 
 import { environment, leftovers, standInInstall, tool } from "../check-changed-test-support.mjs";
-import { pretestSteps } from "../check/run-check.mjs";
 import { inputKey } from "../player-pictures/approved.mjs";
 import { pixelHash, writePng } from "../player-pictures/png.mjs";
 import { gitIn, landedSince } from "../player-pictures/screens.mjs";
 import { fakeForge, FORGE_ENV, output } from "./fake-forge.mjs";
 import { closes, run } from "./integration.mjs";
-import { LINE_LISTS } from "./stacks.mjs";
 
 // The file's case folders go in one folder that is removed when the file ends, failed cases too.
 const TEMP = mkdtempSync(join(tmpdir(), "integration-"));
@@ -173,8 +171,6 @@ function setup({
   stacked = false,
   body = "",
   extra,
-  // (the same of #101: files beside its a.txt)
-  extraFirst,
   inputs,
   start = {},
   // (a stand-in install on main, linked from the checkout, on which check-changed's project checks pass)
@@ -237,7 +233,7 @@ function setup({
     git(work, "switch", "-q", "main");
     return [sha, first];
   };
-  const [a] = change("fix/a", "a.txt", "a, said\n", "main", extraFirst);
+  const [a] = change("fix/a", "a.txt", "a, said\n");
   git(work, "push", "-q", "origin", `${a}:refs/pull/101/head`);
   const [b, bFirst] = change("move/b", second, "b, moved\n", stacked ? "fix/a" : "main", extra);
   git(work, "push", "-q", "origin", `${b}:refs/pull/102/head`);
@@ -930,57 +926,6 @@ test("drop rebuilds the branch without the change, pushes it once and rewrites t
     JSON.parse(readFileSync(listFile, "utf8")).changes.map((change) => change.pull),
     [102],
   );
-});
-
-/** Two changes that each add their line to `tools/README.md`, #102's after line `at` and #101's after the first. */
-const lineEach = (at) => {
-  const lines = Array.from({ length: 12 }, (_, line) => `- \`${line}.mjs\`: a tool\n`);
-  const page = (after, name) => ({
-    "tools/README.md": lines.with(after, `${lines[after]}- \`${name}.mjs\`: new\n`).join(""),
-  });
-  return {
-    start: { "tools/README.md": lines.join("") },
-    extraFirst: page(0, "one"),
-    extra: page(at, "two"),
-  };
-};
-
-test("two changes that Git joins in one of LINE_LISTS land together, also when the list is assembled again and one is dropped; where it finds a conflict they are refused as before (#9595)", async () => {
-  for (const change of [undefined, "#101"]) {
-    const { repo, forge, env, listFile } = await landable(lineEach(9));
-    const page = git(repo.bare, "show", "integration/o4-1:tools/README.md");
-    assert.match(page, /`one\.mjs`[^]*`two\.mjs`/u);
-    const ran = async (argv) => {
-      const result = await integration(repo, forge, argv, env);
-      assert.deepEqual([result.status, result.stderr], [0, ""], argv[0]);
-    };
-    await ran(["assemble", listFile]);
-    const head = git(repo.bare, "rev-parse", "integration/o4-1");
-    forge.state.statuses[head] = [{ context: "CI / check (pull_request)", status: "success" }];
-    await ran(change === undefined ? LAND(listFile) : ["drop", listFile, change]);
-  }
-  const dry = async (options) => {
-    const repo = setup(options);
-    return integration(repo, fakeForge(repo.forge), ["assemble", "LIST", "--dry-run"]);
-  };
-  const far = await dry(lineEach(9));
-  assert.deepEqual([far.status, far.stderr], [0, ""]);
-  assert.doesNotMatch(far.stdout, /an order to stack them in/u);
-  const near = await dry(lineEach(0));
-  assert.equal(near.status, 2);
-  assert.equal(near.stderr, "#102 does not merge onto main cleanly: tools/README.md\n");
-  assert.match(near.stdout, /^ {4}#102 conflicts with #101 in tools\/README\.md$/mu);
-});
-
-test("each of LINE_LISTS has a check that the checks before the tests run (#9595)", () => {
-  const scripts = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
-  const steps = pretestSteps(scripts, (file) =>
-    readFileSync(new URL(`../../${file}`, import.meta.url), "utf8"),
-  );
-  for (const [path, check] of Object.entries(LINE_LISTS)) {
-    assert.ok(existsSync(new URL(`../../${path}`, import.meta.url)), path);
-    assert.ok([...steps].includes(check), check);
-  }
 });
 
 test("drop --dry-run and drop of an unknown change write nothing", async () => {

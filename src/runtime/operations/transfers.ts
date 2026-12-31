@@ -38,27 +38,6 @@ export function fileAlreadyRunning(path: string, span: PlanSourceLocation): Runt
   );
 }
 
-/**
- * `TSR072` at the start of `below`, the place an ending belongs: the file at `path` ran past it with none (V30 §30), no
- * `end` where a file call waits for it (`called`), else no `exit`. A player reads it too, so it asks the player for
- * nothing.
- */
-export function missingEnding(
-  path: string,
-  called: boolean,
-  below: PlanSourceLocation,
-): RuntimeFault {
-  const file = `'${messageText(path)}'`;
-  const { so, sl, sc } = below;
-  return new RuntimeFault(
-    "TSR072",
-    called
-      ? `${file} ended without 'end'. The creator can add 'end' there to return to the file that called it.`
-      : `${file} ended without 'exit'. The creator can finish the story by adding 'exit' there.`,
-    copySpan({ so, sl, sc, eo: so, el: sl, ec: sc }),
-  );
-}
-
 /** `TSR066` at `span`: an `end` reached while no file call waits for the running file. */
 export function noFileCaller(span: PlanSourceLocation): RuntimeFault {
   return new RuntimeFault(

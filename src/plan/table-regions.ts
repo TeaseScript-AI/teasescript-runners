@@ -90,7 +90,7 @@ export function number(table: TableFacts, read: ReadSpan): Numbered {
   return { all, roots, bodies, sites, regions, regionOf, placeOf };
 }
 
-/** All of `file`'s source, to whose end its root's closing `end` goes on. */
+/** All of `file`'s source, which its root's closing `end` stands at the end of. */
 export function fileSpan({ roots, sites }: Numbered, file: number): PlanSourceLocation {
   const { eo, el, ec } = sites[roots[file]!.end - 1]!.span;
   return { so: 0, sl: 0, sc: 0, eo, el, ec };
