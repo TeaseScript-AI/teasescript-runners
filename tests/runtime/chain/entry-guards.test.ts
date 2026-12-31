@@ -181,6 +181,7 @@ const GUARDS: Readonly<Record<string, Guard>> = {
   copy: { kind: "none", reason: "it copies the value it is given and reads no state" },
   scope: { kind: "none", reason: "it makes a new empty record and reads no state" },
   debugMode: { kind: "none", reason: "it reads the session's flag and nothing else" },
+  lastVersion: { kind: "none", reason: "it reads the session's fixed version and nothing else" },
 };
 
 /**
@@ -194,6 +195,7 @@ const UNPLAYED = [
   "calendarDuration",
   "debugMode",
   "fallbackCheck",
+  "lastVersion",
   "lock",
   "notBoolean",
   "partChecks",

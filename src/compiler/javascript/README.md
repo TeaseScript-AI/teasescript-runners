@@ -379,9 +379,9 @@ its key has been evaluated; a speaker that walk crosses stays the path's start (
 index is lowered apart and generated.
 
 A read of the player's profile is `rt.playerProfileField` at the read's place, its value a copy of its own, stored as
-it is; `player.copyFrom(playerProfile)` is `rt.copyPlayerProfile` at its instruction's place. A read of `debugMode` is
-`rt.debugMode()`, without a constant and a place, written into its slot where it is evaluated, as a name's read is: the
-host may change the flag at any later wait (V30 §38).
+it is; `player.copyFrom(playerProfile)` is `rt.copyPlayerProfile` at its instruction's place. A read of `debugMode` or
+`lastVersion` is `rt.debugMode()` or `rt.lastVersion()`, without a constant and a place, written into its slot where it is
+evaluated, as a name's read is: the host may change the flag at any later wait (V30 §38).
 
 A call whose callee is a name is `rt.builtin` for a function the library serves (the conversions, `toJson` and
 `fromJson` only with a literal `files: false`; `hashText`; the random, numeric and list functions; `script`; the clock
@@ -673,7 +673,7 @@ form: the host gives `loadBuild` a program that passes `m`.
   `transferDestination`; of Debug's rows also the draws of a unit, the receivers and the holds only its driver takes.
   Nor does it hold `planSha256` and `planVersion`, which say what plan the table is of: no analysis has them again.
 - **Entry calls.** Every call of an entry with a constant is `rt.<entry>(K, P, values…)` (not `rt.copy(value)`,
-  `rt.release(h)`, `rt.debugMode()`, nor the frame's `rt.load`, `rt.save`, `rt.fault` and `rt.await(R)`): `K` the entry's constant, pooled
+  `rt.release(h)`, `rt.debugMode()`, `rt.lastVersion()`, nor the frame's `rt.load`, `rt.save`, `rt.fault` and `rt.await(R)`): `K` the entry's constant, pooled
   and read as `K[n]`, or written `null` where it is `null`; `P` the place it fails at; the values native ones in source
   evaluation order, but a `say`'s text, a callback (a pacing value is a second callback). Another place an entry may
   fail at is a place ID in its `K`, never a span. A source-sized part goes as one array (a collection's items, a dict's

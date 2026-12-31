@@ -364,6 +364,26 @@ export function isPlayerProfile(expression: Expression): boolean {
   return node.kind === "identifier" && node.name === "playerProfile";
 }
 
+/** Whether `expression` is the protected `lastVersion`, which no binding can have as its name. */
+export function isLastVersion(expression: Expression): boolean {
+  const node = unwrap(expression);
+  return node.kind === "identifier" && node.name === "lastVersion";
+}
+
+const COMPARISONS: ReadonlySet<BinaryExpression["operator"]> = new Set([
+  "==",
+  "!=",
+  "<",
+  "<=",
+  ">",
+  ">=",
+]);
+
+/** Whether a comparison has `lastVersion` on a side, and so compares two versions and no texts (V30 §41). */
+export function comparesVersions({ operator, left, right }: BinaryExpression): boolean {
+  return COMPARISONS.has(operator) && (isLastVersion(left) || isLastVersion(right));
+}
+
 /**
  * Whether both sides of a binary `operator` are tested as the value of `is` is (V30 §13): what is missing on one counts
  * as `null`.

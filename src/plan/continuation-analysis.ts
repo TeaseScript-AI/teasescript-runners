@@ -104,6 +104,7 @@ function collectCurrentValueTemporaries(plan: InstructionPlan): ReadonlySet<numb
       case "calendarDuration":
       case "identifier":
       case "debugMode":
+      case "lastVersion":
       case "playerProfileField":
       case "temporary":
       case "preparedReference":
@@ -162,6 +163,7 @@ function scanPreparation(root: ExpressionPlan): PreparationScan {
       case "calendarDuration":
       case "identifier":
       case "debugMode":
+      case "lastVersion":
       case "playerProfileField":
       case "temporary":
       case "list":

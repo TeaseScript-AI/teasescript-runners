@@ -84,7 +84,7 @@ records. The writer copies each field as the session holds it, today's snapshot 
 | `backgroundActions`: timers, buttons and media, each creator where today's holds scope numbers | `savedTimerAction`, `savedButtonAction`, `savedMediaAction` (`creators.ts`) |
 | `failure`, `rng`, `chatPacingSettings`, `cameraView`, `liveMessages`, `settledTimers` | as held |
 | `maxCallDepth`, `currentSessionTimeMs`, `observedSessionTimeMs`, `nextEventSequence`, `nextActionId`, `nextTimerId`, `nextMediaId`, `nextPermanentButtonId`, `temporalCaptures` | as held |
-| `debugMode`, `stageImage`, `capturedImages`, `storedFiles`, `scriptStorage`, `scriptStoragePersistent`, `playerProfile` | as held |
+| `debugMode`, `stageImage`, `capturedImages`, `storedFiles`, `scriptStorage`, `scriptStoragePersistent`, `playerProfile`, `lastVersion` | as held |
 | `speakers`, `nextSpeakerId`, `defaultSpeaker`, `warnedSpeakerIds` | `canonicalSpeaker` for each speaker; the rest as held |
 | `globals`, `[{name, value}]` in the order they were bound | each value by `writeSaveValue` (`save-values.ts`) |
 | `chain`, the frames bottom first | `writeFrame` (`save.ts`) |
@@ -151,9 +151,9 @@ The code constants `INSTRUCTION_PLAN_VERSION`, `RUNTIME_SNAPSHOT_VERSION`, and `
 
 | Format           | Current revision | Reason for current revision                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instruction plan |              116 | What `is`, `==`, `!=` and a `switch` test is a `testedPath` where it may lead to nothing, which gives `null` there (ADR 0021 rule 4.6), and a `prepareReference` of such a path may hold `reached`, the temporary of the path's value, in place of `answer` (#9435); plan validation of revision 115 refuses both. |
-| Runtime snapshot |              100 | No foreground action, parked action or last settlement is of interaction kind `url` (ADR 0034). The generated save's version is 10, so a session kept while it waited at an `openUrl` is refused: its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
-| Checkpoint       |              147 | A checkpoint carries a revision 116 plan, whose comparisons go on where their path leads to nothing (#9435), and a revision 100 snapshot. |
+| Instruction plan |              117 | An expression may be a `lastVersion`, the version of the player's save, and a comparison with it is a `binary` marked `versions` (#9524); plan validation of revision 116 refuses both. |
+| Runtime snapshot |              101 | A session holds `lastVersion`, the version of the player's save at its start (#9524). The generated save's version is 11: its state has that field, and its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
+| Checkpoint       |              148 | A checkpoint carries a revision 117 plan and a revision 101 snapshot, which hold the read of `lastVersion` and its value (#9524). |
 
 Keep current numeric revisions only in this table. Other general documentation must link to this section instead of repeating the moving numbers; retain numeric revisions elsewhere only when they describe a clearly historical contract change or a separate independently versioned identifier.
 

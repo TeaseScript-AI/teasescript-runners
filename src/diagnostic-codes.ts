@@ -483,6 +483,9 @@ export const DIAGNOSTIC_CODES = {
     DOCS.values,
   ),
   TSV087: entry(["name pass"], "error", "Storage key that the language keeps", DOCS.values),
+  TSV090: entry(["name pass"], "error", "Use of `lastVersion` that is not allowed", DOCS.values),
+  TSV091: entry(["name pass"], "error", "Invalid version beside `lastVersion`", DOCS.values),
+  TSV092: entry(["name pass"], "error", "`lastVersion` in a Tease without a version", DOCS.values),
 
   TST001: entry(["parser"], "error", "Invalid tag query", DOCS.tags),
   TST002: entry(["type checker"], "warning", "Tag query that matches nothing", DOCS.tags),

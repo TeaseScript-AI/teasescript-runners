@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 116;
+export const INSTRUCTION_PLAN_VERSION = 117;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -1131,6 +1131,7 @@ export type ExpressionPlan =
   | CalendarDurationExpressionPlan
   | IdentifierExpressionPlan
   | DebugModeExpressionPlan
+  | LastVersionExpressionPlan
   | PlayerProfileFieldExpressionPlan
   | ListExpressionPlan
   | ObjectExpressionPlan
@@ -1192,6 +1193,11 @@ export interface IdentifierExpressionPlan extends ExpressionPlanBase {
 /** A read of the protected `debugMode`: the session's current Debug state, which the host sets (`setDebugMode`). */
 export interface DebugModeExpressionPlan extends ExpressionPlanBase {
   readonly kind: "debugMode";
+}
+
+/** A read of the protected `lastVersion`: the version of the player's save, as text, fixed at the start (V30 §41). */
+export interface LastVersionExpressionPlan extends ExpressionPlanBase {
+  readonly kind: "lastVersion";
 }
 
 /** A read of a person field of the player profile, which the host gives at the start (V30 §37). */
@@ -1504,6 +1510,11 @@ export interface BinaryExpressionPlan extends ExpressionPlanBase {
     | "otherwise";
   readonly left: ExpressionPlan;
   readonly right: ExpressionPlan;
+  /**
+   * For an equality or an order: both sides are texts that hold a version (`isRelease`), and are compared as versions
+   * (`compareReleases`). Only a comparison with `lastVersion` has it.
+   */
+  readonly versions?: true;
   /**
    * For `otherwise`, the fallback's check where it is selected (ADR 0021 rule 7.1): a value other than `null` that does
    * not fit fails with `TSR058` at the fallback. On a call it checks the selected `default:` instead, in place of the

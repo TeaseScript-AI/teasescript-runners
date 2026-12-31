@@ -90,6 +90,9 @@ const ANSWERS: Readonly<Record<string, readonly string[]>> = {
   "src/runtime/entries/globals.ts storeGlobal EntryTrace.globalWritten": ["assignGlobal"],
   "src/runtime/entries/interaction.ts interactionEntries.take EntryTrace.taken": ["take"],
   "src/runtime/entries/library.ts runtimeLibrary.debugMode EntryTrace.hostStateRead": ["debugMode"],
+  "src/runtime/entries/library.ts runtimeLibrary.lastVersion EntryTrace.hostStateRead": [
+    "lastVersion",
+  ],
   "src/runtime/entries/loops.ts loopEntries.forSource EntryTrace.loopSource": ["forSource"],
   "src/runtime/entries/media.ts mediaEntries.stopAudio EntryTrace.stateChanged": ["stopAudio"],
   "src/runtime/entries/messages.ts callMessage EntryTrace.messageRemoved": ["method.removeMessage"],

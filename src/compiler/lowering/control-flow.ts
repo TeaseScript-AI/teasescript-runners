@@ -10,9 +10,9 @@ import type {
 } from "../../plan/model.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
 import type { InstructionCompiler, LoopStatement, LoweredExpression } from "./compiler.js";
-import { planSpan, typeTestPlan, withFallbackCheck } from "./expression-plans.js";
+import { planSpan, typeTestPlan, withFallbackCheck, withVersions } from "./expression-plans.js";
 import { lowerTestedTask } from "./tested-paths.js";
-import { unwrap } from "../../expression-children.js";
+import { isLastVersion, unwrap } from "../../expression-children.js";
 
 export function* compileIf(
   compiler: InstructionCompiler,
@@ -73,6 +73,7 @@ export function* compileSwitch(
     span: planSpan(statement.subject.span),
   });
   compiler.emitTemporaryCleanup(subject.temporaryIds, statement.subject.span);
+  const versions = isLastVersion(statement.subject);
   const jumpsToEnd: { readonly index: number; readonly instruction: JumpInstruction }[] = [];
   for (const [index, switchCase] of statement.cases.entries()) {
     const valuesSpan =
@@ -81,7 +82,7 @@ export function* compileSwitch(
     const conditional = compiler.instructions.length;
     const conditionalInstruction: JumpIfFalseInstruction = {
       kind: "jumpIfFalse",
-      condition: caseCondition(compiler, switchCase, subjectTemporary, valuesSpan),
+      condition: caseCondition(compiler, switchCase, subjectTemporary, versions, valuesSpan),
       target: -1,
       span: planSpan(valuesSpan),
     };
@@ -107,11 +108,15 @@ export function* compileSwitch(
   }
 }
 
-/** `subject == value` for each literal or declared speaker and `subject in range` for each range, or-ed. */
+/**
+ * `subject == value` for each literal or declared speaker and `subject in range` for each range, or-ed; `versions` where
+ * the subject and each value are versions.
+ */
 function caseCondition(
   compiler: InstructionCompiler,
   switchCase: SwitchCase,
   subjectTemporary: number,
+  versions: boolean,
   valuesSpan: SourceSpan,
 ): ExpressionPlan {
   if (switchCase.typeTest !== null)
@@ -131,6 +136,7 @@ function caseCondition(
       operator: value.kind === "rangeExpression" ? "in" : "==",
       left: { kind: "temporary", temporaryId: subjectTemporary, span: planSpan(expression.span) },
       right: plan,
+      ...withVersions(versions),
       span: planSpan(expression.span),
     };
   });

@@ -20,6 +20,8 @@ what it finds (the variables each block shares, the files each glob may pick) go
   - `unknown-names.ts`: what a name that is not known may have been meant as, for the messages.
   - `nearest-file.ts`: the project's file nearest to a path that no file has.
   - `initialization.ts`: the initialization check (TSV054).
+  - `last-version.ts`: where `lastVersion` stands, and the versions beside it (TSV090 to TSV092, and TSV048 for its
+    cases).
   - `owned-storage-key.ts`: the storage key that the language keeps for itself (TSV087).
   - `diagnostics.ts`: the pass's diagnostic codes, and which errors stop the type check (`stopsTypeCheck`).
   - `expressions.ts`: expressions read without evaluating them.

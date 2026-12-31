@@ -124,6 +124,15 @@ profile's `gender`, and fails with `TSR017` when the profile lacks it, or for `a
 `copyPlayerProfile` instruction. It gives `player` a copy of each person field the profile has and removes each one it
 lacks, in place, after freezing the `+=` current values read from the player's person fields.
 
+`FreshRuntimeOptions.lastVersion` gives the version that the player's saved values are up to date with, as the host's
+record holds it; one that is no version (`isRelease`, `src/release.ts`) is refused with a `TypeError`. A host without a
+record leaves it out: a session that starts with stored values then has `0`, and one that starts with none, a new
+player's, the Tease's own `version:` (`lastVersionAtStart`, `src/runtime/host-data/last-version.ts`). The snapshot keeps
+the answer as `lastVersion`, which nothing changes. The script's `lastVersion`
+([V30 §41](../specifications/accepted-syntaxes-v30.md#the-version-of-a-players-save)) lowers to the leaf
+`{ kind: "lastVersion" }`, which reads it as text; in the [value trace](DEBUGGING.md#debug-trace) a read has no recorded
+origin. A comparison with it is a `binary` marked `versions`, which `compareReleases` decides.
+
 ## Globals, global functions, and speakers
 
 The compiler implements globals, global functions, and always-global speakers under ADR 0022 §3 and §6 and

@@ -27,9 +27,9 @@ import type { TestedRead } from "../../runtime/values/access-rules.js";
 import {
   booleanCheck,
   copyCode,
-  debugModeCode,
   entryCode,
   releaseCode,
+  sessionValueCode,
   takeCode,
 } from "./entries.js";
 import type { ExpressionWalk, Frame } from "./expressions.js";
@@ -94,11 +94,8 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
     walk.statements.push(`${walk.target} = ${nameRead(walk, expression.name)};`);
     walk.finish(null);
   },
-  // Read where it is evaluated, into its target, as a name is: the host may change it at any wait after (V30 §38).
-  debugMode: (walk) => {
-    walk.statements.push(`${walk.target} = ${debugModeCode()};`);
-    walk.finish(null);
-  },
+  debugMode: sessionValue,
+  lastVersion: sessionValue,
   playerProfileField: (walk, expression, frame) => {
     const constant = { ...testedMark(frame), name: expression.name };
     walk.statements.push(
@@ -190,6 +187,7 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
           operator: expression.operator,
           left: walk.operand(expression.left),
           right: walk.operand(expression.right),
+          ...(expression.versions === undefined ? {} : { versions: expression.versions }),
         },
         walk.P(),
         frame.operand!,
@@ -279,6 +277,15 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
 /** The mark of a read whose expression stands on a tested path. */
 function testedMark(frame: Frame): TestedRead {
   return frame.tested === undefined ? {} : TESTED;
+}
+
+/** Reads a value the session holds where it is evaluated, as a name is: the host may change one at a wait (V30 §38). */
+function sessionValue(
+  walk: ExpressionWalk,
+  expression: Extract<ExpressionPlan, { readonly kind: "debugMode" | "lastVersion" }>,
+): void {
+  walk.statements.push(`${walk.target} = ${sessionValueCode(expression.kind)};`);
+  walk.finish(null);
 }
 
 function template(

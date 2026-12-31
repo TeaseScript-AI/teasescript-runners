@@ -232,6 +232,7 @@ const TEASESCRIPT_PROTECTED_ENGINE_NAMES = Object.freeze([
   ...LIST_FUNCTIONS,
   "pi",
   "debugMode",
+  "lastVersion",
   ...CONVERSION_FUNCTIONS,
   "fileFromBase64",
   "fileToBase64",
@@ -332,9 +333,13 @@ export const TEASESCRIPT_PROTECTED_TYPE_NAMES: readonly string[] = Object.freeze
 
 /**
  * The protected values whose read the collector types from this table by name, each with its kind (V30 §38):
- * `debugMode`, the session's Debug state, which only the host changes. (`pi` is a number literal, `player` a speaker.)
+ * `debugMode`, the session's Debug state, which only the host changes, and `lastVersion`, the version of the player's
+ * save, which is a text only at the places the name pass admits. (`pi` is a number literal, `player` a speaker.)
  */
-export const BUILT_IN_VALUES: ReadonlyMap<string, ValueKind> = new Map([["debugMode", "boolean"]]);
+export const BUILT_IN_VALUES: ReadonlyMap<string, ValueKind> = new Map([
+  ["debugMode", "boolean"],
+  ["lastVersion", "string"],
+]);
 
 export const CORE_RUNTIME_BUILTINS = Object.freeze([
   ...RANDOM_FUNCTIONS,

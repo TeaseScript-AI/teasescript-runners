@@ -104,6 +104,7 @@ const READS = {
   calendarDuration: true,
   identifier: true,
   debugMode: true,
+  lastVersion: true,
   playerProfileField: true,
   temporary: true,
   preparedReference: true,

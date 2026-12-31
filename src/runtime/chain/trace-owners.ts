@@ -157,6 +157,7 @@ export const ENTRY_OWNERS = {
   host: VALUE,
   index: VALUE,
   interaction: none("its answer's input is `completeAction`'s, or its timeout's (`otherWork`)"),
+  lastVersion: entry("the read of the save's version, which the host gave", "hostStateRead"),
   list: VALUE,
   load: none("it reloads the running frame's slots; no value is computed"),
   lock: RESULT,

@@ -111,4 +111,5 @@ export type EntryState<S> = ActionRequestState<SettlementOwnerOf<S>> &
     | "settledTimers"
     | "nextTimerId"
     | "debugMode"
+    | "lastVersion"
   >;

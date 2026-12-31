@@ -37,3 +37,22 @@ test("plan validation takes a release of a version above 0 and a boolean, or nul
     );
   }
 });
+
+test("plan validation takes the mark of versions on a comparison alone, and beside it no text that is none", () => {
+  const { plan } = compileSource('---\nversion: 2\n---\nlet old = lastVersion < "1.5"\nexit\n');
+  const written = JSON.stringify(plan);
+  assert.deepEqual(validateInstructionPlan(JSON.parse(written)).errors, []);
+  for (const [from, to] of [
+    ['"operator":"<"', '"operator":"+"'],
+    ['"versions":true', '"versions":false'],
+    ['"value":"1.5"', '"value":"old"'],
+  ] as const) {
+    assert.ok(written.includes(from), from);
+    const { errors } = validateInstructionPlan(JSON.parse(written.replace(from, to)));
+    assert.deepEqual(
+      errors.map(({ code, path }) => [code, path.split(".").at(-1)]),
+      [["TSC002", "versions"]],
+      to,
+    );
+  }
+});

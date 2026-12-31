@@ -375,6 +375,7 @@ function namesRead(instruction: Instruction): readonly string[] {
       case "duration":
       case "calendarDuration":
       case "debugMode":
+      case "lastVersion":
       case "playerProfileField":
       case "temporary":
       case "preparedReference":
