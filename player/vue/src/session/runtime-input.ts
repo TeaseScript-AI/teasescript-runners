@@ -131,8 +131,9 @@ export const intents = {
     optionId === null
       ? answer("player", "activateButton", undefined, input)
       : answer("player", "selectChoice", () => ({ optionId }), input),
-  formStep: (fieldId: string, draft: string | undefined) =>
-    answer("automatic", "stepFormField", () => ({ fieldId, draft: draft ?? null })),
+  /** A form field's next option, or its option at the index `option`; a typed field opens in the composer. */
+  formStep: (fieldId: string, draft: string | undefined, option: number | null = null) =>
+    answer("automatic", "stepFormField", () => ({ fieldId, draft: draft ?? null, option })),
   formSubmit: (draft: string | undefined, input: DebugAnswerInput) =>
     answer("player", "submitForm", () => ({ draft: draft ?? null }), input),
   formCancel: (input: DebugAnswerInput) => answer("player", "cancelForm", undefined, input),

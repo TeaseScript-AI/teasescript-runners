@@ -509,6 +509,8 @@ watch(
     )
       return;
     if (!free()) return;
+    // Another field's button that was pressed keeps the focus; its open list would close without it.
+    if (document.activeElement?.matches("[data-form-field]")) return;
     root.value
       ?.querySelector<HTMLElement>(`[data-form-field="${CSS.escape(closed.fieldId)}"]`)
       ?.focus({ preventScroll: true });
@@ -1012,7 +1014,8 @@ function escape() {
                 :key="actionId ?? 0"
                 :form="form"
                 :accessible-name="foreground.accessibleName"
-                @step="(fieldId) => formUpdates.stepField(fieldId)"
+                :open-list="formUpdates.openList"
+                @step="(fieldId, option) => formUpdates.stepField(fieldId, false, option)"
                 @submit="fromControls(() => submission.submitForm())"
                 @cancel="fromControls(() => submission.cancelForm())"
                 @dismiss="formUpdates.dismissField()"

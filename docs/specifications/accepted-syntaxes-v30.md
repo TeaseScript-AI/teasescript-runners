@@ -3792,11 +3792,12 @@ Rules:
 - A toggle shows its label with a check mark. With `options:` it shows the option of its state instead: choice objects,
   exactly one with `value: false` and one with `value: true`, in either order. `{ type: "boolean" }` starts `false`.
 - A cycle's `options:` are values or choice objects as for `askChoice` ([§19](#19-choices)), whose values are not `null`
-  and share one type. A press shows the next option and wraps around; `value:` starts at the first option equal to it.
-  Two changes are accepted and not yet built (owner decisions, 2026-12-30;
+  and share one type. With more than two options, a press opens the list of them to choose from, and with the list open,
+  each further press shows the next option, wrapping from the last to the first (Owner decision, 2026-12-30; #9554);
+  with two, a press shows the other. `value:` starts at the first option equal to it.
+  One change is accepted and not yet built (owner decision, 2026-12-30;
   [ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice)): the values may be of different kinds,
-  and `null` where the creator put it in an option, as at `askChoice` (#1111); and with more than two options a press
-  opens a list that is attached to the field (#9554).
+  and `null` where the creator put it in an option, as at `askChoice` (#1111).
 - Every field may set `background:`; the `background:` of a toggle's or cycle's shown option wins. Author colours keep
   their contrast rule ([§37](#authored-colours)).
 - A typed field (`integer`, `number`, `text`, or a date or time) opens in the composer with its value, which Enter keeps
