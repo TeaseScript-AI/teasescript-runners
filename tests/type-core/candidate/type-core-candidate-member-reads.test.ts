@@ -1,5 +1,5 @@
 // The candidate route takes a member read that V30 gives every kind its receiver may hold (#3712): a list's and a set's
-// `length`, `first`, `last` and `random()` (V30 §16), text's `length` (V30 §9), a dict's `length` (V30 §40), and a date
+// `length`, `first`, `last` and `random` (V30 §16), text's `length` (V30 §9), a dict's `length` (V30 §40), and a date
 // or time value's field and a calendar duration's part (V30 §35, #4319). Each row states its answer before the route
 // runs.
 

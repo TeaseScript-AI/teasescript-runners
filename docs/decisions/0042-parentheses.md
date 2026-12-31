@@ -1,6 +1,6 @@
 # ADR 0042: What does something or makes something new has parentheses
 
-**Status:** Accepted; built
+**Status:** Accepted; not built where it changes a form
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant: `toys.random()` (about 14:58Z;
 also in #9486), the general rule (their own proposal of about 16:50Z, their yes of 18:54Z), and a dict's `keys` and
 `values` (20:47Z and 22:23Z; comment 200369 on #9534); and given to the compiler coordinator, that the old form goes at
@@ -8,7 +8,7 @@ once (20:25Z to 20:28Z; comment 200167 on #9486). Dutch in quotation marks is th
 English after it is this record's rendering. *(Told)* marks what their assistant told them, and *(Record)* what this
 record adds.
 
-Built: `toys.random()`, and an error that names it for the old form `toys.random` (#9486).
+Not built: #9486 (`toys.random()`).
 
 ## Decision
 

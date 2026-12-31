@@ -266,10 +266,10 @@ test("errors for first, last, and random on empty lists and sets", () => {
   const cases = [
     ["[]", "first", "TSR018"],
     ["[]", "last", "TSR018"],
-    ["[]", "random()", "TSR019"],
+    ["[]", "random", "TSR019"],
     ["set[]", "first", "TSR018"],
     ["set[]", "last", "TSR018"],
-    ["set[]", "random()", "TSR019"],
+    ["set[]", "random", "TSR019"],
   ] as const;
 
   for (const [literal, property, code] of cases) {
@@ -289,7 +289,7 @@ test("errors for first, last, and random on empty lists and sets", () => {
 
 test("does not advance RNG state for empty list or set random", async () => {
   for (const literal of ["[]", "set[]"] as const) {
-    const source = `let values = dynamic(${literal})\nsay values.random()\nexit`;
+    const source = `let values = dynamic(${literal})\nsay values.random\nexit`;
     const result = playValid(source, { seed: 5, builtins: DYNAMIC, warnings: ["TSV043"] });
     assert.deepEqual(
       result.events.flatMap((event) => (event.kind === "runtimeFailure" ? [event.code] : [])),
