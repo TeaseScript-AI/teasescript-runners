@@ -10,6 +10,7 @@ import {
   instructionExpressions,
   storeTarget,
   transferDestination,
+  type TransferDestination,
 } from "./instruction-expressions.js";
 import { hasRole } from "./instruction-roles.js";
 import type {
@@ -141,7 +142,7 @@ export type EntryStep<At> =
   | {
       readonly kind: "transfer";
       readonly span: PlanSourceLocation;
-      readonly destination: { readonly kind: "file" | "pick" | "computed" };
+      readonly destination: { readonly kind: TransferDestination["kind"] };
     };
 
 function entryStep(instruction: Instruction): EntryStep<PlanSourceLocation> {

@@ -10,6 +10,7 @@ import { callTooDeep } from "../operations/support.js";
 import {
   fileAlreadyRunning,
   missingEnding,
+  missingScene,
   noFileCaller,
   pickedIndex,
   resolveDestination,
@@ -239,9 +240,9 @@ function checkCallDepth(state: TransferState, calls: ChainCalls, place: PlaceId)
 
 /**
  * The file the `goto` or `call` at `place` goes to: a plain destination as the facts name it, a pick by one draw from
- * the session's generator, a computed one by `resolveDestination` of `value`, its faults at `place`. The facts at
- * `place`, not the argument count, tells a computed transfer from another:
- * a `value` given at a plain or picked place, or none at a computed one, is a defect by name.
+ * the session's generator, a computed one by `resolveDestination` of `value`, its faults at `place`; a missing scene is
+ * such a fault. The facts at `place`, not the argument count, tells a computed transfer from another: a `value` given at
+ * another place, or none at a computed one, is a defect by name.
  */
 function destinationOf(
   state: TransferState,
@@ -259,6 +260,7 @@ function destinationOf(
   }
   if (value !== undefined)
     throw new Error(`The ${mode} at place ${place} names its file; it takes no destination value.`);
+  if (destination.kind === "missing") throw missingScene(destination, state.span(place)).at(place);
   const entered = (file: number) => ({ file, target: facts.files[file]!.entryInstruction });
   if (destination.kind === "file") return entered(destination.file);
   // One draw, its site the transfer's instruction, recorded by its sampler.

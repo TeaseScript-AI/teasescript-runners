@@ -39,7 +39,7 @@ import { parseTimerParts } from "./timers.js";
 import { parseMediaParts, parseShowCameraParts } from "./media.js";
 import { finishFindQuery } from "./tag-queries.js";
 import { parseLoadExpression } from "./storage.js";
-import { isTypeWord, notATypeAfter, parseTypeTask } from "./types.js";
+import { isEnumName, isTypeWord, notATypeAfter, parseTypeTask } from "./types.js";
 import { EQUALS_FOR_COLON } from "./name-and-value.js";
 import { rangeAfterIs } from "./value-after-is.js";
 import { otherAssignmentMessage, percentageMessage } from "./statement-end.js";
@@ -479,6 +479,8 @@ export function atComparedValue(parser: Parser): boolean {
     parser.peek(offset + 2).kind !== TokenKind.RightBracket
   )
     return true;
+  // An entry of an enum, as in `is Mood.calm`, is a value.
+  if (isEnumName(parser, token) && parser.peek(offset + 1).kind !== TokenKind.Dot) return false;
   return !isTypeWord(token) && isExpressionStart(token);
 }
 
@@ -1016,7 +1018,10 @@ function* parsePrimary(parser: Parser): ParseTask<Expression | null> {
         `'${command}' is now called '${renamed}', like the other asks that wait for the player's answer. Write '${renamed}' instead.`,
         token,
       );
-    return yield* parseChild(parseInteractionExpression(parser, COMMANDS[command].interaction));
+    const { interaction } = COMMANDS[command];
+    const ask = parseInteractionExpression(parser, interaction);
+    // A mode before a list of buttons is found by reading ahead, so a choice in that list is read once.
+    return yield* parseChild(interaction === "choice" ? parser.parseOnce("choice", ask) : ask);
   }
   if (
     parser.checkIdentifier("askImage") &&

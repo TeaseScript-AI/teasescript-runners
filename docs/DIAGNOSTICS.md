@@ -145,6 +145,12 @@ typed for a closer or ends a block or an object behind a closer that is missing,
 place; a value missing together with its closer; a bracket without its closer with more of it on a line below, since that
 line may be a statement; and a name that a compact ask leaves to a group without names.
 
+Beyond these, a brace that is wrong in the data of an entry can move the end of its enum (#9514). The parser moves it
+back only where one change of a token at the first error gives the enum its entries back and leaves the errors outside it
+as they are (`enumSlips`, `src/parser/slips.ts`). A whole statement behind the enum wins where both readings are right.
+What may be a statement or an entry, an error above it, and several mistakes can leave the ordinary errors and lose
+entries.
+
 What is missing at the end of a line or of the file, such as a closer or the time of a `wait`, is told behind the last
 token before a comment there, so that it does something where a creator puts it (#9089).
 
@@ -532,7 +538,7 @@ which knows the file's path, judges the version in it.
 | `TSV024` | Missing argument | error | name pass |
 | `TSV025` | Default that uses a later parameter | error | name pass |
 | `TSV026` | Assignment to a function | error | name pass |
-| `TSV028` | Function or built-in used as a value | error | name pass |
+| `TSV028` | Function, built-in or enum used as a value | error | name pass |
 | `TSV029` | Invalid choice | error | type checker |
 | `TSV032` | Blocking command in a parameter default | error | name pass |
 | `TSV033` | Invalid timer or handler return | error | name pass |
@@ -581,6 +587,9 @@ which knows the file's path, judges the version in it.
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
 | `TSV081` | Name that no line of the script fills in | warning or info | type checker |
+| `TSV082` | Scene that is not there yet | warning | name pass |
+| `TSV085` | Unknown enum entry | error | name pass |
+| `TSV086` | Enum data that is not fixed | error | name pass |
 | `TSV087` | Storage key that the language keeps | error | name pass |
 
 ## Tags (TST)
@@ -633,7 +642,7 @@ list index that is not a whole number. Two problems need a code each.
   - type checker: a write into a constant's data (`constantWriteMessage`), and a warning where the value may be a speaker or a handle instead (`constantWriteWarning`)
   - runtime: the same rule with the same text for a write of which only the run tells what it reaches
 - `TSV007`
-  - name pass: a property name that a speaker declaration or an object literal gives twice (`duplicateEntryMessage`)
+  - name pass: a property name that a speaker declaration or an object literal gives twice, or an entry that an enum does (`duplicateEntryMessage`)
   - type checker: the same rule with the same text for a key whose text a dict literal writes twice; a key from a variable is not compared
 - `TSV020`
   - name pass: calls of the script's functions and of the commands it knows by name, such as `load` without `default:`, `askImage`, `showPopup`, `exportText`, and `takePhoto`, with the messages of `argument-rules.ts`
@@ -664,7 +673,7 @@ list index that is not a whole number. Two problems need a code each.
   - name pass: a start value that says, asks, waits, plays media, calls a function, or uses a local or a later global (`startValueMessage`)
   - type checker: the same rule with the same text for a start value that selects at random, with `random()` or a list in `${...}`, which needs the value's type
 - `TSV057`
-  - name pass: a file target that names no file the `goto` or `call` can start, among them a `goto` to a file of declarations only, by its path or a `script(...)` of its path written out (`declarationsOnlyMessage`)
+  - name pass: a file target that names no file the `goto` or `call` can start, but for the path of a file that is not there yet (`TSV082`); among them a `goto` to a file of declarations only, by its path or a `script(...)` of its path written out (`declarationsOnlyMessage`)
   - plan analysis: the same rule with the same text for a computed `goto`, such as `goto (next)`, when the references it may hold can name only one file and it holds declarations only, and with a text of its own when they can name several and all hold declarations only
 - `TSV064`
   - name pass: a regex literal whose flags or pattern do not compile, among them one over the size limits

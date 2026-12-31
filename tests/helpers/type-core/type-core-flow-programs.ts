@@ -382,6 +382,10 @@ export const FLOW_PROGRAMS: readonly FlowProgram[] = [
     ],
   },
   {
+    name: "call-and-goto-of-a-missing-file",
+    files: `${m("A")}\ncall "part.tease"\n${m("B")}\ngoto "tail.tease"\n${m("C")}`,
+  },
+  {
     name: "end-in-function-of-called-file",
     files: [
       { path: "main.tease", source: `${m("A")}\ncall "part.tease"\n${m("B")}\nexit` },
