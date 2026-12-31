@@ -1037,77 +1037,6 @@ test("a compilation that ran out of call stack is made again for the same text",
   assert.deepEqual(codes(), []);
 });
 
-test("behind a comma of askChoice the help and the offers are the choice's own, whatever ended before it", () => {
-  const START = 'say "Hi"\nlet picked = ';
-  const UNFINISHED = 'askChoice say("Red").text, "B", message: "Q", ';
-  const helpAt = (text: string, offset: number) => {
-    const document = createLanguageDocument("file:///main.tease", text);
-    const position = languagePositionAt(document, offset);
-    const help = languageSignatureHelp(document, position);
-    return {
-      part: help?.parameters[help.activeParameter] ?? null,
-      command: languageHover(document, position)?.range.start.offset ?? null,
-      offered: labels(text, offset),
-    };
-  };
-  // What stands before the cursor, and the first part the choice still takes there with a value for it, or nothing.
-  for (const [ask, part, value] of [
-    ['askChoice "A", ', "options", '"B"'],
-    ['askChoice message: say("Red").text, ', "options", '"A", "B"'],
-    ['askChoice "A", "B", message: "Q", ', "prefill", '"B"'],
-    ['askChoice "A", "B", message: "Q",\n  ', "prefill", '"B"'],
-    ['askChoice "A", "B", prefill: "B", ', "message", '"Q"'],
-    ['askChoice "A", "B", message: "Q", prefill: "B", ', null, ""],
-    [UNFINISHED, "prefill", '"B"'],
-    ['askChoice askText "Name?", "B", message: "Q", ', "prefill", '"B"'],
-    ['askChoice askText: "A", b: "B", message: "Q", ', "prefill", '"b"'],
-    // A compact ask would take the name itself, one in parentheses has ended.
-    ['askChoice "A", "B", message: askText "Q", ', null, ""],
-    ['askChoice "A", "B", message: askText("Q"), ', "prefill", '"B"'],
-  ] as const)
-    for (const source of [ask, ask.replace("askChoice ", "askChoice(")]) {
-      const before = START + source;
-      const after = source.includes("askChoice(") ? ")\nexit" : "\nexit";
-      // Whole, and one of them also while its closers are still to be typed, and those of a list around it.
-      const unfinished =
-        ask === UNFINISHED
-          ? ([
-              [before, ""],
-              [`${START}[${source}`, ""],
-            ] as const)
-          : [];
-      for (const [written, end] of [[before, after] as const, ...unfinished]) {
-        const { command, offered, ...help } = helpAt(written + end, written.length);
-        assert.equal(help.part, part, written + end);
-        assert.equal(command, written.indexOf("askChoice"), written + end);
-        if (part !== "options") assert.deepEqual(offered, [], written + end);
-        else assert.ok(offered.includes("askText") && !offered.includes("instant"), written + end);
-      }
-      if (part === null) continue;
-      const written = `${before}${part === "options" ? "" : `${part}: `}${value}${after}`;
-      const { diagnostics, program } = compileSource(written);
-      assert.deepEqual(diagnostics, [], written);
-      const picked = program.statements[1];
-      assert.ok(picked?.kind === "letStatement", written);
-      const choice = picked.initializer;
-      assert.ok(choice.kind === "interactionExpression", written);
-      assert.equal(choice.interactionKind, "choice", written);
-      if (part !== "options")
-        assert.notEqual(part === "message" ? choice.question : choice.prefill, null, written);
-    }
-  // Where the choice failed before the comma, nobody knows whose it is, and nothing is shown.
-  for (const source of [
-    'askChoice "A", "B", message: "Q", message: "R", ',
-    'askChoice "A", "B", message: askText("Q", hint:), ',
-    '{ x askChoice("A", "B", message: "Q", ',
-  ])
-    assert.deepEqual(
-      helpAt(START + source, START.length + source.length),
-      { part: null, command: null, offered: [] },
-      source,
-    );
-});
-
 test("signature help ignores punctuation inside say strings and tracks grammar slots", () => {
   // Compare slot names, not positions, so adding an accepted slot to a signature does not shift the expectations.
   // `after` follows the cursor.
@@ -1175,11 +1104,6 @@ test("signature help ignores punctuation inside say strings and tracks grammar s
     "background",
   );
   assert.equal(activeSlot("askChoice as mistress "), "options");
-  // A choice's options go on after its question, also in its own parentheses, whose `)` ends it.
-  assert.equal(activeSlot("askChoice message: "), "message");
-  assert.equal(activeSlot('say "Hi"\naskChoice message: "Q", "A'), "options");
-  assert.equal(activeSlot('askChoice("A", "B", prefill: '), "prefill");
-  assert.equal(activeSlot('let more = askChoice("A", message: "Q") + '), null);
   assert.equal(activeSlot('say ["Hello", "there"]'), "text");
   // The parse ends the first text before its comma, also for a cursor before the quote that shows it.
   assert.equal(activeSlot('let n = "cat"\nsay "${n.replace("a, ', '"b")}"'), "replacement");

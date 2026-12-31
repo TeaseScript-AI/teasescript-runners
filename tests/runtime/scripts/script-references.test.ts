@@ -324,7 +324,7 @@ test("a script(...) with literal text is checked like a file target, and a compu
   assert.deepEqual(check('let next = askChoice script("rooms/hall.tease"), "stay"\nexit'), [
     ["TSV029", noReturn],
   ]);
-  assert.deepEqual(check('let next = askChoice [{ text: script("rooms/hall.tease") }]\nexit'), [
+  assert.deepEqual(check('let next = askChoice { text: script("rooms/hall.tease") }\nexit'), [
     ["TSV029", noReturn],
   ]);
   assert.deepEqual(

@@ -1304,8 +1304,6 @@ export function errorSentence(
       return rule.nested ? unwritableJsonMessage(kind, holder) : unwritableJsonMessage(kind);
     }
     case "choice":
-      if (kinds.includes("unknown"))
-        return `${operandRule(rule, text)}, but the type of '${text}' is known only when the script runs.${choiceFix(rule, kinds, text)}`;
       return `${operandRule(rule, text)}, but ${choiceSubject(rule, text)} is ${described(kinds)}.${choiceFix(rule, kinds, text)}`;
     // (today's checker's sentences: `shown-text-rules.ts` for a name or title, the rule and the value otherwise)
     case "speakerField": {
@@ -1493,26 +1491,10 @@ export function choiceFix(
   kinds: readonly ItemTag[],
   text: string,
 ): string {
-  if (rule.part === "only") return onlyOptionFix(rule.asked === true, kinds, text);
   const kind = known(kinds).length === 1 ? known(kinds)[0] : undefined;
   if (kind === undefined) return "";
   if (rule.part === "value") return ` ${choiceValueFix(kind)}`;
   return rule.part === "option" && kind === "range" ? ` ${listCopyFix(text)}` : "";
-}
-
-/**
- * What a maker writes in place of an only option that is not surely a list or set (V30 §20): a question, a pause, two
- * buttons, or a list; `asked`, the ask has its question already.
- */
-function onlyOptionFix(asked: boolean, kinds: readonly ItemTag[], text: string): string {
-  if (kinds.includes("unknown") || kinds.includes("list") || kinds.includes("set"))
-    return (
-      (asked ? "" : ` If it is the question, write 'askChoice message: ${text}'.`) +
-      ` If it gives the buttons, write 'let answers: string[] = ${text}' before this line, and then 'askChoice answers'.`
-    );
-  return asked
-    ? ` Remove it to show Yes and No, or give both buttons a text, as in 'true: "Sure!", false: "No, thanks"'.`
-    : ` To ask a yes or no question, write it after 'message:', as in 'askChoice message: "Ready?"'. For one button to go on, use showButton.`;
 }
 
 /**

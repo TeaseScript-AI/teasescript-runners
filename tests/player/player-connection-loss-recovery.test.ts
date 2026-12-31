@@ -357,7 +357,7 @@ const turns = async (count: number) => {
 const SCOPE = "recovery";
 /** A question the session is kept at, then a line after the answer. */
 const KEEPS_AT_A_QUESTION =
-  'say "Hello", instant\nlet pick = askChoice ["Go"]\nsay "after", instant\nexit';
+  'say "Hello", instant\nlet pick = askChoice "Go"\nsay "after", instant\nexit';
 
 /**
  * The real composable on `topology` with a factory of fresh connections, its page prepared as a hosted page's
@@ -688,7 +688,7 @@ RERUN.rows(
     const { connections, player, hostErrors, kept } = await page(context, topology, {
       // A question before any keep: the session is not kept until it shows one.
       kept: memoryKeptSessionStore(),
-      script: 'let pick = askChoice ["Go"]\nexit',
+      script: 'let pick = askChoice "Go"\nexit',
     });
     // Its first keep is held: nothing is kept when the connection is lost.
     connections.first.hold("captureKeep");
@@ -734,7 +734,7 @@ RERUN.rows(
     // Its question inside a function, which Debug's Now view shows as a call.
     const { connections, player, kept } = await page(context, topology, {
       script:
-        'function ask {\n  let pick = askChoice ["Go"]\n}\nsay "Hello", instant\nask()\nsay "after", instant\nexit',
+        'function ask {\n  let pick = askChoice "Go"\n}\nsay "Hello", instant\nask()\nsay "after", instant\nexit',
     });
     await player.activate();
     const stored = await keptAtTheQuestion(player, kept);
@@ -1207,7 +1207,7 @@ RERUN.rows(
     // Nothing is kept before the question; its keep's publish is held.
     const { connections, player } = await page(context, topology, {
       kept,
-      script: 'let pick = askChoice ["Go"]\nsay "after", instant\nexit',
+      script: 'let pick = askChoice "Go"\nsay "after", instant\nexit',
     });
     holding = true;
     await player.activate();
@@ -1246,7 +1246,7 @@ async function answerFirst(player: RecoveryHost): Promise<void> {
 
 /** A choice kept, its answer saved, the next keep's capture held: then the connection is lost. */
 const WITNESS =
-  'let pick = askChoice go: ["Go"]\nsave pick as "picked"\nsay "after", instant\nlet next = askChoice again: ["Again"]\nexit';
+  'let pick = askChoice go: "Go"\nsave pick as "picked"\nsay "after", instant\nlet next = askChoice again: "Again"\nexit';
 
 /** One run of the witness up to its loss, with stores of its own. */
 async function witnessToLoss(context: TestContext, topology: Topology) {
@@ -2438,7 +2438,7 @@ RERUN.rows(
   async (context, topology, end) => {
     const { connections, player, kept } = await page(context, topology, {
       script:
-        'say "Hello", instant\ntimer async 600 ms { say "tick", instant }\nlet pick = askChoice ["Go"]\nexit',
+        'say "Hello", instant\ntimer async 600 ms { say "tick", instant }\nlet pick = askChoice "Go"\nexit',
     });
     const ticked = () => JSON.stringify(player.session.value?.transcriptEntries).includes("tick");
     await player.activate();
@@ -2475,7 +2475,7 @@ RERUN.rows(
   async (context, topology, end) => {
     const { connections, player, kept } = await page(context, topology, {
       script:
-        'say "Hello", instant\ntimer async 600 ms { say "tick", instant }\nlet pick = askChoice ["Go"]\nexit',
+        'say "Hello", instant\ntimer async 600 ms { say "tick", instant }\nlet pick = askChoice "Go"\nexit',
     });
     await player.activate();
     await keptAtTheQuestion(player, kept);
@@ -2596,7 +2596,7 @@ RERUN.rows(
   async (context, topology, end) => {
     // An answer followed by a short wait: only the answer's save.
     const waiting = await page(context, topology, {
-      script: 'let a = askChoice ["A"]\nwait 3 s\nexit',
+      script: 'let a = askChoice "A"\nwait 3 s\nexit',
     });
     await waiting.player.activate();
     await keptAtTheQuestion(waiting.player, waiting.kept);
@@ -2606,7 +2606,7 @@ RERUN.rows(
     await until(() => captures(waiting.connections.first) > asked, "the answer's save", "host");
     waiting.scope.stop();
     const { connections, player, kept } = await page(context, topology, {
-      script: 'let a = askChoice ["A"]\nlet b = askChoice ["B"]\nexit',
+      script: 'let a = askChoice "A"\nlet b = askChoice "B"\nexit',
     });
     await player.activate();
     const first = await keptAtTheQuestion(player, kept);
@@ -2682,7 +2682,7 @@ RERUN.rows(
   async (context, topology, end) => {
     const { connections, player, kept } = await page(context, topology, {
       script:
-        'let a = showPermanentButton "a" {\n  say "pressed", instant\n}\nlet pick = askChoice ["Go"]\nexit',
+        'let a = showPermanentButton "a" {\n  say "pressed", instant\n}\nlet pick = askChoice "Go"\nexit',
     });
     await player.activate();
     await keptAtTheQuestion(player, kept);
@@ -2748,7 +2748,7 @@ RERUN.rows(
     const { connections, player, start } = await page(context, topology, {
       kept,
       script:
-        'let a = askChoice ["First"]\nsay "earlier run", instant\nlet b = askChoice ["Second"]\nexit',
+        'let a = askChoice "First"\nsay "earlier run", instant\nlet b = askChoice "Second"\nexit',
     });
     await player.activate();
     await keptAtTheQuestion(player, kept);
@@ -2778,7 +2778,7 @@ async function twoSavesOfOneRun(context: TestContext, topology: Topology) {
   const { kept, swap } = swappingStore(async () => earlier);
   const run = await page(context, topology, {
     kept,
-    script: 'let a = askChoice ["A"]\nsay "choice kept", instant\nlet b = askChoice ["B"]\nexit',
+    script: 'let a = askChoice "A"\nsay "choice kept", instant\nlet b = askChoice "B"\nexit',
   });
   await run.player.activate();
   earlier = await keptAtTheQuestion(run.player, kept);
@@ -2818,7 +2818,7 @@ RERUN.rows(
     const { player, kept, connections } = await page(context, topology, {
       withoutCrypto: true,
       script:
-        'let a = askChoice ["A"]\nsay "choice kept", instant\nwait 1800 ms\nlet locked = encryptText("chosen")\nwait 4 s\nexit',
+        'let a = askChoice "A"\nsay "choice kept", instant\nwait 1800 ms\nlet locked = encryptText("chosen")\nwait 4 s\nexit',
     });
     await player.activate();
     await keptAtTheQuestion(player, kept);

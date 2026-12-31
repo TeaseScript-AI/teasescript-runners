@@ -81,7 +81,7 @@ const REPAIRS: readonly (readonly [string, RegExp, (readonly string[])?])[] = [
     ["0"],
   ],
   [
-    'let x: integer? = null\nlet y: integer? = null\nif askChoice "x" { x = 1 }\nrepeat (⟦x otherwise y⟧) {}\nexit\n',
+    'let x: integer? = null\nlet y: integer? = null\nif askBoolean "x" { x = 1 }\nrepeat (⟦x otherwise y⟧) {}\nexit\n',
     /fallback, as in '([^']*)'/,
   ],
   // the declarations a union or null widens (ADR 0021 rules 1.1, 1.2, 1.3, 1.7, 7.3), each start value as written, the

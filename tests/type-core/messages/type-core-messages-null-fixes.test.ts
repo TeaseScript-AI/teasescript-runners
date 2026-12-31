@@ -291,7 +291,7 @@ const WORDED: readonly (readonly [string, string])[] = [
     "Check the length of 'xs' first.",
   ],
   [
-    'let ns = [1, null]\nlet n = ns[0]\nif (askChoice "go") or ⟦n⟧ > 0 { say 1 }\nexit\n',
+    'let ns = [1, null]\nlet n = ns[0]\nif (askBoolean "go") or ⟦n⟧ > 0 { say 1 }\nexit\n',
     "Check that 'n' is not null first, or give a fallback, as in '(n otherwise 0)'.",
   ],
   [

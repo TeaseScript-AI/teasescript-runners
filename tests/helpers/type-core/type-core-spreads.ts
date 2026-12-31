@@ -71,7 +71,7 @@ export const SPREAD_CASES: Readonly<Record<string, SpreadCase>> = {
   solver: {
     source: (size) =>
       [
-        'let flagHost = askChoice "flag"',
+        'let flagHost = askBoolean "flag"',
         "let out = outer().length",
         'function outer: string | integer { if flagHost { return "ok" }\nreturn get0().length }',
         ...Array.from(
@@ -95,18 +95,18 @@ export const SPREAD_CASES: Readonly<Record<string, SpreadCase>> = {
     source: (size) =>
       [
         `let choice = {text: "A", value: [${Array.from({ length: size }, () => "hostValue").join(",")}]}`,
-        "let picked: integer = (askChoice [choice]).first",
+        "let picked: integer = (askChoice choice).first",
         "exit",
       ].join("\n"),
   },
   // a choice's class by its options (`Contract.classOf`): a choice of k labels as another's option's value
   choiceClass: {
     source: (size) =>
-      `let result: string = askChoice [{text: "outer", value: (askChoice ${Array.from({ length: size }, () => '"A"').join(", ")})}]\nexit`,
+      `let result: string = askChoice {text: "outer", value: (askChoice ${Array.from({ length: size }, () => '"A"').join(", ")})}\nexit`,
   },
   // an operation's class by its operands (`Contract.classOf`): a call of k arguments as an option's value
   operationClass: {
     source: (size) =>
-      `let result: integer = askChoice [{text: "outer", value: (max(${Array.from({ length: size }, () => "1").join(", ")}))}]\nexit`,
+      `let result: integer = askChoice {text: "outer", value: (max(${Array.from({ length: size }, () => "1").join(", ")}))}\nexit`,
   },
 };
