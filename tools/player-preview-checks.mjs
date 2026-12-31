@@ -466,8 +466,8 @@ async function transcriptNativeWheelChecks(page) {
 
 // A refused answer's notice never covers the field, may cover the question's buttons and is painted whole: in the
 // viewport, unclipped, each third of each text line unlike the page without it (a focused control's tooltip may lie
-// over it, by `Composer.vue`'s layers). Nothing moves while it shows or once it went. A mouse's press dismisses it, a
-// finger only once its tap ends: it may scroll the page (#7930). 390x420 stands for a phone with its keyboard open.
+// over it, by `Composer.vue`'s layers). Nothing moves while it shows or once it went, and a press or touch dismisses
+// it. 390x420 stands for a phone with its keyboard open.
 async function composerNoticeChecks(page) {
   const baseUrl = page.url().split("?")[0];
   // Read once the entrances and glides have ended.
@@ -488,14 +488,12 @@ async function composerNoticeChecks(page) {
         }),
       );
     });
-  // A notice gone before a press or tap would leave its dismissal untested.
+  // A notice gone before a press or touch would leave its dismissal untested.
   const present = async (when) => {
     if (!(await page.locator(".composer-notice").isVisible()))
       throw new Error(`The composer's notice was gone before ${when}`);
   };
-  const gone = () => page.locator(".composer-notice").waitFor({ state: "hidden", timeout: 2000 });
-  /** Presses and releases; `held` checks the notice in between, and it is gone afterwards. */
-  const dismiss = async (press, held, release) => {
+  const dismiss = async (press, release) => {
     await page.evaluate(() => {
       window.pressedStage = null;
       window.recordPress = (event) =>
@@ -506,11 +504,10 @@ async function composerNoticeChecks(page) {
     try {
       try {
         await press();
-        await held();
+        await page.locator(".composer-notice").waitFor({ state: "hidden", timeout: 2000 });
       } finally {
         await release();
       }
-      await gone();
     } finally {
       onStage = await page.evaluate(() => {
         window.removeEventListener("pointerdown", window.recordPress, { capture: true });
@@ -613,7 +610,6 @@ async function composerNoticeChecks(page) {
   await present("the press that dismisses it");
   await dismiss(
     () => page.mouse.down(),
-    gone,
     () => page.mouse.up(),
   );
   await unmoved();
@@ -626,15 +622,15 @@ async function composerNoticeChecks(page) {
     await invalidAnswer();
     const stage = await page.locator(".player-stage").boundingBox();
     const touch = { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 };
+    await present("the touch that dismisses it");
     await dismiss(
       () => cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch] }),
-      () => present("the finger lifted"),
       () => cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
     );
     await unmoved();
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  return "PASS a refused answer's composer notice paints whole, moves nothing, and a press or tap dismisses it";
+  return "PASS a refused answer's composer notice paints whole, moves nothing, and a press or touch dismisses it";
 }
 
 async function composerMouseFocusChecks(page) {

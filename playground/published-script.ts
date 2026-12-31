@@ -1,97 +1,125 @@
 import { createHash } from "node:crypto";
+import { lstat, readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
-import type { PackageBuild } from "../player/engine-bridge/player-ops.js";
-import { fileEnding, MANIFEST_NAME } from "../player/publication/file-names.js";
-import {
-  type DebugManifest,
-  type Manifest,
-  MANIFEST_FORMAT,
-  MANIFEST_VERSION,
-  type PublishedBuild,
-} from "../player/publication/manifest.js";
-import { buildOf, publishedFile } from "../player/publication/publish-build.js";
 import { compilePlayerProject } from "../player/runtime/compile-project.js";
-import { playNeeds } from "../player/runtime/plan-metadata.js";
-import type { PlayerCompilation } from "../player/runtime/runtime-adapter.js";
-import { scriptIdentity } from "../player/runtime/script-identity.js";
-import { generateJavaScript } from "../src/compiler/javascript/generate.js";
-import { GenerationRefused } from "../src/compiler/javascript/refusal.js";
-import type { InstructionPlan } from "../src/plan/model.js";
+import type {
+  PlayerCompilation,
+  PlayerScriptDiagnostic,
+} from "../player/runtime/runtime-adapter.js";
+import { type ScriptIdentity, scriptIdentity } from "../player/runtime/script-identity.js";
+import { validatedPlanSha256 } from "../src/plan/plan-hash.js";
 import { createSourceDebugSidecar } from "../src/source-debug-sidecar.js";
-import type { PackageCatalog } from "./package-catalog.js";
+import {
+  PUBLISHED_SCRIPT_FORMAT,
+  PUBLISHED_SCRIPT_VERSION,
+  type PackageCatalog,
+  type PublishedScript,
+} from "./package-catalog.js";
+import { type GeneratedBuild, generatedBuild } from "./generated-build.js";
 
 /*
- * The playground server's published Teases (#2708): a temporary proof of concept, which a real publication replaces, in
- * which the server compiles a development package, so that the Playroom compiles nothing. A publication is made from the
- * catalog of one read of the package's files and kept, compressed, until those files change or the bound below pushes it
- * out; nothing is written to the package.
+ * The playground server's published scripts (#2708): a temporary proof of concept, which a real publication replaces,
+ * in which the server compiles a development package once, so that the hosted Playroom loads its build and compiles
+ * nothing. A published script is made from the catalog of one read of the package's files and kept, compressed, until
+ * those files change or the bound below pushes it out; nothing is written to the package.
  */
 
 /**
- * How many packages' publications the server keeps, and as many debug forms again: the largest converted package's is
- * some MB compressed, and a person who plays a few packages in turn finds each still kept. One still being made is
- * outside this count.
+ * How many packages' finished published scripts the server keeps, and as many generated builds: the largest converted
+ * package's script is 4 MB compressed, so about 64 MB when none is larger, and a person who plays a few packages in
+ * turn finds each still kept; as many debug forms again. One still being made is outside this count.
  */
 const KEPT_PACKAGES = 16;
 
 export const gzipped = promisify(gzip);
 
-type Form = "release" | "debug";
+/** Why the debug form (#3027) of a package whose build a tool wrote is not there. */
+export const NO_STEPPING = "The prebuilt version of this Tease has no stepping support.";
 
-/** Why a package has no build in a form. */
-interface Unbuilt {
-  readonly reason: string;
+/** A package's build as it is served: the bundle a tool wrote into it, as written, or a generated one. */
+export type PackageBuild = { readonly kind: "written"; readonly bytes: Buffer } | GeneratedBuild;
+
+function projectOf(catalog: PackageCatalog) {
+  return { files: catalog.sources, images: catalog.images, unreadableFiles: catalog.unreadable };
 }
 
-/** A form of a package as it is served. */
-export interface Publication {
-  /** The build its manifest names. */
-  readonly build: PublishedBuild | Unbuilt;
-  /** Its manifest and the files made for it, by their names, each gzip-compressed: the source file with the release. */
-  readonly files: ReadonlyMap<string, Buffer>;
+function publishScript(catalog: PackageCatalog, compilation: PlayerCompilation): string {
+  const project = projectOf(catalog);
+  const published: PublishedScript = {
+    catalog,
+    identity: scriptIdentity(project),
+    result:
+      compilation.plan === null
+        ? { kind: "notCompiled", diagnostics: compilation.diagnostics }
+        : { kind: "prepared", planSha256: validatedPlanSha256(compilation.plan) },
+  };
+  return JSON.stringify({
+    format: PUBLISHED_SCRIPT_FORMAT,
+    version: PUBLISHED_SCRIPT_VERSION,
+    ...published,
+  });
 }
 
-/** The form whose publication holds the file called `route`; `null` for a route that names no file of a publication. */
-export function publishedForm(route: string): Form | null {
-  if (route === MANIFEST_NAME.release) return "release";
-  if (route === MANIFEST_NAME.debug) return "debug";
-  const ending = fileEnding(route);
-  return ending === null ? null : ending.startsWith("debug.") ? "debug" : "release";
-}
-
-/** The publications of packages, by form, each kept as `Kept` keeps it. */
-export class PublishedTeases {
-  /** A cache for each form; making a debug form also looks up, or makes, the release beside it. */
-  readonly #kept: Readonly<Record<Form, Kept<Publication>>>;
+/** The published scripts and generated builds, in either form, of packages, each kept as `Kept` keeps it. */
+export class PublishedScripts {
+  readonly #scripts: Kept<Buffer>;
+  /** By form: a request of one form never displaces the other's kept or awaited entry (`Kept`'s `#asked`). */
+  readonly #builds: Readonly<Record<"release" | "debug", Kept<GeneratedBuild>>>;
   /**
-   * The last compilation with its catalog's key: a page asks for the manifest, and for the debug form after it. One
-   * only, since the plan of a large package is large in memory.
+   * The last compilation with its catalog's key: a Playroom package address asks for the published script and then
+   * for the build. One only, since the plan of a large package is large in memory.
    */
   #last: { readonly key: string; readonly compilation: PlayerCompilation } | null = null;
 
   constructor(capacity = KEPT_PACKAGES) {
-    this.#kept = { release: new Kept(capacity), debug: new Kept(capacity) };
+    this.#scripts = new Kept(capacity);
+    this.#builds = { release: new Kept(capacity), debug: new Kept(capacity) };
+  }
+
+  /** The compressed published script of package `id` with `catalog`, as `Kept.get` gives it. */
+  gzipped(id: string, catalog: PackageCatalog): Promise<Buffer> {
+    const key = catalogKey(catalog);
+    return this.#scripts.get(id, key, () =>
+      gzipped(publishScript(catalog, this.#compilation(key, catalog))),
+    );
   }
 
   /**
-   * The publications of package `id` with `catalog`, by form, each as `Kept.get` gives it; where one has no build, the
-   * reason is written to the server's standard error, as it is made. The files are called after `id`.
+   * The build package `id` in folder `root` serves in `form`, and its release stores (#6334): the bundle a tool wrote
+   * (`tools/generated-build/write-package.mjs`), which has no debug form, else the generated build of its `catalog`.
    */
-  of(id: string, catalog: PackageCatalog): (form: Form) => Promise<Publication> {
+  async packageBuild(
+    id: string,
+    root: string,
+    catalog: () => Promise<PackageCatalog>,
+    form: "release" | "debug",
+  ): Promise<PackageBuild> {
+    const written = resolve(root, "generated-build.json");
+    if ((await lstat(written).catch(() => null))?.isFile() !== true)
+      return this.generatedBuild(id, await catalog(), form);
+    if (form === "debug") return { kind: "none", reason: NO_STEPPING };
+    return { kind: "written", bytes: await readFile(written) };
+  }
+
+  /**
+   * The generated build of package `id` with `catalog` in `form`, as `Kept.get` gives it; when it has none, the reason
+   * is written to the server's standard error once, as it is made.
+   */
+  generatedBuild(
+    id: string,
+    catalog: PackageCatalog,
+    form: "release" | "debug" = "release",
+  ): Promise<GeneratedBuild> {
     const key = catalogKey(catalog);
-    const tease = id === "" ? "tease" : id;
-    const compiled = () => this.#compilation(key, catalog);
-    const get = (form: Form): Promise<Publication> =>
-      this.#kept[form].get(id, key, async () => {
-        const made =
-          form === "release"
-            ? await releasePublication(tease, catalog, compiled())
-            : await debugPublication(tease, (await get("release")).build, compiled);
-        if ("reason" in made.build) process.stderr.write(`Package '${id}': ${made.build.reason}\n`);
-        return made;
-      });
-    return get;
+    return this.#builds[form].get(id, key, async () => {
+      const build = await generatedBuild(this.#compilation(key, catalog), form, (plan) =>
+        createSourceDebugSidecar(catalog.sources, plan),
+      );
+      if (build.kind === "none") process.stderr.write(`Package '${id}': ${build.reason}\n`);
+      return build;
+    });
   }
 
   #compilation(key: string, catalog: PackageCatalog): PlayerCompilation {
@@ -100,89 +128,24 @@ export class PublishedTeases {
     this.#last = { key, compilation };
     return compilation;
   }
-}
 
-const projectOf = (catalog: PackageCatalog) => ({
-  files: catalog.sources,
-  images: catalog.images,
-  unreadableFiles: catalog.unreadable,
-});
-
-async function releasePublication(
-  tease: string,
-  catalog: PackageCatalog,
-  { plan, diagnostics }: PlayerCompilation,
-): Promise<Publication> {
-  const identity = scriptIdentity(projectOf(catalog));
-  if (plan === null) {
-    const errors = diagnostics.filter((diagnostic) => diagnostic.severity === "error");
-    const reason = `No generated build: the package does not compile (${errors[0]?.code ?? "no code"}).`;
-    return published("release", { identity, errors }, { reason });
-  }
-  const program = generated(plan, "release");
-  if ("reason" in program) return published("release", { identity, ...program }, program);
-  const source = createSourceDebugSidecar(catalog.sources, plan);
-  const build = buildOf(tease, "release", program, {
-    needs: playNeeds(plan),
-    source: publishedFile(tease, "source.json", source),
-  });
-  const listed = {
-    // As the source file has them.
-    scripts: plan.files.map(({ path }) => ({ path })),
-    images: catalog.images.map(({ path }) => ({ path })),
-    media: catalog.media.map((path) => ({ path })),
-  };
-  return published("release", { identity, build: build.named, ...listed }, build, source);
-}
-
-/** The debug form beside `release`, whose needs and source file are its own; without a release, none. */
-async function debugPublication(
-  tease: string,
-  release: Publication["build"],
-  compiled: () => PlayerCompilation,
-): Promise<Publication> {
-  if ("reason" in release) return published("debug", release, release);
-  const program = generated(compiled().plan!, "debug");
-  if ("reason" in program) return published("debug", program, program);
-  const build = buildOf(tease, "debug", program, release);
-  return published("debug", { build: build.named }, build);
-}
-
-/** One generator run of `plan` in `form`, or why the generator does not admit it yet. */
-function generated(
-  plan: InstructionPlan,
-  form: Form,
-): ReturnType<typeof generateJavaScript> | Unbuilt {
-  try {
-    return generateJavaScript(plan, form === "debug" ? { form } : {});
-  } catch (error) {
-    if (!(error instanceof GenerationRefused)) throw error;
+  /**
+   * What a host's parent page shows in its hallway of a package with `catalog` (#5853): the title and author of its
+   * header, and the errors that keep it from starting, none where it compiles.
+   */
+  hallway(catalog: PackageCatalog): HallwayIdentity {
+    const { diagnostics } = this.#compilation(catalogKey(catalog), catalog);
     return {
-      reason: `No generated ${form === "debug" ? "debug form" : "build"}: ${error.message}.`,
+      identity: scriptIdentity(projectOf(catalog)),
+      errors: diagnostics.filter((diagnostic) => diagnostic.severity === "error"),
     };
   }
 }
 
-/** A manifest's fields as they are written: which kind it is, its fields say. */
-type Unkinded<Each> = Each extends { readonly kind: string } ? Omit<Each, "kind"> : never;
-
-/** The publication whose manifest says `said`, with the files of `build` and the text of its `source` file, if any. */
-async function published(
-  form: Form,
-  said: Unkinded<Manifest> | Unkinded<DebugManifest>,
-  build: PackageBuild | Unbuilt,
-  source?: string,
-): Promise<Publication> {
-  const manifest = { format: MANIFEST_FORMAT, version: MANIFEST_VERSION, ...said };
-  const texts = new Map<string, string>([[MANIFEST_NAME[form], JSON.stringify(manifest)]]);
-  if ("named" in build) {
-    texts.set(build.named.table.name, build.table).set(build.named.module.name, build.module);
-    if (source !== undefined) texts.set(build.named.source.name, source);
-  }
-  const files = await Promise.all(
-    [...texts].map(async ([name, text]) => [name, await gzipped(text)] as const),
-  );
-  return { build: "named" in build ? build.named : build, files: new Map(files) };
+/** A package's identity and the errors that keep it from starting (`PublishedScripts.hallway`). */
+export interface HallwayIdentity {
+  readonly identity: ScriptIdentity;
+  readonly errors: readonly PlayerScriptDiagnostic[];
 }
 
 function catalogKey(catalog: PackageCatalog): string {
