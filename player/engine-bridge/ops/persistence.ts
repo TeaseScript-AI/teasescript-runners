@@ -1,10 +1,13 @@
 import type { PlayerEvent } from "../../runtime/runtime-adapter.js";
 import type { HeldBuild } from "../../runtime/generated-runner.js";
 import { keptOf, sameBuildPlan } from "../../persistence/kept-build-identity.js";
+import { storedTexts, type StoredValues } from "../../persistence/script-storage.js";
 import {
   createPlayerRuntimeRestorePoint,
   playerRuntimeKeptStateJson,
+  playerRuntimeSavedValues,
   restoreGeneratedPlayerSession,
+  type PlayerRuntimeSession,
 } from "../../runtime/runtime-adapter.js";
 import { exactly, isEventLog, isRecord } from "../argument-checks.js";
 import type { HeldPlan, PlayerOpsContext } from "../player-ops.js";
@@ -29,8 +32,12 @@ export type KeepCapture =
       /** How many of the session's events the capture covers: the store's events up to here go with it. */
       readonly eventsThrough: number;
       readonly snapshotJson: string;
+      /** The saved values that state holds, for the store that keeps both together. */
+      readonly values: StoredValues;
       /** The held plan's text, its build's identity, when the capture was asked for it. */
       readonly planJson: string | null;
+      /** The session's marks at that state, which outlive a page that shows it no longer. */
+      readonly marks: HistoryMarks;
     }
   /** A state this browser cannot write, such as one with a list too long to save; the plan's text comes back if asked for. */
   | { readonly kind: "unkeepable"; readonly planJson: string | null }
@@ -42,6 +49,8 @@ export interface CheckpointCapture {
   readonly revision: number;
   readonly eventsThrough: number;
   readonly checkpointJson: string;
+  /** The saved values the checkpoint holds. */
+  readonly values: StoredValues;
 }
 
 /**
@@ -112,6 +121,10 @@ function planTextOps(context: PlayerOpsContext) {
   } satisfies BridgeOps;
 }
 
+/** The saved values `session` holds now, as a store keeps them. */
+const valuesOf = (session: PlayerRuntimeSession): StoredValues =>
+  storedTexts(playerRuntimeSavedValues(session));
+
 /** A session's kept state: its keep and checkpoint captured, and a kept session restored. */
 function keptStateOps(context: PlayerOpsContext) {
   return {
@@ -144,7 +157,9 @@ function keptStateOps(context: PlayerOpsContext) {
           revision: current.revision,
           eventsThrough: held.delivered,
           snapshotJson,
+          values: valuesOf(current),
           planJson,
+          marks: held.marks,
         };
         return { result };
       },
@@ -165,6 +180,7 @@ function keptStateOps(context: PlayerOpsContext) {
           revision: current.revision,
           eventsThrough: held.delivered,
           checkpointJson: createPlayerRuntimeRestorePoint(current).checkpointJson,
+          values: valuesOf(current),
         };
         return { result };
       },

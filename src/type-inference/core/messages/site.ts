@@ -111,8 +111,6 @@ export interface MessageSource {
    * declaration of the name anywhere would spell it, so it duplicates no visible name wherever the fix is pasted.
    */
   readonly freeName: (base: string) => string;
-  /** The same for the name in an example, whose choice costs the analysis nothing (`Answers.exampleName`). */
-  readonly exampleName: (base: string) => string;
   /** Charges `units` of a message's own work where the analysis counts it (`Answers.messageWork`), else nowhere. */
   readonly charge: (units: number) => void;
 }

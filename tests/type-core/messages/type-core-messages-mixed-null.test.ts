@@ -26,8 +26,8 @@ const cases: readonly (readonly [source: string, message: string])[] = [
   ],
   [
     'let a:integer[]?[]=[[1],null]\nlet ys=[a]+[[["x"]]]\nexit\n',
-    "'+' would mix a list (integer[]?[]) and a list (string[][]). A list holds one type. To allow both, declare " +
-      "the list as 'let ys: ((integer | string)[]?)[][] =[a]+[[[\"x\"]]]'.",
+    "'+' would mix a list (integer[]?[]) and a list (string[][]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
+      "as in ': ((integer | string)[]?)[][]'.",
   ],
   // (a written copy's optional layer with no null among its values: its type's)
   [
@@ -154,13 +154,13 @@ const cases: readonly (readonly [source: string, message: string])[] = [
   // declaration offered keeps the inner list's null)
   [
     'let a:integer[]?[]=[[1]]\nfunction take(v:integer[]?[]) { return v }\nlet xs=[take(a)]+[[["x"]]]\nexit\n',
-    "'+' would mix a list (integer[]?[]) and a list (string[][]). A list holds one type. To allow both, declare " +
-      "the list as 'let xs: ((integer | string)[]?)[][] =[take(a)]+[[[\"x\"]]]'.",
+    "'+' would mix a list (integer[]?[]) and a list (string[][]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
+      "as in ': ((integer | string)[]?)[][]'.",
   ],
   [
     'let a:integer[]?[]=[[1]]\nfunction take(v:integer[]?[]) { return v }\nlet xs=[[["x"]]]+[take(a)]\nexit\n',
-    "'+' would mix a list (string[][]) and a list (integer[]?[]). A list holds one type. To allow both, declare " +
-      "the list as 'let xs: ((string | integer)[]?)[][] =[[[\"x\"]]]+[take(a)]'.",
+    "'+' would mix a list (string[][]) and a list (integer[]?[]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
+      "as in ': ((string | integer)[]?)[][]'.",
   ],
   [
     'let a:integer[]?[]=[[1]]\nfunction take(v:integer[]?[]) { return v }\nlet xs=[[["x"]]]\nxs += [take(a)]\nexit\n',
@@ -180,8 +180,8 @@ const cases: readonly (readonly [source: string, message: string])[] = [
   ],
   [
     'let a:integer[] dict?=dict{k:[1]}\nif a != null {\n  let xs=[[a.values]]+[[[["x"]]]]\n}\nexit\n',
-    "'+' would mix a list (integer[][][]) and a list (string[][][]). A list holds one type. To allow both, declare " +
-      "the list as 'let xs: (integer | string)[][][][] =[[a.values]]+[[[[\"x\"]]]]'.",
+    "'+' would mix a list (integer[][][]) and a list (string[][][]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
+      "as in ': (integer | string)[][][][]'.",
   ],
   [
     'let xs=[(askChoice null) otherwise [[1],null],[["x"]]]\nexit\n',
@@ -289,8 +289,8 @@ const cases: readonly (readonly [source: string, message: string])[] = [
   ],
   [
     'let xs=[[[1]]]+[[["x"],null]]+[[["y"]]]\nexit\n',
-    "'+' would mix a list (integer[][]) and a list (string[][]). A list holds one type. To allow both, declare " +
-      "the list with the type '((integer | string)[]?)[][]'.",
+    "'+' would mix a list (integer[][]) and a list (string[][]). A list holds one type. To allow both, put the type " +
+      "of the list before '=' in the declaration, as in ': ((integer | string)[]?)[][]'.",
   ],
   // (a value with no place, a method's result: its own items)
   [
@@ -376,8 +376,8 @@ test("a mixed error keeps the later element's null below it (#1790)", () => {
     // #1819)
     [
       "let n:string | boolean=hostValue\nif n is string { let xs=[1,n] }\nexit\n",
-      "This list mixes a whole number (integer) and text (string). A list holds one type. To allow both, declare it as " +
-        "'let xs: (integer | string)[] =[1,n]'.",
+      "This list mixes a whole number (integer) and text (string). A list holds one type. To allow both, put the type before '=' in the declaration, " +
+        "as in ': (integer | string)[]'.",
     ],
     [
       "let n:integer?=1\nlet xs=[{f:[false]},{f:[n]}]\nexit\n",
@@ -410,7 +410,7 @@ test("a mixed error keeps the later element's null below it (#1790)", () => {
     [
       "let xs=[false,(1 otherwise null)]\nexit\n",
       "This list mixes true or false (boolean) and a whole number (integer). A list holds one type. To allow both, " +
-        "declare it as 'let xs: (boolean | integer)[] =[false,(1 otherwise null)]'.",
+        "put the type before '=' in the declaration, as in ': (boolean | integer)[]'.",
     ],
     [
       "let m=[1,null]\nlet xs=[[false],[(m[0] otherwise null)]]\nexit\n",
@@ -447,7 +447,7 @@ test("a mixed error keeps the later element's null below it (#1790)", () => {
     [
       "let b=[1,null]\nlet xs=[false,b[0]]\nexit\n",
       "This list mixes true or false (boolean) and a whole number (integer) or null. A list holds one type. To allow " +
-        "both, declare it as 'let xs: (boolean | integer | null)[] =[false,b[0]]'.",
+        "both, put the type before '=' in the declaration, as in ': (boolean | integer | null)[]'.",
     ],
     // (no null: plain)
     [
@@ -456,8 +456,8 @@ test("a mixed error keeps the later element's null below it (#1790)", () => {
     ],
     [
       'let b:string?="x"\nlet xs=[1,b]\nexit\n',
-      "This list mixes a whole number (integer) and text (string). A list holds one type. To allow both, declare " +
-        "it as 'let xs: (integer | string)[] =[1,b]'.",
+      "This list mixes a whole number (integer) and text (string). A list holds one type. To allow both, put the type before '=' in the declaration, " +
+        "as in ': (integer | string)[]'.",
     ],
   ];
   for (const mode of MODES)
@@ -593,7 +593,7 @@ test("a mixed join names its leaf null as the occurrence holds it (#1828)", () =
     ],
     [
       "let n:integer?=1\nlet xs=[false]+[n]\nexit\n",
-      "'+' would mix true or false (boolean) and a whole number (integer). A list holds one type. To allow both, declare the list as 'let xs: (boolean | integer | null)[] =[false]+[n]'.",
+      "'+' would mix true or false (boolean) and a whole number (integer). A list holds one type. To allow both, put the type of the list before '=' in the declaration, as in ': (boolean | integer | null)[]'.",
     ],
     // (one that may be null keeps its `or null`: a host value, a narrowed value invalidated by a store)
     [
@@ -617,15 +617,15 @@ test("a mixed join names its leaf null as the occurrence holds it (#1828)", () =
     // ADR 0021 rule 1.3, as a written copy's null is held, A4)
     [
       "let n:integer?=1\nlet xs=[[false]]+[[2,n]]\nexit\n",
-      "'+' would mix a list (boolean[]) and a list (integer[]). A list holds one type. To allow both, declare the list as 'let xs: (boolean | integer | null)[][] =[[false]]+[[2,n]]'.",
+      "'+' would mix a list (boolean[]) and a list (integer[]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, as in ': (boolean | integer | null)[][]'.",
     ],
     [
       'let xs=[[[1],null]]+[[["x"]]]\nexit\n',
-      "'+' would mix a list (integer[]?[]) and a list (string[][]). A list holds one type. To allow both, declare the list as 'let xs: ((integer | string)[]?)[][] =[[[1],null]]+[[[\"x\"]]]'.",
+      "'+' would mix a list (integer[]?[]) and a list (string[][]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, as in ': ((integer | string)[]?)[][]'.",
     ],
     [
       'let n:integer?=hostValue\nlet xs=[[[1,n],null]]+[[["x"]]]\nexit\n',
-      "'+' would mix a list (integer?[]?[]) and a list (string[][]). A list holds one type. To allow both, declare the list as 'let xs: ((integer | string | null)[]?)[][] =[[[1,n],null]]+[[[\"x\"]]]'.",
+      "'+' would mix a list (integer?[]?[]) and a list (string[][]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, as in ': ((integer | string | null)[]?)[][]'.",
     ],
     // (a compound assignment's target read through a property, whose occurrence says nothing at the leaf: its place's
     // admitted null, a literal's and a written copy's, as the current checker names it; the joins area)
