@@ -87,20 +87,22 @@ export class ValueWatch {
     this.#times = new Uint32Array(wanted === null ? 0 : looks.length);
   }
 
-  /** How many values came, and from how many expressions: `held` against a kind, `made` by the compiler, or `unknown`. */
+  /**
+   * How many values came, and from how many expressions: `held` against a kind, `made` by the compiler, or `unknown`. One
+   * at whose words the compiler made another too counts by its own.
+   */
   get counts(): Readonly<Record<"values" | "held" | "made" | "unknown", number>> {
     const { alone, first, kinds } = this.#script.expected;
     const counts = { values: 0, held: 0, made: 0, unknown: 0 };
-    const told = new Set<number>();
+    const told = new Map<number, "held" | "made" | "unknown">();
     for (const [look, came] of this.#came.entries()) {
       if (came === 0) continue;
       counts.values += came;
-      if (told.has(first[look]!)) continue;
-      told.add(first[look]!);
-      if (alone[look] === "made") counts.made += 1;
-      else if (kinds[look] === -1 || kinds[look] === EVERY) counts.unknown += 1;
-      else counts.held += 1;
+      if ((told.get(first[look]!) ?? "made") !== "made") continue;
+      const isUnknown = kinds[look] === -1 || kinds[look] === EVERY;
+      told.set(first[look]!, alone[look] === "made" ? "made" : isUnknown ? "unknown" : "held");
     }
+    for (const as of told.values()) counts[as] += 1;
     return counts;
   }
 

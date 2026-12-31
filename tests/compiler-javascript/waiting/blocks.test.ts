@@ -799,7 +799,7 @@ const TRANSITIONS: Readonly<Record<string, Transition>> = {
     lines: [
       ...nearLines(),
       FINISHED,
-      fault("TSR069", "read", 'call script("z${t.pause()}.tease")'),
+      fault("TSR073", "read", 'call script("z${t.pause()}.tease")'),
     ],
     fails: true,
   },
@@ -811,7 +811,7 @@ const TRANSITIONS: Readonly<Record<string, Transition>> = {
     lines: [
       ...nearLines(),
       FINISHED,
-      fault("TSR069", "read", 'goto script(["nowhere.tease"][[t.pause()].length - 1])'),
+      fault("TSR073", "read", 'goto script(["nowhere.tease"][[t.pause()].length - 1])'),
     ],
     fails: true,
   },

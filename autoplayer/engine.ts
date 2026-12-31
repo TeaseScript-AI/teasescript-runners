@@ -105,14 +105,14 @@ function filesOf(folder: string): string[] {
   return readdirSync(folder, { recursive: true, encoding: "utf8" }).sort();
 }
 
-/** Which build of the compiler and the runtime this is, so that no kept compilation outlives a change to either. */
+/** Which build this is of all that a kept compilation comes from, so that none outlives a change to that. */
 function buildStamp(): string {
   const hash = createHash("sha256");
-  for (const file of filesOf(BUILT))
-    if (file.endsWith(".js")) {
-      const { size, mtimeMs } = statSync(join(BUILT, file));
-      hash.update(`${file} ${size} ${mtimeMs}\n`);
-    }
+  const src = filesOf(BUILT).filter((file) => file.endsWith(".js"));
+  for (const file of [...src, "../autoplayer/concluded.js", "../autoplayer/engine.js"]) {
+    const { size, mtimeMs } = statSync(join(BUILT, file));
+    hash.update(`${file} ${size} ${mtimeMs}\n`);
+  }
   return hash.digest("hex");
 }
 

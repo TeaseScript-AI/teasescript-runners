@@ -87,6 +87,7 @@ export function* parseShowPopupParts(parser: Parser): ParseTask<ShowPopupParts |
     reportShowPopupCommandComma(parser, parser.peek(comma));
     return null;
   }
+  if (offset !== null) parser.recordNameTaker(SHOW_POPUP_ARGUMENTS);
   parser.noteOptionWithEquals(SHOW_POPUP_ARGUMENTS, EQUALS_FOR_COLON.popupCommand);
   return {
     arguments: Object.freeze([
@@ -165,7 +166,7 @@ const INSIDE_THE_PARENTHESES =
 const BUTTON_THAT_STAYS =
   "A button that stays while the script goes on is written as in 'showPermanentButton \"Stop\" { exit }', with what a click does in its block.";
 const OWN_LINE = "Another statement stands on a line of its own.";
-const BUTTON_CHOICE = `To let the player choose between buttons, write it as in 'let answer = askChoice "Yes", "No"'. ${OWN_LINE}`;
+const BUTTON_CHOICE = `To let the player choose between buttons, give a variable the answer, as in '= askChoice "Yes", "No"'. ${OWN_LINE}`;
 
 /** What to write for a word after a button's comma that is no option. */
 function afterButtonComma(next: Token, otherwise: string): string {

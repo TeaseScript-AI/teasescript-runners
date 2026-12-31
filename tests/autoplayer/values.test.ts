@@ -85,6 +85,15 @@ test("names each expression that leaves a value of a kind the compiler ruled out
       "2 ages at []: string",
       "3 copy at []: string",
     ],
+    // The last step of a path that is tested, also with a key that waits.
+    [
+      'let ages = dict{ ann: 4242 }\nfunction later(key) {\n  wait 1 ms\n  return key\n}\nif ages["ann"] == 1 { say "one" }\nif ages[later("ann")] == 1 { say "one" }\nexit',
+      "1 dict{ ann: 4242 } at []: string",
+      "6 ages at []: string",
+      '6 ages["ann"]: string',
+      "7 ages at []: string",
+      '7 ages[later("ann")]: string',
+    ],
   ] as const;
   const found = [];
   for (const [source] of cases) {
@@ -116,6 +125,7 @@ test("says nothing where the compiler knows no kind, allows several, or made the
     'function same(value) { return value }\nsay same(1)\nsay same("one")\nsay same([1, 2]).length\nexit',
     'let total = 0\nfor each in [1, 2.5] { total += each }\nlet text = ""\ntext += "a"\nsay "${total} ${text}"\nexit',
     'let answer = askChoice "Which?", "One", "Two"\nsay "${answer}"\nexit',
+    'let o = dict{ a: dict{ b: 2 } }\nfunction later(key) {\n  wait 1 ms\n  return key\n}\nif o["a"][later("b")] is integer { say "yes" }\nif o["x"][later("b")] == 2 { say "no" }\nswitch o["x"]["b"] {\n  case 2 { say "no" }\n  default { say "none" }\n}\nexit',
   ])
     assert.deepEqual(told(await played(source, 100)), [], source);
   // Two lists at the same offsets of their files, which run in the first file.

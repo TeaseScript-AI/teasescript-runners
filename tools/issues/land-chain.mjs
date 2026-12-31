@@ -31,7 +31,15 @@ import {
   turnName,
   turnScript,
 } from "./turn.mjs";
-import { askedPictures, CHECK, run as integration, openPull, TOLD, TWICE } from "./integration.mjs";
+import {
+  askedPictures,
+  CHECK,
+  run as integration,
+  openPull,
+  TOLD,
+  tried,
+  TWICE,
+} from "./integration.mjs";
 import { QUICK_MINUTES } from "./landing-steps.mjs";
 
 const POLL_MS = 30_000;
@@ -339,13 +347,11 @@ function toolsAgainstMain(ctx) {
     };
   if (!ctx.env[FROM_MAIN]) sayLeftovers(ctx, root.stdout.trim());
   const main = `refs/remotes/${ctx.remote}/main`;
-  const fetched = git(
-    "fetch",
-    "-q",
-    "--no-tags",
-    "--no-write-fetch-head",
-    ctx.remote,
-    `+refs/heads/main:${main}`,
+  // (another agent's fetch in a shared clone can move the same ref meanwhile, #9680)
+  const refspec = `+refs/heads/main:${main}`;
+  const fetched = tried(
+    () => git("fetch", "-q", "--no-tags", "--no-write-fetch-head", ctx.remote, refspec),
+    ctx.io.pause,
   );
   if (fetched.status !== 0)
     return {
@@ -758,7 +764,8 @@ function placeOf(readFile, listPath, name) {
 /**
  * Runs the chain; returns its exit status. `signals` delivers SIGTERM and SIGINT; `toolsCheckout` is a folder of the
  * checkout whose tools/ runs: this script's. `install(dir, env)` installs main's worktree offline: `{ status, said }`.
- * `started()` gives the command's start on `now`'s clock, else this run's. The worktree's lock names `pid`.
+ * `started()` gives the command's start on `now`'s clock, else this run's. The worktree's lock names `pid`. `pause` is
+ * `integration.mjs`'s.
  */
 export async function run({
   argv,
@@ -777,6 +784,7 @@ export async function run({
   now = Date.now,
   started = commandStart,
   pid = process.pid,
+  pause,
 }) {
   const out = redactingOutput(stdout, env);
   const errors = redactingOutput(stderr, env);
@@ -821,7 +829,7 @@ export async function run({
     errors.write(`${error.message}\n`);
     return 2;
   }
-  const io = { env, fetch, stdout, stderr, cwd, readFile, writeFile };
+  const io = { env, fetch, stdout, stderr, cwd, readFile, writeFile, pause };
   const turn = turnScript(env);
   const ctx = {
     io,

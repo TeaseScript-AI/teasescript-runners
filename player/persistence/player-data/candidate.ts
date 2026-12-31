@@ -1,5 +1,6 @@
 import { serializeValidatedRuntimeJson } from "../../../src/canonical-json.js";
 import { textSha256 } from "../../../src/text-hash.js";
+import type { SaveRead } from "../../../src/generated-route.js";
 import type { HistoryMarks } from "../../debug/debug-history-marks.js";
 import { capturedMediaReferences } from "../../media/captured-media-persistence.js";
 import {
@@ -10,6 +11,7 @@ import type { RecordingLink } from "../debug-recording/recording-link.js";
 import { capturedMediaReferencesInData, sessionEvents } from "../kept-sessions.js";
 import { admittedStorageEntries } from "../script-storage.js";
 import type { MediaRecord, Payload, Refusal } from "./contract.js";
+import type { Room } from "./database.js";
 
 /** An operation the parent refuses, with its refusal code; nothing of it was written. */
 export class Refused extends Error {
@@ -27,89 +29,69 @@ export class Refused extends Error {
 }
 
 /**
- * The build the parent reads keeps against, from the host's table alone (`build-authority.ts`): its kept
- * identity text, and its readers of a save's text, each of which opens it at once (`OpenedSave`) or gives the refusal
- * of a save the Playroom's own reader refuses: `wrongBuild` for one of other code, else `malformed`.
+ * The build the parent page binds and reads keeps against, by the code its host's manifest names
+ * (`build-authority.ts`).
  */
 export interface BuildAuthority {
+  /** The build's kept identity text. */
   readonly identity: string;
-  /** Verifies a save's text (envelope, identity, checksum) and selects its form; `admit` decodes it. */
+  /** Verifies a save's text: envelope, identity and checksum. `wrongBuild` refuses one of other code, else `malformed`. */
   openSave(save: string): OpenedSave | SaveRefused;
-  /** As `openSave`, for a keep, a capture of the frame's live session. */
-  openKeep(save: string): OpenedSave | SaveRefused;
+  /**
+   * The kept revision at which each room refused its session while this build was bound (`teasescript-frame-prepared`):
+   * `keptOffer` offers no Continue for that room at that revision. It says nothing of the same save anywhere else.
+   */
+  readonly refusedAt: Map<Room, number>;
 }
 
-type SaveRefusal = "wrongBuild" | "malformed";
 /** A save the reader refused, with the reader's error where it raised one. */
-export type SaveRefused = { readonly refusal: SaveRefusal; readonly error?: unknown };
+type SaveRefused = { readonly refusal: "wrongBuild" | "malformed"; readonly error?: unknown };
 
 /**
- * The reader's admission of a save to a runner, as a restore checks it: whether the session it holds ended (halted or
- * failed), which no Continue goes on with, or the refusal; it rejects where it could not decide (its form did not load).
- * Not a live keep's check (`OpenedSave.check`), which takes the capture of the session that plays; an import's review
- * and Clear's take this one (#5792, 78816 on #5800).
+ * Whether `keptOffer` offers Continue for `session` on `build`: Clear's review and the export's session offer take it.
  */
-export interface SaveAdmission {
-  /** Admits `save`, its text or the read a keep opened (`KeepCandidate.opened`). */
-  admitSave(save: string | OpenedSave): Promise<SaveRefused | { readonly ended: boolean }>;
-}
+export const continuable = (...of: Parameters<typeof keptOffer>): boolean =>
+  keptOffer(...of).entry === "continue";
 
 /**
- * Whether `keptOffer` offers Continue for `session` on `build`, an admission that rejects counting as none: Clear's review
- * and the export's session offer take it.
+ * What the hallway offers for `session`, kept in `room` at `keptRevision`, on `build` (#5853): Continue for a session of
+ * this build, not ended by its events, that its room did not refuse, whose save `build` opens and whose session did not
+ * end there; else Start, with why a session that has not ended cannot continue (`outdated`), as the Playroom's own start
+ * page said it.
  */
-export async function continuable(
-  build: Pick<BuildAuthority, "identity"> & SaveAdmission,
+export function keptOffer(
+  build: BuildAuthority,
+  room: Room,
+  keptRevision: number,
   session: { readonly identity: string; readonly save: string; readonly ended: boolean } | null,
-): Promise<boolean> {
-  const offer = await keptOffer(build, session).catch(() => null);
-  return offer?.entry === "continue";
-}
-
-/**
- * What the hallway offers for `session` on `build` (#5853): Continue for a session of this build, not ended by its
- * events, whose save `build` admits as a restore and whose session did not end there; else Start, with why a
- * session that has not ended cannot continue (`outdated`), as the Playroom's own start page said it. Rejects with
- * the admission's rejection where it could not decide: no offer.
- */
-export async function keptOffer(
-  build: Pick<BuildAuthority, "identity"> & SaveAdmission,
-  session: { readonly identity: string; readonly save: string; readonly ended: boolean } | null,
-): Promise<
-  { readonly entry: "continue" } | { readonly entry: "start"; readonly outdated: string | null }
-> {
+): { readonly entry: "continue" } | { readonly entry: "start"; readonly outdated: string | null } {
   if (session === null || session.ended) return { entry: "start", outdated: null };
   if (session.identity !== build.identity)
     return { entry: "start", outdated: "The session was kept with another build of this Tease." };
-  const admitted = await build.admitSave(session.save);
-  if ("refusal" in admitted)
+  const opened =
+    build.refusedAt.get(room) === keptRevision
+      ? ({ refusal: "malformed" } as const)
+      : build.openSave(session.save);
+  if ("refusal" in opened)
     return {
       entry: "start",
-      outdated: `This Playroom can't read this session (${admitted.refusal}).`,
+      outdated: `This Playroom can't read this session (${opened.refusal}).`,
     };
-  return admitted.ended ? { entry: "start", outdated: null } : { entry: "continue" };
+  return opened.ended ? { entry: "start", outdated: null } : { entry: "continue" };
 }
 
 /**
- * A save's text parsed once against the build's code: its state's next event sequence and the files it knows as
- * stored, as the state holds them, and the check of that state by the form that reads it, which may wait for the debug
- * table: `null`, or the refusal.
+ * A save's text read once against the build's code, its state parsed and not decoded: that state's next event sequence,
+ * the files it knows as stored, and whether its session ended (halted or failed), which no Continue goes on with.
  */
-export interface OpenedSave {
+export interface OpenedSave extends SaveRead {
   readonly nextEventSequence: number;
   readonly storedFiles: readonly string[];
-  /** The save's state as parsed, not yet decoded. */
-  readonly state: unknown;
-  /** The save's checksum, which the reader verified: `"sha256:"` and the SHA-256 of the text before it. */
-  readonly checksum: string;
-  check(): Promise<SaveRefused | null>;
-  /** Its admission as a restore checks it (`SaveAdmission`), from this read. */
-  admit(): Promise<SaveRefused | { readonly ended: boolean }>;
+  readonly ended: boolean;
 }
 
 /**
- * A keep checked as far as it can be at once, `checked` the rest of its save's check: the transaction compares it with
- * what is retained.
+ * A keep checked before its transaction, which compares it with what is retained.
  */
 export interface KeepCandidate {
   readonly kind: "start" | "append";
@@ -133,16 +115,14 @@ export interface KeepCandidate {
   /** The file references the save and its new events name besides: each stored file among them becomes selected. */
   readonly named: readonly string[];
   readonly digest: string;
-  /** The save as `build` opened it, which an import's review admits without reading it again. */
+  /** The save as `build` opened it, which an import's review decodes without parsing it again. */
   readonly opened: OpenedSave;
-  /** Rejects with `Refused` where the form of the build that reads the save is unavailable. */
-  readonly checked: Promise<void>;
 }
 
 /**
  * The keep `payload` admitted against `build`: an identity that is the build's, a save whose text its reader verifies,
  * new events that are interpreter events in increasing sequence below the save's next one, files the save or its events
- * name. Throws `Refused` otherwise; the form that reads its save is asked in `checked`.
+ * name. Throws `Refused` otherwise.
  */
 export function keepCandidate(payload: Payload<"keep">, build: BuildAuthority): KeepCandidate {
   const { kind, from, base, identity, save, events, marks, recording, files } = payload;
@@ -151,7 +131,7 @@ export function keepCandidate(payload: Payload<"keep">, build: BuildAuthority): 
   // The Playroom's saves escape a lone surrogate (`JSON.stringify`); one left in the text would hash as U+FFFD does
   // (`textSha256`), so that two saves shared a digest.
   if (!save.isWellFormed()) throw new Refused("malformed");
-  const read = build.openKeep(save);
+  const read = build.openSave(save);
   if ("refusal" in read) throw new Refused(read.refusal, read.error);
   const next = read.nextEventSequence;
   const parsed: unknown[] = [];
@@ -169,7 +149,7 @@ export function keepCandidate(payload: Payload<"keep">, build: BuildAuthority): 
       ? null
       : { first: checked[0]!.sequence, last: checked[checked.length - 1]!.sequence };
   if (sequences !== null && sequences.last >= next) throw new Refused("malformed");
-  // Read from the decoded save and events, so that a reference their text escapes is named too.
+  // Read from the parsed save and events, so that a reference their text escapes is named too.
   const named = capturedMediaReferencesInData(read.state, parsed);
   const required = new Set(read.storedFiles);
   for (const reference of files) {
@@ -177,11 +157,6 @@ export function keepCandidate(payload: Payload<"keep">, build: BuildAuthority): 
     required.add(reference);
   }
   for (const reference of required) named.delete(reference);
-  const stateChecked = read.check().then((refused) => {
-    if (refused !== null) throw new Refused(refused.refusal, refused.error);
-  });
-  // Awaited by the transaction's caller; one refused before it is not.
-  stateChecked.catch(() => {});
   return {
     kind,
     from,
@@ -210,7 +185,6 @@ export function keepCandidate(payload: Payload<"keep">, build: BuildAuthority): 
       files,
     ]),
     opened: read,
-    checked: stateChecked,
   };
 }
 

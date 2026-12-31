@@ -39,8 +39,8 @@ export interface ResolvedStep {
 }
 
 /**
- * The operations a step named like a built-in member takes by its name alone, which an object's own field of the name
- * replaces (r4-581): a selection, a dict's list, a declared member and a length (the member tables' names).
+ * The operations a step named like a built-in member takes under the base dispatch, which an object's own field of the
+ * name replaces (#3979, #2009): a selection, a dict's list, a declared member and a length (the member tables' names).
  */
 const OWNABLE: ReadonlySet<StepOp> = new Set(["selection", "values", "keys", "declared", "length"]);
 
@@ -81,7 +81,7 @@ export function propertyName(step: string): string {
   return step.startsWith("'") ? step.slice(1) : step;
 }
 
-/** A collector's step by its name alone: an object's own `first` is a selection here, until its receiver owns it. */
+/** A collector's step as the base dispatch takes it: an object's own `first` is the selection F11 reads it as. */
 export function baseStep(step: ProjectionStep): ResolvedStep {
   if (typeof step !== "object")
     return { op: step, key: ELEMENTS.has(step) ? "element" : step, stored: step, draws: false };

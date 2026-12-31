@@ -915,7 +915,8 @@ const FORMS: { readonly [K in SyntaxKind]: Forms } = {
   interactionExpression: {
     refused: ["let v~ = ^askPassword(@, prefill: @)"],
     open: [
-      "let v~ = ^askChoice a: @, b: @, prefill: @",
+      "let v~ = ^askChoice bubble(color: @, background: @) a: @, b: @, message: @, prefill: @",
+      "let v~ = ^askChoice(message: @, a: @, b: @)",
       "let v~ = ^askForm @, fields: { a: @, b: @ }, cancel: @",
       "let v~ = ^askText(@, hint: @)",
       "let v~ = ^askText bubble(color: @, background: @) @, hint: @, prefill: @",
