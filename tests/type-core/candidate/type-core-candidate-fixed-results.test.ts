@@ -448,7 +448,7 @@ function receiverItems(
     // (ADR 0021 rules 1.9, 3.5, V30 §18: a guard and a written fallback only where the use's statement is otherwise
     // valid; else in words)
     const [from, to] = [source.lastIndexOf("\n", at.start) + 1, source.indexOf("\n", at.end)];
-    const valid = !useItems(cell, source, at, true).some(
+    const valid = !useItems(cell, source, at).some(
       (each) => each.severity === "error" && from <= each.start && each.end <= to,
     );
     const written = valid ? RECEIVERS[CALLS[cell.method].on].fallback : undefined;
@@ -514,7 +514,7 @@ const DESCRIBED = {
 } as const;
 
 /** Result-use diagnostics whose sentence names the written call, and the misfit errors that decide plan presence. */
-function useItems(cell: Cell, source: string, at: Span, hasReceiverItem: boolean): Item[] {
+function useItems(cell: Cell, source: string, at: Span): Item[] {
   const kind = FIXED[cell.method];
   const call = source.slice(at.start, at.end);
   const error = (code: string, sentence: string, where: Span = at): Item => ({
@@ -523,10 +523,8 @@ function useItems(cell: Cell, source: string, at: Span, hasReceiverItem: boolean
     ...where,
     sentence,
   });
-  const fix = (name: string, type: string): string =>
-    hasReceiverItem
-      ? `declare it with the type '${type}'.`
-      : `declare it as 'let ${name}: ${type} = ${call}'.`;
+  const fix = (type: string): string =>
+    `put the type before '=' in the declaration, as in ': ${type}'.`;
   switch (cell.use) {
     case "a condition":
       if (kind === "boolean") return [];
@@ -551,7 +549,7 @@ function useItems(cell: Cell, source: string, at: Span, hasReceiverItem: boolean
       return [
         error(
           "TSV041",
-          `'r' is declared as ${DESCRIBED[misfit]}, so it cannot take ${DESCRIBED[kind]}. To allow both, ${fix("r", `${misfit} | ${kind}`)}`,
+          `'r' is declared as ${DESCRIBED[misfit]}, so it cannot take ${DESCRIBED[kind]}. To allow both, ${fix(`${misfit} | ${kind}`)}`,
         ),
       ];
     }
@@ -561,9 +559,9 @@ function useItems(cell: Cell, source: string, at: Span, hasReceiverItem: boolean
       const declarationLine = source.slice(0, at.start).split("\n").length;
       const suggestion =
         kind === "integer" || kind === "boolean"
-          ? `To allow both, ${fix("s", `${kind} | string`)}`
+          ? `To allow both, ${fix(`${kind} | string`)}`
           : kind === "string"
-            ? `To show '3' as text, write '"\${3}"'. To allow both, ${fix("s", "string | integer").replace(" it ", " 's' ")}`
+            ? `To show '3' as text, write '"\${3}"'. To keep different types in one variable, list them before '=' in its declaration, as in ': string | integer'. If a use needs just one type, keep the other values in a separate variable.`
             : `Convert the text with the ${kind === "datetime" ? "toDateTime" : "toAbsoluteDateTime"} function.`;
       return [
         error(
@@ -664,8 +662,8 @@ function pair(cell: Cell) {
     items,
   });
   const expected = {
-    control: stated(useItems(cell, s.control, s.at, false)),
-    method: stated([...own, ...useItems(cell, s.method, s.at, own.length !== 0), ...fixed]),
+    control: stated(useItems(cell, s.control, s.at)),
+    method: stated([...own, ...useItems(cell, s.method, s.at), ...fixed]),
   };
   const actual = { control: compiled(s.control), method: compiled(s.method) };
   return {

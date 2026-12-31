@@ -19,21 +19,21 @@ test("a variable keeps its declared or inferred type", () => {
   assert.deepEqual(mismatches('let score: number = "high"\nexit'), [
     [
       "TSV041",
-      "'score' is declared as a number, so it cannot take text (string). To allow both, declare it as 'let score: number | string = \"high\"'.",
+      "'score' is declared as a number, so it cannot take text (string). To allow both, put the type before '=' in the declaration, as in ': number | string'.",
       '"high"',
     ],
   ]);
   assert.deepEqual(mismatches('let score = 10\nscore = "high"\nexit'), [
     [
       "TSV041",
-      "'score' holds a whole number (integer) since line 1, so it cannot take text (string). To allow both, declare it as 'let score: integer | string = 10'.",
+      "'score' holds a whole number (integer) since line 1, so it cannot take text (string). To allow both, put the type before '=' in the declaration, as in ': integer | string'.",
       '"high"',
     ],
   ]);
   assert.deepEqual(mismatches('let answer = askText "Name?"\nanswer = 5\nexit'), [
     [
       "TSV041",
-      "'answer' holds text (string) since line 1, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'. To allow both, declare 'answer' as 'let answer: string | integer = askText \"Name?\"'.",
+      "'answer' holds text (string) since line 1, so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'. To keep different types in one variable, list them before '=' in its declaration, as in ': string | integer'. If a use needs just one type, keep the other values in a separate variable.",
       "5",
     ],
   ]);
@@ -112,7 +112,7 @@ test("null needs an optional type", () => {
   assert.deepEqual(mismatches("let name: string = null\nexit"), [
     [
       "TSV041",
-      "'name' is declared as text (string), so it cannot take null. To allow null, declare it as 'let name: string? = null'.",
+      "'name' is declared as text (string), so it cannot take null. To allow null, put the type before '=' in the declaration, as in ': string?'.",
       "null",
     ],
   ]);
@@ -123,12 +123,12 @@ test("lists keep their element type, and loop variables take it", () => {
   assert.deepEqual(mismatches('let scores = [1, 2]\nscores.add("x")\nscores[0] = "y"\nexit'), [
     [
       "TSV041",
-      "'scores' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, declare it as 'let scores: (integer | string)[] = [1, 2]'.",
+      "'scores' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
       '"x"',
     ],
     [
       "TSV041",
-      "'scores' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, declare it as 'let scores: (integer | string)[] = [1, 2]'.",
+      "'scores' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
       '"y"',
     ],
   ]);
@@ -138,7 +138,7 @@ test("lists keep their element type, and loop variables take it", () => {
     [
       [
         "TSV041",
-        "'names' holds texts (string set), so it cannot contain a whole number (integer). To allow both, declare it as 'let names: (string | integer) set = set[]'.",
+        "'names' holds texts (string set), so it cannot contain a whole number (integer). To allow both, put the type before '=' in the declaration, as in ': (string | integer) set'.",
         "1",
       ],
     ],
@@ -177,7 +177,7 @@ test("suggestions for typed parameters and globals name the declaration", () => 
     [
       [
         "TSV041",
-        "'gs' holds integer values (integer[]), so it cannot contain text (string). To allow both, declare it as 'global gs: (integer | string)[] = ...'.",
+        "'gs' holds integer values (integer[]), so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
         '"e"',
       ],
       [
@@ -329,7 +329,7 @@ test("handles, speakers, and a typed load default keep their types", () => {
   assert.deepEqual(mismatches('let level: integer = load "level", default: "high"\nexit'), [
     [
       "TSV041",
-      "The default '\"high\"' is text (string), but the value it stands in for is a whole number (integer). Use null or a value of that type instead, or to allow both, declare 'level' as 'let level: integer | string = load \"level\", default: \"high\"'.",
+      "The default '\"high\"' is text (string), but the value it stands in for is a whole number (integer). Use null or a value of that type instead, or to allow both, put the type of 'level' before '=' in the declaration, as in ': integer | string'.",
       '"high"',
     ],
   ]);
@@ -339,7 +339,7 @@ test("handles, speakers, and a typed load default keep their types", () => {
     [
       [
         "TSV041",
-        "The default '\"none\"' is text (string), but the value it stands in for is a whole number (integer). Use null or a value of that type instead, or to allow both, declare 'count' as 'let count: integer | string = 0'.",
+        "The default '\"none\"' is text (string), but the value it stands in for is a whole number (integer). Use null or a value of that type instead, or to allow both, put the type of 'count' before '=' in the declaration, as in ': integer | string'.",
         '"none"',
       ],
     ],
@@ -365,7 +365,7 @@ test("a list or set literal is checked element by element against a known elemen
   assert.deepEqual(mismatches('let names: string[] = ["a", 1]\nexit'), [
     [
       "TSV041",
-      "'names' holds texts (string[]), so it cannot contain a whole number (integer). To allow both, declare it as 'let names: (string | integer)[] = [\"a\", 1]'.",
+      "'names' holds texts (string[]), so it cannot contain a whole number (integer). To allow both, put the type before '=' in the declaration, as in ': (string | integer)[]'.",
       "1",
     ],
   ]);

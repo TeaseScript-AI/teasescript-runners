@@ -146,7 +146,7 @@ test("a comparison too long to quote, an operand with an error of its own, or an
     [
       [
         "TSP037",
-        "TeaseScript writes 'otherwise' with a space on each side instead of '??': let name = nickname otherwise \"pet\"",
+        "TeaseScript writes 'otherwise' with a space on each side instead of '??': say nickname otherwise \"pet\"",
         "??",
       ],
       [
@@ -225,7 +225,7 @@ test("'not' right after 'otherwise' is one error, and the code it names runs as 
   assert.deepEqual(diagnostics(source("let c = a ?? not b")), [
     [
       "TSP037",
-      "TeaseScript writes 'otherwise' with a space on each side instead of '??': let name = nickname otherwise \"pet\"",
+      "TeaseScript writes 'otherwise' with a space on each side instead of '??': say nickname otherwise \"pet\"",
       "??",
     ],
   ]);
