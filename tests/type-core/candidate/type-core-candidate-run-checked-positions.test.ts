@@ -662,9 +662,16 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
       ],
     ]),
   ),
-  "interactionExpression askChoice.question": fieldText(
-    'let r = askChoice "A", "B", message: (_)',
-    UNSETTLED,
+  "interactionExpression askBoolean.question": fieldText("let r = askBoolean (_)", "askBoolean"),
+  "interactionExpression askBoolean.yesText": fieldText(
+    'let r = askBoolean "Q?", yesText: (_)',
+    "askBoolean",
+    () => ["Q?"],
+  ),
+  "interactionExpression askBoolean.noText": fieldText(
+    'let r = askBoolean "Q?", noText: (_)',
+    "askBoolean",
+    () => ["Q?"],
   ),
   "interactionExpression askForm.question": fieldText(
     'let r = askForm((_), fields: { n: { type: "integer", value: 1 } })',

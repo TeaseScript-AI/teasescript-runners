@@ -1360,9 +1360,6 @@ gate where no step of the chain may compute a copy and its destination is writte
 **Changed by [r4-517](#r4-517)** for rule 2's add used as a value, on a name or a part of one: it is the add as a
 statement, then `null`, where the walk proves its place.
 
-**Changed by [r4-580](#r4-580)** for rule 1's "no named one", at a method that only lists and sets have: a call may give
-the options that the method's contract names.
-
 ### r4-493
 
 **An add past its gate carries its receiver's complete element check at the call.**
@@ -1375,7 +1372,7 @@ complete element check.
 1. An add the receiver, element, owed-check or fallback gate refuses (`insertionRefusals`) plans past it where its
    receiver is a `let` started by a list or set literal, with or without a written type, whose own adds in its own
    code are its only writers; and where its argument, walked over the operands the screen and the index enumerate
-   (`expressionParts`, an ask's by `askOperands`), holds no typed parse and no load at any node and no form whose
+   (`expressionParts`, an ask's by `askParts`), holds no typed parse and no load at any node and no form whose
    operands that enumeration does not give whole (`argumentWalk`). Its call carries the receiver's complete element
    contract (`runtimeChecks`, as the call plan's `typeCheck`), which the run checks on the value the argument gives
    (TSR058), only where that check is the receiving binding's own written element type with every level written
@@ -2648,20 +2645,3 @@ gives an error. Reading "accepts" as a type check does, which passes an object w
 its default's objects have: `[{ a: 1, b: 1 }, { b: 2 }]` agrees with `[{ a: 1 }]`, though the first load takes a value
 without `a` that the second repairs. Beside such a pair a further load that agrees with one of the two may go
 uncompared with the other.
-
-### r4-580
-
-**A call of a method that only lists and sets have is read by that method's contract alone, which names the options it takes.**
-
-**Changes [r4-492](#r4-492)** for rule 1's "no named one", at a method that only lists and sets have: a call may give the
-options that the method's contract names.
-
-**Rule.** The syntax screen judges such a call whatever its receiver, and gives the first of these errors that holds: a
-named argument that the method does not take (`TSV022`), a number of positional arguments that it does not take
-(`TSV020`), and an option that takes a property's name (`by:`) whose name is not written in the call as text (`TSV043`).
-The analysis then checks the receiver, and what the options' values and the named property hold.
-
-**Reason.** The method's name alone says which contract holds, so the creator is told what the method takes instead of
-that the call is not supported. A property's name in a variable could not be told as misspelled (V30 §16).
-
-**Source.** #9458 (the coordinator's answers, comment 197908) and #9470, 2026-12-30.

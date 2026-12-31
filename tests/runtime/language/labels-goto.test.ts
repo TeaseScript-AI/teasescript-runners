@@ -23,13 +23,6 @@ function codes(source: string): [string, number][] {
   return diagnostics(source).map(([code, line]) => [code, line]);
 }
 
-/** Each diagnostic as `line severity code`. */
-function told(source: string): string[] {
-  return compileSource(source).diagnostics.map(
-    ({ code, severity, span }) => `${span.start.line + 1} ${severity} ${code}`,
-  );
-}
-
 function outputs(events: readonly GeneratedEvent[]): string[] {
   return events.flatMap((event) =>
     event.kind === "say"
@@ -170,8 +163,11 @@ test("labels stand in a file's outer scope, with unique names", () => {
 });
 
 test("every file says how it ends, and the project reaches an exit", () => {
-  assert.deepEqual(told('say "hi"'), ["1 warning TSV052"]);
-  // A file of declarations only runs nothing, so it needs no ending.
+  const runsOff =
+    "TSV052 The script can run past the end of this file. Add exit where the session should finish, or end to return to the file that called this one.";
+  const format = ([code, , message]: [string, number, string]) => `${code} ${message}`;
+  assert.deepEqual(diagnostics('say "hi"').map(format), [runsOff]);
+  // A file of declarations only runs nothing, so it needs no ending; the project still needs an exit.
   assert.deepEqual(
     compileProject([
       { path: "main.tease", source: 'say "hi"\nexit' },
@@ -179,7 +175,7 @@ test("every file says how it ends, and the project reaches an exit", () => {
     ]).diagnostics,
     [],
   );
-  assert.deepEqual(told('let n = 1\nif n > 0 { exit }\nsay "maybe"'), ["3 warning TSV052"]);
+  assert.deepEqual(diagnostics('let n = 1\nif n > 0 { exit }\nsay "maybe"').map(format), [runsOff]);
   // Branches that all end need nothing after them, and a label can be reached after a transfer.
   assert.deepEqual(
     diagnostics("let n = 1\nif n > 0 { exit } else { goto again }\nlabel again\nexit"),
@@ -202,7 +198,7 @@ test("every file says how it ends, and the project reaches an exit", () => {
     [
       "TSV053",
       2,
-      "The Tease never reaches an 'exit', so its story has no end. Write 'exit' where the story should finish.",
+      "The script never reaches exit, so the session has no end. Add exit where the session should finish.",
     ],
   ]);
   // An end in main.tease has no call to return to, which says why no exit runs.
@@ -370,7 +366,7 @@ test("a goto of a block that can run before its let is done is a way past the le
     ],
     // The function runs after the label too, whose other goto skips the let, also where a test stands before the call.
     [
-      'let on = false\nif askChoice "Skip?" { goto late }\non = true\nlet t = timer async 1 s { show() }\nwait 3 s\nlabel late\nif on { show() }\nexit\nfunction show { say "${t.state}" }',
+      'let on = false\nif askBoolean "Skip?" { goto late }\non = true\nlet t = timer async 1 s { show() }\nwait 3 s\nlabel late\nif on { show() }\nexit\nfunction show { say "${t.state}" }',
       9,
     ],
   ] as const)
@@ -394,7 +390,13 @@ test("a goto in a loop over a known list is a way past the let only where the lo
 });
 
 test("a call counts as returning, so the file still says how it ends", () => {
-  assert.deepEqual(told("function finish { exit }\nfinish()"), ["2 warning TSV052"]);
+  assert.deepEqual(diagnostics("function finish { exit }\nfinish()"), [
+    [
+      "TSV052",
+      2,
+      "This path reaches the end of the file after finish(). Even if finish ends the session, add exit (or end) here so the ending is explicit.",
+    ],
+  ]);
   assert.deepEqual(codes("function finish { exit }\nfinish()\nexit"), []);
   // A goto after a branch that always returns does not run, by the same flow as the ending check.
   assert.deepEqual(

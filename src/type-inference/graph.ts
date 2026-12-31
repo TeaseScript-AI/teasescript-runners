@@ -217,12 +217,7 @@ export interface ContractRef {
  * cancelled, or a dict of toggles; whether an `askImage` may be skipped: its `allowSkip:` given and not `false` (V30 §20).
  */
 export type SyntaxEvidence =
-  | {
-      readonly kind: "choice";
-      readonly options: readonly ChoiceOptionEvidence[];
-      /** Whether it has a `message:`. */
-      readonly asked: boolean;
-    }
+  | { readonly kind: "choice"; readonly options: readonly ChoiceOptionEvidence[] }
   | {
       readonly kind: "form";
       readonly fields: readonly FormFieldEvidence[] | null;
@@ -268,8 +263,8 @@ export interface ChoiceObjectEvidence {
 
 /** An `askChoice` option: the kind of its written label, and what its expression is. */
 export interface ChoiceOptionEvidence {
-  /** The kind of the label written before `:`, which the button returns: a name is text, a literal keeps its kind. */
-  readonly label: "string" | "integer" | "number" | "boolean" | null;
+  /** The kind of the label written before `:`, which the button returns: a name is text, a number keeps its kind. */
+  readonly label: "string" | "integer" | "number" | null;
   readonly content:
     | { readonly kind: "list" | "set"; readonly elements: readonly ChoiceElementEvidence[] }
     | { readonly kind: "object"; readonly object: ChoiceObjectEvidence }

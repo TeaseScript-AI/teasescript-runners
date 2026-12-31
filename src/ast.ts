@@ -138,7 +138,7 @@ export type TimerDisplay = "visible" | "mystery" | "hidden";
 
 /**
  * Shared data of the short form `timer [async] [display] <duration> [unit] ["label"] [{ ... }]` and the named form
- * `timer(duration:, async:, display:, label:, repeat:, persist:, priorityInterrupt:) [{ ... }]`.
+ * `timer(duration:, async:, display:, label:, repeat:, persist:) [{ ... }]`.
  */
 export interface TimerParts {
   readonly form: "short" | "named";
@@ -152,8 +152,6 @@ export interface TimerParts {
   readonly label: Expression | null;
   readonly repeat: boolean;
   readonly persist: boolean;
-  /** Whether its block is of the higher level (`CompiledFunctionDefinition.higherLevel`). */
-  readonly priorityInterrupt: boolean;
   readonly handler: Block | null;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
@@ -246,14 +244,12 @@ export interface ImportTextExpression {
 }
 
 /**
- * Shared data of `showPermanentButton <text>[, persist: true][, priorityInterrupt: true] { ... }`. The block is the
- * click action; `persist: true` keeps the button when the file entry that showed it is left.
+ * Shared data of `showPermanentButton <text>[, persist: true] { ... }`. The block is the click action; `persist: true`
+ * keeps the button when the file entry that showed it is left.
  */
 export interface ShowPermanentButtonParts {
   readonly text: Expression;
   readonly persist: boolean;
-  /** Whether its block is of the higher level (`CompiledFunctionDefinition.higherLevel`). */
-  readonly priorityInterrupt: boolean;
   readonly handler: Block;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
@@ -300,7 +296,7 @@ export type MediaHandlers =
 
 /**
  * Shared data of the short form `playAudio|playVideo [async] [repeat] <file> [{ ... }]` and the named form
- * `playAudio|playVideo(file:, async:, repeat:, startAt:, endAt:, volume:, priorityInterrupt:) [{ ... }]`.
+ * `playAudio|playVideo(file:, async:, repeat:, startAt:, endAt:, volume:) [{ ... }]`.
  */
 export interface MediaParts {
   readonly media: MediaKind;
@@ -311,8 +307,6 @@ export interface MediaParts {
   readonly startAt: Expression | null;
   readonly endAt: Expression | null;
   readonly volume: Expression | null;
-  /** Whether its blocks are of the higher level (`CompiledFunctionDefinition.higherLevel`). */
-  readonly priorityInterrupt: boolean;
   readonly handlers: MediaHandlers | null;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
@@ -678,7 +672,7 @@ export interface TypeTestExpression {
 
 export interface InteractionExpression {
   readonly kind: "interactionExpression";
-  /** `boolean` is an `askChoice` without options, which shows the default yes/no buttons; `booleans` is `askBooleans`. */
+  /** `boolean` is `askBoolean` and `booleans` is `askBooleans`. */
   readonly interactionKind:
     | "text"
     | "number"
@@ -699,25 +693,22 @@ export interface InteractionExpression {
    * speaker's default. Only an ask with a question has one.
    */
   readonly presentation: ObjectLiteral | null;
-  /**
-   * The question, said in the chat by its speaker before the field or the buttons open: `askChoice`'s from `message:`,
-   * another ask's written first, without a name.
-   */
+  /** The question of a basic ask, said in the chat by its speaker before the field opens. */
   readonly question: Expression | null;
   /** The `hint:` text shown in the field only; its position against `prefill:` gives their evaluation order. */
   readonly hint: Expression | null;
-  /** The `prefill:` answer that a basic ask's field starts with, or the value of `askChoice`'s preselected button. */
+  /** The `prefill:` answer that a basic ask's field starts with. */
   readonly prefill: Expression | null;
   readonly options: readonly InteractionChoiceOption[];
   /**
-   * The named arguments of `askForm` and `askBooleans`, such as `fields:` and `texts:`, in written order; empty for
-   * other asks.
+   * The named arguments of `askForm`, `askBoolean`, and `askBooleans`, such as `fields:` and `yesText:`, in written
+   * order; empty for other asks.
    */
   readonly formArguments: readonly FormArgument[];
   readonly span: SourceSpan;
 }
 
-/** One named argument of `askForm` or `askBooleans`, such as `fields: { ... }`. */
+/** One named argument of `askForm`, `askBoolean`, or `askBooleans`, such as `fields: { ... }`. */
 export interface FormArgument {
   readonly name: Identifier;
   readonly value: Expression;
@@ -726,7 +717,7 @@ export interface FormArgument {
 /** One compact `askChoice` option: an optional authored value before `:`, then its expression. */
 export interface InteractionChoiceOption {
   readonly kind: "interactionChoiceOption";
-  readonly value: Identifier | NumberLiteral | BooleanLiteral | null;
+  readonly value: Identifier | NumberLiteral | null;
   readonly colonSpan: SourceSpan | null;
   readonly expression: Expression;
   readonly separatorSpan: SourceSpan | null;

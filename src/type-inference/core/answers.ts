@@ -1189,8 +1189,6 @@ function demandWork(pass: CorePass, key: string): Work<readonly Item[]> {
       return contract.valueReceiver(Number(parts[0]));
     case "wp":
       return contract.writtenStores(parts.join("|"));
-    case "cl":
-      return contract.contractOfLiteral(Number(parts[0]), splitPath(parts[1] ?? ""));
     case "cop":
     case "cpv":
       return contract.contractOfValue(Number(parts[0]));

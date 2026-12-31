@@ -30,6 +30,7 @@ import { changesEntries } from "./dict-operations.js";
 import { constantWriteMessage } from "./constant-rules.js";
 import {
   askOperands,
+  askParts,
   expressionChildren,
   isPlayerProfile,
   mediaHandlerBlocks,
@@ -327,8 +328,6 @@ export class SemanticValidator {
   readonly #sayStatementValues = new WeakSet<Expression>();
   /** The questions of asks, whose call of an unknown `prose` or `bubble` is a mode written with its question. */
   readonly #askQuestions = new WeakSet<Expression>();
-  /** The options of `askChoice`, whose call of an unknown `prose` or `bubble` is a mode before its parentheses. */
-  readonly #choiceOptions = new WeakSet<Expression>();
   /** The names called in parentheses, as in `(x)()`, which no declaration makes right. */
   readonly #groupedCallees = new WeakSet<Expression>();
 
@@ -605,12 +604,11 @@ export class SemanticValidator {
   #validateTimer(timer: TimerParts, scope: SemanticScope, valuePosition: boolean): void {
     for (const operand of timerOperands(timer)) this.validateExpression(operand, scope, null);
     if (!timer.async) {
-      const invalid =
-        timer.handler ?? (timer.repeat || timer.persist || timer.priorityInterrupt ? timer : null);
+      const invalid = timer.handler ?? (timer.repeat || timer.persist ? timer : null);
       if (invalid !== null) {
         this.report(
           semanticCode.invalidTimer,
-          "Only an async timer may have an expiry block, repeat, persist, or priorityInterrupt.",
+          "Only an async timer may have an expiry block, repeat, or persist.",
           invalid.span,
         );
       }
@@ -621,8 +619,6 @@ export class SemanticValidator {
           timer.span,
         );
       }
-    } else if (timer.handler === null && timer.priorityInterrupt) {
-      this.report(semanticCode.invalidTimer, levelWithoutBlock("timer"), timer.span);
     }
     if (timer.handler !== null) this.#pendHandler(timer.handler, "timer", null, scope);
   }
@@ -670,8 +666,6 @@ export class SemanticValidator {
         }
       }
     }
-    if (media.handlers === null && media.priorityInterrupt)
-      this.report(semanticCode.invalidMediaForm, levelWithoutBlock(command), media.span);
     // The blocks of one media share its variables.
     const captures = this.#captureScope(scope);
     for (const block of mediaHandlerBlocks(media))
@@ -1270,11 +1264,13 @@ export class SemanticValidator {
         return;
       case "interactionExpression": {
         const contextualSpeaker = this.#contextualSpeaker(expression.speaker, scope);
-        if (expression.question !== null && expression.interactionKind !== "choice")
-          this.#askQuestions.add(expression.question);
-        for (const { expression: option } of expression.options) this.#choiceOptions.add(option);
-        for (const operand of askOperands(expression))
-          yield* compileChild(this.#validateExpressionTask(operand, scope, contextualSpeaker));
+        if (expression.interactionKind === "choice") {
+          yield* compileChild(this.#validateChoiceTask(expression, scope, contextualSpeaker));
+        } else {
+          if (expression.question !== null) this.#askQuestions.add(expression.question);
+          for (const operand of askOperands(expression))
+            yield* compileChild(this.#validateExpressionTask(operand, scope, contextualSpeaker));
+        }
         return;
       }
       case "identifier":
@@ -1554,13 +1550,11 @@ export class SemanticValidator {
                 ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, such as 'let line = say ${name} ("Hi", instant)', takes its text in parentheses.`
                 : this.#askQuestions.has(expression) && (name === "bubble" || name === "prose")
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
-                  : this.#choiceOptions.has(expression) && (name === "bubble" || name === "prose")
-                    ? ` To show the question as ${name}, give '${name}' its own parentheses first, as in 'askChoice ${name}() ("Soft", "Hard", message: "How?")'.`
-                    : this.#inSessionDeclaration
-                      ? ""
-                      : functionQuestion(name, scope, this.#builtins) +
-                        labelHelp(this, name) +
-                        fileHelp;
+                  : this.#inSessionDeclaration
+                    ? ""
+                    : functionQuestion(name, scope, this.#builtins) +
+                      labelHelp(this, name) +
+                      fileHelp;
             this.report(
               semanticCode.unknownFunction,
               (name === "openUrl" && fileHelp === ""
@@ -1709,6 +1703,23 @@ export class SemanticValidator {
     yield* compileChild(this.#validateExpressionTask(parts.label, scope, contextualSpeaker));
     for (const option of showButtonOptions(parts))
       yield* compileChild(this.#validateExpressionTask(option.value, scope, contextualSpeaker));
+  }
+
+  *#validateChoiceTask(
+    expression: Extract<Expression, { kind: "interactionExpression" }>,
+    scope: SemanticScope,
+    contextualSpeaker: string | null,
+  ): CompileTask<void> {
+    // The parser rejects a choice without options (TSP030). The type checker checks the options: what each button
+    // shows and returns, and how many buttons a choice has.
+    for (const option of expression.options)
+      yield* compileChild(
+        this.#validateExpressionTask(option.expression, scope, contextualSpeaker),
+      );
+    if (expression.prefill !== null)
+      yield* compileChild(
+        this.#validateExpressionTask(expression.prefill, scope, contextualSpeaker),
+      );
   }
 
   *#validateCollectionExpressionTask(
@@ -1889,10 +1900,6 @@ export class SemanticValidator {
   }
 }
 
-/** Said of a `priorityInterrupt: true` where `command` has no block, the one thing the setting is about (V30 §27). */
-const levelWithoutBlock = (command: string): string =>
-  `'priorityInterrupt: true' lets the block of this ${command} interrupt another block, but no block follows here. Write the block after the ')', or leave 'priorityInterrupt' out.`;
-
 /**
  * The first interaction, media playback, or camera capture in a parameter default, which cannot pause a default's
  * evaluation.
@@ -1962,7 +1969,7 @@ function visitExpression(
       current.kind === "sayExpression"
         ? [...(current.speaker === null ? [] : [current.speaker]), ...sayOperands(current)]
         : current.kind === "interactionExpression"
-          ? [...(current.speaker === null ? [] : [current.speaker]), ...askOperands(current)]
+          ? [...(current.speaker === null ? [] : [current.speaker]), ...askParts(current)]
           : current.kind === "showButtonExpression"
             ? [
                 ...(current.speaker === null ? [] : [current.speaker]),

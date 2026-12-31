@@ -278,7 +278,6 @@ let result = askChoice as mistress "Bratty", "Very submissive"
 let result = askChoice bratty: "Bratty", submissive: "Very submissive"
 let result = askChoice as mistress first: "Mystery", second: "Mystery"
 let result = askChoice 1: "Open the door", 2: "Walk away"
-let result = askChoice true: "Sure!", false: "No, thanks"
 let result = askChoice back: "Back", offenses, "Corner"
 ```
 
@@ -287,59 +286,24 @@ objects (owner decisions on #511). Interaction rules:
 
 - all compact options belong to one statement;
 - options are comma-separated;
-- identifiers, finite numeric literals, `true` and `false` are supported as values before `:`;
-- they may be mixed; values of different types are kept only by a place declared with a union type ([V30
-  §19](../specifications/accepted-syntaxes-v30.md#19-choices));
+- identifiers and finite numeric literals are supported as values before `:` to preserve accepted V30 capability;
+- identifiers and numeric literals may be mixed; values of different types are kept only by a place declared with a
+  union type ([V30 §19](../specifications/accepted-syntaxes-v30.md#19-choices));
 - buttons may repeat values and visible text because selecting a rendered control identifies one button;
 - manually submitted text uses exact visible-text matching without trimming, case folding, locale matching, or Unicode normalization;
 - when repeated visible text makes manual submission ambiguous, the typed attempt is invalid and the player must select a rendered control;
 - fuzzy or natural-language matching is not part of deterministic completion;
-- a `prefill:` after the options preselects the first button with that value (owner decision on #512, 2026-10-08;
+- a trailing `prefill:` preselects the first button with that value (owner decision on #512, 2026-10-08;
   [V30 §19](../specifications/accepted-syntaxes-v30.md#preselected-button)): it is marked and Space activates it, but
   it is never chosen by itself.
 
 A button or dropdown selection submits the selected button's position to the engine. The engine validates it against the active action, derives the canonical visible text from the stored choice option, writes that visible text as the player-authored transcript message, and returns that button's value to the script. The Playroom application does not supply an independent canonical transcript string.
 
-This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is `message:`, the one text by itself, as in `askChoice "Ready?"`, or a preceding `say` (see the amendment below).
+This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is normally a preceding `say`; today compact `askChoice` has no prompt argument (see the amendment below).
 
-**Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29):** `askChoice` gains a question, default yes/no buttons
-and greyed-out buttons, and replaces the earlier `askBoolean`; `askChoices` replaces `askBooleans` ([V30
-§20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)). The question
-and the yes/no buttons are implemented, the rest not yet.
-
-**Amendment (owner, 30 December 2026), accepted and not yet implemented.** Dutch in quotation marks is the owner's own
-wording (speech to text); *(Told)* marks what their assistant told them.
-
-- **`askChoices` is to be built now** (#1111): "Ik wil dat ask choices ook gebouwd gaat worden. Dat staat al maanden
-  stil." ("I want ask choices to be built too. It has stood still for months.")
-- **All buttons keep the same features** (#1111). They see the advantage of one place that has every feature, "dus dat
-  de features niet uit elkaar gaan lopen" ("so that the features do not drift apart"), and *(Told)* it was passed on as
-  their wish. They did drift apart before, as with a background colour that some had and others had not; `showButton`
-  and `showPermanentButton` are easily forgotten there, and count too. Whether one ask should carry the others
-  underneath they left as a question. *(Told)* How it is made inside is for the agents to decide, and a creator keeps
-  three names, `askChoice`, `askChoices` and `askForm`, since they work differently.
-- **What a creator puts in a choice comes back,** at `askChoice`, `askChoices` and `askForm`, also an entry of an enum
-  ([ADR 0041](0041-enums.md)) or a thing of a class ([ADR 0038](0038-how-a-class-is-written-and-extended.md)): "Ja, bij
-  die alle drie wil ik dat wel kunnen doen, ja." ("Yes, I do want to be able to do that at all three, yes.") Not built:
-  #1111, with #9514 and #9459.
-- **A field of `askForm` with options may give values of different kinds, and `null`,** as `askChoice` does (#1111): "In
-  ieder geval ook verschillende waarden." ("In any case different values too.") On `null` they thought aloud first, and
-  agreed on a condition: an ordinary choice forces the player to choose, "want anders moet je weer voor 0 gaan checken"
-  ("for otherwise you have to check for `null` again"; "0" is how speech to text writes `null`). *(Told)* So `null`
-  comes only where the creator put it in an option, such as "You decide". It replaces "whose values are not `null` and
-  share one type" in V30 §20.
-- **A form's field with more than two options opens a list that is attached to the field** (#9554). They chose it from
-  three that they could try, the form as it is, this list, and a row above the form: "Ik vind list attached to the field
-  ook het mooist." ("I too find list attached to the field the nicest.") With ten options, pressing on to the right one
-  is tiresome.
-  - Pressing an option sets it and closes the list. The list does not cover the field's own button, and another press on
-    that button takes the next option, so that a shortcut pressed a few times gets there too. That is how they described
-    it themselves. *(Told)* That a second press does not close the list, and that a long one covers part of the form,
-    were put to them with the prototype; they said nothing on either.
-  - With two options one press stays enough: a list is pointless there.
-  - A number, a name or a day stays as it is: press the field, and type in the composer. That may still change later.
-  - A key for each option, where there are fewer than ten, was a thought of theirs.
-- **`message:` keeps its name:** a creator can also tell the player to choose, and does not always ask.
+**Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29), accepted and not yet implemented:** `askChoice` gains
+a question, default yes/no buttons and greyed-out buttons, and replaces `askBoolean`; `askChoices` replaces
+`askBooleans` ([V30 §20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)).
 
 ### Authored button backgrounds
 

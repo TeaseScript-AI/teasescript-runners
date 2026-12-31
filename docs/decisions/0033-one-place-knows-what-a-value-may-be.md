@@ -69,14 +69,13 @@ if p is integer[] {
    "Here and now" is answered for each kind of call. Where a function's body or a timer, media or button block starts, a
    variable from outside it may hold all that it may ever hold, and with a written type all that the type allows, since
    a body does not inherit the checks of the code around it (V30 §13). For a function's body that changes with the piece
-   that follows values into calls (ADR 0021 rule 5.5, a reading), and for a block when #9550 builds what that rule says
-   of it (owner, 2026-12-30). A constant keeps its one value. A copy may hold what its source can hold at that point,
-   and a union that the creator wrote goes along with it (owner, 2026-12-29; comments 191647 and 195417 on #7927; ADR
-   0021 rule 1.3). So a body's copy of a script's variable with a written union has that union as its type, also where
-   the body itself has stored into that variable. That it is so after a test in the body too, and that what the compiler
-   knows there is what the copy holds here and now, is the reading of the owner's assistant, being reviewed. No later
-   store decides the copy, and none makes the Tease stop at it. The copy is a store like any other and has its check
-   (decision 7).
+   that follows values into calls (ADR 0021 rule 5.5, a reading); for a block nothing changes. A constant keeps its one
+   value. A copy may hold what its source can hold at that point, and a union that the creator wrote goes along with it
+   (owner, 2026-12-29; comments 191647 and 195417 on #7927; ADR 0021 rule 1.3). So a body's copy of a script's variable
+   with a written union has that union as its type, also where the body itself has stored into that variable. That it is
+   so after a test in the body too, and that what the compiler knows there is what the copy holds here and now, is the
+   reading of the owner's assistant, being reviewed. No later store decides the copy, and none makes the Tease stop at
+   it. The copy is a store like any other and has its check (decision 7).
 3. **"Not known" is an answer, and what is not settled yet waits.**
    - **Not known:** where the walk does not follow a form, it says so. No reader may read it as "anything" or as
      "nothing": it decides no type, and its uses keep the warning and the check. A test that the walk does not follow
@@ -104,12 +103,12 @@ if p is integer[] {
        ```tease
        let a = null
        let b = null
-       while askChoice("More?") {
+       while askBoolean("More?") {
          let t = a
          a = b
          b = t
-         if askChoice("Word?") { b = "x" }
-         if askChoice("One?") { a = 1 }
+         if askBoolean("Word?") { b = "x" }
+         if askBoolean("One?") { a = 1 }
        }
        ```
 

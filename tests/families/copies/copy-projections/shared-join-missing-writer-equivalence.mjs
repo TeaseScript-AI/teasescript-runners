@@ -278,7 +278,7 @@ const rows = [
       {
         path: "main.tease",
         source:
-          'function read(x:object) { let alias0=askChoice [x.p]\nalias0.extra=1\nreturn 0 }\nlet result=read({noise:read({noise:0,p:{text:"a",value:{f0:1.5}}}),p:{text:"a",value:{f0:1.5}}})\nexit\n',
+          'function read(x:object) { let alias0=askChoice x.p\nalias0.extra=1\nreturn 0 }\nlet result=read({noise:read({noise:0,p:{text:"a",value:{f0:1.5}}}),p:{text:"a",value:{f0:1.5}}})\nexit\n',
       },
     ],
   ],
@@ -824,5 +824,5 @@ export const recorded = {
     ],
   ],
   sources: 198,
-  sha256: "f8e33939d2dce52228752ba4fa37ba6a0ab6d789ee175941d2a93a6d08688ba2",
+  sha256: "2b4205e83ba592fbae7fb82acf9a3872942bcbd05c7823bf9c2f06f05e727b21",
 };

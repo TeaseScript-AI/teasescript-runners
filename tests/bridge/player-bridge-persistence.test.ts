@@ -48,7 +48,7 @@ const SCRIPT = [
   "wait 2 s",
   "let n = randomInteger(1..=6)",
   'say "rolled ${n}", instant',
-  'let go = askChoice ["Go"]',
+  'let go = askChoice "Go"',
   "exit",
 ].join("\n");
 const PLAN = compilePlayerProject(SCRIPT).plan!;

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { compileProject, compileSource } from "../../src/compiler.js";
+import { DiagnosticSeverity } from "../../src/diagnostics.js";
 import { playValid } from "../helpers/runtime/emitted-play.js";
 import { project } from "../helpers/runtime/file-transfers-host.js";
 import { skipping } from "../helpers/core-refusals.js";
@@ -200,7 +201,7 @@ test("the endings follow which code can run", () => {
 test("a session that no way leads to an exit has no end, whatever other files hold (#7865)", () => {
   const said = (main: string, others: Readonly<Record<string, string>>) =>
     compileProject(project(main, others)).diagnostics.flatMap(({ path, code, severity }) =>
-      code === "TSV053" || severity === "error" ? [`${path} ${severity} ${code}`] : [],
+      severity === DiagnosticSeverity.Error ? [`${path} ${code}`] : [],
     );
   const menu = 'label again\nshowButton "Next"\ngoto again';
   const leave = {
@@ -209,7 +210,7 @@ test("a session that no way leads to an exit has no end, whatever other files ho
   };
   const cycle = {
     "b.tease": 'goto "c.tease"',
-    "c.tease": 'if askChoice("Stop?") { exit }\ngoto "b.tease"',
+    "c.tease": 'if askBoolean("Stop?") { exit }\ngoto "b.tease"',
   };
   // An exit that cannot run itself, or that stands in a file that nothing starts, that only such files start, or that no
   // script reference names, or in a function that only such a file and an operand that is skipped call.
@@ -227,11 +228,7 @@ test("a session that no way leads to an exit has no end, whatever other files ho
       },
     ],
   ] as const)
-    assert.deepEqual(
-      said(main, others),
-      ["main.tease warning TSV053"],
-      JSON.stringify([main, others]),
-    );
+    assert.deepEqual(said(main, others), ["main.tease TSV053"], JSON.stringify([main, others]));
   // A block, a computed target, and a tagged pick lead to the file that holds it.
   const loop = "while true { wait 1 s }";
   for (const [main, exit] of [

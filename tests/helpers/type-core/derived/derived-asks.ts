@@ -1,5 +1,5 @@
 import type { Expression, InteractionExpression } from "../../../../src/ast.js";
-import { askOperands } from "../../../../src/expression-children.js";
+import { askParts } from "../../../../src/expression-children.js";
 import { isBlankTextAnswer } from "../../../../src/interaction-answers.js";
 import { RuntimeFault } from "../../../../src/runtime/errors.js";
 import type { SerializableRuntimeValue } from "../../../../src/values/value-shapes.js";
@@ -8,9 +8,14 @@ import { fieldText } from "../../../../src/runtime/values/value-text.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../../../src/temporal.js";
 
 /*
- * The derived oracle's asks (#2488): an ask's run by V30 §19 and §20, up to the request it opens. It reads the source,
- * never the plan; `fieldText` and `expandChoiceOptions` are the runtime's. The question fails at itself (TSR021), a hint
- * (TSR021), a prefill its field does not take and a choice's buttons (TSR052) at the ask.
+ * The derived oracle's asks (#2488's step 1d): an ask's run by the rules, up to the request it opens. Its parts are
+ * evaluated in their order (`askParts`; V30 §20: the question, `hint:` and `prefill:` as written, before the question is
+ * said), the question is said, and the request is checked as it opens: a text it shows (the question, a hint, a button's
+ * text) must show as a field's text, else TSR021 (a basic ask's question at the question, as it is said; any other at
+ * the ask); a prefill must be an answer its field takes, or `null` or blank text for none (V30 §20), else TSR052 at the
+ * ask; an `askChoice`'s buttons are as the runtime makes them (V30 §19), else TSR052 at the ask. Then the run waits
+ * for the answer, which the oracle does not give. Like `evaluate`, it reads the source, never the plan; a shown text's
+ * rule and a choice's buttons are the runtime's own functions (`fieldText`, `expandChoiceOptions`).
  */
 
 /**
@@ -64,7 +69,11 @@ function prefillFits(
 
 /** An ask's run up to its request (see the module's comment). */
 export function askEnd(ask: InteractionExpression, read: Read): AskEnd {
-  const { question, hint, prefill } = ask;
+  const named = new Map(ask.formArguments.map((argument) => [argument.name.name, argument.value]));
+  const question = ask.question ?? named.get("message") ?? null;
+  // (a basic ask prepares its question as it is evaluated, before its other operands; any other reads it from its
+  // request, after all of them)
+  const basic = ask.interactionKind !== "boolean";
   const values = new Map<Expression, SerializableRuntimeValue>();
   let said: string | null = null;
   // (a failure after the question is said keeps it said)
@@ -72,19 +81,30 @@ export function askEnd(ask: InteractionExpression, read: Read): AskEnd {
     said,
     failure: { code, start: span.start.offset, end: span.end.offset },
   });
-  for (const part of askOperands(ask)) {
+  const sayQuestion = (): AskEnd | null => {
+    if (question === null) return null;
+    const text = textOf(values.get(question)!, ask);
+    if ("code" in text) return at(text.code, basic ? question.span : ask.span);
+    said = text.text;
+    return null;
+  };
+  for (const part of askParts(ask)) {
     values.set(part, read(part));
-    // (the question is made a text as it is evaluated, before the operands after it)
-    if (part === question) {
-      const text = textOf(values.get(part)!, ask);
-      if ("code" in text) return at(text.code, part.span);
-      said = text.text;
+    if (basic && part === question) {
+      const failed = sayQuestion();
+      if (failed !== null) return failed;
     }
   }
-  if (hint !== null) {
-    const text = textOf(values.get(hint)!, ask);
-    if ("code" in text) return at(text.code);
+  if (!basic) {
+    const failed = sayQuestion();
+    if (failed !== null) return failed;
   }
+  for (const shown of [ask.hint, named.get("yesText"), named.get("noText")])
+    if (shown !== null && shown !== undefined) {
+      const text = textOf(values.get(shown)!, ask);
+      if ("code" in text) return at(text.code);
+    }
+  const prefill = ask.prefill ?? named.get("prefill") ?? null;
   if (ask.interactionKind === "choice") {
     // (its buttons as the runtime makes them, `expandChoiceOptions`: a label written before `:` is each one's value)
     try {

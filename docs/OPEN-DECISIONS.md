@@ -184,9 +184,7 @@ Current constraints: [`DATA-AND-API.md`](DATA-AND-API.md),
 - Continuous-personality lifecycle, assignments, reports, permissions, statuses, and reconnect behavior.
 - Speaker/personality relationships, dynamic LLM prompt assembly, transcript filtering, memory, summaries, and context
   isolation.
-- Publishing, signing, versioning, moderation, and legacy importer contracts. What the owner decided for publishing
-  stands in [ADR 0043](decisions/0043-the-version-of-a-tease-and-old-saves.md) (versions and old saves) and
-  [ADR 0022](decisions/0022-multi-file-scripts.md) §4.5 (a story that is not finished).
+- Publishing, signing, versioning, moderation, and legacy importer contracts.
 
 ## Expression evaluation
 

@@ -93,8 +93,8 @@ test("an ask without parentheses in a condition is said to end only with its exp
     [`if askText "Word?" == "x" { say "y" }`, took(`"Word?" == "x"`, compared)],
     [`if askChoice yes: "Yes", no: "No" == "yes" { say "y" }`, took(`"No" == "yes"`, null)],
     [
-      `if askChoice "A?" or askChoice "B?" { say "y" }`,
-      took(`"A?" or askChoice "B?"`, `(askChoice "Ready?") or (askChoice "Sure?")`),
+      `if askBoolean "A?" or askBoolean "B?" { say "y" }`,
+      took(`"A?" or askBoolean "B?"`, `(askBoolean "Ready?") or (askBoolean "Sure?")`),
     ],
     // (no example where none fits: an answer no `and` takes, and one that is no text)
     [`let r = askText "A?" and true`, took(`"A?" and true`, null)],

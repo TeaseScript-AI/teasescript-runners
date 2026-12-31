@@ -7,7 +7,7 @@ messages. They chose between forms that their assistant put to them
 with examples. Dutch in quotation marks is their own wording (speech to text); the English after it is this record's
 rendering. *(Told)* marks what their assistant told them with a choice, and *(Record)* what this record adds.
 
-Not built: #9459, with #1111 for decision 6.
+Not built: #9459; no issue names decision 6 yet.
 
 ## Context
 
@@ -163,7 +163,7 @@ be different. *(Told)* A game made anew so has score 0 and the best score that w
   0032](0032-speakers-as-objects.md), decisions 2 and 7), so a guest's fields do not go on in the next session. They
   were told that a class works as a speaker does here; whether a speaker should follow was not asked.
 
-### 6. A choice may give back a thing of a class
+### 6. A button of `askChoice` may give back a thing of a class
 
 ```text
 let game = askChoice [
@@ -176,8 +176,8 @@ let game = askChoice [
 takes away the `switch` that is needed otherwise, and a new game costs one line.
 
 "Ik vind het een goed idee, maar ik wil de ask dingen consequent houden" ("I think it is a good idea, but I want to keep
-the asks consistent"). Later that evening they said yes to all three, `askChoice`, `askChoices` and `askForm` ([ADR
-0018](0018-first-standard-library-poc-contract.md#askchoice)).
+the asks consistent"): the same goes for the other asks, where that is realistic. How it works at `askForm` and
+`askChoices` is looked at as one whole with this ("Not decided").
 
 ## Not decided
 
@@ -185,6 +185,7 @@ the asks consistent"). Later that evening they said yes to all three, `askChoice
   30 December; they answered with the idea of decision 5 and chose none of the three.
 - **Which thing is which where one line makes several,** as in a loop, or where a thing has no variable of
   its own, as in `[Toy("Left"), Toy("Right")]`. *(Told)* It is being looked into.
+- **How `askForm` and `askChoices` give back a thing of a class** (decision 6). It comes after the enums.
 - **An extension that breaks because the library's class changed** in a new version. They were told of it with decision
   3, as a trouble that extending brings.
 - *(Record)* Where a class's name is seen, whether one class can extend several, and what the block of a class may hold

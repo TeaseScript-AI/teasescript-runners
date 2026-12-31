@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 115;
+export const INSTRUCTION_PLAN_VERSION = 114;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -699,8 +699,8 @@ export type InteractionUiPayload = { readonly accessibleName: InteractionAccessi
       readonly kind: "choice";
       readonly options: readonly InteractionChoiceOption[];
       /**
-       * The position of the preselected button, the first whose value is the `prefill:` of `askChoice`: it is marked and
-       * Space activates it, but it is never chosen by itself (V30 §19, §20). Absent without one.
+       * The position of the preselected button, the first whose value is the `prefill:` of `askChoice` or `askBoolean`:
+       * it is marked and Space activates it, but it is never chosen by itself (V30 §19, §20). Absent without one.
        */
       readonly preselected?: number;
     }
@@ -827,8 +827,8 @@ export interface ImageRequest {
   readonly mime: readonly string[] | null;
 }
 
-/** An authored choice value before `:`: an identifier is a string, a literal its number, `true` or `false`. */
-export type PreparedInteractionChoiceValue = string | number | boolean;
+/** An authored choice value before `:`: an identifier is a string, a numeric literal a number. */
+export type PreparedInteractionChoiceValue = string | number;
 export type PreparedInteractionUiPayload = {
   readonly accessibleName: InteractionAccessibleName;
 } & (
@@ -870,8 +870,8 @@ export type PreparedInteractionUiPayload = {
       /** Holds the evaluated `prefill:`, whose first button with that value is preselected when the choice opens. */
       readonly prefillTemporary?: number;
       /**
-       * The default yes/no buttons: the prefill must be `true` or `false`, and `null` or blank text preselects none, as
-       * for an ask; any other value fails as the choice would open. Without it, a value no button has warns.
+       * `askBoolean`: its prefill must be `true` or `false`, and `null` or blank text preselects none, as for an ask;
+       * any other value fails as the choice would open. Without it, a value no button has warns.
        */
       readonly booleanPrefill?: true;
     }

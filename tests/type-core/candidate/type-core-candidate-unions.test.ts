@@ -1148,7 +1148,7 @@ test("a written union's test inside an ask's or a button's text in a while condi
   // (V30 §§13, 20: the condition is the answer, so the loop narrows nothing, and the use after it, which only
   // `integer` fits, is the error; a `let` root warns and stops another kind on the use's line, #4194)
   const carriers = [
-    (t: string) => `while askChoice "Test: \${${t}}" {\n  exit\n}\n`,
+    (t: string) => `while askBoolean "Test: \${${t}}" {\n  exit\n}\n`,
     (t: string) => `while (showButton "Test: \${${t}}") == null {\n  exit\n}\n`,
   ];
   const wrong: string[] = [];

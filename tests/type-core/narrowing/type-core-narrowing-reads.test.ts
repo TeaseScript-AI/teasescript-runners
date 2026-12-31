@@ -151,7 +151,7 @@ const selectionAnswer = (...lines: readonly string[]): string => {
 
 test("a stored selection takes its element's narrowing as an index does, never its emptiness (U4a, N1)", () => {
   const answer = selectionAnswer;
-  const choice = 'let choice = askChoice "change?"';
+  const choice = 'let choice = askBoolean "change?"';
   const xs = [choice, "let xs: integer?[] = [1]", "if choice { xs = [null] }"];
   const rows = [choice, "let rows: integer?[][] = [[1]]", "if choice { rows = [[null]] }"];
   // each program read at `@` by an index and by selections: a selection answers as the index does (#1228),
@@ -257,7 +257,7 @@ test("a stored selection takes its element's narrowing as an index does, never i
 
 test("a read below a selection takes its narrowing, each selected owner's own selection beside it (#1073, F11)", () => {
   const answer = selectionAnswer;
-  const choice = 'let choice = askChoice "change?"';
+  const choice = 'let choice = askBoolean "change?"';
   const rows = [choice, "let rows: integer?[][] = [[1]]", "if choice { rows = [[null]] }"];
   const cube = [choice, "let cube: integer?[][][] = [[[1]]]", "if choice { cube = [[[null]]] }"];
   // each program read at `@` two element steps down, by indexes and by selections at either step (`.random` in the
@@ -461,7 +461,7 @@ test("a consumer reads the narrowing as a store does, in the same order (#1073 P
       ...checks.map((c) => `${c.kind}${c.boundary === true ? " boundary" : ""}`),
     ].join(", ");
   };
-  const flag = 'let flag = askChoice "?"';
+  const flag = 'let flag = askBoolean "?"';
   // G holds at a consumer: a fitting kind is quiet, as at a store
   for (const [test, use] of [
     ["n != null", "repeat n {}"],
@@ -573,7 +573,7 @@ test("a test that holds removes kinds, not the read's cause: its read's warning 
         const body =
           word === "loop"
             ? `repeat 2 {\n    say ${read}\n    xs = []\n}`
-            : `if askChoice "b" { xs = [] }\nsay ${read}`;
+            : `if askBoolean "b" { xs = [] }\nsay ${read}`;
         const twin = `let xs = [1]\n${body}\nexit\n`;
         const tested = `let xs = [1]\nif ${form} {\n${body}\n}\nexit\n`;
         const name = `${form}, ${event}, ${read}`;
@@ -583,7 +583,7 @@ test("a test that holds removes kinds, not the read's cause: its read's warning 
   // two reads under one test whose reads without it name different words keep their own: a narrowed read's class is
   // keyed by its read's snapshot (`readSnapshot`: the exact path's signature at its node), which fixes that read's word
   const both =
-    'let xs = [1]\nif xs != null {\n    if askChoice "b" { xs = [] }\n    say xs.first\n    repeat 2 {\n        say xs.last\n        xs = []\n    }\n}\nexit\n';
+    'let xs = [1]\nif xs != null {\n    if askBoolean "b" { xs = [] }\n    say xs.first\n    repeat 2 {\n        say xs.last\n        xs = []\n    }\n}\nexit\n';
   const [first, last] = [both.indexOf("xs.first"), both.indexOf("xs.last")];
   assert.equal(
     answer(both),
