@@ -725,7 +725,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     that makes a value unfit for a later use is an error only where the run can really happen and the compiler proves
     it, as for `copy.add(3)` after `let backpack = []`, an unconditional `backpack.add("key")`, and
     `let copy = backpack`. So it is where only one answer adds the key, as after
-    `if askBoolean "Key?" { backpack.add("key") }`: the first store into `backpack` in source order is text, and the
+    `if askChoice "Key?" { backpack.add("key") }`: the first store into `backpack` in source order is text, and the
     copy takes its source's type (owner decision, 2026-11-29). Which cases the compiler proves is its quality, not a
     language rule: the checker starts as a coarse sound core that gives an exact answer only where it has a simple
     proof, and precision rules are added one at a time, each with its own review and performance check, so that a
@@ -755,7 +755,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     the code runs is written with literals and switch names alone, with no other name, no call, and no entry of a list
     or dict anywhere in it (owner decision 140125 on #7663, 21 December 2026): the condition of an `if`, `while`, or
     `switch`, the count of a `repeat`, the collection of a `for`, and, for the right side of `and` and `or`, the left
-    side. So by that decision, in `if false and askBoolean("go") { … }` the call cannot run, and the block still counts
+    side. So by that decision, in `if false and askChoice("go") { … }` the call cannot run, and the block still counts
     as code that may run, because its whole condition holds a call. By the decision of 29 December on following
     variables, below, the block does not count either. A switch name is a name declared with a written `true` or
     `false`, by `const` or `global const` (`global const` is the compiler coordinator's reading, ruling 136092 on
@@ -892,7 +892,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
       ```text
       let bag: string? = null
-      let hasKey = askBoolean "Take the key?"
+      let hasKey = askChoice "Take the key?"
       if hasKey { bag = "key" }
       say "You go on."
       if hasKey { say bag.length }     // nothing when it sees that, and otherwise a warning
@@ -906,7 +906,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
     With option B they were told:
     - it goes a step beyond "only visibly dead" of 20 December, with a fixed limit;
-    - it changes their answer of 21 December (#7663) on `if askBoolean("go") and false { … }`: a wrong kind in that
+    - it changes their answer of 21 December (#7663) on `if askChoice("go") and false { … }`: a wrong kind in that
       block becomes a warning;
     - their condition stands: one logic says which code runs. Where this only works with a second one beside it, it goes
       back to them;

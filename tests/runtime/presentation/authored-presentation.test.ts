@@ -147,7 +147,7 @@ test("rejects invalid constant colours and presentation options at compile time"
     ['say "[color=not-a-color]x[/color]"', "TSC008", '"[color=not-a-color]x[/color]"'],
     ['let text = "[color=not-a-color]x[/color]"\nsay text', "TSC008", "text"],
     ['let a = askText "[color=not-a-color]x[/color]"', "TSC008", '"[color=not-a-color]x[/color]"'],
-    ['let a = askBoolean(message: "[bg=not-a-color]x[/bg]")', "TSC008", '"[bg=not-a-color]x[/bg]"'],
+    ['let a = askChoice(message: "[bg=not-a-color]x[/bg]")', "TSC008", '"[bg=not-a-color]x[/bg]"'],
     [
       'let a = askImage("[color=not-a-color]x[/color]")',
       "TSC008",
@@ -283,7 +283,7 @@ test("a colour error names the rejected value and why, and each example it offer
       "speaker vera {}\nspeaker nora {}\nlet lead = vera\nif chance(50) { lead = nora }\nlead.bubble = { background: # }",
       "background",
     ],
-    ['let a = askBoolean prose(color: #) "Sure?"', "color"],
+    ['let a = askChoice prose(color: #) "Sure?"', "color"],
   ] as const;
   for (const [site, name] of options)
     for (const [value, problem] of values)

@@ -43,7 +43,7 @@ const FORMS = {
   // the head over several lines, with a comment, and a block that holds more than a line
   "head-comment": `if true< // why\n${S}}`,
   "head-lines": `if true and\n  true<\n${S}}`,
-  "head-ask": `if askBoolean "Ready?"<\n${S}}`,
+  "head-ask": `if askChoice "Ready?"<\n${S}}`,
   "head-group": `if (1 + 2) == 3<\n${S}}`,
   "head-list": `for x in [\n  1,\n  2\n]<\n${S}}`,
   "body-assign": `let score = 0\nif true<\n  score = 1\n#}`,
