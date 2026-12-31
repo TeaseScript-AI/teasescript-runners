@@ -113,6 +113,7 @@ test("an operation's handles admit each call while it is current, and none once 
       reached.push("replace");
       return new Promise<void>((resolve) => (finish = resolve));
     },
+    move: async () => {},
     clear: async () => {
       reached.push("clear");
     },

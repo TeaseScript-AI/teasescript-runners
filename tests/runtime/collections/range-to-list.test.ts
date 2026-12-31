@@ -78,7 +78,7 @@ test("toList gives the whole numbers of a range in order, as for goes through th
   assert.deepEqual(diagnostics('let numbers = (1..=3).toList()\nnumbers.add("x")\nexit'), [
     [
       "TSV041",
-      "'numbers' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, declare it as 'let numbers: (integer | string)[] = (1..=3).toList()'.",
+      "'numbers' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
       '"x"',
     ],
   ]);

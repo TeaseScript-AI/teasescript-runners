@@ -1,6 +1,7 @@
 import type { RuntimeScriptStorageEntrySnapshot } from "../../src/index.js";
 import type { PlayerEvent } from "../runtime/runtime-adapter.js";
 import { interpreterEventProblem } from "../../src/runtime/event-validation.js";
+import { movedEntries } from "../../src/storage-slots.js";
 import {
   admitScriptStorageEntries,
   validateScriptStorageEntries,
@@ -742,6 +743,7 @@ function importGuardedStorage(
     scope: provider.scope,
     load: () => provider.load(),
     write: (key, value) => provider.write(key, value),
+    move: (moves) => provider.move(moves),
     replace: (entries) => imports.replaceValues(provider.scope, entries),
     clear: () => imports.replaceValues(provider.scope, []),
   };
@@ -1085,6 +1087,7 @@ export function memoryKeptRoomStore(): KeptRoomStore {
       scope,
       load: async () => room(scope),
       write: async (key, value) => void rooms.set(scope, writtenEntries(room(scope), key, value)),
+      move: async (moves) => void rooms.set(scope, [...movedEntries(room(scope), moves)]),
       replace: async (entries) => {
         checkedEntries(entries);
         room(scope);
@@ -1757,6 +1760,7 @@ function indexedDbRoomStore(database: IDBDatabase): KeptRoomStore {
           ),
         ),
       write: (key, value) => changeValues(scope, (values) => writtenEntries(values, key, value)),
+      move: (moves) => changeValues(scope, (values) => [...movedEntries(values, moves)]),
       replace: (entries) => {
         checkedEntries(entries);
         return changeValues(scope, () => [...entries]);

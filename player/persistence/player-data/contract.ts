@@ -4,6 +4,7 @@ import {
   isWellFormedCapturedMediaReference,
 } from "../../media/captured-media.js";
 import { recordingLink, type RecordingLink } from "../debug-recording/recording-link.js";
+import type { StorageMove } from "../../../src/storage-slots.js";
 
 /*
  * The hosted Playroom's port to its parent page (docs/DATA-AND-API.md "The parent's port"): one closed table of
@@ -149,6 +150,11 @@ export interface Operations {
     };
     result: Receipt;
   };
+  /** Puts each value under its other key, in order (`ScriptStorageProvider.move`); no `to` is a `from`. */
+  "values.move": {
+    payload: { readonly operationId: string; readonly moves: readonly StorageMove[] };
+    result: Receipt;
+  };
   "media.read": { payload: { readonly reference: string }; result: { record: MediaRecord | null } };
   "media.stage": {
     payload: { readonly operationId: string; readonly record: MediaRecord };
@@ -219,6 +225,7 @@ export type Mutation =
   | "keep"
   | "session.discard"
   | "values.write"
+  | "values.move"
   | "media.stage"
   | "media.release"
   | "saved.clear"
@@ -293,10 +300,20 @@ const isOwed = (
 const isReference = (value: unknown): value is string =>
   typeof value === "string" && isWellFormedCapturedMediaReference(value);
 const isReferences = isListOf(isReference);
+const isMove = (value: unknown): value is StorageMove => {
+  const found = exact(value, ["from", "to"]);
+  return found !== null && isText(found["from"]) && isText(found["to"]);
+};
+const isMoves = (value: unknown): value is readonly StorageMove[] => {
+  if (!isListOf(isMove)(value)) return false;
+  const from = new Set(value.map((move) => move.from));
+  return value.every(({ to }) => !from.has(to));
+};
 const isMutation = (value: unknown): value is Mutation =>
   value === "keep" ||
   value === "session.discard" ||
   value === "values.write" ||
+  value === "values.move" ||
   value === "media.stage" ||
   value === "media.release" ||
   value === "saved.clear" ||
@@ -467,6 +484,12 @@ const PAYLOADS: { readonly [O in Operation]: Decoder<Payload<O>> } = {
       ? { operationId, key, value: stored, files }
       : null;
   },
+  "values.move": (value) => {
+    const found = exact(value, ["operationId", "moves"]);
+    if (found === null) return null;
+    const { operationId, moves } = found;
+    return isId(operationId) && isMoves(moves) ? { operationId, moves } : null;
+  },
   "media.read": (value) => {
     const reference = exact(value, ["reference"])?.["reference"];
     return isReference(reference) ? { reference } : null;
@@ -555,6 +578,7 @@ const RESULTS: { readonly [O in Operation]: Decoder<Result<O>> } = {
     return isCount(savedRevision) && isReferences(files) ? { entries, savedRevision, files } : null;
   },
   "values.write": receipt,
+  "values.move": receipt,
   "media.read": (value) => {
     const found = exact(value, ["record"]);
     if (found === null) return null;

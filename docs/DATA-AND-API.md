@@ -159,6 +159,11 @@ makes the scope unreadable rather than revealing older values, until a replaceme
 synchronously within one browser task; after publishing, a replacement attempts to remove only the generation it
 displaced. Tabs are not coordinated: a save from another open tab of the same script can still change replaced values,
 or land in a displaced generation and be lost.
+A value whose key got a lasting ID in a later release moves to the key's slot when a session shows
+([Runtime script storage](runtime/VALUES-AND-STORAGE.md#script-storage)): all of a session's moves are one call of the
+provider's `move`, before the session's first write. Hosted, that is one transaction; browser storage has none over
+several items, so there each item is written in its new place before it leaves the old one, and a cut between two leaves
+the rest for the next session. While the move is refused, none of the session's saves is kept.
 A [session import](#session-transfer) publishes a fresh generation, also for values equal to the stored ones or none,
 and that head's write commits it. Before the head, a durable import writes a marker: its name is
 `player-storage-import:` plus the JSON array `[scope, generation]`, and its value the literal `"1"`. It holds no value
@@ -566,6 +571,7 @@ parent's page); a refusal writes nothing.
 | `session.discard` | `operationId` | receipt |
 | `values.read` | `{}` | `{ entries, savedRevision, files }`: each key with its stored text `{"v":1,"value":…}` in key order, and the references of the files this lifetime may read |
 | `values.write` | `operationId`, `key`, the stored text or `null` to delete, `files`, the files this lifetime staged that the value names | receipt |
+| `values.move` | `operationId`, `moves`, each `{ from, to }`, no `to` a `from`: in order, the value under `from` goes under `to`, over what stands there; one that is gone moves nothing | receipt |
 | `media.read` | `reference` | `{ record }`, a captured-media record with its bytes this lifetime may read, or `null` |
 | `media.stage` | `operationId`, `record` | receipt |
 | `media.release` | `operationId`, `reference` | receipt |

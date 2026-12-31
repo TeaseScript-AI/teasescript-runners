@@ -117,6 +117,7 @@ export function useStorageRoute({
     load: () => routed((route) => route.forOperation(owner).load()),
     write: (key, value) =>
       routed((route) => reported(route, route.forOperation(owner).write(key, value))),
+    move: (moves) => routed((route) => reported(route, route.forOperation(owner).move(moves))),
     replace: (entries) =>
       routed((route) => reported(route, route.forOperation(owner).replace(entries))),
     clear: () => routed((route) => reported(route, route.forOperation(owner).clear())),
@@ -132,6 +133,7 @@ export function useStorageRoute({
     scope: normalStorage.scope,
     load: () => routed((route) => route.provider.load()),
     write: (key, value) => routed((route) => reported(route, route.provider.write(key, value))),
+    move: (moves) => routed((route) => reported(route, route.provider.move(moves))),
     replace: (entries) => routed((route) => reported(route, route.provider.replace(entries))),
     clear: () => routed((route) => reported(route, route.provider.clear())),
   };

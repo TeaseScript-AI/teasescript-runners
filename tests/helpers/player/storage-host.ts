@@ -17,6 +17,7 @@ import type {
   SerializableRuntimeValue,
 } from "../../../src/index.js";
 import type { TemporalContext } from "../../../src/temporal.js";
+import type { StorageMove } from "../../../src/storage-slots.js";
 import { loadPlayerModule } from "../player-modules.js";
 import { loadHostFacade } from "./host-sessions.js";
 import { sourceStart, type PlanStart } from "../prepared-plan.js";
@@ -141,14 +142,16 @@ export async function start(host: StorageHost, source: string) {
   return host.session.value;
 }
 
-/** Script storage in memory, as the browser provider keeps it; `writing` may hold or fail a write. */
+/** Script storage in memory, as the browser provider keeps it; `writing` may hold or fail a write, `moving` a move. */
 export function memoryStorage(
   initial: Record<string, SerializableRuntimeValue>,
   writing: (key: string, value: SerializableRuntimeValue) => Promise<void> = async () => {},
   loading: () => Promise<void> = async () => {},
+  moving: () => Promise<void> = async () => {},
 ) {
   const entries = new Map(Object.entries(initial));
   const writes: [string, SerializableRuntimeValue][] = [];
+  const moves: (readonly StorageMove[])[] = [];
   const provider: ScriptStorageProvider = {
     scope: "test",
     load: async () => {
@@ -165,9 +168,17 @@ export function memoryStorage(
       entries.clear();
       for (const { key, value } of next) entries.set(key, value);
     },
+    move: async (made) => {
+      moves.push(made);
+      await moving();
+      for (const { from, to } of made) {
+        entries.set(to, entries.get(from)!);
+        entries.delete(from);
+      }
+    },
     clear: async () => entries.clear(),
   };
-  return { provider, entries, writes };
+  return { provider, entries, writes, moves };
 }
 
 export function said(session: PlayerSession | null): string[] {

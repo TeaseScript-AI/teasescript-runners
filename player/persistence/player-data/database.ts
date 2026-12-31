@@ -11,6 +11,7 @@ import {
   type ValueCandidate,
 } from "./candidate.js";
 import type { Backend, Key, Tx } from "./backend.js";
+import type { StorageMove } from "../../../src/storage-slots.js";
 
 /*
  * The parent's player data (docs/DATA-AND-API.md "The parent's port"): per player, Tease and room, the kept session,
@@ -716,6 +717,36 @@ export class PlayerData {
         const key = [...prefix(scope), write.key];
         if (write.value === null) await tx.delete("values", key);
         else await tx.put("values", key, write.value);
+        head.savedRevision += 1;
+      },
+    );
+  }
+
+  /** Does `moves` in order (`ScriptStorageProvider.move`); the files that the values name stay as they are. */
+  moveValues(
+    scope: Scope,
+    lifetime: Lifetime,
+    operationId: string,
+    moves: readonly StorageMove[],
+  ): Promise<Receipt> {
+    return this.#mutate(
+      scope,
+      lifetime,
+      "values.move",
+      operationId,
+      digestOf(["values.move", moves.map(({ from, to }) => [from, to])]),
+      async (tx, head) => {
+        const key = prefix(scope);
+        // (all rows at once: one after the other, each round trip would keep the session's first save waiting)
+        const texts = await Promise.all(moves.map(({ from }) => tx.get("values", [...key, from])));
+        await Promise.all(
+          moves.flatMap(({ from, to }, at) => {
+            const text = texts[at];
+            return text === undefined
+              ? []
+              : [tx.put("values", [...key, to], text), tx.delete("values", [...key, from])];
+          }),
+        );
         head.savedRevision += 1;
       },
     );

@@ -1,11 +1,9 @@
 import type {
   Block,
-  Expression,
   ForStatement,
   FunctionDeclaration,
   GlobalStatement,
   Identifier,
-  InteractionExpression,
   LabelStatement,
   LetStatement,
   Program,
@@ -25,7 +23,13 @@ import { textsMayName, textsMayReach, type UnreadablePackageFile } from "../proj
 import type { ProjectProgram, SemanticValidationOptions } from "../semantic.js";
 import type { SourceSpan } from "../source.js";
 import { PLAYER } from "../speaker-terms.js";
-import { LEAVES_TYPES_CHECKABLE, semanticCode, type NamePassCode } from "./diagnostics.js";
+import {
+  LEAVES_TYPES_CHECKABLE,
+  semanticCode,
+  type NamePassCode,
+  type NamePassWarningCode,
+} from "./diagnostics.js";
+import type { KeyUse } from "./key-ids.js";
 import { ProjectFiles } from "./nearest-file.js";
 import { SemanticScope, type Binding, type ProjectDeclaration } from "./scope.js";
 
@@ -59,15 +63,13 @@ function declaredNames(
     if (others === undefined) names.set(name, [declaration]);
     else others.push(declaration);
   };
-  const roots = new Set<Program | Expression>([program]);
-  const visit = (node: { readonly kind?: unknown }): boolean => {
+  someNode(program, (node) => {
     // EVIDENCE: invariant: the parser gives each kind named here only to its own node; any other node takes no case.
     const declaration = node as
       | Block
       | ForStatement
       | FunctionDeclaration
       | GlobalStatement
-      | InteractionExpression
       | LabelStatement
       | LetStatement
       | SpeakerDeclaration;
@@ -91,14 +93,9 @@ function declaredNames(
       case "labelStatement":
       case "speakerDeclaration":
         add(declaration.name);
-        break;
-      // `someNode` stops at an ask's named arguments, whose values can hold a block, as a timer's (#5689).
-      case "interactionExpression":
-        for (const argument of declaration.formArguments) roots.add(argument.value);
     }
     return false;
-  };
-  for (const root of roots) someNode(root, visit);
+  });
   return names;
 }
 
@@ -135,6 +132,9 @@ export class ProjectNames {
 
   /** The lists of files already in `referencedScripts`, each added once. */
   readonly #referred = new WeakSet<readonly string[]>();
+
+  /** Every `load`, `save` and `delete` of the validated files, with its file. */
+  readonly keyUses = new Map<KeyUse, number>();
 
   /** The files each `script(...)` text with `${...}` may name, by the texts around its `${...}`. */
   readonly #patterns = new Map<string, readonly string[]>();
@@ -377,5 +377,9 @@ export class ProjectNames {
     const diagnostic = createDiagnostic(DiagnosticSeverity.Error, code, message, span);
     if (checkable) LEAVES_TYPES_CHECKABLE.add(diagnostic);
     this.diagnostics[file]!.push(diagnostic);
+  }
+
+  public warn(file: number, code: NamePassWarningCode, message: string, span: SourceSpan): void {
+    this.diagnostics[file]!.push(createDiagnostic(DiagnosticSeverity.Warning, code, message, span));
   }
 }

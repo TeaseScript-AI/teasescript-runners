@@ -82,6 +82,7 @@ function gatedStorage(scope = "presses") {
       data.set(key, value);
     },
     replace: async () => {},
+    move: async () => {},
     clear: async () => {},
   };
   return { writes, provider };

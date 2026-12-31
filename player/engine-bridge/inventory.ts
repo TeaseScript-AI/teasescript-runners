@@ -46,6 +46,7 @@ export const ALLOWED_SOURCE: readonly {
       "src/save-rules.ts",
       "src/shown-text-rules.ts",
       "src/speaker-terms.ts",
+      "src/storage-slots.ts",
       "src/web-url.ts",
     ],
   },

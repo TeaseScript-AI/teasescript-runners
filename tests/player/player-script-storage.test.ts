@@ -246,6 +246,31 @@ test("local script storage rejects every operation when storage is missing or th
   }
 });
 
+test("a move puts each value under its other key, and a cut leaves every value under one of the two", async () => {
+  const moves = [
+    { from: "points", to: "~k3x9m" },
+    { from: "gone", to: "~c6r2p" },
+    { from: "dish.Jo", to: "Jo~m4q8t" },
+  ];
+  for (const [writes, left] of [
+    [Infinity, { "~k3x9m": 7, "Jo~m4q8t": 4 }],
+    [1, { "~k3x9m": 7, "dish.Jo": 4 }],
+  ] as const)
+    // As first written, and in a generation that a replacement published.
+    for (const replaced of [false, true]) {
+      const storage = new QuotaStorage();
+      const provider = createLocalScriptStorage(storage, "scope");
+      await provider.write("points", 7);
+      await provider.write("~k3x9m", 3);
+      await provider.write("dish.Jo", 4);
+      if (replaced) await provider.replace(await provider.load());
+      storage.writesBeforeFailure = writes;
+      if (writes === Infinity) await provider.move(moves);
+      else await assert.rejects(provider.move(moves));
+      assert.deepEqual(Object.fromEntries(asMap(await provider.load())), left);
+    }
+});
+
 test("local script storage ignores item-name aliases of a key", async () => {
   const storage = new MemoryStorage();
   const alias = 'player-storage:[ "demo", "answer" ]';

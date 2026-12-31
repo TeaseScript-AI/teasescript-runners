@@ -546,6 +546,7 @@ type StaticWarningRule = Extract<
       | "answer-comparison"
       | "unused-fallback"
       | "empty-prefill"
+      | "empty-pick"
       | "checked-constant-write";
   }
 >;
@@ -605,11 +606,8 @@ export type StaticRule =
       readonly pattern: string;
       readonly reason: "no file" | "declarations only";
     }
-  /**
-   * V30 §41: a `showImage tagged` no package image can match (`check-result/tag-picks.ts`), or one of a package with
-   * no images (`none`).
-   */
-  | { readonly rule: "empty-pick"; readonly none: boolean }
+  /** V30 §41: a `showImage tagged` no package image can match (`check-result/tag-picks.ts`). */
+  | { readonly rule: "empty-pick" }
   /** V30 §40: a dict literal's key whose written text an earlier key of the literal also writes. */
   | { readonly rule: "dict-key"; readonly key: string }
   /** A conversion of known text it cannot convert, without a `default:` (V30 §13, #1105, #4749). */

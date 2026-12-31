@@ -262,6 +262,7 @@ export async function mount(context: TestContext, source?: string, delayMs?: num
     load: async () => [],
     write: async () => {},
     replace: async () => {},
+    move: async () => {},
     clear: async () => {},
   };
   const scope = effectScope();
