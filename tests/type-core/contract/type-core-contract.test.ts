@@ -80,7 +80,7 @@ const many = (k: number, part: (index: number) => string, separator = "\n"): str
   Array.from({ length: k }, (_, index) => part(index)).join(separator);
 
 /** A program of main alone, with a boolean `flagHost` from an interaction before it. */
-const flagged = (source: string): string => `let flagHost = askBoolean "flag"\n${source}`;
+const flagged = (source: string): string => `let flagHost = askChoice "flag"\n${source}`;
 
 function analysed(source: string): Answers {
   const request = coreRequest([{ path: "main.tease", source }]);
@@ -289,7 +289,7 @@ test("the mark structures and lookups grow with the aliases, guards and wrappers
  */
 test("a choice's selection inspects a record's properties once, not once per read below it", () => {
   const program = (k: number): string =>
-    `let o = {${many(k, (i) => `f${i}: 1`, ", ")}, text: "unused", value: {${many(k, (i) => `p${i}: 1`, ", ")}}}\n${many(k, (i) => `repeat (askChoice o).p${i} {}`)}\nexit`;
+    `let o = {${many(k, (i) => `f${i}: 1`, ", ")}, text: "unused", value: {${many(k, (i) => `p${i}: 1`, ", ")}}}\n${many(k, (i) => `repeat (askChoice [o]).p${i} {}`)}\nexit`;
   const small = facts(program(8)).selectionVisits;
   const large = facts(program(32)).selectionVisits;
   assert.ok(small > 0 && large <= 6 * small, `selection visits from 8 to 32: ${small}, ${large}`);
@@ -429,7 +429,7 @@ const CHAINS: readonly [string, string, (k: number) => string][] = [
     "copies stored twice",
     "compile-error",
     (k) =>
-      `let flag = askBoolean "f"\nlet b0 = {n: 2.0}\n${many(k, (i) => `let b${i + 1} = b${i}\nif flag { b${i + 1} = b${i} }`)}\nlet out: integer = b${k}.n\nexit`,
+      `let flag = askChoice "f"\nlet b0 = {n: 2.0}\n${many(k, (i) => `let b${i + 1} = b${i}\nif flag { b${i + 1} = b${i} }`)}\nlet out: integer = b${k}.n\nexit`,
   ],
   [
     "records wrapping the one before",
@@ -498,7 +498,7 @@ test("two literals whose kinds differ only in their paths are two sources, in bo
  */
 test("a tested read is another source than an untested one, whatever their names end or begin with (#8072)", () => {
   const properties = (wing: string): string =>
-    `let p = {win: null, wing: ${wing}}\nif askBoolean "x" { p.win = 5 }\nlet xs = []\n` +
+    `let p = {win: null, wing: ${wing}}\nif askChoice "x" { p.win = 5 }\nlet xs = []\n` +
     "if p.win != null { xs.add(p.win) }\nxs.add(p.wing)\nlet n: integer = xs.last\n";
   const loop = (second: string): string =>
     `let os = [null, ${second}]\nlet xs = []\nfor o in os {\n` +

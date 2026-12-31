@@ -211,7 +211,13 @@ export function coreCheckResult(
       : startValueRefusal(
           answers,
           index,
-          operandErrors(answers, index, () => expressionTypes(answers, index), writtenValues),
+          operandErrors(
+            answers,
+            index,
+            () => expressionTypes(answers, index),
+            writtenValues,
+            () => programValues(answers, index),
+          ),
           (global) =>
             (
               checks.get(global) ??
@@ -755,6 +761,11 @@ export function convertedText(
   return typeof known === "string" ? known : undefined;
 }
 
+/** Makes the fold of what the program knows (`knownAsToday`), variables that keep their first value included. */
+export function programValues(answers: Answers, index: SliceIndex): WrittenValue {
+  return knownAsToday(answers, index).known;
+}
+
 /** Makes the fold of what is written alone, which `argument-values.ts` then asks for each expression. */
 export function writtenValues(): WrittenValue {
   const values = new KnownValues(undefined, undefined, undefined, readsJson);
@@ -1190,6 +1201,7 @@ function staticDiagnostics(
     index,
     () => expressionTypes(answers, index),
     writtenValues,
+    () => programValues(answers, index),
   ))
     for (const { site, code, message } of errors)
       report(operand, { rule: "operand", code, message }, site);

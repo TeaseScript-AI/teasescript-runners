@@ -35,7 +35,7 @@ import {
  * hallway then offers Start, which replaces the session.
  */
 
-const SCRIPT = 'say "One.", instant\nlet next = askChoice "Next"\nsay "Two.", instant\nexit\n';
+const SCRIPT = 'say "One.", instant\nlet next = askChoice ["Next"]\nsay "Two.", instant\nexit\n';
 const RELEASE = generatedBuildOf(SCRIPT);
 const DEBUG = generatedBuildOf(SCRIPT, "debug");
 const SCOPE = "tease-a";

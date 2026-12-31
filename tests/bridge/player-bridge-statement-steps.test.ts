@@ -361,7 +361,7 @@ test("Step and Run read no basis: each sent before an earlier one's reply applie
 
 test("a stop has no foreground action; in a timer's block the waiting ask is suspended, an observation ahead is recorded, and Now's next is the stop", async () => {
   const block = forms(
-    'timer async 250 ms { say "tick", instant }\nlet go = askChoice "Go"\nsay "done", instant\nexit',
+    'timer async 250 ms { say "tick", instant }\nlet go = askChoice ["Go"]\nsay "done", instant\nexit',
   );
   const at = await host(block);
   const session = await start(at.bridge, at.token, true);

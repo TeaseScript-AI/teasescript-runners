@@ -247,7 +247,7 @@ const PRODUCTS: readonly (WorkFamily & {
       {
         path: "main.tease",
         source: [
-          'let flag = askBoolean "flag"',
+          'let flag = askChoice "flag"',
           "let i = 0",
           many(k, (i) => `let a${i} = 1`),
           "while flag {",

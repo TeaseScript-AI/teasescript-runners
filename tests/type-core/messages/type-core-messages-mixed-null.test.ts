@@ -184,7 +184,7 @@ const cases: readonly (readonly [source: string, message: string])[] = [
       "as in ': (integer | string)[][][][]'.",
   ],
   [
-    'let xs=[(askChoice null) otherwise [[1],null],[["x"]]]\nexit\n',
+    'let xs=[(askChoice [null]) otherwise [[1],null],[["x"]]]\nexit\n',
     `This list mixes a list (integer[]?[]) and a list (string[][]). ${ONE}`,
   ],
   // (an `otherwise` at a layer: its fallback's null only where its operand may be null, on either side;

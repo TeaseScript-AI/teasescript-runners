@@ -214,7 +214,7 @@ const STATEMENTS: Readonly<Partial<Record<Stop, string>>> = {
 };
 const EXPRESSIONS: Readonly<Partial<Record<Stop, string>>> = {
   call: "g() > 0",
-  ask: 'askBoolean("Ready?")',
+  ask: 'askChoice("Ready?")',
 };
 
 /** The place the stop of the family's source enters its region at, with the role its row has: the hole's own stop. */

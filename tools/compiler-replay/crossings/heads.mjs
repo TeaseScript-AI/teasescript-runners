@@ -11,7 +11,7 @@ const NUMBER = [
   ["[max(1, 2, 3].length", "[max(1, 2), 3].length"],
 ];
 const CONDITION = [
-  ['(askBoolean "Q?", yes: "Y")', '(askBoolean "Q?", yesText: "Y")'],
+  ['((askForm "Q?", yes: { y: 1 }).y > 0)', '((askForm "Q?", fields: { y: 1 }).y > 0)'],
   ["(true]", "(true)"],
   ["(max(1 2) > 0)", "(max(1, 2) > 0)"],
   ["(max(1, 2 > 0)", "(max(1, 2) > 0)"],
