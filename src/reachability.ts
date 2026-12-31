@@ -739,11 +739,9 @@ export class Reachability {
   }
 
   /**
-   * A `goto` to a file of declarations only ends nowhere, so it fails (V30 §29). The name pass reports one whose
-   * `script(...)` names its file in text written out, and a tagged pick never picks such a file. For any other computed
-   * target, the files that `targets` gives it decide, any file without one: a `goto` whose every such file runs nothing
-   * is an error (TSV057, for one file with the name pass's text), and one that may lead to such a file is a warning
-   * (TSV074), which the runtime checks (TSR069). Like the name pass, this also reports a `goto` that never runs.
+   * A computed `goto` that only leads to files of declarations is an error (TSV057, V30 §29), and one that may lead to
+   * such a file a warning (TSV074), which the runtime checks (TSR073), also where the `goto` never runs. The name pass
+   * tells of a path written out in `script(...)`. A target that `targets` lacks may be any file.
    */
   public computedGotoDiagnostics(
     targets: () => ReadonlyMap<number, ComputedTarget>,
@@ -1036,12 +1034,14 @@ export class Reachability {
   }
 
   /**
-   * Whether a session can reach an `exit` (TSV053 where none can, ADR 0022 §4.1), or, without entering a file call, the
-   * end of a file that lacks its ending: TSV052 there already tells of the `exit` that is missing. A call that cannot
-   * run, as in an operand that a comparison skips, leads nowhere here. {@link unstartedFileWarnings} follows it, so that
-   * it takes no file that the host could not load for unused.
+   * What a session reaches, where a call that cannot run, as in an operand that a comparison skips, leads nowhere;
+   * without `entersCalls` as {@link #session} says. {@link unstartedFileWarnings} follows such calls, so that it takes no
+   * file that the host could not load for unused.
    */
-  public reachesExit(targets: () => ReadonlyMap<number, ComputedTarget>): boolean {
+  #story(
+    targets: () => ReadonlyMap<number, ComputedTarget>,
+    entersCalls = true,
+  ): readonly (true | null)[] {
     const calls = new Set<number>();
     this.plan.instructions.forEach((instruction, index) => {
       if (
@@ -1050,16 +1050,41 @@ export class Reachability {
       )
         calls.add(index);
     });
-    const ways = this.#waysOf(targets());
-    const session = this.#session(ways, calls);
-    for (const [statement, { start }] of this.trace.statements)
-      if (
-        statement.kind === "exitStatement" &&
+    return this.#session(this.#waysOf(targets()), calls, entersCalls);
+  }
+
+  /**
+   * Whether a session can reach a statement, by the ways that the checks follow: a call that gives an argument counts the
+   * default that the argument replaces too (ADR 0022 §3.4).
+   */
+  public sessionReaches(
+    targets: () => ReadonlyMap<number, ComputedTarget>,
+  ): (statement: Statement) => boolean {
+    const session = this.#story(targets);
+    return (statement) => {
+      const start = this.trace.statements.get(statement)?.start;
+      return (
+        start !== undefined &&
         session[start] === true &&
         !this.ways.cannotRun(this.#flow.fileOf(start), statement.span)
-      )
+      );
+    };
+  }
+
+  /**
+   * Whether a session can reach an `exit` (TSV053 where none can, ADR 0022 §4.1), or a place that already tells of the
+   * missing one: a jump of `gaps`, to a scene that is not there yet and may have it (TSV082), or, without entering a file
+   * call, the end of a file that lacks its ending (TSV052). `reaches` is {@link sessionReaches}' answer.
+   */
+  public reachesExit(
+    targets: () => ReadonlyMap<number, ComputedTarget>,
+    reaches: (statement: Statement) => boolean,
+    gaps: ReadonlySet<Statement>,
+  ): boolean {
+    for (const statement of this.trace.statements.keys())
+      if ((statement.kind === "exitStatement" || gaps.has(statement)) && reaches(statement))
         return true;
-    const uncalled = this.#session(ways, calls, false);
+    const uncalled = this.#story(targets, false);
     return this.#runsOut.some((runsOut, index) => runsOut === 1 && uncalled[index] === true);
   }
 

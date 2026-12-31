@@ -3,6 +3,7 @@ import type {
   FileTarget,
   LabelTarget,
   LetStatement,
+  Statement,
   TagQueryExpression,
   TagQueryStep,
 } from "../ast.js";
@@ -26,6 +27,7 @@ import { interpolatedTexts } from "./expressions.js";
 import type { SemanticScope } from "./scope.js";
 import {
   PART_THAT_COMES_BACK,
+  fileQuestion,
   otherTargetMessage,
   unknownFileMessage,
   unknownLabelMessage,
@@ -56,14 +58,16 @@ function fileLabelMessage(
 /**
  * Reports a missing file or label, and a target that a `goto` or `call` cannot have: a label after a file, a label
  * for a `call`, which starts another file at its top, or a label in a global function, which may run in any file
- * (V30 §11, §29). A label alone names one of this file.
+ * (V30 §11, §29). A label alone names one of this file. A file that is not there yet is kept in `validator.missing`.
+ * Returns whether the target is there.
  */
 export function validateTransferTarget(
   validator: SemanticValidator,
+  statement: Extract<Statement, { kind: "gotoStatement" | "callFileStatement" }>,
   target: LabelTarget | FileTarget,
-  transfer: "gotoStatement" | "callFileStatement",
   scope: SemanticScope,
 ): boolean {
+  const transfer = statement.kind;
   const path = validator.project.files[validator.file]!.path;
   if (target.kind === "labelTarget") {
     const label = target.label.name;
@@ -111,11 +115,8 @@ export function validateTransferTarget(
   }
   if (!validator.project.labels.has(target.path)) {
     if (reportUnreadableFiles(validator, target.path, target.pathSpan)) return false;
-    validator.report(
-      semanticCode.invalidFileTarget,
-      unknownFileMessage(validator, target.path, null, transfer, true),
-      target.pathSpan,
-    );
+    const asked = fileQuestion(validator, target.path, transfer);
+    validator.missing.set(target, { what: "file", name: target.path, asked, target, statement });
     return false;
   }
   if (transfer !== "callFileStatement" && validator.project.declarationsOnly.has(target.path)) {

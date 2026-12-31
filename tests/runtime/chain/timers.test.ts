@@ -94,7 +94,7 @@ test("a computed goto that faults leaves nothing, so the timer it would stop sti
   session.run();
   session.observeTime(1000);
   session.run();
-  assert.equal(session.view().failure?.code, "TSR069");
+  assert.equal(session.view().failure?.code, "TSR073");
   assert.deepEqual(
     session.view().backgroundActions.map((action) => action.kind),
     ["timer"],

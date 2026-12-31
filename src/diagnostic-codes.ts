@@ -381,8 +381,9 @@ export const DIAGNOSTIC_CODES = {
     ...entry(["name pass", "plan analysis"], "error", "Invalid file target", DOCS.values),
     shared: {
       parts: [
-        "a file target that names no file the `goto` or `call` can start, among them a `goto` to a file of " +
-          "declarations only, by its path or a `script(...)` of its path written out (`declarationsOnlyMessage`)",
+        "a file target that names no file the `goto` or `call` can start, but for the path of a file that is not " +
+          "there yet (TSV082); among them a `goto` to a file of declarations only, by its path or a `script(...)` of " +
+          "its path written out (`declarationsOnlyMessage`)",
         "the same rule with the same text for a computed `goto`, such as `goto (next)`, when the references of the " +
           "project can name only one file and it holds declarations only",
       ],
@@ -482,6 +483,7 @@ export const DIAGNOSTIC_CODES = {
     "Name that no line of the script fills in",
     DOCS.values,
   ),
+  TSV082: entry(["name pass"], "warning", "Scene that is not there yet", DOCS.values),
   TSV087: entry(["name pass"], "error", "Storage key that the language keeps", DOCS.values),
 
   TST001: entry(["parser"], "error", "Invalid tag query", DOCS.tags),
@@ -704,10 +706,11 @@ export const DIAGNOSTIC_CODES = {
   TSR065: entry(["runtime"], "error", "Calendar duration where a duration is needed", DOCS.runtime),
   TSR066: entry(["runtime"], "error", "File end without a calling file", DOCS.runtime),
   TSR067: entry(["runtime"], "error", "Start value that selects at random", DOCS.runtime),
-  TSR069: entry(["runtime"], "error", "Invalid `goto` or `call` target", DOCS.runtime),
+  TSR069: entry(["runtime"], "error", "`call` of the running file", DOCS.runtime),
   TSR070: entry(["runtime"], "error", "Variable read before its `let` ran", DOCS.runtime),
   TSR071: entry(["runtime"], "error", "`speaker` without a speaker", DOCS.runtime),
   TSR072: entry(["runtime"], "error", "File end without `exit` or `end`", DOCS.runtime),
+  TSR073: entry(["runtime"], "error", "Scene that is not there yet", DOCS.runtime),
   TSR080: entry(["runtime"], "error", "Tag number compared with something else", DOCS.runtime),
   TSR081: entry(["runtime"], "error", "Tag query option that is not tag names", DOCS.runtime),
   TSR082: entry(["runtime"], "error", "Tagged `goto` or `call` that finds no file", DOCS.runtime),

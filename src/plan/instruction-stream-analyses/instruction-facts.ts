@@ -178,8 +178,13 @@ export function explicitInstructionTargets(
     case "goto":
       return [instruction.target];
     case "transfer":
-      // A computed destination names no instruction.
-      if (!isRecord(instruction.destination) || "value" in instruction.destination) return [];
+      // A computed destination and a missing scene name no instruction.
+      if (
+        !isRecord(instruction.destination) ||
+        "value" in instruction.destination ||
+        "missing" in instruction.destination
+      )
+        return [];
       return Array.isArray(instruction.destination.pick)
         ? instruction.destination.pick.map((option: unknown) =>
             isRecord(option) ? option.target : undefined,

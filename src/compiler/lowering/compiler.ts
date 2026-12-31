@@ -29,6 +29,7 @@ import type {
   TypeCheckPlan,
   PreparedFormShape,
   PlanLabel,
+  PlanMissing,
 } from "../../plan/model.js";
 import { copiesPlayerProfile } from "../../project-globals.js";
 import {
@@ -206,6 +207,17 @@ export class InstructionCompiler {
       if (mode === "call") this.emitTemporaryCleanup(lowered.temporaryIds, span);
       return;
     }
+    const missing = this.missing.get(target);
+    if (missing !== undefined) {
+      const { what, name } = missing;
+      this.instructions.push({
+        kind: "transfer",
+        mode,
+        destination: { missing: { what, name } },
+        span: planSpan(span),
+      });
+      return;
+    }
     const picks = this.picks.get(target);
     this.#destinations.push({
       instruction: this.instructions.length,
@@ -243,6 +255,8 @@ export class InstructionCompiler {
     private readonly trace: LoweringTrace | null = null,
     /** The runtime checks only the coarse core owes, which legacy results do not have. */
     public readonly coreChecks: CoreRuntimeChecks = NO_CORE_CHECKS,
+    /** The targets that the project does not have yet, from semantic validation. */
+    private readonly missing: ReadonlyMap<FileTarget, PlanMissing> = new Map(),
   ) {
     this.#functionIdBase = functions.length;
     const functionByName = new Map<

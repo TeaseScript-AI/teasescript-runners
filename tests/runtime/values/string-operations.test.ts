@@ -976,10 +976,7 @@ test("an error message cuts the script's text it quotes, and a text no check for
   ]);
   assert.ok(project.plan !== null);
   const noFile = firstStop(project.plan).session.view().failure;
-  assert.equal(
-    noFile?.message,
-    `This call names the file '${"d".repeat(1_024)}…', but the project has no such file. Paths start at the package root, such as "rooms/hall.tease".`,
-  );
+  assert.equal(noFile?.message, `Here comes '${"d".repeat(1_024)}…'. It is not written yet.`);
   // V8 says that a text is too long with this error.
   context.mock.method(String.prototype, "toUpperCase", () => {
     throw new RangeError("Invalid string length");
