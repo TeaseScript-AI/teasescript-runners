@@ -199,7 +199,7 @@ export const DIAGNOSTIC_CODES = {
     ...entry(["name pass", "type checker"], "error", "Duplicate property or key", DOCS.values),
     shared: {
       parts: [
-        "a property name that a speaker declaration or an object literal gives twice " +
+        "a property name that a speaker declaration or an object literal gives twice, or an entry that an enum does " +
           "(`duplicateEntryMessage`)",
         "the same rule with the same text for a key whose text a dict literal writes twice; " +
           "a key from a variable is not compared",
@@ -255,7 +255,7 @@ export const DIAGNOSTIC_CODES = {
   TSV024: entry(["name pass"], "error", "Missing argument", DOCS.values),
   TSV025: entry(["name pass"], "error", "Default that uses a later parameter", DOCS.values),
   TSV026: entry(["name pass"], "error", "Assignment to a function", DOCS.values),
-  TSV028: entry(["name pass"], "error", "Function or built-in used as a value", DOCS.values),
+  TSV028: entry(["name pass"], "error", "Function, built-in or enum used as a value", DOCS.values),
   TSV029: entry(["type checker"], "error", "Invalid choice", DOCS.values),
   TSV032: entry(["name pass"], "error", "Blocking command in a parameter default", DOCS.values),
   TSV033: entry(["name pass"], "error", "Invalid timer or handler return", DOCS.values),
@@ -381,8 +381,9 @@ export const DIAGNOSTIC_CODES = {
     ...entry(["name pass", "plan analysis"], "error", "Invalid file target", DOCS.values),
     shared: {
       parts: [
-        "a file target that names no file the `goto` or `call` can start, among them a `goto` to a file of " +
-          "declarations only, by its path or a `script(...)` of its path written out (`declarationsOnlyMessage`)",
+        "a file target that names no file the `goto` or `call` can start, but for the path of a file that is not " +
+          "there yet (TSV082); among them a `goto` to a file of declarations only, by its path or a `script(...)` of " +
+          "its path written out (`declarationsOnlyMessage`)",
         "the same rule with the same text for a computed `goto`, such as `goto (next)`, when the references of the " +
           "project can name only one file and it holds declarations only",
       ],
@@ -482,7 +483,18 @@ export const DIAGNOSTIC_CODES = {
     "Name that no line of the script fills in",
     DOCS.values,
   ),
+  TSV082: entry(["name pass"], "warning", "Scene that is not there yet", DOCS.values),
+  TSV083: entry(["name pass"], "error", "Signs behind `~` that are no lasting ID", DOCS.values),
+  TSV084: entry(["name pass"], "error", "One lasting ID on two things", DOCS.values),
+  TSV085: entry(["name pass"], "error", "Unknown enum entry", DOCS.values),
+  TSV086: entry(["name pass"], "error", "Enum data that is not fixed", DOCS.values),
   TSV087: entry(["name pass"], "error", "Storage key that the language keeps", DOCS.values),
+  TSV093: entry(
+    ["name pass"],
+    "error",
+    "Lasting ID where nothing is made that has one",
+    DOCS.values,
+  ),
 
   TST001: entry(["parser"], "error", "Invalid tag query", DOCS.tags),
   TST002: entry(["type checker"], "warning", "Tag query that matches nothing", DOCS.tags),
@@ -704,10 +716,11 @@ export const DIAGNOSTIC_CODES = {
   TSR065: entry(["runtime"], "error", "Calendar duration where a duration is needed", DOCS.runtime),
   TSR066: entry(["runtime"], "error", "File end without a calling file", DOCS.runtime),
   TSR067: entry(["runtime"], "error", "Start value that selects at random", DOCS.runtime),
-  TSR069: entry(["runtime"], "error", "Invalid `goto` or `call` target", DOCS.runtime),
+  TSR069: entry(["runtime"], "error", "`call` of the running file", DOCS.runtime),
   TSR070: entry(["runtime"], "error", "Variable read before its `let` ran", DOCS.runtime),
   TSR071: entry(["runtime"], "error", "`speaker` without a speaker", DOCS.runtime),
   TSR072: entry(["runtime"], "error", "File end without `exit` or `end`", DOCS.runtime),
+  TSR073: entry(["runtime"], "error", "Scene that is not there yet", DOCS.runtime),
   TSR080: entry(["runtime"], "error", "Tag number compared with something else", DOCS.runtime),
   TSR081: entry(["runtime"], "error", "Tag query option that is not tag names", DOCS.runtime),
   TSR082: entry(["runtime"], "error", "Tagged `goto` or `call` that finds no file", DOCS.runtime),

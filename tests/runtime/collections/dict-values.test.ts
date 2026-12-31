@@ -570,7 +570,7 @@ test("a mixed dict literal needs an explicit union", () => {
   assert.deepEqual(diagnostics('let mixed = dict{ a: 1, b: "x" }\nexit'), [
     [
       "TSV044",
-      `This dict mixes a whole number (integer) and text (string). A dict holds one type. To allow both, declare it as 'let mixed: (integer | string) dict = dict{ a: 1, b: "x" }'.`,
+      `This dict mixes a whole number (integer) and text (string). A dict holds one type. To allow both, put the type before '=' in the declaration, as in ': (integer | string) dict'.`,
       '"x"',
     ],
   ]);
@@ -716,7 +716,7 @@ test("get's default has the value type or is null, and types only the result", (
       ],
       [
         "TSV041",
-        "'t' is declared as true or false (boolean), so it cannot take a whole number (integer) or null. To allow both, declare it as 'let t: boolean | integer | null = a'.",
+        "'t' is declared as true or false (boolean), so it cannot take a whole number (integer) or null. To allow both, put the type before '=' in the declaration, as in ': boolean | integer | null'.",
         "a",
       ],
     ],

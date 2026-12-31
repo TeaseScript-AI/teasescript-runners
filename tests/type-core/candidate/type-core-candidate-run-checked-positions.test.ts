@@ -673,6 +673,10 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     "askBoolean",
     () => ["Q?"],
   ),
+  "interactionExpression askChoice.question": fieldText(
+    'let r = askChoice "A", "B", message: (_)',
+    UNSETTLED,
+  ),
   "interactionExpression askForm.question": fieldText(
     'let r = askForm((_), fields: { n: { type: "integer", value: 1 } })',
     "askForm",
@@ -1090,7 +1094,7 @@ function messageOptions(
 }
 
 /**
- * A computed `keyword` target: a script reference of no file stops the run with TSR069, a value that is no script
+ * A computed `keyword` target: a script reference of no file stops the run with TSR073, a value that is no script
  * reference with TSR058; the `exit` before it keeps a target of this file from a loop without one (TSV053), and a
  * `goto` ends the file.
  */
@@ -1105,7 +1109,7 @@ function transfer(keyword: "goto" | "call"): Witness {
     written: "script",
     ...(keyword === "call" ? { elsewhere: "TSV073" } : {}),
     runs: [
-      [{ kind: "script", path: "missing.tease" }, "TSR069"],
+      [{ kind: "script", path: "missing.tease" }, "TSR073"],
       ["main.tease", "TSR058"],
       [null, "TSR058"],
     ],

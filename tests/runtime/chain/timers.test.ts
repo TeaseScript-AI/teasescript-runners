@@ -85,7 +85,7 @@ for (const [name, what] of [
     assert.equal(played.ending, "halted");
   });
 
-test("a computed goto that faults leaves nothing, so the timer it would stop still runs", async () => {
+test("a computed goto that fails keeps the timer in the failed session", async () => {
   // `main.tease`'s host argument to `script(...)` warns, V30 §§13, 29: the reference's check runs as the call does
   const fixture = await waitingFixture("timer-goto-fault", ["TSV078"]);
   const session = createFreshGeneratedSession(loadBuild(fixture.table, fixture.program), FRESH, {
@@ -94,7 +94,7 @@ test("a computed goto that faults leaves nothing, so the timer it would stop sti
   session.run();
   session.observeTime(1000);
   session.run();
-  assert.equal(session.view().failure?.code, "TSR069");
+  assert.equal(session.view().failure?.code, "TSR073");
   assert.deepEqual(
     session.view().backgroundActions.map((action) => action.kind),
     ["timer"],

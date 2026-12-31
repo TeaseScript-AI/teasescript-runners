@@ -11,14 +11,13 @@ import { requestKey } from "../../ask-options.js";
 import { isBlankTextAnswer, numberAnswerText } from "../../interaction-answers.js";
 import { staticChoiceValue, staticVisibleText } from "../../static-evaluation.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
-import { askOperands, namedAskArguments, unwrap } from "../../expression-children.js";
+import { askParts, namedAskArguments, unwrap } from "../../expression-children.js";
 import type { InstructionCompiler, LoweredExpression } from "./compiler.js";
 import {
   emitResultInteraction,
   emitPreparedResultInteraction,
   type ResultUi,
   prepareInteractionSpeaker,
-  lowerInteractionPayloadTask,
   lowerInteractionPayloadsTask,
   materializeDedicatedInteractionValue,
 } from "./interactions.js";
@@ -32,10 +31,9 @@ import {
 import { planSpan } from "./expression-plans.js";
 
 /**
- * A basic ask says its question, then opens its field; `askChoice` opens its buttons, and `askBoolean` says its
- * question, then opens its two buttons. The question and the options are evaluated once, in written order, before
- * the question is said, so a prefill that asks itself comes first. It is said `instant`, so its field or buttons
- * appear with it (owner decision on #829, 2026-10-11).
+ * A basic ask says its question, then opens its field, `askChoice` its buttons, and `askBoolean` its two buttons. The
+ * question and the options are evaluated once, in written order, before the question is said, so a prefill that asks
+ * itself comes first. It is said `instant`, so its field or buttons appear with it (owner decision on #829, 2026-10-11).
  */
 export function* lowerInteractionTask(
   compiler: InstructionCompiler,
@@ -64,71 +62,29 @@ export function* lowerInteractionTask(
   if (expression.interactionKind === "boolean")
     return yield* compileChild(lowerAskBooleanTask(compiler, expression));
 
-  const values =
-    expression.interactionKind === "choice"
-      ? expression.options.map((option) => option.expression)
-      : [];
   const speakerTemporary = prepareInteractionSpeaker(
     compiler,
     expression.speaker?.name ?? null,
     expression.asSpan ?? expression.commandSpan,
   );
-  let preparedUi: ResultUi<PreparedInteractionUiPayload>;
-
-  if (expression.interactionKind !== "choice") {
-    const { hint, prefill } = yield* compileChild(
-      lowerAskQuestionTask(compiler, expression, speakerTemporary),
-    );
-    preparedUi = fieldUi(expression.interactionKind, {
-      hintTemporary: hint?.temporaryId ?? null,
-      ...(prefill === null ? {} : { prefillTemporary: prefill.temporaryId }),
-    });
-  } else {
-    // The `prefill:` after the options is evaluated after them.
-    const loweredValues = yield* compileChild(
-      lowerInteractionPayloadsTask(
-        compiler,
-        expression.prefill === null ? values : [...values, expression.prefill],
-        speakerTemporary,
-      ),
-    );
-    const optionsTemporary = compiler.allocateTemporary();
-    compiler.instructions.push({
-      kind: "storeTemporary",
-      temporaryId: optionsTemporary,
-      value: {
-        kind: "list",
-        elements: loweredValues.slice(0, values.length).map((item) => item.plan),
-        span: planSpan(expression.span),
-      },
-      expectBoolean: false,
-      span: planSpan(expression.span),
-    });
-    let prefillTemporary: number | undefined;
-    if (expression.prefill !== null) {
-      prefillTemporary = compiler.allocateTemporary();
-      compiler.instructions.push({
-        kind: "storeTemporary",
-        temporaryId: prefillTemporary,
-        value: loweredValues[values.length]!.plan,
-        expectBoolean: false,
-        span: planSpan(expression.prefill.span),
-      });
-    }
-    compiler.emitTemporaryCleanup(
-      loweredValues.flatMap((item) => item.temporaryIds),
-      expression.span,
-    );
-    preparedUi = {
-      kind: "choice",
-      optionsTemporary,
-      values: expression.options.map((option) =>
-        option.value === null ? null : authoredChoiceValue(option.value),
-      ),
-      ...(prefillTemporary === undefined ? {} : { prefillTemporary }),
-      accessibleName: { kind: "localizedDefault", key: "chooseOption" },
-    };
-  }
+  const { options, hint, prefill } = yield* compileChild(
+    lowerAskPartsTask(compiler, expression, speakerTemporary),
+  );
+  const preparedUi: ResultUi<PreparedInteractionUiPayload> =
+    expression.interactionKind === "choice"
+      ? {
+          kind: "choice",
+          optionsTemporary: options!,
+          values: expression.options.map((option) =>
+            option.value === null ? null : authoredChoiceValue(option.value),
+          ),
+          ...(prefill === null ? {} : { prefillTemporary: prefill }),
+          accessibleName: { kind: "localizedDefault", key: "chooseOption" },
+        }
+      : fieldUi(expression.interactionKind, {
+          hintTemporary: hint,
+          ...(prefill === null ? {} : { prefillTemporary: prefill }),
+        });
 
   const lowered = emitPreparedResultInteraction(
     compiler,
@@ -144,54 +100,62 @@ export function* lowerInteractionTask(
 }
 
 /**
- * A basic ask's question and its `hint:` and `prefill:`: the question's speaker, mode, and text are prepared, the named
- * arguments are evaluated in written order into temporaries, and then the question is said. The caller clears the
- * temporaries it is given.
+ * The parts of a basic ask or an `askChoice`, each evaluated once at its written place, after the question's speaker and
+ * mode: the question to its text, the buttons to one list, `hint:` and `prefill:` to their values. Then the question is
+ * said. The caller clears the temporaries it is given.
  */
-export function* lowerAskQuestionTask(
+export function* lowerAskPartsTask(
   compiler: InstructionCompiler,
   expression: InteractionExpression,
   speakerTemporary: number,
 ): CompileTask<{
-  readonly hint: { readonly temporaryId: number } | null;
-  readonly prefill: { readonly temporaryId: number } | null;
+  readonly options: number | null;
+  readonly hint: number | null;
+  readonly prefill: number | null;
 }> {
-  let question: AskQuestion | null = null;
-  if (expression.question !== null) {
-    const opened = yield* compileChild(
-      openQuestionTask(
-        compiler,
-        askingSpeaker(expression),
-        expression.presentation,
-        speakerTemporary,
-      ),
-    );
+  const { question, presentation } = expression;
+  const opened =
+    question === null
+      ? null
+      : yield* compileChild(
+          openQuestionTask(compiler, askingSpeaker(expression), presentation, speakerTemporary),
+        );
+  let said: AskQuestion | null = null;
+  const temporaries = new Map<string, number>();
+  for (const { name, operands } of askParts(expression)) {
+    if (name === "presentation") continue;
     const lowered = yield* compileChild(
-      lowerInteractionPayloadTask(compiler, expression.question, speakerTemporary),
+      lowerInteractionPayloadsTask(compiler, operands, speakerTemporary),
     );
-    question = {
-      speaker: opened.speaker,
-      value: lowered.plan,
-      prepared: prepareQuestionText(compiler, opened, lowered.plan, expression.question.span),
-      span: expression.span,
-    };
-    compiler.emitTemporaryCleanup(lowered.temporaryIds, expression.question.span);
-  }
-  let hint: { readonly temporaryId: number } | null = null;
-  let prefill: { readonly temporaryId: number } | null = null;
-  for (const operand of askOperands(expression)) {
-    if (operand === expression.question || operand === expression.presentation) continue;
-    const materialized = materializeDedicatedInteractionValue(
-      compiler,
-      yield* compileChild(lowerInteractionPayloadTask(compiler, operand, speakerTemporary)),
-      operand.span,
+    const temporaryIds = lowered.flatMap((item) => item.temporaryIds);
+    if (opened !== null && name === "message") {
+      const value = lowered[0]!.plan;
+      const { span } = operands[0]!;
+      said = {
+        speaker: opened.speaker,
+        value,
+        prepared: prepareQuestionText(compiler, opened, value, span),
+        span: expression.span,
+      };
+      compiler.emitTemporaryCleanup(temporaryIds, span);
+      continue;
+    }
+    const span = name === "options" ? expression.span : operands[0]!.span;
+    const plan: ExpressionPlan =
+      name === "options"
+        ? { kind: "list", elements: lowered.map((item) => item.plan), span: planSpan(span) }
+        : lowered[0]!.plan;
+    temporaries.set(
+      name,
+      materializeDedicatedInteractionValue(compiler, { plan, temporaryIds }, span).temporaryId,
     );
-    if (operand === expression.hint) hint = materialized;
-    else if (operand === expression.prefill) prefill = materialized;
-    else throw new TypeError("An ask's operand that is no part of it reached lowering.");
   }
-  if (question !== null) sayQuestion(compiler, question);
-  return { hint, prefill };
+  if (said !== null) sayQuestion(compiler, said);
+  return {
+    options: temporaries.get("options") ?? null,
+    hint: temporaries.get("hint") ?? null,
+    prefill: temporaries.get("prefill") ?? null,
+  };
 }
 
 /**
