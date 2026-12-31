@@ -8,11 +8,12 @@ import DialogDescription from "@/components/ui/dialog/DialogDescription.vue";
 import DialogHeader from "@/components/ui/dialog/DialogHeader.vue";
 import DialogTitle from "@/components/ui/dialog/DialogTitle.vue";
 
-// Clear's one question, of the hallway and of Settings in either room (156207 on #8059): it names the session where one
-// the player can go on with goes too, as the Debug room's always does (97821 on #6097). Cancel has focus first, as it
-// cannot be undone; Cancel, Escape and closing decline.
+// Clear's question on a hosted Playroom's parent page, in the words of the Playroom's own Settings, or the Debug room's
+// under its own title (a proposal, 97821 on #6097). Cancel has focus first, as it cannot be undone; Cancel, Escape and
+// closing decline. Its buttons end the row, the way out before the action, stacked action on top where they do not fit
+// (owner, 86793 on #5800).
 const open = defineModel<boolean>("open", { default: false });
-defineProps<{ room: "normal" | "debug"; endsSession: boolean }>();
+const { room = "normal" } = defineProps<{ room?: "normal" | "debug" }>();
 defineEmits<{ answer: [confirmed: boolean] }>();
 const cancel = ref<InstanceType<typeof Button> | null>(null);
 function focusCancel(event: Event) {
@@ -27,13 +28,12 @@ function focusCancel(event: Event) {
     <DialogContent
       :show-close-button="false"
       class="sm:max-w-sm"
-      data-clear-saved-data-question
+      data-parent-confirm
       @open-auto-focus="focusCancel"
     >
-      <template v-if="room === 'debug' || endsSession">
+      <template v-if="room === 'debug'">
         <DialogHeader class="text-left">
-          <DialogTitle v-if="room === 'debug'">Clear the Debug room?</DialogTitle>
-          <DialogTitle v-else>Clear all saved data for this Tease?</DialogTitle>
+          <DialogTitle>Clear the Debug room?</DialogTitle>
           <DialogDescription>
             Your session and saved data will be deleted, and you'll start from zero. This can't be
             undone.
@@ -51,7 +51,7 @@ function focusCancel(event: Event) {
           ref="cancel"
           variant="outline"
           class="min-h-11"
-          data-clear-saved-data-cancel
+          data-parent-confirm-cancel
           @click="$emit('answer', false)"
         >
           Cancel
@@ -59,7 +59,7 @@ function focusCancel(event: Event) {
         <Button
           variant="destructive"
           class="min-h-11"
-          data-clear-saved-data-confirm
+          data-parent-confirm-clear
           @click="$emit('answer', true)"
         >
           Clear

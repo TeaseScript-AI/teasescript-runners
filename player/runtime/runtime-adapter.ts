@@ -276,11 +276,6 @@ export class PlayerRuntimeEngine {
     return this.runtimeAt(at).exportSave();
   }
 
-  /** The script's saved values as publication `at`'s session holds them. */
-  savedValues(at: PlayerRuntimePublication): ReturnType<GeneratedPlayerRunner["savedValues"]> {
-    return this.runtimeAt(at).savedValues();
-  }
-
   /**
    * Begins the recording of publication `at`'s runner at its state (#3040), dropping a catch-up copy, which carries the
    * recording it began from.
@@ -605,10 +600,6 @@ export function createPlayerRuntimeRestorePoint(
 export function playerRuntimeKeptStateJson(session: PlayerRuntimeSession): string {
   return session.engine.exportSave(session);
 }
-
-/** The script's saved values that state holds. */
-export const playerRuntimeSavedValues = (session: PlayerRuntimeSession) =>
-  session.engine.savedValues(session);
 
 /**
  * What Debug's Variables view lists for the session: its variables with bounded previews, read now, and its active

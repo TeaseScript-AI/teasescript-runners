@@ -44,7 +44,7 @@ import {
   statementExpressions,
   expressionParts,
   sayOperands,
-  askParts,
+  askOperands,
   unwrap,
 } from "../../../expression-children.js";
 import type { FactSite } from "../../backend.js";
@@ -534,7 +534,7 @@ export class SliceIndex {
             this.asks.push(expression);
             // (a question's presentation options are no properties of the script's values)
             if (expression.presentation !== null) this.#presentations.add(expression.presentation);
-            const parts = askParts(expression);
+            const parts = askOperands(expression);
             for (let at = parts.length - 1; at >= 0; at -= 1)
               pending.push({ expression: parts[at]!, store, parent: expression });
             break;

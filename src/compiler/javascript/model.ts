@@ -2,7 +2,7 @@ import type { GeneratedTable } from "../../plan/generated-table.js";
 import type { ExpressionPlan, PlanSourceLocation } from "../../plan/model.js";
 
 /** The generator's version: it moves when a form's output changes for a plan that form generated before (#4485). */
-export const GENERATOR_VERSION = 106;
+export const GENERATOR_VERSION = 105;
 
 /**
  * What the stage gives for a compilation's plan: for one form and generator version, byte-equal for two with the same

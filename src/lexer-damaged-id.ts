@@ -1,4 +1,4 @@
-import { isLastingId, LASTING_ID_LENGTH } from "./lasting-id.js";
+import { isLastingId } from "./lasting-id.js";
 
 // A lasting ID with a sign in it that no code can have right there, as `score~k3x!m`, is read as one thing before its signs
 // are scanned as code: the sign may be no character of the language, or start a text. That it is a declaration's ID shows
@@ -11,7 +11,6 @@ export const GOING_ON: ReadonlyMap<string, readonly string[]> = new Map([
   ["global", [":", "="]],
   ["function", ["(", ":", "{"]],
   ["speaker", ["{"]],
-  ["enum", ["{"]],
 ]);
 
 /** Past spaces and tabs: a comment, the end of the line, or a sign. */
@@ -30,7 +29,7 @@ export function damagedIdEnd(source: string, at: number, declares: string): numb
   const [text = "", signs = ""] = matchAt(SIGNS, source, at) ?? [];
   if (!/\W/u.test(signs) || !/\w/u.test(signs)) return null;
   // (no punctuation is added to five right signs; more word signs behind them stand in the ID already)
-  if (isLastingId(signs.slice(0, LASTING_ID_LENGTH))) return null;
+  if (isLastingId(signs.slice(0, 5))) return null;
   const end = at + text.length;
   const next = matchAt(NEXT, source, end);
   return next === null || (next[1] !== undefined && !goingOn.includes(next[1])) ? null : end;

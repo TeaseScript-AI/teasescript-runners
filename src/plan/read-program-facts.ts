@@ -141,7 +141,6 @@ function programFacts(
     images: table.images,
     release: table.release,
     storageTypes: table.storageTypes,
-    keys: table.keys,
     draws: allDraws(table, sites, places),
     files,
     functions,

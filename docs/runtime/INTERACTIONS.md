@@ -52,6 +52,9 @@ field or buttons appear with it, and it follows ordinary staging and checkpoint 
 answer, an interrupt, or a restore never says the question again; a question known as static text, without a mode, with
 a static field becomes a literal `say` before a static interaction.
 
+An `askChoice` says its `message:` in the same way: after the options of its mode, `message:`, the options and
+`prefill:` are evaluated in written order, the `say` runs, and the buttons open.
+
 An `askChoice` with `prefill:` is always prepared: its prefill is evaluated after the options, into a temporary of its
 own. When the choice opens, the first button whose value equals it is the UI's `preselected` position; `null` preselects
 none, and a value that no button has preselects none and reports developer warning `TSW017`. The temporary keeps the
@@ -489,9 +492,10 @@ image or a photo taken for the request as session media with the lifecycle of a 
 
 The Playroom requests the session camera as [the security model](../SECURITY.md#accepted-pending-action-boundary)
 states; a camera failure does not stop the start. It answers each capture once from the open stream, and delivers the answer until the runtime settles it. Captured
-photos are session media; the photos the saved values reference are stored durably before the keep that stores those
-values (`player/media/captured-media-persistence.ts`); when that fails, the session is not kept, and the values stored
-before stay ([script storage](VALUES-AND-STORAGE.md#script-storage)). Media no saved value references, nor a session the Playroom
+photos are session media; a
+save stores the photos its value references durably before the value is persisted
+(`player/media/captured-media-persistence.ts`); when that fails, the host acknowledges the `storageWrite` as `failed`, so the
+previous value is kept as for any failed persistent write. Media no saved value references, nor a session the Playroom
 keeps for a reload ([Session start](../ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)), is reclaimed opportunistically
 when a Playroom opens while no Playroom of the same scope is live in any tab (Web Locks) and the saved values can be read (a
 value its store cannot read counts as gone, with its media); without Web Locks it is not reclaimed, and while a Playroom

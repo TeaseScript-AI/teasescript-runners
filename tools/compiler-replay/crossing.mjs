@@ -7,10 +7,11 @@
 // read before anything is queued. No two may have one name, by which their jobs are told apart. The last two words are the
 // commits; with `--patch` the last word is the base, unless it ends in `.mjs`: then it is a file.
 //
-// The wait ends after 50 minutes, which a busy queue can outlast: exit 3, with the counts of the jobs that had ended. The
-// others run on. The last line of its standard error ends in the same command with `--jobs`: run that, also as a background
-// command. It queues nothing, waits for the jobs that still run and reads all of them, so its counts are whole. A job
-// that failed stays short: run the step again without `--jobs`.
+// The wait ends after 50 minutes, which a busy queue can outlast: exit 3, and what it prints begins with `PARTIAL:`, how
+// many of its jobs it read and how many have not ended (`apart.mjs`' `partialLines`); each count of scripts that lacks
+// some says `partial` too. The others run on. For those, run the same command with `--jobs`, which the next line gives,
+// also as a background command: it queues nothing, waits for the jobs that still run and reads theirs too. A job that
+// ended badly is named and stays short, so the counts are whole only after a new run without `--jobs`.
 //
 // The crossing is a module without imports of its own, as those in `crossings/`, whose scripts and `told` depend on nothing
 // but the module, so that it gives the same list each time (no `Math.random()` without a seed of its own):
@@ -140,10 +141,11 @@ function together(parts, { jobs, list }) {
   return groups;
 }
 
-const lineOf = ([group, counts]) =>
+/** A group's counts, which say so where they may lack some of its scripts. */
+const lineOf = ([group, counts], isWhole) =>
   [
     [
-      `${group}: ${counts.scripts} scripts`,
+      `${group}: ${counts.scripts}${isWhole ? "" : " (partial)"} scripts`,
       ...(counts.invalid > 0 ? [`${counts.invalid} left out`] : []),
       ...(counts.unclear > 0 ? [`${counts.unclear} unclear`] : []),
     ].join(", "),
@@ -175,6 +177,10 @@ function totalOf(groups) {
   return { all, played: scripts + invalid + unclear };
 }
 
+/** How many scripts of all were played, which says so where some were not. */
+const playedOf = (played, size) =>
+  `${played}${played === size ? "" : " (partial)"} of ${size} scripts`;
+
 export async function crossing({ positional, options }) {
   const last = positional.length > 1 && !positional.at(-1).endsWith(".mjs") ? 1 : 0;
   const commits = options.patch === undefined ? 2 : last;
@@ -205,7 +211,7 @@ export async function crossing({ positional, options }) {
     throw new Usage(`--jobs: ${ids.length} jobs, where a run of this has ${jobs.length}`);
   const size = crossings.reduce((sum, one) => sum + one.size, 0);
   const again = `node tools/compiler-replay.mjs crossing ${files.map(quoted).join(" ")} ${trees.args} --owner ${owner} ${options.json === undefined ? "" : `--json ${quoted(options.json)} `}--jobs ${ids.join(",")}`;
-  const { ended, short } = endedOf(campaign, owner, ids, { length: size }, again);
+  const { ended, short, partial } = endedOf(campaign, owner, ids, { length: size }, again);
   const results = crossings.map((one) => {
     const own = ended.splice(0, one.jobs);
     ranOn(own, trees.recorded, {
@@ -220,14 +226,15 @@ export async function crossing({ positional, options }) {
   const { all, played } = totalOf(results.flatMap(({ groups }) => Object.values(groups)));
   process.stdout.write(
     [
+      ...partial,
       trees.line,
       ...results.flatMap(({ file, size: ofFile, groups, rows }) => [
-        `${totalOf(groups).played} of ${ofFile} scripts of ${file}`,
-        ...Object.entries(groups).map(lineOf),
+        `${playedOf(totalOf(groups).played, ofFile)} of ${file}`,
+        ...Object.entries(groups).map((group) => lineOf(group, totalOf(groups).played === ofFile)),
         ...[...WRONG, "unclear"].flatMap((key) => shownOf(rows, key)),
       ]),
-      ...(results.length > 1 ? [`${played} of ${size} scripts of ${results.length} files`] : []),
-      ...(results.length > 1 && played > 0 ? [lineOf(["all", all])] : []),
+      ...(results.length > 1 ? [`${playedOf(played, size)} of ${results.length} files`] : []),
+      ...(results.length > 1 && played > 0 ? [lineOf(["all", all], played === size)] : []),
     ]
       .map((line) => `${line}\n`)
       .join(""),
