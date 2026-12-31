@@ -616,12 +616,9 @@ function mixedSentence(
       .filter((step) => step !== "element" && step !== "entry")
       .map(propertyName)
       .join(".");
-    const first = nested(rule.type, rule.optional?.type, rule.shown?.type);
-    const other = nested(kinds, rule.optional?.kinds, rule.shown?.kinds);
-    if (rule.ofEnum !== undefined)
-      return `The entries of the enum '${rule.ofEnum}' mix types: '${name}' holds ${first} in one and ${other} in another. Give '${name}' one type in every entry.`;
     return (
-      `${mixes} objects whose property '${name}' holds ${first} in one and ${other} in another. ${holds} Give '${name}' one type in every ` +
+      `${mixes} objects whose property '${name}' holds ${nested(rule.type, rule.optional?.type, rule.shown?.type)} in one and ` +
+      `${nested(kinds, rule.optional?.kinds, rule.shown?.kinds)} in another. ${holds} Give '${name}' one type in every ` +
       `${collection === "dict" ? "value" : "element"}.`
     );
   }
@@ -636,8 +633,6 @@ function mixedSentence(
           "value, where the values have one type, as in '{ text: \"None\", value: 0 }'.")
     );
   const first = `${sides}. ${holds}`;
-  if (rule.inEnum === true)
-    return `${first} Use values of one type in ${rule.operator === undefined ? "it" : `both ${collection}s`}.`;
   if (rule.operator !== undefined) return `${first}${mixedJoinFix(rule, source, diagnosed)}`;
   const both = path.length === 0 ? typeText([...rule.type, ...kinds]) : null;
   if (both === null) return `${first} Use values of one type in it.`;

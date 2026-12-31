@@ -25,7 +25,6 @@ import type { FamilyEntries } from "../chain/waiting-kinds.js";
 import type { AwaitEntries } from "./await.js";
 import { callEntries, type CallEntries } from "./calls.js";
 import { checkEntries, type CheckEntries } from "./checks.js";
-import type { FixedValueEntries } from "./fixed-values.js";
 import { globalEntries, type GlobalEntries } from "./globals.js";
 import { loopEntries, type LoopEntries } from "./loops.js";
 import { methodEntries, type MethodEntries } from "./methods.js";
@@ -196,7 +195,6 @@ export type GeneratedLibrary = RuntimeLibrary &
   TransferEntries &
   TimerEntries &
   ButtonEntries &
-  FixedValueEntries &
   Partial<UnadmittedEntries>;
 
 /** The library for the session `state` is: one per session, so two sessions share no state. */

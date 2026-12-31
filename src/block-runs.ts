@@ -116,7 +116,6 @@ const READS = {
   property: true,
   index: true,
   testedPath: true,
-  fixed: true,
   call: "control",
   unary: true,
   unit: true,

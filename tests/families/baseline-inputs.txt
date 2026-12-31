@@ -29,7 +29,6 @@ src/compiler/lowering/compiler.ts
 src/compiler/lowering/control-flow.ts
 src/compiler/lowering/expression-plans.ts
 src/compiler/lowering/file-store-and-lock.ts
-src/compiler/lowering/fixed-values.ts
 src/compiler/lowering/interactions.ts
 src/compiler/lowering/say.ts
 src/compiler/lowering/tested-paths.ts
@@ -86,7 +85,6 @@ src/parser/control-flow.ts
 src/parser/declarations.ts
 src/parser/diagnostic-codes.ts
 src/parser/diagnostic-log.ts
-src/parser/enums.ts
 src/parser/expressions.ts
 src/parser/finite-literals.ts
 src/parser/first-cue.ts
@@ -156,7 +154,6 @@ src/plan/validation.ts
 src/plan/validation/expressions.ts
 src/plan/validation/file-store-lock-media.ts
 src/plan/validation/files.ts
-src/plan/validation/fixed-values.ts
 src/plan/validation/instructions.ts
 src/plan/validation/interaction.ts
 src/plan/validation/startup-prefix.ts
@@ -203,12 +200,9 @@ src/script-header.ts
 src/semantic.ts
 src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
-src/semantic/enum-data.ts
-src/semantic/enums.ts
 src/semantic/expressions.ts
 src/semantic/header-version.ts
 src/semantic/initialization.ts
-src/semantic/missing-scenes.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts
 src/semantic/owned-storage-key.ts

@@ -300,12 +300,9 @@ function validateInstructionControlFlowRegions(
         }
         return;
       case "transfer":
-        // A computed destination is resolved, and checked, when it runs, and a missing scene has no file.
+        // A computed destination is resolved, and checked, when it runs.
         if (
-          !(
-            isRecord(instruction.destination) &&
-            ("value" in instruction.destination || "missing" in instruction.destination)
-          ) &&
+          !(isRecord(instruction.destination) && "value" in instruction.destination) &&
           !isFileDestination(index, instruction.destination)
         ) {
           errors.push(

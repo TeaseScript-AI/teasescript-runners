@@ -96,7 +96,6 @@ import {
   pruneCreators,
 } from "./creators.js";
 import { buttonEntries } from "../entries/buttons.js";
-import { fixedValueEntries } from "../entries/fixed-values.js";
 import {
   pressButton,
   type PermanentButtonPressOutcome,
@@ -611,7 +610,6 @@ export class GeneratedRuntimeSession {
       ...transferEntries(this.#state, build, this.#calls, creators),
       ...timerEntries(this.#state, build, this.#calls, creators),
       ...buttonEntries(this.#state, build, this.#calls, creators),
-      ...fixedValueEntries(this.#state, build.fixedPlaces, this.#missingNames),
       ...(build.unadmitted ? unadmittedEntries() : {}),
     });
     this.#stops =

@@ -9,8 +9,6 @@ analyses that read a plan alone. The compiler writes the plan, and the JavaScrip
   `part-steps.ts` (`readPartStep`: a part check's step by its shape; a shape given its own row of
   `PartStepShapes` needs a handler in every `PartStepReader`, though no type check sees a pattern index in a row or an
   old field's new meaning).
-- **Fixed values:** `InstructionPlan.fixed`, an enum's data, each value once, before what refers to it. To the analyses
-  a `fixed` expression is a leaf that names, draws and changes nothing and never waits, but that can stop the play.
 - **Places:** `instruction-places.ts`, the conversions between an instruction and its resume places (`beforePlace`,
   `startedPlace`, `instructionOfPlace`), which the resume rows, the generator and the runtime use, and the types
   `ResumePlace` and `DebugPlace` (a Debug build's negative addresses, `debugAddress`) that only it makes: a slot
