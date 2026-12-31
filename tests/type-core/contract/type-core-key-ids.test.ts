@@ -1026,12 +1026,12 @@ test("a demand name's span token is spelled by its path's record, its text made 
 /** The record's steps copied out (`PathSteps.toArray`) by site over `copiesOf`'s analyses: how many, and why each site needs an array. */
 const COPIES_LISTED: Readonly<Record<string, readonly [number, string]>> = {
   writtenSourceRead: [
-    140,
+    132,
     "a kept copy's strip: the copied key's steps joined into the store walk's strip (`Expansion.strip`), an array its expansions keep and name",
   ],
   heldRead: [16, "a held read's touch path, an array its trie keeps (`Touches`)"],
   termOf: [
-    484,
+    284,
     "a deciding copy's source: the copied key at the path, whose contract `copyFacts` reads (#4262)",
   ],
   keyIdentityWork: [
