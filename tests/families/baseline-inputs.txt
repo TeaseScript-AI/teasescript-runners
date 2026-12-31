@@ -80,13 +80,11 @@ src/parser/asks.ts
 src/parser/before-comments.ts
 src/parser/blocks.ts
 src/parser/buttons-and-popups.ts
-src/parser/choice-ask.ts
 src/parser/closed-brackets.ts
 src/parser/control-flow.ts
 src/parser/declarations.ts
 src/parser/diagnostic-codes.ts
 src/parser/diagnostic-log.ts
-src/parser/enums.ts
 src/parser/expressions.ts
 src/parser/finite-literals.ts
 src/parser/first-cue.ts
@@ -202,12 +200,9 @@ src/script-header.ts
 src/semantic.ts
 src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
-src/semantic/enum-data.ts
-src/semantic/enums.ts
 src/semantic/expressions.ts
 src/semantic/header-version.ts
 src/semantic/initialization.ts
-src/semantic/missing-scenes.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts
 src/semantic/owned-storage-key.ts

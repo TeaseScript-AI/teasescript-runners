@@ -55,18 +55,15 @@ type CaseValue =
 /**
  * Reports `case` values that are not literals, declared speakers, or number ranges, or that repeat or overlap an earlier
  * case value. Only the first matching case runs, so a later overlap could never be selected for the shared values.
- * `reported` reports a value that has an error of its own, and returns whether it did.
  */
 export function validateSwitchCases(
   statement: SwitchStatement,
   isSpeaker: (name: string) => boolean,
-  reported: (value: Expression) => boolean,
   report: SwitchCaseReport,
 ): void {
   const values: CaseValue[] = [];
   for (const switchCase of statement.cases) {
     for (const expression of switchCase.values) {
-      if (reported(expression)) continue;
       const value = caseValue(expression, isSpeaker, report);
       if (value !== undefined) values.push(value);
     }

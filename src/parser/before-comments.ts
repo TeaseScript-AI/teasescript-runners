@@ -3,7 +3,6 @@ import type { ParseResult } from "../parser.js";
 import type { Parser } from "./statement-parser.js";
 import { createSourceSpan } from "../source.js";
 import { TokenKind } from "../token.js";
-import { UNFINISHED_PART } from "./choice-ask.js";
 import { firstAtLeast, lineEnd } from "./slips.js";
 
 /**
@@ -16,7 +15,7 @@ export function beforeComments(result: ParseResult, parser: Parser): ParseResult
   if (diagnostics.length === 0) return result;
   const shown = new Map<Diagnostic, Diagnostic>();
   const moved = diagnostics.map((error) => {
-    const told = beforeComment(withChoiceAdvice(error, result, parser), parser);
+    const told = beforeComment(error, parser);
     const line = repair?.shown.get(error);
     if (line !== undefined) shown.set(told, beforeComment(line, parser));
     return told;
@@ -26,16 +25,6 @@ export function beforeComments(result: ParseResult, parser: Parser): ParseResult
     diagnostics: Object.freeze(moved),
     repair: repair && { ...repair, shown },
   });
-}
-
-/** `error`, which at a `,` of a choice offers a setting only where that reaches the choice (see `ParseResult.commas`). */
-function withChoiceAdvice(error: Diagnostic, { commas }: ParseResult, parser: Parser): Diagnostic {
-  const advice = parser.shared.choiceAdvice.get(error);
-  if (advice === undefined) return error;
-  const comma = commas.get(error.span.start.offset);
-  const known = comma?.kind === "comma" && comma.range.start.offset === advice.choice;
-  if (known && !comma.next.includes(advice.name)) return error;
-  return Object.freeze({ ...error, message: known ? advice.message : UNFINISHED_PART });
 }
 
 function beforeComment(error: Diagnostic, parser: Parser): Diagnostic {

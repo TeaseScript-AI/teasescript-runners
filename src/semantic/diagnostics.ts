@@ -35,8 +35,6 @@ export const semanticCode = {
   noSpeaker: "TSV063",
   invalidRegex: "TSV064",
   invalidMediaForm: "TSV069",
-  unknownEntry: "TSV085",
-  changingEnum: "TSV086",
   foreignForm: FOREIGN_FORM_CODE,
   invalidVersion: "TSH017",
   misplacedVersion: "TSH018",
