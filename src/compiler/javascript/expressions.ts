@@ -1,6 +1,5 @@
 import type { ResumePlace } from "../../plan/instruction-places.js";
 import { loweredOperand, planLabel } from "../../operand-labels.js";
-import { pathStep } from "../../plan/expression-children.js";
 import type { ExpressionPlan, InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { NameTarget } from "../../plan/names.js";
 import { mayFindNothing } from "../../plan/tested-paths.js";
@@ -425,15 +424,6 @@ export class ExpressionWalk {
   /** The next occurrence of `expression` the walk writes goes through `rt.copy` in its slot, unless it is a literal. */
   public capture(expression: ExpressionPlan): void {
     this.#captured.add(expression);
-  }
-
-  /**
-   * Whether a property or index read reads a part of the current expression's value: it changes nothing in it, and who
-   * keeps the part copies it, as with a variable's. (A change selects its place by `referencePath`.)
-   */
-  public get isPartRead(): boolean {
-    const parent = this.#stack.at(-2);
-    return parent !== undefined && pathStep(parent.expression)?.object === this.#frame.expression;
   }
 
   #captureWritten(): void {

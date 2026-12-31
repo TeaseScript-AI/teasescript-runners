@@ -1,10 +1,4 @@
-import {
-  COUNTED_PROGRAM_HEAD,
-  DEBUG_PROGRAM_HEAD,
-  FIXED_VALUES_END,
-  FIXED_VALUES_HEAD,
-  PROGRAM_HEAD,
-} from "./entries.js";
+import { COUNTED_PROGRAM_HEAD, DEBUG_PROGRAM_HEAD, PROGRAM_HEAD } from "./entries.js";
 import type { GeneratedTable } from "../../plan/generated-table.js";
 
 /** Each region's function as a function expression, by the table's ID for an author function or a block. */
@@ -14,8 +8,6 @@ export interface ProgramRegions {
   readonly files: readonly string[];
   readonly functions: ReadonlyMap<number, string>;
   readonly blocks: ReadonlyMap<number, string>;
-  /** The functions of the plan's fixed values, by their index. */
-  readonly fixed: readonly string[];
 }
 
 /**
@@ -40,7 +32,6 @@ export function programModule(
     `// TeaseScript program${form}. Generator ${table.generator}. Plan sha256 ${table.planSha256}.`,
     `const K = JSON.parse(${JSON.stringify(`[${constants.join(",")}]`)});`,
     head,
-    ...(regions.fixed.length === 0 ? [] : [FIXED_VALUES_HEAD, ...regions.fixed, FIXED_VALUES_END]),
     "  return {",
     "    files: [",
     ...regions.files.map((code) => `${code},`),

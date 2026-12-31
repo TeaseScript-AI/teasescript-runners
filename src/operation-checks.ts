@@ -1,4 +1,4 @@
-import type { EnumUse, Expression } from "./ast.js";
+import type { Expression } from "./ast.js";
 
 /**
  * How other code may change a variable: by assigning it, or only by changing the list, set, dict, or object it holds in
@@ -11,10 +11,7 @@ export function noteSharing<K>(writes: Map<K, Sharing>, name: K, how: Sharing): 
   if (writes.get(name) !== "assigns") writes.set(name, how);
 }
 
-/**
- * The variable a place belongs to, such as `xs` for `xs[0].name`, or `null` for a place no variable holds, as in a copy
- * of an enum's data (`EnumUse.method`).
- */
+/** The variable a place belongs to, such as `xs` for `xs[0].name`, or `null` for a place no variable holds. */
 export function rootName(expression: Expression): string | null {
   let node = expression;
   while (
@@ -23,16 +20,5 @@ export function rootName(expression: Expression): string | null {
     node.kind === "indexExpression"
   )
     node = node.kind === "parenthesizedExpression" ? node.expression : node.object;
-  return node.kind === "identifier" && node.ofEnum?.method === undefined ? node.name : null;
-}
-
-/** The enum whose data, or a copy of it, the place `expression` is or belongs to (`bindEnums`). */
-export function enumUseOf(expression: Expression): EnumUse | undefined {
-  for (let node = expression; ;) {
-    if (node.kind === "parenthesizedExpression") node = node.expression;
-    else if (node.kind === "identifier") return node.ofEnum;
-    else if (node.kind === "propertyAccessExpression" || node.kind === "indexExpression")
-      node = node.object;
-    else return undefined;
-  }
+  return node.kind === "identifier" ? node.name : null;
 }

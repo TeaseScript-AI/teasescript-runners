@@ -1,6 +1,5 @@
 import type {
   Block,
-  EnumDeclaration,
   ForStatement,
   FunctionDeclaration,
   GlobalStatement,
@@ -62,7 +61,6 @@ function declaredNames(
     // EVIDENCE: invariant: the parser gives each kind named here only to its own node; any other node takes no case.
     const declaration = node as
       | Block
-      | EnumDeclaration
       | ForStatement
       | FunctionDeclaration
       | GlobalStatement
@@ -85,7 +83,6 @@ function declaredNames(
       case "letStatement":
         add(declaration.name, declaration, blocks.get(declaration));
         break;
-      case "enumDeclaration":
       case "globalStatement":
       case "labelStatement":
       case "speakerDeclaration":

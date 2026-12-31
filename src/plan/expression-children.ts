@@ -14,7 +14,6 @@ export function expressionPlanChildren(expression: ExpressionPlan): readonly Exp
     case "regex":
     case "duration":
     case "calendarDuration":
-    case "fixed":
     case "identifier":
     case "debugMode":
     case "playerProfileField":
@@ -69,7 +68,6 @@ export function pathStep(expression: ExpressionPlan): PathStepPlan | null {
     case "regex":
     case "duration":
     case "calendarDuration":
-    case "fixed":
     case "identifier":
     case "debugMode":
     case "playerProfileField":
@@ -112,7 +110,6 @@ export function heldRoot(
     case "regex":
     case "duration":
     case "calendarDuration":
-    case "fixed":
     case "debugMode":
     case "playerProfileField":
     case "temporary":
@@ -158,7 +155,6 @@ export function temporaryRead(expression: ExpressionPlan): number | null {
     case "regex":
     case "duration":
     case "calendarDuration":
-    case "fixed":
     case "identifier":
     case "debugMode":
     case "playerProfileField":
@@ -204,7 +200,6 @@ export function callTarget(callee: ExpressionPlan): CallTarget {
     case "regex":
     case "duration":
     case "calendarDuration":
-    case "fixed":
     case "debugMode":
     case "playerProfileField":
     case "temporary":
@@ -257,7 +252,6 @@ export function conditionalExpressionPlanChildren(
     case "regex":
     case "duration":
     case "calendarDuration":
-    case "fixed":
     case "identifier":
     case "debugMode":
     case "playerProfileField":
@@ -320,7 +314,6 @@ export function storedLoad(expression: ExpressionPlan): StorageLoadExpressionPla
     case "regex":
     case "duration":
     case "calendarDuration":
-    case "fixed":
     case "identifier":
     case "debugMode":
     case "playerProfileField":
@@ -363,7 +356,6 @@ export function methodReceiver(expression: ExpressionPlan): PreparedReferenceExp
     case "regex":
     case "duration":
     case "calendarDuration":
-    case "fixed":
     case "identifier":
     case "debugMode":
     case "playerProfileField":
