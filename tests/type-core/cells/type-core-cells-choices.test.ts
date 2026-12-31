@@ -46,12 +46,12 @@ test("external data in a choice's options or in a literal is warned at its own e
     ),
     ["warning-runtime-check", "written-target@52", "operator@52", "copy-type@52", "operand@52"],
   );
-  assert.deepEqual(sited('let chosen: integer = askChoice [{text: "A", value: hostValue}]\nexit'), [
+  assert.deepEqual(sited('let chosen: integer = askChoice {text: "A", value: hostValue}\nexit'), [
     "warning-runtime-check",
-    "written-target@52",
-    "operator@52",
-    "copy-type@52",
-    "operand@52",
+    "written-target@51",
+    "operator@51",
+    "copy-type@51",
+    "operand@51",
   ]);
   assert.deepEqual(sited("let chosen: integer = askChoice [{text: hostValue}]\nexit"), [
     "warning-runtime-check",
@@ -78,22 +78,33 @@ test("external data in a choice's options or in a literal is warned at its own e
   // the selected value's site, not the first external expression in the option: a choice object's `value` beside an
   // external `text`, read whole or through a projection, alone or in a list; its `text` without a value
   assert.deepEqual(
-    sited(
-      "let chosen: integer = askChoice [{text: hostValue.label, value: hostValue.field}]\nexit",
-    ),
+    sited("let chosen: integer = askChoice {text: hostValue.label, value: hostValue.field}\nexit"),
     [
       "warning-runtime-check",
-      "member-read@40",
-      "written-target@64",
-      "member-read@64",
-      "operator@64",
-      "null-check@40",
-      "copy-type@64",
-      "null-check@64",
-      "operand@64",
+      "member-read@39",
+      "written-target@63",
+      "member-read@63",
+      "operator@63",
+      "null-check@39",
+      "copy-type@63",
+      "null-check@63",
+      "operand@63",
     ],
   );
   // (an object as a button's value is TSV029's error at the value, and the answer holds no object to read)
+  assert.deepEqual(
+    sited(
+      "let chosen: integer = (askChoice {text: hostValue.label, value: {text: hostValue.field}}).text\nexit",
+    ),
+    [
+      "compile-error",
+      "member-read@40",
+      "operator@64",
+      "member-read@71",
+      "null-check@40",
+      "null-check@71",
+    ],
+  );
   assert.deepEqual(
     sited(
       "let chosen: integer = (askChoice [{text: hostValue.label, value: {text: hostValue.field}}]).text\nexit",
@@ -107,14 +118,14 @@ test("external data in a choice's options or in a literal is warned at its own e
       "null-check@72",
     ],
   );
-  assert.deepEqual(sited("let chosen: integer = askChoice [{text: hostValue.label}]\nexit"), [
+  assert.deepEqual(sited("let chosen: integer = askChoice {text: hostValue.label}\nexit"), [
     "warning-runtime-check",
-    "written-target@40",
-    "member-read@40",
-    "operator@40",
-    "copy-type@40",
-    "null-check@40",
-    "operand@40",
+    "written-target@39",
+    "member-read@39",
+    "operator@39",
+    "copy-type@39",
+    "null-check@39",
+    "operand@39",
   ]);
   // options held in a variable follow the copy reading: the store into the written place; the literal's
   // host element is checked against its whole numbers where it is stored
@@ -175,30 +186,30 @@ test("a choice's option reached through index and property projections is select
   // button's value is TSV029's error at the option, and the answer holds no object to read
   const rejected = (offset: number): string[] => ["compile-error", `operator@${offset}`];
   assert.deepEqual(
-    sites("(askChoice [[{text: hostValue.label, value: {text: hostValue.field}}][0]]).text"),
-    rejected(34),
+    sites("(askChoice [{text: hostValue.label, value: {text: hostValue.field}}][0]).text"),
+    rejected(33),
   );
   assert.deepEqual(
     sites(
-      "(askChoice [{option: {text: hostValue.label, value: {text: hostValue.field}}}.option]).text",
+      "(askChoice {option: {text: hostValue.label, value: {text: hostValue.field}}}.option).text",
     ),
-    rejected(34),
+    rejected(33),
   );
   assert.deepEqual(
-    sites('(askChoice [[{text: "A", value: {text: hostValue.field}}][0]]).text'),
-    rejected(34),
+    sites('(askChoice [{text: "A", value: {text: hostValue.field}}][0]).text'),
+    rejected(33),
   );
   // (a held choice object's value from outside the script: C13's warning at the option, #1437)
   const held = (offset: number): string[] => [
     "warning-runtime-check",
-    "operator@33",
+    "operator@32",
     `written-target@${offset}`,
     `copy-type@${offset}`,
   ];
-  assert.deepEqual(sites('askChoice [[{text: "A", value: hostValue.field}][0]]'), held(53));
+  assert.deepEqual(sites('askChoice [{text: "A", value: hostValue.field}][0]'), held(52));
   assert.deepEqual(
-    sites('askChoice [{option: {text: "A", value: hostValue.field}}.option]'),
-    held(61),
+    sites('askChoice {option: {text: "A", value: hostValue.field}}.option'),
+    held(60),
   );
   // a choice as another choice's option, beside its literal analogue; a returned choice object as the
   // outer choice's button itself, never selected again, so a text-only one has no length
@@ -206,13 +217,13 @@ test("a choice's option reached through index and property projections is select
   assert.deepEqual(sites("[(askChoice [hostValue.field, 1]), 2][0]"), at(35));
   assert.deepEqual(
     sites(
-      '(askChoice [(askChoice [{text: "inner", value: {text: hostValue.label, value: {text: hostValue.field}}}])]).text',
+      '(askChoice [(askChoice {text: "inner", value: {text: hostValue.label, value: {text: hostValue.field}}})]).text',
     ),
-    rejected(69),
+    rejected(68),
   );
   assert.deepEqual(
-    sites('(askChoice [(askChoice [{text: "inner", value: {text: hostValue.label}}])]).length'),
-    rejected(69),
+    sites('(askChoice [(askChoice {text: "inner", value: {text: hostValue.label}})]).length'),
+    rejected(68),
   );
   // the controls: the literal analogues and the direct choice object
   assert.deepEqual(
@@ -224,8 +235,8 @@ test("a choice's option reached through index and property projections is select
     at(69),
   );
   assert.deepEqual(
-    sites("(askChoice [{text: hostValue.label, value: {text: hostValue.field}}]).text"),
-    rejected(65),
+    sites("(askChoice {text: hostValue.label, value: {text: hostValue.field}}).text"),
+    rejected(64),
   );
 });
 
@@ -285,7 +296,7 @@ test("C1's site follows a choice's selection as its value does, over options, wr
     [(w) => `askChoice [(askChoice [${w}])]`, (w, select) => `[[${w}][0]${select}][0]`],
     // (the inner choice's answer is the outer's button itself, never selected again)
     [
-      (w) => `askChoice [(askChoice [{text: "inner", value: ${w}}])]`,
+      (w) => `askChoice [(askChoice {text: "inner", value: ${w}})]`,
       (w) => `[{text: "inner", value: ${w}}.value][0]`,
     ],
   ];
@@ -400,7 +411,7 @@ test("a choice over a list of options takes its literal analogue's word", () => 
     ],
     [
       "a whole option object",
-      'let result: integer = askChoice [{text: "A", value: 2.5}]\nexit',
+      'let result: integer = askChoice {text: "A", value: 2.5}\nexit',
       'let result: integer = {text: "A", value: 2.5}.value\nexit',
     ],
   ];

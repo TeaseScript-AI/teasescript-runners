@@ -11,7 +11,7 @@ import {
   type Definition,
   type Key,
 } from "../definitions.js";
-import type { FlowLoop, FlowNode, FunctionRegion, NamingNode } from "../flow-graph.js";
+import type { FlowLoop, FlowNode, FunctionRegion } from "../flow-graph.js";
 import { REASON, type Item, type ItemTag } from "../items.js";
 import type { Work } from "../solver.js";
 import {
@@ -24,18 +24,7 @@ import {
   sorted,
   steps,
 } from "../charged-iteration.js";
-import { EVERY, type Allowed } from "./kind-bits.js";
-import {
-  locationOf,
-  pathKey,
-  peel,
-  removes,
-  shapeOf,
-  stablePath,
-  testForms,
-  type StablePath,
-} from "./narrowings.js";
-import { formAllows, NarrowingProofs } from "./proofs.js";
+import { locationOf, pathKey, peel, removes, stablePath, type StablePath } from "./narrowings.js";
 import { countIn, type TreeBlock, type TreeStatement } from "./statement-tree.js";
 import { LoopExits } from "./loop-exits.js";
 import { storesNonNull } from "./loop-exit-admission.js";
@@ -204,84 +193,6 @@ export class NarrowingRoutes extends RouteEntries {
   readonly #deadStores = new Map<string, Definition | null>();
   /** The keys the program saves under, and whether it saves under a computed one (`#ownLoad`), made on first use. */
   #saves: { readonly keys: ReadonlySet<string>; readonly computed: boolean } | null = null;
-  /** Per branch's entry, the variable its condition tests alone and the kinds that leaves (`#armKinds`), or `null`. */
-  readonly #arms = new Map<
-    FlowNode,
-    { readonly root: PlaceId; readonly allowed: Allowed } | null
-  >();
-
-  /**
-   * The kinds that outside data in the variable `root` may still be shown to have at `node` (V30 §20): every one on the
-   * straight run from the start of the program or a function (`#modesAt`), whose caller may have tested what is no
-   * parameter, else those the first test of the variable leaves on the straight run of its branch, the way past an exit
-   * included. None where any other code lies between: it may have tested or replaced the value.
-   */
-  public openKinds(node: NamingNode, root: PlaceId): Allowed {
-    this.#work.charge("exactQueries");
-    if (this.#modesAt(node).length > 0) return EVERY;
-    const arms = [this.chainOf(node)?.at(-1)?.block];
-    for (const part of each(
-      this.#work,
-      "exactQueries",
-      NarrowingProofs.of(this.index).partsAt(node),
-    ))
-      arms.push(this.tree.armAt(part.node));
-    for (const arm of each(this.#work, "exactQueries", arms)) {
-      const entry = arm?.entry ?? null;
-      if (arm === undefined || entry === null) continue;
-      const tested = this.#armKinds(arm, entry, node.file);
-      if (tested?.root === root && this.#straight(entry).has(node)) return tested.allowed;
-    }
-    return 0;
-  }
-
-  /**
-   * What the condition of an `if` leaves of the one variable it tests in the branch `arm`: the kinds of one test, or of
-   * any of several where one alone decides (an `or` that holds, an `and` that fails). `null` for any other condition, and
-   * for an `if` that does not stand on a straight run itself.
-   */
-  #armKinds(
-    arm: TreeBlock,
-    entry: FlowNode,
-    file: number,
-  ): { readonly root: PlaceId; readonly allowed: Allowed } | null {
-    this.#work.charge("exactQueries");
-    const known = this.#arms.get(entry);
-    if (known !== undefined) return known;
-    const { program } = this.pass;
-    const statement = arm.owner?.statement;
-    const holds = arm.owner?.arms[0] === arm;
-    let root: PlaceId | null = null;
-    let allowed: Allowed = 0;
-    const parts: Expression[] =
-      statement?.kind === "ifStatement" ? [program.identity.sourceOf(statement.condition)] : [];
-    for (const _ of steps(this.#work, "exactQueries", () => parts.length > 0)) {
-      const part = parts.pop()!;
-      const shape = shapeOf(part, this.#work);
-      if ((shape.kind === "or" && holds) || (shape.kind === "and" && !holds)) {
-        parts.push(shape.right, shape.left);
-        continue;
-      }
-      const test = testForms(part, this.#work);
-      const name = test === null ? null : peel(test.tested, this.#work);
-      const path = name?.kind === "identifier" ? stablePath(program, file, name) : null;
-      const { start, end } = (name ?? part).span;
-      const read = program.exprAt({ file, start: start.offset, end: end.offset });
-      if (
-        path === null ||
-        (root !== null && root !== path.root) ||
-        (root === null && (read === null || this.#modesAt(read).length === 0))
-      ) {
-        root = null;
-        break;
-      }
-      root = path.root;
-      allowed |= formAllows(holds ? test!.holding : test!.failing, this.#work);
-    }
-    const made = root === null ? null : { root, allowed };
-    this.#arms.set(entry, made);
-    return made;
-  }
 
   /**
    * The route rule (V30 §13) at a consumer's read of `value` whose items hold `tag`: the writer of a route that brings

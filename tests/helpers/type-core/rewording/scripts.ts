@@ -160,7 +160,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askChoice("Second ingress?") { raw = load(keyB, default: null) }\nif askChoice("Opaque source?") { raw = player.firstName }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
+      'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\nif askBoolean("Second ingress?") { raw = load(keyB, default: null) }\nif askBoolean("Opaque source?") { raw = player.firstName }\nrepeat raw {}\nlet arbitrary: integer = raw.unlisted\nrepeat arbitrary {}\nexit\n',
   },
   { source: 'switch null {\n  case 1 {\n    say "in"\n  }\n}\nsay "after"\nexit\n' },
   {
@@ -257,7 +257,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      'let n = 1\nif askChoice "Clear?" { n = null }\nfunction use { repeat n {} }\nif n != null { use() }\nexit\n',
+      'let n = 1\nif askBoolean "Clear?" { n = null }\nfunction use { repeat n {} }\nif n != null { use() }\nexit\n',
   },
   { source: "let r: string = toDateTime(getDate(), getTime(), getTime())\nexit\n" },
   {
@@ -320,7 +320,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      'let n = 1\nlabel again\nrepeat n {}\nn = 1.5\nif askChoice "Again?" { goto again }\nexit\n',
+      'let n = 1\nlabel again\nrepeat n {}\nn = 1.5\nif askBoolean "Again?" { goto again }\nexit\n',
   },
   {
     source:

@@ -13,13 +13,17 @@ import type {
   TimerParts,
 } from "./ast.js";
 
-/** Whether an ask keeps all its named arguments in written order: `askForm` and `askBooleans`. */
+/** Whether an ask keeps all its named arguments in written order: `askForm`, `askBoolean`, and `askBooleans`. */
 function hasNamedAskArguments(expression: InteractionExpression): boolean {
-  return expression.interactionKind === "form" || expression.interactionKind === "booleans";
+  return (
+    expression.interactionKind === "form" ||
+    expression.interactionKind === "boolean" ||
+    expression.interactionKind === "booleans"
+  );
 }
 
 /**
- * The arguments of `askForm` or `askBooleans` in written order, by name: the question, which comes first,
+ * The arguments of `askForm`, `askBoolean`, or `askBooleans` in written order, by name: the question, which comes first,
  * as `message`, then the named arguments.
  */
 export function namedAskArguments(

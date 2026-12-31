@@ -100,14 +100,8 @@ test("a value that holds no object has no properties, and a deep chain of operat
       'say askChoice [{text: "A", value: {value: 2}}]',
       'askChoice [{text: "A", value: {value: 2}}]',
     ],
-    [
-      'say askChoice {text: "A", value: {value: 2}}, "B"',
-      'askChoice {text: "A", value: {value: 2}}, "B"',
-    ],
-    [
-      'let option = {text: "A", value: {value: 2}}\nsay askChoice option, "B"',
-      'askChoice option, "B"',
-    ],
+    ['say askChoice {text: "A", value: {value: 2}}', 'askChoice {text: "A", value: {value: 2}}'],
+    ['let option = {text: "A", value: {value: 2}}\nsay askChoice option', "askChoice option"],
   ] as const) {
     const held = analysed(source);
     const properties = held.answers.properties(held.node(text));
@@ -176,7 +170,7 @@ test("a read's route is the path its answer took", () => {
   // F5a: a loop add over an iterable that may hold no element takes the contract
   assert.equal(
     route(
-      'let flag = askChoice "f"\nlet items = [1]\nif flag { items.clear() }\nlet output = []\nfor n in items { output.add(n) }\nsay output.first\nexit',
+      'let flag = askBoolean "f"\nlet items = [1]\nif flag { items.clear() }\nlet output = []\nfor n in items { output.add(n) }\nsay output.first\nexit',
       "output.first",
     ),
     "contract",
@@ -196,7 +190,7 @@ test("a read's route is the path its answer took", () => {
   );
   assert.equal(
     route(
-      'let flag = askChoice "f"\nlet box = {length: 1}\nif flag { box.length = 1.5 }\nsay box.length\nexit',
+      'let flag = askBoolean "f"\nlet box = {length: 1}\nif flag { box.length = 1.5 }\nsay box.length\nexit',
       "box.length",
     ),
     "contract",

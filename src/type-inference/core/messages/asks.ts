@@ -48,7 +48,7 @@ const COMPARED: Readonly<Partial<Record<AskKind, string>>> = {
 export const comparedAsk = (ask: CompactAsk): string | null => COMPARED[ask.kind] ?? null;
 /** The same for an ask that `operator` joins with another: only an answer of true or false can be joined as it is. */
 export const joinedAsks = (ask: CompactAsk, operator: string): string | null =>
-  ask.kind === "boolean" ? `(askChoice "Ready?") ${operator} (askChoice "Sure?")` : null;
+  ask.kind === "boolean" ? `(askBoolean "Ready?") ${operator} (askBoolean "Sure?")` : null;
 
 /** The operators whose result is true or false; any other, as in `"Hi " + name`, can make the question itself. */
 const CONDITIONS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=", ">", ">=", "and", "or"]);
@@ -76,20 +76,14 @@ export function programAsks(program: Program): ProgramAsks {
     for (const part of parts) end = Math.max(end, part.span.end.offset);
     // (a `)` ends it after its last part)
     if (end < ask.span.end.offset) return false;
+    const kind = ask.interactionKind;
     const taken = parts.filter(
       (part) =>
         part.kind === "typeTestExpression" ||
         (part.kind === "binaryExpression" && CONDITIONS.has(part.operator)),
     );
-    // (a choice of one option that took a condition, into it or into a setting, is told of as a yes/no question)
-    const kind =
-      ask.interactionKind === "choice" && ask.options.length === 1 && taken.length > 0
-        ? "boolean"
-        : ask.interactionKind;
     found.set(siteKey(ask.span), { took: taken[0]?.span ?? null, kind });
     for (const part of taken) {
-      if (parts.length === 1 && ask.options[0]?.value === null)
-        found.set(siteKey(part.span), { took: part.span, kind });
       let first = part;
       while (
         first.kind === "binaryExpression" &&

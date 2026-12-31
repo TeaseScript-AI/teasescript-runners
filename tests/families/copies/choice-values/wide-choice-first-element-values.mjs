@@ -1,6 +1,6 @@
 // S6c: a choice whose value is a list of 30,000 cells, `1 + 0` or the host value, read as its first integer.
 const source = (cell, k) =>
-  `let choice = {text: "A", value: [${Array.from({ length: k }, () => cell).join(",")}]}\nlet picked: integer = (askChoice [choice]).first\nexit`;
+  `let choice = {text: "A", value: [${Array.from({ length: k }, () => cell).join(",")}]}\nlet picked: integer = (askChoice choice).first\nexit`;
 export const cases = [
   ["original/30000", source("1 + 0", 30000)],
   ["host/30000", source("hostValue", 30000)],
@@ -22,5 +22,5 @@ export const recorded = {
     ],
   ],
   sources: 2,
-  sha256: "11e7001dba666220890c406f1ea943b8316e7dc6c2332a79a023a6d7af251a93",
+  sha256: "d001a714b023be2f4eaad8cf82e50e1511bc2f927f09af3de27e16e860c1d667",
 };
