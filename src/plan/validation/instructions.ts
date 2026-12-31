@@ -1,4 +1,5 @@
 import { DURATION_UNITS } from "../../language-facts.js";
+import { MISSING_KINDS } from "../model.js";
 import { isLazyDefaultOperation } from "../../lazy-defaults.js";
 import { lazyDefaultArgumentIndex, lazyDefaultCallOperation } from "../expression-children.js";
 import { expressionMayReferenceTemporary } from "../instruction-stream-analyses/instruction-facts.js";
@@ -36,8 +37,8 @@ import {
 } from "./file-store-lock-media.js";
 
 /**
- * A file and its entry, for a glob a non-empty list of them to pick from, or a computed target's expression. A
- * destination's file and target must also name that file's entry; the stream analysis checks that.
+ * A file and its entry, for a glob a non-empty list of them to pick from, a computed target's expression, or a missing
+ * scene. A destination's file and target must also name that file's entry; the stream analysis checks that.
  */
 function validateDestinationShape(
   value: unknown,
@@ -54,8 +55,15 @@ function validateDestinationShape(
     hasExactKeys(candidate, ["file", "target"]) &&
     nonNegativeSafeInteger(candidate.file) &&
     nonNegativeSafeInteger(candidate.target);
+  const missing = (candidate: unknown): boolean =>
+    isRecord(candidate) &&
+    hasExactKeys(candidate, ["what", "name"]) &&
+    MISSING_KINDS.some((what) => what === candidate.what) &&
+    typeof candidate.name === "string" &&
+    candidate.name !== "";
   if (
     !single(value) &&
+    !(isRecord(value) && hasExactKeys(value, ["missing"]) && missing(value.missing)) &&
     !(
       isRecord(value) &&
       hasExactKeys(value, ["pick"]) &&
@@ -81,7 +89,7 @@ const INSTRUCTION_FIELDS = fieldsByKind([
   ["goto", "target"],
   ["transfer", "mode", "destination"],
   ["declareBinding", "name", "value", "typeCheck", "partChecks", "placeType"],
-  ["prepareReference", "expression", "destinationTemporary", "answer"],
+  ["prepareReference", "expression", "destinationTemporary", "reached"],
   ["validateAssignmentTarget", "target"],
   ["assign", "target", "value", "typeCheck", "requireExisting", "constantWrite", "partChecks"],
   ["validateCallReceiver", "receiver", "method"],
@@ -202,24 +210,8 @@ export function validateInstruction(
         temporaryCount,
         errors,
       );
-      if ("answer" in value) {
-        const { answer } = value;
-        if (
-          !isRecord(answer) ||
-          !hasExactKeys(answer, ["temporaryId", "nothing"]) ||
-          typeof answer.nothing !== "boolean"
-        )
-          errors.push(
-            planError("TSC002", "A tested path's answer is malformed.", `${path}.answer`),
-          );
-        else
-          validateTemporaryId(
-            answer.temporaryId,
-            `${path}.answer.temporaryId`,
-            temporaryCount,
-            errors,
-          );
-      }
+      if ("reached" in value)
+        validateTemporaryId(value.reached, `${path}.reached`, temporaryCount, errors);
       return;
     case "validateAssignmentTarget":
       validateExpression(value.target, `${path}.target`, errors, true, temporaryCount);

@@ -147,13 +147,14 @@ where an older reader would be wrong about what it reads. This is today's choice
 
 ## Format evolution
 
-The code constants `INSTRUCTION_PLAN_VERSION`, `RUNTIME_SNAPSHOT_VERSION`, and `CHECKPOINT_VERSION` are authoritative for the numeric revisions accepted by the runtime. Accepted ADRs and canonical specifications remain authoritative for format semantics, architecture, and compatibility policy. This table is the single general human-readable summary of the current revisions:
+The code constants `INSTRUCTION_PLAN_VERSION`, `GENERATED_TABLE_VERSION`, `RUNTIME_SNAPSHOT_VERSION`, and `CHECKPOINT_VERSION` are authoritative for the numeric revisions accepted by the runtime. Accepted ADRs and canonical specifications remain authoritative for format semantics, architecture, and compatibility policy. This table is the single general human-readable summary of the current revisions:
 
 | Format           | Current revision | Reason for current revision                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instruction plan |              114 | A type test answers where its tested path leads to nothing (ADR 0021 rule 4.6), and a `prepareReference` of such a path may hold `answer`, the temporary of that answer (#9157); plan validation of revision 113 refuses the field. |
+| Instruction plan |              117 | The destination of a `goto` or `call` may be a scene that is not there yet, `{ missing: { what, name } }` (ADR 0022 §4.5, #9564); plan validation of revision 116 refuses it. |
+| Generated table  |                7 | The destination of a transfer's place may be such a scene, `{ kind: "missing", what, name }` (#9564); a table of version 6 is refused. |
 | Runtime snapshot |              100 | No foreground action, parked action or last settlement is of interaction kind `url` (ADR 0034). The generated save's version is 10, so a session kept while it waited at an `openUrl` is refused: its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
-| Checkpoint       |              145 | A checkpoint carries a revision 114 plan, whose type tests answer where their path leads to nothing (#9157), and a revision 100 snapshot. |
+| Checkpoint       |              148 | A checkpoint carries a revision 117 plan, whose destinations may be missing scenes (#9564), and a revision 100 snapshot. |
 
 Keep current numeric revisions only in this table. Other general documentation must link to this section instead of repeating the moving numbers; retain numeric revisions elsewhere only when they describe a clearly historical contract change or a separate independently versioned identifier.
 

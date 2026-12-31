@@ -36,16 +36,15 @@ export const semanticCode = {
   invalidRegex: "TSV064",
   invalidMediaForm: "TSV069",
   foreignForm: FOREIGN_FORM_CODE,
+  invalidVersion: "TSH017",
+  misplacedVersion: "TSH018",
+  ownedStorageKey: "TSV087",
   unreadableFile: "TSC011",
 } as const satisfies Record<string, NamePassCode>;
 
 export type NamePassCode = OwnedDiagnosticCode<"name pass", "error">;
 
-/**
- * The name-pass errors that leave the type check its basis: every name resolves, and every construct it walks is whole.
- * They are a start value's placement (TSV055) and a `load` without `default:`, so the type check still reports the
- * problems of the values in them, such as a load's key that is a comparison.
- */
+/** The name-pass errors that leave the type check its basis: every name resolves, and every construct it walks is whole. */
 export const LEAVES_TYPES_CHECKABLE = new WeakSet<Diagnostic>();
 
 export function stopsTypeCheck(diagnostic: Diagnostic): boolean {

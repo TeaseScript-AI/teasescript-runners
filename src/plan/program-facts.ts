@@ -4,6 +4,7 @@ import {
   packageAssetPathProblem,
   packagePathProblem,
 } from "../project-paths.js";
+import { isOwnRelease } from "../release.js";
 import { isCanonicalTagList, type Tag } from "../tags.js";
 import { type InstructionDraw, OPERAND_DRAW_KINDS } from "./instruction-draws.js";
 import type {
@@ -16,6 +17,7 @@ import type {
   TypePlan,
 } from "./model.js";
 import type { Variable } from "./names.js";
+import { MISSING_KINDS } from "./model.js";
 import type { ResumeRows } from "./resume-rows.js";
 import type { RegionSlotFacts, VariableSlot } from "./table-slots.js";
 import type { ResumePlace } from "./instruction-places.js";
@@ -201,6 +203,10 @@ export const SITES = {
     destination: kinds({
       file: { file: FILE },
       pick: { files: distinct(filled(FILE), (file) => file) },
+      missing: {
+        what: oneOf(...MISSING_KINDS),
+        name: such(text, (name) => name !== "", "must not be empty"),
+      },
       computed: {},
     }),
   },
@@ -319,6 +325,12 @@ export const TABLE_FACTS = record({
     (image, before) => before.path < image.path,
     "must follow the one before it in path order",
   ),
+  release: nullable(
+    record({
+      version: such(text, isOwnRelease, "must be whole numbers above 0"),
+      updatedBySave: flag,
+    }),
+  ),
   storageTypes: ordered(
     list(record({ key: text, type: TYPE })),
     (type, before) => before.key < type.key,
@@ -338,7 +350,7 @@ export interface TableFacts extends ValueOf<typeof TABLE_FACTS> {}
 export type SlotRow = ValueOf<typeof SLOTS>[number];
 
 /** What a play reads of its plan: what the table holds, in the plan's one numbering, and what follows from it. */
-export interface ProgramFacts extends Pick<TableFacts, "images" | "storageTypes"> {
+export interface ProgramFacts extends Pick<TableFacts, "images" | "release" | "storageTypes"> {
   /** All of `main.tease`, for what belongs to no instruction. */
   readonly mainSpan: PlanSourceLocation;
   /** The names of the globals and speakers a start declares, in order, which no global of the host may have. */

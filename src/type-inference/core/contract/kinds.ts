@@ -268,7 +268,7 @@ export const HELD: Decision = {
   flow: () => [],
 };
 
-/** An object's own `first`, `last` or `random`, which the core does not read. */
+/** An object's own `first` or `last`, which the core does not read. */
 export const OWN_SELECTION: Item = Object.freeze(
   makeItem("unknown", null, { reasons: REASON.opaque, context: "unmodelled", cert: "pos" }),
 );

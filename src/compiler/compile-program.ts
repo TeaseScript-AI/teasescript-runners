@@ -13,6 +13,8 @@ import {
   type InstructionPlan,
   type PlanFile,
   type PlanImage,
+  type PlanMissing,
+  type PlanRelease,
   type PlanTag,
   type TypeCheckPlan,
   type PreparedFormShape,
@@ -46,10 +48,14 @@ export interface StableProjectFile {
   readonly program: Program;
   /** The files each glob target may pick, from semantic validation. */
   readonly picks?: ReadonlyMap<FileTarget, readonly string[]>;
+  /** The targets that the project does not have yet, from semantic validation. */
+  readonly missing?: ReadonlyMap<FileTarget, PlanMissing>;
   /** The variables each timer, media, or button block shares with the code that created it. */
   readonly captures?: ReadonlyMap<Block, readonly string[]>;
   /** The tags of the file's header, in name order; `null` for a file of declarations only. */
   readonly tags?: readonly PlanTag[] | null;
+  /** The version in the file's header, which only `main.tease` gives; `null` or left out for none. */
+  readonly version?: string | null;
 }
 
 /** Lowers the AST of a single-file project, the `main.tease` of `program`. */
@@ -87,7 +93,10 @@ export function compileStableProject(
   const globalIds = new Map<string, number>();
   const files: PlanFile[] = [];
   const destinations: PendingDestination[] = [];
-  for (const [fileIndex, { path, program, picks, captures, tags }] of projectFiles.entries()) {
+  for (const [
+    fileIndex,
+    { path, program, picks, missing, captures, tags },
+  ] of projectFiles.entries()) {
     const declarations = program.statements.filter(
       (statement): statement is FunctionDeclaration => statement.kind === "functionDeclaration",
     );
@@ -103,6 +112,7 @@ export function compileStableProject(
       formShapes,
       trace,
       coreChecks ?? NO_CORE_CHECKS,
+      missing,
     );
     const startInstruction = instructions.length;
     if (fileIndex === 0)
@@ -177,9 +187,16 @@ export function compileStableProject(
       path: image.path,
       tags: image.tags.map((tag) => ({ name: tag.name, value: tag.value })),
     })),
+    release: releaseOf(projectFiles),
     temporaryCount: counters.nextTemporaryId - 1,
     functions,
     instructions,
     storageTypes: storageTypes.map((entry) => ({ key: entry.key, type: entry.type })),
   });
+}
+
+/** The release that `main.tease`, the first file, gives. No script can save one (`TSV087`), so none updates by a save. */
+function releaseOf([main]: readonly StableProjectFile[]): PlanRelease | null {
+  const version = main?.version ?? null;
+  return version === null ? null : { version, updatedBySave: false };
 }

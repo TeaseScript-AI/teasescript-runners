@@ -36,7 +36,7 @@ const FILES: readonly ProjectSourceFile[] = [
       "function pick(items: integer[]): integer {",
       "    if items.length > 1 {",
       "        if items[0] > 0 {",
-      "            return items.random",
+      "            return items.random()",
       "        }",
       "    }",
       "    return 0",

@@ -11,7 +11,7 @@ const BOUNDARIES = [
     ...repeated(depth, () => "}"),
   ]),
   ...[1025, 1026].map((depth) => ["let v = hostValue", `say v${".next".repeat(depth)}`]),
-  ...["[2, null].random", "2"].flatMap((n) =>
+  ...["[2, null].random()", "2"].flatMap((n) =>
     [64, 128].map((width) => [
       `let n = ${n}`,
       ...repeated(width, (i) => `let d${i}: duration = 2 * (3 + (n * 4))\nsay d${i}`),
@@ -104,9 +104,9 @@ const review = [
   ],
   [
     "original-26",
-    "function f: duration { return 2 * (3 + ([2, null].random * 4)) }\nsay f()\nexit\n",
+    "function f: duration { return 2 * (3 + ([2, null].random() * 4)) }\nsay f()\nexit\n",
   ],
-  ["original-27", "let n = [2, null].random\nlet d = 1 s\nd = 2 * (n + 1)\nsay d\nexit\n"],
+  ["original-27", "let n = [2, null].random()\nlet d = 1 s\nd = 2 * (n + 1)\nsay d\nexit\n"],
   ["original-28", "let x: integer | number = 3\nsay x\nexit\n"],
   ["original-29", 'let xs = [1]\nsay xs + "x"\nexit\n'],
   ["original-30", 'let xs: integer set = set["wrong"]\nexit\n'],
@@ -124,12 +124,12 @@ const review = [
     "original-35",
     "let box = {inner: {n: 3}}\nbox = hostValue\nsay box.inner.n\nrepeat box.inner.n {}\nexit\n",
   ],
-  ["original-36", "let n = [2, null].random\nlet d: duration = 2 * (3 + (n * 4))\nsay d\nexit"],
+  ["original-36", "let n = [2, null].random()\nlet d: duration = 2 * (3 + (n * 4))\nsay d\nexit"],
   ["original-37", 'let x = "hi"\nsay x.size\nlet d: duration = 3\nsay [1].join\nexit'],
   ["original-38", 'let xs = [1]\nsay xs + "x"\nexit'],
   [
     "original-39",
-    'let n = [2, null].random\nlet d: duration = dict{["${n + 1}"]: 3}.keys.length\nsay d\nexit',
+    'let n = [2, null].random()\nlet d: duration = dict{["${n + 1}"]: 3}.keys.length\nsay d\nexit',
   ],
   ...BOUNDARIES,
   [
@@ -234,51 +234,51 @@ const review = [
   ],
   [
     "spot.json/ns[5] into string argument",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: string) {\n  say p\n}\nuse(ns[5])\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: string) {\n  say p\n}\nuse(ns[5])\nexit\n',
   ],
   [
     "spot.json/maybeN + 1 into duration declaration",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = maybeN + 1\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = maybeN + 1\nexit\n',
   ],
   [
     "spot.json/-maybeN into duration declaration",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = -maybeN\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = -maybeN\nexit\n',
   ],
   [
     "spot.json/2 * (maybeN * 3) into duration declaration",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 2 * (maybeN * 3)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 2 * (maybeN * 3)\nexit\n',
   ],
   [
     "spot.json/({v: maybeN + 1}).v into duration declaration",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = ({v: maybeN + 1}).v\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = ({v: maybeN + 1}).v\nexit\n',
   ],
   [
     'spot.json/"${maybeN}".length into duration declaration',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = "${maybeN}".length\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = "${maybeN}".length\nexit\n',
   ],
   [
     "spot.json/2 * (n * 3) into duration declaration",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 2 * (n * 3)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 2 * (n * 3)\nexit\n',
   ],
   [
     "spot.json/paste/(2 * (n * 3)) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = (2 * (n * 3)) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = (2 * (n * 3)) s\nexit\n',
   ],
   [
     "spot.json/({v: n + 1}).v into duration declaration",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = ({v: n + 1}).v\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = ({v: n + 1}).v\nexit\n',
   ],
   [
     "spot.json/paste/({v: n + 1}).v s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = ({v: n + 1}).v s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = ({v: n + 1}).v s\nexit\n',
   ],
   [
     'spot.json/"${n}".length into duration declaration',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = "${n}".length\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = "${n}".length\nexit\n',
   ],
   [
     'spot.json/paste/"${n}".length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = "${n}".length s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = "${n}".length s\nexit\n',
   ],
 ];
 
@@ -317,5 +317,5 @@ export const recorded = {
     ["review.mjs growth", "R/astra-m4-i1241-review-r4/COMMANDS:10"],
   ],
   sources: 118,
-  sha256: "3d760035a349b1e6e2f42f65cba7658c8776002b973fe81cc472797cdfdf52d7",
+  sha256: "26f8e17ed080fbf5560932f44b8d05893ad19bc51cc33ad3ab6998b9192a0c83",
 };

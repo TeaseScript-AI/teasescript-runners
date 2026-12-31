@@ -1,4 +1,4 @@
-// Written types on the candidate route: a literal's projections, an object's own first, last and random, deep literals,
+// Written types on the candidate route: a literal's projections, an object's own first and last, deep literals,
 // written copies (A4).
 
 import assert from "node:assert/strict";
@@ -76,22 +76,22 @@ test("a projected copy of a written type widens by its own fraction and refuses 
 });
 
 /**
- * #1240 (V30 §15, ADR 0021 §1.4): a store into an object's own `first`, `last` or `random` sets that property, checked
+ * #1240 (V30 §15, ADR 0021 §1.4): a store into an object's own `first` or `last` sets that property, checked
  * against its type. Each form compiles and runs with the stored value, quietly but a list element's read (F11's warning,
  * #5346); in `if`, a function and a compound store the core finds nothing; another type gets the checker's error.
  */
-test("a store into an object's own first, last or random sets that property and checks its type (#1240)", () => {
+test("a store into an object's own first or last sets that property and checks its type (#1240)", () => {
   for (const [source, says, quiet] of [
     ['let record = {first: 1}\nrecord.first = 2\nsay "DONE"\nexit\n', ["DONE"], true],
     ["let a = {last: 1}\na.last = 2\nexit\n", [], true],
-    ['let box = {entry: {random: 1}}\nbox.entry.random = 2\nsay "DONE"\nexit\n', ["DONE"], true],
+    ['let box = {entry: {last: 1}}\nbox.entry.last = 2\nsay "DONE"\nexit\n', ["DONE"], true],
     ["let a = {last: 1}\na.last = 2\nsay a.last\nexit\n", ["2"], true],
     [
       "let source = {first: 1}\nlet copied = source\ncopied.first = 2\nsay copied.first\nexit\n",
       ["2"],
       true,
     ],
-    ["let xs = [{random: 1}]\nxs[0].random = 2\nsay xs[0].random\nexit\n", ["2"], false],
+    ["let xs = [{last: 1}]\nxs[0].last = 2\nsay xs[0].last\nexit\n", ["2"], false],
   ] as const) {
     const [{ plan }, diagnostics] = inBothOrdersAs(() => candidate(source), sited);
     assert.ok(
@@ -121,13 +121,13 @@ test("a store into an object's own first, last or random sets that property and 
       .checks.filter((check) => check.kind === "operand")
       .map((check) => `${check.target} [${check.against.join(", ")}] @${check.site.offset}`);
   };
-  assert.deepEqual(operands("let a = {random: 1}\na.random += 2\nexit\n"), [
-    "a.random [integer, number] @20",
+  assert.deepEqual(operands("let a = {last: 1}\na.last += 2\nexit\n"), [
+    "a.last [integer, number] @18",
   ]);
   assert.deepEqual(
-    operands("let a = {random: 1}\na.random += 2\nexit\n"),
-    operands("let a = {random: 1}\na.random = a.random + 2\nexit\n").map((check) =>
-      check.replace("@31", "@20"),
+    operands("let a = {last: 1}\na.last += 2\nexit\n"),
+    operands("let a = {last: 1}\na.last = a.last + 2\nexit\n").map((check) =>
+      check.replace("@27", "@18"),
     ),
   );
   const wrong = candidate('let a = {first: 1}\na.first = "bad"\nexit\n');
@@ -140,12 +140,12 @@ test("a store into an object's own first, last or random sets that property and 
 });
 
 /**
- * #1275 (ADR 0021 §1.1, §1.4, §1.10): a store below an object's own `first`, `last` or `random` stores into the
+ * #1275 (ADR 0021 §1.1, §1.4, §1.10): a store below an object's own `first` or `last` stores into the
  * property below it, so its value is checked against that property's type as below any other property, and a local
  * literal's read is the property's (#3979). A final store keeps #1260's check, an object's own `random` draws nothing,
  * and a list's selection stays its element.
  */
-test("a store below an object's own first, last or random checks the property it stores into (#1275)", () => {
+test("a store below an object's own first or last checks the property it stores into (#1275)", () => {
   const compile = (source: string) => compileSource(source, { globals: ["hostValue"] });
   const receivers = [
     ["let box = {NAME: {n: 1}}\n", "box"],
@@ -153,7 +153,7 @@ test("a store below an object's own first, last or random checks the property it
     ["let outer = {box: {NAME: {n: 1}}}\n", "outer.box"],
     ["let boxes = [{NAME: {n: 1}}]\n", "boxes[0]"],
   ] as const;
-  for (const name of ["first", "last", "random"])
+  for (const name of ["first", "last"])
     for (const [declaration, receiver] of receivers)
       for (const value of ['"bad"', "hostValue"]) {
         const store = `${receiver}.${name}.n = ${value}\n`;
@@ -185,10 +185,10 @@ test("a store below an object's own first, last or random checks the property it
   // a receiver admission decided keeps its object proof beside a later host value or a rejected store
   // (#1310)
   for (const [parent, expected] of [
-    ["hostValue", ["error TSV041@91"]],
-    ["[]", ["error TSV041@57", "error TSV041@84"]],
+    ["hostValue", ["error TSV041@89"]],
+    ["[]", ["error TSV041@56", "error TSV041@82"]],
   ] as const) {
-    const source = `let a = {first: {last: {random: {n: 1}}}}\na.first.last = ${parent}\na.first.last.random.n = "bad"\nexit\n`;
+    const source = `let a = {first: {last: {first: {n: 1}}}}\na.first.last = ${parent}\na.first.last.first.n = "bad"\nexit\n`;
     const compiled = inBothOrders(() => compile(source));
     assert.deepEqual(
       sited(compiled).filter((diagnostic) => diagnostic.startsWith("error")),
@@ -210,7 +210,7 @@ test("a store below an object's own first, last or random checks the property it
   session.run();
   assert.deepEqual(session.inspectState().state.rng, start);
   // a list's selection stays its element, its element's property checked
-  for (const selection of ["first", "random"]) {
+  for (const selection of ["first", "random()"]) {
     const source = `let xs = [{n: 1}]\nxs.${selection}.n = "bad"\nexit\n`;
     const wrong = compile(source);
     assert.deepEqual(sited(wrong), [`error TSV041@${source.indexOf('"bad"')}`]);

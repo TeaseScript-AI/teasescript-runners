@@ -3,7 +3,7 @@ import { entryCode } from "./entries.js";
 import type { ExpressionWalk, Frame } from "./expressions.js";
 import { type PathExit, TESTED } from "./reference-paths.js";
 
-/** How a tested path's own code leaves its test, for `referencePath`; `undefined` off a tested path. */
+/** How a tested path's own code leaves its path, for `referencePath`; `undefined` off a tested path. */
 export function pathExit(walk: ExpressionWalk, frame: Frame): PathExit | undefined {
   if (frame.tested === undefined) return undefined;
   return {

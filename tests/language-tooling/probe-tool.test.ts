@@ -94,8 +94,7 @@ test("probe --run runs a folder or several files as a project from its main.teas
       join(directory, "scenes", "intro.tease"),
       join(directory, "main.tease"),
     ]);
-    assert.equal(files.status, 1, files.stderr);
-    assert.match(files.stdout, /^main\.tease:4:6 error TSV057 .*'scenes\/end\.tease'/m);
+    assert.match(files.stdout, /^main\.tease:4:6 warning TSV082 .*'scenes\/end\.tease'/m);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

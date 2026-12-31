@@ -49,7 +49,7 @@ export function joinElementMessage(kind: ValueKind | undefined): string {
 
 /** A list in a text field that shows one value, `field` as "the speaker's firstName" (V30 §16, "Other text fields"). */
 export function listInTextMessage(field: string): string {
-  return `A list cannot be ${field}. Select one element with "\${list}" or list.random.`;
+  return `A list cannot be ${field}. Select one element with "\${list}" or list.random().`;
 }
 
 /** Another value a text field cannot show, `described` as its kind's `description`. */

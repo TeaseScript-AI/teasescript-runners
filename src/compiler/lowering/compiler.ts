@@ -29,6 +29,7 @@ import type {
   TypeCheckPlan,
   PreparedFormShape,
   PlanLabel,
+  PlanMissing,
 } from "../../plan/model.js";
 import { copiesPlayerProfile } from "../../project-globals.js";
 import {
@@ -50,6 +51,7 @@ import {
   isPlayerProfile,
   tagQueryOperands,
   unwrap,
+  testsBothSides,
 } from "../../expression-children.js";
 import {
   lowerShowButtonTask,
@@ -67,7 +69,7 @@ import {
   lowerLazyDefaultTask,
   lowerLoadTask,
 } from "./calls.js";
-import { lowerTypeTestTask, type TestedPath } from "./tested-paths.js";
+import { lowerTestedTask, type TestedPath } from "./tested-paths.js";
 import { lowerFileStoreTask, lowerLockTask } from "./file-store-and-lock.js";
 import {
   compileIf,
@@ -88,6 +90,7 @@ import {
   unitOf,
   planSpan,
   tagQueryPlan,
+  typeTestPlan,
 } from "./expression-plans.js";
 
 /**
@@ -204,6 +207,17 @@ export class InstructionCompiler {
       if (mode === "call") this.emitTemporaryCleanup(lowered.temporaryIds, span);
       return;
     }
+    const missing = this.missing.get(target);
+    if (missing !== undefined) {
+      const { what, name } = missing;
+      this.instructions.push({
+        kind: "transfer",
+        mode,
+        destination: { missing: { what, name } },
+        span: planSpan(span),
+      });
+      return;
+    }
     const picks = this.picks.get(target);
     this.#destinations.push({
       instruction: this.instructions.length,
@@ -241,6 +255,8 @@ export class InstructionCompiler {
     private readonly trace: LoweringTrace | null = null,
     /** The runtime checks only the coarse core owes, which legacy results do not have. */
     public readonly coreChecks: CoreRuntimeChecks = NO_CORE_CHECKS,
+    /** The targets that the project does not have yet, from semantic validation. */
+    private readonly missing: ReadonlyMap<FileTarget, PlanMissing> = new Map(),
   ) {
     this.#functionIdBase = functions.length;
     const functionByName = new Map<
@@ -846,7 +862,7 @@ export class InstructionCompiler {
     return runCompileTask(this.lowerExpressionTask(expression));
   }
 
-  /** `tested`, the test whose tested path `expression` stands on, which only a step of a path takes further. */
+  /** `tested`, the tested path that `expression` stands on, which only a step of a path takes further. */
   public *lowerExpressionTask(
     expression: Expression,
     tested: TestedPath | null = null,
@@ -1169,7 +1185,11 @@ export class InstructionCompiler {
       }
       case "binaryExpression": {
         const [left, right] = yield* compileChild(
-          this.lowerOrderedExpressionsTask([expression.left, expression.right]),
+          this.lowerOrderedExpressionsTask(
+            [expression.left, expression.right],
+            false,
+            testsBothSides(expression.operator),
+          ),
         );
         return {
           plan: {
@@ -1198,8 +1218,10 @@ export class InstructionCompiler {
           temporaryIds: [...start!.temporaryIds, ...end!.temporaryIds],
         };
       }
-      case "typeTestExpression":
-        return yield* compileChild(lowerTypeTestTask(this, expression));
+      case "typeTestExpression": {
+        const value = yield* compileChild(lowerTestedTask(this, expression.value));
+        return { plan: typeTestPlan(expression, value.plan), temporaryIds: value.temporaryIds };
+      }
     }
   }
 
@@ -1280,11 +1302,11 @@ export class InstructionCompiler {
     };
   }
 
-  /** `answer`, for the steps of a tested path: the temporary of the test's answer, and what they give it. */
+  /** `reached`, for the steps of a tested path: the temporary of the path's value. */
   public prepareReferenceExpression(
     lowered: LoweredExpression,
     span: SourceSpan,
-    answer?: PrepareReferenceInstruction["answer"],
+    reached?: PrepareReferenceInstruction["reached"],
   ): LoweredExpression {
     if (lowered.plan.kind === "preparedReference") return lowered;
     const temporaryId = this.allocateTemporary();
@@ -1292,7 +1314,7 @@ export class InstructionCompiler {
       kind: "prepareReference",
       expression: lowered.plan,
       destinationTemporary: temporaryId,
-      ...(answer === undefined ? {} : { answer }),
+      ...(reached === undefined ? {} : { reached }),
       span: planSpan(span),
     });
     return {
@@ -1304,6 +1326,7 @@ export class InstructionCompiler {
   public *lowerOrderedExpressionsTask(
     expressions: readonly Expression[],
     materializeInstructionEmitting = false,
+    tested = false,
   ): CompileTask<LoweredExpression[]> {
     const emitsInstructions = expressions.map((expression) => this.emitsInstructions(expression));
     const laterEmitsInstructions = new Array<boolean>(expressions.length);
@@ -1316,7 +1339,9 @@ export class InstructionCompiler {
     const lowered: LoweredExpression[] = [];
     for (let index = 0; index < expressions.length; index += 1) {
       const expression = expressions[index]!;
-      let item = yield* compileChild(this.lowerExpressionTask(expression));
+      let item = yield* compileChild(
+        tested ? lowerTestedTask(this, expression) : this.lowerExpressionTask(expression),
+      );
       if (
         laterEmitsInstructions[index] ||
         (materializeInstructionEmitting && emitsInstructions[index])
@@ -1445,7 +1470,7 @@ export interface LoweredExpression {
 
 /**
  * Whether two places are the same stable path (V30 §13), so that reading both in a row reads one value: the same
- * variable, followed by the same properties, none of which selects anew as `.random` does, and the same positions and
+ * variable, followed by the same properties, none of which selects anew as `.random()` does, and the same positions and
  * keys, each a literal or a plain variable.
  */
 function samePlace(first: Expression, second: Expression): boolean {
