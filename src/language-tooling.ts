@@ -49,11 +49,9 @@ import {
   type ListFunction,
 } from "./list-function-rules.js";
 import {
-  isCalledProperty,
   isListMethod,
   LIST_METHODS,
   listMethodNames,
-  LIST_PROPERTIES,
   listMethodSyntax,
   type ListMethod,
   type ListMethodName,
@@ -789,8 +787,7 @@ type ContractCall = { readonly range: LanguageRange; readonly opener: number } &
     }
   | {
       readonly method: true;
-      readonly name:
-        TextMethodName | TemporalMethodName | ListMethodName | "random()" | AnyHandleMethodName;
+      readonly name: TextMethodName | TemporalMethodName | ListMethodName | AnyHandleMethodName;
     }
 );
 
@@ -1096,12 +1093,6 @@ function helpedCommand(
 
 /** The help of a call of a built-in with a contract, from its contract. */
 function contractHelp(call: ContractCall): LanguageContextHelp {
-  if (call.name === "random()")
-    return {
-      command: "random",
-      summary: LIST_PROPERTIES[call.name].summary,
-      syntax: `list.${call.name}  or  set.${call.name}`,
-    };
   if (call.method)
     return isTemporalMethod(call.name)
       ? {
@@ -1183,7 +1174,6 @@ function locateContractCall(tokens: readonly Token[], offset: number): ContractC
         const word = name.lexeme;
         const at = { range: name.span, opener: token.span.start.offset };
         if (before === TokenKind.Dot) {
-          const called = `${word}()`;
           if (
             isTextOnlyMethod(word) ||
             isTemporalMethod(word) ||
@@ -1191,7 +1181,6 @@ function locateContractCall(tokens: readonly Token[], offset: number): ContractC
             isHandleOnlyMethod(word)
           )
             call = { ...at, method: true, name: word };
-          else if (isCalledProperty(called)) call = { ...at, method: true, name: called };
         } else if (
           name.kind === TokenKind.Identifier &&
           before !== TokenKind.KeywordFunction &&
@@ -1284,7 +1273,7 @@ function callParameters(
     form = method.parameters.map((parameter) => parameter.name);
     parameters = Object.freeze([...form, ...listMethodNames(method)]);
   } else {
-    // A clock read, a list's or set's draw, a method of date and time values, and a handle method take no arguments.
+    // A clock read, a method of date and time values, and a handle method take no arguments.
     form = [];
     parameters = Object.freeze(form);
   }
@@ -1322,7 +1311,7 @@ function locateCompactCommand(
     },
   });
   // Only the reading with ended texts ends a text that has no closing quote.
-  if (best !== null && parsed.ownTokens === null) return best;
+  if (best !== null && parsed.endedTexts === null) return best;
   const tokens = lexDocument(document.text, parsed).tokens;
   // Where a text is still open at the cursor, as in `say "${askText("Q", hint: `, the program may hold only its start.
   const textIsOpen = tokens.some(
@@ -1886,7 +1875,7 @@ export function regexStartsWithin(
  * for the last document, since a text with a parse of its own may be a session's.
  */
 export function lexDocument(text: string, parsed: ParseResult): LexResult {
-  if (parsed.ownTokens !== null) return parsed.ownTokens;
+  if (parsed.endedTexts !== null) return parsed.endedTexts;
   if (lastReading?.parsed !== parsed) return lex(text, parsed.regexStarts);
   return (lastReading.lexed ??= lex(text, parsed.regexStarts));
 }
@@ -1902,7 +1891,7 @@ function tokensWithin(
   start: number,
   end: number,
 ): readonly Token[] {
-  if (parsed.ownTokens === null)
+  if (parsed.endedTexts === null)
     return lex(text.slice(start, end), regexStartsWithin(parsed.regexStarts, start, end)).tokens;
   const tokens: Token[] = [];
   const add = (token: Token, by: number) => {
@@ -1913,7 +1902,7 @@ function tokensWithin(
     );
     tokens.push({ ...token, span });
   };
-  for (const token of parsed.ownTokens.tokens) {
+  for (const token of parsed.endedTexts.tokens) {
     const { offset } = token.span.start;
     if (offset < start) continue;
     if (offset >= end) break;

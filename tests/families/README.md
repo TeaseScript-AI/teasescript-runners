@@ -755,9 +755,7 @@ repository, whose folders are named for the work they hold.
 `node tests/families/check.mjs [area...]` checks every module against its record, and CI runs it
 (`pnpm run test:families`); `--list` prints each module's commands and the count and set key of its sources. A record
 comes from the capture of its run's commands (what each call passed), never from the module's own sources, so the
-check also fails a module assembled wrongly; a module changes only together with its record. When a form leaves the
-language for another, the programs that hold it take the new form and their records are made again from them, since a
-program that stops at the old form tests nothing (#9486: `.random` is written `random()`).
+check also fails a module assembled wrongly; a module changes only together with its record.
 
 A module reproduces what its run passed to the compiler, at the run's arguments, and nothing it did not:
 

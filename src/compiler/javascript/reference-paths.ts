@@ -49,7 +49,7 @@ type PathPart =
  */
 export type ReferencePath = readonly PathPart[];
 
-/** On a tested path, how its code leaves the path, and that its handle holds a reference from here on. */
+/** On a tested path, how the path's code leaves its test, and that its handle holds a reference from here on. */
 export interface PathExit {
   leave(nothing: string): string;
   rooted(): void;
@@ -102,7 +102,7 @@ export function settled(expression: ExpressionPlan): boolean {
 /**
  * The path of `expression`, or `refused`'s refusal: one from a reference `earlier` gives none for (`:extension`), a
  * variable without a slot here (`:<kind>`). An index step stands at its access, `K.index.place` at its key.
- * `exit` for a tested path, whose steps leave its path where nothing is there.
+ * `exit` for a tested path, whose steps leave its test where nothing is there.
  */
 export function referencePath(
   context: PathContext,

@@ -541,7 +541,7 @@ const OPS: Readonly<Record<string, OpRow>> = {
   submitComposer: { args: interaction({ text: "x" }) },
   selectChoice: { args: interaction({ optionId: "o1" }) },
   activateButton: { args: interaction() },
-  stepFormField: { args: interaction({ fieldId: "f", draft: null, option: null }, false) },
+  stepFormField: { args: interaction({ fieldId: "f", draft: null }, false) },
   dismissFormField: { args: interaction({}, false) },
   clearFormField: { args: interaction({}, false) },
   draftForm: { args: interaction({ fieldId: "f", text: "x" }, false) },
@@ -556,7 +556,7 @@ const OPS: Readonly<Record<string, OpRow>> = {
   draftImport: { args: interaction({ text: "x" }, false) },
   pressPermanentButton: { args: () => ({ buttonId: 1 }) },
   completeStorageWrite: { args: (shown) => ({ actionId: actionOf(shown), stored: true }) },
-  applyStorageEdit: { args: () => ({ key: "k", value: 1, expected: null }) },
+  applyStorageEdit: { args: () => ({ key: "k", value: 1 }) },
   reportMediaLoad: {
     args: () => ({ mediaId: 1, report: { kind: "failed" } }),
     differs: {

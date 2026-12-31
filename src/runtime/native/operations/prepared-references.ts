@@ -9,7 +9,7 @@ import {
 import { copyNativeValue } from "../values/copy.js";
 import { NativeSet } from "../values/native-set.js";
 import { NativeDict, type NativeValue, type NativeView } from "../values/native-value.js";
-import { type ElementProperty, isCalledProperty, listProperty } from "../../../list-methods.js";
+import { type ElementProperty, listProperty } from "../../../list-methods.js";
 import {
   detachesPropertyStep,
   emptyCollection,
@@ -25,7 +25,6 @@ import {
   memberAt,
   propertyValue,
   type PropertyReads,
-  validateDrawReceiver,
 } from "./access.js";
 
 // Native prepared-reference correspondence and check order: src/runtime/native/README.md, duplication table.
@@ -69,7 +68,7 @@ export interface PendingReference {
 
 /**
  * What the references read of a session: its globals, its speakers and handles, whose properties a path steps into
- * (`PropertyReads`), and a draw for a list's `random()` at the place `at`, which a draw that fails names.
+ * (`PropertyReads`), and a draw for a list's `random` at the place `at`, which a draw that fails names.
  */
 export interface ReferenceState extends PropertyReads {
   readonly globals: Map<string, NativeValue>;
@@ -318,9 +317,9 @@ function hold(
 }
 
 /**
- * The property step `name` of `reference`, at `span` (`at`, its place), its receiver named `object`: one that gives a
- * list's element becomes an index step, a set's a copy of the member, which detaches the reference. Gives whether the
- * step was there, `missing` having decided what follows where it was not.
+ * The property step `name` of `reference`, at `span` (`at`, its place), its receiver named `object`: a list's `first`,
+ * `last` or `random` becomes an index step, a set's a copy of the member, which detaches the reference. Gives whether
+ * the step was there, `missing` having decided what follows where it was not.
  */
 export function prepareStep<M extends undefined>(
   state: ReferenceState,
@@ -363,7 +362,6 @@ export function prepareStep<M extends undefined>(
     reached(reference, state.globals);
     return true;
   }
-  if (isCalledProperty(name)) validateDrawReceiver(value, span);
   const next = read(state, value, name, { label: object }, span, NO_PICK, missing);
   if (next === undefined) return false;
   if (detachesPropertyStep(value)) Object.assign(reference, detachedAt(next));

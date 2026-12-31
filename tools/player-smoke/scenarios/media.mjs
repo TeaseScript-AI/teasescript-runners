@@ -15,7 +15,6 @@ import {
   physicalClick,
   pressPoint,
   removeInitScript,
-  savedValues,
   screenshot,
   setInputFiles,
   setViewport,
@@ -549,27 +548,6 @@ export async function photoFadeBackgroundScenario(cdp, origin) {
       assertEqual(await value(cdp, `window.__canvasReads`), 0, `${name} read the canvas's style`);
     };
     const zeroReads = () => evaluate(cdp, `window.__canvasReads = 0;`);
-    // Asked before the action that starts a fade: the page itself holds it, at the first frame in which each of `parts`,
-    // `[animations, count]`, gives its count, at `time` where given. A fade ends within 0.6 s, before a busy worker
-    // looks again (#9412).
-    const holdNext = (parts, time) =>
-      evaluate(
-        cdp,
-        `const until = performance.now() + 8_000;
-        window.__heldFade = new Promise((resolve) => {
-          const look = () => {
-            const parts = [${parts.map(([animations, count]) => `[${animations}, ${count}]`).join(", ")}];
-            const running = parts.every(([animations, count]) => animations.length === count);
-            if (!running && performance.now() < until) return requestAnimationFrame(look);
-            for (const animation of parts.flatMap(([animations]) => animations)) { animation.pause(); ${time === undefined ? "" : `animation.currentTime = ${time};`} }
-            resolve(running);
-          };
-          requestAnimationFrame(look);
-        });`,
-      );
-    const heldFade = async (failure) => {
-      if (!(await evaluate(cdp, `return window.__heldFade;`))) throw new Error(failure);
-    };
     await waitFor(cdp, `!!document.querySelector('[data-session-activation] button')`);
     await physicalClick(cdp, "[data-session-activation] button");
     await waitFor(
@@ -606,11 +584,15 @@ export async function photoFadeBackgroundScenario(cdp, origin) {
     );
     const sendAtRest = await pixelAt(cdp, send);
     await zeroReads();
-    await waitFor(cdp, offered("Near"));
-    await holdNext([[fades, 1]], 120);
     await press("Near");
-    await heldFade("The photo turn started no fade of the canvas");
+    await waitFor(
+      cdp,
+      `${fades}.length === 1`,
+      8_000,
+      "The photo turn started no fade of the canvas",
+    );
     await readsSince("A settled photo turn");
+    await evaluate(cdp, `const [fade] = ${fades}; fade.pause(); fade.currentTime = 120;`);
     await frames();
     const held = await pixelAt(cdp, point);
     const target = await bytes(canvasColour);
@@ -628,10 +610,17 @@ export async function photoFadeBackgroundScenario(cdp, origin) {
     // The next photo, while that fade is held: its fade's first frame is the frame on screen.
     await press("Next");
     await press("Left");
-    await waitFor(cdp, offered("Near"));
-    await holdNext([[`${fades}.filter((fade) => fade.playState === 'running')`, 1]], 0);
     await press("Near");
-    await heldFade("The next photo started no fade");
+    await waitFor(
+      cdp,
+      `${fades}.some((fade) => fade.playState === 'running')`,
+      8_000,
+      "The next photo started no fade",
+    );
+    await evaluate(
+      cdp,
+      `const fade = ${fades}.find((each) => each.playState === 'running'); fade.pause(); fade.currentTime = 0;`,
+    );
     await frames();
     assertEqual(await value(cdp, `${fades}.length`), 1, "The interrupted fade was not replaced");
     const first = await pixelAt(cdp, point);
@@ -722,7 +711,7 @@ export async function photoFadeBackgroundScenario(cdp, origin) {
     await waitFor(cdp, visible(radio("photo-fade-time", "0.6s")));
     await physicalClick(cdp, radio("photo-fade-time", "0.6s"));
     // The vignette's two transitions: its edge colour on the canvas and its opacity on its own element.
-    const vignette = `${animations}.filter((animation) => animation instanceof CSSTransition && animation.effect.target?.matches?.('.player-viewport-canvas, .player-viewport-vignette') && ['--photo-edge', 'opacity'].includes(animation.transitionProperty))`;
+    const vignette = `${animations}.filter((animation) => animation instanceof CSSTransition && animation.effect.target?.matches?.('.player-viewport-canvas, .player-viewport-vignette') && ['--photo-edge', 'opacity'].includes(animation.transitionProperty)).length`;
     for (const [still, unset, name] of [
       [
         () => physicalClick(cdp, radio("photo-fade-time", "off")),
@@ -741,17 +730,16 @@ export async function photoFadeBackgroundScenario(cdp, origin) {
         "Reduced motion",
       ],
     ]) {
-      await holdNext([
-        [fades, 1],
-        [vignette, 2],
-      ]);
       await physicalClick(cdp, "[data-theme-mode-control]");
-      await heldFade(`A mode change before ${name} did not fade the canvas and its vignette`);
+      await waitFor(
+        cdp,
+        `${fades}.length === 1 && ${vignette} === 2`,
+        3_000,
+        `A mode change before ${name} did not fade the canvas and its vignette`,
+      );
       await still();
       assertEqual(
-        await frames().then(() =>
-          value(cdp, `JSON.stringify([${fades}.length, ${vignette}.length])`),
-        ),
+        await frames().then(() => value(cdp, `JSON.stringify([${fades}.length, ${vignette}])`)),
         "[0,0]",
         `${name} chosen during the fade left the layer's fade or the vignette's running`,
       );
@@ -912,24 +900,13 @@ export async function cameraScenario(cdp, origin) {
     await physicalClick(cdp, "[data-session-activation] button");
   };
   const takeNewPhoto = () => clickLabelled(cdp, "Take another, Mistress");
-  const savedPhoto = async () =>
-    (await savedValues(cdp, "development-camera"))["camera.photo"] ?? null;
-  /** The saved reference once a keep of the session stored another than `before`. */
-  const nextPhoto = async (before) => {
-    let seen = null;
-    await waitUntil(
-      cdp,
-      async () => (seen = await savedPhoto()) !== before,
-      10_000,
-      "The photo reference was not saved",
-    );
-    return seen;
-  };
+  const savedItem = JSON.stringify('player-storage:["development-camera","camera.photo"]');
+  const savedPhoto = `JSON.parse(localStorage.getItem(${savedItem}) ?? 'null')?.value ?? null`;
   const storedPhotos = () =>
     evaluate(
       cdp,
       `return new Promise((resolve, reject) => {
-        const request = indexedDB.open('teasescript-saved-media');
+        const request = indexedDB.open('teasescript-captured-media');
         request.onerror = () => reject(request.error);
         request.onsuccess = () => {
           const database = request.result;
@@ -949,7 +926,7 @@ export async function cameraScenario(cdp, origin) {
   await start();
   await waitFor(cdp, `document.body.innerText.includes('Got you. That one is mine now.')`);
   await waitFor(cdp, `${capturedImages} === 1`, 8_000, "The camera's photo did not show");
-  const first = await nextPhoto(null);
+  const first = await value(cdp, savedPhoto);
   assertEqual(String(first).startsWith("captured-media:"), true, "The photo reference was saved");
   assertEqual((await storedPhotos()).includes(first), true, "The saved photo was stored durably");
 
@@ -964,8 +941,12 @@ export async function cameraScenario(cdp, origin) {
   );
   await takeNewPhoto();
   await waitFor(cdp, `document.body.innerText.includes('Got you. That one is mine now.')`);
-  const second = await nextPhoto(first);
-  assertEqual(String(second).startsWith("captured-media:"), true, "The new photo was saved");
+  const second = await value(cdp, savedPhoto);
+  assertEqual(
+    second !== first && String(second).startsWith("captured-media:"),
+    true,
+    "The new photo was saved",
+  );
 
   // The next mount reclaims the replaced photo, which no saved value references.
   await navigate(cdp, url);
@@ -988,21 +969,12 @@ export async function cameraScenario(cdp, origin) {
     cdp,
     `document.body.innerText.includes('No camera? Then you stay unseen, for now. We go on without a photo.')`,
   );
-  assertEqual(await savedPhoto(), second, "A denied camera replaced the saved photo");
+  assertEqual(await value(cdp, savedPhoto), second, "A denied camera replaced the saved photo");
 
   // A forged reference in saved data is ordinary text: it resolves to no photo, and the script continues.
   await evaluate(
     cdp,
-    `return new Promise((resolve, reject) => {
-      const opening = indexedDB.open('teasescript-kept-sessions');
-      opening.onerror = () => reject(opening.error);
-      opening.onsuccess = () => {
-        const writing = opening.result.transaction('values', 'readwrite');
-        writing.objectStore('values').put('{"v":1,"value":"captured-media:00000000-0000-4000-8000-000000000000:1"}', ['development-camera', 'camera.photo']);
-        writing.oncomplete = () => { opening.result.close(); resolve(); };
-        writing.onabort = () => { opening.result.close(); reject(writing.error); };
-      };
-    })`,
+    `localStorage.setItem(${savedItem}, JSON.stringify({ v: 1, value: 'captured-media:00000000-0000-4000-8000-000000000000:1' }))`,
   );
   await start();
   await waitFor(cdp, `document.body.innerText.includes('Look what I kept from last time.')`);

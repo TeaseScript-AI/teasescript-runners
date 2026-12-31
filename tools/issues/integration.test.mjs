@@ -1527,23 +1527,18 @@ const grey = (value) => {
  * a whole set in the store, the first state's picture a grey (null: not pictured), before the assembly with `before`;
  * `line(repo)`: a comment on #102 there before it (700).
  */
-async function screened({ recorded, added, before, line, start = {}, second, files } = {}) {
+async function screened({ recorded, added, before, line } = {}) {
   let pictured;
   const row = (value) => `360x667\t${grey(value).hash}\thttp://forge.test/owner/repo/pulls/102\n`;
   const landed = await landable(
     {
-      start: {
-        "player/x.css": "x\n",
-        [SCREEN]: `360x667\t${grey(10).hash}\thttp://approved/1\n`,
-        ...start,
-      },
-      second: second ?? "player/x.css",
+      start: { "player/x.css": "x\n", [SCREEN]: `360x667\t${grey(10).hash}\thttp://approved/1\n` },
+      second: "player/x.css",
       extra:
         recorded === undefined && added === undefined
           ? undefined
           : {
               ...(recorded === undefined ? {} : { [SCREEN]: row(recorded) }),
-              ...files,
               ...(added === undefined
                 ? {}
                 : { [SCREEN.replace("start-page", "new-page")]: row(added) }),
@@ -1624,7 +1619,7 @@ test("a change to approved screens lands only once its pull request carries a li
   assert.equal(check.status, 2, check.stdout);
   assert.match(
     blockOf(check.stdout, "#102"),
-    /^ {2}screens: 1 approved picture change \(start-page-360x667\); it lands once #102 carries the line that fits\. "Owner decision: screens approved at \w{40}": .* "Screens: visibly broken on main, repaired at \w{40}", the coordinator's: .* repairs only that\. "Screens: script text only, by <address of the owner's decision>, at \w{40}", the coordinator's: .* for the language\.$/mu,
+    /^ {2}screens: 1 approved picture change \(start-page-360x667\); it lands once #102 carries the line that fits\. "Owner decision: screens approved at \w{40}": .* "Screens: visibly broken on main, repaired at \w{40}", the coordinator's: .* repairs only that\.$/mu,
   );
   assert.match(blockOf(check.stdout, "#101"), /^ {2}screens: no approved row changes$/mu);
   assert.match(
@@ -1675,70 +1670,6 @@ test("a change to approved screens lands only once its pull request carries a li
     ),
   );
   assert.deepEqual(landedSince(store, stamp), []);
-});
-
-/** `journeys.mjs` with this script of a fixture, on a line of its own where it is long, and these sizes. */
-const journeys = (script, sizes = '["360x667"]') =>
-  `export const SIZES = ${sizes};\nexport const FIXTURES = {\n  short: "exit\\n",\n` +
-  `  "long-outcomes":${script.length > 36 ? "\n    " : " "}'${script}',\n};\n`;
-
-test("a change of nothing but a pictured script's spelling lands by the coordinator's line that names the owner's decision, and is shown to nobody; with another file or another line of the journeys it needs the owner's look (#9644)", async () => {
-  const decision = "http://forge.test/owner/repo/issues/9#issuecomment-8";
-  const was = 'let pick = ["\\\'", "x"].random\\n';
-  const spelled = journeys(was.replace("random", "random()"));
-  const change = async (files, by = decision) => {
-    const landable = await screened({
-      recorded: 20,
-      before: 20,
-      line: (repo) => `Owner decision: screens approved at ${repo.b}`,
-      start: {
-        "tools/player-pictures/journeys.mjs": journeys(was),
-        "package.json": "{}\n",
-        "tests/fixtures/packages/debug-random/main.tease": "exit\n",
-      },
-      // (null: its rows alone, as where the engine draws the screen otherwise)
-      second: files === null ? "src.txt" : "tests/fixtures/packages/debug-random/main.tease",
-      files: files === null ? {} : { "tools/player-pictures/journeys.mjs": spelled, ...files },
-    });
-    const said = landable.forge.state.comments.find((comment) => comment.id === 700);
-    said.body = `Screens: script text only, by ${by}, at ${landable.repo.b.slice(0, 12)}`;
-    return landable;
-  };
-  const { repo, forge, env, listFile } = await change({});
-  const landed = await integration(repo, forge, LAND(listFile), env);
-  assert.deepEqual([landed.status, landed.stderr], [0, ""]);
-  const said = forge.state.writes.find((write) => write.path === "/issues/102/comments");
-  assert.match(
-    said.body.body,
-    /\n\nScreens: its approved pictures changed \(only the pictured script's spelling, by the owner's decision http:\/\/forge\.test\/owner\/repo\/issues\/9#issuecomment-8\): http:\/\/pictures\.test\//u,
-  );
-  const store = { folder: join(repo.root, "screens") };
-  assert.deepEqual(landedSince(store, join(repo.root, "stamp")), []);
-  const elsewhere = "http://other.test/owner/repo/issues/9";
-  for (const [files, by, why] of [
-    [
-      { "player/x.css": "y\n" },
-      decision,
-      /changes more than pictured scripts \(player\/x\.css\), so it needs/u,
-    ],
-    [
-      { "package.json": "{ }\n" },
-      decision,
-      /changes more than pictured scripts \(package\.json\), so it needs/u,
-    ],
-    [
-      { "tools/player-pictures/journeys.mjs": journeys(was, '["1280x600"]') },
-      decision,
-      /changes more than pictured scripts \(tools\/player-pictures\/journeys\.mjs\), so it needs/u,
-    ],
-    [{}, elsewhere, /it lands once #102 carries the line that fits\. [^]* for the language\.$/mu],
-    [null, decision, /the change changes no pictured script, so it needs/u],
-  ]) {
-    const other = await change(files, by);
-    const refused = await integration(other.repo, other.forge, LAND(other.listFile), other.env);
-    assert.equal(refused.status, 2, refused.stderr);
-    assert.match(refused.stderr, why);
-  }
 });
 
 test("a change that only adds pictures lands without a line, recorded for the owner; one that alters an approved picture too needs the line", async () => {

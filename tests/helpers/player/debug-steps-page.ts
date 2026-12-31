@@ -25,7 +25,6 @@ import { compileProject } from "../../../src/compiler.js";
 import type { SerializableRuntimeValue } from "../../../src/index.js";
 import { loadPlayerModule } from "../player-modules.js";
 import type { PlanStart } from "../prepared-plan.js";
-import type { PublishedBuild } from "../../../player/publication/manifest.js";
 import { buildId, buildOfPlan } from "./generated-builds.js";
 import { importStorage } from "./import-storage.js";
 import { inProcessBackend, inProcessLoss, loadTopology } from "./worker-topology.js";
@@ -80,7 +79,6 @@ interface StepsHost {
     readonly owner: { back(point: number): void; readonly holds: Readonly<Ref<boolean>> };
   };
   resolveRandomDraw(drawId: number, outcome: "natural"): Promise<{ readonly kind: string } | null>;
-  readSavedData(options: { readonly asNow: true }): Promise<readonly unknown[]>;
   readonly rooms: {
     readonly current: Readonly<Ref<"normal" | "debug">>;
     reloadDebug(): Promise<void>;
@@ -88,7 +86,7 @@ interface StepsHost {
   loadScriptStorage(): Promise<void>;
   prepareGeneratedPackage(
     id: string,
-    named: PublishedBuild,
+    plan: string,
   ): Promise<{ readonly result: { readonly kind: string; readonly plan?: string } }>;
   prepareScript(plan: string, create: PlanStart): Promise<void>;
   prepare(create: PlanStart): void;
@@ -276,7 +274,7 @@ export function stores(loading: () => Promise<void> = async () => {}) {
       held = { reached: reached.resolve, released: released.promise };
       return reached.promise.then(() => released.resolve);
     },
-    // The script's own values and its kept sessions, in one store, through which it imports.
+    // The script's own values, in a browser's local storage, its kept sessions, and the session imports over both.
     scriptStorage: own.provider,
     keptSessions: own.kept,
     sessionImports: own.sessionImports,
@@ -450,7 +448,7 @@ export async function page(
   shown.active.value = active;
   // Prepared as the page prepares a package, which a replacement connection prepares again.
   const id = buildId(release);
-  const prepared = await player.prepareGeneratedPackage(id, release.named);
+  const prepared = await player.prepareGeneratedPackage(id, id);
   assert.equal(prepared.result.kind, "prepared");
   const plan = prepared.result.plan!;
   await player.loadScriptStorage();

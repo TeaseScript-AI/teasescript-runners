@@ -1,7 +1,7 @@
 # Runtime formats
 
-The checkpoint boundary, the save of generated code, a published Tease's files, and the current plan, snapshot, and
-checkpoint revisions. The [overview](README.md) says which runtime document decides each question.
+The checkpoint boundary, the save of generated code, and the current plan, snapshot, and checkpoint revisions. The
+[overview](README.md) says which runtime document decides each question.
 
 ## Checkpoint boundary
 
@@ -109,52 +109,19 @@ admitted by this runtime yet.`), not a `CheckpointError`. It gives `TSR101` (`Ru
 runtime, for a contextual speaker (`chain/saves.test.ts`, "a session holding a contextual speaker at a save is a
 defect…") and for a prepared reference whose path has not ended or whose root is not its frame's (`savedHandle`). A text
 longer than a text can be is `TSK004`. A hosted Playroom's parent reads each keep's envelope, identity and checksum
-(`openSave`, `player/persistence/player-data/build-authority.ts`), and an Import's review there also that the save
-decodes, by the build's table (`parent-transfers.ts`). A save edited by hand and given a new checksum can pass that
-review and not restore in the room that opens it, where the direct Playroom refuses it at review (ruling 92307 on #6136).
-
-## A published Tease
-
-What a page loads to play a Tease ([ADR 0028](../decisions/0028-generated-javascript-execution.md) point 1), as the
-playground's server publishes a package (`playground/published-script.ts`); how a page loads it is in
-[host integration](HOST-INTEGRATION.md#playroom-execution-adapter). `<tease>` is the package's name, cut where a file
-system could not hold the whole, and `<12 hex>` the start of the file's own SHA-256, which helps to find it; the
-manifest's whole hash decides what the bytes must be. `player/publication/file-names.ts` writes and
-recognises the names, and a page takes them from the manifest.
-
-| File | What it holds |
-| --- | --- |
-| `manifest.json` | What a page needs before the start, and the names of its table, module and source file |
-| `<tease>-<12 hex>.table.json`, `<tease>-<12 hex>.mjs` | The generated table and module |
-| `<tease>-<12 hex>.source.json` | The script's text with its colours, for a stop's line of code and for Debug |
-| `debug-manifest.json`, `<tease>-<12 hex>.debug.table.json`, `<tease>-<12 hex>.debug.mjs` | Debug's form beside the same source file; for a package's own address made only when somebody first asks for it, for a release when it is published |
-
-`player/publication/manifest.ts` declares the manifest and is its one reader:
-
-| Field | What it holds |
-| --- | --- |
-| `format`, `version` | `teasescript-manifest`, 3: the numbers go on from `published.json`, which held versions 1 and 2 |
-| `identity` | The title and author of `main.tease`'s header |
-| `build` | `code`, the identity a save names ([the envelope](#the-envelope)) with the plan's revision, which the table must be of; `needs`, what the Playroom arranges before a play; and `table`, `module` and `source`, each a file's `name`, `size` in bytes and whole `sha256` |
-| `scripts`, `images`, `media` | The Tease's files, each an object with its `path`; the scripts in the plan's order, as the source file has them |
-| `errors`, `reason` | In place of `build` and the files: the errors, at least one, of a script that does not compile, or why the server has no build of it |
-
-`debug-manifest.json` has `format`, `version` and its own `build` or `reason`. The two are separate so that a start does
-not wait for Debug's form to be generated.
-
-The manifest is made to grow: a reader ignores a field it does not know, in every object of it, and `version` moves only
-where an older reader would be wrong about what it reads. This is today's choice, not a promise of compatibility.
+(`openKeep`, `admitSave`, `player/persistence/player-data/build-authority.ts`), and an Import's review there also that
+the save decodes, once per save. A save edited by hand and given a new checksum can pass that review and fail when the
+room opens it, where the direct Playroom refuses it at review (ruling 92307 on #6136).
 
 ## Format evolution
 
-The code constants `INSTRUCTION_PLAN_VERSION`, `GENERATED_TABLE_VERSION`, `RUNTIME_SNAPSHOT_VERSION`, and `CHECKPOINT_VERSION` are authoritative for the numeric revisions accepted by the runtime. Accepted ADRs and canonical specifications remain authoritative for format semantics, architecture, and compatibility policy. This table is the single general human-readable summary of the current revisions:
+The code constants `INSTRUCTION_PLAN_VERSION`, `RUNTIME_SNAPSHOT_VERSION`, and `CHECKPOINT_VERSION` are authoritative for the numeric revisions accepted by the runtime. Accepted ADRs and canonical specifications remain authoritative for format semantics, architecture, and compatibility policy. This table is the single general human-readable summary of the current revisions:
 
 | Format           | Current revision | Reason for current revision                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instruction plan |              119 | `keys` lists the storage keys that have a lasting ID, under which their values are stored (V30 §14, #9513); plan validation of revision 118 refuses the field, and this one a plan without it. |
-| Generated table  |                9 | `keys` lists the storage keys that have a lasting ID, and the engine reads a table with lasting IDs (#9513); a table of version 7 or 8 is refused. |
+| Instruction plan |              114 | A type test answers where its tested path leads to nothing (ADR 0021 rule 4.6), and a `prepareReference` of such a path may hold `answer`, the temporary of that answer (#9157); plan validation of revision 113 refuses the field. |
 | Runtime snapshot |              100 | No foreground action, parked action or last settlement is of interaction kind `url` (ADR 0034). The generated save's version is 10, so a session kept while it waited at an `openUrl` is refused: its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
-| Checkpoint       |              150 | A checkpoint carries a revision 119 plan, whose `keys` say under which slots its script storage stands (#9513), and a revision 100 snapshot. |
+| Checkpoint       |              145 | A checkpoint carries a revision 114 plan, whose type tests answer where their path leads to nothing (#9157), and a revision 100 snapshot. |
 
 Keep current numeric revisions only in this table. Other general documentation must link to this section instead of repeating the moving numbers; retain numeric revisions elsewhere only when they describe a clearly historical contract change or a separate independently versioned identifier.
 
@@ -229,15 +196,14 @@ The revisions:
 | Name | File | Holds |
 | --- | --- | --- |
 | `INSTRUCTION_PLAN_VERSION` | `src/plan/model.ts` | the plan's revision |
-| `GENERATED_TABLE_VERSION` | `src/plan/generated-table.ts` | the generated table's revision |
 | `RUNTIME_SNAPSHOT_VERSION`, `SAVE_VERSION` | `src/runtime/snapshot/snapshot-format.ts` | the snapshot's revision; the generated save's version, which moves with the snapshot it holds and with its envelope |
 | `CHECKPOINT_VERSION` | `src/runtime/snapshot/checkpoint-json.ts` | the checkpoint's revision |
 | `RUNTIME_ABI` | `src/runtime/entries/abi.ts` | the engine interface level; the file says when it moves |
 | `GENERATOR_VERSION` | `src/compiler/javascript/model.ts` | the generator's version; `tools/generated-comparison/version.mjs` says when it moves |
-| [Format evolution](#format-evolution)'s table | this document | the plan's, generated table's, snapshot's and checkpoint's revisions and their reasons |
+| [Format evolution](#format-evolution)'s table | this document | the plan's, snapshot's and checkpoint's revisions and their reasons |
 | `FRESH_STATE`, `recorded`, `PREFIXES`, `plays` | as above | the snapshot revision |
 | `CANONICAL`, `save` | `tests/runtime/save/save-envelope.test.ts` | the save version; the file's refusals name the version before it |
-| `outputs.txt` | `tests/fixtures/generator-version/` | the generator's record of each plan's outputs, renewed by a queue job when the plan's revision, the generated table's or `RUNTIME_ABI` moves: `node tools/generated-comparison/version.mjs write`, run on the agents' host, prints its command |
+| `outputs.txt` | `tests/fixtures/generator-version/` | the generator's record of each plan's outputs, renewed by a queue job when the plan revision or `RUNTIME_ABI` moves: `node tools/generated-comparison/version.mjs write`, run on the agents' host, prints its command |
 
 The stored forms around the session (kept sessions, a session transfer, the bridge) have revisions of
 their own, which `rg -n '^\s*(export )?const [A-Z_]*(VERSION|ABI|REVISION|FORMAT)[A-Z_]*\s*=' src player playground` lists.

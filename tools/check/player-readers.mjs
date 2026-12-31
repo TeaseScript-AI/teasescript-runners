@@ -46,7 +46,7 @@ const SITES = [
     "playground/package-catalog.ts",
     false,
     "a package's URL in the browser",
-    ["new URL(path, globalThis.location.href)"],
+    ["new URL(developmentPackageUrl(id, route), globalThis.location.href)"],
   ],
   [
     "playground/package-folder.ts",
@@ -65,7 +65,6 @@ const SITES = [
       "new URL(URL.canParse(named) ? named : `${scheme}://localhost`)",
     ],
   ],
-  ["playground/prepare-publications.ts", false, "the package root it is given", ["readdir(root)"]],
   [
     "playground/server.ts",
     true,
@@ -481,12 +480,6 @@ const SITES = [
       'new URL(sent.headers.location ?? "")',
       'new URL(sent.headers.location ?? "")',
     ],
-  ],
-  [
-    "tests/playground/playground-publication-store.test.ts",
-    false,
-    "the publications it made",
-    ["readdir(folder)", "readdir(part)", "readdir(part)"],
   ],
   [
     "tests/playground/playground-published-script.test.ts",

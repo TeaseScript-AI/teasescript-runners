@@ -7,7 +7,6 @@ export {
   GeneratedBuildRefused,
   loadBuildText,
   type ProgramFunction,
-  refuseOtherInterface,
 } from "./runtime/chain/build.js";
 export {
   createFreshGeneratedSession,

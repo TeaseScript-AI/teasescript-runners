@@ -437,7 +437,7 @@ export function useAnswerSubmission(host: {
     const action = presentedAction(host.session());
     if (action === null) return;
     const input = source === "input" ? "enter" : "send";
-    if (tenant.kind === "form") return void host.forms.commitField(action, input);
+    if (tenant.kind === "form") return host.forms.commitField(action, input);
     const text = composer.current();
     const route = routeComposerText(action, text);
     if (route === null) return showNotice(host.unansweredMessage());

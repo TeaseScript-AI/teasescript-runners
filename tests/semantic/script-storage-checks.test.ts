@@ -22,7 +22,7 @@ const test = skipping(baseTest, import.meta.url);
 
 const keyMessage = "Storage key must be a string.";
 const loadKeyMessage =
-  "Storage key must be a string. To compare the loaded value, load it on a line before this one, as in 'let value: string? = load(\"k\", default: null)', then use 'value == null'.";
+  "Storage key must be a string. To compare the loaded value, write 'let value: string? = load(\"k\", default: null)', then 'value == null'.";
 
 function binding(session: GeneratedRuntimeSession, name: string): SerializableRuntimeValue {
   const found = session.inspectState().chain[0]?.bindings.find((item) => item.name === name);
@@ -506,22 +506,4 @@ test("a member named load or default does not start a nested string in interpola
   assert.equal(control.filter((code) => code === "TSL005").length, 1, control.join());
   assert.deepEqual(diagnostics("load"), control);
   assert.deepEqual(diagnostics("default"), control);
-});
-
-test("the key 'lastVersion', written in quotes, is the language's in a save, a load and a delete", () => {
-  for (const [line, ...codes] of [
-    ['say load(("lastVersion"), default: "1")', "TSV087"],
-    ['delete "lastVersion"', "TSV087"],
-    // The problems of the values beside it are told in the same compile.
-    ['save "2.0.0" as "lastVersion"\nsave 1 as 2', "TSV087", "TSV038"],
-    ['save 3 as "lastVersion.seen"'],
-    ['save 3 as "lastversion"'],
-  ] as const) {
-    const { diagnostics } = compileSource(`${line}\nexit`);
-    assert.deepEqual(
-      diagnostics.map(({ code }) => code),
-      codes,
-      line,
-    );
-  }
 });

@@ -97,7 +97,6 @@ export type {
 export { interpreterEventProblem } from "./runtime/event-validation.js";
 export {
   admitScriptStorageEntries,
-  findScriptStorageEntry,
   validateScriptStorageEntries,
   type RuntimeScriptStorageEntrySnapshot,
 } from "./runtime/host-data/script-storage.js";
@@ -275,7 +274,6 @@ export {
   createSerializableList,
   createSerializableObject,
   createSerializableSet,
-  serializableEquals,
 } from "./runtime/values/serializable-values.js";
 export type {
   SerializableRuntimeList,

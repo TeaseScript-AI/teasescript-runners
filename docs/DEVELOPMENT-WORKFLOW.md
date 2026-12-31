@@ -291,9 +291,8 @@ see, without holding the Playroom back. Nothing he approved should change withou
 days building a design he then finds ugly. So a new design is first tried cheaply as a prototype, made with care for
 every element, and he sees it before it is built. A small touch that is easy to undo just lands, and he sees it
 afterwards, except on a screen he approved: there he sees it first, and only what is visibly broken is repaired without
-asking (owner, 2026-12-23). A picture in which only the pictured script is spelled anew, as the owner decided for the
-language, lands without that look (owner, 2026-12-31). Keep only as many prototypes open as he can look at, since each
-one falls further behind `main`. The steps that carry this out are means; they stand in [Design from the
+asking (owner, 2026-12-23). Keep only as many prototypes open as he can look at, since each one falls further behind
+`main`. The steps that carry this out are means; they stand in [Design from the
 function](ui/DESIGN-AND-REVIEW-UI.md#design-from-the-function), and how a maker and a sparring partner make a design in
 [Design by sparring](ui/DESIGN-AND-REVIEW-UI.md#design-by-sparring).
 

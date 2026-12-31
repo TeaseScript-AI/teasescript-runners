@@ -2,7 +2,7 @@
 // 16 and 32) and its long run (`long-families.txt`, 64 to 1,024) compiled them. The runs also compiled the repository's
 // exported work families (tests/helpers/type-core/families/), which the corpus does not copy.
 const rows = (k, f, sep = "\n") => Array.from({ length: k }, (_, i) => f(i)).join(sep);
-const sel = (i) => ["first", "last", "random()"][i % 3];
+const sel = (i) => ["first", "last", "random"][i % 3];
 const _balancedSum = (lo, hi) =>
   hi - lo === 1
     ? `a${lo}`
@@ -25,7 +25,7 @@ const own = {
     `${head}\nlet xs: integer?[] = [1]\nif choice { xs = [null] }\nif xs is integer[] {\n${rows(k, (i) => `xs.reverse()\nlet s${i}: integer = xs.${sel(i)}`)}\n}`,
   // W29-wide-ring read through a selection of a wide tested literal (and the plain selection without a test)
   "W29-wide-selection": (k) =>
-    `let flagHost = askBoolean "flag"\nlet i = 0\n${rows(k, (i) => `let a${i}: integer? = 1\nif flagHost { a${i} = null }`)}\nlet total: integer? = 0\nif total != null and ${rows(k, (i) => `a${i} != null`, " and ")} {\nwhile flagHost {\nlet xs = [${rows(k, (i) => `a${i}`, ", ")}]\nif xs is integer[] { total = xs.random() }\n${rows(k - 1, (i) => `a${i} = a${i + 1}`)}\na${k - 1} = total otherwise null\n}\n}`,
+    `let flagHost = askBoolean "flag"\nlet i = 0\n${rows(k, (i) => `let a${i}: integer? = 1\nif flagHost { a${i} = null }`)}\nlet total: integer? = 0\nif total != null and ${rows(k, (i) => `a${i} != null`, " and ")} {\nwhile flagHost {\nlet xs = [${rows(k, (i) => `a${i}`, ", ")}]\nif xs is integer[] { total = xs.random }\n${rows(k - 1, (i) => `a${i} = a${i + 1}`)}\na${k - 1} = total otherwise null\n}\n}`,
   "W29-wide-selection-plain": (k) =>
     `let flagHost = askBoolean "flag"\nlet i = 0\n${rows(k, (i) => `let a${i}: integer? = 1\nif flagHost { a${i} = null }`)}\nlet total: integer? = 0\nif total != null and ${rows(k, (i) => `a${i} != null`, " and ")} {\nwhile flagHost {\nlet xs = [${rows(k, (i) => `a${i}`, ", ")}]\ntotal = xs.first otherwise 0\n${rows(k - 1, (i) => `a${i} = a${i + 1}`)}\na${k - 1} = total otherwise null\n}\n}`,
 };
@@ -49,5 +49,5 @@ export const recorded = {
     ["node evidence/gate.mjs FILES...", "R/opus-m4-s10-u4a/REPRODUCE.md:7"],
   ],
   sources: 56,
-  sha256: "2ebd7fdcfe891c10daa20529a37c909368ef1b1c16ac83f49e421695839c237e",
+  sha256: "bdebdf55c369f222dac696c8783cef2b6c650b0660752f4eb338334e587f2c02",
 };

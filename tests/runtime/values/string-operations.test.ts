@@ -754,7 +754,7 @@ test("text operations have static result types", () => {
   assert.deepEqual(diagnostics('let t = "a"\nlet at: string = t.indexOf("a")\nexit'), [
     [
       "TSV041",
-      "'at' is declared as text (string), so it cannot take a whole number (integer) or null. To allow both, put the type before '=' in the declaration, as in ': string | integer | null'.",
+      "'at' is declared as text (string), so it cannot take a whole number (integer) or null. To allow both, declare it as 'let at: string | integer | null = t.indexOf(\"a\")'.",
       't.indexOf("a")',
     ],
   ]);
@@ -955,20 +955,17 @@ test("an operation that would make a text longer than any text can be fails with
 test("an error message cuts the script's text it quotes, and a text no check foresaw still fails with TSR084", (context) => {
   const key = "k".repeat(2_000);
   // (a key the compiler does not know, so that the run tells of the missing one)
-  const stock = 'let stock = dict{ "a": 1 }\nstock[["a"].random()] = 1\n';
+  const stock = 'let stock = dict{ "a": 1 }\nstock[["a"].random] = 1\n';
   const missing = playValid(`let key = "${key}"\n${stock}let count = stock[key]\nexit`).failure;
   assert.deepEqual(
     [missing?.code, missing?.message],
-    [
-      "TSR061",
-      `Dictionary has no key "${"k".repeat(1_024)}…". Check stock.contains(key) first, or give it a value for when it is missing, with stock.get(key, default: …).`,
-    ],
+    ["TSR061", `Dictionary has no key "${"k".repeat(1_024)}…". Check stock.contains(key) first.`],
   );
   const literal = playValid(`${stock}let count = stock["${key}"]\nexit`).failure;
   const cut = `"${"k".repeat(1_024)}…"`;
   assert.equal(
     literal?.message,
-    `Dictionary has no key ${cut}. Check stock.contains(${cut}) first, or give it a value for when it is missing, with stock.get(${cut}, default: …).`,
+    `Dictionary has no key ${cut}. Check stock.contains(${cut}) first.`,
   );
   const path = `${"d".repeat(2_000)}.tease`;
   const project = compileProject([
@@ -976,7 +973,10 @@ test("an error message cuts the script's text it quotes, and a text no check for
   ]);
   assert.ok(project.plan !== null);
   const noFile = firstStop(project.plan).session.view().failure;
-  assert.equal(noFile?.message, `Here comes '${"d".repeat(1_024)}…'. It is not written yet.`);
+  assert.equal(
+    noFile?.message,
+    `This call names the file '${"d".repeat(1_024)}…', but the project has no such file. Paths start at the package root, such as "rooms/hall.tease".`,
+  );
   // V8 says that a text is too long with this error.
   context.mock.method(String.prototype, "toUpperCase", () => {
     throw new RangeError("Invalid string length");

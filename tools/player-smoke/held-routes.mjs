@@ -7,7 +7,6 @@
  */
 export function heldRoutes(listener, matches) {
   const waiting = new Map();
-  const unended = new Map();
   const closed = new Set();
   const route = (request, ends) => {
     const path = new URL(request.url ?? "/", "http://host").pathname;
@@ -20,25 +19,14 @@ export function heldRoutes(listener, matches) {
         request.socket.destroy();
         return true;
       }
-      const begun = route(request, unended.keys());
-      if (begun !== undefined) {
-        const end = response.end.bind(response);
-        response.end = (...body) => unended.get(begun).push(() => end(...body));
-        return false;
-      }
       const end = route(request, waiting.keys());
       if (end === undefined) return false;
       waiting.get(end).push([request, response]);
       return true;
     },
     hold: (end) => waiting.set(end, []),
-    /** Lets `end`'s requests through, with the end of each answer held until `release`: a host still at work (#9606). */
-    holdEnd: (end) => unended.set(end, []),
-    requested: (end) => ((waiting.get(end) ?? unended.get(end))?.length ?? 0) > 0,
+    requested: (end) => (waiting.get(end)?.length ?? 0) > 0,
     release(end) {
-      const ends = unended.get(end) ?? [];
-      unended.delete(end);
-      for (const endsNow of ends) endsNow();
       const held = waiting.get(end) ?? [];
       waiting.delete(end);
       for (const [request, response] of held) listener(request, response);
@@ -50,7 +38,7 @@ export function heldRoutes(listener, matches) {
     },
     /** Releases every held request and stops closing any route. */
     clear() {
-      for (const end of [...waiting.keys(), ...unended.keys()]) this.release(end);
+      for (const end of waiting.keys()) this.release(end);
       closed.clear();
     },
   };

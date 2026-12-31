@@ -376,7 +376,7 @@ function argumentsOf(allocation: AllocationClass) {
   }
 }
 
-const PLAN_REQUEST = { source: { kind: "package", id: SCRIPT_ID } };
+const PLAN_REQUEST = { source: { kind: "package", id: SCRIPT_ID, plan: SCRIPT_ID } };
 
 /** Waits, delivering nothing, until `ready` holds. */
 async function until(ready: () => boolean, what: string): Promise<void> {

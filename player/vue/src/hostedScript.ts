@@ -1,6 +1,5 @@
 import { shallowRef, type ShallowRef } from "vue";
-import type { ReleaseName } from "../../../playground/package-catalog.js";
-import type { OtherPublication, PublishedBuild } from "../../publication/manifest.js";
+import type { OtherPublication, ReleaseName } from "../../../playground/package-catalog.js";
 import type { PlayerScriptDiagnostic } from "../../runtime/runtime-adapter.js";
 import type { RuntimePlayerProfileInput } from "../../../src/playback.js";
 import type { Problem } from "./start-and-end/ProblemCard.vue";
@@ -8,11 +7,10 @@ import type { ScriptFailure } from "./start-and-end/ScriptProblems.vue";
 // The composable's own type, though this type-only import closes a cycle: the text check and the session-work census
 // follow `player.<member>` through it to the code behind (#7477; docs/agents/BUILDER.md, "What reads the source").
 import type { PlayerSessionHost } from "./session/usePlayerSession";
-import type { PlayerSessionStart, PreparedRelease, ScriptSource } from "./session/sessionStart";
+import type { PlayerSessionStart, PreparedRelease } from "./session/sessionStart";
 import { endsQuietly, type PlayerBridge } from "../../runtime/player-bridge.js";
 import { BridgeRequestError, BridgeStartupError } from "../../engine-bridge/client.js";
 import type { ScriptIdentity } from "../../runtime/script-identity.js";
-import type { PlanMetadata } from "../../engine-bridge/plan-facts.js";
 
 export type { ScriptIdentity };
 
@@ -28,23 +26,27 @@ const PLAYROOM_ERROR_TITLE = "The Playroom ran into an error";
 const PLAYROOM_ERROR = "This Tease did not cause this. You can reload the page to try again.";
 
 /**
- * A package whose script does not compile (#2708): its errors, with the title and author of its header.
+ * A package whose published script (#2708) does not compile: its diagnostics, with the title and author of its header.
  */
 export interface PublishedHostScript {
   readonly identity: ScriptIdentity;
-  readonly errors: readonly PlayerScriptDiagnostic[];
+  readonly result: {
+    readonly kind: "notCompiled";
+    readonly diagnostics: readonly PlayerScriptDiagnostic[];
+  };
 }
 
 /**
  * A development package played by its generated build (#2831, #1695, the package address `?package=<id>`): the
- * package's id and its build as its manifest names it, whose files the engine's host loads from the development server
- * itself, with the title and author of its header and who gives the text of its `.tease` files.
+ * package's id, by which the engine's host loads the build from the development server itself, with the
+ * title and author of its header and its `.tease` files.
  */
 export interface GeneratedHostScript {
   readonly identity: ScriptIdentity;
-  readonly source: ScriptSource;
+  readonly files: readonly { readonly path: string; readonly source: string }[];
   readonly packageId: string;
-  readonly named: PublishedBuild;
+  /** The hash of the plan the server published with these files, which the build's must be. */
+  readonly plan: string;
   /** In a hosted frame, the kept identity of the build its parent bound, which the build's must be. */
   readonly build?: string;
 }
@@ -115,15 +117,14 @@ type Preparation =
       readonly issuer: PlayerBridge;
       /** Whether the plan contains a photo-capture or camera-view instruction (`PlanMetadata`, the host's). */
       readonly camera: boolean;
-      readonly keys: PlanMetadata["keys"];
       readonly identity: ScriptIdentity;
-      readonly source: ScriptSource;
+      readonly files: readonly { readonly path: string; readonly source: string }[];
       /** Makes a candidate's preparation the source a replacement prepares again (#6334); the page's own is already. */
       readonly remember: () => void;
     }
   | {
       readonly kind: "notCompiled";
-      readonly errors: readonly PlayerScriptDiagnostic[];
+      readonly diagnostics: readonly PlayerScriptDiagnostic[];
       readonly identity: ScriptIdentity;
     }
   /** This Playroom refuses the script for good: its publication's format, engine interface or table version differs. */
@@ -174,7 +175,9 @@ export function prepareHostedScript(
       // The title names the script where saved data of several scripts is listed.
       if (identity.value.title !== null) player.rememberScriptName(identity.value.title);
       if (prepared.kind === "notCompiled") {
-        const { errors } = prepared;
+        // Warnings are for the creator's tools, not the start page
+        // (docs/ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md "Session start and user activation").
+        const errors = prepared.diagnostics.filter((diagnostic) => diagnostic.severity === "error");
         failure.value = {
           title: "This Tease can't start",
           summary: errors.some((error) => error.code === UNREADABLE_FILE_CODE)
@@ -193,7 +196,7 @@ export function prepareHostedScript(
           case "prepared":
             return {
               start: startOf(next),
-              source: next.source,
+              sources: sourcesOf(next),
               remember: () => {
                 found.adopt();
                 identity.value = next.identity;
@@ -207,7 +210,6 @@ export function prepareHostedScript(
         plan: held.plan,
         issuer: held.issuer,
         camera: held.camera,
-        keys: held.keys,
         options: () => ({
           ...player.scriptStorageOptions(),
           // Captured at Start: the session keeps this zone, presentation, and clock until a Continue.
@@ -246,7 +248,7 @@ export function prepareHostedScript(
             }),
       });
       player
-        .prepareScript(prepared.plan, startOf(prepared), prepared.source, refused)
+        .prepareScript(prepared.plan, startOf(prepared), sourcesOf(prepared), refused)
         .catch((error: unknown) => {
           // Preparing the start page is the Playroom's own work: its exception is the Playroom error stop, once.
           if (!endsQuietly(error)) player.reportHostError(error);
@@ -258,6 +260,12 @@ export function prepareHostedScript(
       failure.value = openingFailure(error);
     });
   return { failure, identity };
+}
+
+function sourcesOf(held: {
+  readonly files: readonly { readonly path: string; readonly source: string }[];
+}): ReadonlyMap<string, string> {
+  return new Map(held.files.map((file) => [file.path, file.source]));
 }
 
 /**
@@ -272,33 +280,33 @@ async function prepareLoaded(
   if ("incompatible" in loaded)
     return { kind: "refused", problems: [{ message: loaded.incompatible }] };
   if ("generated" in loaded) {
-    const { identity, source, packageId, named, build } = loaded.generated;
+    const { identity, files, packageId, plan, build } = loaded.generated;
     const prepared = candidate
-      ? await player.prepareCandidatePackage(packageId, named, build)
-      : { ...(await player.prepareGeneratedPackage(packageId, named, build)), remember: () => {} };
+      ? await player.prepareCandidatePackage(packageId, plan, build)
+      : { ...(await player.prepareGeneratedPackage(packageId, plan, build)), remember: () => {} };
     const reply = prepared.result;
     switch (reply.kind) {
       case "prepared":
-        return preparation(reply, prepared.issuer, identity, source, prepared.remember);
+        return preparation(reply, prepared.issuer, identity, files, prepared.remember);
       case "incompatible":
         return { kind: "refused", problems: [{ message: reply.message }] };
       case "notCompiled":
         throw new PlayroomLoadError("A generated build prepared as a compilation.");
     }
   }
-  const { identity, errors } = loaded.published;
-  return { kind: "notCompiled", identity, errors };
+  const { identity, result } = loaded.published;
+  return { kind: "notCompiled", diagnostics: result.diagnostics, identity };
 }
 
 /**
- * A prepared plan with what Start needs of `prepare`'s reply: its token, the host that gave it, and its camera fact and
- * keys (`PlanMetadata`).
+ * A prepared plan with what Start needs of `prepare`'s reply: its token, the host that gave it, and its camera fact
+ * (`PlanMetadata`).
  */
 function preparation(
-  reply: { readonly plan: string; readonly metadata: Pick<PlanMetadata, "camera" | "keys"> },
+  reply: { readonly plan: string; readonly metadata: { readonly camera: boolean } },
   issuer: PlayerBridge,
   identity: ScriptIdentity,
-  source: ScriptSource,
+  files: readonly { readonly path: string; readonly source: string }[],
   remember: () => void,
 ): Preparation {
   return {
@@ -306,9 +314,8 @@ function preparation(
     plan: reply.plan,
     issuer,
     camera: reply.metadata.camera,
-    keys: reply.metadata.keys,
     identity,
-    source,
+    files,
     remember,
   };
 }

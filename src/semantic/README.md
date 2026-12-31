@@ -15,17 +15,14 @@ what it finds (the variables each block shares, the files each glob may pick) go
     functions.
   - `call-arguments.ts`: the arguments of calls.
   - `transfers.ts`: transfer targets and script references.
-  - `start-values.ts`: start values, and what a value that is set before the story may use (`startValuePart`).
-  - `header-version.ts`: what is wrong with a header's version.
-  - `enums.ts`: the entries of an enum and the uses of one. `enum-data.ts`: an enum's data as the type check reads it.
+  - `start-values.ts`: start values.
   - `unknown-names.ts`: what a name that is not known may have been meant as, for the messages.
   - `nearest-file.ts`: the project's file nearest to a path that no file has.
   - `initialization.ts`: the initialization check (TSV054).
-  - `owned-storage-key.ts`: the storage key that the language keeps for itself (TSV087).
   - `diagnostics.ts`: the pass's diagnostic codes, and which errors stop the type check (`stopsTypeCheck`).
   - `expressions.ts`: expressions read without evaluating them.
 - **Readers outside the pass:**
-  - `src/compiler.ts` (`stopsTypeCheck`, and `withEnumData` of `enum-data.ts` for the type check);
+  - `src/compiler.ts` (`stopsTypeCheck`);
   - the type checks, for the `VariableSite` type of `scope.ts` (`src/type-inference/backend.ts`).
 - **Imports:**
   - top-level modules, such as the AST, `src/project-globals.ts`, `src/project-paths.ts`,

@@ -54,12 +54,12 @@ test("a value kept in a new variable is read where the script reads it now (#807
     ["its own call, after a written number", `${DRAWN}let total = -1 + draw()`, true],
     [
       "a draw, after a list the text draws from",
-      'let points = [2, 3, 4, null]\nsay "${[10, 20, 30]} ${points.random() + 1}"',
+      'let points = [2, 3, 4, null]\nsay "${[10, 20, 30]} ${points.random + 1}"',
       true,
     ],
-    ["a draw, first", "let points = [4, null]\nlet total = points.random() + 1", false],
+    ["a draw, first", "let points = [4, null]\nlet total = points.random + 1", false],
     // (a draw changes nothing that is read after it)
-    ["after a draw", `${BOXES}say "\${boxes.random()} \${boxes[at] + 1}"`, false],
+    ["after a draw", `${BOXES}say "\${boxes.random} \${boxes[at] + 1}"`, false],
     ["a condition alone", `${BOXES}if boxes[at] + 1 > 3 {\nsay "x"\n}`, false],
     ["after a read", `${BOXES}let pair = [at, boxes[at] + 1]`, false],
   ] as const) {
@@ -69,7 +69,7 @@ test("a value kept in a new variable is read where the script reads it now (#807
   }
   // (a type has no fallback)
   messageWith(
-    'say "${[10, 20, 30]} ${hostValue.random() + 1}"',
+    'say "${[10, 20, 30]} ${hostValue.random + 1}"',
     " Keep the value in a new variable only when the script gets to it, and check that it is a number first.",
   );
   const typed = `let at = 0\n${NEXT}say "\${next()} \${hostValue[at] + 1}"`;

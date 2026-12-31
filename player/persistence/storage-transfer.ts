@@ -3,7 +3,6 @@ import type {
   SerializableRuntimeValue,
 } from "../../src/index.js";
 import { admitScriptStorageEntries } from "../../src/runtime/host-data/script-storage.js";
-import { plainRow } from "../../src/storage-slots.js";
 import {
   MAX_TEXT_LENGTH,
   serializeValidatedRuntimeJson,
@@ -79,9 +78,8 @@ export function playerRefusal(error: unknown, kind: "savedData" | "session"): St
 }
 
 export const STORAGE_TRANSFER_FORMAT = "teasescript-script-storage";
-// 3: each value in the row of its key (`src/storage-slots.ts`), before it under the key's text. 2: several scripts, each
-// with its scope, name, own photos, and values. 1: one script's scope, entries, and images.
-const VERSION = 3;
+// 2: several scripts, each with its scope, name, own photos, and values. 1: one script's scope, entries, and images.
+const VERSION = 2;
 // What a player reads for a refusal of a reader outside its closed list (`playerRefusal`).
 const SAVED_DATA_UNREADABLE =
   "This saved data could not be read. Export it again, then try importing the new file or text.";
@@ -329,7 +327,6 @@ export function storageBundle(document: Readonly<Record<string, unknown>>): Stor
     const script = parseScript(
       { scope: document["scope"], name: null, photos: [], entries: document["entries"] },
       new Set(),
-      plainRow,
     );
     const used = new Set(
       script.entries.flatMap((entry) => [...capturedMediaReferences(entry.value)]),
@@ -343,15 +340,14 @@ export function storageBundle(document: Readonly<Record<string, unknown>>): Stor
     scripts = [
       { ...script, photos: [...new Set(carried)].filter((reference) => used.has(reference)) },
     ];
-  } else if (document["version"] === 2 || document["version"] === VERSION) {
+  } else if (document["version"] === VERSION) {
     if (!hasExactly(document, ["format", "version", "scripts", "images"]))
       throw new Error("This saved data must have exactly format, version, scripts, and images.");
     const listed = document["scripts"];
     if (!Array.isArray(listed) || listed.length === 0)
       throw new StorageTransferError("This saved data contains no Teases.");
     const scopes = new Set<string>();
-    const rowOf = document["version"] === VERSION ? (key: string) => key : plainRow;
-    scripts = listed.map((script) => parseScript(script, scopes, rowOf));
+    scripts = listed.map((script) => parseScript(script, scopes));
   } else
     throw new StorageTransferError(
       "This Playroom can't read this version of the exported saved data.",
@@ -373,12 +369,8 @@ export function storageBundle(document: Readonly<Record<string, unknown>>): Stor
   return { scripts, images: decoded };
 }
 
-/** One script of a bundle, `rowOf` the row of an entry's key; any invalid value refuses the whole bundle. */
-function parseScript(
-  script: unknown,
-  scopes: Set<string>,
-  rowOf: (key: string) => string,
-): StorageBundleScript {
+/** One script of a bundle; any invalid value refuses the whole bundle. */
+function parseScript(script: unknown, scopes: Set<string>): StorageBundleScript {
   if (!isRecord(script) || !hasExactly(script, ["scope", "name", "photos", "entries"]))
     throw new Error(
       "A Tease of this saved data must have exactly scope, name, photos, and entries.",
@@ -405,8 +397,7 @@ function parseScript(
     if (own.has(reference)) throw new StorageTransferError(`A photo of ${label} is listed twice.`);
     own.add(reference);
   }
-  const entryRows = valid.map(({ key, value }) => ({ key: rowOf(key), value }));
-  return { scope, name, photos: [...own], entries: entryRows };
+  return { scope, name, photos: [...own], entries: valid };
 }
 
 /** A photo of an import, checked like a chosen image: its type read from its bytes, and decoded by the browser. */

@@ -9,8 +9,6 @@ const OTHER: ReadonlyMap<string, Value> = new Map<string, Value>([
   ["string", "red"],
   ["boolean", true],
 ]);
-/** The value put in for `kind`, as a script writes it. */
-export const otherText = (kind: string): string => JSON.stringify(OTHER.get(kind));
 /** So many parts of one value are tried, and so many kinds at each. */
 const PARTS = 12;
 const KINDS = 2;
@@ -21,10 +19,6 @@ export interface Swap {
   readonly path: Path;
   readonly kind: string;
 }
-
-/** One step into a value as a reader finds it: `.price`, or `[]` for each element of a list, a set or a dict. */
-export const stepText = (name: string | null): string =>
-  name === null ? "[]" : `.${/^\w+$/u.test(name) ? name : JSON.stringify(name)}`;
 
 function partsOf(value: Value): readonly (readonly [string | null, Value])[] {
   if (typeof value !== "object" || value === null) return [];

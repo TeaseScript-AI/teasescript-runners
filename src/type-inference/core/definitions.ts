@@ -645,7 +645,7 @@ export class DefinitionIndex {
   public constructor(
     readonly program: AnalysisInput,
     /**
-     * The selecting stores' targets by their place: where `first`, `last` or `random()` stands above the stored place,
+     * The selecting stores' targets by their place: where a `first`, `last` or `random` stands above the stored place,
      * an object's own property or an element (#1275); `null` for a store into or below a dict's `values` or `keys`, or
      * a removal from it, which makes no definition (#2378).
      */

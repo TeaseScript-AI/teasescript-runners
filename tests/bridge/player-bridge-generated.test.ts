@@ -37,6 +37,7 @@ import type {
 } from "../../player/engine-bridge/worker-host.js";
 import { NO_MARKS } from "../../player/debug/debug-history-marks.js";
 import { GeneratedSessionRefused } from "../../player/runtime/generated-session-refused.js";
+import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
 import { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import type {
   PlayerEvent,
@@ -195,7 +196,6 @@ const INTRODUCTION_KEYS = {
   ...PUBLICATION_KEYS,
   planToken: true,
   metadata: true,
-  keys: true,
   liveEventSequence: true,
   historyKey: true,
 } as const satisfies Carried<Introduction>;
@@ -1079,7 +1079,7 @@ for (const [backend, open] of [
 const stepTo =
   (fieldId: string): Answer =>
   (recorder, session, actionId) =>
-    recorder.request(session, "stepFormField", { actionId, fieldId, draft: null, option: null });
+    recorder.request(session, "stepFormField", { actionId, fieldId, draft: null });
 
 /** The composer's `text` for the waiting form's field `fieldId`, not committed. */
 const draftAt =
@@ -1237,9 +1237,9 @@ test("a session of generated code plays audio and video from the Playroom's load
 
 /** An outside edit of the stored value `key`; `value` may be one no storage holds, which the engine refuses. */
 const edit =
-  (key: string, value: unknown, expected: number): Step =>
+  (key: string, value: unknown): Step =>
   (recorder, session) =>
-    recorder.request(session, "applyStorageEdit", { key, value: asMalformed(value), expected });
+    recorder.request(session, "applyStorageEdit", { key, value: asMalformed(value) });
 
 /** The field `key` of a kept session's text as JSON, wherever its engine's format puts it: the first found. */
 function keptField(json: string, key: string): string | undefined {
@@ -1267,11 +1267,11 @@ test("a session of generated code starts with stored values, takes outside edits
     persistentScriptStorage: true,
   };
   // At the ask: an edit the session takes, and one whose value no storage holds.
-  const before = [edit("other", 11, 9), edit("other", { kind: "unknown" }, 11)];
+  const before = [edit("other", 11), edit("other", { kind: "unknown" })];
   const after: Step[] = [
     (recorder, session) => typed("7")(recorder, session, waitingFor(session).actionId),
     // `save level` waits for the host's write, which an edit does not pass.
-    edit("other", 12, 11),
+    edit("other", 12),
     (recorder, session) =>
       recorder.request(session, "completeStorageWrite", {
         actionId: pendingPlayerRuntimeStorageWrite(session.state)!.actionId,
@@ -2494,8 +2494,8 @@ test("a Start with a malformed stored value or stored file is refused by the Sta
     );
 });
 
-test("no host takes a build from a message, and a host loads only the builds it was given", async () => {
-  const { bundle, builds } = await sources();
+test("no host takes a build from a message, and a host loads only the builds it was given, of the plan the page loaded", async () => {
+  const { bundle, builds, fixture } = await sources();
   const bridge = await generatedInProcess(builds);
   try {
     // A build in the message, its module one that would throw at its import: refused by its arguments, unread.
@@ -2510,12 +2510,9 @@ test("no host takes a build from a message, and a host loads only the builds it 
         error.kind === "bridge" &&
         error.code === "arguments",
     );
-    // A build that is not named as a manifest names it is refused by its arguments, before a build is asked for.
+    // A plan hash of another form than the engine's is refused by its arguments, before a build is asked for.
     await assert.rejects(
-      bridge.client.request(
-        "prepare",
-        asMalformed({ source: { kind: "package", id: FIXTURE, named: { table: "wrong" } } }),
-      ),
+      bridge.client.request("prepare", { source: { kind: "package", id: FIXTURE, plan: "wrong" } }),
       (error: unknown) =>
         error instanceof BridgeRequestError &&
         error.kind === "bridge" &&
@@ -2528,8 +2525,20 @@ test("no host takes a build from a message, and a host loads only the builds it 
         error instanceof BridgeRequestError &&
         error.message === "The server has no generated build of package 'absent'.",
     );
-    // The connection goes on: the package it was given prepares.
+    // A build of another plan than the one the page loaded with the package's files is refused (#3155).
+    await assert.rejects(
+      bridge.client.request("prepare", {
+        source: { kind: "package", id: FIXTURE, plan: validatedPlanSha256(waitingPlan("wait")) },
+      }),
+      (error: unknown) =>
+        error instanceof BridgeRequestError &&
+        error.message ===
+          `The server's generated build of package '${FIXTURE}' is of other files than this page loaded.`,
+    );
+    // The connection goes on: the package it was given prepares, also against its own plan.
     assert.ok(await prepared(bridge, { kind: "package", id: FIXTURE }));
+    const plan = validatedPlanSha256(fixture.plan);
+    assert.ok(await prepared(bridge, { kind: "package", id: FIXTURE, plan }));
   } finally {
     bridge.client.terminate();
   }

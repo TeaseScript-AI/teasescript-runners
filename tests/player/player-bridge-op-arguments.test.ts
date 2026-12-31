@@ -19,7 +19,6 @@ import test from "node:test";
 import { NO_MARKS } from "../../player/debug/debug-history-marks.js";
 import { deliveryOwner } from "../../player/engine-bridge/delivery.js";
 import { BRIDGE_VERSION } from "../../player/engine-bridge/protocol.js";
-import { generatedBuildOf } from "../helpers/player/generated-builds.js";
 import { createSourcePosition, createSourceSpan } from "../../src/source.js";
 import type { OpAdmitted, OpName } from "../../player/engine-bridge/op-catalogue.js";
 import { playerBridgeOps, playerOpsContext } from "../../player/engine-bridge/player-ops.js";
@@ -73,7 +72,6 @@ const B: readonly Kind[] = ["boolean"];
 const O: readonly Kind[] = ["object"];
 const A: readonly Kind[] = ["array"];
 const NS: readonly Kind[] = ["string", "null"];
-const NN: readonly Kind[] = ["number", "null"];
 const ANY: readonly Kind[] = ["string", "number", "boolean", "null", "object", "array"];
 
 /** An op of one record form, with its fields' kinds; every field of `sample` is required unless `optional`. */
@@ -211,17 +209,15 @@ const ANSWER = <const T extends Readonly<Record<string, unknown>>>(answer: T) =>
     },
   );
 
-const NAMED = generatedBuildOf("exit").named;
 const ROWS = {
   prepare: record(
     { source: { kind: "package", id: "development-package" } },
     { source: O },
     {
-      // The closed list `prepare` admits: a package, with the build its manifest names and a bound build's identity or
-      // none, and
+      // The closed list `prepare` admits: a package, with its plan's hash and a bound build's identity or none, and
       // each development scenario.
       also: [
-        { source: { kind: "package", id: "development-package", named: NAMED } },
+        { source: { kind: "package", id: "development-package", plan: "0".repeat(64) } },
         { source: { kind: "package", id: "development-package", build: "identity" } },
         { source: { kind: "scenario", name: "opening" } },
         { source: { kind: "scenario", name: "camera" } },
@@ -445,15 +441,9 @@ const ROWS = {
   activateButton: answering({}, {}),
   stepFormField: carried(
     record(
-      { actionId: 1, fieldId: "f", draft: null, option: null },
-      { actionId: N, fieldId: S, draft: NS, option: NN },
-      {
-        also: [{ actionId: 1, fieldId: "f", draft: "d", option: 2 }],
-        rejected: {
-          "a fractional option": { actionId: 1, fieldId: "f", draft: null, option: 1.5 },
-          "a negative option": { actionId: 1, fieldId: "f", draft: null, option: -1 },
-        },
-      },
+      { actionId: 1, fieldId: "f", draft: null },
+      { actionId: N, fieldId: S, draft: NS },
+      { also: [{ actionId: 1, fieldId: "f", draft: "d" }] },
     ),
   ),
   dismissFormField: carried(record({ actionId: 1 }, { actionId: N })),
@@ -497,10 +487,7 @@ const ROWS = {
     { also: [{ actionId: 1, stored: false }] },
   ),
   // The engine validates the value (`invalidEdit`): the host admits any.
-  applyStorageEdit: record(
-    { key: "k", value: 1, expected: null },
-    { key: S, value: ANY, expected: ANY },
-  ),
+  applyStorageEdit: record({ key: "k", value: 1 }, { key: S, value: ANY }),
   // The engine validates the report (`invalidReport`): the host admits any record.
   reportMediaLoad: record(
     { mediaId: 0, report: { kind: "loaded", durationMs: 1 } },

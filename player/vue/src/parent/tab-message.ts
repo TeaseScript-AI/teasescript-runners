@@ -15,9 +15,6 @@ export interface Card {
   readonly waiting?: string;
 }
 
-/** What a screen reader hears while a room the player left, or one that closes, stores its last keep. */
-export const LAST_SAVE = "Finishing the last save…";
-
 /** How long a pressed button's work runs before the page says it waits, as the parent's "Opening…" does. */
 export const SLOW_MS = 400;
 
@@ -30,7 +27,6 @@ export function cardOf(view: Shown): Card | null {
   switch (view.kind) {
     case "playing":
     case "opening":
-    case "leaving":
     case "ending":
     case "checking":
     case "hallway":
@@ -81,7 +77,7 @@ function statusOf(view: Shown, card: Card | null): string {
     case "opening":
       return "Opening this Tease…";
     case "ending":
-      return LAST_SAVE;
+      return "Finishing the last save…";
     default:
       return "";
   }
@@ -90,13 +86,13 @@ function statusOf(view: Shown, card: Card | null): string {
 /**
  * Shows `view`'s card in `place` and its button, calling `act`, in `actionPlace` under it, and nothing for a passing
  * state (the hallway shows its waiting state). `status`, a region present from the page's start, announces each state's
- * words; the hallway's own it writes itself.
+ * words.
  */
 export function showTabMessage(
   place: HTMLElement,
   actionPlace: HTMLElement,
   status: HTMLElement,
-  view: Exclude<Shown, { readonly kind: "hallway" }>,
+  view: Shown,
   act: () => void,
 ): void {
   const card = cardOf(view);

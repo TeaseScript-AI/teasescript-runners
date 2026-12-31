@@ -39,7 +39,6 @@ export const ALLOWED_SOURCE: readonly {
       "src/interaction-completion.ts",
       "src/interaction-limits.ts",
       "src/language-facts.ts",
-      "src/lasting-id.ts",
       "src/loop-rules.ts",
       "src/message-markup.ts",
       "src/message-presentation.ts",
@@ -47,7 +46,6 @@ export const ALLOWED_SOURCE: readonly {
       "src/save-rules.ts",
       "src/shown-text-rules.ts",
       "src/speaker-terms.ts",
-      "src/storage-slots.ts",
       "src/web-url.ts",
     ],
   },
@@ -96,14 +94,6 @@ export const ALLOWED_SOURCE: readonly {
     reason:
       "The form of the hash a publication names its plan by (#3155), and Debug's recording of the page's rows (#3040)",
     modules: ["src/runtime/values/sha256.ts", "src/text-hash.ts"],
-  },
-  {
-    reason: "The reader of the source file a stop's line of code comes from (#6047)",
-    modules: [
-      "src/runtime/debug/source-sidecar.ts",
-      "src/source-sidecar.ts",
-      "src/token-classes.ts",
-    ],
   },
   {
     reason: "The Start context: the host's time zone and presentation, sampled in the page",

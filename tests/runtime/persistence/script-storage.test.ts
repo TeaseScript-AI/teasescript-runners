@@ -422,7 +422,7 @@ test("present loads skip side effects and blocking interactions in defaults", as
         'function backup { calls = calls + 1\nreturn "backup" }',
         `let fromFunction = ${load('"name"', "backup()")}`,
         `let fromPrompt = ${load('"name"', 'askText "Your name?"')}`,
-        `let fromRandom = ${load('"name"', '["a", "b"].random()')}`,
+        `let fromRandom = ${load('"name"', '["a", "b"].random')}`,
         "exit",
       ].join("\n"),
     );

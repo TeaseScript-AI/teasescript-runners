@@ -5,8 +5,8 @@ import type { StepOp } from "./projection-steps.js";
 /**
  * A projection's prefix (#3979), by its id in `ProjectionPrefixes`: its root, its parent's id (`-1` at a root), the
  * step its read's key takes there and its depth. Interned by parent and step discriminator, so `xs.first`, `xs.last`,
- * `xs.random()` and `xs[0]` are four prefixes on one key path, and `seed.first` and `seed.last` are two before either
- * is typed. A flat record, so the instrument's walk visits one record per prefix.
+ * `xs.random` and `xs[0]` are four prefixes on one key path, and `seed.first` and `seed.last` are two before either is
+ * typed. A flat record, so the instrument's walk visits one record per prefix.
  */
 export interface Prefix {
   readonly root: PlaceId;

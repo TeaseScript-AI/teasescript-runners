@@ -8,10 +8,6 @@
   "node": "v26.13.0",
   "job": "11240154569b74"
  },
- "recorded": {
-  "how": "node tools/test-runner/record-frozen.mjs dist/tests/bridge/player-bridge-generated.test.js, after a build",
-  "commit": "f81fa330fb8ac5c00886dd9fd3a593942b21ce34"
- },
  "omitted": [
   "events",
   "revision",
@@ -129,9 +125,9 @@
           "column": 13
          },
          "end": {
-          "offset": 158,
+          "offset": 156,
           "line": 4,
-          "column": 101
+          "column": 99
          }
         }
        }
@@ -159,8 +155,7 @@
       "incident": null,
       "history": [],
       "metadata": null,
-      "liveEventSequence": 0,
-      "keys": []
+      "liveEventSequence": 0
      }
     },
     "held": {
@@ -185,8 +180,7 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     },
-     "keys": []
+     }
     },
     "read": {
      "foreground": null,
@@ -247,8 +241,7 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     },
-     "keys": []
+     }
     },
     "read": {
      "foreground": null,
@@ -365,9 +358,9 @@
           "column": 13
          },
          "end": {
-          "offset": 158,
+          "offset": 156,
           "line": 4,
-          "column": 101
+          "column": 99
          }
         }
        }
@@ -395,8 +388,7 @@
       "incident": null,
       "history": [],
       "metadata": null,
-      "liveEventSequence": 2,
-      "keys": []
+      "liveEventSequence": 2
      }
     },
     "held": {
@@ -421,8 +413,7 @@
        "avatar": "Y",
        "fontFamily": "inherit"
       }
-     },
-     "keys": []
+     }
     },
     "read": {
      "foreground": null,

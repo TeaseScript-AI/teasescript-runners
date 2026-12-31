@@ -78,10 +78,7 @@ export class PlanControlFlow {
     });
   }
 
-  /**
-   * Where the runtime can continue after the instruction at `index`, in the plan's order of its ways; at a scene that is
-   * not there yet, where it could once the scene is there.
-   */
+  /** Where the runtime can continue after the instruction at `index`, in the plan's order of its ways. */
   public successors(index: number): readonly FlowSuccessor[] {
     const instruction = this.plan.instructions[index];
     if (instruction === undefined) return [];
@@ -124,12 +121,6 @@ export class PlanControlFlow {
         return [{ edge: GOTO, target: instruction.target }];
       case "transfer": {
         const { mode, destination } = instruction;
-        // A play stops at a missing scene. For the checks a `goto` there ends the story, and a `call` comes back, since
-        // what follows it runs once the scene is there (ADR 0022 §4.5).
-        if ("missing" in destination)
-          return [
-            mode === "call" ? { edge: RESUME, target: index + 1 } : { edge: EXIT, target: null },
-          ];
         const into: FlowSuccessor[] =
           "value" in destination
             ? [{ edge: { kind: "computed", mode }, target: null }]

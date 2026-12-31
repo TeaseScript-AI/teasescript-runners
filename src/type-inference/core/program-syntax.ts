@@ -1,18 +1,11 @@
 import type {
-  BinaryExpression,
   CallExpression,
   Expression,
   InteractionExpression,
   Program,
-  SwitchStatement,
   TypeTestExpression,
 } from "../../ast.js";
-import {
-  expressionParts,
-  testedPathSteps,
-  testsBothSides,
-  unwrap,
-} from "../../expression-children.js";
+import { expressionParts, testedPathSteps, unwrap } from "../../expression-children.js";
 import { listDraw } from "../../list-methods.js";
 import {
   changesAnything,
@@ -39,7 +32,7 @@ export function ungroupedCall(call: CallExpression): CallExpression {
 
 /**
  * Whether evaluating `node` itself may change or draw anything (with `changes`, a draw aside), as `effect-facts.ts`
- * decides it for the runtime: a call by its function or method, a list's `random()`, a text with values in it,
+ * decides it for the runtime: a call by its function or method, a read of a list's `random`, a text with values in it,
  * a tag query; an ask, a say or another command; anything else, a read, is pure.
  */
 export function acts(node: Expression, changes = false): boolean {
@@ -113,27 +106,13 @@ export interface ProgramSyntax {
   readonly union: boolean;
   /** Whether it holds a type test, `is T` in an expression or after `case`, wherever it stands (r4-577). */
   readonly typeTest: boolean;
-  /** The steps on the tested paths (`testedPathSteps`) of `is`, `==`, `!=` and `switch`, by their spans. */
+  /** The steps on the tested paths of `is` in an expression (`testedPathSteps`), by their spans. */
   readonly tested: readonly { readonly start: number; readonly end: number }[];
   /** The asks that name a selection field (`namesSelectionField`), by their spans. */
   readonly named: readonly { readonly start: number; readonly end: number }[];
 }
 
 const MEASURED = retainedModule<Program, ProgramSyntax>("program-syntax.MEASURED", "weakMap");
-
-/** The expressions whose paths `node` tests (V30 §13), so that the Tease goes on where one finds nothing. */
-export function testedBy(
-  node: TypeTestExpression | BinaryExpression | SwitchStatement,
-): readonly Expression[] {
-  switch (node.kind) {
-    case "typeTestExpression":
-      return [node.value];
-    case "switchStatement":
-      return [node.subject];
-    case "binaryExpression":
-      return testsBothSides(node.operator) ? [node.left, node.right] : [];
-  }
-}
 
 /**
  * A program's syntax by one walk of its parsed nodes, once per program: the walk whose nodes the analysis charges
@@ -173,15 +152,10 @@ export function programSyntax(program: Program): ProgramSyntax {
     if (fields["kind"] === "unionType") union = true;
     if (fields["kind"] === "typeTestExpression" || fields["kind"] === "switchTypeTest")
       typeTest = true;
-    if (
-      fields["kind"] === "typeTestExpression" ||
-      fields["kind"] === "binaryExpression" ||
-      fields["kind"] === "switchStatement"
-    )
-      // EVIDENCE: invariant: a parsed node of one of these kinds is that node.
-      for (const path of testedBy(value as TypeTestExpression | BinaryExpression | SwitchStatement))
-        for (const { span } of testedPathSteps(path))
-          tested.push({ start: span.start.offset, end: span.end.offset });
+    if (fields["kind"] === "typeTestExpression")
+      // EVIDENCE: invariant: a parsed node of this kind is a type test.
+      for (const { span } of testedPathSteps((value as TypeTestExpression).value))
+        tested.push({ start: span.start.offset, end: span.end.offset });
     // EVIDENCE: invariant: a parsed node of this kind is an interaction expression with its span.
     const ask =
       fields["kind"] === "interactionExpression" ? (value as InteractionExpression) : null;

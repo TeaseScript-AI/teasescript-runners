@@ -46,8 +46,8 @@ const cases: readonly (readonly [source: string, site: string, message: string])
   [
     'let n:integer?=1\nlet xs=[n,"x"]\nexit\n',
     '"x"',
-    "This list mixes a whole number (integer) and text (string). A list holds one type. To allow both, put the type before '=' in the declaration, " +
-      "as in ': (integer | string)[]'.",
+    "This list mixes a whole number (integer) and text (string). A list holds one type. To allow both, declare it " +
+      "as 'let xs: (integer | string)[] =[n,\"x\"]'.",
   ],
   [
     "let d:integer? dict=dict {}\nd=hostValue\nexit\n",
@@ -498,10 +498,10 @@ test("a store's check inside a dict or set literal tests its whole receiving typ
     ],
     // (a set literal's selected element is the place itself, as a list literal's)
     [
-      "let x:integer?[]=[1]\nx=set [hostValue, [2]].random()\nexit\n",
+      "let x:integer?[]=[1]\nx=set [hostValue, [2]].random\nexit\n",
       warned(
         "'x' holds whole numbers or null (integer?[])",
-        check("if hostValue is integer?[] { x=set [hostValue, [2]].random() }"),
+        check("if hostValue is integer?[] { x=set [hostValue, [2]].random }"),
       ),
     ],
     // (unchanged: a flat dict's value, a key, an element of a set's element, a list's and an object's)
@@ -573,7 +573,7 @@ test("a store's check inside a dict or set literal tests its whole receiving typ
     'let d:integer?[] set dict=dict {}\nif hostValue is integer?[] { d=dict {"a":set [hostValue]} }\nexit\n',
     'function f(p: integer?[] dict) {\n  say "x"\n}\nif hostValue is integer?[] { f(dict {"k":hostValue}) }\nexit\n',
     'let d=dict {"k":{x:1}}\nif hostValue is integer { d=dict {"k":{x:hostValue}} }\nexit\n',
-    "let x:integer?[]=[1]\nif hostValue is integer?[] { x=set [hostValue, [2]].random() }\nexit\n",
+    "let x:integer?[]=[1]\nif hostValue is integer?[] { x=set [hostValue, [2]].random }\nexit\n",
   ])
     assert.deepEqual(errors(followed), [], followed);
 });
