@@ -99,7 +99,7 @@ export interface AnalysisInput {
   isHost(id: PlaceId): boolean;
   /**
    * Whether the receiver of `steps[length]` below `root`, at the key of the steps before it, owns a step named like a
-   * built-in member (#3979): a receiver of a read the pass's ownership table owns (`OwnedInput`).
+   * built-in member (r4-581): a receiver of a read the pass was made with as its own (`OwnedInput`).
    */
   ownsAt(root: PlaceId, steps: readonly string[], length: number): boolean;
   /** A property access's step, by the projection its site makes (`CoreProgram.accessStep`). */

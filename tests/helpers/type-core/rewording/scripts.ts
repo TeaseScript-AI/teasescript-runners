@@ -248,7 +248,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      "let xs: integer?[] = [1, null]\nif xs[0] != null {\n  xs.sort()\n  say xs.random\n}\nexit\n",
+      "let xs: integer?[] = [1, null]\nif xs[0] != null {\n  xs.sort()\n  say xs.random()\n}\nexit\n",
   },
   {
     source:
@@ -360,7 +360,7 @@ const ROWS: readonly Row[] = [
   { source: "let z = 0\ntimer(async: true, duration: z s, repeat: true)\nexit\n" },
   { source: 'let a = toAbsoluteDateTime("2026-10-04T12:30:00Z")\nsay a.year\nexit\n' },
   { source: 'let a = askForm "Q", fields: {k: 1}, submit: {text: 5}\nsay "got"\nexit\n' },
-  { source: "global a = [1, 2]\nglobal g = a.random\nglobal h = { x: a.random }\nexit\n" },
+  { source: "global a = [1, 2]\nglobal g = a.random()\nglobal h = { x: a.random() }\nexit\n" },
   { source: "function f(v): integer {\n  if v {\n    return 1\n  }\n}\nsay f(false)\nexit\n" },
   { source: 'let s = [1]\nswitch s {\n  case 1..3 {\n    say "in"\n  }\n}\nsay "after"\nexit\n' },
   {

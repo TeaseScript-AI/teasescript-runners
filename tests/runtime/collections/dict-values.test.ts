@@ -153,11 +153,11 @@ test("reads, writes, and dict methods keep insertion order, and get gives the de
 
 test("a missing key, a key that is not text, and ${dict} fail with the fix", () => {
   // (drawn, so that the compiler does not know the key)
-  const toys = 'let toys = dict{ collar: "leather" }\nlet name = ["cuffs"].random\n';
+  const toys = 'let toys = dict{ collar: "leather" }\nlet name = ["cuffs"].random()\n';
   const missing = 'Dictionary has no key "cuffs". Check toys.contains(name) first.';
   // A computed key's read: dict-operations.test.ts, "a key the dict does not have fails, …".
   assert.deepEqual(failure(`${toys}let old = toys.remove(name)\nexit`), ["TSR061", missing]);
-  const counts = 'let counts = dict{ a: 1 }\ncounts[["a"].random] = 1\n';
+  const counts = 'let counts = dict{ a: 1 }\ncounts[["a"].random()] = 1\n';
   assert.deepEqual(failure(`${counts}counts["b"] += 1\nexit`), [
     "TSR061",
     'Dictionary has no key "b". Check counts.contains("b") first.',
@@ -682,7 +682,7 @@ test("get's default has the value type or is null, and types only the result", (
   // A null default gives an optional value, which a test narrows.
   const optional = [
     "let scores = dict{ anna: 3 }",
-    'let s = scores.get(["bea"].random, default: null)',
+    'let s = scores.get(["bea"].random(), default: null)',
     'let a = scores.get("anna", default: null)',
   ];
   assert.deepEqual(
@@ -721,7 +721,7 @@ test("get's default has the value type or is null, and types only the result", (
   // written union that holds both.
   const either = [
     "let scores = dict{ anna: 3 }",
-    'let u = scores.get(["bea"].random, default: "none")',
+    'let u = scores.get(["bea"].random(), default: "none")',
   ];
   assert.deepEqual(
     marked([...either, "if u is string {", '    say "Text: ${u}"', "}", "exit"].join("\n")),
@@ -731,7 +731,7 @@ test("get's default has the value type or is null, and types only the result", (
     says(
       [
         "let scores = dict{ anna: 3 }",
-        'let u: integer | string = scores.get(["bea"].random, default: "none")',
+        'let u: integer | string = scores.get(["bea"].random(), default: "none")',
         "if u is string {",
         '    say "Text: ${u}"',
         "}",
@@ -748,7 +748,7 @@ test("get's default has the value type or is null, and types only the result", (
     marked(
       [
         "let scores = dict{ anna: 3 }",
-        'if scores.get(["bea"].random, default: "0") == 0 {',
+        'if scores.get(["bea"].random(), default: "0") == 0 {',
         '    say "No score yet"',
         "} else {",
         '    say "Text is never a number"',
@@ -766,7 +766,7 @@ test("get's default has the value type or is null, and types only the result", (
         'for count in rounds.get("warmup", default: []) {',
         "    say count + 1",
         "}",
-        'say rounds.get(["cooldown"].random, default: []).length',
+        'say rounds.get(["cooldown"].random(), default: []).length',
         "exit",
       ].join("\n"),
     ),

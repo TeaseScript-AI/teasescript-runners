@@ -288,7 +288,7 @@ for (const form of ["release", "debug"] as const) {
       [
         "let items = [1]",
         "items.removeFirst()",
-        'say "${random()} ${items.random}", instant',
+        'say "${random()} ${items.random()}", instant',
         "exit",
       ].join("\n"),
       form,

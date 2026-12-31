@@ -122,7 +122,7 @@ test("a member is copied on insert, and first, last, random, and iteration give 
         "say holder",
         // Changing a read member changes only the copy, so the set keeps its members and their uniqueness.
         "holder.first.add(2)",
-        "holder.random.add(2)",
+        "holder.random().add(2)",
         "holder.last.add(1)",
         "let member = holder.first",
         "member.add(5)",
@@ -142,7 +142,7 @@ test("a member is copied on insert, and first, last, random, and iteration give 
 });
 
 // A read member is a computed copy. Changing it leaves the set's type alone (V30 §16).
-for (const selector of ["first", "last", "random"])
+for (const selector of ["first", "last", "random()"])
   test(`adding through a set's ${selector} copy does not decide the member type`, () => {
     assert.deepEqual(
       codes(`let s = set[[]]\ns.${selector}.add("x")\ns.add([1])\nexit`),

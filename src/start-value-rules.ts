@@ -18,7 +18,7 @@ export type StartValueUse =
   | { readonly kind: "itself" }
   /** A constant's `, default:`, which would assign it each time its declaration runs. */
   | { readonly kind: "default" }
-  /** `.random` on a list or set. */
+  /** `random()` of a list or set. */
   | { readonly kind: "random" }
   /** A list shown in `${...}`, which shows a random element. */
   | { readonly kind: "shownList" };
@@ -60,7 +60,7 @@ export function startValueMessage(owner: StartValueOwner, use: StartValueUse): s
     case "call":
       return `${subject} cannot call a function: ${before}. ${speaker ? plain : assignedFix}`;
     case "random":
-      return `${subject} cannot select a random element with '.random': ${before}. ${constant ? assignedFix : "Pick the element in the story instead."}`;
+      return `${subject} cannot select a random element with 'random()': ${before}. ${constant ? assignedFix : "Pick the element in the story instead."}`;
     case "shownList":
       return `${subject} cannot show a list in '\${...}', which selects a random element: ${before}. Show one element, as in '\${items[0]}'.`;
     case "itself":

@@ -104,11 +104,11 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
-{"kind":"runtimeFailure","sequence":6,"code":"TSR021","message":"A list cannot be used as this text. Select one element with \"${list}\" or list.random.","path":"main.tease","span":{"start":{"offset":140,"line":9,"column":21},"end":{"offset":147,"line":9,"column":28}}}
+{"kind":"runtimeFailure","sequence":6,"code":"TSR021","message":"A list cannot be used as this text. Select one element with \"${list}\" or list.random().","path":"main.tease","span":{"start":{"offset":140,"line":9,"column":21},"end":{"offset":147,"line":9,"column":28}}}
 ], "changed": {
 "nextEventSequence": 7,
 "status": "failed",
-"failure": {"code":"TSR021","message":"A list cannot be used as this text. Select one element with \"${list}\" or list.random.","path":"main.tease","span":{"start":{"offset":140,"line":9,"column":21},"end":{"offset":147,"line":9,"column":28}}}
+"failure": {"code":"TSR021","message":"A list cannot be used as this text. Select one element with \"${list}\" or list.random().","path":"main.tease","span":{"start":{"offset":140,"line":9,"column":21},"end":{"offset":147,"line":9,"column":28}}}
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":["a","b"]}}]}
 ]

@@ -1,5 +1,5 @@
 {
-"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/stores.test.js, after a build","commit":"7d929b7e3e5580536df41ffe305c82b0bce86d32","start":{"format":"teasescript-runtime-snapshot","version":100,"globals":[{"name":"hostValue","value":2}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/stores.test.js, after a build","commit":"2390e5941616f186aeeeb53f3b8b202659e70302","start":{"format":"teasescript-runtime-snapshot","version":100,"globals":[{"name":"hostValue","value":2}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
 "tests": {
 "a property store through a prepared reference stores a copy, as today's": [
 {"source": "let o = { x: 1 }\no.x = hostValue\nsay o, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":2}}, "ending": "halted", "operations": [
@@ -898,9 +898,9 @@
 "failure": {"code":"TSR018","message":"Cannot read 'hostValue.last': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":14,"line":0,"column":14}}}
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":23,"line":1,"column":0},"end":{"offset":27,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":25,"line":1,"column":0},"end":{"offset":29,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":517137701},
@@ -908,9 +908,9 @@
 "status": "halted"
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"set","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"set","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":23,"line":1,"column":0},"end":{"offset":27,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":25,"line":1,"column":0},"end":{"offset":29,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"set","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":517137701},
@@ -918,31 +918,31 @@
 "status": "halted"
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[]}}],
 "rng": {"algorithm":"xorshift32-v1","state":20260713},
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"set","items":[]}}}, "ending": "failed", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"set","items":[]}}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"set","items":[]}}],
 "rng": {"algorithm":"xorshift32-v1","state":20260713},
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":23,"line":1,"column":0},"end":{"offset":27,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":25,"line":1,"column":0},"end":{"offset":29,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":2714967881},
@@ -950,9 +950,9 @@
 "status": "halted"
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"set","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"set","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":23,"line":1,"column":0},"end":{"offset":27,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":25,"line":1,"column":0},"end":{"offset":29,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"set","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":2714967881},
@@ -960,31 +960,31 @@
 "status": "halted"
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[]}}],
 "rng": {"algorithm":"xorshift32-v1","state":123456789},
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"set","items":[]}}}, "ending": "failed", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"set","items":[]}}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"set","items":[]}}],
 "rng": {"algorithm":"xorshift32-v1","state":123456789},
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":23,"line":1,"column":0},"end":{"offset":27,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":25,"line":1,"column":0},"end":{"offset":29,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":248404469},
@@ -992,9 +992,9 @@
 "status": "halted"
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"set","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"set","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":23,"line":1,"column":0},"end":{"offset":27,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":25,"line":1,"column":0},"end":{"offset":29,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"set","items":[{"kind":"object","properties":[{"name":"x","value":1}]},{"kind":"object","properties":[{"name":"x","value":2}]},{"kind":"object","properties":[{"name":"x","value":3}]}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":248404469},
@@ -1002,26 +1002,26 @@
 "status": "halted"
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[]}}],
 "rng": {"algorithm":"xorshift32-v1","state":987654321},
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 }}
 ], "variables": []},
-{"source": "hostValue.random.x = 2\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"set","items":[]}}}, "ending": "failed", "operations": [
+{"source": "hostValue.random().x = 2\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"set","items":[]}}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"set","items":[]}}],
 "rng": {"algorithm":"xorshift32-v1","state":987654321},
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":16,"line":0,"column":16}}}
+"failure": {"code":"TSR019","message":"Cannot read 'hostValue.random()': 'hostValue' is empty. Check 'hostValue.length' first.","path":"main.tease","span":{"start":{"offset":0,"line":0,"column":0},"end":{"offset":18,"line":0,"column":18}}}
 }}
 ], "variables": []}
 ],
@@ -1502,9 +1502,9 @@
 ], "variables": []}
 ],
 "a prepared path's random step draws at its step, before a later key draws": [
-{"source": "hostValue.a.random[hostValue.b.random].x = 9\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"object","properties":[{"name":"a","value":{"kind":"list","items":[{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]}]}},{"name":"b","value":{"kind":"list","items":[0,1,2]}}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.a.random()[hostValue.b.random()].x = 9\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"object","properties":[{"name":"a","value":{"kind":"list","items":[{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]}]}},{"name":"b","value":{"kind":"list","items":[0,1,2]}}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":49,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":49,"line":1,"column":0},"end":{"offset":53,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"object","properties":[{"name":"a","value":{"kind":"list","items":[{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":9}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]}]}},{"name":"b","value":{"kind":"list","items":[0,1,2]}}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":213575646},
@@ -1512,9 +1512,9 @@
 "status": "halted"
 }}
 ], "variables": []},
-{"source": "hostValue.a.random[hostValue.b.random].x = 9\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"object","properties":[{"name":"a","value":{"kind":"list","items":[{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]}]}},{"name":"b","value":{"kind":"list","items":[0,1,2]}}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.a.random()[hostValue.b.random()].x = 9\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"object","properties":[{"name":"a","value":{"kind":"list","items":[{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]}]}},{"name":"b","value":{"kind":"list","items":[0,1,2]}}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":49,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":49,"line":1,"column":0},"end":{"offset":53,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"object","properties":[{"name":"a","value":{"kind":"list","items":[{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":9}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]}]}},{"name":"b","value":{"kind":"list","items":[0,1,2]}}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":2238813396},
@@ -1522,9 +1522,9 @@
 "status": "halted"
 }}
 ], "variables": []},
-{"source": "hostValue.a.random[hostValue.b.random].x = 9\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"object","properties":[{"name":"a","value":{"kind":"list","items":[{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]}]}},{"name":"b","value":{"kind":"list","items":[0,1,2]}}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.a.random()[hostValue.b.random()].x = 9\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"object","properties":[{"name":"a","value":{"kind":"list","items":[{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]}]}},{"name":"b","value":{"kind":"list","items":[0,1,2]}}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":45,"line":1,"column":0},"end":{"offset":49,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":49,"line":1,"column":0},"end":{"offset":53,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"object","properties":[{"name":"a","value":{"kind":"list","items":[{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":9}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]},{"kind":"list","items":[{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]},{"kind":"object","properties":[{"name":"x","value":0}]}]}]}},{"name":"b","value":{"kind":"list","items":[0,1,2]}}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":2078538413},
@@ -1567,9 +1567,9 @@
 "status": "halted"
 }}
 ], "variables": [{"name":"o","value":{"kind":"object","properties":[{"name":"x","value":2}]}}]},
-{"source": "hostValue.random.n += 1\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"n","value":1}]},{"kind":"object","properties":[{"name":"n","value":2}]},{"kind":"object","properties":[{"name":"n","value":3}]}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.random().n += 1\nexit", "fresh": {"seed":20260713,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"n","value":1}]},{"kind":"object","properties":[{"name":"n","value":2}]},{"kind":"object","properties":[{"name":"n","value":3}]}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":28,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":26,"line":1,"column":0},"end":{"offset":30,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[{"kind":"object","properties":[{"name":"n","value":2}]},{"kind":"object","properties":[{"name":"n","value":2}]},{"kind":"object","properties":[{"name":"n","value":3}]}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":517137701},
@@ -1577,9 +1577,9 @@
 "status": "halted"
 }}
 ], "variables": []},
-{"source": "hostValue.random.n += 1\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"n","value":1}]},{"kind":"object","properties":[{"name":"n","value":2}]},{"kind":"object","properties":[{"name":"n","value":3}]}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.random().n += 1\nexit", "fresh": {"seed":123456789,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"n","value":1}]},{"kind":"object","properties":[{"name":"n","value":2}]},{"kind":"object","properties":[{"name":"n","value":3}]}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":28,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":26,"line":1,"column":0},"end":{"offset":30,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[{"kind":"object","properties":[{"name":"n","value":1}]},{"kind":"object","properties":[{"name":"n","value":3}]},{"kind":"object","properties":[{"name":"n","value":3}]}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":2714967881},
@@ -1587,9 +1587,9 @@
 "status": "halted"
 }}
 ], "variables": []},
-{"source": "hostValue.random.n += 1\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"n","value":1}]},{"kind":"object","properties":[{"name":"n","value":2}]},{"kind":"object","properties":[{"name":"n","value":3}]}]}}}, "ending": "halted", "operations": [
+{"source": "hostValue.random().n += 1\nexit", "fresh": {"seed":987654321,"globals":{"hostValue":{"kind":"list","items":[{"kind":"object","properties":[{"name":"n","value":1}]},{"kind":"object","properties":[{"name":"n","value":2}]},{"kind":"object","properties":[{"name":"n","value":3}]}]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":1,"span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":28,"line":1,"column":4}}}
+{"kind":"exit","sequence":1,"span":{"start":{"offset":26,"line":1,"column":0},"end":{"offset":30,"line":1,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[{"kind":"object","properties":[{"name":"n","value":2}]},{"kind":"object","properties":[{"name":"n","value":2}]},{"kind":"object","properties":[{"name":"n","value":3}]}]}}],
 "rng": {"algorithm":"xorshift32-v1","state":248404469},
