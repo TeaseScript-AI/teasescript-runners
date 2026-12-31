@@ -440,6 +440,8 @@ what it types anyway: a word where a number is asked for, a half, a number far t
 
 - **A place that the plan shows safe is left out** (`knowledge.ts`): a divisor that is always 4, a list written with
   elements that nothing takes away.
+- **What a script only tests is left out:** `game["mood"] == "calm"`, `!=`, `is` and `switch` go on where nothing is
+  there.
 - **Two different answers to one question show how a value moves with it,** and so which answer brings it to the breaking
   value: for `100 / (2 * n - 90)` that is 45. Where the value does not move in a straight line, each new answer gives a
   better guess. A value that only takes the right one of many answers at random, such as a hash, stays out of reach.

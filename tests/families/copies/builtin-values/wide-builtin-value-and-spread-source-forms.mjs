@@ -14,7 +14,7 @@ const SPREADS = {
     ].join("\n"),
   solver: (size) =>
     [
-      'let flagHost = askChoice "flag"',
+      'let flagHost = askBoolean "flag"',
       "let out = outer().length",
       'function outer: string | integer { if flagHost { return "ok" }\nreturn get0().length }',
       ...Array.from(
@@ -30,13 +30,13 @@ const SPREADS = {
   property: (size) =>
     [
       `let choice = {text: "A", value: [${many(size, "1 + 0", ",")}]}`,
-      "let picked: integer = (askChoice [choice]).first",
+      "let picked: integer = (askChoice choice).first",
       "exit",
     ].join("\n"),
   choiceClass: (size) =>
-    `let result: string = askChoice [{text: "outer", value: (askChoice ${many(size, '"A"', ", ")})}]\nexit`,
+    `let result: string = askChoice {text: "outer", value: (askChoice ${many(size, '"A"', ", ")})}\nexit`,
   operationClass: (size) =>
-    `let result: integer = askChoice [{text: "outer", value: (max(${many(size, "1", ", ")}))}]\nexit`,
+    `let result: integer = askChoice {text: "outer", value: (max(${many(size, "1", ", ")}))}\nexit`,
 };
 const review = (source) =>
   source
@@ -80,5 +80,5 @@ export const recorded = {
     ],
   ],
   sources: 6,
-  sha256: "7f8f644ffb40cfc6c6985763670cb5136b13791046623047af7ac54784cef8d2",
+  sha256: "646203a298cb52bde850af4c870d2940a1ea4c182a538fd1e84e989c357df2b7",
 };

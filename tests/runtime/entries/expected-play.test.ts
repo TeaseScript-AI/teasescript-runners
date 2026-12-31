@@ -23,6 +23,7 @@ import {
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
 import type { SkippedRun } from "../../helpers/core-refusals.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
+import type { MalformedTable } from "../../helpers/malformed-table.js";
 import { loadPlay, playTrace } from "../../helpers/expected-play/trace.js";
 import { tableSpan } from "../../../src/plan/table-spans.js";
 import { planAnalyses } from "../../../src/plan/plan-analyses.js";
@@ -384,7 +385,7 @@ test("the load takes only a table of its own form, captured as plain data before
       loaded: loadPlay(plan, { module: `globalThis.${mark} = true;\n${module}`, table: given }),
     };
   };
-  const refused = async (given: unknown, message: RegExp) => {
+  const refused = async (given: MalformedTable, message: RegExp) => {
     const { mark, loaded } = load(given);
     await assert.rejects(loaded, message);
     assert.equal(Object.hasOwn(globalThis, mark), false, String(message));

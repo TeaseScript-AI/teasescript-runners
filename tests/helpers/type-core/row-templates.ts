@@ -425,14 +425,14 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
     'let r: time = askTime("q")',
     'let r: datetime = askDateTime("q")',
     'let r: string = askPassword("q", hint: "h")',
-    'let r: boolean = askChoice message: "q", true: "y", false: "n", prefill: true',
+    'let r: boolean = askBoolean "q", yesText: "y", noText: "n", prefill: true',
     "let r: integer = askChoice 1, 2, prefill: 2",
     'let r = askChoice back: "Back", [{value: "s", text: "S"}, {text: "C"}]',
     'speaker boss {\n  displayName: "Boss"\n}\nlet r = askText as boss("q")',
     'let r = askInteger as player "q"',
     "let r = askText",
     'say askText("q")',
-    'if askChoice("q") {\n  say "y"\n}',
+    'if askBoolean("q") {\n  say "y"\n}',
     'repeat askInteger("q") {\n  say "r"\n}',
     'let r = [1, 2][askInteger("q")]',
     'let r: string = hostValue otherwise askText("q")',
@@ -533,15 +533,9 @@ export const OPERAND_TEMPLATES: Readonly<
     title: ["let t = importText(title: hostValue)"],
     prefill: ["let t = importText(prefill: hostValue)"],
   },
-  showPermanentButtonStatement: {
-    text: ['showPermanentButton hostValue {\n  say "b"\n}'],
-    caption: ['showPermanentButton { text: hostValue } {\n  say "b"\n}'],
-    background: ['showPermanentButton "Go", background: hostValue {\n  say "b"\n}'],
-  },
+  showPermanentButtonStatement: { text: ['showPermanentButton hostValue {\n  say "b"\n}'] },
   showPermanentButtonExpression: {
     text: ['let b = showPermanentButton hostValue {\n  say "b"\n}'],
-    caption: ['let b = showPermanentButton { text: hostValue } {\n  say "b"\n}'],
-    background: ['let b = showPermanentButton "Go", background: hostValue {\n  say "b"\n}'],
   },
   waitStatement: {
     duration: ["wait hostValue"],
@@ -577,7 +571,6 @@ export const OPERAND_TEMPLATES: Readonly<
   deleteStatement: { key: ["delete hostValue"] },
   showButtonStatement: {
     label: ["showButton hostValue"],
-    caption: ["showButton { text: hostValue }"],
     background: ['showButton "Go", background: hostValue'],
     timeout: [
       'showButton "Go", timeout: hostValue',
@@ -586,7 +579,6 @@ export const OPERAND_TEMPLATES: Readonly<
   },
   showButtonExpression: {
     label: ["let d = showButton hostValue"],
-    caption: ["let d = showButton { text: hostValue }"],
     background: ['let d = showButton "Go", background: hostValue'],
     timeout: ['let d = showButton "Go", timeout: hostValue'],
   },
@@ -750,8 +742,8 @@ const EXPRESSION_OPERANDS: Readonly<
  * `.value`), each with the host global there.
  */
 const CHOICE_OBJECT_OPERANDS: Readonly<Record<string, readonly string[]>> = {
-  "askChoice.returnedText": ["let r = askChoice [{text: hostValue}]"],
-  "askChoice.value": ['let r = askChoice [{text: "t", value: hostValue}]'],
+  "askChoice.returnedText": ["let r = askChoice {text: hostValue}"],
+  "askChoice.value": ['let r = askChoice {text: "t", value: hostValue}'],
 };
 
 /**
@@ -769,8 +761,7 @@ const FORM_ARGUMENT_OPERANDS: Readonly<Record<string, readonly string[]>> = {
 
 /**
  * The positions no row cites, each with the host global there: a cue's position, and those that refuse an unknown
- * (#5691): a date or time prefill, `askForm`'s `onTimeout:` and a field's `optional:` (#5799), and the only option of
- * `askChoice` (V30 §20).
+ * (#5691): a date or time prefill, `askForm`'s `onTimeout:` and a field's `optional:` (#5799).
  */
 const UNCITED_OPERANDS = {
   playMediaStatement: {
@@ -782,7 +773,6 @@ const UNCITED_OPERANDS = {
     beforeEnd: ['let m = playAudio async "a.mp3" {\n  beforeEnd hostValue {\n    say "c"\n  }\n}'],
   },
   interactionExpression: {
-    "askChoice.only": ["let r = askChoice hostValue"],
     "askDate.prefill": ['let r = askDate("q", prefill: hostValue)'],
     "askTime.prefill": ['let r = askTime("q", prefill: hostValue)'],
     "askDateTime.prefill": ['let r = askDateTime("q", prefill: hostValue)'],

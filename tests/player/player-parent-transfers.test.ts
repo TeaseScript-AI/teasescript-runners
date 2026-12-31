@@ -26,6 +26,8 @@ import {
   storageTransferText,
 } from "../../player/persistence/storage-transfer.js";
 import { inProcessBridge } from "../helpers/bridge/in-process.js";
+import { OLDER_LEVELS, OTHER_LEVELS } from "../helpers/interface-levels.js";
+import { otherInterface } from "../../src/runtime/entries/abi.js";
 import {
   generatedBuildOf,
   heldBuildOf,
@@ -40,7 +42,7 @@ import {
 // The parent page's export and import over its database (#5456, 78050): the owner's points 1 and 3 (75415) and the
 // look's two import cases (74540), through the functions the Playroom's own dialogs call on the parent's page.
 
-const SCRIPT = 'say "One."\nlet next = askChoice ["Next"]\nexit\n';
+const SCRIPT = 'say "One."\nlet next = askChoice "Next"\nexit\n';
 const PHOTO = "captured-media:12345678-1234-4234-8234-123456789abc:1";
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const BUILD = generatedBuildOf(SCRIPT);
@@ -528,11 +530,13 @@ test("a room's refusal takes Continue from that room's session at that kept revi
   );
 });
 
-test("the build authority refuses the code of another engine interface in the table loader's words", () => {
+test("the build authority refuses the code of an engine interface the engine does not run in the table loader's words, and takes each it runs", () => {
   const { code } = BUILD.named;
-  assert.throws(() => buildAuthority({ ...code, runtimeAbi: code.runtimeAbi + 1 }), {
-    message: `The generated table needs engine interface ${code.runtimeAbi + 1}; this runtime has ${code.runtimeAbi}.`,
-  });
+  for (const runtimeAbi of OTHER_LEVELS)
+    assert.throws(() => buildAuthority({ ...code, runtimeAbi }), {
+      message: otherInterface("The generated table", runtimeAbi),
+    });
+  for (const runtimeAbi of OLDER_LEVELS) assert.ok(buildAuthority({ ...code, runtimeAbi }));
 });
 
 test("a session whose save ended is refused at its import's review, also with its exit event left out, and nothing changes; kept, its export is not offered", async () => {

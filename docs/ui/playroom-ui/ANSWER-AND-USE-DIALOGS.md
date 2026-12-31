@@ -109,7 +109,7 @@ Standard keyboard behavior is:
 - `Enter` submits; while an answer is on its way, Enter and Send do nothing and the composer keeps its text;
 - `Shift+Enter` inserts a newline;
 - Space in the empty composer activates the preselected button: a `showButton`, or the button that `prefill:` of
-  `askChoice` preselects; without one, and while an answer is on its way, it does nothing, and while a
+  `askChoice` or `askBoolean` preselects; without one, and while an answer is on its way, it does nothing, and while a
   text, number, or date field waits it types. In a composer with text, Space types, also while nothing is asked. A
   focused button keeps its own Space: it activates that button, and a focused form toggle flips without submitting the
   form. With focus on the conversation, a message or a link in it, Space does what it does in the empty composer, short

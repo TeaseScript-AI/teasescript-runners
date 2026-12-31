@@ -12,6 +12,7 @@ import { compileProject } from "../../src/compiler.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { inProcessBridge } from "../helpers/bridge/in-process.js";
+import type { MalformedTable } from "../helpers/malformed-table.js";
 import { admittedForGenerated } from "../helpers/player/worker-topology.js";
 import { buildOfPlan, packageOf } from "../helpers/player/generated-builds.js";
 
@@ -361,7 +362,7 @@ test("Step and Run read no basis: each sent before an earlier one's reply applie
 
 test("a stop has no foreground action; in a timer's block the waiting ask is suspended, an observation ahead is recorded, and Now's next is the stop", async () => {
   const block = forms(
-    'timer async 250 ms { say "tick", instant }\nlet go = askChoice ["Go"]\nsay "done", instant\nexit',
+    'timer async 250 ms { say "tick", instant }\nlet go = askChoice "Go"\nsay "done", instant\nexit',
   );
   const at = await host(block);
   const session = await start(at.bridge, at.token, true);
@@ -499,7 +500,10 @@ test("the debug form is fetched once per held plan, again after a failed fetch, 
       if (asked !== "debug") return MAIN.release;
       if (!malformed) return MAIN.debug;
       malformed = false;
-      return { ...MAIN.debug, table: JSON.stringify({ ...table, runtimeAbi }) };
+      return {
+        ...MAIN.debug,
+        table: JSON.stringify({ ...table, runtimeAbi } satisfies MalformedTable),
+      };
     });
     const plan = await prepared(corrected);
     await assert.rejects(corrected.client.request("loadDebugForm", { plan }), String(runtimeAbi));

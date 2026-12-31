@@ -81,7 +81,7 @@ test("interaction definitions preflight each field against remaining aggregate b
   // The label is the button's only authored definition string.
   const exact = interactionPlan("button", {
     kind: "button",
-    text: "x".repeat(MAX_INTERACTION_AGGREGATE_UTF8_BYTES),
+    buttonLabel: "x".repeat(MAX_INTERACTION_AGGREGATE_UTF8_BYTES),
     accessibleName: defaults.button,
   });
   const tooLong = structuredClone(exact);
@@ -95,7 +95,7 @@ test("interaction definitions preflight each field against remaining aggregate b
   );
   const tooLongUi = tooLongInteraction.ui;
   // EVIDENCE: fixture extends only the button label beyond the aggregate byte limit.
-  (tooLongUi as { text: string }).text += "x";
+  (tooLongUi as { buttonLabel: string }).buttonLabel += "x";
   assert.equal(validateInstructionPlan(tooLong).valid, false);
 
   const options = Array.from({ length: MAX_INTERACTION_OPTION_ENTRIES }, (_, index) => ({
@@ -166,7 +166,7 @@ test("interaction definitions preflight each field against remaining aggregate b
 test("explicit accessible names must contain non-whitespace content", () => {
   const malformed = interactionPlan("button", {
     kind: "button",
-    text: "Continue",
+    buttonLabel: "Continue",
     accessibleName: defaults.button,
   });
   const interaction = malformed.instructions[0];
@@ -188,7 +188,7 @@ test("an oversized accessible name or choice value is refused by the plan valida
     "a".repeat(MAX_INTERACTION_AGGREGATE_UTF8_BYTES - otherAuthoredText.length + 1);
   const button = interactionPlan("button", {
     kind: "button",
-    text: "Continue",
+    buttonLabel: "Continue",
     accessibleName: defaults.button,
   });
   const hugeAccessible = structuredClone(button);

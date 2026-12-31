@@ -11,6 +11,7 @@ import {
 import { validateInstructionPlan } from "../../src/plan/validation.js";
 import { loadBuild } from "../../src/runtime/chain/build.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
+import type { MalformedTable } from "../helpers/malformed-table.js";
 
 // A name's lasting ID on its way from the source to the generated table (V30 §14).
 
@@ -55,10 +56,16 @@ test("a play refuses a table with a lasting ID by its version, and one that hide
   });
   assert.equal(generatedTableFault(table), null);
   const wanted = " must have the version for the lasting IDs in it";
-  assert.equal(generatedTableFault({ ...table, version: GENERATED_TABLE_VERSION }), wanted);
+  assert.equal(
+    generatedTableFault({ ...table, version: GENERATED_TABLE_VERSION } satisfies MalformedTable),
+    wanted,
+  );
   const plain = tableOf(compileValidPlan(SOURCE.replaceAll(/~[0-9a-z]{5}/gu, "")));
   assert.equal(plain.version, GENERATED_TABLE_VERSION);
-  assert.equal(generatedTableFault({ ...plain, version: LASTING_ID_TABLE_VERSION }), wanted);
+  assert.equal(
+    generatedTableFault({ ...plain, version: LASTING_ID_TABLE_VERSION } satisfies MalformedTable),
+    wanted,
+  );
 });
 
 test("plan validation refuses a lasting ID of another form", () => {

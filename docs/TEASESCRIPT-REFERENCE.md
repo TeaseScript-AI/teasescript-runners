@@ -521,7 +521,7 @@ end
   [§30](specifications/accepted-syntaxes-v30.md#30-script-endings)
 
 ```tease
-if askChoice "Stop now?" { exit }
+if askBoolean "Stop now?" { exit }
 ```
 
 ### File header: `---`
@@ -753,45 +753,42 @@ let count = askInteger("How many?", prefill: 3) + 1
 let start = askTime as mistress "When?", prefill: toTime("20:00")
 ```
 
-### `askBooleans`
+### `askBoolean`, `askBooleans`
 
-**Syntax:** `askBooleans "question", texts: list, prefill: list, cancel: t`
+**Syntax:** `askBoolean "question", yesText: t, noText: t, prefill: b` ·
+`askBooleans "question", texts: list, prefill: list, cancel: t`
 
-- **Gives:** a `boolean[]`, or with `cancel:` a `boolean[]?`.
+- **Gives:** a `boolean`; `askBooleans` a `boolean[]`, or with `cancel:` a `boolean[]?`.
 - **Fails:** lists of different lengths; `hint:` or `timeout:`.
-- **Status:** Implemented · [§20](specifications/accepted-syntaxes-v30.md#multiple-boolean-choices). `askChoices`
-  replaces it
+- **Status:** Implemented · [boolean](specifications/accepted-syntaxes-v30.md#boolean-input). `askChoice` and
+  `askChoices` replace them
   ([questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)); the
-  build of #1111 removes it.
+  build of #1111 removes them.
 
 ```tease
+let ready = askBoolean "Ready?", yesText: "Sure!", noText: "No"
 let picked = askBooleans "Which?", texts: ["Crop", "Cane"], prefill: [true, false]
 ```
 
 ### `askChoice`
 
-**Syntax:** `askChoice "yes/no question"` · `askChoice option, option, …, message: "question", prefill: value` ·
-`askChoice(…)` · `askChoice as speaker prose …`; an option is a value, `key: "Text"`, `5: "Five"`, `true: "Sure"`,
+**Syntax:** `askChoice option, option, …, message: "question", prefill: value` · `askChoice(…)` ·
+`askChoice as speaker prose …`; an option is a value, `key: "Text"`, `5: "Five"`,
 `{ text: t, value: v, background: c }`, or a list or set
 
 - **Takes:** options in one statement. An option without a key returns itself; `name: "Text"` returns `"name"`; a
   choice object returns its `value`, else its `text`. A list or set gives one button per element. The optional
   `message:`, before or after the options, asks the question; `bubble` or `prose` before the options shows it so.
-  Without options the buttons are "Yes" and "No"; the question is then the one text, literal or with `${…}`, or
-  `message:`.
-- **Gives:** the chosen value with its type, `true` or `false` for Yes and No; mixed types need a declared union.
-  `prefill:` marks a button; it never answers by itself.
-- **Fails:** no buttons, as an empty list; one option that is no list or set, or of an unclear type (`showButton` is
-  one button; `message:` asks a question); nested lists; `bubble` or `prose` without a question; `choose` (now
-  `askChoice`).
-- **Status:** Partly built: `disabled:` and a dict as buttons are not built (#1111), nor is an entry of an enum or a
+- **Gives:** the chosen value with its type; mixed types need a declared union. `prefill:` marks a button; it never
+  answers by itself.
+- **Fails:** no buttons (today); nested lists; `bubble` or `prose` without `message:`; `choose` (now `askChoice`).
+- **Status:** Partly built: the yes/no buttons and `disabled:` are not built (#1111), nor is an entry of an enum or a
   thing of a class as a `value` ([ADR
   0018](decisions/0018-first-standard-library-poc-contract.md#askchoice)) ·
   [§19](specifications/accepted-syntaxes-v30.md#19-choices),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
 ```tease
-let ready = askChoice "Ready?"
 let rounds = askChoice 5, 10, 15, message: "How many rounds?", prefill: 10
 let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { text: "Corner" }]
 ```
@@ -846,9 +843,8 @@ let picture = askImage("Show me your setup", allowSkip: true) otherwise "images/
 
 - **Gives:** waits until the player clicks, types the label or presses Space; as a value, the time waited. A timeout
   ends the wait without a message. When the same statement immediately repeats the same label, a last-moment press can
-  count on the next beat. A number may change if the label contains a letter and nothing was said between beats. The
-  text may be a button object `{ text: t, background: c }`.
-- **Fails:** a timeout without a unit or not above 0; a `background:` that is no opaque colour.
+  count on the next beat. A number may change if the label contains a letter and nothing was said between beats.
+- **Fails:** a timeout without a unit or not above 0.
 - **Status:** Partly built: an option before `text:` in the parentheses is not built (#7574) ·
   [§21](specifications/accepted-syntaxes-v30.md#21-blocking-button)
 
@@ -858,15 +854,14 @@ let waited = showButton "Continue", timeout: 30 s
 
 ### Permanent buttons
 
-**Syntax:** `showPermanentButton "Text" { }` · `…, background: c, persist: true, priorityInterrupt: true { }` ·
+**Syntax:** `showPermanentButton "Text" { }` · `…, persist: true, priorityInterrupt: true { }` ·
 `let button = showPermanentButton …` · `button.remove()`
 
 - **Takes:** `persist:` and `priorityInterrupt:` must be the literal `true` or `false`.
 - **Gives:** a button that stays; a click interrupts at the next safe point, runs the block, then resumes. Without
   `persist: true`, a `goto` (also to a local label) or `end` removes it; a `call` keeps it. `exit` removes all.
   With `priorityInterrupt: true` the block also interrupts the block of a timer, button, sound or video that lacks it.
-  The text may be a button object `{ text: t, background: c }`.
-- **Fails:** no block; a `background:` that is no opaque colour; `removePermanentButton` (now `button.remove()`).
+- **Fails:** no block; `removePermanentButton` (now `button.remove()`).
 - **Status:** Partly built: `disabled:` is not built (#1111) ·
   [§28](specifications/accepted-syntaxes-v30.md#28-permanent-buttons),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
@@ -1603,7 +1598,7 @@ let nickname: string? = load("nickname", default: null)
 
 ```tease
 if lastVersion < "2.0.0" {
-    let bonus = askChoice "Do you want five points to start with?"
+    let bonus = askBoolean "Do you want five points to start with?"
     if bonus { save 5 as "points" } else { save 0 as "points" }
     save "2.0.0" as "lastVersion"
 }

@@ -13,6 +13,7 @@ import { heldList, type Held } from "./core-refusals.js";
 const LISTED: readonly Held[] = [
   { file: "tests/language-tooling/export-text.test.ts", test: "the compiler checks exportText's arguments, it gives no value, and its name is reserved", issue: 2720 },
   { file: "tests/player/button-backgrounds.test.ts", test: "computed choice objects preserve source evaluation order, typed matching and captured colours", issue: 6582 },
+  { file: "tests/player/button-backgrounds.test.ts", test: "invalid and transparent authored backgrounds fail statically or before publishing a computed interaction", issue: 2720 },
   { file: "tests/player/permanent-buttons.test.ts", test: "a block a parameter default shows may change variables when the script waits", issue: 6140 },
   { file: "tests/player/permanent-buttons.test.ts", test: "a choice that mixes a permanent button with another value suggests no unwritable type", issue: 4552, kind: "differs" },
   { file: "tests/player/permanent-buttons.test.ts", test: "deeply nested button text is checked without exhausting the native stack", issue: 2720 },
@@ -23,7 +24,7 @@ const LISTED: readonly Held[] = [
   { file: "tests/player/player-speaker.test.ts", test: "player is a speaker without a declaration, whose own messages show no name", issue: 2819 },
   { file: "tests/player/player-speaker.test.ts", test: "player.copyFrom(playerProfile) replaces the player's person fields and keeps the rest", issue: 2819 },
   { file: "tests/player/player-speaker.test.ts", test: "the player and the player profile have compile errors that name the form that exists", issue: 2720 },
-  { file: "tests/player/preselected-buttons.test.ts", test: "askChoice takes prefill: once, after its options, and a yes/no question's is true or false", issue: 2720 },
+  { file: "tests/player/preselected-buttons.test.ts", test: "askChoice takes prefill: once, after its options, and askBoolean's prefill is true or false", issue: 2720 },
   { file: "tests/player/show-button-timeout.test.ts", test: "a timeout the compiler cannot know fails at runtime before the button appears", issue: 2720, kind: "differs" },
   { file: "tests/player/show-button-timeout.test.ts", test: "the compiler rejects a timeout it can see is invalid and names the fix", issue: 2720 },
   { file: "tests/player/show-popup.test.ts", test: "the compiler checks showPopup's arguments and its value, and its name is reserved", issue: 2720 },

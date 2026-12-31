@@ -8,19 +8,22 @@ import type {
   PropertyAccessExpression,
   SayParts,
   ShowButtonParts,
-  ShowPermanentButtonParts,
   Statement,
   TagQueryExpression,
   TimerParts,
 } from "./ast.js";
 
-/** Whether an ask keeps all its named arguments in written order: `askForm` and `askBooleans`. */
+/** Whether an ask keeps all its named arguments in written order: `askForm`, `askBoolean`, and `askBooleans`. */
 function hasNamedAskArguments(expression: InteractionExpression): boolean {
-  return expression.interactionKind === "form" || expression.interactionKind === "booleans";
+  return (
+    expression.interactionKind === "form" ||
+    expression.interactionKind === "boolean" ||
+    expression.interactionKind === "booleans"
+  );
 }
 
 /**
- * The arguments of `askForm` or `askBooleans` in written order, by name: the question, which comes first,
+ * The arguments of `askForm`, `askBoolean`, or `askBooleans` in written order, by name: the question, which comes first,
  * as `message`, then the named arguments.
  */
 export function namedAskArguments(
@@ -148,7 +151,7 @@ export function expressionChildren(expression: Expression): readonly Expression[
     case "timerExpression":
       return timerOperands(expression);
     case "showPermanentButtonExpression":
-      return permanentButtonOperands(expression);
+      return [expression.text];
   }
 }
 
@@ -308,7 +311,7 @@ export function statementExpressions(statement: Statement): readonly Expression[
     case "timerStatement":
       return timerOperands(statement);
     case "showPermanentButtonStatement":
-      return permanentButtonOperands(statement);
+      return [statement.text];
     case "playMediaStatement":
       return mediaOperands(statement);
     case "showImageStatement":
@@ -360,11 +363,6 @@ export function expressionParts(expression: Expression): readonly Expression[] {
 
 function showButtonOperands(parts: ShowButtonParts): readonly Expression[] {
   return [parts.label, ...showButtonOptions(parts).map((option) => option.value)];
-}
-
-/** A permanent button's operands in source evaluation order. */
-export function permanentButtonOperands(parts: ShowPermanentButtonParts): readonly Expression[] {
-  return parts.background === null ? [parts.text] : [parts.text, parts.background];
 }
 
 /** The expression inside any parentheses around it. */

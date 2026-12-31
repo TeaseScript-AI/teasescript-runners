@@ -7,6 +7,7 @@ import { tableSpan } from "../../../src/plan/table-spans.js";
 import { loadBuild } from "../../../src/runtime/chain/build.js";
 import { createFreshGeneratedSession } from "../../../src/runtime/chain/session.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
+import type { GeneratedTable } from "../../../src/plan/generated-table.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import type { PlainData } from "../../helpers/generated-play/record.js";
 import { loadPlay } from "../../helpers/expected-play/trace.js";
@@ -788,7 +789,7 @@ test("a play whose blocks do not fit its code is a defect at its entry: a swappe
   if (play?.kind !== "playMedia") throw new Error("media-cue-pass begins with its play.");
   const { places } = fixture.table;
   const operand = { instruction: 1, span: tableSpan(play.file.span) };
-  const table = { ...fixture.table, places: [...places, operand] };
+  const table = { ...fixture.table, places: [...places, operand] } satisfies GeneratedTable;
   const program: typeof fixture.program = (rt) =>
     fixture.program({
       ...rt,

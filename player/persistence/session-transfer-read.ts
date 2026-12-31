@@ -7,12 +7,7 @@ import {
   identifiesSave,
   saveEnvelopeRefusal,
 } from "../../src/playback.js";
-import {
-  positiveSafeInteger,
-  RUNTIME_ABI,
-  SAVE_FORMAT,
-  SAVE_VERSION,
-} from "../../src/session-formats.js";
+import { positiveSafeInteger, SAVE_FORMAT, SAVE_VERSION } from "../../src/session-formats.js";
 import {
   isWellFormedCapturedMediaReference,
   validCapturedMediaRecord,
@@ -332,17 +327,17 @@ export function restoreRefusal(error: unknown, checkpointJson: string): StorageT
  */
 function revisionRefused({ code, path }: CheckpointErrorInfo, checkpoint: unknown): boolean {
   if (!isRecord(checkpoint)) return false;
-  const other = (value: unknown, own: number) => positiveSafeInteger(value) && value !== own;
   // A checkpoint naming another format as text is taken as another version's, whatever renamed it.
   if (code === "TSK001" && path === "$.format") return typeof checkpoint["format"] === "string";
-  if (code === "TSK001" && path === "$.version") return other(checkpoint["version"], SAVE_VERSION);
-  const saved = checkpoint["code"];
+  const { version, code: saved } = checkpoint;
+  if (code === "TSK001" && path === "$.version")
+    return positiveSafeInteger(version) && version !== SAVE_VERSION;
   return (
     code === "TSK005" &&
     path === "$.code.runtimeAbi" &&
-    checkpoint["version"] === SAVE_VERSION &&
+    version === SAVE_VERSION &&
     isRecord(saved) &&
-    other(saved["runtimeAbi"], RUNTIME_ABI)
+    positiveSafeInteger(saved["runtimeAbi"])
   );
 }
 

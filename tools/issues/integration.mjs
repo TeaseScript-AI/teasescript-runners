@@ -146,6 +146,7 @@ const FETCH = ["fetch", "-q", "--no-tags", "--no-write-fetch-head", "--no-auto-m
 // contracts (#6019, #8139).
 const NUMBERS = "^(export )?const ([A-Z0-9_]+_)?(VERSION|REVISION|ABI) = [0-9]+;$";
 const NUMBERED = ["src", "player", "playground"];
+const INTERFACE = "src/runtime/entries/abi.ts";
 const USAGE = `usage:
   node tools/issues/integration.mjs check LIST [--wait M] [--fill-after]
   … integration.mjs assemble LIST [--dry-run | --local] [--fill-after]
@@ -256,7 +257,8 @@ assemble  squash each head onto main's tip as one commit "<title> (#N)" (a title
           out), refuse two changes touching one path unless the later one's head descends from the earlier one's (a
           stack: it adds what it holds beyond that head and the main it holds) or Git joins them in one of
           ${Object.keys(LINE_LISTS).join(", ")}
-          (lists, which check judges as joined), and two changes, or one and main,
+          (lists, which check judges as joined), a change that moves the oldest interface level (OLDEST_RUNTIME_ABI)
+          and does not leave it at the level its commit has, and two changes, or one and main,
           that give one number of the accepted record to two entries or leave a pointer or index row of it wrong (drop
           too: its pages merge by union, so git calls it no conflict; check's quick checks judge it on the same
           commits), push the branch, open the pull
@@ -1100,12 +1102,30 @@ function squashTree(ctx, tip, head, below) {
   return from.refusal === undefined ? mergeTree(ctx, tip, head, from.base) : from;
 }
 
-/** Why `change` cannot be squashed, from what `squashTree` gave, as `build` and `land` refuse it; or undefined. */
-function squashRefusal(change, { conflicts, refusal }) {
+/** Why `change` cannot land on `tip`, from what `squashTree` gave, as `build` and `land` refuse it; or undefined. */
+function squashRefusal(ctx, tip, change, { tree, conflicts, refusal }) {
   if (refusal !== undefined) return `${change.key}: ${refusal}`;
   if (conflicts !== undefined)
     return `${change.key} does not merge onto main cleanly: ${conflicts.join(", ")}`;
-  return undefined;
+  return staleOldest(ctx, tip, change, tree);
+}
+
+/**
+ * The refusal of `tree`, `change` as it lands on `tip`, where it moves the oldest interface level to another than its
+ * level; or undefined. One rebased over a change that raised the level alone can take the next level and leave the oldest
+ * at that change's, whose code then loads and stops midway (#9492).
+ */
+function staleOldest(ctx, tip, change, tree) {
+  const [before, after] = [tip, tree].map((rev) =>
+    Object.fromEntries(numbersAt(ctx, rev, [INTERFACE]).map(({ name, value }) => [name, value])),
+  );
+  const { OLDEST_RUNTIME_ABI: oldest, RUNTIME_ABI: level } = after;
+  if (oldest === undefined || oldest === before.OLDEST_RUNTIME_ABI || oldest === level)
+    return undefined;
+  return (
+    `${change.key}: OLDEST_RUNTIME_ABI becomes ${oldest} while RUNTIME_ABI is ${level}: a change that moves the ` +
+    `oldest level leaves it at the new one: set it to ${level} (${INTERFACE})`
+  );
 }
 
 /**
@@ -1119,7 +1139,7 @@ function build(ctx, changes, main, stamps = []) {
     // A change stacked on an earlier one of the list adds what it holds beyond that one's head and the main it holds.
     const below = headBelow(ctx, changes, index);
     const squash = squashTree(ctx, tip, change.head, below);
-    const refused = squashRefusal(change, squash);
+    const refused = squashRefusal(ctx, tip, change, squash);
     if (refused !== undefined) return { refusal: refused, commits };
     const { tree } = squash;
     if (tree === ctx.git(["rev-parse", `${tip}^{tree}`]))
@@ -1556,7 +1576,7 @@ function chainOf(ctx, changes, main, head, number) {
   const refusals = changes.flatMap((change, index) => {
     const sha = commits[index];
     const squash = squashTree(ctx, `${sha}^`, change.head, headBelow(ctx, changes, index));
-    const refused = squashRefusal(change, squash);
+    const refused = squashRefusal(ctx, `${sha}^`, change, squash);
     if (refused !== undefined) return [refused];
     return squash.tree === ctx.git(["rev-parse", `${sha}^{tree}`])
       ? []

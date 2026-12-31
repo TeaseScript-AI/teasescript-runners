@@ -1,5 +1,16 @@
 // The Playroom browser smoke's hosted scenario: the playground's parent page frames the Playroom of another origin and
 // keeps its Tease's session and saved values (docs/DATA-AND-API.md "The parent's port").
+//
+// A module of one's own (PLAYER_SMOKE_EXTRA, tools/player-browser-smoke.mjs) imports what these scenarios open, start and
+// continue a room with, from `${process.env.SX_CHECKOUT}/tools/player-smoke/scenarios/hosted.mjs` in a queue job:
+//
+//   await withHostedServer(async (parent) => {
+//     await driver.navigate(cdp, `${parent}/?package=kept-session`);
+//     await startKept(cdp); // Start, until its choice shows and the parent has a session
+//     await cdp.call("Page.reload"); // leaves the room, as these scenarios do
+//     const room = await enter(cdp, "continue"); // the context of the new room, for `inFrame` and `waitInFrame`
+//     await waitInFrame(cdp, room, `!!${choice("One point")}`);
+//   });
 import { createServer } from "node:http";
 import { framedListener, parentListener } from "../../../dist/playground/parent-host.js";
 import {
@@ -34,7 +45,7 @@ import { startSmokeServer } from "../server.mjs";
 import { POINTERS, withPointers } from "./keyboard.mjs";
 
 /** The hallway's button for `entry` in `room`'s group, while it takes a press. */
-const HALLWAY = (entry, room = "normal") =>
+export const HALLWAY = (entry, room = "normal") =>
   `.hallway:not([hidden]) [data-hallway-entry="${entry}"][data-hallway-room="${room}"]:not([aria-disabled])`;
 /** The open Restart question's title, as its dialog is named. */
 const RESTART_TITLE = `document.getElementById(document.querySelector('[data-restart-confirm]').getAttribute('aria-labelledby')).textContent.trim()`;
@@ -720,8 +731,9 @@ async function chooseText(cdp, dialog, field) {
   );
 }
 
-const choice = (label) =>
-  `[...document.querySelectorAll('[data-foreground-controls] button')].find((button) => button.textContent.trim() === '${label}')`;
+/** The room's choice named `label`, as an expression for `inFrame` and `waitInFrame`. */
+export const choice = (label) =>
+  `[...document.querySelectorAll('[data-foreground-controls] button')].find((button) => button.textContent.trim() === ${JSON.stringify(label)})`;
 
 /** Runs `action` in the page it is evaluated in at each change while a dialog is open there. */
 const DIALOG_WATCH = (action) =>
@@ -1327,11 +1339,12 @@ function firstChange(before, after) {
 }
 
 /**
- * Runs `run` with the origin of a parent page over a second smoke server, which serves the framed Playroom, the routes
- * both hold (`heldRoutes`), each the end of a package route, and a function after which the Playroom's server answers
- * its next `/player/hosting.json` with 503. The parent's launch has `launch` as its Debug field (`parentListener`).
+ * Runs `run` with the origin of a parent page over a second smoke server, which serves the framed Playroom and the test
+ * packages alone, the routes both hold (`heldRoutes`), each the end of a package route, and a function after which the
+ * Playroom's server answers its next `/player/hosting.json` with 503. The parent's launch has `launch` as its Debug field
+ * (`parentListener`).
  */
-async function withHostedServer(run, launch) {
+export async function withHostedServer(run, launch) {
   const { server } = await startSmokeServer();
   const [served] = server.listeners("request");
   const holds = heldRoutes(
@@ -1406,7 +1419,8 @@ async function playroomFrame(cdp) {
   return world.result.executionContextId;
 }
 
-async function inFrame(cdp, context, expression) {
+/** The value of `expression` in the room whose execution context is `context` (`enter`). */
+export async function inFrame(cdp, context, expression) {
   const response = await cdp.call("Runtime.evaluate", {
     expression,
     contextId: context,
@@ -1417,7 +1431,8 @@ async function inFrame(cdp, context, expression) {
   return response.result.result.value;
 }
 
-function waitInFrame(
+/** Waits until `expression` is true in the room whose execution context is `context` (`enter`). */
+export function waitInFrame(
   cdp,
   context,
   expression,
@@ -1512,18 +1527,26 @@ const card = (kind) => `document.querySelector('.tab-message')?.dataset.tabView 
 const frames = (cdp) => evaluate(cdp, "return document.querySelectorAll('iframe').length");
 
 /**
- * Presses the hallway's `entry` in the tab of `cdp` and waits until its room is ready (`data-room`); resolves with the
- * room's execution context.
+ * Presses the hallway's `entry`, "start" or "continue" ("restart" asks first), in the tab of `cdp` and waits until its
+ * room is ready (`data-room`); resolves with the room's execution context.
  */
-async function enter(cdp, entry, failure = `The hallway did not offer ${entry}`, room = "normal") {
+export async function enter(
+  cdp,
+  entry,
+  failure = `The hallway did not offer ${entry}`,
+  room = "normal",
+) {
   await waitFor(cdp, `!!document.querySelector('${HALLWAY(entry, room)}')`, 15_000, failure);
   await physicalClick(cdp, HALLWAY(entry, room));
   await roomReady(cdp, `${failure}: its room did not open`);
   return playroomFrame(cdp);
 }
 
-/** Presses the hallway's Start in the tab of `cdp` and waits until the room's choice is kept. */
-async function startKept(cdp) {
+/**
+ * Presses the hallway's Start of `kept-session` in the tab of `cdp` and waits until the room's choice shows and the
+ * parent has a session.
+ */
+export async function startKept(cdp) {
   const frame = await enter(cdp, "start");
   await waitInFrame(cdp, frame, `!!${choice("One point")}`);
   await waitUntil(cdp, async () => (await parentRows(cdp)).kept, 8_000, "No session kept");
@@ -1553,8 +1576,11 @@ export async function hostedDefaultFocusScenario() {
   );
 }
 
-/** The hallway of the tab of `cdp` offers Continue, which goes on at the kept choice of visit 1: the committed selection. */
-async function continuesKept(cdp, failure) {
+/**
+ * The hallway of the tab of `cdp` offers Continue of `kept-session`, which goes on at the kept choice of visit 1: the
+ * committed selection.
+ */
+export async function continuesKept(cdp, failure) {
   const frame = await enter(cdp, "continue", failure);
   await waitInFrame(
     cdp,

@@ -164,7 +164,7 @@ function playerInteractionForeground(action: PlayerInteraction): PlayerForegroun
       return Object.freeze({
         kind: "show-button",
         accessibleName,
-        label: action.ui.text,
+        label: action.ui.buttonLabel,
         ...(action.ui.background === undefined ? {} : { authoredFill: action.ui.background }),
       });
     case "popup":
@@ -633,12 +633,7 @@ export function playerRuntimePermanentButtons(
   if (state.status !== "running" && state.status !== "waiting") return Object.freeze([]);
   return Object.freeze(
     state.permanentButtons.map((button) =>
-      Object.freeze({
-        buttonId: button.buttonId,
-        label: button.text,
-        ...(button.background === undefined ? {} : { authoredFill: button.background }),
-        busy: button.busy,
-      }),
+      Object.freeze({ buttonId: button.buttonId, label: button.text, busy: button.busy }),
     ),
   );
 }

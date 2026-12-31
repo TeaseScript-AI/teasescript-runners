@@ -138,7 +138,7 @@ const COMMAND_OPTIONS: Readonly<Record<string, readonly [readonly string[], stri
   ],
   showPermanentButton: [
     PERMANENT_BUTTON_OPTIONS,
-    'let b = showPermanentButton "Stop", background: "gold", persist: true, priorityInterrupt: true {\n    say "Stopped."\n}',
+    'let b = showPermanentButton "Stop", persist: true, priorityInterrupt: true {\n    say "Stopped."\n}',
   ],
   playAudio: [
     MEDIA_ARGUMENTS.slice(1),

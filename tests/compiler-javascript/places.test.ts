@@ -7,7 +7,7 @@ import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import type { InstructionPlan } from "../../src/plan/model.js";
 import { sourceFile } from "../../src/plan/program-facts.js";
 import { tableSpan } from "../../src/plan/table-spans.js";
-import { RUNTIME_ABI } from "../../src/runtime/entries/library.js";
+import { RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
 import { skipping } from "../helpers/core-refusals.js";
 import { planAnalyses } from "../../src/plan/plan-analyses.js";
 import { readGeneratedTable } from "../../src/plan/read-program-facts.js";
