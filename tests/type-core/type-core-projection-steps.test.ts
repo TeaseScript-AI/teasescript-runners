@@ -46,7 +46,7 @@ test("each projection's step resolves as the base dispatches its name, and keys 
     "say o.element",
     "say xs.first",
     "say xs.last",
-    "say xs.random",
+    "say xs.random()",
     "say xs[0]",
     "for x in xs { say x }",
     "say xs.length",
@@ -73,7 +73,7 @@ test("each projection's step resolves as the base dispatches its name, and keys 
       "property 'element 'element false element",
       "selection element first false first",
       "selection element last false last",
-      "selection element random true random",
+      "selection element random() true random()",
       "index element index false index",
       "iteration iteration iteration false iteration",
       "length length length false length",
@@ -85,7 +85,7 @@ test("each projection's step resolves as the base dispatches its name, and keys 
     ]),
   );
   // (four siblings on one key path, each its own prefix; a syntax reader's step is its projection's own)
-  const reads = ["xs.first", "xs.last", "xs.random", "xs[0]"].map((text) => {
+  const reads = ["xs.first", "xs.last", "xs.random()", "xs[0]"].map((text) => {
     const start = source.indexOf(`say ${text}`) + 4;
     return program.placeBySite.get(siteKey({ file: 0, start, end: start + text.length }))!;
   });

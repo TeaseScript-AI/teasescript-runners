@@ -323,8 +323,8 @@ test("the camera view as a value is held through a save, shown in a say, and its
 
 test("tag queries find the photos captures add to the image catalog, through saves and restores, as their rows state", async () => {
   await plays("capture-tags", "halted", ["first"]);
-  // Without a photo no image matches the pick, which fails.
-  await plays("capture-tags", "failed", ["last"]);
+  // Without a photo no image matches the pick, which shows none.
+  await plays("capture-tags", "halted", ["last"]);
   const played = await playFixture("capture-tags", {
     fresh: FRESH,
     operations: [run, capture(photo("test-photo-b")), run, capture(photo("test-photo-h")), run],

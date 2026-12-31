@@ -160,7 +160,7 @@ export const TRACE_CASES: readonly (TraceCase & { readonly slug: string })[] = [
     source: lines(
       'let first = "A"',
       'let tools = ["paddle", "cane"]',
-      'say "${first} with ${tools.random}", instant',
+      'say "${first} with ${tools.random()}", instant',
       "exit",
     ),
   },

@@ -41,8 +41,8 @@ const STEPS = {
     { value: (v) => LIST(v, 3), before: ["let i = 0"], spelled: "[i]", read: "index" },
     { value: (v) => DICT({ k: v }), before: ['let key = "k"'], spelled: "[key]", read: "index" },
   ],
-  // (`.random` selects anew, so no tested path names it: a read `carry` refuses)
-  element: [{ value: (v) => LIST(v, v), before: [], spelled: ".random", read: "selection" }],
+  // (`.random()` selects anew, so no tested path names it: a read `carry` refuses)
+  element: [{ value: (v) => LIST(v, v), before: [], spelled: ".random()", read: "selection" }],
 } satisfies Record<PathStep["kind"], readonly Step[]>;
 
 /** A supplying edge: the lines that make `b` from the tested `a`, and how `b`'s read reaches the tested path. */

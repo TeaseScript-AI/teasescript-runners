@@ -7,7 +7,7 @@ speaker guide {
 speaker guide
 
 let greetings = ["Welcome", "Hello", "Good evening"]
-let greeting = greetings.random
+let greeting = greetings.random()
 let qualities = set["focus", "patience", "focus"]
 let score = 1
 

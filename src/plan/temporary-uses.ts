@@ -269,9 +269,9 @@ function killedTemporaries(instruction: Instruction): KilledTemporaries {
     case "prepareInteractionSpeaker":
       return sets(instruction.destinationTemporary);
     case "prepareReference":
-      return instruction.answer === undefined
+      return instruction.reached === undefined
         ? sets(instruction.destinationTemporary)
-        : sets(instruction.destinationTemporary, instruction.answer.temporaryId);
+        : sets(instruction.destinationTemporary, instruction.reached);
     case "clearTemporary":
       return { ids: new Set([instruction.temporaryId]), set: false };
     case "clearTemporaries":
