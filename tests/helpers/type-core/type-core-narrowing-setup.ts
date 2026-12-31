@@ -7,7 +7,7 @@ import { type CorePass } from "../../../src/type-inference/core/answers.js";
 import { coreRequest } from "../type-core-analysis.js";
 import { narrowingAt, narrowingPass, nodeAt } from "./type-core-narrowing.js";
 
-export const FLAG = 'let flagHost = askChoice "flag"';
+export const FLAG = 'let flagHost = askBoolean "flag"';
 export const NULLABLE = [FLAG, "let n = 1", "if flagHost { n = null }"];
 
 export interface Analysed {

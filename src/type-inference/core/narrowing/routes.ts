@@ -195,22 +195,6 @@ export class NarrowingRoutes extends RouteEntries {
   #saves: { readonly keys: ReadonlySet<string>; readonly computed: boolean } | null = null;
 
   /**
-   * Whether `node` stands on the straight run from the start of the program or of its function: no test, other branch or
-   * call stands before it there, and no block that may run on it. What a function's caller tested is not told.
-   */
-  public straightTo(node: FlowNode): boolean {
-    this.#work.charge("exactQueries");
-    if (this.#modesAt(node).length > 0) return true;
-    const region = this.pass.program.flow.regions[node.region];
-    return (
-      region?.kind === "function" &&
-      region.declaration.parameters.length === 0 &&
-      !this.#registered(node) &&
-      this.#straight(region.entry).has(node)
-    );
-  }
-
-  /**
    * The route rule (V30 §13) at a consumer's read of `value` whose items hold `tag`: the writer of a route that brings
    * it there without a check, or `null` where the compiler proves none. Its producers and the program default's fence
    * are r4-444's (`witness`, `defaultHolds`, `#plain`, `#ownLoad`); the ways into a use are r4-451's (`RouteEntries`),

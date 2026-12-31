@@ -53,7 +53,7 @@ export const cases = (() => {
     markedLiteral:
       "let a = hostValue\nif a.n is integer {\nlet xs = [{n: a.n}, {n: hostValue.n}, {n: otherHost.n}]\nlet n: integer = xs[hostValue.i].n\n}\nexit",
     loopCycle:
-      'let root = {n: hostValue}\nlet flag = askChoice "go"\nwhile flag {\nroot = {n: root.n}\nflag = false\n}\nlet xs = [root, {n: otherHost}]\nlet n: integer = xs[hostValue.i].n\nexit',
+      'let root = {n: hostValue}\nlet flag = askBoolean "go"\nwhile flag {\nroot = {n: root.n}\nflag = false\n}\nlet xs = [root, {n: otherHost}]\nlet n: integer = xs[hostValue.i].n\nexit',
     boundJoin:
       'let a = [hostValue] + [1] + ["s"]\nlet b = [otherHost] + [2] + ["t"]\nlet xs = [a, b]\nsay xs[hostValue.i][hostValue.j]\nexit',
     boundMixedRoles:
@@ -73,5 +73,5 @@ export const recorded = {
     ["node differential.mjs own-cases.mjs", "<evidence>/1417/a0abf39f0/tools/queue-evidence.sh:36"],
   ],
   sources: 20,
-  sha256: "c0c7e4bf4205a8cacf8177414384e066479b8cf949cc519360dd98a2ebe70588",
+  sha256: "b3e6f488f494a7d740ed5d912ae389470d202e623f81767a2841d978f87fe074",
 };

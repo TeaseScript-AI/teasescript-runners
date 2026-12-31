@@ -250,7 +250,7 @@ test("a block runs later, so its end and its call of a file only warn and are ch
     ['timer async 0 s { end }\ncall "scene.tease"\nexit', 1],
     ['let t = timer async 1 s { end }\ncall "scene.tease"\nt.pause()\nexit', 1],
     [
-      'let skip = showPermanentButton "Skip" { end }\ntimer async 0 s { let hold = askChoice "Hold?" }\ncall "scene.tease"\nexit',
+      'let skip = showPermanentButton "Skip" { end }\ntimer async 0 s { let hold = askBoolean "Hold?" }\ncall "scene.tease"\nexit',
       1,
     ],
   ] as const)
@@ -289,7 +289,7 @@ test("a block runs later, so its end and its call of a file only warn and are ch
     [
       'let skip = showPermanentButton "Skip" {\n    say "skipping"\n    end\n}\ncall "g.tease"\nexit',
       {
-        "g.tease": 'let again = askChoice "Again?"\nif again { call "h.tease" }\nwait 1 s\nend',
+        "g.tease": 'let again = askBoolean "Again?"\nif again { call "h.tease" }\nwait 1 s\nend',
         "h.tease": 'call "main.tease"\nend',
       },
     ],
@@ -786,7 +786,7 @@ test("an end with no call to return to is an error where code that runs without 
       diagnostic.code,
       diagnostic.message,
     ]);
-  assert.deepEqual(diagnostics('let stop = askChoice "Stop?"\nif stop { end }\nexit'), [
+  assert.deepEqual(diagnostics('let stop = askBoolean "Stop?"\nif stop { end }\nexit'), [
     [
       "main.tease",
       "TSV070",
@@ -806,7 +806,7 @@ test("an end with no call to return to is an error where code that runs without 
     // Also when another way calls the file, where the code after the goto always goes on to the end: through
     // branches that meet again, a call of a file that comes back, and a call of a function that ends the file.
     [
-      'let pick = askChoice "Call it?"\nif pick { call "scene.tease" } else { goto "scene.tease" }\nexit',
+      'let pick = askBoolean "Call it?"\nif pick { call "scene.tease" } else { goto "scene.tease" }\nexit',
       scene,
       2,
     ],
@@ -814,7 +814,7 @@ test("an end with no call to return to is an error where code that runs without 
       'call "scene.tease"\ngoto "scene.tease"',
       {
         "scene.tease":
-          'call "intro.tease"\nif askChoice "Ready?" { say "yes" } else { say "no" }\nend',
+          'call "intro.tease"\nif askBoolean "Ready?" { say "yes" } else { say "no" }\nend',
         "intro.tease": 'say "intro"\nend',
       },
       2,
