@@ -65,9 +65,8 @@ export class PlayerNotices {
 export const playerNoticeKeys = {
   audioBlocked: "audio-blocked",
   storageUnavailable: "storage-unavailable",
-  storageWriteFailed: "storage-write-failed",
+  keepRefused: "keep-refused",
   sessionNotKept: "session-not-kept",
-  importUnreadable: "import-unreadable",
   imageNeedsCamera: "image-needs-camera",
   importTextRefused: "import-text-refused",
   sessionError: "session-error",
@@ -119,25 +118,19 @@ export const playerNotices = {
     level: "info",
     message: "We couldn't load your saved data.",
   }),
-  storageWriteFailed: (): PlayerNotice => ({
-    key: playerNoticeKeys.storageWriteFailed,
+  /** The browser refused to store the session with its saved data; the earlier ones stay stored. */
+  keepRefused: (): PlayerNotice => ({
+    key: playerNoticeKeys.keepRefused,
     level: "warning",
-    message: "We couldn't update some of your saved data.",
+    message:
+      "We can't save your session right now. Free up disk space on this device to keep saving.",
   }),
-  /** The session's state cannot be written, so the session kept for a reload was discarded. */
+  /** The session's state cannot be written; the session kept before stays for a reload. */
   sessionNotKept: (): PlayerNotice => ({
     key: playerNoticeKeys.sessionNotKept,
     level: "warning",
-    message: "This browser can't keep the session as it is now, so a reload would lose it.",
-  }),
-  /**
-   * The page cannot tell whether a session import committed: a read it needs failed or the host's restore went
-   * unanswered (docs/DATA-AND-API.md#session-transfer). The words are the owner's (#4261).
-   */
-  importUnreadable: (): PlayerNotice => ({
-    key: playerNoticeKeys.importUnreadable,
-    level: "warning",
-    message: IMPORT_UNREADABLE,
+    message:
+      "This browser can't save your session right now. If you reload, you'll go back to your last save or the start.",
   }),
   /** Debug's rewind could not adopt the inspected state: its saved data could not replace the browser's. */
   rewindNotAdopted: (): PlayerNotice => ({

@@ -49,10 +49,36 @@ async function checks(page, url) {
   const savedPhoto = (tab) =>
     tab.evaluate(
       () =>
-        JSON.parse(
-          localStorage.getItem('player-storage:["development-camera","camera.photo"]') ?? "null",
-        )?.value ?? null,
+        new Promise((resolve, reject) => {
+          const opening = window.indexedDB.open("teasescript-kept-sessions");
+          opening.onerror = () => reject(opening.error);
+          opening.onsuccess = () => {
+            const reading = opening.result.transaction("values").objectStore("values");
+            const row = reading.get(["development-camera", "camera.photo"]);
+            row.onerror = () => {
+              opening.result.close();
+              reject(row.error);
+            };
+            row.onsuccess = () => {
+              opening.result.close();
+              try {
+                resolve(row.result === undefined ? null : JSON.parse(row.result).value);
+              } catch (error) {
+                reject(error);
+              }
+            };
+          };
+        }),
     );
+  // The session's next keep stores a saved photo, after the message that follows the save shows.
+  const nextPhoto = async (tab, before) => {
+    let photo = before;
+    for (let wait = 0; photo === before && wait < 100; wait += 1) {
+      await tab.waitForTimeout(100);
+      photo = await savedPhoto(tab);
+    }
+    return photo;
+  };
   // `video` replaces the Playroom's camera constraints, for example to get a wide camera. `abortDetachedPlay` reproduces
   // the Owner's Firefox with a real camera: `play()` on a video element outside the document rejects with an AbortError
   // at once, although the element then plays.
@@ -124,7 +150,7 @@ async function checks(page, url) {
     messages.length === 0,
     `A late-sized first frame or an aborted play() reported: ${messages.join(" | ")}`,
   );
-  const first = await savedPhoto(tab);
+  const first = await nextPhoto(tab, null);
   check(String(first).startsWith("captured-media:"), `The photo was not saved: ${first}`);
   await tab.close();
 
@@ -136,7 +162,7 @@ async function checks(page, url) {
   await shows(tab, "Got you. That one is mine now.");
   await tab.waitForFunction(decodedPhotos);
   check(messages.length === 0, `A new run reported: ${messages.join(" | ")}`);
-  const second = await savedPhoto(tab);
+  const second = await nextPhoto(tab, first);
   check(
     second !== first && String(second).startsWith("captured-media:"),
     `The new photo was not saved: ${second}`,
@@ -226,7 +252,7 @@ try {
       },
     }),
   );
-  // The scenario plays in the script's own room, whose saved photo the checks read from local storage.
+  // The scenario plays in the script's own room, whose saved photo the checks read from the kept sessions' database.
   const url = `http://127.0.0.1:${server.address().port}/player/?dev&scenario=camera`;
   await cli("open", "about:blank", "--config", config);
   const output = await cli(

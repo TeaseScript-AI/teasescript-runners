@@ -4,6 +4,8 @@
  * arrays, ordered as IndexedDB orders them: a number before a string before an array.
  */
 
+import { browserDatabase } from "../browser-database.js";
+
 export type KeyPart = number | string | KeyPart[];
 export type Key = KeyPart[];
 
@@ -48,34 +50,39 @@ function readBack<R>(value: unknown): R {
   return value as R;
 }
 
+// 2: a store version 1 lacks is added in place.
+const PLAYER_DATA_VERSION = 2;
+
 /**
- * Opens version 2 of the IndexedDB database `name` with `stores`, adding a store version 1 lacks in place; rejects where
- * IndexedDB is unavailable or refuses, and where the database has other stores, which this Playroom did not write. Its
- * rows are the ones `put` wrote: the parent's origin runs no code but the parent's.
+ * Opens the IndexedDB database `name` with `stores`; rejects where IndexedDB is unavailable or refuses, and where the
+ * database has other stores, which this Playroom did not write. Its rows are the ones `put` wrote: the parent's origin
+ * runs no code but the parent's.
  */
 export async function openIndexedDbBackend<Rows>(
   name: string,
   stores: readonly (keyof Rows & string)[],
 ): Promise<Backend<Rows>> {
-  const database = await new Promise<IDBDatabase>((resolve, reject) => {
-    const opening = indexedDB.open(name, 2);
-    opening.onupgradeneeded = () => {
-      for (const store of stores)
-        if (!opening.result.objectStoreNames.contains(store))
-          opening.result.createObjectStore(store);
-    };
-    opening.onerror = () => reject(opening.error);
-    opening.onblocked = () =>
-      reject(new DOMException("The player data is blocked.", "InvalidStateError"));
-    opening.onsuccess = () => {
-      const opened = opening.result;
-      const names = [...opened.objectStoreNames];
-      if (names.length === stores.length && stores.every((store) => names.includes(store)))
-        return resolve(opened);
-      opened.close();
-      reject(new DOMException("The player data has other stores.", "VersionError"));
-    };
-  });
+  const open = () =>
+    new Promise<IDBDatabase>((resolve, reject) => {
+      const opening = indexedDB.open(name, PLAYER_DATA_VERSION);
+      opening.onupgradeneeded = () => {
+        for (const store of stores)
+          if (!opening.result.objectStoreNames.contains(store))
+            opening.result.createObjectStore(store);
+      };
+      opening.onerror = () => reject(opening.error);
+      opening.onblocked = () =>
+        reject(new DOMException("The player data is blocked.", "InvalidStateError"));
+      opening.onsuccess = () => {
+        const opened = opening.result;
+        const names = [...opened.objectStoreNames];
+        if (names.length === stores.length && stores.every((store) => names.includes(store)))
+          return resolve(opened);
+        opened.close();
+        reject(new DOMException("The player data has other stores.", "VersionError"));
+      };
+    });
+  const database = await browserDatabase(open);
   return {
     durable: true,
     run<T>(
@@ -84,48 +91,50 @@ export async function openIndexedDbBackend<Rows>(
       work: (tx: Tx<Rows>) => Promise<T>,
     ): Promise<T> {
       return new Promise((resolve, reject) => {
-        const transaction = database.transaction([...names], mode);
-        const store = (name: string) => transaction.objectStore(name);
-        const range = (lower: Key, upper: Key) => IDBKeyRange.bound(lower, upper);
-        const tx: Tx<Rows> = {
-          get: async (name, key) =>
-            readBack<Rows[typeof name] | undefined>(await request(store(name).get(key))),
-          put: async (name, key, row) => void (await request(store(name).put(row, key))),
-          delete: async (name, key) => void (await request(store(name).delete(key))),
-          deleteRange: async (name, lower, upper) =>
-            void (await request(store(name).delete(range(lower, upper)))),
-          entries: async (name, lower, upper) => {
-            const [keys, rows] = await Promise.all([
-              request(store(name).getAllKeys(range(lower, upper))),
-              request(store(name).getAll(range(lower, upper))),
-            ]);
-            return keys.map(
-              (key, index) =>
-                [readBack<Key>(key), readBack<Rows[typeof name]>(rows[index])] as const,
-            );
-          },
+        const within = (transaction: IDBTransaction) => {
+          const store = (name: string) => transaction.objectStore(name);
+          const range = (lower: Key, upper: Key) => IDBKeyRange.bound(lower, upper);
+          const tx: Tx<Rows> = {
+            get: async (name, key) =>
+              readBack<Rows[typeof name] | undefined>(await request(store(name).get(key))),
+            put: async (name, key, row) => void (await request(store(name).put(row, key))),
+            delete: async (name, key) => void (await request(store(name).delete(key))),
+            deleteRange: async (name, lower, upper) =>
+              void (await request(store(name).delete(range(lower, upper)))),
+            entries: async (name, lower, upper) => {
+              const [keys, rows] = await Promise.all([
+                request(store(name).getAllKeys(range(lower, upper))),
+                request(store(name).getAll(range(lower, upper))),
+              ]);
+              return keys.map(
+                (key, index) =>
+                  [readBack<Key>(key), readBack<Rows[typeof name]>(rows[index])] as const,
+              );
+            },
+          };
+          let outcome: { readonly value: T } | null = null;
+          let failure: Error = new DOMException("The transaction was aborted.", "AbortError");
+          transaction.oncomplete = () =>
+            outcome === null
+              ? reject(new DOMException("The transaction ended early.", "AbortError"))
+              : resolve(outcome.value);
+          transaction.onabort = () => reject(transaction.error ?? failure);
+          work(tx).then(
+            (value) => {
+              outcome = { value };
+            },
+            (error: unknown) => {
+              failure = error instanceof Error ? error : new Error(String(error));
+              try {
+                transaction.abort();
+              } catch {
+                // Already finished: its `onabort` or `oncomplete` settles.
+              }
+              reject(failure);
+            },
+          );
         };
-        let outcome: { readonly value: T } | null = null;
-        let failure: Error = new DOMException("The transaction was aborted.", "AbortError");
-        transaction.oncomplete = () =>
-          outcome === null
-            ? reject(new DOMException("The transaction ended early.", "AbortError"))
-            : resolve(outcome.value);
-        transaction.onabort = () => reject(transaction.error ?? failure);
-        work(tx).then(
-          (value) => {
-            outcome = { value };
-          },
-          (error: unknown) => {
-            failure = error instanceof Error ? error : new Error(String(error));
-            try {
-              transaction.abort();
-            } catch {
-              // Already finished: its `onabort` or `oncomplete` settles.
-            }
-            reject(failure);
-          },
-        );
+        database.begin(names, mode, within, reject);
       });
     },
   };

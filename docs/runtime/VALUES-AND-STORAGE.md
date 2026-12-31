@@ -64,18 +64,21 @@ as a string literal accepts; every non-null saved value under such a key, also t
 the `save` fails with `TSR058`, after `TSV043` for a value that cannot be stored. Host storage and debugging edits may
 hold any storable value; each load decides whether it fits.
 
-`FreshRuntimeOptions.persistentScriptStorage` (default `false`, retained as `scriptStoragePersistent`) selects the
-write path:
+`save` and `delete` change the view at once; no action or warning is produced. The host reads the view with
+`savedValues()` where it reads the save it keeps, so that both are of one moment, and stores them in one write
+([browser storage](../DATA-AND-API.md#script-storage-in-the-browser)).
 
-- **Session-local:** `save` and `delete` change the view at once; no action or warning is produced.
-- **Persistent:** each `save` and `delete` creates a foreground `storageWrite` action
+`FreshRuntimeOptions.persistentScriptStorage` (default `false`, retained as `scriptStoragePersistent`) selects another
+path, which the Playroom asks for no session it starts, and serves only for one kept before it stopped asking:
+
+- Each `save` and `delete` creates a foreground `storageWrite` action
   (`{ key, value }`, `value: null` removing the key) and emits `actionRequested`; the view does not change yet. The
-  host persists the write and completes the action through `completeAction` with `actionKind: "storageWrite"` and
+  host answers the write and completes the action through `completeAction` with `actionKind: "storageWrite"` and
   payload `{ kind: "stored" }` or `{ kind: "failed" }`. Only `stored` changes the view; `failed` keeps the previous
   value or absence and emits developer warning `TSW014` at the `save` or `delete` statement, among the completion's
   events before its `actionCompleted`. The settlement records `outcome` and `key`, is retained for replay like other
-  foreground settlements, and the script continues at the next instruction. The host persists only writes requested by
-  actions it completes; retained event history and restored snapshots never repeat a write.
+  foreground settlements, and the script continues at the next instruction. The Playroom answers `stored` at once,
+  and its next keep stores the value with the session.
 
 A pending write is not interruptible. A timer expiry or media cue block that becomes due waits for it: scene-time
 catch-up holds at the block's due time, the completion is accepted at that scene time, and the block then runs at its
@@ -337,8 +340,8 @@ decode, keep, read, or hash them, as outside a secure context, where the browser
 At Start it names the references in the saved values that its store holds, or had stored when it read them, so saved
 text that only has the shape of a reference stays text. Its media store resolves a reference only for
 its own kind and the Playroom asks only for images, so only an image is ever shown, and stored audio and video are not
-played. A save whose files cannot be stored durably, as when the browser's storage is full, fails like any failed
-persistent write, with `TSW014` and the previous value, and the files stay usable for the session.
+played. Where the files of a saved value cannot be stored durably, as when the browser's storage is full, the session is
+not kept and the values stored before stay; the script reads the new value, and its files stay usable for the session.
 
 ## Locks
 
