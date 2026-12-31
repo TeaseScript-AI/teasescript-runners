@@ -801,7 +801,7 @@ export class Parser {
 
   /**
    * The expression before the block of `if`, `while`, `repeat`, `for`, or `switch`, where the block's `{` ends a compact
-   * interaction, so `if askChoice { ... }` asks without a question.
+   * interaction, so `if askBoolean { ... }` asks without a question.
    */
   public parseBlockHead(): Expression | null {
     const enclosing = this.blockEndsCompactInteraction;

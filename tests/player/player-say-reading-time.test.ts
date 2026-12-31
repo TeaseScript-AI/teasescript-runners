@@ -39,7 +39,7 @@ test("during a reading time the Playroom shows no new controls or Stage image; t
     [
       'say "Read this.", 2 s',
       'showImage "images/room.jpg"',
-      'let ready = askChoice "Ready?"',
+      'let ready = askBoolean "Ready?"',
       "exit",
     ].join("\n"),
   );
