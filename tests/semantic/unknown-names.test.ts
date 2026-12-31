@@ -26,7 +26,7 @@ function diagnosticsOf(text: string): string[] {
 }
 
 const HALL = '\n-- rooms/hall.tease\nsay "hall"\nexit\n';
-const STOPS = "yet. If the story gets here, it stops.";
+const ROOT = 'Paths start at the package root, such as "rooms/hall.tease".';
 
 /** A slip, what its first error asks, the script with the name it asks about, and what that script then says. */
 const ASKED: readonly (readonly [
@@ -53,7 +53,7 @@ const ASKED: readonly (readonly [
   [
     "a file without its folder",
     `goto "hall.tease"${HALL}`,
-    `TSV082 There is no scene 'hall.tease' ${STOPS} Did you mean the file 'rooms/hall.tease'?`,
+    "TSV057 The project has no file 'hall.tease'. Did you mean the file 'rooms/hall.tease'?",
     `goto "rooms/hall.tease"${HALL}`,
     "hall",
   ],
@@ -145,37 +145,37 @@ const FIRST_ERRORS: readonly (readonly [name: string, script: string, says: stri
   [
     "a file in a folder of a series, with a slip in its name besides",
     'goto "intro/roomB/en/hal.tease"\n-- intro/roomA/en/hall.tease\nsay "A"\nexit\n',
-    `TSV082 There is no scene 'intro/roomB/en/hal.tease' ${STOPS}`,
+    `TSV057 The project has no file 'intro/roomB/en/hal.tease'. ${ROOT}`,
   ],
   [
     "a file with a slip in its folder and another in its name",
     `goto "room/hal.tease"${HALL}`,
-    `TSV082 There is no scene 'room/hal.tease' ${STOPS} Did you mean the file 'rooms/hall.tease'?`,
+    "TSV057 The project has no file 'room/hal.tease'. Did you mean the file 'rooms/hall.tease'?",
   ],
   [
     "a file as near to one by its folder as to another by its name",
     'goto "room/hall.tease"\n-- rooms/hall.tease\nsay "a"\nexit\n-- room/halls.tease\nsay "b"\nexit\n',
-    `TSV082 There is no scene 'room/hall.tease' ${STOPS}`,
+    `TSV057 The project has no file 'room/hall.tease'. ${ROOT}`,
   ],
   [
     "a file nearest to another of its series, not to a stranger further on",
     'goto "level1/hall.tease"\n-- level2/hall.tease\nsay "a"\nexit\n-- levelsX1/hall.tease\nsay "b"\nexit\n',
-    `TSV082 There is no scene 'level1/hall.tease' ${STOPS}`,
+    `TSV057 The project has no file 'level1/hall.tease'. ${ROOT}`,
   ],
   [
     "a goto near a file that only declares, where it cannot go",
     'goto "helper.tease"\n-- helpers.tease\nglobal function hi { say "Hi" }\n',
-    `TSV082 There is no scene 'helper.tease' ${STOPS}`,
+    `TSV057 The project has no file 'helper.tease'. ${ROOT}`,
   ],
   [
     "a call near the running file, which it cannot start",
     'call "mian.tease"\nexit',
-    `TSV082 There is no scene 'mian.tease' ${STOPS}`,
+    `TSV057 The project has no file 'mian.tease'. ${ROOT}`,
   ],
   [
     "a call in a global function, which does not know the running file",
     'go()\nexit\n-- library.tease\nglobal function go { call "mian.tease" }\n',
-    `TSV082 There is no scene 'mian.tease' ${STOPS}`,
+    `TSV057 The project has no file 'mian.tease'. ${ROOT}`,
   ],
   [
     "a file in script(...), where no label can stand",

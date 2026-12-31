@@ -16,7 +16,6 @@ import type {
   TypePlan,
 } from "./model.js";
 import type { Variable } from "./names.js";
-import { MISSING_KINDS } from "./model.js";
 import type { ResumeRows } from "./resume-rows.js";
 import type { RegionSlotFacts, VariableSlot } from "./table-slots.js";
 import type { ResumePlace } from "./instruction-places.js";
@@ -202,10 +201,6 @@ export const SITES = {
     destination: kinds({
       file: { file: FILE },
       pick: { files: distinct(filled(FILE), (file) => file) },
-      missing: {
-        what: oneOf(...MISSING_KINDS),
-        name: such(text, (name) => name !== "", "must not be empty"),
-      },
       computed: {},
     }),
   },

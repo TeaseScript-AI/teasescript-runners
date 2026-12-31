@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 115;
+export const INSTRUCTION_PLAN_VERSION = 114;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -1083,20 +1083,6 @@ export interface PlanPick {
 
 export type PlanTransferDestination = PlanDestination | PlanPick;
 
-/** What a target names that is not there yet; `empty` is a file that runs nothing. */
-export const MISSING_KINDS = ["file", "pattern", "label", "empty"] as const;
-
-/** A scene that the project does not have yet, by the name the source gives it (ADR 0022 §4.5). */
-export interface PlanMissing {
-  readonly what: (typeof MISSING_KINDS)[number];
-  readonly name: string;
-}
-
-/** A target that is not there yet: a play that gets here stops. */
-export interface PlanMissingDestination {
-  readonly missing: PlanMissing;
-}
-
 /**
  * A computed target, such as `goto (next)`: each time it runs, `value` evaluates to a script reference, which names the
  * destination by its path.
@@ -1112,7 +1098,7 @@ export interface PlanComputedDestination {
 export interface TransferInstruction extends InstructionBase {
   readonly kind: "transfer";
   readonly mode: "goto" | "call";
-  readonly destination: PlanTransferDestination | PlanComputedDestination | PlanMissingDestination;
+  readonly destination: PlanTransferDestination | PlanComputedDestination;
 }
 
 /** `end`, and the end the compiler adds after the last statement of a file's root region. */

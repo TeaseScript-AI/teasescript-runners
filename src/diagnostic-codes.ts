@@ -479,7 +479,6 @@ export const DIAGNOSTIC_CODES = {
     "Name that no line of the script fills in",
     DOCS.values,
   ),
-  TSV082: entry(["name pass"], "warning", "Scene that is not there yet", DOCS.values),
 
   TST001: entry(["parser"], "error", "Invalid tag query", DOCS.tags),
   TST002: entry(["type checker"], "error", "Tag query that matches nothing", DOCS.tags),
@@ -705,7 +704,6 @@ export const DIAGNOSTIC_CODES = {
   TSR070: entry(["runtime"], "error", "Variable read before its `let` ran", DOCS.runtime),
   TSR071: entry(["runtime"], "error", "`speaker` without a speaker", DOCS.runtime),
   TSR072: entry(["runtime"], "error", "File end without `exit` or `end`", DOCS.runtime),
-  TSR073: entry(["runtime"], "error", "Scene that is not there yet", DOCS.runtime),
   TSR080: entry(["runtime"], "error", "Tag number compared with something else", DOCS.runtime),
   TSR081: entry(["runtime"], "error", "Tag query option that is not tag names", DOCS.runtime),
   TSR082: entry(["runtime"], "error", "Tag query that matches nothing", DOCS.runtime),

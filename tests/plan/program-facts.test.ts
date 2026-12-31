@@ -196,15 +196,6 @@ const MALFORMED: readonly (readonly [
     ".destination.files must have an item",
   ],
   [
-    "a missing scene without a name",
-    "goto-pick",
-    (facts) =>
-      Object.assign(site(facts, "transfer"), {
-        destination: { kind: "missing", what: "file", name: "" },
-      }),
-    ".destination.name must not be empty",
-  ],
-  [
     "a place twice",
     "repeat",
     (facts) => (facts.boundaries = [2, 2]),

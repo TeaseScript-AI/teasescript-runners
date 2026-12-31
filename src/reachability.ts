@@ -1258,9 +1258,11 @@ export class Reachability {
   }
 
   /**
-   * A computed `goto` to a file of declarations only (V30 §29), by the files `targets` gives it, any file without one:
-   * an error where each runs nothing (TSV057), a warning where one may (TSV074; TSR073 at play), also in a `goto` that
-   * never runs. The name pass reports a written `script(...)`, and a tagged pick never picks such a file.
+   * A `goto` to a file of declarations only ends nowhere, so it fails (V30 §29). The name pass reports one whose
+   * `script(...)` names its file in text written out, and a tagged pick never picks such a file. For any other computed
+   * target, the files that `targets` gives it decide, any file without one: a `goto` whose every such file runs nothing
+   * is an error (TSV057, for one file with the name pass's text), and one that may lead to such a file is a warning
+   * (TSV074), which the runtime checks (TSR069). Like the name pass, this also reports a `goto` that never runs.
    */
   public computedGotoDiagnostics(
     targets: () => ReadonlyMap<number, ComputedTarget>,
@@ -1543,10 +1545,10 @@ export class Reachability {
   }
 
   /**
-   * Whether a session can reach an `exit` (TSV053 where none can, ADR 0022 §4.1), or a place that already tells of the
-   * `exit` that is missing: a scene that is not there yet and may have it (TSV082), or, without entering a file call, the
-   * end of a file that lacks its ending (TSV052). A call that cannot run, as in an operand that a comparison skips, leads
-   * nowhere here; {@link unstartedFileWarnings} follows it, so that it takes no unloaded file for unused.
+   * Whether a session can reach an `exit` (TSV053 where none can, ADR 0022 §4.1), or, without entering a file call, the
+   * end of a file that lacks its ending: TSV052 there already tells of the `exit` that is missing. A call that cannot
+   * run, as in an operand that a comparison skips, leads nowhere here. {@link unstartedFileWarnings} follows it, so that
+   * it takes no file that the host could not load for unused.
    */
   public reachesExit(targets: () => ReadonlyMap<number, ComputedTarget>): boolean {
     const calls = new Set<number>();
@@ -1566,13 +1568,6 @@ export class Reachability {
         !this.ways.cannotRun(this.#flow.fileOf(start), statement.span)
       )
         return true;
-    const missing = this.plan.instructions.some(
-      (instruction, index) =>
-        "destination" in instruction &&
-        "missing" in instruction.destination &&
-        session[index] === true,
-    );
-    if (missing) return true;
     const uncalled = this.#session(ways, calls, false);
     return this.#runsOut.some((runsOut, index) => runsOut === 1 && uncalled[index] === true);
   }
@@ -1595,7 +1590,7 @@ export class Reachability {
     );
     this.programs.forEach((program, file) =>
       new UnreachableCode(
-        (statement) => this.everRuns(file, statement),
+        (statement) => this.#everRuns(file, statement),
         (statements) => this.#regionRuns(statements),
         closed,
         [...(constantTests[file] ?? [])].sort(
@@ -1603,7 +1598,7 @@ export class Reachability {
         ),
         started(file),
         diagnostics[file]!,
-        (statement) => untold !== null && untold.everRuns(file, statement) !== false,
+        (statement) => untold !== null && untold.#everRuns(file, statement) !== false,
       ).report(program),
     );
     for (const list of diagnostics)
@@ -1612,7 +1607,7 @@ export class Reachability {
   }
 
   /** `#runs`, and never where rule 1.11's list says that the statement cannot run, also where the plan's ways reach it. */
-  public everRuns(file: number, statement: Statement): boolean | null {
+  #everRuns(file: number, statement: Statement): boolean | null {
     const own = this.#runs(statement);
     return own === true && this.ways.cannotRun(file, statement.span) ? false : own;
   }
