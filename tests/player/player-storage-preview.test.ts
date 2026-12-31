@@ -107,7 +107,7 @@ test("a saved value and a dict key show in TeaseScript notation, as Variables sh
   ];
   const main = [
     ...values.map(([name, literal]) => `let ${name} = ${literal}\nsave ${name} as "${name}"`),
-    'let stop = askChoice "Stop"',
+    'let stop = askChoice ["Stop"]',
     "exit",
   ].join("\n");
   const { session } = await generatedStart({

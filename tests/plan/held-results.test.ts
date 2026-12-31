@@ -19,7 +19,7 @@ const TAKERS: Readonly<Record<string, string>> = {
   [`showPermanentButton ${OPEN} { say "pressed" }`]: "showPermanentButton",
   [`timer(duration: toInteger(${OPEN}, default: 1) s, async: true)`]: "startTimer",
   'playAudio decryptFile("file", password: "p", default: null)': "playMedia",
-  'let sure = takePhoto() != null or askBoolean("Sure?")': "declareBinding",
+  'let sure = takePhoto() != null or askChoice("Sure?")': "declareBinding",
 };
 
 test("a held step's result goes past copies and choices to the instruction that takes it", () => {

@@ -31,7 +31,7 @@ version: 2.0.0
 ---
 if lastVersion < "2.0.0" {
     say "You can earn points now."
-    let bonus = askBoolean "Do you want five points to start with?"
+    let bonus = askChoice "Do you want five points to start with?"
     if bonus { save 5 as "points" } else { save 0 as "points" }
     save "2.0.0" as "lastVersion"
 }

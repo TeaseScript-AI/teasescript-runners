@@ -83,7 +83,7 @@ function f(h) {
   if h { return 1 }
   return hostIn
 }
-let v = f(askBoolean("q")) otherwise "x"
+let v = f(askChoice("q")) otherwise "x"
 save v as "out"
 exit
 === 7979 wrong 5
@@ -99,7 +99,7 @@ exit
 @@ globals {"feed": "a"}
 @@ answers ["No"]
 function f {
- if askBoolean "?" {
+ if askChoice "?" {
   return 1
  }
  return feed otherwise (1)
@@ -363,7 +363,7 @@ exit
 @@ globals {"hostValue": "s"}
 @@ answers ["Yes"]
 let p = {win: null, wing: null}
-if askBoolean "x" { p.win = 5 }
+if askChoice "x" { p.win = 5 }
 p.wing = hostValue
 let xs = []
 if p.win != null { xs.add(p.win) }
@@ -412,7 +412,7 @@ exit
 === 8072 wrong 7
 @@ answers ["Yes"]
 let p = {a: null, ag: {f: 2.5}}
-if askBoolean "x" { p.a = {f: 1} }
+if askChoice "x" { p.a = {f: 1} }
 let xs = []
 if p.a != null { xs.add(p.a) }
 xs.add(p.ag)

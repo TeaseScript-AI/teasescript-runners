@@ -6,8 +6,7 @@ import {
   type ArgumentKindRule,
 } from "../../../argument-kind-rules.js";
 import { booleansLengthProblem, EMPTY_FORM_MESSAGE } from "../../../ask-options.js";
-import { buttonBackgroundMessage } from "../../../choice-rules.js";
-import { normalizeColor } from "../../../color.js";
+import { buttonProblem } from "../../../choice-rules.js";
 import {
   type Conversion,
   CONVERSIONS,
@@ -41,6 +40,7 @@ import type {
 import type { SourceSpan as RichSourceSpan } from "../../../source.js";
 import { formatIsoTimestamp, type TemporalContext } from "../../../temporal.js";
 import { expandChoiceOptions } from "../choice-options.js";
+import { buttonFace, buttonValues } from "../buttons.js";
 import { ownFault, RuntimeFault } from "../../errors.js";
 import { getSerializableProperty, serializableEquals } from "../../values/serializable-values.js";
 import type {
@@ -74,6 +74,7 @@ import {
   FORM_FIELD_KINDS,
   FORM_FIELD_PROPERTIES,
   FORM_FIELD_PROPERTIES_TEXT,
+  formFieldSubject,
   isFormFieldKind,
 } from "../../../form-fields.js";
 import type { RuntimeFormStateSnapshot, RuntimeFormValue } from "../model.js";
@@ -91,13 +92,19 @@ function fault(message: string, span: SourceSpan): RuntimeFault {
   return new RuntimeFault("TSR052", message, copySpan(span));
 }
 
-/** How a message names a field, whose id may be a dict key of any length. */
-function fieldName(id: string): string {
-  return `askForm field '${messageText(id)}'`;
-}
-
 function typedField(kind: FormFieldKind): string {
   return `${kind === "integer" ? "an" : "a"} ${kind} field`;
+}
+
+/** Fails unless `value`, or the `part` of the argument it is, is of a kind `rule` takes (V30 §20, #5749). */
+function checkArgumentKind(
+  rule: ArgumentKindRule,
+  value: SerializableRuntimeValue,
+  span: SourceSpan,
+  part: ArgumentPart = "this",
+): void {
+  if (!argumentKindFits(rule, valueKindOf(value), part))
+    throw fault(argumentKindMessage(rule, [valueKindOf(value)], part), span);
 }
 
 /** `value` as the text `rule` takes (V30 §20), shown as a field shows it; a value of another kind fails (#5749). */
@@ -108,8 +115,7 @@ function argumentText(
   span: SourceSpan,
   part: ArgumentPart = "this",
 ): string {
-  if (!argumentKindFits(rule, valueKindOf(value), part))
-    throw fault(argumentKindMessage(rule, [valueKindOf(value)], part), span);
+  checkArgumentKind(rule, value, span, part);
   return fieldText(value, span, context);
 }
 
@@ -270,7 +276,7 @@ export function materializeForm(
   if (mismatch !== null)
     throw new RuntimeFault(
       "TSR058",
-      `${fieldName(mismatch.field.id)} was checked to answer ${describeType(mismatch.type)}, but it can answer ${describeValue(mismatch.answer)}. Write type: where the field's starting object is created, so the compiler sees its kind.`,
+      `${formFieldSubject(mismatch.field.id)} was checked to answer ${describeType(mismatch.type)}, but it can answer ${describeValue(mismatch.answer)}. Write type: where the field's starting object is created, so the compiler sees its kind.`,
       copySpan(span),
     );
   const timeout = formTimeout(timeoutValue, onTimeout, span);
@@ -279,7 +285,7 @@ export function materializeForm(
     const unset = fields.find((_field, index) => values[index] === null);
     if (unset !== undefined)
       throw fault(
-        `${fieldName(unset.id)}: onTimeout: "submit" needs a value in every field, but it has none.`,
+        `${formFieldSubject(unset.id)}: onTimeout: "submit" needs a value in every field, but it has none.`,
         span,
       );
   }
@@ -387,7 +393,7 @@ function fieldWithContext<T>(id: string, build: () => T): T {
   try {
     return build();
   } catch (error) {
-    const prefix = `${fieldName(id)}: `;
+    const prefix = `${formFieldSubject(id)}: `;
     if (!(error instanceof RuntimeFault) || error.message.startsWith(prefix)) throw error;
     throw new RuntimeFault(error.code, `${prefix}${error.message}`, error.span);
   }
@@ -406,7 +412,7 @@ function materializeField(
   readonly value: RuntimeFormValue;
   readonly description: string | null;
 } {
-  const problem = (message: string) => fault(`${fieldName(id)}: ${message}`, span);
+  const problem = (message: string) => fault(`${formFieldSubject(id)}: ${message}`, span);
   const descriptor: SerializableRuntimeObject | null = isObject(raw) ? raw : null;
   const unknown = descriptor?.properties.find(
     (property) => !FORM_FIELD_PROPERTIES.includes(property.name),
@@ -445,16 +451,13 @@ function materializeField(
   else throw problem(`a field cannot start as ${describeValue(start)}.`);
 
   const textValue = read("text");
-  const text = textValue === undefined ? id : fieldText(textValue, span, context);
-  const backgroundValue = read("background");
-  let background: string | undefined;
-  if (backgroundValue !== undefined) {
-    const normalized = normalizeColor(backgroundValue);
-    if (normalized === null)
-      throw problem(buttonBackgroundMessage(describeShownValue(backgroundValue), "background:"));
-    background = normalized;
-  }
-  const base = { id, text, ...(background === undefined ? {} : { background }) };
+  const background = read("background");
+  const wrong = buttonProblem("askForm", null, background, (value) => value);
+  if (wrong !== null) throw problem(wrong.message);
+  const base = {
+    id,
+    ...buttonFace({ text: textValue === undefined ? id : textValue, background }, span, context),
+  };
   const descriptionValue = read("description");
   let description: string | null = null;
   if (descriptionValue !== undefined) {
@@ -676,27 +679,8 @@ function formButton(
   context: TemporalContext,
   span: SourceSpan,
 ): FormUi["submit"] {
-  if (!argumentKindFits(rule, valueKindOf(value)))
-    throw fault(argumentKindMessage(rule, [valueKindOf(value)]), span);
-  if (!isObject(value)) return { text: fieldText(value, span, context) };
-  const unknown = value.properties.find(
-    (property) => property.name !== "text" && property.name !== "background",
-  );
-  if (unknown !== undefined)
-    throw fault(
-      `${subject}: takes ${rule.takes}, which has no property '${messageText(unknown.name)}'.`,
-      span,
-    );
-  const text = getSerializableProperty(value, "text");
-  if (text === undefined) throw fault(`${subject}: needs text.`, span);
-  const label = argumentText(rule, text, context, span, "text");
-  const background = getSerializableProperty(value, "background");
-  if (background === undefined) return { text: label };
-  const normalized = normalizeColor(background);
-  if (normalized === null)
-    throw fault(
-      buttonBackgroundMessage(describeShownValue(background), `${subject}: background`),
-      span,
-    );
-  return { text: label, background: normalized };
+  checkArgumentKind(rule, value, span);
+  const parts = buttonValues("askForm", value, undefined, span, { named: `${subject}: ` });
+  if (isObject(value)) checkArgumentKind(rule, parts.text, span, "text");
+  return buttonFace(parts, span, context);
 }
