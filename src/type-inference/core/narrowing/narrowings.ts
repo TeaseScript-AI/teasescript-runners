@@ -58,7 +58,7 @@ export type PathStep =
   | { readonly kind: "property"; readonly name: string; readonly selects: boolean }
   | { readonly kind: "fixed"; readonly text: string }
   | { readonly kind: "variable"; readonly place: PlaceId }
-  /** An element read by a computed index or `random()`: no test's path holds one; a read's trailing ones find scopes. */
+  /** An element read by a computed index or `.random`: no test's path holds one; a read's trailing ones find scopes. */
   | { readonly kind: "element" };
 
 /** A path below a binding, as the source writes it. */
@@ -85,7 +85,7 @@ function stepLabel(step: PathStep, work: WorkLedger): string {
   }
 }
 
-/** Whether a step reads an element of a collection: an index, a key, or a selection (`first`, `last`, `random()`). */
+/** Whether a step reads an element of a collection: an index, a key, or a selection (`first`, `last`, `random`). */
 export function readsElement(step: PathStep, work: WorkLedger): boolean {
   work.charge("eventSteps");
   return step.kind !== "property" || step.selects;
@@ -163,7 +163,7 @@ export function pathKey(path: StablePath, work: WorkLedger): Key {
 }
 
 /**
- * #4440: for each property step a path names as a selection (`first`, `last`), the key of a store to that
+ * #4440: for each property step a path names as a selection (`first`, `last`, `random`), the key of a store to that
  * step as an object's own property (`targetRoot`'s stored place keeps the name), whose keys below cover the stores
  * under it: `pathKey` keys the step as an element, so no event of the path's key is such a store.
  */
@@ -190,7 +190,7 @@ export function selectionStoreKeys(path: StablePath, work: WorkLedger): readonly
 
 /**
  * An expression's stable path: a binding, or an own field of the one speaker its receiver may be, then properties, fixed
- * indexes or keys, and ones in plain variables; with `trailing`, element reads (a computed index, `random()`) where each
+ * indexes or keys, and ones in plain variables; with `trailing`, element reads (a computed index, `.random`) where each
  * later step reads an element (`rows[i + 1][0]`), for an element scope (#1245). Else `null` (a call, a literal, a
  * speaker, a computed index's path). An assignment target's `root` is unread.
  */

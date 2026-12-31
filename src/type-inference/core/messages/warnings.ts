@@ -1001,7 +1001,7 @@ function valueFix(warned: WarnedUse, source: MessageSource, diagnosed: Diagnosed
   switch (rule.rule) {
     case "selection": {
       // (a check of the collection itself only where reading it again gives the same one; any other is kept first, as
-      // `groups.random()` or a call, so the check and the read see one selection; around the read's statement
+      // `groups.random` or a call, so the check and the read see one selection; around the read's statement
       // where it holds there, #1268, the kept value's `let` with it)
       const { collection } = rule;
       const stable = stablePath(collection);
