@@ -1104,6 +1104,22 @@ test("signature help ignores punctuation inside say strings and tracks grammar s
     "background",
   );
   assert.equal(activeSlot("askChoice as mistress "), "options");
+  // A choice's options go on after its question, also in its own parentheses, whose `)` ends it.
+  assert.equal(activeSlot("askChoice message: "), "message");
+  assert.equal(activeSlot('askChoice message: "Q", "A'), "options");
+  assert.equal(activeSlot('askChoice("A", "B", prefill: '), "prefill");
+  // After a `,` it names what the parser takes there, and only a button is an expression.
+  for (const [source, slot] of [
+    ['askChoice "A", ', "options"],
+    ['askChoice "A", message: "Q", ', "prefill"],
+    ['askChoice("A", message: "Q",\n  ', "prefill"],
+    ['askChoice "A", prefill: "A", ', "message"],
+  ] as const) {
+    assert.equal(activeSlot(source), slot, source);
+    assert.equal(labels(source).includes("askText"), slot === "options", source);
+    assert.equal(labels(source).includes("say"), false, source);
+  }
+  assert.equal(activeSlot('let more = askChoice("A", message: "Q") + '), null);
   assert.equal(activeSlot('say ["Hello", "there"]'), "text");
   // The parse ends the first text before its comma, also for a cursor before the quote that shows it.
   assert.equal(activeSlot('let n = "cat"\nsay "${n.replace("a, ', '"b")}"'), "replacement");

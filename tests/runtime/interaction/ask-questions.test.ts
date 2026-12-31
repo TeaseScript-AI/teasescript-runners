@@ -86,7 +86,9 @@ function asksWithQuestion(mode: string): readonly string[] {
     `askBoolean ${before}"Question?", yesText: "Sure"`,
     `askBoolean ${beforeParentheses}(message: "Question?")`,
     `askForm ${before}"Question?", fields: { level: 5 }`,
+    `askForm ${beforeParentheses}(fields: { level: 5 }, message: "Question?")`,
     `askBooleans ${before}"Question?", texts: ["A"], prefill: [true]`,
+    `askChoice ${beforeParentheses}("A", "B", prefill: "B", message: "Question?")`,
     `askImage ${before}("Question?", hint: "Help")`,
     `askImage ${before}(message: "Question?")`,
     `askImage as mistress ${before}("Question?")`,
@@ -126,6 +128,19 @@ test("an ask's question may be shown as prose or a bubble, as by say, and stays 
     "prose -: How many?",
     "opens number",
   ]);
+  assert.deepEqual(questionShown('askChoice prose "A", "B", message: "Which?"'), [
+    "prose -: Which?",
+    "opens choice",
+  ]);
+  assert.deepEqual(questionShown('askChoice as mistress prose message: "Which?", a: "A", b: "B"'), [
+    "prose -: Which?",
+    "opens choice",
+  ]);
+  // Before a list or an object the word is the mode where it cannot be a value, as for `say`.
+  assert.deepEqual(questionShown('askChoice prose ["A", "B"], message: "Which?"'), [
+    "prose -: Which?",
+    "opens choice",
+  ]);
   assert.deepEqual(questionShown('"${askText as mistress prose(align: "center") "Name?"}"'), [
     "prose center: Name?",
     "opens text",
@@ -159,7 +174,7 @@ test("an ask without a question says nothing and opens its input, in every kind 
   }
 });
 
-test("a mode needs a question, askChoice has none, and parentheses after the mode hold its options", () => {
+test("a mode needs a question, and parentheses after the mode hold its options", () => {
   const errors = (source: string) =>
     compileSource(`${source}\nexit`).diagnostics.map(
       (diagnostic) =>
@@ -178,14 +193,24 @@ test("a mode needs a question, askChoice has none, and parentheses after the mod
     `TSP017 29-29 askImage takes its question in parentheses after 'prose', as in 'askImage prose ("Show me")'.`,
   ]);
   assert.deepEqual(errors('let pick = askChoice prose "A", "B"'), [
-    `TSP032 21-26 askChoice has no question, so it takes no 'prose'. Say the question before it, as in 'say prose "Which one?"'.`,
+    `TSP032 21-26 'prose' shows the question, but this askChoice has none. Write the question as 'message:', as in 'askChoice prose "Soft", "Hard", message: "How?"', or leave 'prose' out.`,
   ]);
   // As for `say`, parentheses right after the word that nothing follows make the question a call.
   assert.deepEqual(errors('let name = askText prose ("Your name?")'), [
     `TSV018 19-24 Unknown function 'prose'. To show the question as prose, write the question after 'prose' without parentheses around it, as in 'prose "Name?"', or give 'prose' its own parentheses first, as in 'prose() ("Name?")'.`,
   ]);
+  assert.deepEqual(errors('let pick = askChoice prose("A", "B", message: "Which?")'), [
+    `TSV018 21-26 Unknown function 'prose'. To show the question as prose, give 'prose' its own parentheses first, as in 'askChoice prose() ("Soft", "Hard", message: "How?")'.`,
+  ]);
   // A variable of that name is still a question, and an unknown option is reported as for `say`.
   assert.deepEqual(errors('let prose = "Your name?"\nlet name = askText prose, hint: "Help"'), []);
+  assert.deepEqual(errors('let prose = ["A"]\nlet pick = askChoice prose[0], b: "B"'), []);
+  assert.deepEqual(
+    errors(
+      'switch askChoice prose { text: "A" }, "B", message: "Which?" {\n  default { say "x" }\n}',
+    ),
+    [],
+  );
   assert.deepEqual(errors('let name = askText prose(size: 3) "Your name?"'), [
     "TSP004 29-29 Unknown prose presentation option 'size'.",
   ]);
@@ -201,10 +226,18 @@ test("the question, hint, and prefill are evaluated once in written order before
       'askText(mark("question"), prefill: mark("prefill"), hint: mark("hint"))',
       "question prefill hint",
     ],
+    [
+      'askChoice(message: mark("question"), mark("option"), "B", prefill: mark("prefill"))',
+      "question option prefill",
+    ],
+    [
+      'askChoice mark("option"), "B", prefill: mark("prefill"), message: mark("question")',
+      "option prefill question",
+    ],
   ] as const) {
     const source = [
       'let order = ""',
-      "function mark(text) {",
+      "function mark(text: string): string {",
       '    order = "${order} ${text}".trim()',
       '    say "marked ${text}"',
       "    return text",
@@ -212,10 +245,7 @@ test("the question, hint, and prefill are evaluated once in written order before
       `let answer = ${ask}`,
       "exit",
     ].join("\n");
-    // The compiler cannot check here yet the type of each of `mark`'s answers at the ask.
-    const said = openField(source, ["TSV078", "TSV078", "TSV078"]).filter((event) =>
-      event.startsWith("say"),
-    );
+    const said = openField(source).filter((event) => event.startsWith("say"));
     assert.deepEqual(
       said,
       [...order.split(" ").map((text) => `say nobody: marked ${text}`), "say nobody: question"],

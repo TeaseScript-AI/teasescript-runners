@@ -3308,7 +3308,7 @@ value is what `askChoice` returns. Options are comma-separated; the interaction 
 transcript) is defined in [ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice). It was named
 `choose` until the owner decision on #830 (2026-10-11), so that every request that waits for the player's answer starts
 with `ask`; `choose` stays protected, and each use is a compile error that names `askChoice`.
-This section describes `askChoice` as it compiles today; its accepted change is in
+Its question, its parentheses, and the accepted changes that are not built yet are in
 [§20](#askchoice-questions-askchoices-and-greyed-out-buttons).
 
 ```text
@@ -3400,8 +3400,8 @@ let next = askChoice 6, 7, 8, 9, prefill: level
 - A preselected button is marked, and Space in the empty message field activates it
   ([playroom-ui/ANSWER-AND-USE-DIALOGS.md](../ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md#foreground-interaction-presentation)); it is never chosen by
   itself. Without `prefill:` no button is preselected.
-- `prefill` is reserved after the options of a compact `askChoice`, so no option can be labelled `prefill:`; write such
-  a button as `{ value: "prefill", text: "..." }`.
+- `prefill` and `message` are reserved in an `askChoice`, so no option can be labelled with them; write such a button as
+  `{ value: "prefill", text: "..." }`.
 
 ## 20. Input functions
 
@@ -3437,10 +3437,7 @@ question.
 An ask's question is shown as `say` shows a message (owner decision on #832, 2026-10-11): `bubble(options)` or
 `prose(options)` after `as speaker` and before the question chooses its mode, with the options of `say`
 ([§37](#message-presentation-defaults-and-overrides)), which are evaluated once, before the question. Without a mode
-the speaker's mode applies, a bubble by default. Today this holds for the asks that take a question: the basic asks,
-`askBoolean`, `askForm`, `askBooleans`, and `askImage`, also when an ask other than `askForm` names its question
-`message:`. The accepted change to `askChoice`, `askChoices` and `askForm` is
-[below](#askchoice-questions-askchoices-and-greyed-out-buttons).
+the speaker's mode applies, a bubble by default. This holds for every ask, also when it names its question `message:`.
 
 ```text
 let name = askText prose "What is your name?"
@@ -3455,8 +3452,11 @@ The mode is read as for `say`. The word is a mode when the question follows it, 
 parentheses of the ask follow them; otherwise it is part of the question, so `askText prose("Name?")` asks the value of
 a call to a function `prose`, and a variable `prose` stays a question. `askImage`, which always takes parentheses, also
 takes `askImage prose (...)`, with a speaker `askImage as mistress prose (...)`. A mode needs a question:
-`askText prose hint: "Help"` is a compile error. Today `askChoice` has no question, so it takes no mode; say the
-question before it, as in `say prose "Which one?"`.
+`askText prose hint: "Help"` and `askChoice prose "Yes", "No"` are compile errors.
+
+At `askChoice` the options or `message:` follow the mode. Before a `[` it is read as for `say`, too:
+`askChoice prose ["Yes", "No"], message: "Ready?"` has a mode and a list, and `askChoice prose[0], "No"` an element of a
+variable `prose`.
 
 ### Text input
 
@@ -3670,7 +3670,8 @@ two-button question that completes when either button is chosen.
 
 ### `askChoice` questions, `askChoices`, and greyed-out buttons
 
-**Status:** Accepted (Owner decisions, 2026-10-13 and 2026-11-29). Not built: #1111.
+**Status:** Accepted (Owner decisions, 2026-10-13 and 2026-11-29). Built: `message:` in `askChoice` and `askForm`, the
+modes with it, and the parenthesized form of `askChoice`. The rest is not built: #1111.
 
 `askChoices` replaces `askBooleans`. `askNumbers` and `askIntegers` go: `askForm` does their work, with one field per
 value, each with its own name, type and start value, and no parallel lists. `askChoice` replaces `askBoolean`.
@@ -3741,8 +3742,9 @@ let settings = askForm as mistress "Adjust your settings", hint: "Change values,
 say "${settings.name}: impact ${settings.impact}"
 ```
 
-As for a basic ask, the compact and parenthesized forms mean the same, the optional question is said once by the asking
-speaker before the form opens, and `hint:` is help shown in the composer only. `fields:` is an object or a dict of
+As for a basic ask, the compact and parenthesized forms mean the same, the optional question, written first or as
+`message:`, is said once by the asking speaker before the form opens, and `hint:` is help shown in the composer only.
+`fields:` is an object or a dict of
 fields. `submit:` (default `"OK"`) and `cancel:` take text or a button object `{ text, background? }`, and `outro:` takes
 text. The arguments are evaluated once, in written order, before the question is said; an edit or a restore does not
 evaluate them again.

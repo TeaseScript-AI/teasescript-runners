@@ -60,6 +60,17 @@ test("prefill: preselects the first button with its value, which the Playroom ma
       "other",
     ],
     ["let level: integer? = null\nlet a = askChoice 6, 7, prefill: level", ["6", "7"], "7"],
+    // Each part takes the next element of one list at its written place.
+    [
+      'let x = ["Q", "A", "B", "B"]\nlet a = askChoice message: x.removeFirst(), x.removeFirst(), x.removeFirst(), prefill: x.removeFirst()',
+      ["A", "B*"],
+      "B",
+    ],
+    [
+      'let x = ["A", "B", "B", "Q"]\nlet a = askChoice(x.removeFirst(), x.removeFirst(), prefill: x.removeFirst(), message: x.removeFirst())',
+      ["A", "B*"],
+      "B",
+    ],
     ["let a = askChoice 6, 7", ["6", "7"], "7"],
   ] as const) {
     let { session } = await generatedStart(`${PRELUDE}${source}\nsay "\${a}", instant\nexit`);
