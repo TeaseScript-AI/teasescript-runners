@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 
 import { normalizeColor } from "../../../src/color.js";
+import { MAYBE_ONE_BUTTON_MESSAGE, ONE_BUTTON_MESSAGE } from "../../../src/choice-rules.js";
 import { MAX_INTERACTION_AGGREGATE_UTF8_BYTES } from "../../../src/interaction-limits.js";
 import { compileSource } from "../../../src/compiler.js";
 import { generateJavaScript } from "../../../src/compiler/javascript/generate.js";
@@ -322,10 +323,10 @@ test("an option returns its value with its own type", async () => {
     ["let n = askChoice [90 deg, pi rad]", 1, "180°", "[180°]"],
     ["let n = askChoice 90 deg, pi rad", 1, "180°", "[180°]"],
     ["let n = askChoice true, false", 1, "false", "[false]"],
-    ["let n = askChoice null", 0, "null", "[null]"],
+    ["let n = askChoice [null]", 0, "null", "[null]"],
     ['let n = askChoice [{ text: 5, background: "gold" }]', 0, "5", "[5]"],
     ['let n = askChoice [{ text: "Five", value: 5 }]', 0, "Five", "[5]"],
-    ['let n = askChoice { text: "Nothing", value: null }', 0, "Nothing", "[null]"],
+    ['let n = askChoice [{ text: "Nothing", value: null }]', 0, "Nothing", "[null]"],
   ] as const;
   for (const [source, index, text, said] of cases) {
     const { plan, pending } = await start(`${source}\nsay [n]\nexit`);
@@ -358,6 +359,32 @@ test("an empty option list contributes no buttons, and a choice without buttons 
   );
 });
 
+test("one button by itself is an error that names 'message:' and showButton, or a list's type where it may be a list", () => {
+  const errors = (source: string) =>
+    compileSource(`${source}\nexit`, { globals: ["hostValue"] })
+      .diagnostics.filter(({ severity }) => severity === "error")
+      .map(({ code, message }) => [code, message]);
+  for (const ask of [
+    "askChoice 5",
+    'askChoice go: "Go"',
+    'askChoice { text: "Go", value: 5 }',
+    'askChoice "Go", message: "Ready?"',
+    'askChoice true: "Sure", message: "Ready?"',
+    'askChoice "Hi " + "Bo"',
+  ])
+    assert.deepEqual(errors(`let a = ${ask}`), [["TSV029", ONE_BUTTON_MESSAGE]], ask);
+  assert.deepEqual(errors("let a = askChoice hostValue"), [["TSV029", MAYBE_ONE_BUTTON_MESSAGE]]);
+  // A list or set of one, also from a function, and a text with a value in it as the question.
+  for (const source of [
+    'let a = askChoice ["Go"]',
+    'let a = askChoice go: ["Go"]',
+    "let a = askChoice set[5]",
+    'function options { return ["Go"] }\nlet a = askChoice options()',
+    'let who = "Bo"\nlet a: boolean = askChoice "Ready, ${who}?"',
+  ])
+    assert.deepEqual(errors(source), [], source);
+});
+
 test("a retained choice settlement keeps the values its plan wrote", async () => {
   const source = [
     'let text = "Keep"',
@@ -380,7 +407,7 @@ test("a retained choice settlement keeps the values its plan wrote", async () =>
 
 test("a computed choice counts a value equal to its button text once", async () => {
   const { pending } = await start(
-    "let x = askChoice option\nexit",
+    'let x = askChoice option, "B"\nexit',
     { globals: { option: "x".repeat(MAX_INTERACTION_AGGREGATE_UTF8_BYTES / 2 + 1) } },
     ["option"],
     ["TSV078"],
@@ -426,7 +453,7 @@ test("choice options the compiler can see are checked when compiling", () => {
       "A choice list element must be a value or a choice object { value?, text, background? }, not a list or set.",
     ],
     [
-      'let x = askChoice a: { text: "A", value: "b" }',
+      'let x = askChoice a: { text: "A", value: "b" }, "C"',
       "TSV029",
       "This choice option has two values, one before ':' and one in its value property. Keep one.",
     ],
@@ -501,7 +528,7 @@ test("choice options the compiler can see are checked when compiling", () => {
       "A choice list element must be a value or a choice object { value?, text, background? }, not a list or set.",
     ],
     [
-      'let x = askChoice { text: "A", background: 1 second }',
+      'let x = askChoice [{ text: "A", background: 1 second }]',
       "TSV029",
       'A button background must be an opaque CSS colour, such as "#336699", but this is a duration.',
     ],
@@ -534,7 +561,7 @@ test("choice options the compiler can see are checked when compiling", () => {
 
 test("a choice of durations is a duration where the compiler checks numbers and durations", () => {
   assert.deepEqual(
-    compileSource('playAudio(file: "x.mp3", startAt: (askChoice { text: 1 second }))\nexit')
+    compileSource('playAudio(file: "x.mp3", startAt: (askChoice [{ text: 1 second }]))\nexit')
       .diagnostics,
     [],
   );
@@ -556,7 +583,7 @@ test("a choice of durations is a duration where the compiler checks numbers and 
 
 test("choice options known only at runtime are checked before the choice opens", async () => {
   // A list `o` from outside the script is checked when the choice opens (V30 §11: an identity call would type it).
-  const outside = "let x = askChoice o\nexit";
+  const outside = 'let x = askChoice o, "B"\nexit';
   const cases: readonly (readonly [
     source: string,
     ending: string,
@@ -568,7 +595,7 @@ test("choice options known only at runtime are checked before the choice opens",
       "A choice list element must be a choice value or a choice object { value?, text, background? }, not a list or set.",
       createSerializableList(["a", createSerializableList(["b"])]),
     ],
-    ['let o = { text: "A", value: "a" }\nlet x = askChoice k: o\nexit', "Keep one."],
+    ['let o = { text: "A", value: "a" }\nlet x = askChoice k: o, "B"\nexit', "Keep one."],
     [
       'function options {\n    return [{ text: "A", value: "a" }]\n}\nlet x = askChoice k: options()\nexit',
       "Keep one.",
@@ -605,7 +632,7 @@ test("choice options known only at runtime are checked before the choice opens",
 
   const tooMany = (
     await start(
-      "let x = askChoice o\nexit",
+      'let x = askChoice o, "B"\nexit',
       { globals: { o: createSerializableList(Array.from({ length: 4097 }, (_, index) => index)) } },
       ["o"],
       ["TSV078"],
@@ -784,7 +811,7 @@ test("comparing a choice result with a value no button returns is a warning", as
       `'pose' is always "kneel" or "stand", so this comparison is always true. The button "Kneel" returns "kneel": compare with "kneel".`,
     ],
     [
-      `${pose}change()\nfunction change {\n    if pose == "Sit" {\n        say "x"\n    }\n    pose = askChoice sit: "Sit"\n}`,
+      `${pose}change()\nfunction change {\n    if pose == "Sit" {\n        say "x"\n    }\n    pose = askChoice sit: ["Sit"]\n}`,
       'pose == "Sit"',
       `'pose' is always "kneel", "stand", or "sit", so this comparison is always false. The button "Sit" returns "sit": compare with "sit".`,
     ],
@@ -808,6 +835,12 @@ test("comparing a choice result with a value no button returns is a warning", as
       'let ok = askChoice true, false\nlet same = ok == "true"',
       'ok == "true"',
       `'ok' is always true or false, so this comparison is always false. The button "true" returns true: compare with true.`,
+    ],
+    // (the default buttons return a boolean, not their text)
+    [
+      'let ok = askChoice "Ready?"\nlet same = ok == "Yes"',
+      'ok == "Yes"',
+      `'ok' is always true or false, so this comparison is always false. The button "Yes" returns true: compare with true.`,
     ],
     // (a written value holds for every button of its option, and for none of an empty list)
     [
@@ -840,7 +873,7 @@ test("comparing a choice result with a value no button returns is a warning", as
   for (const [source, comparison, message] of rows)
     assert.deepEqual(warned(source), [["warning", "TSV046", comparison, message]], source);
   // A text too long for a message is not advised, as its cut form compares with nothing.
-  const long = `let a = askChoice { value: "${"long ".repeat(300)}", text: "Short" }\nlet same = a == "Short"`;
+  const long = `let a = askChoice [{ value: "${"long ".repeat(300)}", text: "Short" }]\nlet same = a == "Short"`;
   assert.ok(
     String(warned(long)[0]?.[3]).endsWith(`so this comparison is always false. ${general}`),
   );
@@ -851,7 +884,7 @@ test("comparing a choice result with a value no button returns is a warning", as
     "let a = askChoice 90 deg, pi rad\nlet same = a == 180 deg",
     "let n = askChoice 1, 2\nlet same = n == 3\nn += 1",
     `${pose}let same = pose == "Kneel"\nfunction never {\n    pose = "Kneel"\n}`,
-    `function check(pose) {\n    let same = pose == "Kneel"\n    pose = askChoice sit: "Sit"\n}`,
+    `function check(pose) {\n    let same = pose == "Kneel"\n    pose = askChoice sit: ["Sit"]\n}`,
     'let first = "Kneel"\nlet pose = askChoice first, "Stand"\nlet same = pose == "Kneel"',
   ])
     assert.deepEqual(warned(source), [], source);

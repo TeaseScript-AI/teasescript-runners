@@ -415,7 +415,7 @@ Rules, per file of a record (`convert.py`):
 
 1. Rename `hostFlag` to `flagHost` and `hostText` to `textHost`. The names have the same length, so in-line offsets
    hold. Every occurrence is an identifier: none is inside a string or a comment (checked).
-2. Start the file with one line per renamed name it reads, flag first: `let flagHost = askBoolean "flag"` and
+2. Start the file with one line per renamed name it reads, flag first: `let flagHost = askChoice "flag"` and
    `let textHost = askText "text"`. Every site of that file moves by the prefix's length: 33, 30, or 63 for both. This
    covers the expectation's sites, the N10 writer sites, `writerSites` keys and `provenance.writers` entries. Only the
    file that reads the name gets the line: in `r422/transfer/entered-label` that is `worker.tease`.
@@ -561,7 +561,7 @@ Also for S4:
   model run covers them all: their verdicts are invariant.
 - **Fixture size.** The S0 row estimates about 490 KB. The fixture is 961 KB, of which 348 KB is source text.
 - **`r42/typed-host-globals`** asserts F19's typed host globals (`hostFlag` boolean, `hostText` string). After the
-  rewrite it asserts the same outcome through `askBoolean`'s and `askText`'s results (F25). F19's typed host globals
+  rewrite it asserts the same outcome through `askChoice`'s and `askText`'s results (F25). F19's typed host globals
   have no production counterpart, so this record no longer tests them.
 
 ## Reproduce
@@ -587,14 +587,14 @@ left out, and a source whose prediction leaves its answer open is listed under `
 The #5714 builder (Opus) edited 6 records of `cells.jsonl` by script (`edit-cells.py` in #5714's evidence folder,
 ruling 76803 on #5714), which the route reaches once it takes labels, gotos, ends and file calls. Each of the first five
 jumped back without a way out, so no `exit` was reachable, a compile error then (TSV053, V30 §30); its last
-unconditional `goto` now stands in an `if` on an `askBoolean`, after every expected site, whose offsets and expected
+unconditional `goto` now stands in an `if` on an `askChoice`, after every expected site, whose offsets and expected
 answers are unchanged:
 
-- `cp9-cells/X4/entered-label`: `if askBoolean "Again?" { … }`.
-- `cp9-cells/L3/entered-label`: `if askBoolean "Again?" { … }`.
-- `cp9-cells/L4/consecutive`: `if askBoolean "Again?" { … }`.
-- `cp9-cells/W7/backedges`: `if askBoolean("More?") { … }`.
-- `cp9-cells/r46/m3/astra-m3/boundary/entered-label`: `if askBoolean "Again?" { … }`.
+- `cp9-cells/X4/entered-label`: `if askChoice "Again?" { … }`.
+- `cp9-cells/L3/entered-label`: `if askChoice "Again?" { … }`.
+- `cp9-cells/L4/consecutive`: `if askChoice "Again?" { … }`.
+- `cp9-cells/W7/backedges`: `if askChoice("More?") { … }`.
+- `cp9-cells/r46/m3/astra-m3/boundary/entered-label`: `if askChoice "Again?" { … }`.
 - `cp9-cells/L12/no-pending-call` (`end` before any file is called): now expects `compile-error`, V30 §30's error for an
   `end` that runs with no `call` to return to (TSV070); its diagnostics and checks stay empty, as that error is the plan
   reachability's.

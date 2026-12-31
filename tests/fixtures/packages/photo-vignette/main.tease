@@ -8,7 +8,7 @@ showImage "images/wide.svg"
 // its place at the end of the conversation.
 player.color = "#663399"
 say as player "Player message", instant
-let chosen = askChoice "Player answer"
+let chosen = askChoice ["Player answer"]
 let form = askForm("Player form", fields: { name: "Ada", tea: true }, submit: "Send form")
 repeat 12 {
     say "Earlier conversation line.", instant

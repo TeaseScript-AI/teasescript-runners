@@ -87,6 +87,7 @@ export function* parseShowPopupParts(parser: Parser): ParseTask<ShowPopupParts |
     reportShowPopupCommandComma(parser, parser.peek(comma));
     return null;
   }
+  if (offset !== null) parser.recordNameTaker(SHOW_POPUP_ARGUMENTS);
   parser.noteOptionWithEquals(SHOW_POPUP_ARGUMENTS, EQUALS_FOR_COLON.popupCommand);
   return {
     arguments: Object.freeze([

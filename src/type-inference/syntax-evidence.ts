@@ -60,9 +60,11 @@ export function interactionEvidence(
             ? null
             : option.value.kind === "identifier"
               ? "string"
-              : option.value.numericType === "integer"
-                ? "integer"
-                : "number",
+              : option.value.kind === "booleanLiteral"
+                ? "boolean"
+                : option.value.numericType === "integer"
+                  ? "integer"
+                  : "number",
         content:
           content.kind === "listLiteral" || content.kind === "setLiteral"
             ? {

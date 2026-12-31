@@ -344,30 +344,11 @@ const TEMPLATES: Readonly<Record<string, Template>> = {
     lines: bound("r"),
     request: { kind: "image", asked: true, shows: (action, text) => action.ui?.hint === text },
   },
-  "interactionExpression:askBoolean.question": {
-    operation: (x) => `askBoolean(${x})`,
+  "interactionExpression:askChoice.question": {
+    operation: (x) => `askChoice("A", "B", message: ${x})`,
     lines: bound("r"),
+    site: "read",
     request: { kind: "choice", says: asIs },
-  },
-  "interactionExpression:askBoolean.yesText": {
-    operation: (x) => `askBoolean("q", yesText: ${x})`,
-    lines: bound("r"),
-    request: {
-      kind: "choice",
-      asked: true,
-      shows: (action, text) =>
-        action.ui?.options?.find((option) => option.value === true)?.text === text,
-    },
-  },
-  "interactionExpression:askBoolean.noText": {
-    operation: (x) => `askBoolean("q", noText: ${x})`,
-    lines: bound("r"),
-    request: {
-      kind: "choice",
-      asked: true,
-      shows: (action, text) =>
-        action.ui?.options?.find((option) => option.value === false)?.text === text,
-    },
   },
   "interactionExpression:askForm.question": {
     operation: (x) => `askForm(${x}, ${FIELDS})`,

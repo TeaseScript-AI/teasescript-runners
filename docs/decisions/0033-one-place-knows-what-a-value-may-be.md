@@ -104,12 +104,12 @@ if p is integer[] {
        ```tease
        let a = null
        let b = null
-       while askBoolean("More?") {
+       while askChoice("More?") {
          let t = a
          a = b
          b = t
-         if askBoolean("Word?") { b = "x" }
-         if askBoolean("One?") { a = 1 }
+         if askChoice("Word?") { b = "x" }
+         if askChoice("One?") { a = 1 }
        }
        ```
 
