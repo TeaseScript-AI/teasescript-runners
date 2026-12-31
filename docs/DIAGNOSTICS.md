@@ -478,7 +478,8 @@ quotes a straight one before a comma or a closing bracket ends the text, and bet
 
 ## File header (TSH)
 
-The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)).
+The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)); the name pass,
+which knows the file's path, judges the version in it.
 
 | Code | Title | Severity | Owner |
 | --- | --- | --- | --- |
@@ -498,6 +499,9 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSH014` | Repeated keyword | warning | parser |
 | `TSH015` | Expected the end of the line | error | parser |
 | `TSH016` | Expected a value | error | parser |
+| `TSH017` | Invalid version | error | name pass |
+| `TSH018` | Version outside `main.tease` | error | name pass |
+| `TSH019` | Tag with the name of a header field | warning | parser |
 
 ## Names, types, and values (TSV)
 
@@ -576,6 +580,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
 | `TSV081` | Name that no line of the script fills in | warning or info | type checker |
+| `TSV087` | Storage key that the language keeps | error | name pass |
 
 ## Tags (TST)
 

@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 114;
+export const INSTRUCTION_PLAN_VERSION = 115;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -32,6 +32,8 @@ export interface InstructionPlan {
   readonly files: readonly PlanFile[];
   /** The package images that tag queries search, by path (ADR 0023). */
   readonly images: readonly PlanImage[];
+  /** The Tease's own release (V30 §41), or `null` where `main.tease`'s header gives none. */
+  readonly release: PlanRelease | null;
   readonly temporaryCount: number;
   readonly functions: readonly CompiledFunctionDefinition[];
   readonly instructions: readonly Instruction[];
@@ -40,6 +42,14 @@ export interface InstructionPlan {
    * load of the key accepts, which each value saved under the key has to fit (ADR 0021 §6, V30 §25).
    */
   readonly storageTypes: readonly StorageTypePlan[];
+}
+
+/** The Tease's version and how a script signals an update (#9524). */
+export interface PlanRelease {
+  /** The header's `version:`, as it is written (`isOwnRelease`). */
+  readonly version: string;
+  /** Whether the script says itself, with a save, that a player's saved values are up to date. */
+  readonly updatedBySave: boolean;
 }
 
 /** A storage key and the type its stored value has to fit. */

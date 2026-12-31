@@ -73,8 +73,10 @@ import {
 } from "./semantic/call-arguments.js";
 import { semanticCode, type NamePassCode } from "./semantic/diagnostics.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
+import { versionFault } from "./semantic/header-version.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
 import { openUrlMessage } from "./semantic/open-url.js";
+import { reportOwnedKey } from "./semantic/owned-storage-key.js";
 import { ProjectNames } from "./semantic/project-names.js";
 import { startValueMessage, startValueOwner } from "./start-value-rules.js";
 import {
@@ -108,6 +110,7 @@ import {
   speakerQuestion,
   variableQuestion,
 } from "./semantic/unknown-names.js";
+import type { HeaderVersion } from "./script-header.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { PLAYER, SPEAKER_NAME_LISTS } from "./speaker-terms.js";
 import { validateSwitchCases } from "./switch-cases.js";
@@ -197,6 +200,8 @@ export interface ProjectProgram {
    * `undefined` when the tags are not known.
    */
   readonly tags?: readonly Tag[] | null;
+  /** What the file's header gives as the version, which this pass judges; `null` or left out for none. */
+  readonly version?: HeaderVersion | null;
 }
 
 /**
@@ -215,6 +220,10 @@ export function validateProjectSemantics(
   const validators = files.map((file, index) => {
     if (!validate(index)) return null;
     onFile(index);
+    if (file.version != null) {
+      const fault = versionFault(file.version.text, file.path);
+      if (fault !== null) project.report(index, fault.code, fault.message, file.version.span, true);
+    }
     const validator = new SemanticValidator(options, project, index);
     validator.validate(file.program);
     return validator;
@@ -811,9 +820,11 @@ export class SemanticValidator {
       case "saveStatement":
         this.validateExpression(statement.value, scope, null);
         this.validateExpression(statement.key, scope, null);
+        reportOwnedKey(this, statement.key);
         return;
       case "deleteStatement":
         this.validateExpression(statement.key, scope, null);
+        reportOwnedKey(this, statement.key);
         return;
       case "assignmentStatement":
         this.#validateAssignmentTarget(statement.target, scope);
@@ -1406,6 +1417,7 @@ export class SemanticValidator {
         return;
       case "loadExpression":
         yield* compileChild(this.#validateExpressionTask(expression.key, scope, contextualSpeaker));
+        reportOwnedKey(this, expression.key);
         if (expression.defaultValue === null) {
           const key = staticText(expression.key);
           this.report(

@@ -157,6 +157,9 @@ export const DIAGNOSTIC_CODES = {
   TSH014: entry(["parser"], "warning", "Repeated keyword", DOCS.header),
   TSH015: entry(["parser"], "error", "Expected the end of the line", DOCS.header),
   TSH016: entry(["parser"], "error", "Expected a value", DOCS.header),
+  TSH017: entry(["name pass"], "error", "Invalid version", DOCS.header),
+  TSH018: entry(["name pass"], "error", "Version outside `main.tease`", DOCS.header),
+  TSH019: entry(["parser"], "warning", "Tag with the name of a header field", DOCS.header),
 
   TSV001: {
     ...entry(
@@ -479,6 +482,7 @@ export const DIAGNOSTIC_CODES = {
     "Name that no line of the script fills in",
     DOCS.values,
   ),
+  TSV087: entry(["name pass"], "error", "Storage key that the language keeps", DOCS.values),
 
   TST001: entry(["parser"], "error", "Invalid tag query", DOCS.tags),
   TST002: entry(["type checker"], "error", "Tag query that matches nothing", DOCS.tags),
