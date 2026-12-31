@@ -806,7 +806,7 @@ function staticMessage(rule: StaticRule, site: SourceSite, source: MessageSource
       if (rule.submits)
         return `The ${rule.option} of ${rule.name} is ${rule.empty}, but onTimeout: "submit" needs a value in every field, so the Tease stops with an error at this line. Give the field a start value.`;
       return `The ${rule.option} of ${rule.name} is ${rule.empty}, so ${
-        rule.name === "askBoolean" ? "no button is preselected" : "the field starts empty"
+        rule.name === "askChoice" ? "no button is preselected" : "the field starts empty"
       }, as without '${rule.option}:'. Remove '${rule.option}:', or fill it in.`;
     case "storage-declared":
     case "storage-null-default":

@@ -531,7 +531,7 @@ Rules:
 - The compiler warns (`TSV077`) where `b` holds, at any depth, something the player sees or answers: an ask,
   `askImage`, `takePhoto`, a lock call ([§13](#encryption)), a `say`, a button, a permanent button, a popup, a camera
   view, media, or a timer used as a value. A form in the right side of an `and` or `or` inside `b` belongs to that
-  operator's warning. `askBoolean("A?") and askBoolean("B?")` asks the second question only after a yes. To ask both,
+  operator's warning. `askChoice("A?") and askChoice("B?")` asks the second question only after a yes. To ask both,
   where `b` does not rely on `a`, keep each answer in a variable and join the variables; to ask the second only after a
   yes without a warning, write an `if` inside an `if`. A function's body and a method are outside the rule, but the
   forms in their arguments count. A plain calculation such as `x != null and x.length > 3` gets no warning.
@@ -1904,13 +1904,13 @@ the side of a test that no call can take, or in what a followed variable leaves 
 A value that a run makes unfit for a later use, through branches, calls, or buttons, is a compile error only where that
 run can really happen, never for a path that exists only in the compiler's analysis, and only where the compiler can
 prove the run. After an unconditional `backpack.add("key")` before `let copy = backpack`, `copy.add(3)` is a compile
-error. So it is where only one answer adds the key, as after `if askBoolean "Key?" { backpack.add("key") }`: the first
+error. So it is where only one answer adds the key, as after `if askChoice "Key?" { backpack.add("key") }`: the first
 store into `backpack` in source order is text, and the copy takes its source's type (owner decision, 2026-11-29). In
 this script, a run that adds the key and then makes the copy exists only in the compiler's analysis, so it is never a
 compile error:
 
 ```text
-let hasKey = askBoolean "Do you have the key?"
+let hasKey = askChoice "Do you have the key?"
 let backpack = []
 if hasKey {
     backpack.add("key")
@@ -1928,7 +1928,7 @@ variables followed as far as that works reliably (2026-12-29; not built: #7927;
 is their assistant's reading.
 
 The required-check rules are not affected: a use that needs a check and has none on some route stays a compile error,
-as `n + 1` does after `let n = 1` and `if askBoolean "Clear?" { n = null }` ([narrowing](#type-tests-and-narrowing)),
+as `n + 1` does after `let n = 1` and `if askChoice "Clear?" { n = null }` ([narrowing](#type-tests-and-narrowing)),
 until #7927 builds [ADR 0021](../decisions/0021-static-types.md) rule 1.10, which makes it a warning (owner decision,
 2026-12-29). Today the error also holds where two conditions exclude each other: after `if c { n = null }`, a use of
 `n` inside `if not c { … }` still needs its check. By that rule it gets nothing, or a warning as long as the compiler
@@ -3404,8 +3404,9 @@ if action == "open" {
 }
 ```
 
-An option may have a value written before `:`. An identifier returns text and a numeric literal returns its number, an
-`integer` or a `number` as written. An option without a written value returns itself, with its own type:
+An option may have a value written before `:`. An identifier returns text, a numeric literal its number, an `integer` or
+a `number` as written, and `true` and `false` a boolean. An option without a written value returns itself, with its own
+type:
 
 ```text
 let answer = askChoice back: "Back", "Spanking", "Lines"   // "back", "Spanking", or "Lines"
@@ -3519,7 +3520,7 @@ the two options may be written in either order.
 The question is said once: a refused answer, an interrupting block, or a restored checkpoint does not say it again. It
 accepts what a field text accepts, so a list is an error. Without a question nothing is said, and the ask only opens
 its input, so a question said earlier, such as with `say prose`, is enough. In the head of `if`, `while`, `repeat`,
-`for`, or `switch`, the `{` of the block ends a compact ask or `askChoice`, so `if askBoolean { ... }` asks without a
+`for`, or `switch`, the `{` of the block ends a compact ask or `askChoice`, so `if askChoice { ... }` asks without a
 question.
 
 An ask's question is shown as `say` shows a message (owner decision on #832, 2026-10-11): `bubble(options)` or
@@ -3530,7 +3531,7 @@ the speaker's mode applies, a bubble by default. This holds for every ask, also 
 ```text
 let name = askText prose "What is your name?"
 let count = askInteger as mistress prose(align: "center") "How many?", prefill: 3
-let ok = askBoolean bubble(background: "gold") "Ready?"
+let ok = askChoice bubble(background: "gold") "Ready?"
 let name = askText prose() ("What is your name?", hint: "Type your name")
 let picture = askImage prose ("Show me your setup", hint: "Attach a photo")
 let picture = askImage as mistress ("Show me your setup")
@@ -3695,39 +3696,26 @@ removes it.
 
 ### Boolean input
 
-**Status:** Accepted; implemented in both forms (compact form: Owner decision on #512, 2026-10-08).
+**Status:** Accepted; implemented (Owner decisions, 2026-10-13 and 2026-11-29).
 
 ```text
-let answer = askBoolean("Continue?")
-if askBoolean "Ready?" {
+let answer = askChoice("Continue?")
+if askChoice "Ready?" {
     say "Then we begin."
 }
-let ok = askBoolean as mistress "Ready?", yesText: "Sure!", noText: "No, thanks"
+let ok = askChoice as mistress message: question, prefill: true
 ```
 
-Custom boolean labels:
+An `askChoice` with no buttons of its own asks yes or no: it shows "Yes", which returns `true`, and "No", which returns
+`false`, so it returns a `boolean`. Its question is its one text or its `message:`
+([the forms](#askchoice-questions-askchoices-and-greyed-out-buttons)). For other texts, write the two buttons:
+`askChoice true: "Sure!", false: "No, thanks", message: "Ready?"`.
 
-```text
-let answer = askBoolean(
-    message: "Continue?",
-    yesText: "Continue",
-    noText: "Stop"
-)
-```
-
-`askBoolean(...)` returns `boolean`. It shows two buttons: `yesText:`, by default `"Yes"`, returns `true`, and
-`noText:`, by default `"No"`, returns `false`; the player's answer is the chosen button's text. As for a basic ask, the
-compact and parenthesized forms mean the same, `as speaker` comes before the arguments, and the question, which may
-instead be named `message:`, is said once by the asking speaker before the buttons open. The question and the button
-texts are evaluated once, in written order, and accept what a field text accepts. `prefill: true` or `prefill: false`
-preselects the Yes or No button as `askChoice` preselects one ([§19](#preselected-button)): it is marked and Space
-activates it, but it is never chosen by itself. Without `prefill:` neither button is preselected. As for another ask's
-prefill, one that is `null` or blank text when the buttons open preselects none, and any other value that is not `true`
-or `false` is invalid. That is a compile error where the compiler can prove it, as for `prefill: 1`, and otherwise a
-runtime error before the buttons open.
-
-`askChoice` replaces `askBoolean` ([below](#askchoice-questions-askchoices-and-greyed-out-buttons)); the build of
-#1111 removes `askBoolean` with its `yesText:` and `noText:`.
+`prefill: true` or `prefill: false` preselects the Yes or No button as `askChoice` preselects any
+([§19](#preselected-button)): it is marked and Space activates it, but it is never chosen by itself. As for another
+ask's prefill, one that is `null` or blank text when the buttons open preselects none, and any other value that is not
+`true` or `false` is invalid. That is a compile error where the compiler can prove it, as for `prefill: 1`, and
+otherwise a runtime error before the buttons open.
 
 ### Multiple boolean choices
 
@@ -3750,8 +3738,7 @@ same order, so texts may repeat; the lists must have the same non-zero length. W
 `null` only when cancelled. The message, as the form's question, may also come first without a name, and the form is
 implemented with `cancel:` ([runtime/INTERACTIONS.md](../runtime/INTERACTIONS.md#forms)). Like `askForm`, it has a
 compact form that means the same, and `as speaker` comes before the arguments:
-`let toys = askBooleans as mistress "Which toys?", texts: names, prefill: saved`. `askBoolean(...)` stays a separate
-two-button question that completes when either button is chosen.
+`let toys = askBooleans as mistress "Which toys?", texts: names, prefill: saved`.
 
 `askChoices` replaces `askBooleans` ([below](#askchoice-questions-askchoices-and-greyed-out-buttons)); the build of
 #1111 removes it.
@@ -3759,12 +3746,13 @@ two-button question that completes when either button is chosen.
 ### `askChoice` questions, `askChoices`, and greyed-out buttons
 
 **Status:** Accepted (Owner decisions, 2026-10-13 and 2026-11-29). Built: `message:` in `askChoice` and `askForm`, the
-modes with it, and the parenthesized form of `askChoice`. The rest is not built: #1111.
+modes with it, the parenthesized form of `askChoice`, its `true:` and `false:`, the default yes/no buttons, and the
+error for one button by itself. The rest, a dict as buttons among it, is not built: #1111.
 
 `askChoices` replaces `askBooleans`. `askNumbers` and `askIntegers` go: `askForm` does their work, with one field per
-value, each with its own name, type and start value, and no parallel lists. `askChoice` replaces `askBoolean`.
-`askBoolean`, `yesText:` and `noText:` are removed, with no alias and no special error; the importer and the converted
-Teases are adapted.
+value, each with its own name, type and start value, and no parallel lists. `askChoice` replaces the earlier
+`askBoolean`, which is removed with its `yesText:` and `noText:`, with no alias and no special error; the importer and
+the converted Teases are adapted.
 
 A question and yes/no buttons:
 
@@ -3786,7 +3774,8 @@ A question and yes/no buttons:
   `askChoice 5` and a single choice object.
 - An option given by a variable or another expression must be a list, set or dict of buttons. A `string`-typed one, or
   one whose type is unclear, is a compile error that names `askChoice message: x`, so each line shows whether it asks a
-  question or offers buttons.
+  question or offers buttons. A list, set or dict that may be `null` offers buttons: it is checked for `null` first, as
+  everywhere ([§13](#13-explicit-types)), and a run that brings `null` stops there.
 - A dict as buttons: the key is the value and the entry is the label.
 - `askChoices` takes the same option forms as `askChoice`. Its `message:` is optional, `prefill:` is a list of
   values, the result is the list of checked values, and it ends with Continue.
@@ -4006,7 +3995,7 @@ still confirms:
 let name = askText("What is your name?", prefill: "Ada")
 let minutes = askNumber("Corner time?", prefill: cornerBase + playerLevel)
 let count = askInteger("How many?", prefill: 10)
-let answer = askBoolean("Continue?", prefill: true)
+let answer = askChoice("Continue?", prefill: true)
 let day = askDate("Which date?", prefill: getDate())
 ```
 
@@ -4015,7 +4004,7 @@ let day = askDate("Which date?", prefill: getDate())
 | `askText(...)`, `askTyping(...)`                   | `string` with a non-whitespace character    |
 | `askNumber(...)`                                   | `number` or `integer`                       |
 | `askInteger(...)`                                  | `integer`                                   |
-| `askBoolean(...)`                                  | `boolean`                                   |
+| `askChoice(...)` with the default yes/no buttons   | `boolean`                                   |
 | `askDate(...)`, `askTime(...)`, `askDateTime(...)` | `date`, `time`, and `datetime` respectively |
 
 Rules:
@@ -4037,9 +4026,9 @@ Rules:
   when the input opens; an invalid one is a runtime error, and the input does not open.
 - `askTyping` applies its `allow...` restrictions to the prefilled text as to typed text.
 - Restoring a checkpoint shows the original prefill again; edits the player had not submitted are dropped.
-- `askBoolean` preselects the button of its prefill, as `askChoice` does with `prefill:`
-  ([§19](#preselected-button)); a preselected button is never chosen by itself. File, folder, image, video, and audio
-  pickers have no prefill because a browser cannot preset a file input. Multi-field inputs take a `prefill:` list.
+- `askChoice` preselects the button of its prefill ([§19](#preselected-button)); a preselected button is never chosen by
+  itself. File, folder, image, video, and audio pickers have no prefill because a browser cannot preset a file input.
+  Multi-field inputs take a `prefill:` list.
 - An ask's earlier `default:`, or `defaults:` of a multi-field input, is a compile error that names the fix, such as
   `askText has no 'default:'. Use 'prefill:'.` (Owner decision on #512, 2026-10-08.) `default:` stays where its value
   becomes the result without the player: `load`, `dict.get`, the conversions such as `toNumber`, parameter defaults,
@@ -4288,8 +4277,8 @@ Default invalid messages:
 | `askImage(...)`                                                                     | `"That image is not valid."`                                                     |
 | `askVideo(...)`                                                                     | `"That video is not valid."`                                                     |
 | `askAudio(...)`                                                                     | `"That audio is not valid."`                                                     |
-| `askChoice(...)` or `askBoolean(...)`, typed text that matches no button            | `"That is wrong. Type the exact text of one button, or use the choice buttons."` |
-| `askChoice(...)` or `askBoolean(...)`, typed text that matches more than one button | `"More than one button has this text. Use the choice buttons."`                  |
+| `askChoice(...)`, typed text that matches no button                                 | `"That is wrong. Type the exact text of one button, or use the choice buttons."` |
+| `askChoice(...)`, typed text that matches more than one button                      | `"More than one button has this text. Use the choice buttons."`                  |
 
 `askText(...)` refuses a blank answer with `"That is wrong. I asked for some text."` (owner decision, 2026-10-16).
 
@@ -4311,9 +4300,10 @@ The developer instruction controls tone and wording. It does not need to repeat 
 ### General input rules
 
 - `askText(...)`, `askTyping(...)`, `askNumber(...)`, `askNumbers(...)`, `askInteger(...)`, `askIntegers(...)`,
-  `askDate(...)`, `askTime(...)`, `askDateTime(...)`, `askPassword(...)`, `askBoolean(...)`, `askFile(...)`,
-  `askFiles(...)`, `askFolder(...)`, `askImage(...)`, `askVideo(...)`, and `askAudio(...)` do not return `null`, except
-  a file input the player skips ([Skipping a file input](#skipping-a-file-input)). A [form](#forms), `askForm(...)` or
+  `askDate(...)`, `askTime(...)`, `askDateTime(...)`, `askPassword(...)`, `askChoice(...)` with the default yes/no
+  buttons, `askFile(...)`, `askFiles(...)`, `askFolder(...)`, `askImage(...)`, `askVideo(...)`, and `askAudio(...)` do
+  not return `null`, except a file input the player skips ([Skipping a file input](#skipping-a-file-input)). An
+  `askChoice(...)` returns it only from a button whose value it is ([§19](#19-choices)). A [form](#forms), `askForm(...)` or
   `askBooleans(...)`, returns `null` only when it is cancelled: by the player when written with `cancel:`, or, for
   `askForm(...)`, by its timeout with `onTimeout: "cancel"`.
 - Input functions complete only after valid input has been supplied, or a skip or cancellation the request allows.
@@ -5685,7 +5675,7 @@ Rules:
 - `message` is required.
 - `buttonText` is optional and defaults to `"OK"`.
 - `showPopup` has one confirmation button.
-- Yes/no questions use `askBoolean(...)`, not `showPopup`.
+- Yes/no questions use `askChoice(...)`, not `showPopup`.
 
 **Status (Owner decision, 2026-10-13):** the popup is a dialog outside the chat with its message and one button, which
 closes it. The player can only close it, and `buttonText` only renames the button.
@@ -7267,7 +7257,6 @@ askText
 askNumber
 askChoice
 askInteger
-askBoolean
 askDate
 askTime
 askDateTime

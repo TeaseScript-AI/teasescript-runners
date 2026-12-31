@@ -1,6 +1,6 @@
 // first/positive, first/none and related fixed cases.
 export const cases = (() => {
-  const choice = 'let choice = askBoolean "change?"';
+  const choice = 'let choice = askChoice "change?"';
   const xs = `${choice}\nlet xs: integer?[] = [4, 7]\nif choice { xs = [null, 9] }`;
   const rows = `${choice}\nlet rows: integer?[][] = [[4], [7]]\nif choice { rows = [[null], [9]] }`;
   const cases = [];
@@ -120,5 +120,5 @@ export const recorded = {
     ["node ROOT/evidence/probes.mjs ROOT", "R/astra-m4-u4a-review/REPRODUCE.md:8"],
   ],
   sources: 90,
-  sha256: "0e64acc6424961a3268fb78c12d4da82bd2df1437b91d724f3f8f9766844b7ef",
+  sha256: "cc5c8f4afc32b3374771af3f3d9b6a81035246b867728b047f298cb175bfca53",
 };

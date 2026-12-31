@@ -2,7 +2,7 @@ function ask {
   return askText("Q?")
 }
 let a = ask()
-if askBoolean("Sure?") {
+if askChoice("Sure?") {
   say a, instant
 }
 exit

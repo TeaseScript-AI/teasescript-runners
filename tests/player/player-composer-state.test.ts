@@ -1120,7 +1120,7 @@ RERUN.rows(
       script(
         'let go = askText "Go?"',
         'repeat 100 {\n    say "A line of the continuation.", instant\n}',
-        'let next = askChoice "On"',
+        'let next = askChoice ["On"]',
       ),
     );
     const list = modules.displayedList();
