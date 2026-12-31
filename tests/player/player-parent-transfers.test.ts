@@ -26,8 +26,6 @@ import {
   storageTransferText,
 } from "../../player/persistence/storage-transfer.js";
 import { inProcessBridge } from "../helpers/bridge/in-process.js";
-import { OTHER_LEVELS, RUN_LEVELS } from "../helpers/interface-levels.js";
-import { otherInterface } from "../../src/runtime/entries/abi.js";
 import {
   generatedBuildOf,
   heldBuildOf,
@@ -530,13 +528,11 @@ test("a room's refusal takes Continue from that room's session at that kept revi
   );
 });
 
-test("the build authority refuses the code of an engine interface the engine does not run in the table loader's words, and takes each it runs", () => {
+test("the build authority refuses the code of another engine interface in the table loader's words", () => {
   const { code } = BUILD.named;
-  for (const runtimeAbi of OTHER_LEVELS)
-    assert.throws(() => buildAuthority({ ...code, runtimeAbi }), {
-      message: otherInterface("The generated table", runtimeAbi),
-    });
-  for (const runtimeAbi of RUN_LEVELS) assert.ok(buildAuthority({ ...code, runtimeAbi }));
+  assert.throws(() => buildAuthority({ ...code, runtimeAbi: code.runtimeAbi + 1 }), {
+    message: `The generated table needs engine interface ${code.runtimeAbi + 1}; this runtime has ${code.runtimeAbi}.`,
+  });
 });
 
 test("a session whose save ended is refused at its import's review, also with its exit event left out, and nothing changes; kept, its export is not offered", async () => {

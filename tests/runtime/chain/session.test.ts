@@ -29,15 +29,13 @@ import {
 } from "../../../src/runtime/chain/session.js";
 import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
 import { awaitEntries } from "../../../src/runtime/entries/await.js";
-import { RUNTIME_ABI } from "../../../src/runtime/entries/abi.js";
-import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
+import { type GeneratedLibrary, RUNTIME_ABI } from "../../../src/runtime/entries/library.js";
 import type { NativeValue } from "../../../src/runtime/native/values/native-value.js";
 import { RuntimeSessionError } from "../../../src/runtime/errors.js";
 import { RuntimeDebugContext } from "../../../src/runtime/debug/debug-trace.js";
 import { dropUnreachableRecordsFrom } from "../../../src/runtime/snapshot/record-collection.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
-import { OTHER_LEVELS, RUN_LEVELS } from "../../helpers/interface-levels.js";
 import {
   checkSayStaging,
   checkSpeakerStaging,
@@ -251,7 +249,7 @@ function emptyTable(plan: InstructionPlan): GeneratedTable {
   return { ...table, generator: 3 };
 }
 
-test("the build load refuses a table without its generator, interface level, facts or plan's revision, or of an interface level the engine does not run, before the module runs, and takes each level it runs", () => {
+test("the build load refuses a table without its generator, interface level, facts or plan's revision, or of another interface level, before the module runs", () => {
   const plan = compileValidPlan("wait 1 s\nexit");
   let ran = false;
   const program = () => {
@@ -269,20 +267,16 @@ test("the build load refuses a table without its generator, interface level, fac
     { ...valid, planVersion: undefined },
   ])
     assert.throws(() => loadBuild(table, program), TypeError);
-  // Another interface's table, whose format is none this runtime knows.
-  const runs = [...new Set([RUN_LEVELS[0], RUN_LEVELS.at(-1)])].join(" to ");
-  for (const runtimeAbi of OTHER_LEVELS)
-    assert.throws(
-      () => loadBuild({ runtimeAbi, facts: null }, program),
-      (error) =>
-        error instanceof GeneratedBuildRefused &&
-        error.reason === "engine interface" &&
-        error.message ===
-          `The generated table needs engine interface ${runtimeAbi}; this runtime runs ${runs}.`,
-    );
+  // An earlier interface's table, whose format is none this runtime knows.
+  assert.throws(
+    () => loadBuild({ runtimeAbi: RUNTIME_ABI - 1, facts: null }, program),
+    (error) =>
+      error instanceof GeneratedBuildRefused &&
+      error.reason === "engine interface" &&
+      error.message ===
+        `The generated table needs engine interface ${RUNTIME_ABI - 1}; this runtime has ${RUNTIME_ABI}.`,
+  );
   assert.equal(ran, false);
-  for (const runtimeAbi of RUN_LEVELS)
-    assert.equal(loadBuild({ ...valid, runtimeAbi }, program).code.runtimeAbi, runtimeAbi);
   const { code, planVersion } = loadBuild(valid, program);
   assert.equal(planVersion, plan.version);
   assert.deepEqual(code, {

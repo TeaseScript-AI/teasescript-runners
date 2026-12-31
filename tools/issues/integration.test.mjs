@@ -746,11 +746,6 @@ const FORMATS_AT = (snapshot, save, database) => ({
   "player/kept.ts": `const DATABASE_VERSION = ${database};\n`,
 });
 
-/** The file that holds the engine's interface level and the oldest it runs. */
-const INTERFACE_AT = (level, oldest) => ({
-  "src/runtime/entries/abi.ts": `export const RUNTIME_ABI = ${level};\nexport const OLDEST_RUNTIME_ABI = ${oldest};\n`,
-});
-
 const REFUSALS = [
   [
     "a change whose body has no Rounds line",
@@ -804,17 +799,6 @@ const REFUSALS = [
         comment.body = comment.body.replaceAll(before, head);
     },
     /^#100 moves RUNTIME_ABI from 17 to 16, but main has 16 and it builds on 17: move it to 18 \(src\/runtime\/entries\/abi\.ts\)$/mu,
-  ],
-  [
-    "a change that takes an entry out and leaves the oldest interface level at that of the change below, which added one (#9492)",
-    {
-      stacked: true,
-      start: INTERFACE_AT(8, 8),
-      extraFirst: INTERFACE_AT(9, 8),
-      extra: INTERFACE_AT(10, 9),
-    },
-    () => {},
-    /^#102: OLDEST_RUNTIME_ABI becomes 9 while RUNTIME_ABI is 10: a change that moves the oldest level leaves it at the new one: set it to 10 \(src\/runtime\/entries\/abi\.ts\)$/mu,
   ],
   [
     "a change that moves two of a file's formats and a store's own number to those main took since its base (#8139)",
@@ -924,11 +908,15 @@ for (const [name, options, edit, message] of REFUSALS)
     assert.deepEqual([writes(forge), branchExists(repo, "integration/o4-1")], [[], existed]);
   });
 
-// (alone, as an added entry does, or with the oldest level, as one taken out does: #9492)
-for (const oldest of [16, 17])
-  test(`a change that moves the engine interface number past main's, the oldest at ${oldest}, is assembled (#6019)`, async () => {
-    await assembled({}, { start: INTERFACE_AT(16, 16), extra: INTERFACE_AT(17, oldest) });
-  });
+test("a change that moves the engine interface number past main's is assembled (#6019)", async () => {
+  await assembled(
+    {},
+    {
+      start: { "src/runtime/entries/abi.ts": "export const RUNTIME_ABI = 16;\n" },
+      extra: { "src/runtime/entries/abi.ts": "export const RUNTIME_ABI = 17;\n" },
+    },
+  );
+});
 
 test("drop rebuilds the branch without the change, pushes it once and rewrites the body and the list", async () => {
   const { repo, forge } = await assembled();

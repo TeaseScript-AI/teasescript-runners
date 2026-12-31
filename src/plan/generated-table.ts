@@ -74,7 +74,7 @@ const FORM = record({
     `must be ${GENERATED_TABLE_VERSION} or ${LASTING_ID_TABLE_VERSION}`,
   ),
   generator: LEVEL,
-  /** The interface level of the entries the module calls (`RUNTIME_ABI`), one the engine that loads it must run. */
+  /** The interface level of the entries the module calls (`RUNTIME_ABI`), which a build load requires to be its own. */
   runtimeAbi: LEVEL,
   /** The plan it was generated from, as Debug's source sidecar binds to it (`validatedPlanSha256`). */
   planSha256: such(text, (hash) => /^[0-9a-f]{64}$/u.test(hash), "must be a SHA-256"),

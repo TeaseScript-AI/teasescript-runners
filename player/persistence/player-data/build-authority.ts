@@ -6,7 +6,7 @@ import type { BuildAuthority } from "./candidate.js";
 /**
  * The parent's build authority from the code the host's manifest names, and no table: a save is opened by its envelope,
  * identity and checksum. Whether its state can be used shows as a room restores it, or at an import's review, which
- * loads the table (`parent-transfers.ts`). Throws for the code of an engine interface this runtime does not run.
+ * loads the table (`parent-transfers.ts`). Throws for the code of another engine interface.
  */
 export function buildAuthority(code: KeptBuildIdentity): BuildAuthority {
   refuseOtherInterface(code);
@@ -43,5 +43,5 @@ export function buildAuthority(code: KeptBuildIdentity): BuildAuthority {
   return { identity: keptBuildIdentityText(code), openSave, refusedAt: new Map() };
 }
 
-/** The save reader's refusals of a save of other code, or of an engine interface this runtime does not run. */
+/** The save reader's refusals of a save of other code, or of another engine interface. */
 const OTHER_CODE: ReadonlySet<string> = new Set(["TSK005", "TSK006"]);

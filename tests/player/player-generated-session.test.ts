@@ -12,7 +12,7 @@ import {
 } from "../../player/persistence/kept-sessions.js";
 import { INSTRUCTION_PLAN_FORMAT, INSTRUCTION_PLAN_VERSION } from "../../src/plan/model.js";
 import { GENERATOR_VERSION } from "../../src/compiler/javascript/model.js";
-import { otherInterface, RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
+import { RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
 import { RUNTIME_SNAPSHOT_FORMAT, RUNTIME_SNAPSHOT_VERSION } from "../../src/playback.js";
 import { SAVE_FORMAT, SAVE_VERSION } from "../../src/runtime/snapshot/snapshot-format.js";
 import {
@@ -33,7 +33,6 @@ import type { PlanStart } from "../helpers/prepared-plan.js";
 import { readForImport, type SessionRead } from "../helpers/player/transfer-read.js";
 import { headGenerations } from "../helpers/player/import-storage.js";
 import { waitingPlan } from "../helpers/generated-waiting/waiting-side.js";
-import { otherRevisionIn } from "../../player/persistence/session-revision.js";
 import { fixedStartSeeds } from "../helpers/player/start-seed.js";
 import { rewrittenSave } from "../helpers/runtime/rewritten-save.js";
 import {
@@ -460,19 +459,9 @@ test("a waiting session of generated code kept at the hidden page offers Continu
       {
         code: "TSK005",
         path: "$.code.runtimeAbi",
-        message: `${otherInterface("The save", RUNTIME_ABI + 1)} Saved revision: ${RUNTIME_ABI + 1}. Supported revision: ${RUNTIME_ABI}.`,
+        message: `The save needs engine interface ${RUNTIME_ABI + 1}; this runtime has ${RUNTIME_ABI}. Saved revision: ${RUNTIME_ABI + 1}. Supported revision: ${RUNTIME_ABI}.`,
       },
     ],
-  );
-  // The package's build regenerated at another level the engine runs: the two levels, as for its generator.
-  assert.deepEqual(
-    otherRevisionIn(
-      stored.snapshotJson,
-      SAVE_FORMAT,
-      { code: "TSK006", path: "$.code.runtimeAbi" },
-      { generator: GENERATOR_VERSION, runtimeAbi: RUNTIME_ABI + 1 },
-    ),
-    { saved: RUNTIME_ABI, supported: RUNTIME_ABI + 1 },
   );
   // A pair that contradicts itself names no update, whatever its save's reader refuses: an identity whose plan,
   // generator or engine interface its save does not name, or which names the held plan at another revision.

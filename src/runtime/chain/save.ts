@@ -1,3 +1,4 @@
+import { RUNTIME_ABI } from "../entries/library.js";
 import { type LoopSource, loopItemsFrom } from "../entries/loops.js";
 import type { PendingReference } from "../native/operations/prepared-references.js";
 import {
@@ -323,7 +324,10 @@ function writeFrame(
  * `readSaveOnce` read of it against `build`'s code, so that a reader that chose the build by it hashes the save once.
  */
 export function readGeneratedSave(build: SavedBuild, save: string | SaveRead): GeneratedPosition {
-  const { state } = typeof save === "string" ? readSaveText(save, build.code) : save;
+  const { state } =
+    typeof save === "string"
+      ? readSaveText(save, { code: build.code, supportedRuntimeAbis: [RUNTIME_ABI] })
+      : save;
   return readSavedState(build, state);
 }
 
@@ -340,7 +344,7 @@ export interface SaveRead {
  * (`stateAtDebugStop`).
  */
 export function readSaveOnce(text: string, code: GeneratedBuild<unknown>["code"]): SaveRead {
-  const { state, checksum } = readSaveText(text, code);
+  const { state, checksum } = readSaveText(text, { code, supportedRuntimeAbis: [RUNTIME_ABI] });
   return { state, checksum, atDebugStop: stateAtDebugStop(state) };
 }
 

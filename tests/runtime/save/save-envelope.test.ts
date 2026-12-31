@@ -11,17 +11,17 @@ import {
   readSaveTextWithin,
   writeSave,
   writeSaveWithin,
+  type SaveExpectation,
 } from "../../../src/runtime/snapshot/save-envelope.js";
 import { readSaveOnce } from "../../../src/runtime/chain/save.js";
 import { RUNTIME_ABI } from "../../../src/runtime/entries/abi.js";
-import { OTHER_LEVELS, RUN_LEVELS } from "../../helpers/interface-levels.js";
-import { CODE } from "./save-fixture.js";
+import { CODE, EXPECTED } from "./save-fixture.js";
 
 // The save's envelope, code identity and checksum (ADR 0028 point 5): the writer's text, and each refusal's code in the
 // order of the reader's steps. A save is the text the runtime wrote; any other text is refused whole.
 
 const COVERED =
-  `{"format":"teasescript-save","version":10,"code":{"plan":"${CODE.plan}","generator":1,"runtimeAbi":${RUNTIME_ABI}},` +
+  `{"format":"teasescript-save","version":10,"code":{"plan":"${CODE.plan}","generator":1,"runtimeAbi":1},` +
   `"state":{"n":0,"text":"a"}`;
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 const CANONICAL = `${COVERED},"checksum":"sha256:${sha256(COVERED)}"}`;
@@ -48,9 +48,9 @@ function save(code: Record<string, unknown> = {}, envelope: Record<string, unkno
 }
 
 test("the writer gives the envelope's keys in their order and the SHA-256 of the text before the checksum", () => {
-  const reversed = { runtimeAbi: RUNTIME_ABI, generator: 1, plan: CODE.plan };
+  const reversed = { runtimeAbi: 1, generator: 1, plan: CODE.plan };
   assert.equal(writeSave(reversed, { n: 0, text: "a" }), CANONICAL);
-  assert.deepEqual(readSaveText(CANONICAL, CODE), {
+  assert.deepEqual(readSaveText(CANONICAL, EXPECTED), {
     code: CODE,
     state: { n: 0, text: "a" },
     checksum: `sha256:${sha256(COVERED)}`,
@@ -65,13 +65,13 @@ test("a save with one character of its state changed, added or removed is refuse
   ] as const) {
     const changed = CANONICAL.replace(from, to);
     assert.notEqual(changed, CANONICAL);
-    refuses(() => readSaveText(changed, CODE), "TSK007", "$.checksum");
+    refuses(() => readSaveText(changed, EXPECTED), "TSK007", "$.checksum");
   }
 });
 
 test("a save of the revision before the checksum is refused as another version", () => {
-  const before = `{"format":"teasescript-save","version":8,"code":{"plan":"${CODE.plan}","generator":1,"runtimeAbi":${RUNTIME_ABI}},"state":{}}`;
-  refuses(() => readSaveText(before, CODE), "TSK001", "$.version");
+  const before = `{"format":"teasescript-save","version":8,"code":{"plan":"${CODE.plan}","generator":1,"runtimeAbi":1},"state":{}}`;
+  refuses(() => readSaveText(before, EXPECTED), "TSK001", "$.version");
 });
 
 test("a session file's checkpoint, parsed and written again, keeps the text the checksum covers", () => {
@@ -81,14 +81,15 @@ test("a session file's checkpoint, parsed and written again, keeps the text the 
   );
   const text = writeSave(CODE, state);
   assert.equal(serializeValidatedRuntimeJson(JSON.parse(text)), text);
-  assert.ok(readSaveText(serializeValidatedRuntimeJson(JSON.parse(text)), CODE));
+  assert.ok(readSaveText(serializeValidatedRuntimeJson(JSON.parse(text)), EXPECTED));
 });
 
 test("a save at a debug stop is asked which form reads it only after its envelope, code and checksum", () => {
-  const text = writeSave(CODE, { chain: [{ place: -1 }] });
-  assert.equal(readSaveOnce(text, CODE).atDebugStop, true);
+  const code = { ...CODE, runtimeAbi: RUNTIME_ABI };
+  const text = writeSave(code, { chain: [{ place: -1 }] });
+  assert.equal(readSaveOnce(text, code).atDebugStop, true);
   refuses(
-    () => readSaveOnce(text.replace('"place":-1', '"place":-2'), CODE),
+    () => readSaveOnce(text.replace('"place":-1', '"place":-2'), code),
     "TSK007",
     "$.checksum",
   );
@@ -96,48 +97,42 @@ test("a save at a debug stop is asked which form reads it only after its envelop
 
 test("a text whose UTF-8 equals the written one's but holds a lone surrogate is refused", () => {
   const text = writeSave(CODE, { text: "�" });
-  refuses(() => readSaveText(text.replace("�", "\ud800"), CODE), "TSK007", "$.checksum");
+  refuses(() => readSaveText(text.replace("�", "\ud800"), EXPECTED), "TSK007", "$.checksum");
 });
 
 test("each refusal has its code, in the order of the steps", () => {
   const text = save();
-  refuses(() => readSaveTextWithin(text, CODE, text.length - 1), "TSK004", "$");
-  assert.deepEqual(readSaveTextWithin(text, CODE, text.length).code, CODE);
+  refuses(() => readSaveTextWithin(text, EXPECTED, text.length - 1), "TSK004", "$");
+  assert.deepEqual(readSaveTextWithin(text, EXPECTED, text.length).code, CODE);
   refuses(() => writeSaveWithin(CODE, {}, 10), "TSK004", "$");
-  refuses(() => readSaveText(text.slice(0, -1), CODE), "TSK003", "$");
-  refuses(() => readSaveText(save({}, { format: "other" }), CODE), "TSK001", "$.format");
+  refuses(() => readSaveText(text.slice(0, -1), EXPECTED), "TSK003", "$");
+  refuses(() => readSaveText(save({}, { format: "other" }), EXPECTED), "TSK001", "$.format");
   // The format and version come before the envelope's shape and the interface level.
   refuses(
-    () => readSaveText(save({ runtimeAbi: 1 }, { version: 7, extra: 1 }), CODE),
+    () => readSaveText(save({ runtimeAbi: 2 }, { version: 7, extra: 1 }), EXPECTED),
     "TSK001",
     "$.version",
   );
-  refuses(() => readSaveText(save({}, { extra: 1 }), CODE), "TSK002", "$");
-  refuses(() => readSaveText(save({ extra: 1 }), CODE), "TSK002", "$.code");
-  for (const runtimeAbi of [...OTHER_LEVELS, 0, `${RUNTIME_ABI}`, RUNTIME_ABI - 0.5, null])
-    refuses(() => readSaveText(save({ runtimeAbi }), CODE), "TSK005", "$.code.runtimeAbi");
-  for (const runtimeAbi of RUN_LEVELS)
-    assert.ok(readSaveText(save({ runtimeAbi }), { ...CODE, runtimeAbi }));
+  refuses(() => readSaveText(save({}, { extra: 1 }), EXPECTED), "TSK002", "$");
+  refuses(() => readSaveText(save({ extra: 1 }), EXPECTED), "TSK002", "$.code");
+  for (const runtimeAbi of [2, 0, "1", 1.5, null])
+    refuses(() => readSaveText(save({ runtimeAbi }), EXPECTED), "TSK005", "$.code.runtimeAbi");
   refuses(
-    () => readSaveText(save({ plan: `sha256:${"0".repeat(64)}` }), CODE),
+    () => readSaveText(save({ plan: `sha256:${"0".repeat(64)}` }), EXPECTED),
     "TSK006",
     "$.code.plan",
   );
-  refuses(() => readSaveText(save({ generator: 2 }), CODE), "TSK006", "$.code.generator");
-  // A level this engine runs, of a save for another level's code.
-  refuses(
-    () => readSaveText(save(), { ...CODE, runtimeAbi: RUNTIME_ABI + 1 }),
-    "TSK006",
-    "$.code.runtimeAbi",
-  );
+  refuses(() => readSaveText(save({ generator: 2 }), EXPECTED), "TSK006", "$.code.generator");
+  const twoLevels: SaveExpectation = { code: CODE, supportedRuntimeAbis: [1, 2] };
+  refuses(() => readSaveText(save({ runtimeAbi: 2 }), twoLevels), "TSK006", "$.code.runtimeAbi");
   // The code identity comes before the checksum.
   refuses(
-    () => readSaveText(text.replace(CODE.plan.slice(-4), "0000"), CODE),
+    () => readSaveText(text.replace(CODE.plan.slice(-4), "0000"), EXPECTED),
     "TSK006",
     "$.code.plan",
   );
   refuses(
-    () => readSaveText(text.replace('"state":{}', '"state":{ }'), CODE),
+    () => readSaveText(text.replace('"state":{}', '"state":{ }'), EXPECTED),
     "TSK007",
     "$.checksum",
   );
