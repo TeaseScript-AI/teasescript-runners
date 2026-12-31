@@ -441,7 +441,7 @@ test("an index or member that a value does not have names the value, its bounds,
     [
       "let items = pick([1])\nsay items.size",
       "TSR017",
-      "Lists have no property 'size'. Use length, first, last, or random().",
+      "Lists have no property 'size'. Use length, first, last, or random.",
       "items.size",
       ["TSV043"],
     ],

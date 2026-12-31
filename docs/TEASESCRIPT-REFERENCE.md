@@ -502,11 +502,10 @@ if askBoolean "Stop now?" { exit }
 
 ### File header: `---`
 
-**Syntax:** `---` lines around `title:`, `author:`, `description:`, `version:`, `tags:`, `keywords:`
+**Syntax:** `---` lines around `title:`, `author:`, `description:`, `tags:`, `keywords:`
 
 - **Gives:** metadata; nothing runs. Text fields are literal strings without interpolation; tags may carry numbers.
-  `version:` is the Tease's own version, whole numbers with a dot between them and without quotes.
-- **Fails:** a header that is not first; unknown or repeated fields; a `version:` outside `main.tease`, or of 0.
+- **Fails:** a header that is not first; unknown or repeated fields.
   [ADR 0031](decisions/0031-data-across-teases-and-players.md) adds `teaseId:` and `authorId:` to `main.tease`'s header
   when #6350 builds them.
 - **Status:** Implemented. Not built: `check: "strict"` in `main.tease`'s header, which makes an error of a warning that
@@ -516,7 +515,6 @@ if askBoolean "Stop now?" { exit }
 ```tease
 ---
 title: "Strict punishment"
-version: 2.0.0
 tags: "corner-time", punishment: 4
 ---
 exit
@@ -531,12 +529,8 @@ query `q` is `"name"` or `"name" >= value`, joined with `and`, `or`, `not`
 
 - **Gives:** a random matching file or image; `findScripts` a `script[]` and `findImages` a `string[]`, maybe empty.
   Image tags come from XMP keywords and tagged photos.
-  A `showImage tagged` that finds no image clears the Stage, and the script goes on; one that provably matches no
-  image gives a compile warning.
-- **Fails:** invalid tag names; a `goto tagged` or `call tagged` that finds no file, at compile time where that is
-  provable.
-- **Status:** Partly built: a `goto tagged` or `call tagged` that provably finds no file still compiles and fails when
-  it runs (#2720) · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
+- **Fails:** invalid tag names; a pick that is provably empty, otherwise one that finds nothing at runtime.
+- **Status:** Implemented · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
 
 ```tease
 let pool: script[] = findScripts(where: "punishment" > 3)
@@ -1110,7 +1104,7 @@ say sin(30 deg) // 0.5
 
 - **Takes:** a percentage 0–100; a whole-number range; weights of at least 0, one above 0.
 - **Gives:** `random` a `number` from 0 up to 1; `chance` a `boolean`; `randomWeighted` a key or an element. All
-  draws, also `list.random()` and `"${list}"`, come from the session's deterministic random source.
+  draws, also `list.random` and `"${list}"`, come from the session's deterministic random source.
 - **Fails:** invalid percentages, ranges or weights; an empty source.
 - **Status:** Implemented · [randomness](specifications/accepted-syntaxes-v30.md#randomness),
   [weighted](specifications/accepted-syntaxes-v30.md#weighted-choice),
@@ -1299,15 +1293,15 @@ say original.items // [1, 2]
 
 ### Lists: `[a, b]`
 
-**Syntax:** `[a, b]` · `T[]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random()`
+**Syntax:** `[a, b]` · `T[]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random`
 
 - **Takes:** one element type or a declared union; a zero-based `integer` index.
 - **Gives:** an ordered list (at most 1,000,000 elements). Write `items.last`, not `items[items.length - 1]`.
-  `items.random()` draws an element again at each use; without its parentheses it is an error.
-- **Fails:** mixed types without a union; an index past the end; `first` or `random()` of an empty list; a list, a set, a saved
+- **Fails:** mixed types without a union; an index past the end; `first` of an empty list; a list, a set, a saved
   value or a typed default whose type nests more than 255 levels, when the checker follows its type (`TSC012`:
   [`compiler.core-value-depth`](RESOURCE-LIMITS.md#coarse-type-core-bounds)).
-- **Status:** Implemented · [§16](specifications/accepted-syntaxes-v30.md#16-lists)
+- **Status:** Implemented. Not built: `.random()` with parentheses, in place of `.random` (#9486) ·
+  [§16](specifications/accepted-syntaxes-v30.md#16-lists)
 
 ```tease
 let items = ["key", "map", "rope"]
@@ -1363,13 +1357,14 @@ say deck.take(2).join(" / ")
 
 ### Sets: `set[a, b]`
 
-**Syntax:** `set[a, b]` · `T set` · `.length` `.first` `.last` `.random()` · `.add(v)` `.remove(v)` `.clear()`
+**Syntax:** `set[a, b]` · `T set` · `.length` `.first` `.last` `.random` · `.add(v)` `.remove(v)` `.clear()`
 `.contains(v)` `.toList()` · `.union(c)` `.intersection(c)` `.difference(c)`
 
 - **Gives:** a set without duplicates (by `==`) in insertion order; `==` between sets ignores order. `union`,
   `intersection` and `difference` accept a list or set and return the kind they are called on, each element once.
 - **Fails:** indexing; list-only methods such as `sort`, `get`, `join` and `+`.
-- **Status:** Implemented · [ADR 0013](decisions/0013-set-collection.md)
+- **Status:** Implemented. Not built: `.random()` with parentheses, in place of `.random` (#9486) ·
+  [ADR 0013](decisions/0013-set-collection.md)
 
 ```tease
 let names = set["Ada", "Bo", "Ada"]
@@ -1427,7 +1422,7 @@ say predict(laps, 3)
 
 **Syntax:** `showImage "path"` · `showImage null` · `hideImage` · `showImage tagged …` ([tags](#tags-and-tagged-picks))
 
-- **Gives:** an image until replaced or hidden; `null`, or tags that no image matches, clears it with a warning.
+- **Gives:** an image until replaced or hidden; `null` clears it with a warning.
 - **Status:** Implemented · [stage image](specifications/accepted-syntaxes-v30.md#stage-image)
 
 ```tease
@@ -1523,9 +1518,7 @@ hideCamera
 - **Takes:** a text key; plain data: text, numbers, booleans, collections, objects, ranges, durations, angles, dates,
   scripts, regexes, file references.
 - **Gives:** a copy kept for this player and Tease; `save null` or `delete` removes it.
-- **Fails:** speakers and handles. A failed write keeps the old data and warns. The key `"lastVersion"`, written in
-  quotes in a `save`, `delete` or `load`, is a compile error: TeaseScript reserves it for the version of a player's
-  save.
+- **Fails:** speakers and handles. A failed write keeps the old data and warns.
 - **Status:** Implemented · [§25](specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)
 
 ```tease

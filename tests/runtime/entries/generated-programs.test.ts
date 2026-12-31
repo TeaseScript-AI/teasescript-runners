@@ -23,7 +23,7 @@ test("a list as a template part draws from the session's generator as today's do
   const source = [
     'say "${[1, 2, 3]}-${["a", "b", "c", "d"]}", instant',
     'say "${[1, 2, 3, 4, 5]}", instant',
-    "say [1, 2, 3].random(), instant",
+    "say [1, 2, 3].random, instant",
     'say "${[6, 7]}", instant',
     "exit",
   ].join("\n");
@@ -40,7 +40,7 @@ test("a draw before a fault in the same say is discarded as today's is", async (
 
 test("a set's properties read the members today's do", async () => {
   const source = [
-    ...["first", "last", "random()", "length"].map((name) => `say set[1, 2, 3].${name}, instant`),
+    ...["first", "last", "random", "length"].map((name) => `say set[1, 2, 3].${name}, instant`),
     "say set[[1], [2]].last, instant",
     "exit",
   ].join("\n");

@@ -299,8 +299,8 @@ const WORDED: readonly (readonly [string, string])[] = [
     "Give a fallback, as in '(read() otherwise 0)'.",
   ],
   [
-    'let ns = [1, 2, null, 3]\nsay "${[10, 20]} ${⟦ns.random()⟧ + 1}"\nexit\n',
-    "Give a fallback, as in '(ns.random() otherwise 0)'.",
+    'let ns = [1, 2, null, 3]\nsay "${[10, 20]} ${⟦ns.random⟧ + 1}"\nexit\n',
+    "Give a fallback, as in '(ns.random otherwise 0)'.",
   ],
   // a kept value the statement reads twice: a check of one read leaves the other
   [
@@ -329,7 +329,7 @@ const WORDED: readonly (readonly [string, string])[] = [
     "Check its length first.",
   ],
   [
-    "let groups: integer[][] = [[], [21]]\nlet x = groups.random().last\nexit\n",
+    "let groups: integer[][] = [[], [21]]\nlet x = groups.random.last\nexit\n",
     "Keep the value in a new variable and check its length first.",
   ],
   // after an error, a form that reads a call's or an index read's result into another operation: a

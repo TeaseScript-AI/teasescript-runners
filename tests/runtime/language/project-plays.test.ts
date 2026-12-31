@@ -95,7 +95,7 @@ test("globals and speakers are set up before the story: main.tease first, then b
       {
         path: "main.tease",
         source: [
-          'say "${first} ${second} ${third} ${fromHandler} ${fromAsk} ${bell.firstName} ${host.lastName}"',
+          'say "${first} ${second} ${third} ${fromHandler} ${host.lastName}"',
           "first = 7",
           "again()",
           'say "${first}"',
@@ -121,10 +121,6 @@ test("globals and speakers are set up before the story: main.tease first, then b
           "  global second = first + 1",
           "}",
           'timer async 1 s { global fromHandler = "h" }',
-          'let go = askForm("Go?", fields: { a: false }, onTimeout: "submit", timeout: (timer async 1 s {',
-          '  global fromAsk = "a"',
-          '  speaker bell { firstName: "Bo" }',
-          "}).remaining)",
           "end",
         ].join("\n"),
       },
@@ -136,17 +132,9 @@ test("globals and speakers are set up before the story: main.tease first, then b
   const trace = await played(plan);
   assert.equal(trace.ending, "halted");
   // Every declaration has its value before main.tease starts, though no other file and no block around them ran.
-  assert.deepEqual(said(trace), ["1 2 3 h a Bo Second is 2", "7"]);
+  assert.deepEqual(said(trace), ["1 2 3 h Second is 2", "7"]);
   // Reaching a declaration later does nothing.
-  assert.deepEqual(globalNames(trace), [
-    "first",
-    "second",
-    "fromHandler",
-    "fromAsk",
-    "bell",
-    "host",
-    "third",
-  ]);
+  assert.deepEqual(globalNames(trace), ["first", "second", "fromHandler", "host", "third"]);
 });
 
 test("a start value uses only literals, earlier globals, operators, and load", async () => {
@@ -195,7 +183,7 @@ test("a start value uses only literals, earlier globals, operators, and load", a
       {
         path: "main.tease",
         source:
-          'global picks = [1, 2]\nglobal pick = picks.random()\nglobal shown = "${picks}"\nexit',
+          'global picks = [1, 2]\nglobal pick = picks.random\nglobal shown = "${picks}"\nexit',
       },
     ]),
     [
@@ -207,7 +195,7 @@ test("a start value uses only literals, earlier globals, operators, and load", a
     compiledPlan([
       {
         path: "main.tease",
-        source: 'global pick = (load "pi" + "cks", default: [1, 2]).random()\nexit',
+        source: 'global pick = (load "pi" + "cks", default: [1, 2]).random\nexit',
       },
     ]),
   );

@@ -467,7 +467,7 @@ store's selected slot that the plan does not have, so this cut needs only local 
 
 **Bounded by.** A read or store of the path, a read before the loop, a whole use of the binding, two connected
 bindings, another writer, an indexed or collection path, a value at the path that is no such literal, a kind the copy
-meets on the first lap, and a copy step `first`, `last` or `random()` (whose warning stands at the root) keep the
+meets on the first lap, and a copy step named `first`, `last` or `random` (whose warning stands at the root) keep the
 copy's stop (#4024's residual).
 
 ### r4-480

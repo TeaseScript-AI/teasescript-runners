@@ -239,7 +239,7 @@ test("every author's draw kind resumes restored as live from its first unit", as
       "randomBeta(2, 5)",
       "randomPert(1, 2, 3)",
       '"${["a", "b"]}"',
-      '[dict{ "b": 1, "a": 2 }, dict{ "z": 0 }, dict{}].random().values.join()',
+      '[dict{ "b": 1, "a": 2 }, dict{ "z": 0 }, dict{}].random.values.join()',
       "[[2.5, -1], [3], []].shuffle() == null",
     ].map((expression): [string, Readonly<Record<string, string>>, boolean] => [
       expression,
@@ -281,7 +281,7 @@ test("a ready save whose draw chooses among values 10,000 levels deep resumes re
     let value = 1;
     for (let level = 0; level < 10_000; level++) value = { kind: "list", items: [value] };
     const options = () => ({ kind: "list", items: [value, 2] });
-    const build = await built('say "\${options().random() == null}", instant\\nexit', "debug", ["options"]);
+    const build = await built('say "\${options().random == null}", instant\\nexit', "debug", ["options"]);
     const policy = { randomControl: { mayPause: true, decide: () => ({ kind: "suspend" }) } };
     const live = createFreshGeneratedSession(build, { seed: SEED }, { options }, policy);
     live.run();

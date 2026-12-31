@@ -47,7 +47,7 @@ export const DECIDED_CASES: readonly TraceCase[] = [
   {
     name: "today 5: a receiver kept for the rest of its statement is explained by the value it selects",
     source:
-      "let rows = [[[0], [5]]]\nfunction pick(value) {\n    return value\n}\nrows[0].random().add(pick(7))\nsay rows, instant\nexit",
+      "let rows = [[[0], [5]]]\nfunction pick(value) {\n    return value\n}\nrows[0].random.add(pick(7))\nsay rows, instant\nexit",
     modes: ["run", "step", "event", "pause"],
   },
   {
@@ -227,7 +227,7 @@ export const DECIDED_CASES: readonly TraceCase[] = [
   {
     name: "selections, natural",
     source:
-      'let xs = [[1], [2]]\nxs.random()[0] = 9\nsay "${xs[0][0]} ${xs[1][0]}", instant\nlet words = ["a", "b"]\nsay words.random(), instant\nsay "${words}", instant\nlet obj = { random: 9 }\nsay obj.random, instant\nexit',
+      'let xs = [[1], [2]]\nxs.random[0] = 9\nsay "${xs[0][0]} ${xs[1][0]}", instant\nlet words = ["a", "b"]\nsay words.random, instant\nsay "${words}", instant\nlet obj = { random: 9 }\nsay obj.random, instant\nexit',
     modes: ["run", "step", "event", "stepRun", "restore", "pause", "choose"],
   },
   {
@@ -262,7 +262,7 @@ export const DECIDED_CASES: readonly TraceCase[] = [
   {
     name: "two direct draws in one message, natural",
     source:
-      'let xs = ["ash", "oak"]\nlet ys = ["jade", "ruby"]\nsay "${xs.random()} ${ys.random()}", instant\nexit',
+      'let xs = ["ash", "oak"]\nlet ys = ["jade", "ruby"]\nsay "${xs.random} ${ys.random}", instant\nexit',
     modes: ["run", "step", "event", "stepRun", "restore", "pause", "choose"],
   },
   {

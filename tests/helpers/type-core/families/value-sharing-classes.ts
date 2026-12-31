@@ -189,7 +189,7 @@ export const VALUE_SHARING_CLASS_ROWS = [
     "ys.add({g: root, h: 1})",
     "ys.add({g: root, h: 1})",
     "let n: integer = ys[0].h",
-    "repeat ys.random().g.f0 {}",
+    "repeat ys.random.g.f0 {}",
   ],
   [
     "class: adds of lists, a store to the source after the third",
@@ -217,7 +217,7 @@ export const VALUE_SHARING_CLASS_ROWS = [
     "  ys.add(xs.get(0, default: root))",
     "  repeat ys.last.f0 {}",
     "}",
-    "repeat ys.random().f1 {}",
+    "repeat ys.random.f1 {}",
   ],
   [
     "class: adds of otherwise values after a host value",
