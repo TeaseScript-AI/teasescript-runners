@@ -529,12 +529,8 @@ query `q` is `"name"` or `"name" >= value`, joined with `and`, `or`, `not`
 
 - **Gives:** a random matching file or image; `findScripts` a `script[]` and `findImages` a `string[]`, maybe empty.
   Image tags come from XMP keywords and tagged photos.
-  A `showImage tagged` that finds no image clears the Stage, and the script goes on; one that provably matches no
-  image gives a compile warning.
-- **Fails:** invalid tag names; a `goto tagged` or `call tagged` that finds no file, at compile time where that is
-  provable.
-- **Status:** Partly built: a `goto tagged` or `call tagged` that provably finds no file still compiles and fails when
-  it runs (#2720) · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
+- **Fails:** invalid tag names; a pick that is provably empty, otherwise one that finds nothing at runtime.
+- **Status:** Implemented · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
 
 ```tease
 let pool: script[] = findScripts(where: "punishment" > 3)
@@ -1426,7 +1422,7 @@ say predict(laps, 3)
 
 **Syntax:** `showImage "path"` · `showImage null` · `hideImage` · `showImage tagged …` ([tags](#tags-and-tagged-picks))
 
-- **Gives:** an image until replaced or hidden; `null`, or tags that no image matches, clears it with a warning.
+- **Gives:** an image until replaced or hidden; `null` clears it with a warning.
 - **Status:** Implemented · [stage image](specifications/accepted-syntaxes-v30.md#stage-image)
 
 ```tease
