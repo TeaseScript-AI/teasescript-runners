@@ -97,7 +97,7 @@ test("a later multiplication widens a variable read into an integer", () => {
     [
       [
         "TSV041",
-        "'steps' is declared as integer, so it cannot start as a number. 'speed' is a number because line 3 can store a non-whole number in it. Round it with floor(...), round(...), or ceil(...), or put the type before '=', as in ': number'.",
+        "'steps' is declared as integer, so it cannot start as a number. 'speed' is a number because line 3 can store a non-whole number in it. Round it with floor(...), round(...), or ceil(...), or declare it as 'let steps: number = ...'.",
         "speed",
       ],
     ],
@@ -342,7 +342,7 @@ test("only integers convert implicitly: division gives a number, and durations n
   ]);
   assert.deepEqual(
     mismatches("let title: string = 5\nexit")[0]?.[1],
-    "'title' is declared as text (string), so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'. To keep different types in one variable, list them before its '=', as in ': string | integer'. If a use needs just one type, keep the other values in a separate variable.",
+    "'title' is declared as text (string), so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'. To allow both, declare 'title' as 'let title: string | integer = 5'.",
   );
   assert.deepEqual(
     mismatches('let joined = "Score: " + 5\nexit')[0]?.[1],

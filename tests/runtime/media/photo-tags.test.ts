@@ -252,13 +252,7 @@ test("a project that takes tagged photos cannot prove a pick empty at compile ti
     ["TST002"],
   );
   const result = compileProject(
-    [
-      pick,
-      {
-        path: "camera.tease",
-        source: 'let ok = askBoolean(message: "${takePhoto(tags: ["selfie"]) == null}")\nexit',
-      },
-    ],
+    [pick, { path: "camera.tease", source: 'let photo = takePhoto(tags: ["selfie"])\nexit' }],
     { images },
   );
   // Only that nothing starts camera.tease here.

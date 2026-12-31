@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { commandOf, type Ended, isReport, kindsOf, outcomeOf, PLAY_MS } from "./both-sets.js";
 import { faultOf, type Found } from "./earlier.js";
-import { SEEDS } from "./new-teases.js";
+import { putIn, SEEDS } from "./new-teases.js";
 import type { KindPlace, Report } from "./report.js";
 import { publish } from "./runs.js";
 import { nameOf, type TimedUnit, unitsOf } from "./timed-units.js";
@@ -29,6 +29,8 @@ export interface Play extends Pick<Report, "steps" | "curve" | "watches"> {
   readonly reachable: number;
   readonly finds: readonly (Pick<Found, "code" | "at" | "message" | "way" | "replayed"> & {
     readonly kind: Found["kind"] | "kinds";
+    /** What GOD had put in from outside, by `putIn`, where only such a play showed it. */
+    readonly after?: string;
     /** `faultOf`, by which two plays have the same find. */
     readonly fault: string;
   })[];
@@ -39,7 +41,7 @@ export interface Play extends Pick<Report, "steps" | "curve" | "watches"> {
 /** A place that held several kinds, as a find; its way is the last one that the report has for a kind. */
 function findOf({ id, about, place, written, seen }: KindPlace): Play["finds"][number] {
   const kinds = seen.map(({ kind, at, changed }) => {
-    const after = changed === null ? "" : ` after a ${changed.kind} into what ${changed.at} reads`;
+    const after = changed === null ? "" : ` after ${putIn(changed)}`;
     return `${kind} ${at ?? "stood there"}${after}`;
   });
   return {
@@ -100,8 +102,9 @@ async function inTurn(commands: readonly (readonly string[])[]): Promise<Ended[]
 function playOf(report: Report): Play {
   const { steps, curve, watches, instructions, findings } = report;
   const finds = findings.map((found) => {
-    const { kind, code, at, message, way, replayed } = found;
-    return { kind, code, at, message, way, replayed, fault: faultOf(found) };
+    const { kind, code, at, changed, message, way, replayed } = found;
+    const after = changed && { after: putIn(changed) };
+    return { kind, code, at, message, way, replayed, ...after, fault: faultOf(found) };
   });
   const places = kindsOf(report);
   const isOutside = ({ about }: KindPlace): boolean => about === "outside";

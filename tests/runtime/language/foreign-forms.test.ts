@@ -68,7 +68,7 @@ test("each form of another language is one error that names the TeaseScript form
   const cases: [string, [string, string, string][]][] = [
     [
       'var count = 1\nsay "${count}"\nexit',
-      [["TSP037", "TeaseScript writes 'let' instead of 'var'.", "var"]],
+      [["TSP037", writes("let", "var", "let count = 1"), "var"]],
     ],
     // On the line of the `}`, and on the next line before a condition, also one in parentheses.
     ...["elif", "elsif", "elseif"].map((word): [string, [string, string, string][]] => [
@@ -93,10 +93,13 @@ test("each form of another language is one error that names the TeaseScript form
     ),
     ...["None", "nil", "undefined"].map((word): [string, [string, string, string][]] => [
       `let answer: string? = ${word}\nexit`,
-      [["TSP037", writes("null", word, "answer = null"), word]],
+      [["TSP037", writes("null", word, "let answer = null"), word]],
     ]),
-    ['if True { say "x" }\nexit', [["TSP037", writes("true", "True", "done = true"), "True"]]],
-    ['if False { say "x" }\nexit', [["TSP037", writes("false", "False", "done = false"), "False"]]],
+    ['if True { say "x" }\nexit', [["TSP037", writes("true", "True", "let done = true"), "True"]]],
+    [
+      'if False { say "x" }\nexit',
+      [["TSP037", writes("false", "False", "let done = false"), "False"]],
+    ],
     [
       'let a = 1\nif a === 1 { say "x" }\nexit',
       [["TSP037", writes("==", "===", 'if a == b { say "same" }'), "==="]],

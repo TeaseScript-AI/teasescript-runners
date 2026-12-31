@@ -155,63 +155,31 @@ const CHAINS: readonly (readonly [string, Answer])[] = (
   [
     [
       '[1].union(set[2].union(["elm"]))',
-      [
-        "union() would mix",
-        "A set holds",
-        "put the type of the list before '='",
-        "as in ': (integer | string)[]'",
-      ],
+      ["union() would mix", "A set holds", "declare the list as", "(integer | string)[] ="],
     ],
     [
       'set[1].union([2] + ["elm"])',
-      [
-        "'+' would mix",
-        "A list holds",
-        "put the type of the set before '='",
-        "as in ': (integer | string) set'",
-      ],
+      ["'+' would mix", "A list holds", "declare the set as", "(integer | string) set ="],
     ],
     [
       'set[1].union([2].union(["elm"]))',
-      [
-        "union() would mix",
-        "A list holds",
-        "put the type of the set before '='",
-        "as in ': (integer | string) set'",
-      ],
+      ["union() would mix", "A list holds", "declare the set as", "(integer | string) set ="],
     ],
     [
       '[1].union(set[2]) + ["elm"]',
-      [
-        "'+' would mix",
-        "A list holds",
-        "put the type of the list before '='",
-        "as in ': (integer | string)[]'",
-      ],
+      ["'+' would mix", "A list holds", "declare the list as", "(integer | string)[] ="],
     ],
     [
       'set[set[1]].union(set[set["elm"]])',
-      [
-        "union() would mix",
-        "put the type of the set before '='",
-        "as in ': (integer | string) set set'",
-      ],
+      ["union() would mix", "declare the set as", "(integer | string) set set ="],
     ],
     [
       'set[[1]].union(set[["elm"]])',
-      [
-        "union() would mix",
-        "put the type of the set before '='",
-        "as in ': (integer | string)[] set'",
-      ],
+      ["union() would mix", "declare the set as", "(integer | string)[] set ="],
     ],
     [
       '[set[1]].union([set["elm"]])',
-      [
-        "union() would mix",
-        "put the type of the list before '='",
-        "as in ': (integer | string) set[]'",
-      ],
+      ["union() would mix", "declare the list as", "(integer | string) set[] ="],
     ],
   ] as const
 ).map(

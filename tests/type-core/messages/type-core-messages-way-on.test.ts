@@ -95,7 +95,7 @@ test("a load's own 'default: null' is told the type with null, or a default of t
   for (const [type, nullable, other] of rows) {
     advises(
       load(type),
-      `${gives} To allow null, put the type of 'title' before '=', as in ': ${nullable}'. Otherwise, give the load a default that is ${other}.`,
+      `${gives} To allow null, declare 'title' as '${load(nullable)}'. Otherwise, give the load a default that is ${other}.`,
     );
     assert.deepEqual(errors(load(nullable)), []);
     const value = /'default: (.+)'$/u.exec(other)?.[1];
@@ -105,7 +105,7 @@ test("a load's own 'default: null' is told the type with null, or a default of t
   const stored = 'title = load("title", default: null)';
   advises(
     `let title: string = "a"\n${stored}`,
-    `${gives} To allow null, put the type of 'title' before '=', as in ': string?'. Otherwise, give the load a default that is text (string), such as 'default: ""'.`,
+    `${gives} To allow null, declare 'title' as 'let title: string? = "a"'. Otherwise, give the load a default that is text (string), such as 'default: ""'.`,
   );
   assert.ok(
     error(`function f(title: string) {\n${stored}\n}\nf("a")`).includes(
@@ -122,49 +122,45 @@ test("a load's own 'default: null' is told the type with null, or a default of t
   // (no default where another load declares the key with null, nor for a value that no key holds)
   const [first] = errors(`let known: string? = load("title", default: null)\n${load("string")}`);
   for (const message of [first!, error(load("timer")), error(born)]) {
-    assert.ok(message.includes("To allow null, put the type of 'title' before '='"), message);
+    assert.ok(message.includes("To allow null, declare 'title'"), message);
     assert.ok(!message.includes("give the load a default"), message);
   }
 });
 
-test("a load's advice is charged as the check it stands in for, so it moves no work limit (#8079)", () => {
-  const told = (source: string) => {
-    const request = coreRequest([{ path: "main.tease", source: `${source}\nexit` }])!;
-    const answers = analyseCore(request);
-    coreCheckResult(answers, new SliceIndex(request.files.map((file) => file.program)), request);
-    return answers;
-  };
-  const answers = told('let title: string = load("title", default: null)');
+test("a load's advice is charged the work of the check it stands in for, so a work limit falls where it did (#8079)", () => {
+  const source = 'let title: string = load("title", default: null)\nexit';
+  const request = coreRequest([{ path: "main.tease", source }])!;
+  const answers = analyseCore(request);
+  coreCheckResult(answers, new SliceIndex(request.files.map((file) => file.program)), request);
   const { total } = answers.budget;
   // (the name of the value that the check would keep, chosen and charged once per program)
   answers.keptName("value");
   assert.equal(answers.budget.total, total);
 });
 
-test("a number where text is held is told the text, and by an example how to keep both types (V30 §12, #7879)", () => {
+test("a number where text is held is told the text and the union, where the union compiles (V30 §12, #7879)", () => {
   const text = "To show '10' as text, write '\"${10}\"'.";
-  const apart = "If a use needs just one type, keep the other values in a separate variable.";
-  const variable = (types: string): string =>
-    `${text} To keep different types in one variable, list them before its '=', as in ': ${types}'. ${apart}`;
-  // (the same beside a copy, which takes no written union)
-  for (const rest of ["say reward", "let copy = reward"])
-    advises(`let reward = "a"\nreward = 10\n${rest}`, variable("string | integer"));
-  assert.deepEqual(errors('let reward: string | integer = "a"\nreward = 10\nsay reward'), []);
-  // (each type that the place takes)
-  advises('let answer: string? = "a"\nanswer = 10', variable("string | integer | null"));
-  // (a parameter, whose callers may give a third type)
-  const award = (given: string, value: string): string =>
-    `function award(reward = "a") {\nif chance(50) { reward = ${value} }\nsay reward\n}\naward(${given})`;
-  for (const given of ['"b"', "true"]) {
-    advises(
-      award(given, "10"),
-      `${text} A parameter can hold several types. List all the types it can get from calls and assignments, ` +
-        `as in ': string | integer'. ${apart}`,
-    );
-    assert.deepEqual(errors(award(given, '"${10}"')), []);
-  }
-  assert.deepEqual(errors("function show(answer: string | integer) { say answer }\nshow(10)"), []);
-  // (the text alone for a number and at a global: rulings 153290 and 155117)
+  const union = 'let reward: string | integer = "a"';
+  const parameter = (declared: string, value: string): string =>
+    `function show(${declared}) {\nt = ${value}\nsay t\n}\nshow("a")`;
+  advises(
+    parameter("t", "10"),
+    `${text} To allow both, declare the parameter as 't: string | integer'.`,
+  );
+  assert.deepEqual(errors(parameter("t: string | integer", "10")), []);
+  // (a union that the route refuses, or may refuse for loads elsewhere, is not named: rulings 153290 and 155117)
   advises('global reward = "a"\nreward = 10', text);
   advises('let reward = "a"\nreward = 1.5', "To show '1.5' as text, write '\"${1.5}\"'.");
+  // (nor one that the rest of the script refuses: a copy, or a load whose key it would declare)
+  advises('let reward = "a"\nreward = 10\nlet copy = reward', text);
+  const same = "function same(value) { return value }\n";
+  advises(`${same}let reward = same(load("reward", default: "a"))\nreward = 10`, text);
+  // (each mention that takes a union)
+  const mentions =
+    'if reward == 10 or reward != "b" or reward is string { say reward }\nsay "You get ${reward}."';
+  advises(
+    `let reward = "a"\nreward = 10\n${mentions}`,
+    `${text} To allow both, declare 'reward' as '${union}'.`,
+  );
+  assert.deepEqual(errors(`${union}\nreward = 10\n${mentions}`), []);
 });

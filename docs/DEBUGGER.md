@@ -176,7 +176,7 @@ host persists script storage. Where it runs, [Rewind](#rewind) runs while both s
   The trace runs while Debug is on, also with the panel closed; Start and Continue begin its history, and Debug turned on mid-session records
   from then on. On generated code it records in the plan's debug form only, and one session at a time: a Start or a
   command of another session takes it when the runtime anchors it, and the session it left is viewed with its live variables, never with another
-  session's rows. A session whose Tease has no debug form (a development scenario, a written bundle, a failed load)
+  session's rows. A session whose Tease has no debug form (a development scenario, a failed load)
   plays untraced and is viewed so too, and a session started before the trace records once its form is loaded
   (`loadDebugForm`), which the page asks for before the first operation it wants recorded. **Explain values**, a button beside each script message in the chat while Debug runs, opens the tab on
   that message as **Selected message**, which stays above the recent chat until another is chosen or **Back to recent
@@ -438,7 +438,7 @@ and bind nothing there.
   runner runs under it, the connection's random settings and history (of a site with more distinct outcomes than the
   1,000 it keeps, the counts of the kept ones only), Debug's trace and whether it armed the session's restart, the
   runner's form and where its debug form's load stands (none is taken while that load is in flight), the load of its
-  plan's build by content reference (`artifact-reference.ts`, hashed at the first save, not on the load's path),
+  plan's build by content reference (`artifact-reference.ts`, from the hashes in its manifest),
   whether Step is armed, and the earliest basis revision the session accepts. After
   that reply's row the page writes the save's descriptor, which names that reply and the rolling
   digest before it, the session, the row of that session's latest witness on that connection before it, the revision,

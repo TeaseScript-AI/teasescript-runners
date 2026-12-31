@@ -106,17 +106,17 @@ const MESSAGES: readonly Message[] = [
   [
     "a written place",
     'function f {\n  return askChoice ["a", null]\n}\nlet n: integer = f()',
-    `'n' is declared as a whole number (integer), so it cannot take text (string) or null. To allow both, put the type before '=', as in ': integer | string | null'.`,
+    `'n' is declared as a whole number (integer), so it cannot take text (string) or null. To allow both, declare it as 'let n: integer | string | null = f()'.`,
   ],
   [
     "a place a whole number decided",
     `${TEXT_OR_NULL}let p = 8\np = f(true)`,
-    `'p' holds a whole number (integer) since line 6, so it cannot take text (string) or null. To allow both, put the type before '=', as in ': integer | string | null'.`,
+    `'p' holds a whole number (integer) since line 6, so it cannot take text (string) or null. To allow both, declare it as 'let p: integer | string | null = 8'.`,
   ],
   [
     "a written result of two families",
     'function f(b): string | boolean {\n  if b {\n    return "red"\n  }\n  return false\n}\nlet p: integer = f(true)',
-    `'p' is declared as a whole number (integer), so it cannot take text (string) or true or false (boolean). To allow both, put the type before '=', as in ': integer | string | boolean'.`,
+    `'p' is declared as a whole number (integer), so it cannot take text (string) or true or false (boolean). To allow both, declare it as 'let p: integer | string | boolean = f(true)'.`,
   ],
   // (rule 1.9: a value that may be `null`, not one that is, where its non-null type is required: the error names the
   // check)

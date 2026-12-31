@@ -420,12 +420,13 @@ exit`,
     slip: `let title: string = load("title", default: null)
 if title == null { say "None yet" }
 exit`,
-    hears: "To allow null, put the type of 'title' before '=', as in ': string?'",
+    hears:
+      "To allow null, declare 'title' as 'let title: string? = load(\"title\", default: null)'",
     line: 1,
     errors: 1,
     from: "title: string = load",
     to: "title: string? = load",
-    takes: ": string?",
+    takes: "title: string? = load",
     meant: `let title: string? = load("title", default: null)
 if title == null { say "None yet" }
 exit`,
@@ -439,13 +440,13 @@ say "Your reward: \${reward}"
 exit`,
     hears: [
       "To show '10' as text, write '\"${10}\"'",
-      "To keep different types in one variable, list them before its '=', as in ': string | integer'",
+      "To allow both, declare 'reward' as 'let reward: string | integer = \"a long break\"'",
     ],
     line: 2,
     errors: 1,
     from: "let reward =",
     to: "let reward: string | integer =",
-    takes: ": string | integer",
+    takes: "let reward: string | integer =",
     meant: `let reward: string | integer = "a long break"
 reward = 10
 say "Your reward: \${reward}"

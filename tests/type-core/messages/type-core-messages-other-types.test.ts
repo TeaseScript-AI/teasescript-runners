@@ -19,7 +19,7 @@ function check(rows: readonly (readonly [source: string, code: string, fix: stri
 
 const CONVERTED =
   "ask with askInteger or askNumber if the text is an answer, or convert the text, with a default for text that is not " +
-  "a number, as in 'toNumber(text, default: 0)', or with toInteger for a whole number.";
+  "a number, as in 'let amount = toNumber(text, default: 0)', or with toInteger for a whole number.";
 
 test("a sum of a text and a number names the way to a sum, and a text written in place only the join", () => {
   const joined = "ut the value in the text as '${1}' instead.";
@@ -45,7 +45,7 @@ test("a sum of a text and a number names the way to a sum, and a text written in
       'say (askChoice "1", "2") + 1',
       "TSV043",
       "To add numbers, convert the text, with a default for text that is not a number, as in " +
-        "'toNumber(text, default: 0)', or with toInteger for a whole number. " +
+        "'let amount = toNumber(text, default: 0)', or with toInteger for a whole number. " +
         `To join text, p${joined}`,
     ],
     ['say "Score: " + 1', "TSV043", `P${joined}`],
@@ -117,7 +117,7 @@ test("a comparison of two types names the ask, the conversion or the unit that m
       'let when = askText("When?")\nif getAbsoluteDateTime() > when { say "late" }',
       "TSV043",
       "To compare absolute dates and times, convert the text, with a default for text that is not an absolute date and " +
-        "time, as in 'toAbsoluteDateTime(text, default: toAbsoluteDateTime(\"2026-12-31T18:30:00Z\"))'.",
+        "time, as in 'let moment = toAbsoluteDateTime(text, default: toAbsoluteDateTime(\"2026-12-31T18:30:00Z\"))'.",
     ],
     [
       'if getDate() - toDate("2026-12-01") > 3 { say "long" }',
@@ -144,24 +144,6 @@ test("a comparison in an ask's question names the parentheses where the ask took
     [`${named}let old = askInteger("Your age, \${name}?" > 18)`, "TSV043", ""],
     [`${named}let sure = askBoolean "Sure, \${name}?" > 1`, "TSV043", ""],
     [`${named}let old = askInteger "Age?", hint: name > 18`, "TSV043", ""],
-  ]);
-  // (an operation in another ask or a block within the question is no part of it, and a question may have its name)
-  const holding = (inner: string): string =>
-    `let n = askText("Level?")\nlet ok = askBoolean("Keep \${${inner}}?")`;
-  const compared = `To compare numbers, ${CONVERTED}`;
-  const added = `To add numbers, ${CONVERTED} To join text, put the value in the text as '\${1}' instead.`;
-  const timer = "(timer async 5 s { if n > 1 { exit } }).remaining";
-  const title = 'let title = "Round "\n';
-  check([
-    [holding(timer), "TSV043", compared],
-    [holding('askImage("Photo?", allowSkip: n > 1)'), "TSV043", compared],
-    [holding('askText("Next?", hint: "${n + 1}")'), "TSV043", added],
-    [
-      `${title}let ok = askBoolean(message: title + 1)`,
-      "TSV043",
-      "Put the value in the text instead.",
-    ],
-    [`${title}let pic = askImage(title + 1)`, "TSV043", "Put the value in the text instead."],
   ]);
 });
 

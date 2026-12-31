@@ -588,7 +588,7 @@ const storageKey = (message: string): OperandRule => ({
 });
 /** V30 §25's sentences: a `load`'s key may be a comparison meant for the loaded value. */
 const KEY_MESSAGE = "Storage key must be a string.";
-const LOAD_KEY_MESSAGE = `${KEY_MESSAGE} To compare the loaded value, load it on a line before this one, as in 'let value: string? = load("k", default: null)', then use 'value == null'.`;
+const LOAD_KEY_MESSAGE = `${KEY_MESSAGE} To compare the loaded value, write 'let value: string? = load("k", default: null)', then 'value == null'.`;
 
 /**
  * The operand table, by row and position: a command's, an ask's (read as `askText.question`), a built-in's argument
