@@ -523,6 +523,7 @@ if (!existsSync(entry)) {
   process.exit(2);
 }
 const { builtModule } = await import("./probe/tree.mjs");
+const { buildOf } = await import("./generated-comparison/load-build.mjs");
 const distModule = (path) => builtModule(dist, path);
 const {
   captureTemporalContext,
@@ -901,7 +902,7 @@ async function generatedBuild(plan, form = "release") {
     const module = await import(
       `data:text/javascript;charset=utf-8,${encodeURIComponent(program.module)}`
     );
-    return loadBuild(plan, JSON.parse(JSON.stringify(program.table)), module.default);
+    return buildOf(loadBuild, plan, program, module.default);
   } catch (error) {
     if (error instanceof GenerationRefused || error instanceof GeneratedBuildRefused)
       return error.message;

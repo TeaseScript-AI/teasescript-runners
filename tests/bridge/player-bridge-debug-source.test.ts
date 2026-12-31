@@ -10,6 +10,7 @@ import { listRandomSites } from "../../src/index.js";
 import { PROJECT } from "../helpers/bridge/source-ops-project.js";
 import { asMalformed } from "../helpers/bridge/untyped.js";
 import { buildsOf, generatedBuildOf, preparedBuild } from "../helpers/player/generated-builds.js";
+import { factsOf } from "../helpers/plan-facts.js";
 
 /*
  * Debug's source views from the host: `codeLines` numbers and classifies outcomes, and both it and
@@ -26,7 +27,7 @@ test("outcomes are numbered from the caller's first line, and malformed argument
   );
   try {
     const plan = await preparedBuild(worker, PROJECT_BUILD);
-    const sites = listRandomSites(compilePlayerProject(PROJECT).plan!);
+    const sites = listRandomSites(factsOf(compilePlayerProject(PROJECT).plan!));
     assert.ok(sites.length > 0, "the project draws");
     const lines = (
       await worker.client.request("codeLines", { texts: ['["red", "blue"]', "true"], first: 4 })

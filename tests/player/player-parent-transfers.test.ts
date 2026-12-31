@@ -99,7 +99,7 @@ function parentOf(
   const transfers = parentTransfers({
     scope: scope(tease),
     title: "Tease A",
-    build: buildAuthority(build.plan, build.table, async () => null),
+    build: buildAuthority(build.table, async () => null),
     data,
     decodeImage: async () => ({ width: 4, height: 3 }),
     replacedShown() {
@@ -286,8 +286,8 @@ test("saved data exported from one Tease imports into the parent's Teases, each 
 });
 
 test("a refused session reads on the parent's page what the direct Playroom gives, a sentence of the closed list or the default, never the reader's words", async () => {
-  const { planText, tableText, text, cases } = await generatedTransferCases();
-  const authority = buildAuthority(planText, tableText, async () => null);
+  const { tableText, text, cases } = await generatedTransferCases();
+  const authority = buildAuthority(tableText, async () => null);
   const transfersOf = (build = authority) =>
     parentTransfers({
       scope: scope(CASES_SCOPE),
@@ -393,7 +393,7 @@ test("a session saved at a debug stop reads Debug's sentence on both mounts whil
     const transfers = parentTransfers({
       scope: scope(),
       title: "Tease A",
-      build: buildAuthority(release.plan, release.table, table),
+      build: buildAuthority(release.table, table),
       data: newData(),
       decodeImage: async () => ({ width: 4, height: 3 }),
       replacedShown: () => assert.fail("nothing was imported"),
@@ -433,10 +433,8 @@ test("a session saved at a debug stop reads Debug's sentence on both mounts whil
       (offer) => offer.entry,
       (error: unknown) => (error instanceof DebugUnavailable ? "unavailable" : String(error)),
     );
-  const offerNone = offerOf(buildAuthority(release.plan, release.table, async () => null));
-  const failedForm = buildAuthority(release.plan, release.table, async () =>
-    failing().then(() => debug.table),
-  );
+  const offerNone = offerOf(buildAuthority(release.table, async () => null));
+  const failedForm = buildAuthority(release.table, async () => failing().then(() => debug.table));
   const offerFailed = offerOf(failedForm);
   // Clear's review and the export's session offer read it as no Continue (92533 on #6099).
   const kept = { identity: failedForm.identity, save: capture.checkpointJson, ended: false };
@@ -449,6 +447,12 @@ test("a session saved at a debug stop reads Debug's sentence on both mounts whil
     [await direct(failed), await hostedFailed(), await offerFailed()],
     ["reviewed", "reviewed", "continue"],
   );
+  // Nor is a debug form of files that changed since kept: it decides nothing until the form of this build is served.
+  let table = generatedBuildOf('say "Other files.", instant\nexit\n', "debug").table;
+  const offerChanged = offerOf(buildAuthority(release.table, async () => table));
+  assert.equal(await offerChanged(), "unavailable");
+  table = debug.table;
+  assert.equal(await offerChanged(), "continue");
 });
 
 test("a session whose save ended is refused at its import's review, also with its exit event left out, and nothing changes; kept, its export is not offered", async () => {
@@ -471,7 +475,7 @@ test("a session whose save ended is refused at its import's review, also with it
   const transfers = parentTransfers({
     scope: scope(),
     title: "Tease A",
-    build: buildAuthority(build.plan, build.table, async () => null),
+    build: buildAuthority(build.table, async () => null),
     data,
     decodeImage: async () => ({ width: 4, height: 3 }),
     replacedShown: () => assert.fail("nothing was imported"),
@@ -483,7 +487,7 @@ test("a session whose save ended is refused at its import's review, also with it
   const before = await data.exportCut(scope());
   assert.match(await rejection(reviewedSession(transfers, text)), /This session has ended/u);
   assert.deepEqual(await data.exportCut(scope()), before);
-  const authority = buildAuthority(build.plan, build.table, async () => null);
+  const authority = buildAuthority(build.table, async () => null);
   const keep = keepCandidate(
     {
       operationId: "keep",
@@ -546,7 +550,7 @@ test("from the hallway, where no frame shows the Tease, its import commits under
     parentTransfers({
       scope: scope(),
       title: "Tease A",
-      build: buildAuthority(BUILD.plan, BUILD.table, async () => null),
+      build: buildAuthority(BUILD.table, async () => null),
       data,
       decodeImage: async () => ({ width: 4, height: 3 }),
       replacedShown() {},

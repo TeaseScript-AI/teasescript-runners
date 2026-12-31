@@ -19,7 +19,7 @@ import {
 import { type ChainFrame, rootFrame } from "../../../src/runtime/chain/chain.js";
 import { emptyCreators } from "../../../src/runtime/chain/creators.js";
 import type { GeneratedLibrary } from "../../../src/runtime/entries/library.js";
-import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
+import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
 import type { ChainCalls } from "../../../src/runtime/entries/await.js";
 import { transferEntries } from "../../../src/runtime/entries/transfers.js";
 import { RuntimeFault } from "../../../src/runtime/errors.js";
@@ -93,10 +93,7 @@ test("a picked goto of a file draws its file once from the session's generator, 
 
 /** A fresh session of `fixture` run to its first stop. */
 function started(fixture: WaitingFixture, program = fixture.program): GeneratedRuntimeSession {
-  const session = createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, program),
-    FRESH,
-  );
+  const session = createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH);
   session.run();
   return session;
 }
@@ -265,10 +262,7 @@ test("a halted session after a goto of a file keeps that file's root and record;
       };
     return { files: parts.files.map(count), functions: parts.functions };
   };
-  const restored = restoreGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, counted),
-    session.exportSave(),
-  );
+  const restored = restoreGeneratedSession(loadBuild(fixture.table, counted), session.exportSave());
   assert.deepEqual(restored.inspectState(), session.fork().inspectState());
   restored.run();
   assert.equal(entries.count, 0);
@@ -280,13 +274,13 @@ test("a save standing in a file a function's goto entered restores at that file'
   next(session);
   // The room waits at 33, the chain's bottom a root of room.tease, entered at 30.
   const save = session.exportSave();
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   assert.deepEqual(frames(restoreGeneratedSession(build, save)), frames(session));
 });
 
 test("a region's goto comes with the transfer its entry recorded, and only with it", async () => {
   const fixture = await waitingFixture("goto-file");
-  const goto = transferPlace(loadBuild(fixture.plan, fixture.table, fixture.program), "goto");
+  const goto = transferPlace(loadBuild(fixture.table, fixture.program), "goto");
   const wrapped =
     (region: (rt: GeneratedLibrary, frame: Parameters<Region>[0]) => ReturnType<Region>) =>
     (rt: GeneratedLibrary) => ({
@@ -381,7 +375,7 @@ function directly(files: Record<string, string>): {
       functions: {},
     });
     const session = createFreshGeneratedSession(
-      loadBuild(plan, table.table(planAnalyses(plan)), program),
+      loadBuild(table.table(planAnalyses(plan)), program),
       FRESH,
     );
     assert.throws(
@@ -484,7 +478,7 @@ async function pickedTransfer(
   warnings: readonly string[] = [],
 ): Promise<(request: ChainCalls["request"]) => { error: unknown; drawn: boolean }> {
   const fixture = await waitingFixture(name, warnings);
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   const place = transferPlace(build, mode === "gotoFile" ? "goto" : "call", true);
   const state = createFreshGeneratedSession(build, FRESH).inspectState().state;
   const main = build.roots[0]!;

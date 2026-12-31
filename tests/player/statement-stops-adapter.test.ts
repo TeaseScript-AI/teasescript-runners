@@ -25,6 +25,7 @@ import type { GeneratedLibrary } from "../../src/runtime/entries/library.js";
 // Worker request steps yet, so the debug build here asks for a stop at every mark from its construction on.
 
 const SOURCE = 'wait 1 s\nwait 1 s\nsay "after", instant\nwait 10 s\nexit';
+const NEEDS = { stageImages: [], locks: false, encrypts: false, camera: false };
 
 async function builds(): Promise<{ readonly release: PlayerBuild; readonly debug: PlayerBuild }> {
   const plan = compileProject([{ path: "main.tease", source: SOURCE }]).plan!;
@@ -36,17 +37,16 @@ async function builds(): Promise<{ readonly release: PlayerBuild; readonly debug
     assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
     // EVIDENCE: the generator writes `program(rt)`, or in the debug form `program(rt, d)`, as the default export.
     const program = imported.default as ProgramFunction<GeneratedLibrary>;
-    const build = loadBuild<GeneratedLibrary>(plan, table, (rt, d) => {
+    return loadBuild<GeneratedLibrary>(table, (rt, d) => {
       if (d instanceof SessionStops) d.intent = "step";
       return program(rt, d);
     });
-    return { ...build, plan };
   };
   return { release: await load(false), debug: await load(true) };
 }
 
 const published = (build: PlayerBuild, save: string) =>
-  restoreGeneratedPlayerSession(heldBuild(build).restore(save), []);
+  restoreGeneratedPlayerSession(heldBuild(build, NEEDS).restore(save), []);
 
 const saveOf = (session: PlayerRuntimeSession) => session.engine.exportSave(session);
 

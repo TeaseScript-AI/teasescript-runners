@@ -10,6 +10,7 @@ import { normalizeColor } from "../../src/color.js";
 import { validateInstructionPlan } from "../../src/plan/validation.js";
 import {
   activatePlayerRuntimeButton,
+  createGeneratedPlayerSession,
   createPlayerRuntimeRestorePoint,
   observePlayerRuntimeTime,
   playerRuntimeKeptStateJson,
@@ -17,8 +18,14 @@ import {
   submitPlayerRuntimeComposer,
 } from "../../player/runtime/runtime-adapter.js";
 import { playerRuntimeForeground } from "../../player/runtime/runtime-view.js";
-import { generatedStart, restoredFrom } from "../helpers/player/generated-builds.js";
+import {
+  buildOfPlan,
+  generatedStart,
+  heldBuildOf,
+  restoredFrom,
+} from "../helpers/player/generated-builds.js";
 import { skipping } from "../helpers/player-refusals.js";
+import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -27,12 +34,12 @@ const colours = ["gold", "oklch(0.7 0.18 45)"];
 test("authored CSS backgrounds cross source, runtime, adapter and checkpoint for both button kinds", async () => {
   for (const colour of colours) {
     const literal = JSON.stringify(colour);
-    const { held, session: started } = await generatedStart(
-      `let answer = askChoice yes: { text: "Yes", background: ${literal} }, no: "No"\nshowButton "Continue", background: ${literal}\nsay answer, instant\nexit`,
-    );
-    let session = started;
+    const source = `let answer = askChoice yes: { text: "Yes", background: ${literal} }, no: "No"\nshowButton "Continue", background: ${literal}\nsay answer, instant\nexit`;
+    const plan = compileValidPlan(source);
+    assert.equal(validateInstructionPlan(plan).valid, true);
+    const held = await heldBuildOf(buildOfPlan(plan));
+    let session = createGeneratedPlayerSession(held.fresh({}));
     assert.equal(session.state.status, "waiting", colour);
-    assert.equal(validateInstructionPlan(session.plan).valid, true);
     held.readSave(playerRuntimeKeptStateJson(session));
     const foreground = playerRuntimeForeground(session);
     assert.equal(foreground?.kind, "choose");
@@ -153,9 +160,10 @@ test("invalid and transparent authored backgrounds fail statically or before pub
     refused(source, (message) => message === rule);
 });
 
-test("plan validation rejects an invalid background temporary", async () => {
-  const { session } = await generatedStart('showButton "Continue", background: "red"\nexit');
-  const plan = JSON.parse(JSON.stringify(session.plan));
+test("plan validation rejects an invalid background temporary", () => {
+  const plan = JSON.parse(
+    JSON.stringify(compileValidPlan('showButton "Continue", background: "red"\nexit')),
+  );
   const instruction = plan.instructions.find(
     (item: { kind: string }) => item.kind === "interaction",
   );

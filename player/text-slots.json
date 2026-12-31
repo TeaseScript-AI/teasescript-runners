@@ -371,6 +371,14 @@
     },
     {
       "file": "playground/package-catalog.ts",
+      "symbol": "publishedScript",
+      "kind": "result",
+      "fields": [["incompatible"]],
+      "component": "ProblemCard",
+      "destination": "Opening a package published in another version of its format"
+    },
+    {
+      "file": "playground/package-catalog.ts",
       "symbol": "loadGeneratedBuild",
       "kind": "result",
       "fields": [
@@ -1325,14 +1333,14 @@
     {
       "file": "player/debug/debug-variables.ts",
       "owner": "playerDebugVariables.filePath",
-      "expression": "plan",
+      "expression": "facts",
       "description": "Function or file name from the Tease execution plan",
       "fields": ["files", "[]", "path"]
     },
     {
       "file": "player/debug/debug-variables.ts",
       "owner": "playerDebugVariables.where",
-      "expression": "plan",
+      "expression": "facts",
       "description": "Function or file name from the Tease execution plan",
       "projections": [
         {
@@ -1584,8 +1592,11 @@
       "file": "player/vue/src/hostedScript.ts",
       "owner": "prepareHostedScript.prepared",
       "expression": "loaded",
-      "description": "Compiler diagnostics embedded in the published package",
+      "description": "Compiler diagnostics embedded in the published package, or that its format is of another version",
       "projections": [
+        {
+          "fields": ["incompatible"]
+        },
         {
           "fields": ["published", "result", "diagnostics", "[]", "code"]
         },
@@ -1644,8 +1655,11 @@
       "file": "player/vue/src/hostedScript.ts",
       "owner": "prepareHostedScript.found",
       "expression": "latest(true)",
-      "description": "Title, author or compiler diagnostics of the latest package release, opened where this Playroom refuses the kept one (#6334)",
+      "description": "Title, author, compiler diagnostics or unread format of the latest package release, opened where this Playroom refuses the kept one (#6334)",
       "projections": [
+        {
+          "fields": ["loaded", "incompatible"]
+        },
         {
           "fields": ["loaded", "generated", "identity", "author"]
         },
@@ -6865,9 +6879,6 @@
         "fded52cbfbf453209b12"
       ]
     },
-    "5371ea9e02a852991f93": {
-      "[\"files\",\"[]\",\"path\"]": ["6248c183d5e6e22ce3a0", "902a5e9942415e65e110"]
-    },
     "57d56e9e1543f2942561": {
       "[]": ["c3f780e724b96aa42e99"]
     },
@@ -7282,13 +7293,10 @@
       "[\"presentation\",\"submit\",\"label\"]": ["2dcb4f8a6cf0e47dfca1", "2f173e4433df97b123ca"]
     },
     "696d8a1e7eb36c170806": {
-      "[\"source\",\"id\"]": ["9a768e52cdeb616c89f0", "d450fdffeb557b3ad955"]
+      "[\"source\",\"id\"]": ["0fcc3deb0dd1b182e817", "1a3b7327fd0fda2727c3"]
     },
     "699fca28cf4a6fc72b65": {
       "[]": ["588b0dedb875742488aa", "d524493d312c53eec8eb"]
-    },
-    "6cabddb7af8c1854d9e0": {
-      "[\"message\"]": ["0f884a1739a8220d9a58"]
     },
     "6d65f009a295c929eb1c": {
       "[\"build\",\"reason\"]": ["73430d0155faa95dd88f"],
@@ -7514,6 +7522,7 @@
         "fd65c8e14eca70590921",
         "febb1a7fe13126c1a171"
       ],
+      "[\"incompatible\"]": ["c53d790bb035149e09cf"],
       "[\"published\",\"identity\",\"author\"]": [
         "2077b9cf344b4c365bfa",
         "3637b2b6611ae017cb27",
@@ -7586,8 +7595,7 @@
       "[\"path\"]": ["e321875909462da8cd0d"]
     },
     "a203ef16ab7a219a966e": {
-      "[\"files\",\"0\",\"path\"]": ["6248c183d5e6e22ce3a0"],
-      "[\"files\",\"[]\",\"path\"]": ["6248c183d5e6e22ce3a0"]
+      "[\"files\",\"0\",\"path\"]": ["6248c183d5e6e22ce3a0"]
     },
     "a422cbb9a3c03c67bd43": {
       "[\"state\",\"editor\",\"fieldId\"]": ["843c69e61d63e466c0ac"]
@@ -7640,6 +7648,9 @@
       "[\"[]\",\"details\"]": ["b846a896f587a42226de"],
       "[\"[]\",\"message\"]": ["d0874097e5562e7846a4", "d27a12b61e9cc4017178"]
     },
+    "b47a5015e283d4d26852": {
+      "[\"message\"]": ["b5fcdfbe33e96d458bb1"]
+    },
     "b4bf2dc0b5ab91949309": {
       "[\"code\"]": ["4a3d834189aa4a2513c8"],
       "[\"error\",\"message\"]": ["cab3344d1d0c22b6c644"],
@@ -7691,6 +7702,9 @@
       "[\"value\",\"[]\",\"error\",\"message\"]": ["cab3344d1d0c22b6c644"],
       "[\"value\",\"[]\",\"error\",\"name\"]": ["4a3d834189aa4a2513c8"],
       "[\"value\",\"[]\",\"facts\",\"place\",\"path\"]": ["256b853bcd6883f9405d"]
+    },
+    "c5e171070e1eaadff022": {
+      "[\"files\",\"[]\",\"path\"]": ["6248c183d5e6e22ce3a0", "902a5e9942415e65e110"]
     },
     "c6a005f9603157332d6b": {
       "[\"path\"]": ["51905b48321a66895903"]
@@ -7786,6 +7800,7 @@
         "fd65c8e14eca70590921",
         "febb1a7fe13126c1a171"
       ],
+      "[\"loaded\",\"incompatible\"]": ["c53d790bb035149e09cf"],
       "[\"loaded\",\"published\",\"identity\",\"author\"]": [
         "2077b9cf344b4c365bfa",
         "3637b2b6611ae017cb27",

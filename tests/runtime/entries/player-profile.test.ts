@@ -34,7 +34,7 @@ const NO_LAST_NAME: FreshRuntimeOptions = {
 async function played() {
   const fixture = await waitingFixture("player-profile");
   const running: GeneratedRuntimeSession = createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, fixture.program),
+    loadBuild(fixture.table, fixture.program),
     FULL,
   );
   const said: string[] = [];
