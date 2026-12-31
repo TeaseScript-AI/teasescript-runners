@@ -17,7 +17,11 @@ Chromium DevTools smoke route has no browser-automation package dependency; it p
 however the run ends. `pnpm run test:player:preview <preview-url>` runs against a running `pnpm run dev:player`
 server of this checkout instead, and refuses one that serves another. Both require `playwright-cli` on `PATH` and an
 available Chromium browser. Both run outside `pnpm run check` and are not a final
-cross-browser or production-host E2E suite. Preview groups use fresh browser contexts. A run that does not pass, as
+cross-browser or production-host E2E suite. No CI run plays them: `check-changed.mjs` names them for a change to what
+their groups exercise or to the checks, with a command that also takes changes not yet committed, and its
+`--quick --needed` queues them (for a change to `player/` from a pushed commit, as it queues the browser smoke too).
+Preview groups use fresh browser contexts, and a run goes on after a group that fails: its last line names each that
+did. A run that does not pass, as
 when a group fails, a started preview does not start or ends early, or the browser does not close, keeps its
 artifacts and names their folder: a screenshot and Playwright trace of a failing group, the Playwright CLI's output,
 and the started preview's log. When `SX_OUT` is set and not empty, as it is in a queue job, the folder is made there,

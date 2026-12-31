@@ -5,6 +5,8 @@
 // and the preview exits when that input ends, so it ends with this run however the run ends.
 // Before any check, the preview must answer `<url>__checkout` (`player/vue/vite.config.ts`) with this checkout's real
 // path, as `text/plain`; a preview of another checkout, or one that does not say which checkout it serves, is refused.
+// A group that fails does not stop the run: its error stands under its name, and the last line names each that failed,
+// with exit status 1. A started preview that ends early stops the run, as no later group could pass.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -33,6 +35,8 @@ const session = `player-preview-${process.pid}-${randomBytes(6).toString("hex")}
 let artifacts = "";
 /** A started preview's dependency cache, in a temporary folder of its own: removed in the run's cleanup, never kept. */
 let cache;
+/** The names of the groups that failed. */
+const failed = [];
 
 /** Refuses a URL whose preview does not answer `__checkout` with this checkout's real path. */
 async function checkIdentity(url) {
@@ -1017,18 +1021,24 @@ async function main(given) {
     );
     for (const group of groups) {
       console.log(`player-preview-checks: RUN ${group.name}`);
-      const output = await whilePreviewRuns(preview, group.name, () =>
-        cli(
-          "run-code",
-          // A group travels as its source, without this module's imports: the helper it uses travels beside it.
-          `async page => { ${String(shownWithin)}\nreturn (${runGroup.toString()})(page, ${group.toString()}, ${JSON.stringify(url)}, ${JSON.stringify(join(artifacts, group.name))}); }`,
-        ),
-      );
-      const result = output.match(/^### Result\r?\n"(PASS [^"\n]+)"$/mu)?.[1];
-      if (!result) throw new Error(output);
-      console.log(`player-preview-checks: ${result}`);
+      try {
+        const output = await whilePreviewRuns(preview, group.name, () =>
+          cli(
+            "run-code",
+            // A group travels as its source, without this module's imports: the helper it uses travels beside it.
+            `async page => { ${String(shownWithin)}\nreturn (${runGroup.toString()})(page, ${group.toString()}, ${JSON.stringify(url)}, ${JSON.stringify(join(artifacts, group.name))}); }`,
+          ),
+        );
+        const result = output.match(/^### Result\r?\n"(PASS [^"\n]+)"$/mu)?.[1];
+        if (!result) throw new Error(output);
+        console.log(`player-preview-checks: ${result}`);
+      } catch (error) {
+        if (preview?.status !== undefined) throw error;
+        failed.push(group.name);
+        console.log(`player-preview-checks: FAILED ${group.name}: ${error.message}`);
+      }
     }
-    passed = true;
+    passed = failed.length === 0;
   } finally {
     // A run passes only when its checks pass and its browser closes: any other end keeps the artifacts.
     let closed = false;
@@ -1051,4 +1061,14 @@ async function main(given) {
 }
 
 // Imported, it runs nothing.
-if (import.meta.main) await main(process.argv[2] || undefined);
+if (import.meta.main) {
+  await main(process.argv[2] || undefined).catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+  // Last, also where the browser's close or the preview's end failed the run; that end leaves later groups unplayed.
+  if (failed.length > 0) {
+    console.error(`player-preview-checks: failed groups: ${failed.join(", ")}`);
+    process.exitCode = 1;
+  }
+}

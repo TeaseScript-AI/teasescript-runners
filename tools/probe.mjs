@@ -90,6 +90,7 @@
 // what each gave: the form for many small questions (`probe/play.mjs`' header gives it). It takes its own options.
 // With --check it plays nothing, needs no build without --tree, and names each malformed line and each name that is
 // protected or in use.
+// With --saves-from it goes on with the saves another commit's build made, and says where the two plays part.
 // --tree compiles, plays and times with the built tree at its path (its `dist/`, the test helpers' included) in place
 // of this checkout's, so that this probe plays a commit that lacks it, as a prototype or a build begun before the probe
 // changed; a module or export the probe reads that the tree's build lacks is named, with exit 2 (`probe/tree.mjs`).
@@ -109,6 +110,7 @@
 //   pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> [--shard I/N] |
 //   file.tease...>
 //   pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>
+//   pnpm run probe --play --saves-from <folder> [--tree <folder>] [the options above] <cases.txt...>
 //   pnpm run probe --play --check [--tree <folder>] <cases.txt...>
 //   pnpm run probe --summary <file.jsonl... | ->
 //   pnpm run probe --compare-route [--by-outcome] [--reasons] <base.jsonl> <head.jsonl>
@@ -163,6 +165,7 @@ const usage =
   "  pnpm run probe --route [--summary] [--globals NAME,NAME...] [--work-limit N] [--at <path:line:column>] [--run [--domain <file.json>] [--every-path] [--stepped] [--message-times] [--media-loaded] [--clock ...] [--zone ...] [--player-profile ...]] [--tree <folder>] <--cases <file.json> [--shard I/N] | file.tease | - | folder | file.tease...>\n" +
   "  pnpm run probe --route --limits [--globals NAME,NAME...] [--tree <folder>] <--cases <file.json> [--shard I/N] | file.tease...>\n" +
   "  pnpm run probe --play [--tree <folder>] [--only NAME[,NAME...]] [--full] [--json] [--limit <seconds>] <cases.txt...>\n" +
+  "  pnpm run probe --play --saves-from <folder> [--tree <folder>] [the options above] <cases.txt...>\n" +
   "  pnpm run probe --play --check [--tree <folder>] <cases.txt...>\n" +
   "  pnpm run probe --summary <file.jsonl... | ->\n" +
   "  pnpm run probe --compare-route [--by-outcome] [--reasons] <base.jsonl> <head.jsonl>\n" +
