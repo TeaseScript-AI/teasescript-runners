@@ -8,7 +8,10 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  realpathSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -49,7 +52,7 @@ function standInFill(file, fill) {
  * (`landing-submit` compares the checkout's `tests/families/`), a stand-in `sx-fill` and a queue that lists no job.
  */
 function fixture() {
-  const root = mkdtempSync(join(tmpdir(), "landing-"));
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "landing-")));
   git(root, "init", "-q", "--bare", "-b", "main", "remote.git");
   git(root, "clone", "-q", join(root, "remote.git"), "work");
   const work = join(root, "work");
@@ -60,9 +63,12 @@ function fixture() {
   git(work, "push", "-q", "origin", "HEAD:refs/heads/main");
   standInFill(join(root, "sx-fill"), "complete");
   writeFileSync(join(root, "cases.json"), CORPUS);
+  const packages = [join(root, "p")];
+  mkdirSync(join(packages[0], "one"), { recursive: true });
   return {
     root,
     work,
+    packages,
     env: {
       ...ENV,
       SX_FILL: join(root, "sx-fill"),
@@ -115,7 +121,7 @@ function standInQueue(file, jobs) {
 }
 
 test("landing-submit pushes the batch, queues its replay, records it and sets only LIST's adopt and replayed; it refuses an incomplete main store and a prefix again; a step that fails with nothing queued records nothing and deletes the branch it pushed, and one that queued jobs stays recorded", () => {
-  const { root, work, env: fixtureEnv } = fixture();
+  const { root, work, packages, env: fixtureEnv } = fixture();
   const env = { ...fixtureEnv, ...FORGE_ENV, LANDING_LOG_DIR: join(root, "log") };
   try {
     const main = git(work, "rev-parse", "HEAD");
@@ -167,7 +173,7 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
 
     const counted = (jobs) =>
       `jobs: 9 in one batch\ndry, nothing queued: ${jobs}\nthe last of them: sx-job submit x\neach job's arguments, one a line: f\n`;
-    const dry = run({ dry: true, packages: ["/p"] }, env, {
+    const dry = run({ dry: true, packages }, env, {
       submit: { stdout: `${counted("p-set 9 at landing")}campaigns: p-plan, p-set, p-areas\n` },
       evidence: { stdout: counted("p-packages 9 at landing") },
     });
@@ -191,7 +197,7 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
 
     // (who makes the areas stands far above a step's last lines, and closes the whole)
     const areas = "areas: run on our workers: landing 11111111111111: 3; its reason's second line";
-    const done = run({ packages: ["/p"] }, env, {
+    const done = run({ packages }, env, {
       submit: {
         stdout: `${areas.replace("; ", "\n    ")}\nplan: 1\njobs: 2\n3\ncampaigns: p-plan\n`,
       },
@@ -231,7 +237,7 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
         "--priority",
         "landing",
         "--packages",
-        "/p",
+        ...packages,
       ],
     ]);
     assert.equal(
@@ -270,7 +276,7 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
       list,
       JSON.stringify({ ...listed, changes: [listed.changes[0], { ...unapproved, pull: 2 }] }),
     );
-    const early = run({ campaign: "early", packages: ["/p"] });
+    const early = run({ campaign: "early", packages });
     assert.equal(early.status, 0, early.out.text);
     for (const call of early.calls.slice(1))
       assert.equal(call[call.indexOf("--priority") + 1], "campaign");
@@ -333,7 +339,7 @@ test("landing-submit pushes the batch, queues its replay, records it and sets on
 });
 
 test("landing-submit after a voided replay on the same main queues every part under a name that is free, refuses beside one not voided, and its last line names a step that failed (Q-818)", () => {
-  const { root, work, env: fixtureEnv } = fixture();
+  const { root, work, packages, env: fixtureEnv } = fixture();
   const home = process.env.HOME;
   try {
     // (where `evidence` keeps the names it used)
@@ -359,7 +365,7 @@ test("landing-submit after a voided replay on the same main queues every part un
       const status = landingSubmit(
         {
           positional: [list],
-          options: { owner: "o4-9", out: join(root, out), packages: ["/p"], ...options },
+          options: { owner: "o4-9", out: join(root, out), packages, ...options },
         },
         made.ctx,
       );
@@ -409,6 +415,98 @@ test("landing-submit after a voided replay on the same main queues every part un
     );
     // (another name beside one that is not voided)
     assert.match(run("c").text, /^NOTE: e, on this main too, is not voided .* --voided e$/mu);
+  } finally {
+    process.env.HOME = home;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("landing-submit says before it builds the batch whether its package folders hold the current set, takes that set as `current`, and refuses a folder that holds no package; landing-read says the same of the recorded folders (#9671)", async () => {
+  const { root, work, packages, env: fixtureEnv } = fixture();
+  const home = process.env.HOME;
+  try {
+    process.env.HOME = root;
+    const named = join(root, "converted-set");
+    const log = { LANDING_LOG_DIR: join(root, "log") };
+    const env = { ...fixtureEnv, ...FORGE_ENV, ...log, SX_ASK_SET: named };
+    const [old] = packages;
+    const current = join(root, "sets", "converted-2");
+    mkdirSync(join(current, "one"), { recursive: true });
+    mkdirSync(join(root, "bare"));
+    symlinkSync(current, join(root, "link"));
+    const list = join(root, "list.json");
+    const changes = [{ pull: 1, head: "a".repeat(40) }];
+    writeFileSync(list, JSON.stringify({ branch: "integration/o4-9", changes }));
+    const [main, out] = [git(work, "rev-parse", "HEAD"), join(root, "landing")];
+    const step = (given, options = {}) => {
+      const made = contextOf(env, work, (script) =>
+        script === "integration.mjs" ? { stdout: `${main} on main ${main}, built here\n` } : {},
+      );
+      const asked = { owner: "o4-9", out, packages: given, dry: true, ...options };
+      const status = landingSubmit({ positional: [list], options: asked }, made.ctx);
+      const taken = made.calls.at(-1).filter((_, at, all) => all[at - 1] === "--packages");
+      return [status, made.out.text.split("\n")[0], taken];
+    };
+    const is = "converted-2 is the current set of the converted Teases";
+    const not = `NOT THE CURRENT SET of the converted Teases, which is ${current} (${named}): --packages current takes it`;
+
+    const unknown = "whether that is the current set of the converted Teases is not known: ";
+    assert.ok(step([old])[1].startsWith(`packages: ${old}; ${unknown}ENOENT`));
+    for (const [text, why] of [
+      ["\n", "nothing"],
+      [`${list}\n`, `${list}, which is no folder`],
+    ]) {
+      writeFileSync(named, text);
+      assert.deepEqual(step([old])[1], `packages: ${old}; ${unknown}${named} names ${why}`);
+    }
+    assert.throws(() => step(["current"]), /--packages current: the current set is not known: /u);
+    writeFileSync(named, `${current}\n`);
+    for (const [given, taken, said] of [
+      [["current"], [current], is],
+      [[join(root, "link")], [current], is],
+      [[old, current], [old, current], is],
+      [[old], [old], not],
+    ])
+      assert.deepEqual(step(given), [0, `packages: ${taken.join(", ")}; ${said}`, taken]);
+    for (const [name, why] of [
+      ["converted-9", "no such folder"],
+      ["bare", "no package in it"],
+      ["cases.json", "ENOTDIR"],
+    ])
+      assert.throws(
+        () => step([current, join(root, name)]),
+        (error) => error instanceof Usage && error.message.includes(`${join(root, name)}: ${why}`),
+      );
+
+    // (at the reading, as the submission said it, whatever its folder's name holds by now)
+    const reads = async () => {
+      const read = output();
+      const run = (command, args) => {
+        if (command === "sx-job") return { status: 0, stdout: "[]" };
+        if (command !== "git") writeFileSync(args.at(-1), JSON.stringify(collectOf([], {})));
+        return { status: 0, stdout: "", stderr: "" };
+      };
+      const ctx = { env: { ...env, SX_JOB: "sx-job" }, families: root, run, out: read };
+      await landingRead({ positional: [out], options: {} }, ctx);
+      return read.text.split("\n").find((line) => /^packages(?: at the submission)?: /u.test(line));
+    };
+    assert.equal(step([current], { dry: false })[0], 0);
+    const then = `packages at the submission: ${current}; ${is}`;
+    assert.equal(await reads(), then);
+    renameSync(current, `${current}-moved`);
+    const gone = `${named} names ${current}, which is no folder`;
+    assert.equal(await reads(), `${then}; the current set is not known now: ${gone}`);
+    writeFileSync(named, `${current}-moved\n`);
+    assert.equal(await reads(), `${then}; the current set is ${current}-moved now`);
+    assert.equal(step([old], { dry: false, campaign: "old" })[0], 0);
+    rmSync(old, { recursive: true });
+    renameSync(`${current}-moved`, old);
+    writeFileSync(named, `${old}\n`);
+    const other = `packages at the submission: ${old}; ${not.replace(current, `${current}-moved`)}`;
+    assert.equal(await reads(), `${other}; the current set is ${old} now`);
+    const none = "packages: none, so no converted Tease is compiled";
+    assert.deepEqual(step(undefined, { dry: false, campaign: "bare" }), [0, none, []]);
+    assert.equal(await reads(), none);
   } finally {
     process.env.HOME = home;
     rmSync(root, { recursive: true, force: true });
@@ -685,6 +783,7 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
     ],
   );
 
+  const both = ([base, head]) => ({ forward: [base, head], reversed: [base, head] });
   // (a failed shard whose rerun stands is a note, no longer the remainder; sources cut by memory on both sides are in
   // it, #5561; a case left out of the store is named as not compared where its area was replayed)
   const held = readOut({
@@ -712,13 +811,24 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
         ],
       },
     ),
-    evidence: null,
+    // (packages without a plan on both trees are counted by why, one that a tree gives a plan is a difference, #9671)
+    evidence: {
+      status: 0,
+      parts: {
+        packages: {
+          uncompiled: 0,
+          compiles: { a: both("PP"), b: both("SS"), c: both("SS"), d: both("DD"), e: both("PS") },
+        },
+      },
+    },
     ledgers: new Map([[1, collectOf([["copies", A]], { copies: { [A]: "k1" } })]]),
     packageLedgers: new Map(),
     sources: { ledger: new Map(), packages: new Map(), notes: new Map() },
   });
   assert.equal(held.remainder, 1);
-  assert.deepEqual(held.lines.slice(2, 4), [
+  assert.deepEqual(held.lines.slice(1, 5), [
+    "packages without a plan on both trees in at least one mode: 1 completed without a result, 2 refused by the route, of 5 (one can count under two reasons)",
+    "",
     "Remainder:",
     "- no ledger can hold: copies: 2 sources cut by memory on both sides, not compared",
   ]);
