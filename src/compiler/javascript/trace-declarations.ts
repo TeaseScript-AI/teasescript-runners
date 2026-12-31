@@ -62,7 +62,7 @@ const INSTRUCTION_TRACE: { readonly [K in Instruction["kind"]]: Row } = {
   leaveScope: NONE,
   declareBinding: { variants: { store: ["write"] }, excluded: { global: "the entry records it" } },
   prepareReference: {
-    variants: { record: ["writeReference"], reached: ["writeTemporary"], ...PATH },
+    variants: { record: ["writeReference"], answer: ["writeTemporary"], ...PATH },
     excluded: { "bare extension": "refused before its path (`prepareReference:bare-extension`)" },
   },
   validateAssignmentTarget: { variants: { target: ["reference"] } },
@@ -179,7 +179,6 @@ const EXPRESSION_TRACE: { readonly [K in ExpressionPlan["kind"]]: Row } = {
   storageLoad: FRAMED,
   tagQuery: FRAMED,
   typeTest: FRAMED,
-  testedPath: FRAMED,
 };
 
 /** What the construct walk (`constructCode`) writes for each construct, beside its instructions' own. */

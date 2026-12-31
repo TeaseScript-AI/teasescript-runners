@@ -137,7 +137,7 @@ function externalOnly(work: WorkLedger, items: readonly Item[]): boolean {
 
 /**
  * The expressions that are their own value's producer at a use: a call, a `load`, an `otherwise`, a selection
- * (`.first`, `.last`, `.random()`).
+ * (`.first`, `.last`, `.random`).
  */
 function producerAt(program: AnalysisInput, expression: Expression, work: WorkLedger): boolean {
   work.charge("exactQueries");
@@ -237,7 +237,7 @@ export class NarrowingRoutes extends RouteEntries {
     }
     const path = stablePath(program, node.file, expression);
     const last = path === null ? undefined : path.steps[path.steps.length - 1];
-    // (a selection, `.first`, `.last`, `.random()`, is its own producer where it is read, as a call is)
+    // (a selection, `.first`, `.last`, `.random`, is its own producer where it is read, as a call is)
     if (path === null || (last?.kind === "property" && last.selects))
       return (path !== null || producerAt(program, expression, program.work)) &&
         !this.checked(node, this.text(site), tag, -1) &&

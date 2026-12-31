@@ -5,7 +5,7 @@ import {
 } from "../../plan/instruction-places.js";
 import type { PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
 import type { Variable } from "../../plan/names.js";
-import { GENERATED_TABLE_VERSION, LASTING_ID_TABLE_VERSION } from "../../plan/generated-table.js";
+import { GENERATED_TABLE_VERSION } from "../../plan/generated-table.js";
 import type { ProgramCall, ProgramFacts, ProgramPlace } from "../../plan/program-facts.js";
 import { readGeneratedTable } from "../../plan/read-program-facts.js";
 import { type PlanRegion, regionNumber, type ResumeRows } from "../../plan/resume-rows.js";
@@ -317,11 +317,8 @@ export function loadBuild<Library>(
   };
 }
 
-/**
- * Refuses a table of another release, which names another engine interface or table version, whatever else it holds; the
- * parent page asks it of the code a manifest names, which has the interface alone.
- */
-export function refuseOtherInterface(table: unknown): void {
+/** Refuses a table of another release, which names another engine interface or table version, whatever else it holds. */
+function refuseOtherInterface(table: unknown): void {
   if (!isRecord(table)) return;
   const { runtimeAbi, version } = table;
   if (positiveSafeInteger(runtimeAbi) && runtimeAbi !== RUNTIME_ABI)
@@ -332,9 +329,7 @@ export function refuseOtherInterface(table: unknown): void {
   if (positiveSafeInteger(version) && version !== GENERATED_TABLE_VERSION)
     throw new GeneratedBuildRefused(
       "engine interface",
-      version === LASTING_ID_TABLE_VERSION
-        ? "This Tease has lasting IDs, as in 'score~k3x9m', and this Playroom does not read them yet."
-        : `The generated table is of version ${version}; this runtime reads version ${GENERATED_TABLE_VERSION}.`,
+      `The generated table is of version ${version}; this runtime reads version ${GENERATED_TABLE_VERSION}.`,
     );
 }
 

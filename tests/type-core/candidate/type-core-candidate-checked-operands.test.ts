@@ -369,12 +369,6 @@ const TEMPLATES: Readonly<Record<string, Template>> = {
         action.ui?.options?.find((option) => option.value === false)?.text === text,
     },
   },
-  "interactionExpression:askChoice.question": {
-    operation: (x) => `askChoice("A", "B", message: ${x})`,
-    lines: bound("r"),
-    site: "read",
-    request: { kind: "choice", says: asIs },
-  },
   "interactionExpression:askForm.question": {
     operation: (x) => `askForm(${x}, ${FIELDS})`,
     lines: bound("r"),
@@ -1638,8 +1632,8 @@ const CONTROLS: readonly Case[] = [
     answer: { refused: OPERAND, at: "${«v»}" },
   },
   {
-    key: "T2 last",
-    source: "let o = { a: 1 }\nlet v = o.last\nsay round(v)\nexit",
+    key: "T2 random",
+    source: "let o = { a: 1 }\nlet v = o.random\nsay round(v)\nexit",
     answer: { refused: ARGUMENT, at: "round(«v»)" },
   },
   {

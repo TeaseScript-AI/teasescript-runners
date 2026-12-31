@@ -172,7 +172,6 @@ export function regionalRequest(
       program: {
         kind: "program",
         statements,
-        lastingIds: [],
         span: createSourceSpan(createSourcePosition(0, 1, 0), whole.end),
       },
       source: own + " ".repeat(whole.end.offset + 1 - length),
@@ -332,7 +331,6 @@ export function receivingRequest(
       program: {
         kind: "program",
         statements,
-        lastingIds: [],
         span: createSourceSpan(createSourcePosition(0, 1, 0), whole.end),
       },
       source: own + " ".repeat(whole.end.offset + 1 - length),

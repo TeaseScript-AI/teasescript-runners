@@ -65,7 +65,6 @@ function emits(expression: ExpressionPlan): boolean {
       case "unit":
       case "angleUnit":
       case "typeTest":
-      case "testedPath":
       case "binary":
       case "range":
       case "tagQuery":

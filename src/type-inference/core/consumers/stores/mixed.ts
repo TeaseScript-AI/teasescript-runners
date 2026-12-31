@@ -173,16 +173,6 @@ function fieldOptions(walk: Consumers, literal: PlaceId): "field" | "descriptor"
     : undefined;
 }
 
-/** Whether the expression at `site` stands in the data of an enum (`withEnumData`). */
-function isInEnum(walk: Consumers, site: SourceSite): boolean {
-  const statement = walk.pass.program.flow.expressionAt(site)?.enclosing?.statement;
-  return (
-    statement?.kind === "letStatement" &&
-    statement.initializer?.kind === "listLiteral" &&
-    statement.initializer.ofEnum !== undefined
-  );
-}
-
 /**
  * ADR 0021 1.3: a literal's element of another type than the earliest one's: an error at the element, also where copies
  * brought it into a property and meet there; where they were not found to meet (a cycle of copies that adds or takes
@@ -244,17 +234,12 @@ export function mixed(
         : "list";
   const options =
     literal === undefined || collection !== "list" ? undefined : fieldOptions(walk, literal);
-  const literalSite = literal === undefined ? null : program.place(literal).site;
-  const written = literalSite === null ? null : program.syntaxAt(literalSite);
-  const ofEnum = written?.kind === "listLiteral" ? written.ofEnum : undefined;
   mixedError(
     walk,
     site,
     {
       rule: "mixed",
       collection,
-      ...(ofEnum === undefined ? {} : { ofEnum }),
-      ...(isInEnum(walk, site) ? { inEnum: true } : {}),
       ...(options === undefined ? {} : { options }),
       path: found.path,
       ...(found.shown === undefined ? {} : { shown: found.shown }),
@@ -288,7 +273,6 @@ export function mixedJoin(
   const right = c.arguments[1]!;
   const place = program.place(c.result).kind;
   const compound = place.kind === "value" && place.node === "compound";
-  const site = compound ? (program.ownPlaces[right]?.site ?? c.site) : c.site;
   // (a collection's `union` has a sentence of its own)
   const united = c.contract.name === "union";
   const start = (walk.pass.definitions.byValue.get(found.value) ?? []).find(
@@ -299,12 +283,11 @@ export function mixedJoin(
   );
   mixedError(
     walk,
-    site,
+    compound ? (program.ownPlaces[right]?.site ?? c.site) : c.site,
     {
       rule: "mixed",
       collection: found.collection,
       joined: found.joined,
-      ...(isInEnum(walk, site) ? { inEnum: true } : {}),
       path: found.path,
       ...(found.shown === undefined ? {} : { shown: found.shown }),
       type: found.earliest,

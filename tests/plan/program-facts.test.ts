@@ -10,10 +10,7 @@ import { skipping } from "../helpers/core-refusals.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 import { fixturePlan } from "../helpers/generated-waiting/waiting-side.js";
 import { factsOf } from "../helpers/plan-facts.js";
-import {
-  GENERATED_TABLE_VERSION,
-  LASTING_ID_TABLE_VERSION,
-} from "../../src/plan/generated-table.js";
+import { GENERATED_TABLE_VERSION } from "../../src/plan/generated-table.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -108,7 +105,7 @@ const MALFORMED: readonly (readonly [
     "another version",
     "repeat",
     (_, table) => Object.assign(table, { version: 3 }),
-    `version must be ${GENERATED_TABLE_VERSION} or ${LASTING_ID_TABLE_VERSION}`,
+    `version must be ${GENERATED_TABLE_VERSION}`,
   ],
   ["no hash", "repeat", (_, table) => (table.planSha256 = "x"), "planSha256 must be a SHA-256"],
   [
@@ -199,15 +196,6 @@ const MALFORMED: readonly (readonly [
     ".destination.files must have an item",
   ],
   [
-    "a missing scene without a name",
-    "goto-pick",
-    (facts) =>
-      Object.assign(site(facts, "transfer"), {
-        destination: { kind: "missing", what: "file", name: "" },
-      }),
-    ".destination.name must not be empty",
-  ],
-  [
     "a place twice",
     "repeat",
     (facts) => (facts.boundaries = [2, 2]),
@@ -250,12 +238,6 @@ const MALFORMED: readonly (readonly [
         { path: "a.jpg", tags: [] },
       ]),
     ".images[1] must follow the one before it in path order",
-  ],
-  [
-    "a version of 0",
-    "repeat",
-    (facts) => (facts.release = { version: "0.0", updatedBySave: false }),
-    ".release.version must be whole numbers above 0",
   ],
   [
     "storage types out of order",

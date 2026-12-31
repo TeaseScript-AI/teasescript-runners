@@ -5,7 +5,7 @@ import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { createSourceDebugSidecar } from "../../src/source-debug-sidecar.js";
 import { inProcessBridge } from "./bridge/in-process.js";
 import { childCases, markerOf, snapshotForRetention } from "./retention-child.js";
-import { packageOf } from "./player/generated-builds.js";
+import { playNeeds } from "../../player/runtime/plan-metadata.js";
 
 /*
  * The retention child of Debug's draw code (`player-bridge-draw-code.test.ts`; see `retention-witness.ts`). Each case
@@ -17,8 +17,8 @@ import { packageOf } from "./player/generated-builds.js";
 const kept: PlayerBridge[] = [];
 const shown: string[] = [];
 
-/** Both forms of a package whose comments carry `marker`. */
-function formsWith(marker: string): Record<"release" | "debug", PackageBuild> {
+/** A package whose comments carry `marker`: its release build and a debug form the server hands out once. */
+function servedOnce(marker: string) {
   const files: ProjectSourceFile[] = [
     {
       path: "main.tease",
@@ -31,21 +31,15 @@ function formsWith(marker: string): Record<"release" | "debug", PackageBuild> {
     },
   ];
   const plan = compileProject(files).plan!;
-  const sidecar = createSourceDebugSidecar(files, plan);
-  return {
-    release: packageOf(plan, generateJavaScript(plan)),
-    debug: { ...packageOf(plan, generateJavaScript(plan, { form: "debug" }), "debug"), sidecar },
+  const of = (form: "release" | "debug"): PackageBuild => {
+    const { table, module } = generateJavaScript(plan, form === "debug" ? { form } : {});
+    return { needs: playNeeds(plan), table: JSON.stringify(table), module };
   };
-}
-
-/**
- * The package `formsWith` gives, whose debug form the server hands out once. Its closure is not made in `formsWith`,
- * whose sources it would hold.
- */
-function servedOnce(marker: string) {
-  const forms = formsWith(marker);
-  const { release } = forms;
-  let debug: PackageBuild | null = forms.debug;
+  const release = of("release");
+  let debug: PackageBuild | null = {
+    ...of("debug"),
+    sidecar: createSourceDebugSidecar(files, plan),
+  };
   return {
     release,
     takeDebug: () => {

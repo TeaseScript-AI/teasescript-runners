@@ -1,5 +1,4 @@
 import type { PlanControlFlow } from "./control-flow.js";
-import { lastingIdOf } from "../lasting-id.js";
 import { decrypts } from "../lock-rules.js";
 import {
   expressionPlanChildren,
@@ -45,7 +44,6 @@ export function tableFacts(analyses: PlanAnalyses, place: OperandPlace): TableFa
   for (const definition of plan.functions)
     functions[flow.fileOf(definition.entryInstruction)]!.push({
       name: definition.name,
-      ...lastingIdOf(definition),
       ...(definition.higherLevel === true ? { higherLevel: true } : {}),
       slots: slotRows(slotsOf({ kind: "function", functionId: definition.id })),
       sites: sites(definition.entryInstruction, definition.endInstruction),
@@ -61,7 +59,6 @@ export function tableFacts(analyses: PlanAnalyses, place: OperandPlace): TableFa
     })),
     variables: names.variables.map((variable) => variableRow(flow, variable)),
     images: plan.images,
-    release: plan.release,
     storageTypes: plan.storageTypes,
     boundaries: layout.boundaries,
     untaken: layout.untaken,
@@ -71,12 +68,13 @@ export function tableFacts(analyses: PlanAnalyses, place: OperandPlace): TableFa
   };
 }
 
-function variableRow(flow: PlanControlFlow, variable: Variable): TableFacts["variables"][number] {
-  const { name, kind } = variable;
-  const { kind: opener, at } = variable.scope;
+function variableRow(
+  flow: PlanControlFlow,
+  { name, kind, scope: { kind: opener, at } }: Variable,
+): TableFacts["variables"][number] {
   switch (kind) {
     case "root":
-      return { kind, name, ...lastingIdOf(variable), at };
+      return { kind, name, at };
     case "local":
       return { kind, name, scope: { kind: opener, at } };
     case "parameter":
@@ -162,17 +160,11 @@ function siteFacts(
       return {
         kind: instruction.kind,
         name: instruction.name,
-        ...lastingIdOf(instruction),
         declaredIn: instruction.file,
         loaded: loaded(instruction, place),
       };
     case "declareSpeaker":
-      return {
-        kind: instruction.kind,
-        name: instruction.name,
-        ...lastingIdOf(instruction),
-        declaredIn: instruction.file,
-      };
+      return { kind: instruction.kind, name: instruction.name, declaredIn: instruction.file };
     case "declareBinding":
       return { kind: instruction.kind, loaded: loaded(instruction, place) };
     case "assign":

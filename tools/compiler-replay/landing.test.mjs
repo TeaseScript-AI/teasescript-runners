@@ -588,11 +588,7 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
   );
   const evidence = {
     status: 1,
-    // (what differs is held against the ledgers, that nothing was compared by none)
-    reasons: [
-      "set: nothing completed on both trees",
-      "packages: differs: package 1: forward: answers",
-    ],
+    reasons: [],
     notRun: [],
     parts: {
       packages: {
@@ -658,7 +654,6 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
     `no ledger can hold: copies: 14 unparsed: g.mjs a 555555555555; ${others.map((_, n) => `g.mjs u${n} 666666666666`).join("; ")}`,
     "no ledger can hold: joins: 1 unparsed: g.mjs a 111111111111",
     "no ledger can hold: copies: 1 sources base plan | head threw RangeError",
-    "no ledger can hold: packages: set: nothing completed on both trees",
     "in no ledger: set: without facts (work): 1: all:s 444444444444",
     "another class in its ledger: copies: k1 (#1: without facts): 1",
     "another class in its ledger: copies: k2 (#1: k3): 1",
@@ -847,7 +842,7 @@ function recorded(root, pulls) {
   return cases;
 }
 
-test("readOut says of a source whose base tree was not made that nothing ran on it, and of one the time to name them did not reach that it has no class, and gives the command that compiles it on both; a ledger without that tree is held to its head alone", () => {
+test("readOut says of a source whose base tree was not made that nothing ran on it, and gives the command that compiles it on both; a ledger without that tree is held to its head alone", () => {
   const classes = "base tree not made (exit 1: no room) | head plan";
   const report = (of) =>
     collectOf(
@@ -873,22 +868,6 @@ test("readOut says of a source whose base tree was not made that nothing ran on 
     `no ledger can hold: copies: 1 sources ${classes}: \`apart\` below makes it and compiles them`,
   );
   assert.ok(reading.lines.some((line) => line.includes(" apart p ")));
-  // (nor is one that the time to name them did not reach called one that failed, #9638)
-  const late = read(report("skipped (time)"), collectOf([], {}));
-  assert.equal(
-    late.items[0],
-    "no ledger can hold: copies: 1 sources without a class, as the time to name them was up (skipped (time)): `apart` below says what differs in each",
-  );
-  assert.ok(late.lines.some((line) => line.includes(" apart p ")));
-  // (one apart in its work alone is none that `apart` shows)
-  const facts = { set: { without: 0, unread: 0, classes: { "skipped (time)": 1 } } };
-  const idle = collectOf([["set", S]], { set: { [S]: "skipped (time)" } }, { facts });
-  const unshown = read(idle, collectOf([], {}));
-  assert.match(
-    unshown.items[0],
-    /: apart in their work or questions alone, as this folder's collect/u,
-  );
-  assert.ok(!unshown.lines.some((line) => line.includes(" apart p ")));
   // (the second as a report saved before Q-806 has it)
   for (const theirs of [classes, "base failed (sx-tree c) | head plan"]) {
     assert.deepEqual(read(report("base plan | head plan"), report(theirs)).items, []);
@@ -1205,97 +1184,6 @@ test("landing-read waits for every job of the last replay, then collects it and 
       () => landingRead(step, ctx),
       /collect o\/p exit 1, no report; SyntaxError.*\nREAD WITH OTHER TOOLS than the batch's/u,
     );
-  } finally {
-    process.env.HOME = home;
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("landing-read told that a change is to change nothing ends 0 where the replay shows no difference, and says in what it read none; one that shows any names it and ends 1 (#9656)", async () => {
-  const root = mkdtempSync(join(tmpdir(), "landing-"));
-  const home = process.env.HOME;
-  try {
-    recorded(root, [1, 2]);
-    process.env.HOME = root;
-    let report;
-    const ctx = {
-      env: { SX_JOB: "sx-job" },
-      families: root,
-      run: (command, args) => {
-        if (command === "sx-job") return { status: 0, stdout: "[]" };
-        if (command !== "git") writeFileSync(args.at(-1), JSON.stringify(report));
-        return { status: 0, stdout: "", stderr: "" };
-      },
-    };
-    const read = async (places, options, extra = {}) => {
-      const coverage = { copies: {}, set: {} };
-      report = collectOf(places, { copies: { [A]: "k1" } }, { coverage, ...extra });
-      const out = output();
-      const status = await landingRead({ positional: [root], options }, { ...ctx, out });
-      const lines = out.text.split("\n");
-      return [
-        status,
-        ...lines.slice(lines.indexOf("Remainder:") + 1, lines.indexOf("Ledgers:") - 1),
-      ];
-    };
-    const both = { "no-difference": ["#1", "2"] };
-    assert.deepEqual(await read([], both), [
-      0,
-      "none",
-      "",
-      "#1, #2: no difference expected, none found in copies, set; no packages were read",
-    ]);
-    const [status, first, , said] = await read([["copies", A]], both);
-    assert.deepEqual(
-      [status, first, said],
-      [
-        1,
-        "- in no ledger: copies: k1: 1: g.mjs a 111111111111",
-        "#1, #2: no difference expected, but the remainder names some that no ledger holds",
-      ],
-    );
-    // (a part that did not run whole is no difference, and leaves open whether there is one)
-    const cut = { areas: { copies: { ...clean, uncompared: 1 } } };
-    assert.deepEqual((await read([], both, cut)).slice(0, 4), [
-      1,
-      "- no ledger can hold: copies: 1 uncompared",
-      "",
-      "#1, #2: no difference expected, none found where it could be read in copies, set; no packages were read",
-    ]);
-    // (a source of the set that both trees threw at alike differs in nothing, and was not compared)
-    const thrown = { unresolved: [{ place: S, why: "thrown" }] };
-    assert.deepEqual(
-      (await read([], both, { coverage: { copies: {}, set: thrown } })).slice(0, 4),
-      [
-        1,
-        "- no ledger can hold: set: 1 sources without a usable comparison (thrown): all:s 444444444444",
-        "",
-        "#1, #2: no difference expected, none found where it could be read in copies, set; no packages were read",
-      ],
-    );
-    // (a row compared aside that differs is a difference that no ledger can hold)
-    const aside = { part: "copies", place: A, mode: "src-on", planEqual: false, asideEqual: true };
-    assert.deepEqual((await read([], both, { aside: [aside] })).slice(0, 4), [
-      1,
-      "- no ledger can hold: aside copies g.mjs a 111111111111 src-on apart",
-      "",
-      "#1, #2: no difference expected, but the remainder names some that no ledger holds",
-    ]);
-    // (without the option, or for another change, it is asked for as before)
-    for (const [options, left] of [
-      [{}, "#1, #2"],
-      [{ "no-difference": ["#1"] }, "#2"],
-    ])
-      assert.deepEqual((await read([], options)).slice(0, 2), [
-        1,
-        `- given no ledger: ${left}: read their ledgers by hand`,
-      ]);
-    for (const [options, why] of [
-      [{ "no-difference": ["#7"] }, /#7: LIST holds no such change/u],
-      [{ "no-difference": ["#1=x"] }, /takes '#N', not #1=x/u],
-      [{ ...both, ledger: ["#1=o/x"] }, /#1: it has a ledger/u],
-    ])
-      await assert.rejects(() => read([], options), why);
   } finally {
     process.env.HOME = home;
     rmSync(root, { recursive: true, force: true });

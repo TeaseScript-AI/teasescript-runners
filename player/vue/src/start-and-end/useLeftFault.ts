@@ -9,8 +9,8 @@ export interface StopFacts {
   readonly calls: readonly PlayerDebugCall[];
   /** The Tease's title, or its package's name where it has none. */
   readonly tease: string;
-  /** Asks for the source text of the failing file; `null` where the host has none or gave no answer. */
-  readonly source: () => Promise<string | null>;
+  /** The source text of the failing file, or `null` when the host did not supply it. */
+  readonly source: string | null;
 }
 
 /**

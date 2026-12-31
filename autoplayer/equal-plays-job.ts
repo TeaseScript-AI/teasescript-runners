@@ -2,9 +2,10 @@
 //   node equal-plays-job.js PAIRS PACKAGES OUT BASE_CHECKOUT HEAD_CHECKOUT STEPS PART OF
 // PAIRS has a line `HASH-SEED` for each. OUT/pairs/HASH-SEED.json is a `Pair`, there as soon as that pair has ended;
 // what its plays left lies in OUT/plays, unless the reports are equal.
+import { spawnSync } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { commandOf, isReport, outcomeOf, runNode } from "./both-sets.js";
+import { commandOf, isReport, outcomeOf, PLAY_MS } from "./both-sets.js";
 import { publish } from "./runs.js";
 
 /** No time passes for a play, so that none of its limits in time decides how far it goes or what it still tries. */
@@ -64,7 +65,15 @@ export function playPair(
   const [base, head] = (["base", "head"] as const).map((side) => {
     const [path, to] = [join(packages, hash), join(left, side)];
     const play = commandOf(checkouts[side], path, to, [...options, "--seed", String(seed)]);
-    const outcome = outcomeOf(path, to, runNode(["--import", STANDS_STILL, ...play]));
+    const outcome = outcomeOf(
+      path,
+      to,
+      spawnSync(process.execPath, ["--import", STANDS_STILL, ...play], {
+        encoding: "utf8",
+        timeout: PLAY_MS,
+        maxBuffer: 2 ** 28,
+      }),
+    );
     const end: End = isReport(outcome) ? "played" : outcome === null ? "failed" : "refused";
     return { end, report: isReport(outcome) ? outcome : null };
   });

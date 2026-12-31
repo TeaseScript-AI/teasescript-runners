@@ -14,12 +14,7 @@ import type {
 import type { StartRandom } from "../../../../engine-bridge/ops/session.js";
 import type { TemporalContext } from "../../../../../src/index.js";
 import type { Problem } from "../../start-and-end/ProblemCard.vue";
-import type {
-  PlayerSessionStart,
-  PreparedRelease,
-  ScriptSource,
-  StartChoice,
-} from "../sessionStart.js";
+import type { PlayerSessionStart, PreparedRelease, StartChoice } from "../sessionStart.js";
 import type { useKeptSession } from "../persistence/useKeptSession.js";
 import type {
   ContinuedKeep,
@@ -674,8 +669,8 @@ export function useSessionActivation({
   // The latest Start, which the start page offers again where no kept session goes on, as after the end dialog or an
   // import that replaced the saved data, and which the debug room's restarts run.
   const lastStart = shallowRef<PlayerSessionStart | null>(null);
-  // The source text of a file of the script Start runs, where its host gives it.
-  let scriptSource: ScriptSource = async () => null;
+  // The source text of each file of the script Start runs, by path, when its host supplied it.
+  let scriptSources: ReadonlyMap<string, string> = new Map();
   // A Start waiting for its read of the stored values or for the camera, or a Continue waiting for the camera, already
   // owns its view of the stored values, although its session is not published yet; a restored one may still write them.
   const beginning = ref(false);
@@ -683,12 +678,12 @@ export function useSessionActivation({
   const startStepping = ref(false);
   /**
    * Shows the explicit Start control for a new session; `create` runs only on activation, so no statement executes
-   * on page load and the click is the user activation later audible playback relies on. `source` lets the error dialog
-   * show a failing line; a later `prepare` without it keeps it.
+   * on page load and the click is the user activation later audible playback relies on. `sources`, the text of the
+   * script's files by path, lets the error dialog show a failing line; a later `prepare` without them keeps them.
    */
-  function prepare(create: PlayerSessionStart, source?: ScriptSource) {
+  function prepare(create: PlayerSessionStart, sources?: ReadonlyMap<string, string>) {
     lastStart.value = create;
-    if (source !== undefined) scriptSource = source;
+    if (sources !== undefined) scriptSources = sources;
     prepareStart(create);
   }
   /**
@@ -958,7 +953,7 @@ export function useSessionActivation({
           throw new Error("The Tease was not prepared again.");
         const { plan } = result;
         keptOwner().rebindScript(plan);
-        // The files the page's manifest names are loaded again: the Start takes the camera fact of the plan they gave.
+        // A generated build is fetched again and may have changed since: the Start takes the fresh plan's camera fact.
         // If the offered Start omitted the fact, recovery keeps it absent.
         create = {
           ...lastStart.value,
@@ -1172,7 +1167,7 @@ export function useSessionActivation({
     keptOwner().rebindScript(found.start.plan);
     found.remember();
     lastStart.value = found.start;
-    scriptSource = found.source;
+    scriptSources = found.sources;
   }
   // Where the page records, each Start begins a recording of its own, and a Continue goes on in its keep's where it can
   // (docs/DEBUGGER.md "Recording").
@@ -1322,15 +1317,12 @@ export function useSessionActivation({
     prepareRestore,
     activate,
     temporalCapture,
-    /** Remembers the Start a preparation of the script offers, and who gives the source text of its files. */
-    remember(create: PlayerSessionStart, source?: ScriptSource) {
+    /** Remembers the Start a preparation of the script offers, and the source text of its files. */
+    remember(create: PlayerSessionStart, sources?: ReadonlyMap<string, string>) {
       lastStart.value = create;
-      if (source !== undefined) scriptSource = source;
+      if (sources !== undefined) scriptSources = sources;
     },
-    /** The source text of a file of the script that Start runs now, asked for when it is called. */
-    scriptSource: (path: string) => {
-      const source = scriptSource;
-      return () => source(path);
-    },
+    /** The source text of a file of the script, or `null` when its host did not supply it. */
+    scriptSource: (path: string): string | null => scriptSources.get(path) ?? null,
   };
 }

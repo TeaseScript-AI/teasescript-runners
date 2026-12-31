@@ -433,7 +433,7 @@ or `x % (2 - 2)`. Any other step is checked when it runs, and one that has no re
 
 ### Randomness
 
-All random operations use one deterministic session RNG. This includes `random()` of a list or a set, list selection in `${...}` interpolation, random ranges, script globs, and the built-in random functions.
+All random operations use one deterministic session RNG. This includes list `.random`, list selection in `${...}` interpolation, random ranges, script globs, and the built-in random functions.
 
 ```text
 let value = random()
@@ -463,7 +463,7 @@ The range itself defines whether the upper bound is inclusive or exclusive. `ran
 **Status:** Accepted (Owner decision, 2026-10-07)
 
 `randomWeighted` chooses with a chance in proportion to a weight. Given a dict, it returns one of its keys, weighted by
-the values; given a list of objects and `weight:`, it returns a copy of one element, like `random()` of a list, weighted by that
+the values; given a list of objects and `weight:`, it returns a copy of one element, like `.random`, weighted by that
 property:
 
 ```text
@@ -669,8 +669,8 @@ a.b[1].name = h()    // the element that is second after the removal gets the na
   `[announcer][0].samples[k]` reads `samples` after its key, as `announcer.samples[k]` does. A variable in parentheses
   is a path, not a calculated receiver, since parentheses group without making a value: after `let x = [1, 2]`,
   `(x).contains(x.removeFirst())` is `false`, as `x.contains(x.removeFirst())` is.
-- The selectors `first`, `last` and `random()` of a list are indexes in other words: each is resolved to a position when
-  the path is resolved (`random()` draws once), and the path is used at that position. A set has no positions: its
+- The selectors `first`, `last` and `random` of a list are indexes in other words: each is resolved to a position when
+  the path is resolved (`random` draws once), and the path is used at that position. A set has no positions: its
   selector gives the member when the path is resolved, a copy ([§16](#16-lists)), or the speaker it reaches, from which
   the path goes on. `keys` and `values` are read where the path is used, as any property is.
 
@@ -1474,7 +1474,7 @@ Rules:
   host page provides, as in `global level: integer = hostLevel`, with the warning for outside data and a check against
   the global's type when the session starts. A `script(...)` reference ([§29](#29-script-files-and-paths)) counts as a
   literal, with arguments under the same rules.
-  It may not use local values, interactions, other calls, or random numbers, including the element that `random()` or a
+  It may not use local values, interactions, other calls, or random numbers, including the element that `.random` or a
   list in `${...}` selects, or read a global initialized after it. These rules also hold inside a `load` default.
   [ADR 0032](../decisions/0032-speakers-as-objects.md) decision 8 adds `loadAndAutosave` when #7203 builds it.
 - Types follow the `let` rules above, across all files. Values are checkpointed and live for the session; `save` and
@@ -1713,19 +1713,18 @@ if reward is integer {
   [§35](#35-date-time-and-durations).
 - A test works on every value, including untyped storage, host data, and parameters without a type. The operand is
   evaluated once, and the test has no side effects.
-- A test always answers, also where a step on the path it tests leads to nothing: a property, a dict key or a list index
-  that is missing, a negative index, or the `first`, `last` or `random()` of an empty list or set. The tested paths are
-  the value of `is` and `is not`, each side of `==` and `!=`, and the value of a `switch`
-  ([§32](#32-switch-statements)). What is missing counts as `null` there
-  ([ADR 0021](../decisions/0021-static-types.md) rule 4.6, which also says how a misspelled name is caught). So with an
-  `s` that has no `volume`, `s.volume is integer`, `s.volume is not null` and `s.volume == 5` are `false`, and
-  `s.volume is integer?`, `s.volume is null` and `s.volume != 5` are `true`; two missing things are equal; and a
-  `switch` goes on to `default` unless a case takes `null`. The rest of the path does not run: in
-  `rows[9][next()] == 5`, `next()` is not called when `rows` has no index 9. The other side of `==` still runs.
-  - Any other use of something missing still stops the script: `game["score"] > 5`, a bare `if game["met"]`,
-    `let mood = game["mood"]`, a call's argument, and a calculation on a tested path, as in
-    `game["score"] + 1 == 4` or `toys["x${names[9]}"] is integer`. `game["met"] == true` goes on.
-  - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`.
+- A test always answers `true` or `false`, also where a step on the path it tests leads to nothing: a property, a dict
+  key or a list index that is missing, a negative index, or the `first`, `last` or `random` of an empty list or set.
+  What is missing counts as `null` ([ADR 0021](../decisions/0021-static-types.md) rule 4.6). So with an `s` that has no
+  `volume`, `s.volume is integer` and `s.volume is not null` are `false`, and `s.volume is integer?` and
+  `s.volume is null` are `true`. The rest of the path does not run: in `rows[9][next()] is integer`, `next()` is not
+  called when `rows` has no index 9. `==` and `!=`, with any value, and the value of a `switch` count what is missing as
+  `null` too when #9435 builds it (owner decision, 2026-12-30; rule 4.6 there, which also says how a misspelled name is
+  caught); until then such a comparison stops the script. Any other use, such as `game["score"] > 5`, still stops it.
+  - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`. A calculation stops the
+    script as anywhere, as in `toys["x${names[9]}"] is integer`, and so do a call's arguments. A `switch` with type cases
+    ([§32](#32-switch-statements)) stops too, until #9435 builds rule 4.6; then a missing value counts as `null` there as
+    well, and the `switch` goes on to `default` unless a case takes `null`.
   - A step on a value of another type still stops the script, such as a property of a number or of `null`
     ([ADR 0021](../decisions/0021-static-types.md) rule 4.6 says what replaces this when #7927 builds it), and so does an
     index that is not a whole number. A property that the compiler knows is missing is still a compile error
@@ -1762,7 +1761,7 @@ let level: integer = saved   // valid: saved is an integer here
 - A check on a stable path narrows like a check on a variable. A path is a variable followed by properties
   (`shed.locked`, `door.lock.code`), fixed indexes (`items[0]`), fixed keys (`toys["collar"]`), or indexes and keys
   held in plain variables (`items[i]`, `toys[name]`), in any combination (`rooms[i].door.locked`). Each read must
-  select the same stored value: an operation that selects anew, such as `random()`, is not a path.
+  select the same stored value: an operation that selects anew, such as `.random`, is not a path.
 - A check holds in the places listed above, and only where every route into the place establishes it, also at labels and
   in called files. A function, timer, media, or button body does not inherit the checks of the code around it.
   [ADR 0021](../decisions/0021-static-types.md) rule 5.5 changes that for a function when #7927 follows values into
@@ -1841,8 +1840,7 @@ This section describes the normal setting.
 Where the story goes next may still be open while the creator writes: a scene that is missing, empty or without an end
 is a warning, on the strict setting too, and the play stops there
 ([ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5; owner decision, 2026-12-30). Publishing, which is not built,
-is refused while one is left. Until #9564 builds them, an empty scene, a missing label, a pattern without a file and a
-missing file in `script(...)` are compile errors.
+is refused while one is left. A missing or empty scene is a compile error until #9564 builds it.
 
 Valid code always compiles. The one exception is the analysis limit of the new type checker (O4): an analysis that
 exceeds its work limit, its statement nesting, its read depth or its value depth (a type nested more than 255 levels in
@@ -2457,36 +2455,6 @@ if secondCondition {
 }
 ```
 
-### Lasting IDs
-
-A name can have a lasting ID behind it where it is made: `~` and five signs. A save is to find a thing by its ID, so that
-a creator can rename the thing and no player loses anything (owner decisions 61 and 70 of 2026-12-30, #9513).
-
-```text
-global level~w5n3c = 1
-let score~k3x9m = 0
-function praise~a7k2p {
-    say "You have ${score} points."
-}
-
-score += level
-praise()
-```
-
-- **Where:** behind the name of a function, a speaker, a global, and a variable or constant at the top level of a file.
-  Everywhere else, as at a use, a local variable, a parameter or a label, it is a compile error that says to leave it out.
-- **Form:** five signs, each a digit or a small letter other than `i`, `l`, `o` and `u`, right behind the `~`, which stands
-  right behind the name. Other signs there, also a sign that no name has, as in `score~k3x!m`, are a compile error that
-  says to put the original ID back.
-- **One thing, one ID:** the same ID on two things of a package is a compile error.
-- **The name is the part before the `~`.** The script uses that name, and messages show it. An ID changes nothing in how a
-  script runs, and a name without one is as good.
-- TeaseScript's tools are to give the IDs, so a creator never types one.
-
-Not built (#9513, #9512): an ID in the text of a storage key ([§25](#25-persistent-storage-and-keys)), where
-`"points~k3x9m"` is still a key of its own, and what a save does with an ID. Until it does, the compiler carries the IDs
-to the generated code, and the Playroom refuses to play a script that has one.
-
 ### Variables in timer, media, and button blocks
 
 **Status:** Accepted (Owner decision on #627, 2026-10-05; [ADR 0024](../decisions/0024-shared-block-variables.md))
@@ -2574,8 +2542,8 @@ Only `player`, which has no block, takes a custom property from an assignment ([
 A read or store, including `+=` and `-=`, is a compile error when every receiver it can reach lacks the property.
 The error names the properties the receiver can have and, where known, points to its literal. For names known only
 when the script runs, use a dict ([§40](#40-dictionaries)). Where some receiver it can reach may lack the property,
-the compiler warns and checks the receiver when the script runs, but for a read on a tested path, where the test
-answers ([§13](#type-tests-and-narrowing)); where every one has it, no warning is given:
+the compiler warns and checks the receiver when the script runs, but for a read that `is` tests, which answers
+([§13](#type-tests-and-narrowing)); where every one has it, no warning is given:
 
 ```text
 say door.colour                    // compile error that names name and locked
@@ -2601,53 +2569,9 @@ object's properties, which a script may write and name ([§13](#13-explicit-type
 2026-12-30). Classes, with their data and functions in one, are accepted and not yet built (#9459): [ADR
 0036](../decisions/0036-what-is-made-from-a-class-is-a-reference.md) and [ADR
 0038](../decisions/0038-how-a-class-is-written-and-extended.md), by which a field with a `load` or `loadAndAutosave`
-goes on in the next session, for each thing by itself, and the others begin again. Advanced developers may extend the
-engine through TypeScript libraries.
-
-### Enums
-
-**Status:** Accepted ([ADR 0041](../decisions/0041-enums.md)). The declaration and its errors are built; every use of an
-enum is still a compile error (#9514).
-
-`enum` declares a fixed list of entries, each with a name and, if wanted, data written as an object literal:
-
-```text
-enum Exercise {
-  squats { text: "Squats", level: 1 }
-  plank { text: "Plank", level: 1 }
-}
-enum Mood { calm, angry }
-```
-
-- A line break or a comma separates the entries. An entry may have any word as its name, a keyword too, but not
-  `toObject`, `toDict`, `toList` or `toSet`, and each name stands once.
-- The enum is fixed: its data is what the start value of a `global` may be ([§12](#global-variables)) without reading
-  anything: no variable, global, speaker or `load`, and no text with `${...}`.
-- A property has one type in every entry that has it, as in the objects of one list ([§16](#16-lists)):
-
-```text
-enum Exercise {
-  squats { level: 1 }
-  plank { level: "high" }    // compile error: level holds an integer in one entry and text in another
-}
-```
-
-- The whole file knows the enum, also above its line. Its name is taken in the file as that of a function is: a label
-  may have it too, and so may a parameter or a variable inside a `global function`, which knows no name of the file.
-- So far, an enum stands at the outer level of a file, and only that file knows it. So where the file never runs, a
-  mistake that the type check finds in the data is a warning.
-
-Accepted and not yet built:
-
-- `let exercise = Exercise.squats` says which entry it is. The entry's data can be read through the variable and not
-  changed. `null`, with the type `Exercise?`, means that none is chosen.
-- `toObject()` and `toDict()` give data of the script's own for each entry, which may change; `toList()` and `toSet()`
-  give the entries themselves, in the order of the enum. After `let mine = Exercise.toObject()`, `mine.squats` is
-  always the data of `squats`, and `mine[exercise]` that of the entry in the variable. No other object is read with
-  brackets.
-- `${exercise}` shows the name of the entry.
-- `exercise.next` and `exercise.previous` give the entry after and before it, and `null` past the end.
-- An enum is a type wherever a type stands, also in a shape and in a union.
+goes on in the next session, for each thing by itself, and the others begin again. Enums, fixed lists of names with data
+at each where wanted, are accepted and not yet built (#7581): [ADR 0041](../decisions/0041-enums.md). Advanced
+developers may extend the engine through TypeScript libraries.
 
 ## 16. Lists
 
@@ -2722,21 +2646,20 @@ List properties:
 items.length
 items.first
 items.last
-items.random()
+items.random
 ```
 
-`items.random()` explicitly selects one element using the deterministic session RNG. It takes no arguments, and has its
-parentheses because each use draws again: a name after a dot has `()` when it does something or makes something new, and
-none when it is what a thing has (owner decisions, 2026-12-30, [ADR 0042](../decisions/0042-parentheses.md)). No value
-but a list or a set has it, also not an object with a property named `random`. It works for value lists and object lists:
+`items.random` explicitly selects one element using the deterministic session RNG. It works for value lists and object lists:
 
 ```text
-let chosenName = playerProfile.petNames.random()
-let stranger = speakers.random()
+let chosenName = playerProfile.petNames.random
+let stranger = speakers.random
 ```
 
-Written `items.random`, a draw is a compile error, `TSV043`, whose text names `items.random()` (owner decision,
-2026-12-30, #9486).
+[ADR 0042](../decisions/0042-parentheses.md), accepted and not yet built (#9486), writes this draw as `items.random()`
+in place of `items.random`, for a list and, by the assistant's reading, a set. By its general rule a name after a dot
+has `()` when it does something or makes something new, and none when it is what a thing has (owner decisions,
+2026-12-30).
 
 A list holds at most 1,000,000 elements, a set 1,000,000 members, and a dict 1,000,000 keys; an operation that would
 make one longer is runtime error `TSR088` (owner decision, 2026-10-17). Accepted and not yet implemented (owner
@@ -2791,7 +2714,7 @@ say "${picks}"  // compile error, also on a draw that would select "Ada"
 Object lists remain valid lists; select from them explicitly:
 
 ```text
-let stranger = speakers.random()
+let stranger = speakers.random
 ```
 
 `say` is also a debugging aid for whole values. Like Python's `print`, it shows text, numbers, `true` and `false`,
@@ -2831,7 +2754,7 @@ state at the moment `say` runs. Message markup is not applied to the notation.
 Other text fields, such as a button label, an ask question, an input hint, the `text` of a choice object, a timer label,
 or a speaker's name or title, do not select from a list. A list there is a compile error when the compiler can see it,
 such as a list literal or a variable that holds a list, and a runtime error otherwise; the message points to `"${list}"`
-and `list.random()`. Another value a text field cannot show, such as an object or a range, is likewise a compile error
+and `list.random`. Another value a text field cannot show, such as an object or a range, is likewise a compile error
 when the compiler can see it. A list as a whole `askChoice` option instead gives one button per element
 ([§19](#19-choices)).
 
@@ -2845,7 +2768,7 @@ say "Today I will call you ${playerProfile.petNames[1]}"
 To reuse one random choice, select it explicitly and store the resulting value:
 
 ```text
-let chosenName = playerProfile.petNames.random()
+let chosenName = playerProfile.petNames.random
 
 say "From now on, you are my ${chosenName}"
 say "Come here, ${chosenName}"
@@ -2877,7 +2800,7 @@ load storageKeys
 playVideo videos
 ```
 
-Those examples require an explicit element or `random()` where the receiving API permits the selected element type.
+Those examples require an explicit element or `.random` where the receiving API permits the selected element type.
 
 Runtime behavior:
 
@@ -2907,7 +2830,7 @@ Runtime behavior:
   handles, script references, and regexes. Collections nest in every direction, such as sets of lists, sets in dicts, and lists in lists. A set keeps
   the first of members that are equal (`==`), in insertion order, so `set[[1, 2], [1, 2]]` has one member, and its
   `contains(value)` and `remove(value)` use the same equality. A member is copied when it is added, and `.first`,
-  `.last`, `random()`, and a `for` loop give copies, so changing one does not change the set.
+  `.last`, `.random`, and a `for` loop give copies, so changing one does not change the set.
 - As every operand ([§5](#operands-are-read-when-they-are-evaluated)), those of `==` and `!=` are read when they are
   evaluated, left to right, so a change made while evaluating the right operand does not affect the left one:
   `items == [items.removeAt(0)]` is `true` for `items = [1]`.
@@ -2917,10 +2840,10 @@ Runtime behavior:
 - `removeAt(index)` removes the element at a zero-based index and moves later elements forward. Its index is checked
   as an index is, and an invalid one raises the same runtime error as indexing.
 - `removeFirst()` and `removeLast()` on an empty list raise a runtime error, like `.first` and `.last`. `.first`,
-  `.last`, `random()`, `removeFirst()`, and `removeLast()` on a list that the compiler can prove is empty at that use
+  `.last`, `.random`, `removeFirst()`, and `removeLast()` on a list that the compiler can prove is empty at that use
   are compile errors ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)); a list that may be empty keeps
-  the runtime error. Except on a tested path ([§13](#type-tests-and-narrowing)): a test of `.first`, `.last` or
-  `random()` of an empty list answers, also where the compiler can prove that it is empty.
+  the runtime error. Except on a tested path ([§13](#type-tests-and-narrowing)): a type test of `.first`, `.last` or
+  `.random` of an empty list answers, also where the compiler can prove that it is empty.
 - `add(value)`, `addAll(other)`, `remove(value)`, `clear()`, `sort()`, `shuffle()`, and `reverse()` return `null`.
   Set `remove(value)` of an absent value is a no-op: the set stays unchanged and execution continues without an error
   or warning.
@@ -3393,7 +3316,7 @@ value is what `askChoice` returns. Options are comma-separated; the interaction 
 transcript) is defined in [ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice). It was named
 `choose` until the owner decision on #830 (2026-10-11), so that every request that waits for the player's answer starts
 with `ask`; `choose` stays protected, and each use is a compile error that names `askChoice`.
-Its question, its parentheses, and the accepted changes that are not built yet are in
+This section describes `askChoice` as it compiles today; its accepted change is in
 [§20](#askchoice-questions-askchoices-and-greyed-out-buttons).
 
 ```text
@@ -3470,7 +3393,7 @@ Rules:
 
 **Status:** Accepted (Owner decision on #512, 2026-10-08).
 
-A `prefill:`, at most once, anywhere after the options, preselects the button whose value it gives:
+A trailing `prefill:`, at most once and after the options, preselects the button whose value it gives:
 
 ```text
 let action = askChoice stay: "Stay", leave: "Leave", prefill: "leave"
@@ -3488,8 +3411,8 @@ let next = askChoice 6, 7, 8, 9, prefill: level
 - A preselected button is marked, and Space in the empty message field activates it
   ([playroom-ui/ANSWER-AND-USE-DIALOGS.md](../ui/playroom-ui/ANSWER-AND-USE-DIALOGS.md#foreground-interaction-presentation)); it is never chosen by
   itself. Without `prefill:` no button is preselected.
-- `prefill` and `message` are reserved in an `askChoice`, so no option can be labelled with them; write such a button as
-  `{ value: "prefill", text: "..." }`.
+- `prefill` is reserved after the options of a compact `askChoice`, so no option can be labelled `prefill:`; write such
+  a button as `{ value: "prefill", text: "..." }`.
 
 ## 20. Input functions
 
@@ -3525,7 +3448,10 @@ question.
 An ask's question is shown as `say` shows a message (owner decision on #832, 2026-10-11): `bubble(options)` or
 `prose(options)` after `as speaker` and before the question chooses its mode, with the options of `say`
 ([§37](#message-presentation-defaults-and-overrides)), which are evaluated once, before the question. Without a mode
-the speaker's mode applies, a bubble by default. This holds for every ask, also when it names its question `message:`.
+the speaker's mode applies, a bubble by default. Today this holds for the asks that take a question: the basic asks,
+`askBoolean`, `askForm`, `askBooleans`, and `askImage`, also when an ask other than `askForm` names its question
+`message:`. The accepted change to `askChoice`, `askChoices` and `askForm` is
+[below](#askchoice-questions-askchoices-and-greyed-out-buttons).
 
 ```text
 let name = askText prose "What is your name?"
@@ -3540,11 +3466,8 @@ The mode is read as for `say`. The word is a mode when the question follows it, 
 parentheses of the ask follow them; otherwise it is part of the question, so `askText prose("Name?")` asks the value of
 a call to a function `prose`, and a variable `prose` stays a question. `askImage`, which always takes parentheses, also
 takes `askImage prose (...)`, with a speaker `askImage as mistress prose (...)`. A mode needs a question:
-`askText prose hint: "Help"` and `askChoice prose "Yes", "No"` are compile errors.
-
-At `askChoice` the options or `message:` follow the mode. Before a `[` it is read as for `say`, too:
-`askChoice prose ["Yes", "No"], message: "Ready?"` has a mode and a list, and `askChoice prose[0], "No"` an element of a
-variable `prose`.
+`askText prose hint: "Help"` is a compile error. Today `askChoice` has no question, so it takes no mode; say the
+question before it, as in `say prose "Which one?"`.
 
 ### Text input
 
@@ -3758,8 +3681,7 @@ two-button question that completes when either button is chosen.
 
 ### `askChoice` questions, `askChoices`, and greyed-out buttons
 
-**Status:** Accepted (Owner decisions, 2026-10-13 and 2026-11-29). Built: `message:` in `askChoice` and `askForm`, the
-modes with it, and the parenthesized form of `askChoice`. The rest is not built: #1111.
+**Status:** Accepted (Owner decisions, 2026-10-13 and 2026-11-29). Not built: #1111.
 
 `askChoices` replaces `askBooleans`. `askNumbers` and `askIntegers` go: `askForm` does their work, with one field per
 value, each with its own name, type and start value, and no parallel lists. `askChoice` replaces `askBoolean`.
@@ -3830,9 +3752,8 @@ let settings = askForm as mistress "Adjust your settings", hint: "Change values,
 say "${settings.name}: impact ${settings.impact}"
 ```
 
-As for a basic ask, the compact and parenthesized forms mean the same, the optional question, written first or as
-`message:`, is said once by the asking speaker before the form opens, and `hint:` is help shown in the composer only.
-`fields:` is an object or a dict of
+As for a basic ask, the compact and parenthesized forms mean the same, the optional question is said once by the asking
+speaker before the form opens, and `hint:` is help shown in the composer only. `fields:` is an object or a dict of
 fields. `submit:` (default `"OK"`) and `cancel:` take text or a button object `{ text, background? }`, and `outro:` takes
 text. The arguments are evaluated once, in written order, before the question is said; an edit or a restore does not
 evaluate them again.
@@ -3869,12 +3790,11 @@ Rules:
 - A toggle shows its label with a check mark. With `options:` it shows the option of its state instead: choice objects,
   exactly one with `value: false` and one with `value: true`, in either order. `{ type: "boolean" }` starts `false`.
 - A cycle's `options:` are values or choice objects as for `askChoice` ([§19](#19-choices)), whose values are not `null`
-  and share one type. With more than two options, a press opens the list of them to choose from, and with the list open,
-  each further press shows the next option, wrapping from the last to the first (Owner decision, 2026-12-30; #9554);
-  with two, a press shows the other. `value:` starts at the first option equal to it.
-  One change is accepted and not yet built (owner decision, 2026-12-30;
+  and share one type. A press shows the next option and wraps around; `value:` starts at the first option equal to it.
+  Two changes are accepted and not yet built (owner decisions, 2026-12-30;
   [ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice)): the values may be of different kinds,
-  and `null` where the creator put it in an option, as at `askChoice` (#1111).
+  and `null` where the creator put it in an option, as at `askChoice` (#1111); and with more than two options a press
+  opens a list that is attached to the field (#9554).
 - Every field may set `background:`; the `background:` of a toggle's or cycle's shown option wins. Author colours keep
   their contrast rule ([§37](#authored-colours)).
 - A typed field (`integer`, `number`, `text`, or a date or time) opens in the composer with its value, which Enter keeps
@@ -4385,8 +4305,7 @@ showImage tagged "bedroom" // a random package image with these tags, see §41
 
 `showImage` sets the persistent Stage image; it stays until the next `showImage` or `hideImage`. `hideImage` takes no
 arguments and clears the Stage. `showImage null` also clears the Stage and reports developer warning `TSW011`
-([§34](#34-runtime-warnings-and-recoverable-values)), and so does a `showImage tagged` that finds no image
-([§41](#tagged-selection)). Accepted and not yet implemented (owner decision, 2026-11-29; #4794):
+([§34](#34-runtime-warnings-and-recoverable-values)). Accepted and not yet implemented (owner decision, 2026-11-29; #4794):
 where the compiler sees the `null`, as in `showImage null`, it also gives a compile warning, and `TSW011` stays. Both
 use command syntax only.
 
@@ -5017,8 +4936,6 @@ Rules:
   media. A photo from `takePhoto()` or an image from `askImage(...)` is kept by the Playroom while saved storage
   references it (§33).
 - Storage keys are plain strings.
-- The key `"lastVersion"` is the language's, for the version of a player's save (owner decision, 2026-12-30, #9524).
-  Until that is built, a `save`, `load` or `delete` that names it in quotes is a compile error (`TSV087`).
 - What is stored is found by a lasting ID, with its name as an alias, so that a rename loses nothing, when #9512 and
   #9513 build [ADR 0040](../decisions/0040-lasting-ids-under-names.md) (owner decision, 2026-12-30): a key written as
   text, a file, a function, a class and the fields it keeps, a speaker, and a variable that saves itself. For a key
@@ -5534,14 +5451,10 @@ Rules:
 - A `goto label` in a block of an entry other than the running one continues that entry at the label, with its own
   variables. If that entry called the running file, the calls above it are abandoned and its own callers stay; if the
   session had left that entry, it takes the place of the running one.
-- A path that leaves the package is a compile error.
-- A `goto` or `call` of a file that is not there yet is a warning, on the strict setting too, so that a creator can play
-  what stands (owner decision, 2026-12-30, #9564; [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5). The play
-  stops there with a message that names the file (`TSR073`), also at a `call`. One missing file is one warning
-  (`TSV082`), at the first line that leads there; it names the other files that do, up to three by name, and asks "Did
-  you mean …?" where the project has a file of nearly that name. The lines behind such a `call` are checked as if the
-  file were there and came back. When #9564 builds the rest, that holds below too, for a glob without a file, a missing
-  file in `script(...)`, and a `goto` to a file that runs nothing.
+- A path that leaves the package and a missing file are compile errors. When #9564 builds
+  [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5, a missing file is a warning, on the strict setting too, and
+  the play stops there with a message that names it (owner decision, 2026-12-30). That holds below too, for a glob
+  without a file, a missing file in `script(...)`, and a `goto` to a file that runs nothing.
 - In a glob, `*` stands for any characters within one folder or file name. Globs are expanded at compile time. A glob
   only picks files that do something: the matched files that do not hold declarations only. A glob with no such file
   is a compile error. A `goto` glob may pick the file it stands in.
@@ -5554,10 +5467,9 @@ Rules:
   must be a reference.
 - A `script(...)` whose path is literal, quoted text without `${...}`, is checked like a file target: a path that leaves
   the package, a missing file, a glob, and a `goto` to a file of declarations only are compile errors, also for another
-  reference whose target the compiler can see. Any other reference is checked when a transfer uses it: at a missing
-  file, or a `goto` to a file of declarations only, the play stops with a message that names it (`TSR073`), and a `goto`
-  that may lead to a file of declarations only is a warning (`TSV074`). A reference read back from storage is such a
-  reference: it keeps the path it was saved with, also
+  reference whose target the compiler can see. Any other reference is checked when a transfer uses it: a missing file,
+  or a `goto` to a file of declarations only, is a runtime error, and a `goto` that may lead to such a file is a
+  warning (`TSV074`). A reference read back from storage is such a reference: it keeps the path it was saved with, also
   when a later version of the package has no file at that path, and its file is checked only when a transfer uses it.
   [ADR 0040](../decisions/0040-lasting-ids-under-names.md) has a renamed file found by a lasting ID when #9512 builds it
   (owner decision, 2026-12-30).
@@ -5598,19 +5510,16 @@ Behavior:
     not say whether a play always comes there or only may, and can stand where none does, as after two `if`s that
     together cover every answer or beside a timer whose `exit` always comes first;
   - no way reaches an `exit` (`TSV053`, on the last statement of `main.tease`). Not where the story reaches a file's end
-    that `TSV052` tells of without entering a `call`, or a file that is not there yet (`TSV082`): that is the ending it
-    lacks, or may hold it.
+    that `TSV052` tells of without entering a `call`: that is the ending it lacks.
 - A play that runs past the end of a file stops there with a message (`TSR072`), below the file's last code or label,
   where the ending belongs. It does not go back to the file that called it: only `end` does that.
 - `end` ends the current file, also from inside a function or block, and returns to the file that `call`ed it.
 - Reaching an `end` with no pending `call` is a runtime error. It is a compile error where the compiler can prove that
   the `end` fails whenever some code runs, also when another way reaches the `end` through a `call`, as with the `goto`
   in `if pick { call "scene.tease" } else { goto "scene.tease" }` when `scene.tease` consists of `say "scene"` and `end`.
-  A timer, media, or button block may leave code that waits, so in a project with one the compiler gives this error only
-  where the `end` fails whatever a block does.
   The message points to `call`, `goto`, or `exit`. Where the compiler cannot prove it, it is a warning (`TSV071`,
   [§13](#compile-errors-warnings-and-checks-when-the-script-runs)).
-- A file of declarations only (functions, global functions, speakers, enums, globals without `default:`, and labels) runs
+- A file of declarations only (functions, global functions, speakers, globals without `default:`, and labels) runs
   nothing on its own and needs no ending: a `call` of it comes back, and a `goto` into it is a compile error, until #9564
   makes it a warning ([§29](#29-script-files-and-paths)).
   ([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
@@ -5636,11 +5545,11 @@ Static analysis should warn, but not necessarily fail compilation, when:
 - statements are unreachable, also all of a file that no `goto` or `call` starts (`TSV065`)
   ([ADR 0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run, which this warning reports too; a
   fault there, of a type or of a known value, is a warning as well and does not stop compilation, but for what the rule
-  keeps a compile error there: written types, declarations, a storage key's type, names, syntax, and transfers, but for
-  one to a file that is not there yet; a wrong default in a function that nothing calls is a warning too; by that rule,
-  a value there that does not fit a written type is a warning too, and the side of a test that no call can take is such
-  code, both #7927; a fault in what a followed variable leaves out is a warning too, and following it brings no warning
-  of its own that the code never runs, #7927);
+  keeps a compile error there: written types, declarations, a storage key's type, names, syntax, and transfers; a wrong
+  default in a function that nothing calls is a warning too; by that rule, a value there that does not fit a written
+  type is a warning too, and the side of a test that no call can take is such code, both #7927; a fault in what a
+  followed variable leaves out is a warning too, and following it brings no warning of its own that the code never runs,
+  #7927);
 - an `exit` is declared but unreachable (`TSV066`);
 - a `wait` or timer has a length written in days or weeks, which counts only time while the Playroom is open (`TSV061`,
   [§27](#time));
@@ -5780,8 +5689,6 @@ Rules:
 - Parentheses around the switched expression are optional.
 - The switched expression is evaluated once. The cases are then tested in source order, and only the first matching
   case runs. Cases do not fall through, and `break` is not used to end a case.
-- The switched value is a tested path ([§13](#type-tests-and-narrowing)): where it leads to something missing, it counts
-  as `null`.
 - Every `case` uses a required block.
 - A `case` lists one or more values separated by commas and matches when any of them matches.
 - A case value is a literal (text without `${...}`, a number, duration, or angle with an optional sign, `true`, `false`,
@@ -6566,10 +6473,10 @@ Every evaluation may select a different element. Use an index for a specific val
 say "Today I will call you ${player.petNames[0]}."
 ```
 
-Use `random()` and store the result when the same selection must be reused:
+Use `.random` and store the result when the same selection must be reused:
 
 ```text
-let chosenName = player.petNames.random()
+let chosenName = player.petNames.random
 
 say "From now on, you are ${chosenName}."
 say "Come here, ${chosenName}."
@@ -6778,8 +6685,8 @@ Its person fields are those of a speaker: `title`, `shortTitle`, `firstName`, `l
 `gender`, the terms, and the three name lists, as in `playerProfile.firstName`, `playerProfile.heShe`, and
 `playerProfile.petNames`. They read like a speaker's, so a term follows the profile's `gender` unless the profile sets
 it. The host gives them when the session starts, and the session keeps them, also across a checkpoint. Reading a field
-that the profile lacks fails when the script runs, except `alias`, which reads `""`, and except on a tested path, where
-the test answers ([§13](#type-tests-and-narrowing)).
+that the profile lacks fails when the script runs, except `alias`, which reads `""`, and except in a type test, which
+answers ([§13](#type-tests-and-narrowing)).
 
 `player.copyFrom(playerProfile)` replaces the player's person fields with the profile's: the name fields, `alias`,
 `gender`, the terms the profile sets explicitly, and copies of the name lists, so `player.petNames.add(...)` never
@@ -7158,7 +7065,6 @@ call
 end
 exit
 global
-enum
 tagged
 save
 load
@@ -7420,7 +7326,7 @@ written, so no other error follows from it. `!=` stays the comparison, and `?` a
 TeaseScript writes 'and' with a space on each side instead of '&&': if a and b { say "both" }
 TeaseScript writes 'or' with a space on each side instead of '||': if a or b { say "one or both" }
 TeaseScript writes 'not' with a space on each side instead of '!': if not a { say "not a" }
-TeaseScript writes 'otherwise' with a space on each side instead of '??': say nickname otherwise "pet"
+TeaseScript writes 'otherwise' with a space on each side instead of '??': let name = nickname otherwise "pet"
 ```
 
 ### Reserved generic media controls
@@ -7481,11 +7387,10 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   written type widens to numbers. Values of different types need a declared union, such as `(integer | string) dict`.
   `T dict` is written like `T[]` and `T set`, and `dict` alone holds any values ([§13](#13-explicit-types)).
 - **Missing keys:** reading or removing a key that the dict does not have is runtime error `TSR061`, which names the
-  check and, for most reads, `get`, such as `Dictionary has no key "collar". Check toys.contains(name) first, or give it
-  a value for when it is missing, with toys.get(name, default: …).` A missing key that the compiler can prove is missing
-  is a compile error ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in `dict{ a: 1 }["b"]`. Where
-  a key may be missing, check `contains(key)` first or read with `get`. `is`, `==`, `!=` and `switch` answer for a
-  missing key instead ([§13](#type-tests-and-narrowing)).
+  check, such as `Dictionary has no key "collar". Check toys.contains(name) first.` A missing key that the compiler can
+  prove is missing is a compile error ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in
+  `dict{ a: 1 }["b"]`. Where a key may be missing, check `contains(key)` first or read with `get`. A type test answers
+  for a missing key instead, and so do `==`, `!=` and `switch` when #9435 builds it ([§13](#type-tests-and-narrowing)).
   `get(key, default: value)` gives `value` for a missing key. As for a list ([§16](#reading-an-element-with-a-default)),
   its `default:` is required and has the value type or is `null`: on an `integer dict`, `default: 0` gives an `integer`
   and `default: null` an `integer?`, and on a `string[] dict`, `default: []` gives a `string[]`; `default: "none"` is a
@@ -7496,14 +7401,14 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   from outside, `get` changes as [§16](#reading-an-element-with-a-default) says (#7927).
 - **A key that no line adds** (owner decision, 2026-12-30, #7927): the compiler knows every key that the dict of a
   variable can hold where the variable starts with a dict literal, each line that gives it a whole new dict writes a
-  literal, and it knows each key those lines and the assignments write. Another key is surely missing. `is`, `==`, `!=`,
-  `switch`, `contains`, and `get` with it give warning `TSV081`. Any other read of it, or removing it, gives warning
-  `TSV043`, which says that the Tease stops there if it gets there; the compile error comes when #7927 builds it, for a
-  line that can run ([ADR 0021](../decisions/0021-static-types.md) rule 1.11). The message names the key that looks like
-  it, if there is one. Two names look alike when they are near by the rule for a name that is not known, and differ only
-  in capitals or signs, or in one word; `day1` and `day2`, or `roomA` and `roomB`, do not. Where a key may also come from
-  outside or is computed, only such a look-alike is told, as a hint in the editor. Not built: #7927, a dict that is a
-  parameter, part of another value, or a copy.
+  literal, and it knows each key those lines and the assignments write. Another key is surely missing. `is`, `contains`,
+  and `get` with it give warning `TSV081`. Reading or removing it gives warning `TSV043`, which says that the Tease stops
+  there if it gets there; the compile error comes when #7927 builds it, for a line that can run
+  ([ADR 0021](../decisions/0021-static-types.md) rule 1.11). `==`, `!=`, and `switch` count as reading until #9435 lets
+  them go on. The message names the key that looks like it, if there is one. Two names look alike when they are near by
+  the rule for a name that is not known, and differ only in capitals or signs, or in one word; `day1` and `day2`, or
+  `roomA` and `roomB`, do not. Where a key may also come from outside or is computed, only such a look-alike is told, as
+  a hint in the editor. Not built: #7927, a dict that is a parameter, part of another value, or a copy.
 - **Iteration:** `for key in toys` goes through the keys, and `for key, value in toys` through the keys with a copy of
   each value, as they were when the loop started ([§23](#23-loops)), so changing the dict inside the loop is safe.
 - **Equality:** two dicts are equal (`==`) when they have the same keys with equal values, in any order. A dict and an
@@ -7536,7 +7441,6 @@ A file may start with a header between two `---` lines:
 title: "Strict punishment"
 author: "Mistress X"
 description: "Corner time with lines, for after a failed task."
-version: 2.0.0
 tags: "chastity", punishment: 4
 keywords: "chastity", "femdom", "long session"
 ---
@@ -7547,22 +7451,15 @@ exit
 - Only blank lines and comments may precede the opening `---`, and each `---` stands alone on its line. A `---` line
   inside a block string is text. A header later in the file is an error.
 - Each field is one `name: value` line. As after any `:` or comma, a value may continue on the next line
-  ([§1](#1-statement-termination)), unless that line begins the next field. Every field is optional; an unknown or
-  repeated field is an error.
+  ([§1](#1-statement-termination)). Every field is optional; an unknown or repeated field is an error.
   [ADR 0031](../decisions/0031-data-across-teases-and-players.md) adds `teaseId:` and `authorId:` to `main.tease`'s
   header when #6350 builds them. A Tease can have more than one author (owner, 2026-12-24); how the header names several
   is not decided (ADR 0031, "Not decided"). [ADR 0021](../decisions/0021-static-types.md) rule 1.10 adds
   `check: "strict"` there, which turns on the strict setting, when #7927 builds it (owner decision, 2026-12-30).
 - `title`, `author`, and `description` are text in quotes, single-line or block strings, without interpolation. They
   are shown on the website and in an editor overview of many files.
-- `version` is the Tease's own version, which its creator types (owner decision, 2026-12-30, #9524): whole numbers with a
-  dot between them, without quotes. It has any number of parts and is above 0. Two versions are compared part by part
-  from the left, each part as a whole number, and a part that is not there counts as 0: `10.0.0` comes after `2.0.0`,
-  and `2` is the same version as `2.0.0`. Only `main.tease` gives it; in another file it is an error. Not built: what a
-  script does with it, `lastVersion` (#9524).
 - `tags` lists the file's tags for selection, separated by commas: a plain tag in quotes, `"chastity"`, or a tag with a
-  number without quotes, `punishment: 4` (not `"punishment: 4"`). Behind `tags:` or a comma, a name with a number is a
-  tag also on a line of its own; where a field has that name, as in `version: 4`, warning `TSH019` says so.
+  number without quotes, `punishment: 4` (not `"punishment: 4"`).
 - `keywords` lists text in quotes for the future website catalog search. Only the keywords of `main.tease` are used,
   and they never affect selection. Surrounding spaces are removed. An empty keyword is error `TSH013`; a keyword listed
   more than once counts once, with warning `TSH014`.
@@ -7589,13 +7486,13 @@ showImage tagged "punishment" > 3 and not "public"
 showImage tagged ("bedroom" or "bathroom") and not "outdoor"
 showImage tagged "bedroom", none: ["outdoor"]
 let photos = findImages(where: "bedroom" and "punishment" >= minimum)
-if photos.length > 0 { showImage photos.random() }
+if photos.length > 0 { showImage photos.random }
 
 goto tagged "punishment", none: ["intense"]                 // a file by the tags of its header
 goto tagged "punishment" > 3 and not "public"
 call tagged "chastity", from: "modules/*.tease"
 let pool = findScripts(from: "modules/*.tease", where: "punishment" > 3)
-if pool.length > 0 { goto (pool.random()) } else { goto "fallback.tease" }
+if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }
 ```
 
 - After `tagged` and in the `where:` argument, a quoted tag name tests whether a candidate has the tag. A quoted name
@@ -7623,16 +7520,14 @@ if pool.length > 0 { goto (pool.random()) } else { goto "fallback.tease" }
   `none:`, `any:`, and `from:` as named arguments and returns `script` references to all matching candidates in path
   order, as a `script[]`. A pick, too, chooses among the candidates in path order.
 - Comparison bounds and tag lists are evaluated once, in written order, before any candidate is matched. Matching draws
-  no random number. A pick (`showImage tagged`, `goto tagged`, `call tagged`) that finds a candidate draws once from
-  the session random generator, and restoring a checkpoint never draws again.
+  no random number. A pick (`showImage tagged`, `goto tagged`, `call tagged`) draws once from the session random
+  generator, and restoring a checkpoint never draws again.
 - A `goto tagged` or `call tagged` that the compiler can see matches no candidate within its `from:` is a compile
   error, as when its tag tests and literal tag lists match none: every file's header is known when the project
   compiles.
-- A `showImage tagged` that finds no image when it runs is no error: it clears the Stage as `showImage null` does
-  ([§22](#stage-image)), and the script goes on. Where the compiler can prove that it matches no image, it gives a
-  warning, a reminder that the photos are still to come, as when its tag tests and literal tag lists match none of the
-  package images and no photo they could match can be taken before the pick (owner decisions, 2026-12-30, #9538).
-- A `goto tagged` or `call tagged` that finds no file when it runs is a runtime error, since there is nowhere to go on.
+- A `showImage tagged` that the compiler can prove matches no image is a compile error, as when its tag tests and
+  literal tag lists match none of the package images and no photo they could match can be taken before the pick.
+  Any other pick that finds no image is a runtime error.
 
 ### Image tags
 

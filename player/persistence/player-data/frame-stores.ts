@@ -7,11 +7,7 @@ import {
 } from "../../media/captured-media.js";
 import { capturedMediaReferences } from "../../media/captured-media-persistence.js";
 import { type MarkedRecordings, NONE_MARKED } from "../debug-recording/owed-deletion.js";
-import {
-  capturedMediaReferencesIn,
-  type KeptSessionStore,
-  storedObject,
-} from "../kept-sessions.js";
+import { capturedMediaReferencesIn, type KeptSessionStore } from "../kept-sessions.js";
 import { admittedStorageEntries, type ScriptStorageProvider } from "../script-storage.js";
 import type { TransferView } from "./contract.js";
 import type { ParentPort } from "./frame-port.js";
@@ -131,7 +127,7 @@ export function hostedStores(
       return {
         planJson: selection.identity,
         snapshotJson: selection.save,
-        events: selection.events.map(storedObject),
+        events: selection.events.map(parsed),
         marks: selection.marks,
         ...(selection.recording === null ? {} : { recording: selection.recording }),
       };
@@ -271,9 +267,19 @@ export function storedEntries(
 ): readonly RuntimeScriptStorageEntrySnapshot[] {
   const loaded: unknown[] = [];
   for (const [key, text] of rows) {
-    const stored = storedObject(text);
+    const stored = parsed(text);
     if (typeof stored === "object" && stored !== null && "v" in stored && stored.v === 1)
       loaded.push({ key, value: "value" in stored ? stored.value : undefined });
   }
   return admittedStorageEntries(loaded);
+}
+
+/** `text` parsed as a JSON object, or `text` itself where it is none: the reader that takes it refuses it. */
+function parsed(text: string): object | string {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" && value !== null ? value : text;
+  } catch {
+    return text;
+  }
 }

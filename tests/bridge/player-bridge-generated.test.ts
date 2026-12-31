@@ -37,6 +37,7 @@ import type {
 } from "../../player/engine-bridge/worker-host.js";
 import { NO_MARKS } from "../../player/debug/debug-history-marks.js";
 import { GeneratedSessionRefused } from "../../player/runtime/generated-session-refused.js";
+import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
 import { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import type {
   PlayerEvent,
@@ -1078,7 +1079,7 @@ for (const [backend, open] of [
 const stepTo =
   (fieldId: string): Answer =>
   (recorder, session, actionId) =>
-    recorder.request(session, "stepFormField", { actionId, fieldId, draft: null, option: null });
+    recorder.request(session, "stepFormField", { actionId, fieldId, draft: null });
 
 /** The composer's `text` for the waiting form's field `fieldId`, not committed. */
 const draftAt =
@@ -2493,8 +2494,8 @@ test("a Start with a malformed stored value or stored file is refused by the Sta
     );
 });
 
-test("no host takes a build from a message, and a host loads only the builds it was given", async () => {
-  const { bundle, builds } = await sources();
+test("no host takes a build from a message, and a host loads only the builds it was given, of the plan the page loaded", async () => {
+  const { bundle, builds, fixture } = await sources();
   const bridge = await generatedInProcess(builds);
   try {
     // A build in the message, its module one that would throw at its import: refused by its arguments, unread.
@@ -2509,12 +2510,9 @@ test("no host takes a build from a message, and a host loads only the builds it 
         error.kind === "bridge" &&
         error.code === "arguments",
     );
-    // A build that is not named as a manifest names it is refused by its arguments, before a build is asked for.
+    // A plan hash of another form than the engine's is refused by its arguments, before a build is asked for.
     await assert.rejects(
-      bridge.client.request(
-        "prepare",
-        asMalformed({ source: { kind: "package", id: FIXTURE, named: { table: "wrong" } } }),
-      ),
+      bridge.client.request("prepare", { source: { kind: "package", id: FIXTURE, plan: "wrong" } }),
       (error: unknown) =>
         error instanceof BridgeRequestError &&
         error.kind === "bridge" &&
@@ -2527,8 +2525,20 @@ test("no host takes a build from a message, and a host loads only the builds it 
         error instanceof BridgeRequestError &&
         error.message === "The server has no generated build of package 'absent'.",
     );
-    // The connection goes on: the package it was given prepares.
+    // A build of another plan than the one the page loaded with the package's files is refused (#3155).
+    await assert.rejects(
+      bridge.client.request("prepare", {
+        source: { kind: "package", id: FIXTURE, plan: validatedPlanSha256(waitingPlan("wait")) },
+      }),
+      (error: unknown) =>
+        error instanceof BridgeRequestError &&
+        error.message ===
+          `The server's generated build of package '${FIXTURE}' is of other files than this page loaded.`,
+    );
+    // The connection goes on: the package it was given prepares, also against its own plan.
     assert.ok(await prepared(bridge, { kind: "package", id: FIXTURE }));
+    const plan = validatedPlanSha256(fixture.plan);
+    assert.ok(await prepared(bridge, { kind: "package", id: FIXTURE, plan }));
   } finally {
     bridge.client.terminate();
   }

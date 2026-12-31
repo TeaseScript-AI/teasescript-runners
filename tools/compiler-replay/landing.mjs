@@ -52,13 +52,9 @@
 // facts, or whose base tree was not made, an aside row apart, packages evidence not whole), each differing source no ledger
 // names, by part, class and what differs, one a ledger names under another class, a set source with a part apart in a
 // mode where no ledger has that part apart (`unrecorded`: a plan where each has the questions), each package line no
-// packages ledger names, and each change given no ledger, but one named with `--no-difference '#N'`: it is expected to
-// change nothing, so it has none (#9656; refused beside a ledger of its own). Where every such difference is held, the
-// reading says of it that none was found, and in what; else it names what no ledger holds, and that this change expected
-// none. A source is its part and place (`rowPlace`): identities only,
+// packages ledger names, and each change given no ledger. A source is its part and place (`rowPlace`): identities only,
 // never source text. What differs is the set's `setDifference`, an area's first differing part (`apartIn`); where an
-// answer no ledger holds does, or a base tree was not made, or the facts step's time was up before a source (which the
-// remainder counts apart from those that failed, and says which `apart` leaves out, #9638), it prints the `apart` command, which shows both trees' (#8680), and with
+// answer no ledger holds does, or a base tree was not made, it prints the `apart` command, which shows both trees' (#8680), and with
 // `--by-change` the change where each moves; where a package line stands, the `apart-packages` command (#9506). Below the remainder stand the errors and warnings that the packages' report
 // counts, the file of their places and the command that tells the changes apart (`told.mjs`, Q-833). Of several
 // ledgers, a class names the first in LIST's order whose replay has each source apart at all ("first apart at"): the
@@ -95,7 +91,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { DRY_COUNTS, ENDED, ROOT, Usage, casesFile, usage } from "./common.mjs";
+import { DRY_COUNTS, ROOT, Usage, casesFile, usage } from "./common.mjs";
 import { cappedText, dailyLines } from "./collect.mjs";
 import { PACKAGES_LACK, foldedModes } from "./evidence-report.mjs";
 import { manifestPath } from "./evidence-inputs.mjs";
@@ -124,6 +120,8 @@ const WAIT_MAX = "55m";
  */
 const waitFor = (owner, { prefix, level }) =>
   `sx-job wait --owner ${owner} --campaign '${prefix}-*'${level === "campaign" ? "" : " --passive"} --remaining 0 --max ${WAIT_MAX}`;
+/** The states `sx-job status` gives a job that has ended. */
+const ENDED = ["done", "failed", "cancelled"];
 /** A group of the reading that `some` lists names this many identities at most, and its count; unparsed ones all. */
 const SHOWN = 12;
 
@@ -538,19 +536,6 @@ function byChange(values = [], option, changes) {
   return map;
 }
 
-/** The changes that `--no-difference '#N'` names; one not in `changes`, or with a ledger in `given`, is a usage error. */
-function unchanging(values = [], changes, given) {
-  return values.map((value) => {
-    const pull = Number(/^#?([1-9]\d*)$/u.exec(value)?.[1] ?? Number.NaN);
-    if (Number.isNaN(pull)) throw new Usage(`--no-difference takes '#N', not ${value}`);
-    if (!changes.includes(pull))
-      throw new Usage(`--no-difference #${pull}: LIST holds no such change`);
-    if (given.some((map) => map.has(pull)))
-      throw new Usage(`--no-difference #${pull}: it has a ledger, which says what it changes`);
-    return pull;
-  });
-}
-
 /**
  * A report read from a saved JSON file, or collected again by `step` from `<owner>/<prefix>` into `into`: only a report
  * that run wrote, ending 0, 1 or 3 (a report's own exits), never one an earlier run left there.
@@ -600,7 +585,6 @@ export async function landingRead({ positional: [folder], options }, given = con
   const ledgers = byChange(options.ledger, "ledger", changes);
   const packageLedgers = byChange(options["packages-ledger"], "packages-ledger", changes);
   const notes = byChange(options.notes, "notes", changes);
-  const same = unchanging(options["no-difference"], changes, [ledgers, packageLedgers]);
   const digest = digestOf(casesFile(ctx.env));
   let renamed;
   try {
@@ -750,7 +734,6 @@ export async function landingRead({ positional: [folder], options }, given = con
     batch,
     evidence,
     ledgers: ledgersRead,
-    same,
     packageLedgers: packagesRead,
     renamed,
     sources: { ledger: set.sources, packages: packages.sources, notes },
@@ -922,14 +905,7 @@ function smallerSizeOf(p, sized) {
 const groupOf = (p) =>
   `${p.part}: ${classText(p.classes)}${p.what.length === 0 ? "" : ` (${p.what.join(", ")})`}`;
 /** A class in which a tree threw, failed, or the facts step skipped the source. */
-const BROKEN = /(?:^|\| )(?:base|head) (?:threw |failed \()/u;
-/** The class of a source that the facts step did not come to in its time. */
-const SKIPPED = /^skipped \(/u;
-/** A reason of the packages' report that is a difference (`evidenceReport`). */
-const DIFFERS = /^\w+: (?:moved|differs|questions alone): /u;
-const isIdle = (each) => each === "work" || each === "questions";
-/** Whether a source differs in its work or questions alone, which are no answer: `apart` leaves such a one out. */
-const differsIdly = ({ what }) => what.length > 0 && what.every(isIdle);
+const BROKEN = /(?:^|\| )(?:base|head) (?:threw |failed \()|^skipped \(/u;
 /** A class in which the base's tree could not be made (`collect.mjs`, `unmadeOf`), as a report saved before Q-806 too. */
 const UNMADE = /^base (?:tree not made \(|failed \(sx-tree )/u;
 /** Whether a source's classes in two reports can be one: the head's alone where a report's base tree was not made. */
@@ -990,7 +966,6 @@ export function readOut({
   evidence,
   ledgers,
   packageLedgers,
-  same = [],
   renamed = new Map(),
   sources,
   unread = { set: [], packages: [] },
@@ -1062,14 +1037,6 @@ export function readOut({
   }
   if (batch.set?.stalled + batch.set?.uncharged > 0)
     cannot.push(`set: ${batch.set.stalled} stalled, ${batch.set.uncharged} uncharged`);
-  // (a source of the set that both trees threw at alike is no difference, and nothing of it was compared)
-  const threw = (batch.coverage?.set?.unresolved ?? []).filter(
-    ({ why }) => why !== "stalled" && why !== "uncharged",
-  );
-  if (threw.length > 0)
-    cannot.push(
-      `set: ${threw.length} sources without a usable comparison (${[...new Set(threw.map(({ why }) => why))].join(", ")}): ${some(threw.map(({ place }) => identity(place)))}`,
-    );
   const stalls = batch.stalls ?? {};
   if (stalls.unread !== null && stalls.unread !== undefined)
     cannot.push(`stalls not judged: ${stalls.unread}`);
@@ -1077,35 +1044,20 @@ export function readOut({
     if (stalls[kind] > 0) cannot.push(`stalls: ${stalls[kind]} ${kind}`);
   if ((batch.unread ?? []).length > 0)
     cannot.push(`${batch.unread.length} records whose differences are unread`);
-  const places = placesOf(batch);
   for (const [part, of] of Object.entries(batch.facts ?? {})) {
     if (of.without > 0) cannot.push(`${part}: ${of.without} differing sources without facts`);
     if (of.unread > 0) cannot.push(`${part}: ${of.unread} fact lines unread`);
     for (const [classes, n] of Object.entries(of.classes))
       if (UNMADE.test(classes))
         cannot.push(`${part}: ${n} sources ${classes}: \`apart\` below makes it and compiles them`);
-      else if (SKIPPED.test(classes)) {
-        const alone = [...places.values()].filter(
-          (p) => p.part === part && p.classes === classes && differsIdly(p),
-        ).length;
-        for (const [count, how] of [
-          [n - alone, "`apart` below says what differs in each"],
-          [alone, "apart in their work or questions alone, as this folder's collect.json has them"],
-        ])
-          if (count > 0)
-            cannot.push(
-              `${part}: ${count} sources without a class, as the time to name them was up (${classes}): ${how}`,
-            );
-      } else if (BROKEN.test(classes)) cannot.push(`${part}: ${n} sources ${classes}`);
+      else if (BROKEN.test(classes)) cannot.push(`${part}: ${n} sources ${classes}`);
   }
-  const asides = (batch.aside ?? []).filter((a) => !a.planEqual || !a.asideEqual);
-  for (const a of asides) cannot.push(`aside ${a.part} ${identity(a.place)} ${a.mode} apart`);
+  for (const a of batch.aside ?? [])
+    if (!a.planEqual || !a.asideEqual)
+      cannot.push(`aside ${a.part} ${identity(a.place)} ${a.mode} apart`);
   if (evidence !== null) {
-    // (of a report that is whole, what differs is held against the ledgers below, and any other reason by none)
-    const open = (evidence.reasons ?? []).filter(
-      (each) => evidence.status === 3 || !DIFFERS.test(each),
-    );
-    cannot.push(...foldedModes(open).map((reason) => `packages: ${reason}`));
+    if (evidence.status === 3)
+      cannot.push(...foldedModes(evidence.reasons).map((reason) => `packages: ${reason}`));
     for (const run of evidence.notRun ?? [])
       cannot.push(`packages not run: ${JSON.stringify(run)}`);
     for (const [part, p] of Object.entries(evidence.parts ?? {}))
@@ -1113,6 +1065,7 @@ export function readOut({
         if ((p[kind] ?? []).length > 0) cannot.push(`${part}: ${p[kind].length} ${kind}`);
   }
 
+  const places = placesOf(batch);
   // (in LIST's order, so that a source's first ledger is the first layer it differs at)
   const theirs = new Map(
     changes
@@ -1164,9 +1117,7 @@ export function readOut({
       ? !packaged.has(`any\t${line}`)
       : !packaged.has(`input\t${input}`) && !packaged.has(`line\t${line}`);
   });
-  const unledgered = changes.filter(
-    (pull) => !ledgers.has(pull) && !packageLedgers.has(pull) && !same.includes(pull),
-  );
+  const unledgered = changes.filter((pull) => !ledgers.has(pull) && !packageLedgers.has(pull));
 
   const items = cannot.map((text) => `no ledger can hold: ${text}`);
   const item = (text) => items.push(text);
@@ -1190,20 +1141,6 @@ export function readOut({
     item(
       `given no ledger: ${unledgered.map((pull) => `#${pull}`).join(", ")}: read their ledgers by hand`,
     );
-  // (a fault or a ledger still to be read is no difference: it stands above, and leaves this open)
-  const differs = [unheld, reclassed, beyond, asides, packagesUnheld].some((of) => of.length > 0);
-  const read = [...Object.keys(batch.coverage ?? {}), ...(evidence === null ? [] : ["packages"])];
-  const expected =
-    same.length === 0
-      ? []
-      : [
-          "",
-          `${same.map((pull) => `#${pull}`).join(", ")}: no difference expected, ` +
-            (differs
-              ? "but the remainder names some that no ledger holds"
-              : `${items.length === 0 ? "none found" : "none found where it could be read"} in ${read.join(", ")}` +
-                (evidence === null ? "; no packages were read" : "")),
-        ];
   const lines = [
     `Landing replay ${replay.prefix}: batch ${replay.batch} on main ${replay.main}` +
       ["set", "packages"]
@@ -1216,17 +1153,16 @@ export function readOut({
     "",
     "Remainder:",
     ...(items.length === 0 ? ["none"] : items.map((text) => `- ${text}`)),
-    ...expected,
   ];
   const messages = evidence?.parts?.packages?.messages;
   const saidApart = messages === undefined ? [] : toldLines(messages);
   if (saidApart.length > 0) lines.push("", "Packages, the base against the batch:", ...saidApart);
   if (reruns.length > 0)
     lines.push("", "Reruns (each failed shard alone, then landing-read again):", ...reruns);
-  const unmade = [...places.values()].some(
-    (p) => UNMADE.test(p.classes ?? "") || (SKIPPED.test(p.classes ?? "") && !differsIdly(p)),
-  );
-  if (unheld.some(({ what }) => !what.every(isIdle)) || beyond.length > 0 || unmade)
+  // (work and questions alone are no answer: `apart` leaves them out)
+  const answers = ({ what }) => what.some((each) => each !== "work" && each !== "questions");
+  const unmade = [...places.values()].some(({ classes }) => UNMADE.test(classes ?? ""));
+  if (unheld.some(answers) || beyond.length > 0 || unmade)
     lines.push(
       "",
       "What differs in each source, base beside head; the same with --by-change, at which change of the list each moves (background commands, which queue jobs and wait for them):",
@@ -1253,10 +1189,7 @@ export function readOut({
   lines.push("", "Ledgers:");
   for (const pull of changes)
     lines.push(
-      `#${pull}: ` +
-        (same.includes(pull)
-          ? "no difference expected; "
-          : `replay ${sources.ledger.get(pull) ?? "none"}; packages ${sources.packages.get(pull) ?? "none"}; `) +
+      `#${pull}: replay ${sources.ledger.get(pull) ?? "none"}; packages ${sources.packages.get(pull) ?? "none"}; ` +
         `markdown ledger ${sources.notes.get(pull) ?? "not named"}`,
     );
 

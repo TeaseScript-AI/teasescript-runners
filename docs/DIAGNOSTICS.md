@@ -145,12 +145,6 @@ typed for a closer or ends a block or an object behind a closer that is missing,
 place; a value missing together with its closer; a bracket without its closer with more of it on a line below, since that
 line may be a statement; and a name that a compact ask leaves to a group without names.
 
-Beyond these, a brace that is wrong in the data of an entry can move the end of its enum (#9514). The parser moves it
-back only where one change of a token at the first error gives the enum its entries back and leaves the errors outside it
-as they are (`enumSlips`, `src/parser/slips.ts`). A whole statement behind the enum wins where both readings are right.
-What may be a statement or an entry, an error above it, and several mistakes can leave the ordinary errors and lose
-entries.
-
 What is missing at the end of a line or of the file, such as a closer or the time of a `wait`, is told behind the last
 token before a comment there, so that it does something where a creator puts it (#9089).
 
@@ -283,13 +277,10 @@ After an error, or when a form adds a read at a new site or evaluates a receiver
 is words. A warning's form that only wraps the diagnosed read at the same site may keep that read's runtime behavior
 (2026-10-28, #1296).
 
-A message shows only what changes of a declaration, as `': integer | string'` before its `=`, `'= 5'`, or a speaker's
-field: a name may have a lasting ID behind it (V30 §14), and a whole line to copy would drop it. A whole declaration
-stands only in the creator's own line, mended elsewhere than at the name and its ID, or as a line to add before another,
-which the message says. A guard form gives the complete
-guarded statement. For a whole number or a truth value stored in a text variable or parameter, the message shows the
-text form in place where it can, and teaches the written union (V30 §12) by the type alone, since every other use of the
-variable and every call decide whether its own declaration takes one.
+A declaration form keeps the declaration's own initializer, including a call or index read, and a guard form gives the
+complete guarded statement. A type suggestion names the type at the type position, without carrying the author's
+initializer into a replacement declaration. A whole number or a truth value stored where text is held gets both ways
+on, the text form and the written union (V30 §12), and the union only where the script then compiles.
 
 A load whose own `default: null` does not fit its place's written type is told that type with null, or a default of the
 type; the default alone where another load of the key has a default other than null, since that load may declare the key
@@ -389,7 +380,7 @@ and none of these diagnostics is published.
   written in days or weeks, the right sides of `and` and `or` that the player sees or answers, the check of the compiled
   plan, and the host's call stack.
 - **lowering** (`src/compiler/`): the instruction plan.
-- **plan analysis** (`src/reachability.ts`, `src/reachability-warnings.ts`, `src/block-runs.ts`, `src/speaker-flow.ts`): which code can run
+- **plan analysis** (`src/reachability.ts`, `src/reachability-warnings.ts`, `src/speaker-flow.ts`): which code can run
   and how files and the session end, and which speaker properties a read can find, on the compiled plan.
 - **plan validation** (`src/plan/`): the shape of an instruction plan, also one that a checkpoint brings.
 - **runtime** and **checkpoint**: see [`runtime/`](runtime/README.md).
@@ -487,11 +478,7 @@ quotes a straight one before a comma or a closing bracket ends the text, and bet
 
 ## File header (TSH)
 
-The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)); the name pass,
-which knows the file's path, judges the version in it. Of the parser's header errors that start on one line only the
-first is told; the lexer tells its own beside it. In a list of `tags:` or `keywords:` reading goes on at the comma behind a
-wrong entry, on its line or below, where a comma inside brackets or a text does not count (#9577). A line that begins a
-field ends the list before that, also inside brackets.
+The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)).
 
 | Code | Title | Severity | Owner |
 | --- | --- | --- | --- |
@@ -511,9 +498,6 @@ field ends the list before that, also inside brackets.
 | `TSH014` | Repeated keyword | warning | parser |
 | `TSH015` | Expected the end of the line | error | parser |
 | `TSH016` | Expected a value | error | parser |
-| `TSH017` | Invalid version | error | name pass |
-| `TSH018` | Version outside `main.tease` | error | name pass |
-| `TSH019` | Tag with the name of a header field | warning | parser |
 
 ## Names, types, and values (TSV)
 
@@ -543,7 +527,7 @@ field ends the list before that, also inside brackets.
 | `TSV024` | Missing argument | error | name pass |
 | `TSV025` | Default that uses a later parameter | error | name pass |
 | `TSV026` | Assignment to a function | error | name pass |
-| `TSV028` | Function, built-in or enum used as a value | error | name pass |
+| `TSV028` | Function or built-in used as a value | error | name pass |
 | `TSV029` | Invalid choice | error | type checker |
 | `TSV032` | Blocking command in a parameter default | error | name pass |
 | `TSV033` | Invalid timer or handler return | error | name pass |
@@ -592,20 +576,13 @@ field ends the list before that, also inside brackets.
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
 | `TSV081` | Name that no line of the script fills in | warning or info | type checker |
-| `TSV082` | Scene that is not there yet | warning | name pass |
-| `TSV083` | Signs behind `~` that are no lasting ID | error | name pass |
-| `TSV084` | One lasting ID on two things | error | name pass |
-| `TSV085` | Unknown enum entry | error | name pass |
-| `TSV086` | Enum data that is not fixed | error | name pass |
-| `TSV087` | Storage key that the language keeps | error | name pass |
-| `TSV093` | Lasting ID where nothing is made that has one | error | name pass |
 
 ## Tags (TST)
 
 | Code | Title | Severity | Owner |
 | --- | --- | --- | --- |
 | `TST001` | Invalid tag query | error | parser |
-| `TST002` | Tag query that matches nothing | warning | type checker |
+| `TST002` | Tag query that matches nothing | error | type checker |
 | `TST003` | Image keywords that are not tags | warning | compiler |
 | `TST004` | Tag with two different numbers | error | parser, compiler, type checker |
 | `TST005` | Invalid tag | error | type checker |
@@ -650,7 +627,7 @@ list index that is not a whole number. Two problems need a code each.
   - type checker: a write into a constant's data (`constantWriteMessage`), and a warning where the value may be a speaker or a handle instead (`constantWriteWarning`)
   - runtime: the same rule with the same text for a write of which only the run tells what it reaches
 - `TSV007`
-  - name pass: a property name that a speaker declaration or an object literal gives twice, or an entry that an enum does (`duplicateEntryMessage`)
+  - name pass: a property name that a speaker declaration or an object literal gives twice (`duplicateEntryMessage`)
   - type checker: the same rule with the same text for a key whose text a dict literal writes twice; a key from a variable is not compared
 - `TSV020`
   - name pass: calls of the script's functions and of the commands it knows by name, such as `load` without `default:`, `askImage`, `showPopup`, `exportText`, and `takePhoto`, with the messages of `argument-rules.ts`
@@ -679,9 +656,9 @@ list index that is not a whole number. Two problems need a code each.
   - runtime: the same rule with the same text for an index it does not know
 - `TSV055`
   - name pass: a start value that says, asks, waits, plays media, calls a function, or uses a local or a later global (`startValueMessage`)
-  - type checker: the same rule with the same text for a start value that selects at random, with `random()` or a list in `${...}`, which needs the value's type
+  - type checker: the same rule with the same text for a start value that selects at random, with `.random` or a list in `${...}`, which needs the value's type
 - `TSV057`
-  - name pass: a file target that names no file the `goto` or `call` can start, but for the path of a file that is not there yet (`TSV082`); among them a `goto` to a file of declarations only, by its path or a `script(...)` of its path written out (`declarationsOnlyMessage`)
+  - name pass: a file target that names no file the `goto` or `call` can start, among them a `goto` to a file of declarations only, by its path or a `script(...)` of its path written out (`declarationsOnlyMessage`)
   - plan analysis: the same rule with the same text for a computed `goto`, such as `goto (next)`, when the references it may hold can name only one file and it holds declarations only, and with a text of its own when they can name several and all hold declarations only
 - `TSV064`
   - name pass: a regex literal whose flags or pattern do not compile, among them one over the size limits

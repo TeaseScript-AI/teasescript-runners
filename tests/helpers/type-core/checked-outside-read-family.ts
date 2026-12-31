@@ -245,8 +245,9 @@ function familyCase(axes: FamilyAxes): FamilyCase {
           : typeof value === "number" && (widened || Number.isInteger(value)));
     if (!fits) return { label, globals, end: { failedAt: at } };
     if (value === "missing") {
-      // (a test answers for a missing member, ADR 0021 rule 4.6; any other read and a store of it fail, V30 §15)
-      if (axes.consumer === "unguarded use") return { label, globals, end: { failedAt: readLine } };
+      // (`is` answers for a missing member, ADR 0021 rule 4.6; any other read and a store of it fail, V30 §15)
+      if (axes.consumer === "unguarded use" || axes.consumer === "use under a null test")
+        return { label, globals, end: { failedAt: readLine } };
       return { label, globals, end: laterStores ? { failedAt: laterStore } : ["after"] };
     }
     const said: string[] = [];

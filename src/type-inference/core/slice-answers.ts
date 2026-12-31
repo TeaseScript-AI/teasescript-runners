@@ -10,12 +10,7 @@ import { CONVERSIONS, isConversion, type Conversion } from "../../conversions.js
 import { dictProperty } from "../../dict-operations.js";
 import type { ConversionName } from "../../language-facts.js";
 import { isHandleKind, propertyTypeOn } from "../../handle-members.js";
-import {
-  expressionChildren,
-  expressionParts,
-  testedPathSteps,
-  unwrap,
-} from "../../expression-children.js";
+import { expressionChildren, expressionParts, unwrap } from "../../expression-children.js";
 import { listProperty } from "../../list-methods.js";
 import { BUILT_IN_SPEAKER_PROPERTIES, SPEAKER_FIELD_DOMAINS } from "../../speaker-terms.js";
 import { TEMPORAL_KINDS } from "../../temporal-builtins.js";
@@ -48,7 +43,7 @@ import { mayRunAt, nodeOf, SliceIndex, SLICE_DEPTH } from "./check-result/slice-
 import { closedType, pastValueDepth, VALUE_DEPTH } from "./contract-descriptors.js";
 import type { CoreDiagnostic } from "./result.js";
 import { oneType } from "./consumers/kinds.js";
-import { REASON, type Item, type ItemTag, unknownNull, withoutMissing } from "./items.js";
+import { REASON, type Item, type ItemTag, unknownNull } from "./items.js";
 import { type RunCheck, runCheckedWarning } from "./messages/run-checked.js";
 import { declaredProperty, selectsElement } from "./method-categories.js";
 import { tagBits } from "./narrowing/kind-bits.js";
@@ -212,7 +207,7 @@ const TIME_KINDS: ReadonlySet<string> = new Set([
 const partsFixLost = (tag: string, name: string): boolean =>
   tag === "calendarDuration" && isTextMember(name);
 
-/** Whether `expression` reads through an index, a key or a list's selection (`first`, `last`, `random()`). */
+/** Whether `expression` reads through an index, a key or a list's selection (`first`, `last`, `random`). */
 function throughProjection(expression: Expression): boolean {
   let read = unwrap(expression);
   while (read.kind === "propertyAccessExpression") {
@@ -225,7 +220,7 @@ function throughProjection(expression: Expression): boolean {
 /**
  * Where a selection the analysis gives no element is admitted (#3748), the closed list: a read the route's own fold
  * proves fails (its error stands), and a `say`'s whole value that the fold did not stop at undecided, where the run
- * fails; and one on a tested path, which needs no type. Any other use would lose today's check of its type (#4337); a
+ * fails; and one that `is` tests, which needs no type. Any other use would lose today's check of its type (#4337); a
  * proved read's use loses it too, never planning (ruling 44754 on #3748).
  */
 function selectionAdmitted(
@@ -2072,10 +2067,10 @@ const OPEN_REASONS: ReadonlySet<number> = new Set([
 ]);
 
 /**
- * Each `case` value the core's types show may never match its `switch`'s subject (V30 §32), run-checked: the run compares,
- * with no value to check (#5691). Where, after removing the missing alternative, an unknown item's reasons are not all
- * `OPEN_REASONS` (#2768, #4318), every value is warned; but `case null` takes what is missing on the subject's path (V30
- * §13), which the types do not say. A case the types prove never matches is owed TSV049 (#2720, #2728).
+ * Each `case` value the core's types show may never match its `switch`'s subject (V30 §32; no core rule), run-checked:
+ * the run compares, with no value to check (#5691). A subject holding an unknown item is judged only where each such
+ * item's reasons are `OPEN_REASONS`; else (a parameter per call, #2768; a missing member, the budget, no reason, or no
+ * item, #4318) every case value is warned. A case the types prove never matches is owed TSV049 (#2720, #2728).
  */
 export function* neverMatching(answers: Answers, index: SliceIndex): Refused {
   const switches = index.statements.filter((statement) => statement.kind === "switchStatement");
@@ -2088,23 +2083,19 @@ export function* neverMatching(answers: Answers, index: SliceIndex): Refused {
   for (const statement of switches) {
     const subject = statement.subject;
     const subjectType = typeOf(subject);
-    const mayMiss = !testedPathSteps(subject).next().done;
     const unknownsOpen = (): boolean => {
       const items = answers.at(nodeOf(answers, index, subject))?.items ?? [];
       return (
         items.length > 0 &&
-        withoutMissing(items).every(
-          (item) => item.tag !== "unknown" || OPEN_REASONS.has(item.reasons),
-        )
+        items.every((item) => item.tag !== "unknown" || OPEN_REASONS.has(item.reasons))
       );
     };
     const admitted = members(subjectType).every(isKnown) || unknownsOpen();
     for (const switchCase of statement.cases)
       for (const value of switchCase.values) {
-        const impossible =
-          admitted && !(mayMiss && unwrap(value).kind === "nullLiteral")
-            ? impossibleCaseMessage(subject, subjectType, value, typeOf(value))
-            : undefined;
+        const impossible = admitted
+          ? impossibleCaseMessage(subject, subjectType, value, typeOf(value))
+          : undefined;
         if (!admitted || impossible !== undefined)
           yield runChecked(
             { file: index.fileOf(value), span: value.span, what: "this case" },

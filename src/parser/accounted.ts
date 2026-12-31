@@ -8,8 +8,7 @@ import type {
   SwitchStatement,
 } from "../ast.js";
 import type { Diagnostic } from "../diagnostics.js";
-import type { StatementRange } from "./source-ranges.js";
-import type { Parser } from "./statement-parser.js";
+import type { Parser, StatementRange } from "./statement-parser.js";
 import { TokenKind, type Token } from "../token.js";
 import { certainClosers } from "./closed-brackets.js";
 import { firstAtLeast, isBrace, isGroup, isInserted, type Slip } from "./slips.js";

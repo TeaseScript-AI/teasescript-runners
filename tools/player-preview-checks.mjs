@@ -5,8 +5,6 @@
 // and the preview exits when that input ends, so it ends with this run however the run ends.
 // Before any check, the preview must answer `<url>__checkout` (`player/vue/vite.config.ts`) with this checkout's real
 // path, as `text/plain`; a preview of another checkout, or one that does not say which checkout it serves, is refused.
-// A group that fails does not stop the run: its error stands under its name, and the last line names each that failed,
-// with exit status 1. A started preview that ends early stops the run, as no later group could pass.
 import { spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
@@ -35,8 +33,6 @@ const session = `player-preview-${process.pid}-${randomBytes(6).toString("hex")}
 let artifacts = "";
 /** A started preview's dependency cache, in a temporary folder of its own: removed in the run's cleanup, never kept. */
 let cache;
-/** The names of the groups that failed. */
-const failed = [];
 
 /** Refuses a URL whose preview does not answer `__checkout` with this checkout's real path. */
 async function checkIdentity(url) {
@@ -470,8 +466,8 @@ async function transcriptNativeWheelChecks(page) {
 
 // A refused answer's notice never covers the field, may cover the question's buttons and is painted whole: in the
 // viewport, unclipped, each third of each text line unlike the page without it (a focused control's tooltip may lie
-// over it, by `Composer.vue`'s layers). Nothing moves while it shows or once it went. A mouse's press dismisses it, a
-// finger only once its tap ends: it may scroll the page (#7930). 390x420 stands for a phone with its keyboard open.
+// over it, by `Composer.vue`'s layers). Nothing moves while it shows or once it went, and a press or touch dismisses
+// it. 390x420 stands for a phone with its keyboard open.
 async function composerNoticeChecks(page) {
   const baseUrl = page.url().split("?")[0];
   // Read once the entrances and glides have ended.
@@ -492,14 +488,12 @@ async function composerNoticeChecks(page) {
         }),
       );
     });
-  // A notice gone before a press or tap would leave its dismissal untested.
+  // A notice gone before a press or touch would leave its dismissal untested.
   const present = async (when) => {
     if (!(await page.locator(".composer-notice").isVisible()))
       throw new Error(`The composer's notice was gone before ${when}`);
   };
-  const gone = () => page.locator(".composer-notice").waitFor({ state: "hidden", timeout: 2000 });
-  /** Presses and releases; `held` checks the notice in between, and it is gone afterwards. */
-  const dismiss = async (press, held, release) => {
+  const dismiss = async (press, release) => {
     await page.evaluate(() => {
       window.pressedStage = null;
       window.recordPress = (event) =>
@@ -510,11 +504,10 @@ async function composerNoticeChecks(page) {
     try {
       try {
         await press();
-        await held();
+        await page.locator(".composer-notice").waitFor({ state: "hidden", timeout: 2000 });
       } finally {
         await release();
       }
-      await gone();
     } finally {
       onStage = await page.evaluate(() => {
         window.removeEventListener("pointerdown", window.recordPress, { capture: true });
@@ -617,7 +610,6 @@ async function composerNoticeChecks(page) {
   await present("the press that dismisses it");
   await dismiss(
     () => page.mouse.down(),
-    gone,
     () => page.mouse.up(),
   );
   await unmoved();
@@ -630,15 +622,15 @@ async function composerNoticeChecks(page) {
     await invalidAnswer();
     const stage = await page.locator(".player-stage").boundingBox();
     const touch = { x: stage.x + stage.width / 2, y: stage.y + stage.height / 2 };
+    await present("the touch that dismisses it");
     await dismiss(
       () => cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [touch] }),
-      () => present("the finger lifted"),
       () => cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
     );
     await unmoved();
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  return "PASS a refused answer's composer notice paints whole, moves nothing, and a press or tap dismisses it";
+  return "PASS a refused answer's composer notice paints whole, moves nothing, and a press or touch dismisses it";
 }
 
 async function composerMouseFocusChecks(page) {
@@ -1021,24 +1013,18 @@ async function main(given) {
     );
     for (const group of groups) {
       console.log(`player-preview-checks: RUN ${group.name}`);
-      try {
-        const output = await whilePreviewRuns(preview, group.name, () =>
-          cli(
-            "run-code",
-            // A group travels as its source, without this module's imports: the helper it uses travels beside it.
-            `async page => { ${String(shownWithin)}\nreturn (${runGroup.toString()})(page, ${group.toString()}, ${JSON.stringify(url)}, ${JSON.stringify(join(artifacts, group.name))}); }`,
-          ),
-        );
-        const result = output.match(/^### Result\r?\n"(PASS [^"\n]+)"$/mu)?.[1];
-        if (!result) throw new Error(output);
-        console.log(`player-preview-checks: ${result}`);
-      } catch (error) {
-        if (preview?.status !== undefined) throw error;
-        failed.push(group.name);
-        console.log(`player-preview-checks: FAILED ${group.name}: ${error.message}`);
-      }
+      const output = await whilePreviewRuns(preview, group.name, () =>
+        cli(
+          "run-code",
+          // A group travels as its source, without this module's imports: the helper it uses travels beside it.
+          `async page => { ${String(shownWithin)}\nreturn (${runGroup.toString()})(page, ${group.toString()}, ${JSON.stringify(url)}, ${JSON.stringify(join(artifacts, group.name))}); }`,
+        ),
+      );
+      const result = output.match(/^### Result\r?\n"(PASS [^"\n]+)"$/mu)?.[1];
+      if (!result) throw new Error(output);
+      console.log(`player-preview-checks: ${result}`);
     }
-    passed = failed.length === 0;
+    passed = true;
   } finally {
     // A run passes only when its checks pass and its browser closes: any other end keeps the artifacts.
     let closed = false;
@@ -1061,14 +1047,4 @@ async function main(given) {
 }
 
 // Imported, it runs nothing.
-if (import.meta.main) {
-  await main(process.argv[2] || undefined).catch((error) => {
-    console.error(error);
-    process.exitCode = 1;
-  });
-  // Last, also where the browser's close or the preview's end failed the run; that end leaves later groups unplayed.
-  if (failed.length > 0) {
-    console.error(`player-preview-checks: failed groups: ${failed.join(", ")}`);
-    process.exitCode = 1;
-  }
-}
+if (import.meta.main) await main(process.argv[2] || undefined);

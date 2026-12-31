@@ -219,7 +219,7 @@ function startsAtName(expression: Expression): boolean {
   return at.kind === "identifier";
 }
 
-/** Whether a property of `expression`'s path could be a list's `first`, `last` or `random()`, which reads a position. */
+/** Whether a property of `expression`'s path could be a list's `first`, `last` or `random`, which reads a position. */
 function selects(expression: Expression): boolean {
   return (
     (expression.kind === "parenthesizedExpression" && selects(expression.expression)) ||
@@ -469,7 +469,7 @@ export function evaluate(
               object.from,
               object.v.items.length > 0,
             );
-            if (property.draws !== undefined && object.v.items.length > 1)
+            if (property.name === "random" && object.v.items.length > 1)
               throw new Underivable("a random selection from several elements");
             return {
               v: object.v.items[property.name === "last" ? object.v.items.length - 1 : 0] ?? null,
