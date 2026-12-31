@@ -8,6 +8,7 @@ import {
   choicePropertyMessage,
   EMPTY_CHOICE_MESSAGE,
   isChoiceObjectProperty,
+  ONLY_OPTION_RULE,
   TOO_MANY_CHOICES_MESSAGE,
 } from "../../choice-rules.js";
 import { normalizeColor } from "../../color.js";
@@ -35,7 +36,7 @@ type SourceSpan = RichSourceSpan | PlanSourceLocation;
  * The buttons of a prepared `askChoice`, in order: one for each value or choice object, and one for each element of a
  * list option or member of a set option, in insertion order. `options` holds what each authored option evaluated to,
  * and `values` the value written before its `:` (or `null`); every button of a list or set option returns that written
- * value.
+ * value. An only option must be a list or set.
  */
 export function expandChoiceOptions(
   options: readonly SerializableRuntimeValue[],
@@ -44,6 +45,9 @@ export function expandChoiceOptions(
   span: SourceSpan,
 ): readonly InteractionChoiceOption[] {
   const buttons: InteractionChoiceOption[] = [];
+  const [only, second] = options;
+  if (only !== undefined && second === undefined && !isList(only) && !isSet(only))
+    throw fault("TSR052", `${ONLY_OPTION_RULE}, but this is ${describeShownValue(only)}.`, span);
   const add = (option: SerializableRuntimeValue, value: PreparedInteractionChoiceValue | null) => {
     if (buttons.length === MAX_INTERACTION_OPTION_ENTRIES)
       throw fault("TSR052", TOO_MANY_CHOICES_MESSAGE, span);

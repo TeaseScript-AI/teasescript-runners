@@ -1,6 +1,6 @@
-import type { Expression, Identifier, InteractionChoiceOption, NumberLiteral } from "../ast.js";
+import type { Expression, InteractionChoiceOption } from "../ast.js";
 import { CHOICE_OPTIONS } from "../ask-options.js";
-import { staticText } from "../expression-children.js";
+import { staticText, unwrap } from "../expression-children.js";
 import { KEYWORD_TOKENS, isIdentifierPart, isIdentifierStart } from "../language-facts.js";
 import { parseChild, type ParseTask } from "../parse-continuation.js";
 import type { SourceSpan } from "../source.js";
@@ -11,7 +11,7 @@ import { numberLiteral } from "./literals.js";
 import { CHOICE_OTHER_VALUE, CHOICE_VALUE_FIRST } from "./name-and-value.js";
 import { adviseBoundedSay } from "./say.js";
 import type { Parser } from "./statement-parser.js";
-import { copySpan, isWord, spanFrom } from "./tokens.js";
+import { copySpan, isExpressionStart, isWord, spanFrom } from "./tokens.js";
 
 // What an `askChoice` reads after its speaker and its mode (V30 §19, §20): its buttons, and around them its question
 // and its `prefill:`.
@@ -25,15 +25,16 @@ type ChoiceName = (typeof CHOICE_OPTIONS)[number];
 type ChoicePart = "options" | ChoiceName;
 
 /**
- * What may follow the parts `written` so far, which are in their order, the buttons as one part. It is in the order of
- * the command's parameters.
+ * What may follow the parts `written` so far, which are in their order, the buttons as one part. The default yes/no
+ * buttons are not written, so `prefill:` may stand without options. It is in the order of the command's parameters.
  */
 function nextChoiceParts(written: readonly ChoicePart[]): readonly ChoicePart[] {
-  const hasOptions = written.includes("options");
+  const hasPrefill = written.includes("prefill");
   const next: ChoicePart[] = [];
-  if (!hasOptions || written.at(-1) === "options") next.push("options");
+  if (written.at(-1) === "options" || (!written.includes("options") && !hasPrefill))
+    next.push("options");
   if (!written.includes("message")) next.push("message");
-  if (hasOptions && !written.includes("prefill")) next.push("prefill");
+  if (!hasPrefill) next.push("prefill");
   return next;
 }
 
@@ -41,6 +42,8 @@ interface ChoiceParts {
   readonly options: readonly InteractionChoiceOption[];
   readonly question: Expression | null;
   readonly prefill: Expression | null;
+  /** Whether the choice shows the default yes/no buttons, as it writes no option of its own. */
+  readonly yesNo: boolean;
   /** Where the last part read ends, or the `)`; `null` where nothing was read. */
   readonly end: SourceSpan | null;
   /** Whether an error already says that a part is missing or in a wrong place. */
@@ -109,7 +112,7 @@ function* readChoiceParts(
   let prefill: Expression | null = null;
   let end: SourceSpan | null = null;
   let failed = false;
-  while (!isInteractionChoiceTerminator(parser)) {
+  while (!isInteractionChoiceTerminator(parser) && (written.length > 0 || atFirstPart(parser))) {
     // The settings' names stand for no button, wherever they are written.
     const name = askOptionAt(parser, 0, CHOICE_OPTIONS);
     const start = parser.peek().span;
@@ -131,13 +134,7 @@ function* readChoiceParts(
     const part = name ?? "options";
     if (name !== null && !nextChoiceParts(written).includes(name)) {
       failed = true;
-      parser.reportSpan(
-        name === "prefill" && options.length === 0
-          ? parserDiagnosticCode.expectedChoiceOption
-          : parserDiagnosticCode.unsupportedInteractionForm,
-        NAME_RULES[name],
-        start,
-      );
+      parser.reportSpan(parserDiagnosticCode.unsupportedInteractionForm, NAME_RULES[name], start);
       parser.skipInteractionRest();
       break;
     }
@@ -158,14 +155,17 @@ function* readChoiceParts(
       );
     if (failed || separator.span === null) break;
   }
-  if (options.length === 0 && !failed) {
-    failed = true;
-    parser.reportInsertion(
-      parserDiagnosticCode.expectedChoiceOption,
-      "Expected at least one choice option.",
-    );
-  }
-  return { options, question, prefill, end, failed };
+  const lone = question === null && !failed ? loneText(options) : null;
+  if (failed || (options.length > 0 && lone === null))
+    return { options, question, prefill, yesNo: false, end, failed };
+  return { options: [], question: question ?? lone, prefill, yesNo: true, end, failed };
+}
+
+/** The text that is the only option, literal or with `${…}`, which is the question of the default yes/no buttons. */
+function loneText(options: readonly InteractionChoiceOption[]): Expression | null {
+  const [option, second] = options;
+  if (option === undefined || second !== undefined || option.value !== null) return null;
+  return unwrap(option.expression).kind === "stringLiteral" ? option.expression : null;
 }
 
 /** The value of the setting `name` here, or `null` once its absence is reported. */
@@ -346,8 +346,12 @@ function refusedPart(
   [name]: readonly ChoicePart[],
 ): { readonly told: string; readonly offer: Omit<ChoiceAdvice, "choice"> | null } {
   if (part === null) {
-    // The buttons are one part, so another one stands right before the setting that follows them.
-    const button = `To add a button, write it before '${written[written.indexOf("options") + 1]}:'.`;
+    // The buttons are one part, so another one stands right before the setting that follows them. One alone would take the
+    // place of the default yes/no buttons.
+    const place = `before '${written[written.indexOf("options") + 1]}:'.`;
+    const button = written.includes("options")
+      ? `To add a button, write it ${place}`
+      : `For buttons of your own, write them ${place}`;
     if (name === undefined)
       return { told: `Remove this ',': askChoice takes nothing more here. ${button}`, offer: null };
     if (needsQuestion && name === "message")
@@ -412,11 +416,24 @@ function atChoiceEnd(parser: Parser): boolean {
   );
 }
 
-/** Whether a button's value and its `:` stand at `offset`: a name, also that of a setting, or a number. */
+/**
+ * Whether a first part starts here, a value or a name and its `:`. An `askChoice` without one asks yes or no, and what
+ * follows belongs to the text around it, as in `if askChoice {`, `[askChoice, 5]` and `askChoice and ready`.
+ */
+function atFirstPart(parser: Parser): boolean {
+  return (
+    (isExpressionStart(parser.peek()) && !parser.atHeadBlock()) || isRefusedChoiceValue(parser)
+  );
+}
+
+/** Whether a button's value and its `:` stand at `offset`: a name, also that of a setting, a number, true or false. */
 function atChoiceValue(parser: Parser, offset: number): boolean {
   const { kind } = parser.peek(offset);
   return (
-    (kind === TokenKind.Identifier || kind === TokenKind.NumberLiteral) &&
+    (kind === TokenKind.Identifier ||
+      kind === TokenKind.NumberLiteral ||
+      kind === TokenKind.KeywordTrue ||
+      kind === TokenKind.KeywordFalse) &&
     parser.peek(offset + 1).kind === TokenKind.Colon
   );
 }
@@ -517,8 +534,16 @@ function isInteractionChoiceTerminator(parser: Parser): boolean {
   );
 }
 
-function interactionChoiceValue(parser: Parser, token: Token): Identifier | NumberLiteral {
-  return token.kind === TokenKind.NumberLiteral
-    ? numberLiteral(parser, token)
-    : parser.identifier(token);
+function interactionChoiceValue(
+  parser: Parser,
+  token: Token,
+): NonNullable<InteractionChoiceOption["value"]> {
+  if (token.kind === TokenKind.NumberLiteral) return numberLiteral(parser, token);
+  if (token.kind === TokenKind.KeywordTrue || token.kind === TokenKind.KeywordFalse)
+    return Object.freeze({
+      kind: "booleanLiteral",
+      value: token.kind === TokenKind.KeywordTrue,
+      span: copySpan(token.span),
+    });
+  return parser.identifier(token);
 }

@@ -42,7 +42,7 @@ import {
 // The parent page's export and import over its database (#5456, 78050): the owner's points 1 and 3 (75415) and the
 // look's two import cases (74540), through the functions the Playroom's own dialogs call on the parent's page.
 
-const SCRIPT = 'say "One."\nlet next = askChoice "Next"\nexit\n';
+const SCRIPT = 'say "One."\nlet next = askChoice ["Next"]\nexit\n';
 const PHOTO = "captured-media:12345678-1234-4234-8234-123456789abc:1";
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
 const BUILD = generatedBuildOf(SCRIPT);

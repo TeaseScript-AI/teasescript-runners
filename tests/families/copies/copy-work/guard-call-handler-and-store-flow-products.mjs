@@ -510,7 +510,7 @@ const w32c = (k, variant) => {
 const w33 = (k, variant) => {
   const ret = { calls: [], header: ["return true"], operand: ["return 0"] }[variant];
   const head = L(
-    'let clear = askBoolean "Clear?"',
+    'let clear = askChoice "Clear?"',
     rows(k, (i) => `let n${i} = 1`),
     "function restoreAll {",
     rows(k, (i) => `n${i} = 2`),
@@ -540,7 +540,7 @@ const w33 = (k, variant) => {
   );
 };
 const w34 = (k, variant) => {
-  const asks = L('let clear = askBoolean "Clear?"', 'let duplicate = askBoolean "Copy again?"');
+  const asks = L('let clear = askChoice "Clear?"', 'let duplicate = askChoice "Copy again?"');
   if (variant === "record")
     return L(
       asks,
@@ -566,7 +566,7 @@ const w34 = (k, variant) => {
     );
   }
   return L(
-    'let change = askBoolean "Change?"',
+    'let change = askChoice "Change?"',
     rows(k, (i) => `let n${i} = 1\nif change { n${i} = 1 otherwise null }\nrepeat n${i} {}`),
     "exit",
   );
@@ -1614,5 +1614,5 @@ export const recorded = {
     ],
   ],
   sources: 1280,
-  sha256: "22bf2032cb4f3116e5da2a9b8e9706695cae137e04d9df721387dd521b4cd1d9",
+  sha256: "e0f298a5d20d95e223908a503d8bcb8fb9f5d9ad19daba2dd9a70ca5cb627108",
 };

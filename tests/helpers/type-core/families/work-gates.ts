@@ -533,7 +533,7 @@ function w45(k: number, variant: "flag" | "plain" | "firsts" | "seconds"): strin
   const first = (i: number): string => (variant === "firsts" ? `a${i}` : "a");
   const second = (i: number): string => (variant === "seconds" ? `b${i}` : "b");
   return lines(
-    'let flag = askBoolean "pick"',
+    'let flag = askChoice "pick"',
     variant === "firsts" ? rows(k, (i) => small("a", i)) : wide("a"),
     variant === "seconds" ? rows(k, (i) => small("b", i)) : wide("b"),
     rows(

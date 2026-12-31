@@ -497,7 +497,7 @@ export const VALUE_SHARING_CLASS_ROWS = [
     "let root = {f0: [1, raw][1], f1: [1, raw][1]}",
     "let a0 = root",
     "let a1 = root",
-    'let box = askChoice {text: "0", value: askChoice {text: "x", value: a0}}, {text: "1", value: askChoice {text: "y", value: a1}}',
+    'let box = askChoice {text: "0", value: askChoice [{text: "x", value: a0}]}, {text: "1", value: askChoice [{text: "y", value: a1}]}',
     "let n: string = box.f0",
   ],
   [
@@ -505,10 +505,10 @@ export const VALUE_SHARING_CLASS_ROWS = [
     "let raw = hostValue",
     "let root = {f0: [1, raw][1], f1: [1, raw][1]}",
     "let ys = []",
-    'ys.add(askChoice {text: "x", value: root})',
-    'ys.add(askChoice {text: "x", value: root})',
-    'ys.add(askChoice {text: "x", value: root})',
-    'ys.add(askChoice {text: "x", value: root})',
+    'ys.add(askChoice [{text: "x", value: root}])',
+    'ys.add(askChoice [{text: "x", value: root}])',
+    'ys.add(askChoice [{text: "x", value: root}])',
+    'ys.add(askChoice [{text: "x", value: root}])',
     "repeat ys[0].f0 {}",
   ],
 ] as const;
