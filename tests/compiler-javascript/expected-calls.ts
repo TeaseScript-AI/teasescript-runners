@@ -260,6 +260,7 @@ const EXPECTATIONS: { readonly [K in Kind]: Expectation<K> | null } = {
     const type = recordedConstant(expression.type);
     return x.call("typeTest", { type, negated: expression.negated }, P, [tested]);
   },
+  testedPath: null,
 };
 
 /**

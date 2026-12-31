@@ -75,7 +75,7 @@ export function indexValue<M extends undefined>(
     const entry = value.entries.get(key);
     if (entry === undefined)
       return missing(
-        () => missingKeyValue(key, context.owner, context.key, context.span),
+        () => missingKeyValue(key, context.owner, context.key, context.span, true),
         key,
         value.entries,
       );

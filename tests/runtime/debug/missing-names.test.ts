@@ -68,6 +68,9 @@ const FORMS: readonly (readonly [
   told: readonly [name: string, near: string | null] | null,
 ])[] = [
   ['say "${game["moood"] is string}", instant', ["moood", "mood"]],
+  ['say "${game["moood"] == "calm"}", instant', ["moood", "mood"]],
+  ['say "${"calm" != game[later("moood")]}", instant', ["moood", "mood"]],
+  ['switch game["moood"] { default { say "None.", instant } }', ["moood", "mood"]],
   ['say "${box.nmae is string}", instant', ["nmae", "name"]],
   // (a key that a call gives; a step before one, at one, and one that the call takes away)
   ['say "${game[later("moood")] is null}", instant', ["moood", "mood"]],

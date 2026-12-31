@@ -1713,18 +1713,19 @@ if reward is integer {
   [§35](#35-date-time-and-durations).
 - A test works on every value, including untyped storage, host data, and parameters without a type. The operand is
   evaluated once, and the test has no side effects.
-- A test always answers `true` or `false`, also where a step on the path it tests leads to nothing: a property, a dict
-  key or a list index that is missing, a negative index, or the `first`, `last` or `random` of an empty list or set.
-  What is missing counts as `null` ([ADR 0021](../decisions/0021-static-types.md) rule 4.6). So with an `s` that has no
-  `volume`, `s.volume is integer` and `s.volume is not null` are `false`, and `s.volume is integer?` and
-  `s.volume is null` are `true`. The rest of the path does not run: in `rows[9][next()] is integer`, `next()` is not
-  called when `rows` has no index 9. `==` and `!=`, with any value, and the value of a `switch` count what is missing as
-  `null` too when #9435 builds it (owner decision, 2026-12-30; rule 4.6 there, which also says how a misspelled name is
-  caught); until then such a comparison stops the script. Any other use, such as `game["score"] > 5`, still stops it.
-  - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`. A calculation stops the
-    script as anywhere, as in `toys["x${names[9]}"] is integer`, and so do a call's arguments. A `switch` with type cases
-    ([§32](#32-switch-statements)) stops too, until #9435 builds rule 4.6; then a missing value counts as `null` there as
-    well, and the `switch` goes on to `default` unless a case takes `null`.
+- A test always answers, also where a step on the path it tests leads to nothing: a property, a dict key or a list index
+  that is missing, a negative index, or the `first`, `last` or `random` of an empty list or set. The tested paths are
+  the value of `is` and `is not`, each side of `==` and `!=`, and the value of a `switch`
+  ([§32](#32-switch-statements)). What is missing counts as `null` there
+  ([ADR 0021](../decisions/0021-static-types.md) rule 4.6, which also says how a misspelled name is caught). So with an
+  `s` that has no `volume`, `s.volume is integer`, `s.volume is not null` and `s.volume == 5` are `false`, and
+  `s.volume is integer?`, `s.volume is null` and `s.volume != 5` are `true`; two missing things are equal; and a
+  `switch` goes on to `default` unless a case takes `null`. The rest of the path does not run: in
+  `rows[9][next()] == 5`, `next()` is not called when `rows` has no index 9. The other side of `==` still runs.
+  - Any other use of something missing still stops the script: `game["score"] > 5`, a bare `if game["met"]`,
+    `let mood = game["mood"]`, a call's argument, and a calculation on a tested path, as in
+    `game["score"] + 1 == 4` or `toys["x${names[9]}"] is integer`. `game["met"] == true` goes on.
+  - The steps of a key that is itself a path answer too, as in `toys[names[9]] is integer`.
   - A step on a value of another type still stops the script, such as a property of a number or of `null`
     ([ADR 0021](../decisions/0021-static-types.md) rule 4.6 says what replaces this when #7927 builds it), and so does an
     index that is not a whole number. A property that the compiler knows is missing is still a compile error
@@ -2542,8 +2543,8 @@ Only `player`, which has no block, takes a custom property from an assignment ([
 A read or store, including `+=` and `-=`, is a compile error when every receiver it can reach lacks the property.
 The error names the properties the receiver can have and, where known, points to its literal. For names known only
 when the script runs, use a dict ([§40](#40-dictionaries)). Where some receiver it can reach may lack the property,
-the compiler warns and checks the receiver when the script runs, but for a read that `is` tests, which answers
-([§13](#type-tests-and-narrowing)); where every one has it, no warning is given:
+the compiler warns and checks the receiver when the script runs, but for a read on a tested path, where the test
+answers ([§13](#type-tests-and-narrowing)); where every one has it, no warning is given:
 
 ```text
 say door.colour                    // compile error that names name and locked
@@ -2842,7 +2843,7 @@ Runtime behavior:
 - `removeFirst()` and `removeLast()` on an empty list raise a runtime error, like `.first` and `.last`. `.first`,
   `.last`, `.random`, `removeFirst()`, and `removeLast()` on a list that the compiler can prove is empty at that use
   are compile errors ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)); a list that may be empty keeps
-  the runtime error. Except on a tested path ([§13](#type-tests-and-narrowing)): a type test of `.first`, `.last` or
+  the runtime error. Except on a tested path ([§13](#type-tests-and-narrowing)): a test of `.first`, `.last` or
   `.random` of an empty list answers, also where the compiler can prove that it is empty.
 - `add(value)`, `addAll(other)`, `remove(value)`, `clear()`, `sort()`, `shuffle()`, and `reverse()` return `null`.
   Set `remove(value)` of an absent value is a no-op: the set stays unchanged and execution continues without an error
@@ -5689,6 +5690,8 @@ Rules:
 - Parentheses around the switched expression are optional.
 - The switched expression is evaluated once. The cases are then tested in source order, and only the first matching
   case runs. Cases do not fall through, and `break` is not used to end a case.
+- The switched value is a tested path ([§13](#type-tests-and-narrowing)): where it leads to something missing, it counts
+  as `null`.
 - Every `case` uses a required block.
 - A `case` lists one or more values separated by commas and matches when any of them matches.
 - A case value is a literal (text without `${...}`, a number, duration, or angle with an optional sign, `true`, `false`,
@@ -6685,8 +6688,8 @@ Its person fields are those of a speaker: `title`, `shortTitle`, `firstName`, `l
 `gender`, the terms, and the three name lists, as in `playerProfile.firstName`, `playerProfile.heShe`, and
 `playerProfile.petNames`. They read like a speaker's, so a term follows the profile's `gender` unless the profile sets
 it. The host gives them when the session starts, and the session keeps them, also across a checkpoint. Reading a field
-that the profile lacks fails when the script runs, except `alias`, which reads `""`, and except in a type test, which
-answers ([§13](#type-tests-and-narrowing)).
+that the profile lacks fails when the script runs, except `alias`, which reads `""`, and except on a tested path, where
+the test answers ([§13](#type-tests-and-narrowing)).
 
 `player.copyFrom(playerProfile)` replaces the player's person fields with the profile's: the name fields, `alias`,
 `gender`, the terms the profile sets explicitly, and copies of the name lists, so `player.petNames.add(...)` never
@@ -7387,10 +7390,11 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   written type widens to numbers. Values of different types need a declared union, such as `(integer | string) dict`.
   `T dict` is written like `T[]` and `T set`, and `dict` alone holds any values ([§13](#13-explicit-types)).
 - **Missing keys:** reading or removing a key that the dict does not have is runtime error `TSR061`, which names the
-  check, such as `Dictionary has no key "collar". Check toys.contains(name) first.` A missing key that the compiler can
-  prove is missing is a compile error ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in
-  `dict{ a: 1 }["b"]`. Where a key may be missing, check `contains(key)` first or read with `get`. A type test answers
-  for a missing key instead, and so do `==`, `!=` and `switch` when #9435 builds it ([§13](#type-tests-and-narrowing)).
+  check and, for most reads, `get`, such as `Dictionary has no key "collar". Check toys.contains(name) first, or give it
+  a value for when it is missing, with toys.get(name, default: …).` A missing key that the compiler can prove is missing
+  is a compile error ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in `dict{ a: 1 }["b"]`. Where
+  a key may be missing, check `contains(key)` first or read with `get`. `is`, `==`, `!=` and `switch` answer for a
+  missing key instead ([§13](#type-tests-and-narrowing)).
   `get(key, default: value)` gives `value` for a missing key. As for a list ([§16](#reading-an-element-with-a-default)),
   its `default:` is required and has the value type or is `null`: on an `integer dict`, `default: 0` gives an `integer`
   and `default: null` an `integer?`, and on a `string[] dict`, `default: []` gives a `string[]`; `default: "none"` is a
@@ -7401,14 +7405,14 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   from outside, `get` changes as [§16](#reading-an-element-with-a-default) says (#7927).
 - **A key that no line adds** (owner decision, 2026-12-30, #7927): the compiler knows every key that the dict of a
   variable can hold where the variable starts with a dict literal, each line that gives it a whole new dict writes a
-  literal, and it knows each key those lines and the assignments write. Another key is surely missing. `is`, `contains`,
-  and `get` with it give warning `TSV081`. Reading or removing it gives warning `TSV043`, which says that the Tease stops
-  there if it gets there; the compile error comes when #7927 builds it, for a line that can run
-  ([ADR 0021](../decisions/0021-static-types.md) rule 1.11). `==`, `!=`, and `switch` count as reading until #9435 lets
-  them go on. The message names the key that looks like it, if there is one. Two names look alike when they are near by
-  the rule for a name that is not known, and differ only in capitals or signs, or in one word; `day1` and `day2`, or
-  `roomA` and `roomB`, do not. Where a key may also come from outside or is computed, only such a look-alike is told, as
-  a hint in the editor. Not built: #7927, a dict that is a parameter, part of another value, or a copy.
+  literal, and it knows each key those lines and the assignments write. Another key is surely missing. `is`, `==`, `!=`,
+  `switch`, `contains`, and `get` with it give warning `TSV081`. Any other read of it, or removing it, gives warning
+  `TSV043`, which says that the Tease stops there if it gets there; the compile error comes when #7927 builds it, for a
+  line that can run ([ADR 0021](../decisions/0021-static-types.md) rule 1.11). The message names the key that looks like
+  it, if there is one. Two names look alike when they are near by the rule for a name that is not known, and differ only
+  in capitals or signs, or in one word; `day1` and `day2`, or `roomA` and `roomB`, do not. Where a key may also come from
+  outside or is computed, only such a look-alike is told, as a hint in the editor. Not built: #7927, a dict that is a
+  parameter, part of another value, or a copy.
 - **Iteration:** `for key in toys` goes through the keys, and `for key, value in toys` through the keys with a copy of
   each value, as they were when the loop started ([§23](#23-loops)), so changing the dict inside the loop is safe.
 - **Equality:** two dicts are equal (`==`) when they have the same keys with equal values, in any order. A dict and an
