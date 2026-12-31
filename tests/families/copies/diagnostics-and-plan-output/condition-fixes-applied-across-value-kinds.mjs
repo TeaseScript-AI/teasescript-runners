@@ -13,7 +13,7 @@ const READS = {
   "variable-index": "grove[pos].petal",
   computed: "grove[pos + 0].petal",
   "call-path": "bloom().petal",
-  "nested-random": "grove.random().petal",
+  "nested-random": "grove.random.petal",
   parenthesized: "(grove[0]).petal",
 };
 const condition = (petal, test, read) => {
@@ -59,11 +59,11 @@ const applied = [
   ["join-operand", 'let petal = 19\nsay "Petals: ${petal + 3}"\nexit\n'],
   [
     "mixed-store",
-    'let audience: speaker | object = player\nif [true, false].random() { audience = {title: "Other"}\nsay "object" } else { say "speaker" }\naudience.orchid = 19\nsay "done"\nexit\n',
+    'let audience: speaker | object = player\nif [true, false].random { audience = {title: "Other"}\nsay "object" } else { say "speaker" }\naudience.orchid = 19\nsay "done"\nexit\n',
   ],
   [
     "mixed-method",
-    'let audience: speaker | object = player\nif [true, false].random() { audience = {title: "Other"}\nsay "object" } else { say "speaker" }\naudience.clear()\nexit\n',
+    'let audience: speaker | object = player\nif [true, false].random { audience = {title: "Other"}\nsay "object" } else { say "speaker" }\naudience.clear()\nexit\n',
   ],
   [
     "pure-method",
@@ -87,5 +87,5 @@ export const checks = ["publication"];
 export const recorded = {
   commands: [["node applied.mjs <root>", "R/astra-m4-s8d-review-r4.md:75"]],
   sources: 46,
-  sha256: "897c0be9bf20c49b11bcc39f218522b2aeb85dd493fec4c5a9351ebd4b2755a7",
+  sha256: "bcf485296c4f473975f7830ee8fb2a7d898f530c8a2dd480d69f768f8ce0cfc9",
 };

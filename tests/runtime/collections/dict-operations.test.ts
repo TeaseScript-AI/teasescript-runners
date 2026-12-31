@@ -130,7 +130,7 @@ test("a key the dict does not have fails, gives false, gives the default, or is 
     adds: 'dict{ "collar": 1, "gag": 2, "cuffs": 9 }',
   };
   // (drawn, so that the compiler does not know the key)
-  const key = 'let key = ["cuffs"].random()\n';
+  const key = 'let key = ["cuffs"].random\n';
   for (const name of NAMES) {
     const behaviour = contract(name).missing;
     if (behaviour === undefined) continue;

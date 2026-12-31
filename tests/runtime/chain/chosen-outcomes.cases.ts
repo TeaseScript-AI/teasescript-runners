@@ -179,7 +179,7 @@ const EXPRESSIONS: readonly ExpressionDraw[] = [
   },
   {
     kind: "collectionRandom",
-    expression: '["a", "b"].random()',
+    expression: '["a", "b"].random',
     show: marked,
     support: { kind: "candidates", candidates: ["a", "b"] },
     chosen: index(1),
@@ -560,7 +560,7 @@ const REPEATS: readonly DrawCase[] = [
 const START_VALUES: readonly DrawCase[] = [
   // A load whose name is computed, so the compiler cannot tell the start value draws (`TSV055`).
   {
-    file: 'global pick = (load "pi" + "cks", default: ["a", "b"]).random()',
+    file: 'global pick = (load "pi" + "cks", default: ["a", "b"]).random',
     kind: "collectionRandom" as const,
   },
   {
@@ -584,7 +584,7 @@ const START_VALUES: readonly DrawCase[] = [
 
 /**
  * A prepared path's draws, where it is assigned through (`rows… [0] = "z"`) and where it is a method's receiver
- * (`rows… .add("z")`): its own `.random()` step, and a key whose value the compiler admits as an index or a dict key.
+ * (`rows… .add("z")`): its own `.random` step, and a key whose value the compiler admits as an index or a dict key.
  */
 const KEYED: readonly {
   readonly kind: RandomDrawKind;
@@ -597,8 +597,8 @@ const KEYED: readonly {
   {
     kind: "collectionRandom",
     rows: '[["a"], ["b"]]',
-    step: ".random()",
-    anchor: "rows.random()",
+    step: ".random",
+    anchor: "rows.random",
     read: (at) => `rows[${at === "a" ? 0 : 1}]`,
     support: {
       kind: "candidates",
@@ -754,7 +754,7 @@ const FUNCTION_START =
 const ROUNDS_ONLY =
   "a repeat round is drawn where its round ends: at catch-up, a `remaining` set to zero or a pause";
 const NO_KEY =
-  "a prepared path's own draw is its `.random()` step or a key, and this kind gives no index or dict key the compiler admits; nested in a key's `${…}` it is drawn as in any expression (chosen-outcomes-host.test.ts)";
+  "a prepared path's own draw is its `.random` step or a key, and this kind gives no index or dict key the compiler admits; nested in a key's `${…}` it is drawn as in any expression (chosen-outcomes-host.test.ts)";
 
 /** Each kind and place that has no case, with the reason. */
 export const IMPOSSIBLE: readonly Impossible[] = [

@@ -118,7 +118,7 @@ export interface StoreEntries {
     earlier: PendingReference,
   ): PendingReference | undefined;
   /**
-   * The property step `K.name` of `target`'s path (`prepareStep`): a list's `first`, `last` or `random()`, drawn here, an
+   * The property step `K.name` of `target`'s path (`prepareStep`): a list's `first`, `last` or `random` (drawn here) an
    * index step; a set's member and a message handle's text a detached copy; else as the `property` entry, with its
    * failures at `P`. Whether the step was there: `false` only with `K.tested`, where that entry gives `undefined`, and
    * `target` is then good for its `release` alone.

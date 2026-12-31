@@ -183,7 +183,7 @@ test("a start value uses only literals, earlier globals, operators, and load", a
       {
         path: "main.tease",
         source:
-          'global picks = [1, 2]\nglobal pick = picks.random()\nglobal shown = "${picks}"\nexit',
+          'global picks = [1, 2]\nglobal pick = picks.random\nglobal shown = "${picks}"\nexit',
       },
     ]),
     [
@@ -195,7 +195,7 @@ test("a start value uses only literals, earlier globals, operators, and load", a
     compiledPlan([
       {
         path: "main.tease",
-        source: 'global pick = (load "pi" + "cks", default: [1, 2]).random()\nexit',
+        source: 'global pick = (load "pi" + "cks", default: [1, 2]).random\nexit',
       },
     ]),
   );

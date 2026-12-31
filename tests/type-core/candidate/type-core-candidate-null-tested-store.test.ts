@@ -171,12 +171,12 @@ const NUMBERS: readonly Assigned[] = [
   ],
   [
     "an integer a test of another place proved, beside null",
-    "let v: number? = null\nlet c = 1\nif n is integer {\nlet xs = [n, null]\nif v == null {\nv = xs.random()\nc = v\n}\n}\nc = other\nsay c\nexit\n",
+    "let v: number? = null\nlet c = 1\nif n is integer {\nlet xs = [n, null]\nif v == null {\nv = xs.random\nc = v\n}\n}\nc = other\nsay c\nexit\n",
     [[7.25, "said 7.25"]],
   ],
   [
     "an integer a test of v before the assignment proved",
-    "let v: number? = null\nlet c = 1\nif n is integer {\nlet xs = [n, null]\nif v is integer? {\nif v == null {\nv = xs.random()\nc = v\n}\n}\n}\nc = other\nsay c\nexit\n",
+    "let v: number? = null\nlet c = 1\nif n is integer {\nlet xs = [n, null]\nif v is integer? {\nif v == null {\nv = xs.random\nc = v\n}\n}\n}\nc = other\nsay c\nexit\n",
     [[7.25, "said 7.25"]],
   ],
   [

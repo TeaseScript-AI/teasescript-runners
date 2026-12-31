@@ -123,7 +123,7 @@ export function* provedThroughParts(
 /**
  * #4440: the kinds the proof query allows a read's value (`provedRead`, `rest` below it): the parts that hold at the
  * read (`NarrowingProofs.partsAt`, `holds`, no store preserving) conjoined; `null` where none holds or a step reads an
- * element no step names (a computed index, `.random()`), or where a live store outside block code writes a
+ * element no step names (a computed index, `.random`), or where a live store outside block code writes a
  * selection-named step as a property (`o.last = …`), which no event of the path's key holds (`provedFits`, #4960).
  */
 export function* provedAllowed(
