@@ -150,13 +150,7 @@ function opened(
     const player = usePlayerSession({
       bridge,
       keptSessions: { ...memoryKeptSessionStore(), session },
-      scriptStorage: {
-        scope: SCOPE,
-        load: async () => [],
-        write: async () => {},
-        replace: async () => {},
-        clear: async () => {},
-      },
+      scriptStorage: { scope: SCOPE, load: async () => [] },
       savedDataSettings: "parent",
       openParentTransfer: async () => false,
       showParentTheme: async () => {},

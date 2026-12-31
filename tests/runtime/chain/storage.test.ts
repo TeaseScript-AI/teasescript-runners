@@ -529,6 +529,19 @@ test("the projection keeps a storage write's owner: one owned by another instruc
   assert.notDeepEqual(projectEvents([request(1)]), projectEvents([request(4)]));
 });
 
+test("the saved values a host reads are a copy: the session keeps its own (ADR 0025 §4)", async () => {
+  const { running } = await stoppedAt("storage-default-waits", {
+    ...LOCAL,
+    scriptStorage: stored({ other: { kind: "list", items: [1] } }),
+  });
+  const [entry] = running.savedValues();
+  assert.deepEqual(entry, { key: "other", value: { kind: "list", items: [1] } });
+  const value = entry?.value;
+  assert.ok(typeof value === "object" && value !== null && value.kind === "list");
+  assert.throws(() => Object.assign(value.items, [99]), TypeError);
+  assert.deepEqual(running.savedValues(), [entry]);
+});
+
 test("a fork's storage is its own: an edit of one leaves the other as it was", async () => {
   // Stopped at the ask in the first load's default.
   const { running } = await stoppedAt("storage-default-waits", {

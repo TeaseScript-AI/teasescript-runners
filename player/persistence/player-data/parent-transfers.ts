@@ -21,6 +21,7 @@ import {
   DebugUnavailable,
   readPlayerTransferFile,
   readPlayerTransferText,
+  refuseOtherValues,
   restoreRefusal,
 } from "../session-transfer-read.js";
 import {
@@ -68,7 +69,7 @@ import type {
   Scope,
   ScopeCut,
 } from "./database.js";
-import { storedEntries } from "./frame-stores.js";
+import { savedValuesOf, storedEntries, storedText } from "../script-storage.js";
 
 /**
  * An import whose review the saved data moved past (a Clear, a keep, a save or another import since) is refused, and its
@@ -130,7 +131,8 @@ type SessionReview = { -readonly [K in keyof SessionImportReview]: SessionImport
 interface OfferedSession {
   readonly save: string;
   readonly events: readonly PlayerEvent[];
-  readonly values: ScopeCut["values"];
+  /** Those its save holds, which its import checks and its Continue brings back. */
+  readonly values: ReadonlyMap<string, string>;
   readonly references: ReadonlySet<string>;
 }
 
@@ -170,7 +172,8 @@ export function parentTransfers(host: TransferHost) {
    * The export's view at one commit (`PlayerData.exportCatalogue`, design round 2 on #5800): each Tease of the player
    * with saved values, the shown one first, and the shown Tease's kept session, the last point the Playroom kept. That
    * is offered unless `refused` (the frame's lasting reason), its events fail their check or include an ending (`none`; a
-   * keep may hold one before its last), or the hallway would not offer its Continue (`none`; `continuable`).
+   * keep may hold one before its last), the hallway would not offer its Continue (`none`; `continuable`), or the saved
+   * values its save holds cannot be read (`none`).
    */
   async function exportView(refused: string | null, none: string): Promise<ExportView> {
     const offered: { session?: OfferedSession } = {};
@@ -184,9 +187,13 @@ export function parentTransfers(host: TransferHost) {
         if (events === null || events.some(endsSession)) return references;
         if (!continuable(host.build, scope.room, keptRevision, { ...session, ended: false }))
           return references;
-        for (const reference of capturedMediaReferencesIn(session.save, events))
-          references.add(reference);
-        offered.session = { save: session.save, events, values, references };
+        const saved = host.build.openSave(session.save);
+        const held = "refusal" in saved ? null : savedValuesOf(saved.state);
+        if (held === null) return references;
+        const named = capturedMediaReferencesIn(session.save, events);
+        for (const reference of valueReferences([...held])) named.add(reference);
+        for (const reference of named) references.add(reference);
+        offered.session = { save: session.save, events, values: held, references: named };
         return references;
       },
     );
@@ -476,6 +483,7 @@ export function parentTransfers(host: TransferHost) {
           kind: "start",
           from: 0,
           base: null,
+          changed: [],
           identity: host.build.identity,
           save: checkpointJson,
           events: events.map((event) => JSON.stringify(event)),
@@ -501,7 +509,7 @@ export function parentTransfers(host: TransferHost) {
     } catch (error) {
       throw restoreRefusal(error, checkpointJson);
     }
-    const values = valueRows(transfer.entries);
+    refuseOtherValues(transfer.entries, [...keep.values]);
     const made: SessionReview = {
       transfer: read,
       name: transfer.name ?? host.title,
@@ -510,12 +518,7 @@ export function parentTransfers(host: TransferHost) {
     sessionReviews.set(made, {
       reviewed: { keptRevision: cut.keptRevision, savedRevision: cut.savedRevision },
       operationId: randomUuid(),
-      candidate: {
-        keep,
-        values,
-        files,
-        digest: digestOf(["session.import", checkpointJson, values]),
-      },
+      candidate: { keep, files, digest: digestOf(["session.import", checkpointJson]) },
     });
     return made;
   }
@@ -632,9 +635,7 @@ async function savedDataCandidate(
 }
 
 const valueRows = (entries: readonly RuntimeScriptStorageEntrySnapshot[]) =>
-  entries.map(
-    (entry) => [entry.key, serializeValidatedRuntimeJson({ v: 1, value: entry.value })] as const,
-  );
+  entries.map((entry) => [entry.key, storedText(entry.value)] as const);
 
 /** The photos and files the stored values name. */
 function valueReferences(values: ScopeCut["values"]): Set<string> {

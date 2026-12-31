@@ -258,6 +258,11 @@ class GeneratedPlayerRunner {
     return this.#session.exportSave();
   }
 
+  /** The script's saved values as the session holds them. */
+  savedValues() {
+    return this.#session.savedValues();
+  }
+
   /** Begins its recording at its state now (#3040); one whose state cannot be saved begins frozen, unavailable. */
   beginRecording(): void {
     this.#recorder = CallRecorder.begin(this.#recorded);

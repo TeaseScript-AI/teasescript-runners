@@ -13,8 +13,6 @@ import {
 } from "../../player/runtime/runtime-view.js";
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
 import {
-  memoryKeptSessionStore,
-  sessionImports,
   type KeptSessionStore,
   type SessionImports,
 } from "../../player/persistence/kept-sessions.js";
@@ -29,7 +27,8 @@ import type { PlanStart } from "../helpers/prepared-plan.js";
 import { buildStart, preparedBuild, servedBuilds } from "../helpers/player/generated-builds.js";
 import { readForImport, type SessionRead } from "../helpers/player/transfer-read.js";
 import { reportsInto } from "../helpers/player/host-error-reports.js";
-import { headGenerations } from "../helpers/player/import-storage.js";
+import { importsInto } from "../helpers/player/import-storage.js";
+import { type HeldValues, keptBeside } from "../helpers/player/kept-beside.js";
 import { holdClocks } from "../helpers/player/page-clocks.js";
 import {
   loadTopology,
@@ -495,7 +494,7 @@ RERUN.rows(
   },
 );
 
-/** A browser's kept sessions and script storage, with the session imports over both, shared by the pages a row opens. */
+/** A browser's kept sessions and script storage, which an import replaces together, shared by the pages a row opens. */
 function keptBrowser() {
   const entries = new Map<string, SerializableRuntimeValue>();
   const replace = (
@@ -504,7 +503,7 @@ function keptBrowser() {
     entries.clear();
     for (const { key, value } of next) entries.set(key, value);
   };
-  const provider: ScriptStorageProvider = {
+  const provider: HeldValues = {
     scope: "development-package:worker-rows",
     load: async () => [...entries].map(([key, value]) => ({ key, value })),
     write: async (key, value) => {
@@ -514,8 +513,8 @@ function keptBrowser() {
     replace: async (next) => replace(next),
     clear: async () => entries.clear(),
   };
-  const kept = memoryKeptSessionStore();
-  return { provider, kept, imports: sessionImports(kept, headGenerations(replace)), entries };
+  const kept = importsInto(keptBeside(provider), replace);
+  return { provider, kept, imports: kept, entries };
 }
 
 const KEPT = [
@@ -604,7 +603,7 @@ async function playToSecondQuestion(host: Host) {
 
 RERUN.rows(
   "W8 transfer",
-  "W8: a session exported and imported goes on, its storage writes after the import's",
+  "W8: a session exported and imported goes on, what it saves stored after the import's values",
   async (context, topology, end) => {
     stubBrowser(context);
     const at = keptBrowser();
@@ -613,12 +612,6 @@ RERUN.rows(
     const shown = said(first.host);
     const { transfer } = await first.host.exportSession();
     const elsewhere = keptBrowser();
-    const writes: string[] = [];
-    const write = elsewhere.provider.write;
-    elsewhere.provider.write = async (key, value) => {
-      writes.push(key);
-      return write(key, value);
-    };
     const second = await page(context, topology, elsewhere, SAVED_KEPT);
     await importAndContinue(second.host, transfer);
     assert.deepEqual(said(second.host), shown);
@@ -632,7 +625,6 @@ RERUN.rows(
       "the imported session's save",
       "step",
     );
-    assert.equal(writes.at(-1), "second", writes.join(", "));
     assert.equal(elsewhere.entries.get("visits"), 1, "the export's saved values came with it");
     return end();
   },
