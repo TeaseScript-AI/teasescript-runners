@@ -143,6 +143,36 @@ The host sends a strong `ETag` on release media and honors matching `If-Range` s
 clip, though Chromium needed the server again before playing any of a partly received clip.
 When the server does not answer, that clip and uncached media get the existing sound or image notice and the script goes on.
 
+## Prepared publications
+
+The playground server compiles a package when its first visitor asks for it, which takes more than ten seconds for the
+largest converted ones, and keeps the last 16 it made in memory. A host whose packages are played can make them before
+(#9544):
+
+```shell
+node dist/playground/launch.js --prepare PACKAGES_ROOT FOLDER [ID…]
+PLAYGROUND_PACKAGES=PACKAGES_ROOT PLAYGROUND_PUBLICATIONS=FOLDER node dist/playground/launch.js
+```
+
+The first publishes the named packages, or all, in both forms, and several runs may fill one `FOLDER` side by side. A
+server uses a publication only where the same build made it, of the package's scripts, image tags and media paths as
+they are now, and compiles any other package as it does without the folder. The build and the folder may each be moved
+as a whole. Nothing removes what an earlier build made.
+
+`playground/launch.ts` names a build by Node's version, by what each import of the server resolved to, and by the text
+Node loaded for each file, imported JSON included. This holds for a program started as shown above; a tool that is
+loaded before it must stay visible in Node's options. Where the build has no name, the run that prepares ends with
+status 1 and the server compiles every package, and each says why on standard error:
+
+- Node was started with options, or with `NODE_OPTIONS` other than one `--max-old-space-size=N`; another program
+  imported it; or `server.js` was started itself.
+- A file of the build is neither an ES module nor JSON, is loaded by `require`, or is not found or cannot be read when
+  it is imported.
+- A module is imported only after the start. This is said when it happens: from then on the server compiles, and
+  nothing more is prepared.
+
+A name holds no setting: code that makes a publication may read none, neither from a file nor from the environment.
+
 ## What a host gives the parent page
 
 A host that frames the Playroom ([the parent's port](../DATA-AND-API.md#the-parents-port)) gives its parent page, from

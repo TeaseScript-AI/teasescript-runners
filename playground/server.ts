@@ -23,8 +23,12 @@ import {
 import { gzipped, Kept, PublishedTeases, publishedForm } from "./published-script.js";
 import { latestRelease, releaseAnswer, releaseFolder } from "./package-releases.js";
 import { framedListener, parentListener } from "./parent-host.js";
+import { PublicationStore, type RunningBuild } from "./publication-store.js";
 import { compileWorkspaceSource, type WorkspaceResult } from "./workspace/controller.js";
 import { playgroundCertificate, playgroundCertificateNames } from "./tls.js";
+
+// (in this graph, so that a run that prepares and a server are one build: `launch.ts`)
+export { preparePublications } from "./prepare-publications.js";
 
 export interface PlaygroundServerOptions {
   readonly projectRoot?: string;
@@ -40,6 +44,10 @@ export interface PlaygroundServerOptions {
    * cannot be combined with `packageRoot`.
    */
   readonly packagesRoot?: string;
+  /** A folder with publications of `packagesRoot`'s packages, made before (`prepare-publications.ts`). */
+  readonly publications?: string;
+  /** What `publications` are looked up by: only `launch.ts` can name it. Without it none is used. */
+  readonly build?: RunningBuild;
 }
 
 export interface StartPlaygroundServerOptions extends PlaygroundServerOptions {
@@ -81,7 +89,19 @@ function playgroundRequestListener(options: PlaygroundServerOptions): RequestLis
     lastCompileResult: null,
     resultRevision: null,
   };
-  const teases = new PublishedTeases();
+  const store =
+    options.publications === undefined
+      ? null
+      : new PublicationStore(
+          resolve(options.publications),
+          options.build ?? (() => ({ reason: "dist/playground/launch.js did not start this" })),
+        );
+  const unused = store?.unused ?? null;
+  if (unused !== null)
+    process.stderr.write(
+      `The publications in '${options.publications}' are not used, and a package compiles at its first visit: ${unused}.\n`,
+    );
+  const teases = new PublishedTeases(undefined, store);
   const assets = new Kept<Buffer>(KEPT_ASSETS);
 
   return (request, response) => {
@@ -118,10 +138,12 @@ export async function startPlaygroundServer(
   if (packageRoot !== undefined && packagesRoot !== undefined) {
     throw new TypeError("Set PLAYGROUND_PACKAGE or PLAYGROUND_PACKAGES, not both.");
   }
+  const publications = nonEmpty(options.publications ?? process.env.PLAYGROUND_PUBLICATIONS);
   const playroom = playgroundRequestListener({
     ...options,
     ...(packageRoot === undefined ? {} : { packageRoot }),
     ...(packagesRoot === undefined ? {} : { packagesRoot }),
+    ...(publications === undefined ? {} : { publications }),
   });
   const https = options.https ?? process.argv.includes("--https");
   const parentPort =

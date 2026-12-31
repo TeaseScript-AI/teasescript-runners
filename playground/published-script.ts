@@ -20,12 +20,13 @@ import { GenerationRefused } from "../src/compiler/javascript/refusal.js";
 import type { InstructionPlan } from "../src/plan/model.js";
 import { createSourceDebugSidecar } from "../src/source-debug-sidecar.js";
 import type { PackageCatalog } from "./package-catalog.js";
+import type { PublicationStore } from "./publication-store.js";
 
 /*
  * The playground server's published Teases (#2708): a temporary proof of concept, which a real publication replaces, in
  * which the server compiles a development package, so that the Playroom compiles nothing. A publication is made from the
- * catalog of one read of the package's files and kept, compressed, until those files change or the bound below pushes it
- * out; nothing is written to the package.
+ * catalog of one read of the package's files, or found in the store of those made before (`publication-store.ts`), and
+ * kept, compressed, until those files change or the bound below pushes it out; nothing is written to the package.
  */
 
 /**
@@ -37,7 +38,7 @@ const KEPT_PACKAGES = 16;
 
 export const gzipped = promisify(gzip);
 
-type Form = "release" | "debug";
+export type Form = "release" | "debug";
 
 /** Why a package has no build in a form. */
 interface Unbuilt {
@@ -69,14 +70,16 @@ export class PublishedTeases {
    * only, since the plan of a large package is large in memory.
    */
   #last: { readonly key: string; readonly compilation: PlayerCompilation } | null = null;
+  readonly #store: PublicationStore | null;
 
-  constructor(capacity = KEPT_PACKAGES) {
+  constructor(capacity = KEPT_PACKAGES, store: PublicationStore | null = null) {
     this.#kept = { release: new Kept(capacity), debug: new Kept(capacity) };
+    this.#store = store;
   }
 
   /**
    * The publications of package `id` with `catalog`, by form, each as `Kept.get` gives it; where one has no build, the
-   * reason is written to the server's standard error, as it is made. The files are called after `id`.
+   * reason is written to the server's standard error, as it is made or found. The files are called after `id`.
    */
   of(id: string, catalog: PackageCatalog): (form: Form) => Promise<Publication> {
     const key = catalogKey(catalog);
@@ -85,9 +88,10 @@ export class PublishedTeases {
     const get = (form: Form): Promise<Publication> =>
       this.#kept[form].get(id, key, async () => {
         const made =
-          form === "release"
+          (await this.#store?.read(id, key, form)) ??
+          (form === "release"
             ? await releasePublication(tease, catalog, compiled())
-            : await debugPublication(tease, (await get("release")).build, compiled);
+            : await debugPublication(tease, (await get("release")).build, compiled));
         if ("reason" in made.build) process.stderr.write(`Package '${id}': ${made.build.reason}\n`);
         return made;
       });
@@ -185,7 +189,8 @@ async function published(
   return { build: "named" in build ? build.named : build, files: new Map(files) };
 }
 
-function catalogKey(catalog: PackageCatalog): string {
+/** What a publication is made of besides the package's name, and the build that makes it. */
+export function catalogKey(catalog: PackageCatalog): string {
   return createHash("sha256").update(JSON.stringify(catalog)).digest("hex");
 }
 
