@@ -1389,7 +1389,7 @@ export class Parser {
             : (statementStartMessage(this.tokens, start) ?? UNKNOWN_STATEMENT),
           expression.span,
         );
-        // `yes` in `[askForm "Ready?",` with `yes:` below it, whose name the line above has reported.
+        // `yes` in `[askBoolean "Ready?",` with `yes:` below it, whose name the line above has reported.
         if (this.shared.unknownNames.has(expression.span.start.offset))
           this.shared.followUps.add(this.diagnostics.at(-1)!);
         this.synchronizeStatement();
@@ -1418,7 +1418,7 @@ export class Parser {
 
   /**
    * The expression before the block of `if`, `while`, `repeat`, `for`, or `switch`, where the block's `{` ends a compact
-   * interaction, so `if askChoice { ... }` asks without a question.
+   * interaction, so `if askBoolean { ... }` asks without a question.
    */
   public parseBlockHead(): Expression | null {
     const enclosing = this.blockEndsCompactInteraction;

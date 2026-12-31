@@ -62,7 +62,7 @@ export const cases = (() => {
         name: `loop-load-${n}`,
         source: [
           pre,
-          'let flag = askChoice "go"',
+          'let flag = askBoolean "go"',
           `let wide = [${many(n, () => 'load("k", default: hostValue)', ", ")}]`,
           "while flag {",
           reads(3, "wide[0]", true),
@@ -122,5 +122,5 @@ export const recorded = {
     ["node family1297.mjs <tree> <out>", "<evidence>/1417/a0abf39f0/tools/queue-evidence.sh:29"],
   ],
   sources: 270,
-  sha256: "40e642ea1a17ec7b1269abd81fd78fc73c14237ce7ba2bd60605ca8e04380efb",
+  sha256: "4557602e9deb83d982b536cdced0447878fe5fa575672bba7963ac84cc703bf2",
 };
