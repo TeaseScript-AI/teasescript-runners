@@ -152,6 +152,7 @@ interface RegisteredHandler {
   readonly block: Block;
   readonly owner: "timer" | "media" | "button";
   readonly selfHandle: string | null;
+  readonly higherLevel: boolean;
   /** Whether it is in a global function, directly or through other blocks. */
   readonly global: boolean;
 }
@@ -716,9 +717,10 @@ export class InstructionCompiler {
     block: Block,
     owner: "timer" | "media" | "button",
     selfHandle: string | null,
+    higherLevel: boolean,
   ): number {
     const id = this.#functionIdBase + this.declarations.length + this.#handlers.length + 1;
-    this.#handlers.push({ block, owner, selfHandle, global: this.#global });
+    this.#handlers.push({ block, owner, selfHandle, higherLevel, global: this.#global });
     return id;
   }
 
@@ -744,6 +746,7 @@ export class InstructionCompiler {
     this.functions.push({
       id,
       handler: registered.owner,
+      ...(registered.higherLevel ? { higherLevel: true } : {}),
       global: registered.global,
       selfHandle: registered.selfHandle,
       name:

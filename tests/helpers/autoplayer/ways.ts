@@ -11,7 +11,6 @@ import {
   isWatched,
   LONG_MS,
   type Past,
-  WATCH_OF,
   type Witness,
 } from "../../../autoplayer/earlier.js";
 import { lineOf, placeIn, type Script } from "../../../autoplayer/engine.js";
@@ -22,23 +21,13 @@ import {
   hashOf,
   type Input,
   type Payload,
-  UNWATCHED,
   watchedBy,
   World,
 } from "../../../autoplayer/world.js";
 import type { FormField, FormUi } from "../../../src/plan/model.js";
 import type { RandomDrawView } from "../../../src/runtime/random/random-control.js";
 import { checkedOutcome, type RandomOutcome } from "../../../src/runtime/random/random-kinds.js";
-import {
-  callsTold,
-  isLookOf,
-  isPlayOf,
-  nameOf,
-  nameTold,
-  OwnWatch,
-  type Play,
-  type Seen,
-} from "./looks.js";
+import { callsTold, isLookOf, isPlayOf, OwnWatch, type Play, type Seen } from "./looks.js";
 
 const placeText = (script: Script, place: number): string =>
   lineOf(script, Math.floor(Math.max(0, place) / 2));
@@ -245,7 +234,7 @@ function phraseOf(act: Act): string {
     case "import":
       return `${act.act} ${JSON.stringify(act.text)}`;
     case "password":
-      return `type the password${act.text === null ? "" : ` ${JSON.stringify(act.text)}`}`;
+      return `type the password ${JSON.stringify(act.text)}`;
     case "press": {
       const how = {
         button: "press",
@@ -375,7 +364,6 @@ const callsOf = (drawn: Drawn | null): string =>
 function holdCalls(world: World, by: Witness["by"], isOwn: boolean, watch: OwnWatch | null): void {
   if (watch !== null) {
     const [path] = placeText(world.script, world.place).split(/:(?=\d+$)/u);
-    watch.stands(world.session);
     const isSame = JSON.stringify(watch.by(path!)) === JSON.stringify(callsTold(by));
     wanted(isSame, "other calls led there");
     return;
@@ -595,7 +583,7 @@ function walk(
   for (const each of steps)
     if (isLeftOut(each) || each.input.do === "start") done.at(-1)!.push(each);
     else done.push([each]);
-  return watchedBy(watch?.watches ?? UNWATCHED, () => {
+  return watchedBy({ save: watch, collect: null }, () => {
     let world: World | null = null;
     for (const [at, some] of done.entries()) {
       if (watch !== null) watch.step = at;
@@ -651,30 +639,17 @@ function stand({ place, session, startedAt, stop }: World): string {
 
 /** Where a copy of `world` stands after `input`. */
 const doneBy = (world: World, input: Input): string =>
-  watchedBy(UNWATCHED, () => {
+  watchedBy({ save: null, collect: null }, () => {
     const copy = world.fork();
     copy.do(input);
     return stand(copy);
   });
 
-/** What is wrong with the way of `found`, of a play of `script`, and with what it proves, or `null`. */
+/** What is wrong with the way of `found`, of a play of `script`, or `null`. */
 function wrongIn(found: Found, script: Script): string | null {
-  const about = `${found.kind} at ${found.at}`;
-  if (found.evidence !== undefined && (found.changed !== undefined || !found.replayed))
-    return `${about}: called a proof, though its way was not played again`;
-  const problem = found.replayed ? wrongWayIn(found, script) : null;
-  if (problem !== null) return `${about}: ${problem}`;
-  const steps = found.steps.filter(({ input }) => input.do !== "start");
-  const unsaid = steps.flatMap((step, at) => wrongWords(step, found.way[at]) ?? []);
-  return unsaid.length > 0 || steps.length !== found.way.length
-    ? `${about}: its way does not say what its steps do: ${unsaid.join(", ")}`
-    : null;
-}
-
-/** What a play of the way of `found` meets that it does not tell, or `null`. */
-function wrongWayIn(found: Found, script: Script): string | null {
+  if (!found.replayed) return null;
   let last = false;
-  const watch = isWatched(found.kind) ? new OwnWatch(script, found.kind) : null;
+  const watch = isWatched(found.kind) ? new OwnWatch(script) : null;
   const see = (world: World): boolean => {
     last =
       watch === null
@@ -683,32 +658,32 @@ function wrongWayIn(found: Found, script: Script): string | null {
     return false;
   };
   const problem = walk(script, found.steps, watch, see, true);
-  return problem?.text ?? (last ? null : "its way does not end there");
+  const about = `${found.kind} at ${found.at}`;
+  if (problem !== null || !last)
+    return `${about}: ${problem?.text ?? "its way does not end there"}`;
+  const steps = found.steps.filter(({ input }) => input.do !== "start");
+  const unsaid = steps.flatMap((step, at) => wrongWords(step, found.way[at]) ?? []);
+  return unsaid.length > 0 || steps.length !== found.way.length
+    ? `${about}: its way does not say what its steps do: ${unsaid.join(", ")}`
+    : null;
 }
 
 /** Whether `seen` showed `found`, of this very script, where and as it tells. */
 const isShownBy = (found: Found, seen: Seen): boolean =>
   seen.at === found.at &&
-  seen.wrong.includes(found.part!) &&
+  seen.lost.includes(found.part!) &&
   isLookOf(found, seen) &&
   placeOf({ line: found.line!, column: found.column!, ...pick(found) }) === placeOf(found.look!);
 const pick = ({ twin }: Found): Pick<Site, "twin"> => (twin === undefined ? {} : { twin });
 
-/**
- * What a play of `script` can say of `found`, a watch's find in an earlier report, and all that is wrong on its way, by
- * `nameOf`. `isPast`: whether that look found it wrong past the parts that GOD looks at.
- */
+/** What a play of `script` can say of `found`, a watch's find in an earlier report, and all that is lost on its way. */
 function answerTo(
   found: Found,
   script: Script,
-): {
-  readonly answer: Past["state"];
-  readonly lost: ReadonlySet<string>;
-  readonly isPast?: boolean;
-} {
-  const watch = new OwnWatch(script, found.kind);
+): { readonly answer: Past["state"]; readonly lost: ReadonlySet<string> } {
+  const watch = new OwnWatch(script);
   const problem = walk(script, found.steps, watch, () => false, false);
-  const lost = new Set(watch.seen.flatMap((seen) => seen.wrong.map((part) => nameOf(seen, part))));
+  const lost = new Set(watch.seen.flatMap((seen) => seen.lost));
   const isKnown =
     found.replayed &&
     found.look?.by !== null &&
@@ -717,18 +692,16 @@ function answerTo(
     );
   const seen = watch.seen.find((each) => isLookOf(found, each));
   if (!isKnown || problem !== null || seen === undefined) return { answer: "unsure", lost };
-  if (seen.wrong.includes(found.part!)) return { answer: "same", lost };
-  const isRight = seen.wrong.length === 0 && seen.isWhole && !lost.has(nameTold(found));
-  const isPast = seen.past?.includes(found.part!) === true;
-  return { answer: isRight ? "gone" : "unsure", lost, isPast };
+  if (seen.lost.includes(found.part!)) return { answer: "same", lost };
+  return { answer: seen.lost.length === 0 && !lost.has(found.part!) ? "gone" : "unsure", lost };
 }
 
 /** Why `past`, a watch's find of an earlier report, cannot have its answer, or `null`. */
 function wrongAnswer(past: Past, script: Script): string | null {
   if (past.state === "unsure") return null;
   if (past.evidence !== 2) return `${past.kind} at ${past.at}: called ${past.state} without proof`;
-  const { answer, isPast = false } = answerTo(past, script);
-  return answer === past.state || (past.state === "same" && isPast)
+  const { answer } = answerTo(past, script);
+  return answer === past.state
     ? null
     : `${past.kind} at ${past.at}: called ${past.state}, and it is ${answer}`;
 }
@@ -744,21 +717,7 @@ interface Asked {
   readonly right: Past["state"];
 }
 
-const askOf = ({ changed, look, part, steps }: Found): string =>
-  JSON.stringify([part, look, steps, changed !== undefined]);
-
-/** What `findings` tell, by `nameOf`: what takes a value of GOD's own to show is no find of a play without one. */
-function namesOf(findings: readonly Found[]): Record<"all" | "ordinary", ReadonlySet<string>> {
-  const watched = findings.filter(({ kind }) => isWatched(kind));
-  const ordinary = watched.filter(({ changed }) => changed === undefined);
-  return { all: new Set(watched.map(nameTold)), ordinary: new Set(ordinary.map(nameTold)) };
-}
-
-/** The name by which a report tells what became of the fault that `found` is of. */
-const faultTold = ({ changed, column, kind, line, look, part, twin }: Found): string =>
-  kind === "save"
-    ? `save ${part}`
-    : JSON.stringify([kind, line, column, twin, look?.of, part, changed !== undefined]);
+const askOf = ({ look, part, steps }: Found): string => JSON.stringify([part, look, steps]);
 /** Whether a report by a GOD of `evidence` can prove `found`: both must be of one that kept the look. */
 const canProve = (found: Found, evidence: number | undefined): boolean =>
   evidence === 2 && found.evidence === 2 && found.replayed;
@@ -771,31 +730,26 @@ function wrongAnswers(
   script: Script,
   sources: readonly Partial<Report>[],
 ): string[] {
-  const { answers, earlier, findings, outcomes, watches } = report;
+  const { answers, earlier, findings, outcomes, replayed, watches } = report;
   const rows = earlier.filter(({ kind }) => isWatched(kind));
-  const isOn = (kind: Found["kind"]): boolean =>
-    isWatched(kind) && watches.some(({ name }) => name === WATCH_OF[kind]);
-  const names = namesOf(findings);
-  const faults = new Set(findings.filter(({ kind }) => isWatched(kind)).map(faultTold));
+  // The play was asked for none of them.
+  if (replayed.finds === 0) return rows.length > 0 ? ["finds that nobody asked for"] : [];
+  const isOn = watches.some(({ name }) => name === "save");
   const wrongs: string[] = [];
   const asked = new Map<string, Asked>();
   for (const { earlier: carried = [], findings: own = [], watchEvidence } of sources)
     for (const found of [...own, ...carried]) {
       if (!isWatched(found.kind)) continue;
-      // One that takes a value of GOD's own is there again, whatever way shows it.
-      if (found.changed !== undefined && faults.has(faultTold(found))) continue;
       const isAble = canProve(found, watchEvidence);
       const text = textAsked(found, watchEvidence);
       if (asked.has(text)) continue;
-      const { answer, lost } = isOn(found.kind)
-        ? answerTo(found, script)
-        : { answer: null, lost: [] };
+      const { answer, lost } = isOn ? answerTo(found, script) : { answer: null, lost: [] };
       const right = isAble && answer !== null ? answer : "unsure";
-      const look = JSON.stringify([faultTold(found), found.look, isAble]);
+      const look = JSON.stringify([found.part, found.look, isAble]);
       asked.set(text, { found, isAble, text, look, right });
-      for (const name of lost)
-        if (!names.ordinary.has(name))
-          wrongs.push(`on the way to ${found.at} is wrong too, and not found: ${name}`);
+      for (const part of lost)
+        if (!findings.some((each) => each.part === part))
+          wrongs.push(`on the way to ${found.at} is lost too, and not found: ${part}`);
     }
   const all = [...asked.values()];
   const kept = rows.map((row) => {
@@ -823,21 +777,20 @@ function wrongAnswers(
   for (const { findings: own = [], watchEvidence } of sources)
     for (const found of own) {
       if (!isWatched(found.kind)) continue;
-      const right = asked.get(textAsked(found, watchEvidence))?.right ?? "unsure";
+      const { right } = asked.get(textAsked(found, watchEvidence))!;
       const said = inOlder(found, report);
       if ((said === "same" || said === "gone" ? said : "unsure") !== right)
         wrongs.push(`${found.at}: a comparison calls it ${said}, and it is ${right}`);
     }
   if (Object.keys(answers).length > all.filter(({ isAble }) => isAble).length)
     wrongs.push("answers to finds that nobody can prove");
-  for (const fault of new Set(all.map(({ found }) => faultTold(found)))) {
-    const isOpen = ({ found, right }: Asked): boolean =>
-      right === "unsure" && faultTold(found) === fault;
-    const open = all.filter(isOpen).length;
-    const outcome = outcomes.find((each) => each.fault === fault);
-    const right = open > 0 ? "unsure" : faults.has(fault) ? undefined : "gone";
+  for (const part of new Set(all.map(({ found }) => found.part!))) {
+    const open = all.filter((each) => each.found.part === part && each.right === "unsure").length;
+    const isThere = findings.some((each) => each.part === part);
+    const outcome = outcomes.find(({ fault }) => fault === `save ${part}`);
+    const right = open > 0 ? "unsure" : isThere ? undefined : "gone";
     if (outcome?.state !== right || (outcome?.open ?? 0) !== open)
-      wrongs.push(`${open} finds of it are open, and the text tells ${outcome?.open}: ${fault}`);
+      wrongs.push(`${open} finds of it are open, and the text tells ${outcome?.open}: ${part}`);
   }
   return wrongs;
 }
@@ -848,15 +801,13 @@ function wrongKnown(
   { replayed }: Report,
   sources: readonly Partial<Report>[],
 ): string[] {
-  // A report that says it answers some, checked without them: nobody can say what those told.
+  // Without them nobody can say what an earlier report told.
   if (replayed.finds > 0 && sources.length === 0) return [];
   const before = sources.flatMap(({ findings: own = [], earlier = [] }) => [...own, ...earlier]);
-  const faults = new Set(before.map(faultTold));
+  const parts = new Set(replayed.finds > 0 ? before.map(({ part }) => part) : []);
   return findings
-    .filter((found) => (found.earlier === true) !== faults.has(faultTold(found)))
-    .map(
-      (found) => `called ${found.earlier === true ? "known" : "new"} wrongly: ${nameTold(found)}`,
-    );
+    .filter(({ earlier, part }) => (earlier === true) !== parts.has(part))
+    .map(({ earlier, part }) => `called ${earlier === true ? "known" : "new"} wrongly: ${part}`);
 }
 
 /** Why `past` cannot be called gone, or `null`. */
@@ -881,8 +832,8 @@ function wrongGone(past: Past, script: Script): string | null {
 
 /**
  * What is wrong with the ways and the answers of `report`, of a play of `script` that was given the earlier reports
- * `sources`, none where it had those off; `plays`, by `playsOf`: what its watches told of meanwhile. Whether play is past
- * a find where a way ends at a question or a draw, it does not know: tests of `verdict` hold that.
+ * `sources`; `plays`, by `playsOf`: what its watches told of meanwhile. Whether play is past a find where a way ends at a
+ * question or a draw, it does not know: tests of `verdict` hold that.
  */
 export function wrongWays(
   report: Report,
@@ -892,7 +843,7 @@ export function wrongWays(
 ): string[] {
   const { findings, earlier } = report;
   const watched = findings.filter(({ kind }) => isWatched(kind));
-  const names = namesOf(findings);
+  const parts = new Set(watched.map(({ part }) => part));
   const wrongs = [
     ...findings.map((found) => wrongIn(found, script)),
     ...earlier.map((past) =>
@@ -900,10 +851,8 @@ export function wrongWays(
     ),
     ...(sources.length === 0 ? [] : wrongAnswers(report, script, sources)),
     ...wrongKnown(watched, report, sources),
-    ...(plays ?? []).map(({ name, put }) =>
-      (put === null ? names.ordinary : names.all).has(name)
-        ? null
-        : `a play came to it, and it is not found: ${name}`,
+    ...[...new Set(plays?.map(({ part }) => part))].map((part) =>
+      parts.has(part) ? null : `a play lost it, and it is not found: ${part}`,
     ),
     ...watched.map((found) =>
       plays?.some((play) => isPlayOf(found, play)) === false
@@ -911,6 +860,5 @@ export function wrongWays(
         : null,
     ),
   ];
-  // Several plays come to the same.
-  return [...new Set(wrongs.filter((each) => each !== null))];
+  return wrongs.filter((each) => each !== null);
 }

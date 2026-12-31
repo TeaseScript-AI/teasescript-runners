@@ -5,13 +5,7 @@ import { join } from "node:path";
 import test, { after } from "node:test";
 
 import { type Play, playUnit, type Unit } from "../../autoplayer/compare-plays-job.js";
-import {
-  type Asked,
-  figuresOf,
-  misjudged,
-  seedsOf,
-  tellWhatCame,
-} from "../../autoplayer/compare-plays.js";
+import { type Asked, figuresOf, misjudged, tellWhatCame } from "../../autoplayer/compare-plays.js";
 import { hashOf } from "../../autoplayer/new-teases.js";
 
 const root = mkdtempSync(join(tmpdir(), "compare-plays-"));
@@ -19,7 +13,6 @@ after(() => rmSync(root, { recursive: true }));
 
 const asked: Asked = {
   packages: 3,
-  seeds: [1, 2],
   seconds: 20,
   rounds: 1,
   base: "the base",
@@ -102,117 +95,6 @@ test("gives the four figures over the units that completed, three with their noi
   assert.equal(lineOf(text, `- ${id}`), `- ${id}: \`slow\` crash TSR036 at line 7, 1 inputs`);
   assert.doesNotMatch(text, /story/u);
   assert.match(figuresOf(units, asked, true), /The story's own words/u);
-  // What GOD had put in stands beside such a find, for the forge without the part's name.
-  const head = playOf(1.25);
-  const own = { ...head, finds: [{ ...find("new"), after: "GOD put a string into `.story`" }] };
-  const [one] = units;
-  const changed = [{ ...one!, plays: { ...one!.plays, head: own } }];
-  assert.match(
-    figuresOf(changed, asked),
-    /1 inputs, only after GOD put in another value from outside$/mu,
-  );
-  assert.doesNotMatch(figuresOf(changed, asked), /story/u);
-  assert.match(figuresOf(changed, asked, true), /- after GOD put a string into `\.story`$/mu);
-});
-
-/** A play with these notes, each `STEP:SECONDS`. */
-const noted = (notes: string): Play => {
-  const curve = notes.split(" ").map((note) => {
-    const [step, seconds] = note.split(":").map(Number);
-    return { step: step!, seconds: seconds!, covered: 0 };
-  });
-  return { ...playOf(1), steps: curve.at(-1)!.step, curve };
-};
-
-test("times a play that has no note at the last step by what its notes allow", () => {
-  const rowOf = (base: string, head: string, again = base): string[] => {
-    const plays = { base: noted(base), head: noted(head), again: noted(again) };
-    const text = figuresOf([{ hash: "tease", seed: 1, round: 1, plays }], asked);
-    return lineOf(text, "| `tease`").split(" | ").slice(1, 3);
-  };
-  // A step of ten seconds, right behind which the head stops: it is a tenth slower before it, and took a second longer.
-  assert.deepEqual(rowOf("0:0 100:10 110:20.8 200:29", "0:0 100:11 102:21.5"), [
-    "+4.9 % (0.0 %)",
-    "+3.4 % to +115.0 %",
-  ]);
-  assert.deepEqual(rowOf("0:0 100:10", "0:0 100:11"), ["+10.0 % (0.0 %)", ""]);
-  const slower = (...plays: Parameters<typeof rowOf>): string => rowOf(...plays)[0]!.split(" ")[0]!;
-  // One step takes one side twenty seconds more, which the last note that both have does not show.
-  assert.equal(slower("0:0 100:10 110:10.5 200:29", "0:0 100:10 102:30"), "+185.7");
-  assert.equal(slower("0:0 100:10 102:30", "0:0 100:10 110:10.5 200:29"), "-65.0");
-  assert.equal(slower("0:0 100:10 101:20 200:29", "0:0 100:10 102:10.5"), "-47.5");
-  // Both plays of the base stop there, and neither decides alone.
-  const [one, other] = ["0:0 100:10 102:30.1", "0:0 100:10 102:32.1"];
-  assert.equal(slower(one, "0:0 100:10 110:32.5", other), "0.0");
-});
-
-test("marks a package whose seeds all say the same, and says what chance would mark", () => {
-  const [seeds, reached] = [
-    [1, 2, 3],
-    [60, 70, 80],
-  ];
-  const play = (each: number, covered: number): Play => {
-    const { curve, ...rest } = playOf(each);
-    return { ...rest, curve: curve.map((mark) => ({ ...mark, covered })) };
-  };
-  const unitsOf = (
-    hash: string,
-    base: number[],
-    head: number[],
-    times: number[],
-    again = { each: 1, more: 0 },
-  ): Unit[] =>
-    seeds!.map((seed, index) => {
-      const own = play(1, base[index]!);
-      const other = play(again.each, base[index]! + again.more);
-      const plays = { base: own, head: play(times[index]!, head[index]!), again: other };
-      return { hash, seed, round: 1, plays };
-    });
-  const units = [
-    // Slower than the mean of the base's two plays with every seed, and by less than those differ.
-    ...unitsOf("lost", reached!, [40, 45, 50], [1, 1, 1], { each: 0.9, more: 0 }),
-    // Ten points less and slower on average, but not with every seed.
-    ...unitsOf("luck", reached!, [50, 60, 70], [1.5, 0.8, 1.5]),
-    ...unitsOf("slow", [70, 70, 70], [70, 70, 70], [1.1, 1.2, 1.3]),
-    // More than the base's first play with every seed, and less than the mean of its two.
-    ...unitsOf("between", [60, 60, 60], [62, 62, 62], [1, 1, 1], { each: 1, more: 8 }),
-  ];
-  const text = figuresOf(units, { ...asked, packages: 4, seeds: seeds! });
-  assert.match(text, /4 packages, seeds 1, 2, 3, [^]*\*\*36 of 36 plays/u);
-  assert.match(
-    lineOf(text, "- Slower with every seed"),
-    /: 1 of 4 packages, `slow` \+\d+\.\d %\. .* at most 1\.0 of them\.$/u,
-  );
-  assert.match(
-    lineOf(text, "- Luck of the seed, "),
-    /: 10\.00 points apart in the middle package, at most 20\.00 \(`lost`\), more than a point in 2 of 4 /u,
-  );
-  assert.match(
-    lineOf(text, "- Every seed of the head"),
-    /: 2 of 4 packages, `lost` -25\.00, `between` -2\.00\. .* at most 0\.4 of them\.$/u,
-  );
-  const marksIn = (some: string, hash: string): string[] =>
-    lineOf(some, `| \`${hash}\``).split(" | ").slice(4, 6);
-  assert.deepEqual(
-    ["lost", "luck", "slow", "between"].map((hash) => marksIn(text, hash)),
-    [
-      ["60.0 to 80.0", "reach"],
-      ["60.0 to 80.0", ""],
-      ["70.0 to 70.0", "time"],
-      ["64.0 to 64.0", "reach"],
-    ],
-  );
-  // More rounds of a seed are no more seeds, and one seed earns no mark.
-  const rounds = [units[0]!, units[6]!].flatMap((unit) => [unit, { ...unit, round: 2 }]);
-  const one = figuresOf(rounds, { ...asked, seeds: [1], rounds: 2 });
-  assert.match(lineOf(one, "- Luck of the seed: "), /one seed says nothing of it/u);
-  assert.deepEqual([marksIn(one, "lost")[1], marksIn(one, "slow")[1]], ["", ""]);
-  // With many seeds a little is left to chance, and no zero.
-  const many = [1, 2, 3, 4, 5, 6].map((seed) => ({ ...units[0]!, seed }));
-  assert.match(lineOf(figuresOf(many, asked), "- Slower with every seed"), / at most 0\.1 of /u);
-  assert.deepEqual(seedsOf("5,3,3"), [3, 5]);
-  for (const wrong of ["", "0", "1.5", "one", "4294967296"])
-    assert.throws(() => seedsOf(wrong), /from 1 to/u);
 });
 
 test("keeps the verdict and the figures where a judgment fits no find, and names the side that failed", (t) => {
@@ -280,11 +162,7 @@ test("plays a unit with the watch off, on and off, and says what does not compil
   const plays = Object.values((await play("plays", "save")).plays);
   assert.deepEqual(
     plays.map((each) => typeof each !== "string" && each.watches.map(({ name }) => name)),
-    [
-      ["kinds", "values"],
-      ["save", "kinds", "values"],
-      ["kinds", "values"],
-    ],
+    [["kinds"], ["save", "kinds"], ["kinds"]],
   );
   const kinds = Object.values((await play("plays", "kinds")).plays);
   assert.deepEqual(

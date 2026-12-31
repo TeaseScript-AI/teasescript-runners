@@ -61,8 +61,6 @@ export interface ExpressionContext {
   place(span: PlanSourceLocation): PlaceId;
   /** Whether the code is the debug form's, whose reads tell the value trace. */
   readonly traced?: boolean;
-  /** The counted form's: the statement that tells its meter the value `code` that `expression` left. */
-  readonly told?: (expression: ExpressionPlan, code: string) => string;
 }
 
 /**
@@ -124,8 +122,6 @@ export interface Frame {
   block?: string;
   /** Whether this operation opened `block`, and so closes it. */
   opens?: boolean;
-  /** The counted form's statement that tells this expression's value, once written. */
-  told?: string | undefined;
   /**
    * For a call, the path of a receiver generated code selects; for an index read as a path, its path; and the slot of
    * its handle (`selectReceiver`).
@@ -377,31 +373,8 @@ export class ExpressionWalk {
     this.inSlot = value === null;
     this.written = value ?? this.slot(this.#frame.at);
     this.#captureWritten();
-    // Not told are a literal, written inline; a deferred join, whose value its caller's entry makes; and a default's
-    // probe, which is a pair.
-    const deferred = this.join !== undefined && this.#stack.length === 1;
-    if (this.inSlot && !deferred && !this.probesAtRoot) this.#tell(this.written);
     this.#close();
     this.#stack.pop();
-  }
-
-  /**
-   * Leaves the block of the current `and`, `or` or `otherwise` where its left operand `decided`, whose value it then has.
-   * The operation that opened the block is told at its end. One within it that shares the block is told here, and not
-   * those between: they have the same value, and may have every kind that this one may but `null`, which leaves no
-   * `otherwise` early. `decided` is a test of the operand's slot without an effect, since the counted form runs it twice.
-   */
-  public leave(decided: string): void {
-    const { block, opens } = this.#frame;
-    if (opens !== true) this.#tell(this.target, `if (${decided}) `);
-    this.statements.push(`if (${decided}) break ${block!};`);
-  }
-
-  /** The counted form tells its meter that the current expression's value is `value`, `when` that holds. */
-  #tell(value: string, when = ""): void {
-    const frame = this.#frame;
-    frame.told ??= this.#context.told?.(frame.expression, value);
-    if (frame.told !== undefined) this.statements.push(`${when}${frame.told}`);
   }
 
   /** Writes a template's placeholder `next`, whose frame `rt.textPart` settles. */
