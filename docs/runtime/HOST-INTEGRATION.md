@@ -28,12 +28,11 @@ the build it names to the Worker, which loads its table and its module (#1695) a
 session's plan text. One function loads every file a manifest names (`loadPublishedFile`,
 `playground/package-catalog.ts`): it gives the bytes only where their size and SHA-256 are the manifest's, before the
 table is read or the module runs; a page without `crypto.subtle`, over plain HTTP, works the hash out itself. One
-function loads every table, for the Worker, Debug and the parent page's review of an imported session (`loadBuildData`,
+function loads every table, for the Worker, Debug and the parent page (`loadBuildData`,
 `player/engine-bridge/build-data.ts`): only one of the code its manifest names. A
 malformed or missing manifest, one of another version, a build the server or the Worker refuses, with its reason in
 Technical details (#5269), and a table or a module of the release that is gone or is not the one its manifest names, as
-after a new publication, show "This Tease can't be opened". A hosted Playroom's parent shows that for the manifest
-alone; what the room then cannot load shows "This Tease couldn't open here" with Try again, once the player chose. A script error's line of code is not loaded until its dialog
+after a new publication, show "This Tease can't be opened". A script error's line of code is not loaded until its dialog
 opens, which then fetches the source file; without it the dialog has no line. The
 Worker loads the build's debug form (`/dev-package/<id>/debug-manifest.json` and the files that names), with the source
 file for Debug's draw code ([Random draws](../DEBUGGER.md#random-draws)), when a held plan first needs it,

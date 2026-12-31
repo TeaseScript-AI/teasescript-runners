@@ -14,12 +14,13 @@ const DAMAGED =
 
 test("a save with one byte changed is refused whole on the parent's page, and the player reads it as damaged", async () => {
   const { source, kept } = await generatedTransferCases();
-  const authority = buildAuthority(source.named.code);
+  const authority = buildAuthority(source, async () => null);
   const changed = kept.replace('"currentSessionTimeMs":0', '"currentSessionTimeMs":1');
   assert.notEqual(changed, kept);
-  assert.ok(!("refusal" in authority.openSave(kept)));
-  const refused = authority.openSave(changed);
-  assert.ok("refusal" in refused && refused.refusal === "malformed");
-  assert.ok(refused.error instanceof CheckpointError && refused.error.info.code === "TSK007");
-  assert.equal(restoreRefusal(refused.error, changed).message, DAMAGED);
+  assert.ok(!("refusal" in (await authority.admitSave(kept))));
+  for (const refused of [await authority.admitSave(changed), authority.openKeep(changed)]) {
+    assert.ok("refusal" in refused && refused.refusal === "malformed");
+    assert.ok(refused.error instanceof CheckpointError && refused.error.info.code === "TSK007");
+    assert.equal(restoreRefusal(refused.error, changed).message, DAMAGED);
+  }
 });
