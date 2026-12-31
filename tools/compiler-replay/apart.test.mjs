@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { sourceKey } from "../../tests/families/sources.mjs";
 import { kindsOf } from "./noticed.mjs";
-import { apart, mode, queueThatRuns, ran, results, tool } from "./test-fixtures.mjs";
+import { apart, jobId, mode, queueThatRuns, ran, results, tool, write } from "./test-fixtures.mjs";
 
 /**
  * A built tree's modules a run is made with, which publish what the source's text says: `declines` and `throws`, a plan
@@ -579,6 +579,15 @@ test("apart makes each differing source of a replay again on both trees and prin
           "set: 4 sources without facts, so of no class\n",
         ].join("\n"),
       ],
+    );
+    // (packages that differ in the evidence queued beside the replay, which the step does not read, #9506)
+    const shard = join(root, "p-evidence-packages", jobId("c", 0));
+    write(join(shard, "meta.json"), [ran("packages-0of1")]);
+    write(join(shard, "out", "packages.log"), [{ packages: "0/1", differing: 2 }]);
+    const told = run(["--class", "no such class"]).stdout.trimEnd().split("\n").at(-1);
+    assert.equal(
+      told,
+      `packages: 2 differ, not shown here: node tools/compiler-replay.mjs apart-packages p-evidence --owner o --results '${root}'`,
     );
   } finally {
     rmSync(home, { recursive: true, force: true });

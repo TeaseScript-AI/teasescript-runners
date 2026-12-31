@@ -191,43 +191,110 @@ test("nested compact choices report missing options once per affected invocation
   );
 });
 
-// The parenthesized choice spelling remains outside the implemented forms and must not silently receive compact
-// semantics: a compact form whose payload is the parenthesized text, grouped or unwrapped, would decide its mapping.
-// The basic asks and showButton have their own parenthesized form (tests/player/parenthesized-asks.test.ts and
-// tests/player/parenthesized-show-button.test.ts).
-test("a parenthesized choice spelling is never silently given compact semantics", () => {
-  // The expression command has one parenthesis check before and after `as speaker`.
+test("askChoice reads its question and its options the same way in both forms, and names what is wrong", () => {
+  const parts = (source: string) => {
+    const parsed = parse(`let answer = ${source}\nsay "after"`);
+    assert.deepEqual(parsed.diagnostics, [], source);
+    const [statement, after] = parsed.program.statements;
+    assert.equal(after?.kind, "sayStatement", source);
+    assert.ok(statement?.kind === "letStatement", source);
+    const ask = statement.initializer;
+    assert.ok(ask.kind === "interactionExpression", source);
+    const text = (at: typeof ask.question) =>
+      at?.kind === "stringLiteral" && at.parts[0]?.kind === "stringText" ? at.parts[0].value : null;
+    return [
+      ask.speaker?.name ?? null,
+      ask.options.map(({ value, expression }) => [
+        value?.kind === "identifier" ? value.name : null,
+        text(expression),
+      ]),
+      text(ask.question),
+      text(ask.prefill),
+    ];
+  };
+  const both = [
+    "mistress",
+    [
+      ["a", "A"],
+      [null, "B"],
+    ],
+    "Which?",
+    "B",
+  ];
   for (const source of [
-    'let answer = askChoice("Yes", "No")',
-    'let answer = askChoice as mistress ("Yes", "No")',
-  ]) {
-    const parsed = parse(`${source}\nsay "recovered"`);
-    const opening = source.indexOf("(");
-    const payloadEnd = source.lastIndexOf(")") + 1;
-    const compactPayloads = parsed.program.statements.flatMap((statement) => {
-      if (
-        statement.kind === "letStatement" &&
-        statement.initializer.kind === "interactionExpression"
-      )
-        return statement.initializer.options.map((option) => option.expression);
-      return [];
-    });
-    assert.equal(
-      compactPayloads.some(
-        (payload) =>
-          payload !== undefined &&
-          payload !== null &&
-          payload.span.start.offset >= opening &&
-          payload.span.end.offset <= payloadEnd,
-      ),
-      false,
-      source,
-    );
+    'askChoice as mistress a: "A", "B", message: "Which?", prefill: "B"',
+    'askChoice as mistress message: "Which?", a: "A", "B", prefill: "B"',
+    'askChoice as mistress a: "A", "B",\n  prefill: "B",\n  message: "Which?"',
+    'askChoice as mistress (a: "A", "B", message: "Which?", prefill: "B")',
+    'askChoice as mistress (\n  message: "Which?",\n  a: "A"\n  , "B",\n  prefill: "B"\n)',
+  ])
+    assert.deepEqual(parts(source), both, source);
+
+  const ONE = `askChoice takes one 'message:', before or after all its options, as in 'askChoice "Soft", "Hard", message: "How?"'.`;
+  for (const [source, code, at, message] of [
+    ['askChoice "A", "B", message: "One", message: "Two"', "TSP032", 'message: "Two"', ONE],
+    ['askChoice "A", message: "One", "B"', "TSP032", ', "B"', ONE],
+    ['askChoice("A", message: "One", "B")', "TSP032", ', "B"', ONE],
+    ['askChoice "A", message:', "TSP028", null, "Expected the question after 'message:'."],
+    ['askChoice prose "A", message:', "TSP028", null, "Expected the question after 'message:'."],
+    [
+      'askChoice "A", message: , prefill: "A"',
+      "TSP028",
+      null,
+      "Expected the question after 'message:'.",
+    ],
+    [
+      'askChoice "A", message: "One" "B"',
+      "TSP031",
+      '"B"',
+      "Expected ',' or the end of the statement after the question.",
+    ],
+    [
+      'askChoice "A", message: "One",',
+      "TSP032",
+      ",",
+      "Remove this ',', or write 'prefill:' after it.",
+    ],
+    ['askChoice "A", message: "One",\n  "B"', "TSP032", ',\n  "B"', ONE],
+    [
+      'askChoice "A", message: "One", as vera',
+      "TSP032",
+      "as vera",
+      "The 'as speaker' clause must appear immediately after 'askChoice'.",
+    ],
+    [
+      'askChoice "A", message: "One", b: "B"',
+      "TSP032",
+      ', b: "B"',
+      "Only 'prefill:' may follow here. A button with the value 'b' stands beside the other buttons.",
+    ],
+    ['askChoice "A", , "B"', "TSP030", ', "B"', "Expected a choice option after ','."],
+    ['"${askChoice "A", message: "One", "B"}"', "TSP032", ', "B"', ONE],
+    ['askChoice("A", "B",)', "TSP030", ")", "Expected a choice option after ','."],
+    ['askChoice("A", "B"', "TSP017", null, "Expected ')' after the options of askChoice."],
+  ] as const) {
+    const parsed = parse(`${source}\nsay "after"`.replace(/^/u, "let answer = "));
+    const found = parsed.diagnostics.map((each) => [each.code, each.message]);
+    assert.deepEqual(found, [[code, message]], source);
+    if (at !== null)
+      assert.equal(
+        parsed.diagnostics[0]!.span.start.offset,
+        "let answer = ".length + source.lastIndexOf(at),
+        source,
+      );
     assert.equal(parsed.program.statements.at(-1)?.kind, "sayStatement", source);
   }
+  // Without its `)` the choice ends before the next statement, also behind a part it refuses.
+  assert.equal(
+    parse(
+      'let a = askChoice("A", message: "One", message: "Two"\nsay "after"',
+    ).program.statements.at(-1)?.kind,
+    "sayStatement",
+  );
+});
 
-  // The comma after the button text is reserved for the button's named options; another trailing argument is
-  // diagnosed at the separator rather than dropped.
+test("another argument after a button's text is refused at its comma, not dropped", () => {
+  // The comma after the button text is reserved for the button's named options.
   const extra = 'showButton "Continue", "Extra"';
   const parsed = parse(`${extra}\nsay "recovered"`);
   const comma = extra.indexOf(",");

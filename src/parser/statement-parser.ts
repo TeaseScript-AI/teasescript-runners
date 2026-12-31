@@ -28,6 +28,7 @@ import {
   RESERVED_WORDS,
   STATEMENT_WORDS,
   TEASESCRIPT_PROTECTED_NAMES,
+  type CommandName,
   type ForeignForm,
   type StatementTokenKind,
   type StatementCommand,
@@ -137,6 +138,30 @@ export interface CommandRange {
   readonly start: number;
   readonly end: number;
   readonly block: number | null;
+}
+
+/**
+ * The place behind a `,` that separates the parts of a command: source offsets from that `,` to the token after it, line
+ * breaks between them included.
+ */
+export interface CommandComma {
+  readonly kind: "comma";
+  readonly start: number;
+  readonly end: number;
+  readonly command: CommandName;
+  /** The name of the command that takes what is written there. */
+  readonly range: SourceSpan;
+  /** What may still be written there, in the order of the command's parameters; empty where it takes nothing more. */
+  readonly next: readonly string[];
+  /** The part of `next` that is a value without a name, or `null` where every one has a name. */
+  readonly value: string | null;
+}
+
+/** A command that ends before the `,` at `start` but would take one of `names`, or any name, written behind it. */
+interface NameTaker {
+  readonly kind: "nameTaker";
+  readonly start: number;
+  readonly names: readonly string[] | "any";
 }
 
 const PROTECTED_NAMES: ReadonlySet<string> = new Set(TEASESCRIPT_PROTECTED_NAMES);
@@ -301,10 +326,12 @@ interface FixOffer {
   readonly pastes: readonly FixPaste[];
 }
 /**
- * What `Parser.parseOnce` reads: a `say` value, a value on the line below a comma or `:`, or the block of a statement,
- * of a permanent button, or of media.
+ * What `Parser.parseOnce` reads: a `say` value, an `askChoice`, a value on the line below a comma or `:`, or the block of
+ * a statement, of a permanent button, or of media.
  */
-type PartForm = "sayValue" | "lineValue" | "block" | "permanentButtonBlock" | "mediaBlock";
+type PartForm = ValueForm | "block" | "permanentButtonBlock" | "mediaBlock";
+type ValueForm = "sayValue" | "choice" | "lineValue";
+const VALUE_FORMS: ReadonlySet<PartForm> = new Set<ValueForm>(["sayValue", "choice", "lineValue"]);
 /**
  * What a line break means where the parser is (V30 §1). In a `statement` it ends an expression. In a `group`, which is
  * `()`, `[]`, or an object literal, it does not. A parser that reads ahead there whether a `/` behind a mode or skip word
@@ -355,7 +382,8 @@ export interface Segment<T> {
   readonly from: number;
   readonly to: number;
 }
-type RangeSegment = Segment<StatementRange | CommandRange>;
+type RangeEntry = StatementRange | CommandRange | CommandComma | NameTaker;
+type RangeSegment = Segment<RangeEntry>;
 
 /** The public members serve `parse` and the modules in `parser/`, and are internal to the parser. */
 export class Parser {
@@ -373,10 +401,10 @@ export class Parser {
   /** The last `=` at which a call said that `:` belongs there, and at which an assignment to the call would start. */
   public equalsInCall: number | null = null;
   /**
-   * The statement and command ranges. A speculative parser keeps its own, so only those of the parse that counts are
-   * listed, also those of a part it takes over (see `parseOnce`).
+   * The statement and command ranges, and what is known of the commas between parts. A speculative parser keeps its own,
+   * so only those of the parse that counts are listed, also those of a part it takes over (see `parseOnce`).
    */
-  public readonly statementRanges: (StatementRange | CommandRange | RangeSegment)[] = [];
+  public readonly statementRanges: (RangeEntry | RangeSegment)[] = [];
   /**
    * The offsets of each `/` where this parse expected a value, which a regex literal starts there; like its diagnostics,
    * a speculative parser keeps its own.
@@ -489,13 +517,16 @@ export class Parser {
     this.shared = shared;
   }
 
-  /** The statement and command ranges, with those of each part taken over (see `parseOnce`), read once without recursion. */
+  /** What `statementRanges` lists, with that of each part taken over (see `parseOnce`), read once without recursion. */
   public ranges(): {
     readonly statements: readonly StatementRange[];
     readonly commands: readonly CommandRange[];
+    readonly commas: ReadonlyMap<number, CommandComma>;
   } {
     const statements: StatementRange[] = [];
     const commands: CommandRange[] = [];
+    const commas = new Map<number, CommandComma>();
+    const takers: NameTaker[] = [];
     const pending: RangeSegment[] = [
       { list: this.statementRanges, from: 0, to: this.statementRanges.length },
     ];
@@ -504,10 +535,46 @@ export class Parser {
         const entry = segment.list[index]!;
         if ("list" in entry) pending.push(entry);
         else if (entry.kind === "command") commands.push(entry);
+        else if (entry.kind === "comma") commas.set(entry.start, entry);
+        else if (entry.kind === "nameTaker") takers.push(entry);
         else statements.push(entry);
       }
     }
-    return { statements, commands };
+    for (const { start, names } of takers) {
+      const comma = commas.get(start);
+      if (comma === undefined) continue;
+      const next = comma.next.filter(
+        (part) => part === comma.value || (names !== "any" && !names.includes(part)),
+      );
+      commas.set(start, Object.freeze({ ...comma, next }));
+    }
+    return { statements, commands, commas };
+  }
+
+  /** Records what may follow the `,` of `offsetAfterComma` in the command named at token `at` (see `CommandComma`). */
+  public recordComma(
+    at: number,
+    { command, next, value }: Pick<CommandComma, "command" | "next" | "value">,
+  ): void {
+    const comma = this.commaIndex();
+    const after = this.shared.newlineRuns.ends[comma + 1]!;
+    this.statementRanges.push(
+      Object.freeze({
+        kind: "comma",
+        start: this.tokens[comma]!.span.start.offset,
+        end: this.tokens[after]!.span.start.offset,
+        command,
+        range: copySpan(this.tokens[at]!.span),
+        next,
+        value,
+      }),
+    );
+  }
+
+  /** Records that the command that ends before the `,` of `offsetAfterComma` would take one of `names` written there. */
+  public recordNameTaker(names: NameTaker["names"]): void {
+    const { start } = this.tokens[this.commaIndex()]!.span;
+    this.statementRanges.push(Object.freeze({ kind: "nameTaker", start: start.offset, names }));
   }
 
   /**
@@ -703,14 +770,15 @@ export class Parser {
   }
 
   /**
-   * Whether a mode or skip word is an ordinary name here: a complete value, also a recovered one, starts at it. With a
-   * `[` behind it (`afterModifier`) only one that did not fail counts, as a list may start there (V30 §16). At a `/` a
-   * regex may start, with a `,` or the words of a message in it (V30 §8), as in `say prose /one, two, three/`: there no
-   * `,` ends the value, and any error counts, also a text ended at its line (`newDivisionEndsOpen`). See #9005.
+   * Whether a mode or skip word is an ordinary name here: a complete value, also a recovered one, starts at it, with its
+   * `pacing` where it may have one. With a `[` behind it (`afterModifier`) only one that did not fail counts, as a list
+   * may start there (V30 §16). At a `/` a regex may start (V30 §8), as in `say prose /one, two/`: there no `,` ends the
+   * value, and any error counts, also a text ended at its line (`newDivisionEndsOpen`). See #9005.
    */
   public *canParseCompleteSayValue(
     statement: boolean,
     afterModifier: Token | null,
+    pacing = true,
   ): ParseTask<boolean> {
     const speculative = this.speculation(this.current);
     const divides = afterModifier?.kind === TokenKind.Slash;
@@ -724,6 +792,7 @@ export class Parser {
 
     // At a `,` with no pacing the text is whole, and the message that reads it reports the `,`.
     if (
+      pacing &&
       !speculative.atNamedPartAfterComma() &&
       !speculative.#atTrailingComma() &&
       speculative.match(TokenKind.Comma)
@@ -732,8 +801,7 @@ export class Parser {
       if (speculative.canParseInstantPacingAlias()) {
         speculative.advance();
       } else {
-        const pacing = yield* parseChild(speculative.parseOr());
-        if (pacing === null) return false;
+        if ((yield* parseChild(speculative.parseOr())) === null) return false;
       }
     }
 
@@ -947,7 +1015,7 @@ export class Parser {
    * (`#readCapitalStatement`).
    */
   public *parseOnce<T>(form: PartForm, parse: ParseTask<T>): ParseTask<T> {
-    if (this.#headOnly && form !== "sayValue" && form !== "lineValue") {
+    if (this.#headOnly && !VALUE_FORMS.has(form)) {
       this.#blockReached = true;
       this.#endTrial();
       // EVIDENCE: invariant: each block form also returns `null`, or has a caller that takes it for no block.
@@ -1592,6 +1660,11 @@ export class Parser {
     return offset;
   }
 
+  /** The index of the `,` that `offsetAfterComma` finds here, which inside delimiters may start the next line. */
+  public commaIndex(): number {
+    return this.shared.newlineRuns.ends[this.current]!;
+  }
+
   /** Whether the token here, behind the duration of a short timer, starts its label. */
   public atTimerLabel(): boolean {
     return this.check(TokenKind.StringStart);
@@ -1917,17 +1990,26 @@ export class Parser {
     return this.shared.closers.get(opener);
   }
 
+  /** Whether the bracket around the token here has its closer. */
+  public groupCloses(): boolean {
+    const opener = this.shared.openers[this.current];
+    return opener !== undefined && this.closerOf(opener) !== undefined;
+  }
+
   /**
    * Skips the rest of a malformed compact interaction: to the end of its statement, or inside a grouping to the
-   * grouping's closing delimiter, which the grouping then reads, so the statements after it still parse.
+   * grouping's or a `${…}`'s closing delimiter, which its reader then takes, so the statements after it still parse. A
+   * grouping without one ends before a statement that starts a line.
    */
   public skipInteractionRest(): void {
-    if (!this.insideDelimiters) {
+    if (!this.insideDelimiters && this.openerKind() !== TokenKind.InterpolationStart) {
       this.synchronizeStatement();
       return;
     }
+    const closes = this.groupCloses();
     let depth = 0;
     while (!this.check(TokenKind.EndOfFile)) {
+      if (!closes && this.previous().kind === TokenKind.Newline && this.atStatementStart()) return;
       if (OPENING_TOKENS.has(this.peek().kind)) depth += 1;
       else if (CLOSING_TOKENS.has(this.peek().kind)) {
         if (depth === 0) return;
