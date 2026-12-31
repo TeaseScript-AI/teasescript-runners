@@ -1,4 +1,4 @@
-import type { PlanDestination, PlanSourceLocation } from "../../plan/model.js";
+import type { PlanDestination, PlanMissing, PlanSourceLocation } from "../../plan/model.js";
 import type { ProgramFacts } from "../../plan/program-facts.js";
 import { runsNothing } from "../scopes/activation-validation.js";
 import { RuntimeFault } from "../errors.js";
@@ -27,7 +27,6 @@ import {
 } from "../background/permanent-buttons.js";
 import { describeValue } from "../../values/value-kinds.js";
 import { copySpan } from "../../plan/source-location.js";
-import { declarationsOnlyMessage } from "../../project-paths.js";
 
 /** `TSR069` at `span`: a call would start the file at `path`, which runs already (V30 §29). */
 export function fileAlreadyRunning(path: string, span: PlanSourceLocation): RuntimeFault {
@@ -69,8 +68,23 @@ export function noFileCaller(span: PlanSourceLocation): RuntimeFault {
 }
 
 /**
+ * `TSR073` at `span`: a `goto` or `call` of a scene that is not there yet (ADR 0022 §4.5). A player reads it too, so it
+ * asks the player for nothing.
+ */
+export function missingScene({ what, name }: PlanMissing, span: PlanSourceLocation): RuntimeFault {
+  const shown = `'${messageText(name)}'`;
+  const message = {
+    file: `Here comes ${shown}. It is not written yet.`,
+    empty: `Here comes ${shown}. It has nothing to play yet.`,
+    label: `Here comes the label ${shown}. It is not written yet.`,
+    pattern: `Here comes a scene that fits ${shown}. None is written yet.`,
+  }[what];
+  return new RuntimeFault("TSR073", message, copySpan(span));
+}
+
+/**
  * The destination of a computed target, checked against the plan's files each time it runs (ADR 0022 §2.4): the entry
- * of the file the script reference `value` names, `TSR058` when `value` is no script reference; `TSR069` when the
+ * of the file the script reference `value` names, `TSR058` when `value` is no script reference; `TSR073` when the
  * project has no file of its path or, for a `goto`, that file runs nothing; a `call` of a file that runs nothing is
  * accepted and returns at its closing `end`.
  */
@@ -89,13 +103,9 @@ export function resolveDestination(
   }
   const { path } = value;
   const file = catalog.files.findIndex((candidate) => candidate.path === path);
-  const problem =
-    file < 0
-      ? `This ${keyword} names the file '${messageText(path)}', but the project has no such file. Paths start at the package root, such as "rooms/hall.tease".`
-      : keyword === "goto" && runsNothing(catalog, file)
-        ? declarationsOnlyMessage(messageText(path))
-        : null;
-  if (problem !== null) throw new RuntimeFault("TSR069", problem, copySpan(span));
+  if (file < 0) throw missingScene({ what: "file", name: path }, span);
+  if (keyword === "goto" && runsNothing(catalog, file))
+    throw missingScene({ what: "empty", name: path }, span);
   return { file, target: catalog.files[file]!.entryInstruction };
 }
 

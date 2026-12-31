@@ -6,10 +6,12 @@ import {
   type Entry,
   FRAME_DEBUG,
   FRAME_EXIT,
+  FRAME_LEFT,
   FRAME_GRANTED,
   FRAME_PREPARED,
   FRAME_READY,
   isParentBegin,
+  isParentLeave,
   type Mutation,
   type Operation,
   isParentClosed,
@@ -68,6 +70,8 @@ export interface ParentPort {
   prepared(outcome: RoomPrepared): void;
   /** Sets what the parent's acceptance of `ready` does (`PARENT_BEGIN`); one that came before is given now. */
   onBegin(handler: () => void): void;
+  /** Sets what the player's leave does (`PARENT_LEAVE`): the parent removes the room once it settles (`FRAME_LEFT`). */
+  onLeave(handler: () => Promise<void>): void;
   /**
    * Sets what the parent's word on a pinch of its page does (`PARENT_MAGNIFIED`); one that came before is given now, and
    * until the first the page counts as not magnified.
@@ -138,6 +142,7 @@ function portOf(
   // What the parent's begin does, and whether it came before that was set.
   let begin: (() => void) | null = null;
   let begunBefore = false;
+  let leave: () => Promise<void> = () => Promise.resolve();
   // The parent's last word on a pinch of its page, and what one does.
   let magnified: boolean | null = null;
   let showMagnified: ((magnified: boolean) => void) | null = null;
@@ -160,6 +165,10 @@ function portOf(
     if (isParentBegin(event.data)) {
       if (begin === null) begunBefore = true;
       return begin?.();
+    }
+    if (isParentLeave(event.data)) {
+      const left = () => send({ kind: FRAME_LEFT });
+      return void leave().then(left, left);
     }
     const told = decodeMagnified(event.data);
     if (told !== null) {
@@ -292,6 +301,9 @@ function portOf(
       if (!begunBefore) return;
       begunBefore = false;
       handler();
+    },
+    onLeave(handler) {
+      leave = handler;
     },
     onMagnified(handler) {
       showMagnified = handler;

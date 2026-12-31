@@ -14,14 +14,9 @@ import {
 } from "./type-core-derived-runs.js";
 
 /*
- * The derived oracle's runs across files (#2488's step 1c): a run evaluates the entry file by the rules (`evaluate`);
- * where that file ends at a `goto` to a file, the file it names is evaluated afresh, its variables new, as the runtime
- * starts a file from its top, and its `say`s follow the earlier files'. A quoted glob names the files it matches that
- * run something, as the runtime draws them: one is that file, several a pick, underivable. A `script(…)` path that is
- * no text fails with TSR058 at the call, a path no file of the project has with TSR069 at the statement. Like
- * `evaluate`, it reads the sources and the derived stores, never the plan. A transfer to a file the run has already
- * been in, a target of any other form, and a file without statements (which the runtime refuses to start) are
- * underivable.
+ * The derived oracle's runs across files (#2488): `evaluate` over each file that a `goto` starts, afresh, from the
+ * sources and the derived stores, never the plan. Underivable: a pick among several files, a file the run has been in
+ * or that runs nothing, and any other form of target.
  */
 
 /** A file of the project as the oracle reads it: its path, its syntax and what `derive` gives for it. */
@@ -102,7 +97,7 @@ export function evaluateProject(
         : [path];
     if (named.length !== 1) throw new Underivable(`a pick among ${named.length} files`);
     const next = files.find((candidate) => candidate.path === named[0]);
-    if (next === undefined) return failed("TSR069", span);
+    if (next === undefined) return failed("TSR073", span);
     if (entered.has(next.path) || next.syntax.statements.length === 0)
       throw new Underivable(
         `a transfer to ${next.path}, which the run has been in or which runs nothing`,

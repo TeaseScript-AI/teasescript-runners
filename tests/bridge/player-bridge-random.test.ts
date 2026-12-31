@@ -438,6 +438,7 @@ test("every runner command that carries the control is reached by an operation's
     forkInto: "copies the session and its control",
     fork: "copies the session and its control",
     recordContinueCapture: "records the click's capture; no code runs",
+    savedValues: "reads",
     view: "reads",
     stageProjection: "reads",
     mediaPlaybackProjection: "reads",

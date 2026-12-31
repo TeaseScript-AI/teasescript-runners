@@ -3,7 +3,6 @@ import type { CapturedMediaRecord, CapturedMediaStore } from "../../../../media/
 import type { CapturedMediaStorage } from "../../../../media/captured-media-persistence.js";
 import {
   capturedMediaReferencesIn,
-  importStateUnreadable,
   type SessionImports,
 } from "../../../../persistence/kept-sessions.js";
 import { bridgeOf, type PlayerBridge } from "../../../../runtime/player-bridge.js";
@@ -15,7 +14,10 @@ import {
 import { IMPORT_UNREADABLE } from "../../../../presentation/notices.js";
 import type { PlayerRuntimeRestorePoint } from "../../../../runtime/runtime-adapter.js";
 import type { PlayerSession } from "../../../../runtime/runtime-view.js";
-import type { ScriptStorageProvider } from "../../../../persistence/script-storage.js";
+import {
+  storedEntries,
+  type ScriptStorageProvider,
+} from "../../../../persistence/script-storage.js";
 import type { SavedDataHost } from "../../../../persistence/saved-data.js";
 import type { ReleaseName } from "../../../../../playground/package-catalog.js";
 import {
@@ -143,7 +145,7 @@ export function useSessionTransfer({
   applyScriptStorage,
   prepareKept,
 }: SessionTransferHost) {
-  // The session imports a session import commits through (docs/DATA-AND-API.md#session-transfer), if the host gives them.
+  // What a session import writes through (docs/DATA-AND-API.md#session-transfer), if the host gives it.
   const sessionImports = options.sessionImports;
   /**
    * The session an export of the session takes (docs/ui/playroom-ui/OPEN-TOOLS-AND-CHANGE-SETTINGS.md "Playroom Settings"): the shown one while it runs or waits, or the
@@ -164,9 +166,9 @@ export function useSessionTransfer({
     },
   );
   /**
-   * The session for an export, as it is now: its checkpoint and events, the script's saved values read after the saves it
-   * issued, and every photo, recording, or file they use that this browser holds. Rejects with a `StorageTransferError`
-   * saying why it cannot be exported, or with the failure that stopped it, such as a lost connection.
+   * The session for an export, as it is now: its checkpoint and events, the saved values that checkpoint holds, and every
+   * photo, recording, or file they use that this browser holds. Rejects with a `StorageTransferError` saying why it
+   * cannot be exported, or with the failure that stopped it, such as a lost connection.
    */
   async function exportSession(): Promise<SessionExport> {
     const found = exportableSession.value;
@@ -181,15 +183,7 @@ export function useSessionTransfer({
       checkpointJson: capture.checkpointJson,
       events: Object.freeze(found.session.events.slice(0, capture.eventsThrough)),
     });
-    let entries: readonly RuntimeScriptStorageEntrySnapshot[];
-    try {
-      // Issued at once, so storage reads it after the saves the session issued until its state was taken.
-      entries = await scriptStorage!.load();
-    } catch {
-      throw new StorageTransferError(
-        "This browser's saved data can't be read, so the session can't be exported.",
-      );
-    }
+    const entries = storedEntries(capture.values);
     const references = capturedMediaReferencesIn(restorePoint.checkpointJson, restorePoint.events);
     for (const entry of entries)
       for (const reference of storedValueReferences([entry])) references.add(reference);
@@ -374,9 +368,9 @@ export function useSessionTransfer({
   }
   /**
    * Imports a reviewed session whole or not at all (docs/DATA-AND-API.md#session-transfer), a session of this script in
-   * progress ended first: staged beside the kept session once both engine replies are read, committed by the values'
-   * head, then finished. Rejects with a `StorageTransferError` saying why nothing was imported, or, committed, why the
-   * session cannot be opened now.
+   * progress ended first: once both engine replies are read, one transaction replaces the saved values and the kept
+   * session. Rejects with a `StorageTransferError` saying why nothing was imported, or, committed, why the session cannot
+   * be opened now.
    */
   async function importSession(review: SessionImportReview): Promise<void> {
     if (
@@ -414,33 +408,19 @@ export function useSessionTransfer({
     // replaces. It owns that preparation, in this room and plan tenure; once either moves on, it issues nothing more.
     const owner = nextPreparation();
     const ctx = persistenceOwnership(owner);
-    // The session imports, through the import's handles. The values the import stored are shown by its final read, while
-    // it owns the page.
+    // The values the import stores are shown by its final read, while it owns the page.
     const imported = ctx.imports(sessionImports);
     const nothingImported =
       "Nothing was imported: this browser could not save the session's data, for example because storage is full.";
     let failure: string | null = null;
-    // The generation and checkpoint the values' head published, once that committed the import.
-    let committed: { readonly generation: string; readonly snapshotJson: string } | undefined;
+    let committed = false;
     let ranToEnd = false;
     importedTickets.add(transfer);
     try {
       ranToEnd = await owned(ctx, async () => {
         const replaceSession = async (): Promise<void> => {
-          // A session being kept is kept first, and an import staged before is settled, so no stage replaces one the
-          // values select.
+          // A session being kept is kept first.
           await keptOwner.settleKeepWork();
-          ctx.check();
-          importIssuer(transfer);
-          try {
-            await imported.settle(scope);
-          } catch (error) {
-            if (error instanceof StaleOperation) throw error;
-            failure = importStateUnreadable(error)
-              ? "This browser's saved data can't be read, so nothing can be imported."
-              : nothingImported;
-            return;
-          }
           ctx.check();
           // The state as the kept session stores it, the read import's validated events written again as JSON, and the
           // plan's text, from the host that read it: nothing of the new import is written before both replies.
@@ -476,49 +456,37 @@ export function useSessionTransfer({
                 sessionMediumRecord(medium, scope),
               );
           });
-          const generation = imported.reserve();
-          let staged = false;
           try {
-            // The values' photos are stored, in the saved values' issue order, then the stage, the commit and the first
-            // finish run as keep work.
+            // The values' photos are stored, in the saved values' issue order, then the import runs as keep work.
             await operationReplacement(ctx, transfer.entries, () =>
               keptOwner.keepWork(async () => {
                 ctx.check();
                 ctx.commit(() => keptOwner.forgetKeptPoint());
                 const references = capturedMediaReferencesIn(snapshotJson, eventsJson);
-                await imported.stage(
+                await imported.replaceScope(
                   scope,
+                  transfer.entries,
                   {
-                    generation,
                     planJson,
                     snapshotJson,
                     eventsJson,
                     marks: { editedWhileDebugging: null, rewoundWhileDebugging: null },
                     release: reviewed.target,
+                    photos: capturedMedia.sessionRecords(references),
                   },
-                  capturedMedia.sessionRecords(references),
+                  // Checked again inside the transaction: a loss or a let-go did not take the session read for it.
+                  () => void importIssuer(transfer),
                 );
-                staged = true;
-                // The switch checks again that a loss or a let-go did not take the session read for it.
-                await imported.commit(scope, generation, transfer.entries, () => {
-                  importIssuer(transfer);
-                });
-                committed = { generation, snapshotJson };
-                // Refused, the import stays committed, and a later read or keep finishes it.
-                await imported.finish(scope, generation).catch((error: unknown) => {
-                  if (error instanceof StaleOperation) throw error;
-                });
+                committed = true;
               }),
             );
           } catch (error) {
             // Once committed, a later refusal changes nothing of the import.
-            if (committed !== undefined) {
+            if (committed) {
               if (error instanceof StaleOperation) throw error;
               return;
             }
-            // An unpublished stage selects nothing; one left is dropped by a later read.
             try {
-              if (staged) await imported.drop(scope, generation);
               ctx.commit(() => {
                 for (const medium of added) capturedMedia.discard(medium.reference);
               });
@@ -539,17 +507,16 @@ export function useSessionTransfer({
         const stored = await readScriptStorage(operationStorage(ctx), ctx);
         ctx.commit(() => applyScriptStorage(stored));
         // Adopting retires the old plan's persistence operations, including this import's handles.
-        const choice = committed === undefined ? null : reviewed.choice;
+        const choice = committed ? reviewed.choice : null;
         if (choice !== null) ctx.commit(() => adoptChoice(choice));
         const offered = await prepareKept(
           owner,
           choice === null ? ctx : persistenceOwnership(owner),
-          committed,
         );
         if (offered === null) throw new StaleOperation();
         // Committed, but its own read could not offer a Continue: imported, and not to be opened now. The Continue it
         // offers is that of the session the scope keeps, which another tab's import may have replaced (#4518).
-        if (committed !== undefined && offered !== "continue") failure = IMPORT_UNREADABLE;
+        if (committed && offered !== "continue") failure = IMPORT_UNREADABLE;
         if (unexpected !== null) throw unexpected.error;
       });
     } finally {
@@ -557,7 +524,7 @@ export function useSessionTransfer({
       releaseImporting();
     }
     // An import the page moved on from before its commit imported nothing; a committed one is the next owner's to show.
-    if (!ranToEnd && committed === undefined)
+    if (!ranToEnd && !committed)
       throw new StorageTransferError(
         "A session can't be imported right now. Try again in a moment.",
       );

@@ -45,8 +45,8 @@ test("each context word's cause says why the value may be of another type, on th
   // 0021 rule 1.7)
   word("cp9-cells/A7/later-decider", [
     "W TSV041 'source.removeAt(0)': 'copy' holds a whole number (integer) because of line 3, but " +
-      `'source.removeAt(0)' may be text (string) here. ${STOPS} To allow both, declare it as ` +
-      "'let copy: integer | string = source.removeAt(0)'.",
+      `'source.removeAt(0)' may be text (string) here. ${STOPS} To allow both, put the type before '=' in the declaration, ` +
+      "as in ': integer | string'.",
   ]);
   word("cp9-cells/F11/missing", [
     "W TSV043 'room.count': 'room' may hold an object without property 'count' here. If it does, the Tease stops " +
@@ -124,7 +124,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let n = 1\nn = "text"\nexit\n',
     [
       "E TSV041 '\"text\"': 'n' holds a whole number (integer) since line 1, so it cannot take text (string). " +
-        "To allow both, declare it as 'let n: integer | string = 1'.",
+        "To allow both, put the type before '=' in the declaration, as in ': integer | string'.",
     ],
   ],
   // (#1749: a whole value whose part conflicts: no conversion of the whole, the place's own fix)
@@ -155,7 +155,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     "let n: integer = 1\nn = null\nexit\n",
     [
       "E TSV041 'null': 'n' is declared as a whole number (integer), so it cannot take null. To allow null, " +
-        "declare it as 'let n: integer? = 1'.",
+        "put the type before '=' in the declaration, as in ': integer?'.",
     ],
   ],
   // (#2289: a copy of a declared variable holds its type, without its strictness (V30 §12, #4262), and declares nothing
@@ -164,16 +164,16 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let lives: integer = 3\nlet copy = lives\ncopy = "s"\nexit\n',
     [
       "E TSV041 '\"s\"': 'copy' holds a whole number (integer) because it is a copy of 'lives', declared " +
-        "'integer' on line 1, so it cannot take text (string). To allow both, declare it as " +
-        "'let copy: integer | string = lives'.",
+        "'integer' on line 1, so it cannot take text (string). To allow both, put the type before '=' in the declaration, " +
+        "as in ': integer | string'.",
     ],
   ],
   [
     'let lives: integer = 3\nlet scores = [lives]\nscores.add("s")\nexit\n',
     [
       "E TSV041 '\"s\"': 'scores' holds whole numbers (integer[]) because its elements are copies of 'lives', " +
-        "declared 'integer' on line 1, so it cannot contain text (string). To allow both, declare it as " +
-        "'let scores: (integer | string)[] = [lives]'.",
+        "declared 'integer' on line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, " +
+        "as in ': (integer | string)[]'.",
     ],
   ],
   // (#2289 R12: a dict's values take the list's sentence; a property, another type, a warning take the reason)
@@ -181,8 +181,8 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let lives: integer = 3\nlet table = dict{a: lives}\ntable["b"] = "s"\nexit\n',
     [
       "E TSV041 '\"s\"': 'table' holds whole numbers (integer dict) because its values are copies of 'lives', " +
-        "declared 'integer' on line 1, so it cannot contain text (string). To allow both, declare it as " +
-        "'let table: (integer | string) dict = dict{a: lives}'.",
+        "declared 'integer' on line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, " +
+        "as in ': (integer | string) dict'.",
     ],
   ],
   [
@@ -197,7 +197,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let items: object[] = [{price: 1}]\nlet item = items[0]\nitem.price = "free"\nexit\n',
     [
       "E TSV041 '\"free\"': 'item.price' holds a whole number (integer) since line 2, so it cannot take text " +
-        "(string). To allow both, declare 'item' as 'let item: object = items[0]'.",
+        "(string). To allow both, put the type of 'item' before '=' in the declaration, as in ': object'.",
     ],
   ],
   [
@@ -205,7 +205,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     [
       "E TSV041 '3': 'copy' holds text (string) because it is a copy of 'name', declared 'string' on line 1, so " +
         "it cannot take a whole number (integer). To show '3' as text, write '\"${3}\"'. To keep different types in " +
-        "one variable, list them where you declare it, as in 'let answer: string | integer = \"yes\"'. If a use needs " +
+        "one variable, list them before '=' in its declaration, as in ': string | integer'. If a use needs " +
         "just one type, keep the other values in a separate variable.",
     ],
   ],
@@ -222,7 +222,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let lives: integer = 3\nlet copy = lives\nlet again = copy\nagain = "s"\nexit\n',
     [
       "E TSV041 '\"s\"': 'again' holds a whole number (integer) since line 3, so it cannot take text (string). To " +
-        "allow both, declare it as 'let again: integer | string = copy'.",
+        "allow both, put the type before '=' in the declaration, as in ': integer | string'.",
     ],
   ],
   [
@@ -454,7 +454,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     [
       // (the current checker's sentences, the elements' own types)
       "E TSV044 '\"x\"': This list mixes a whole number (integer) and text (string). A list holds one type. To " +
-        "allow both, declare it as 'let a: (integer | string)[] = [1, \"x\"]'.",
+        "allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
     ],
   ],
   [
@@ -499,7 +499,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     'let n = [1]\nn[0] = "x"\nexit\n',
     [
       "E TSV041 '\"x\"': 'n' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To " +
-        "allow both, declare it as 'let n: (integer | string)[] = [1]'.",
+        "allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
     ],
   ],
   // ADR 0021 rule 1.1 (A2): a property only copies bring, where the copy meets the place

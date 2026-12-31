@@ -25,6 +25,7 @@ import {
   type RuntimeScriptStorageEntrySnapshot,
 } from "../host-data/script-storage.js";
 import { playerProfileFromInput } from "../host-data/player-profile.js";
+import { movedEntries, storageSlots } from "../../storage-slots.js";
 import { addStoredFiles } from "../host-data/stored-files.js";
 import { frozenTemporalCaptures } from "../host-data/temporal-captures.js";
 import { admitCapturedValue, containsRuntimeIdentity } from "../values/serializable-values.js";
@@ -93,6 +94,8 @@ export function createFreshGeneratedState(
     capturedOptions.scriptStorage === undefined ? [] : capturedOptions.scriptStorage;
   const scriptStorageFailure = admitScriptStorageEntries(scriptStorage, "scriptStorage");
   if (scriptStorageFailure !== null) throw new TypeError(scriptStorageFailure);
+  // EVIDENCE: validation: admitScriptStorageEntries accepted these captured entries above and made them whole in place.
+  const entries = scriptStorage as RuntimeScriptStorageEntrySnapshot[];
   const persistentScriptStorage =
     capturedOptions.persistentScriptStorage === undefined
       ? false
@@ -163,8 +166,9 @@ export function createFreshGeneratedState(
     stageImage: null,
     capturedImages: [],
     storedFiles: knownFiles,
-    // EVIDENCE: validation: admitScriptStorageEntries accepted these captured entries above and made them whole in place.
-    scriptStorage: sortScriptStorage(scriptStorage as RuntimeScriptStorageEntrySnapshot[]),
+    scriptStorage: sortScriptStorage(
+      movedEntries(entries, storageSlots(facts.keys).moves(entries.map(({ key }) => key))),
+    ),
     scriptStoragePersistent: persistentScriptStorage,
     settledMedia: [],
     nextMediaId: 1,
