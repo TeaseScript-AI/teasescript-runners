@@ -80,11 +80,6 @@
     "waits": "#3220, kept: the saved-values editor checks an edited value"
   },
   {
-    "file": "player/vue/src/session/persistence/useSavedValues.ts",
-    "imports": "src/runtime/values/serializable-values.ts",
-    "waits": "#3220, kept: the saved-values editor compares page-owned values on the page"
-  },
-  {
     "file": "src/type-inference/core/check-result/call-items.ts",
     "imports": "src/type-inference/core/program.ts",
     "waits": "#7383, kept until its group's change: a stateless rule or a type in a module that also holds analysis state or work"

@@ -288,7 +288,7 @@ test("Debug on over a session of generated code, from Start through the debug ro
   );
   assert.deepEqual(
     await first.player.editSavedData({ key: "fail", expected: false, value: true }),
-    { kind: "saved", live: true },
+    { kind: "saved" },
   );
   surface.hideAndShow();
   let kept = false;
