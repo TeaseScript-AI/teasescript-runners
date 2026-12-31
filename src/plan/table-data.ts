@@ -18,7 +18,13 @@ export interface Part<Value> {
 export type ValueOf<P> = P extends Part<infer Value> ? Value : never;
 
 export type Fields = Readonly<Record<string, Part<unknown>>>;
-type Fielded<F> = { readonly [K in keyof F]: ValueOf<F[K]> };
+type OptionalNames<F> = {
+  [K in keyof F]: F[K] extends { readonly absent: true } ? K : never;
+}[keyof F];
+/** The record that has these fields, each but those of an `optional` part. */
+export type Fielded<F> = { readonly [K in Exclude<keyof F, OptionalNames<F>>]: ValueOf<F[K]> } & {
+  readonly [K in OptionalNames<F>]?: ValueOf<F[K]>;
+};
 
 function leaf<Value>(fits: (value: unknown) => boolean, wanted: string): Part<Value> {
   const fault = ` must be ${wanted}`;
@@ -53,6 +59,11 @@ export function oneOf<Name extends string>(...names: readonly Name[]): Part<Name
 
 export function nullable<Value>(part: Part<Value>): Part<Value | null> {
   return { fault: (value, named) => (value === null ? null : part.fault(value, named)) };
+}
+
+/** A field that its record may leave out. */
+export function optional<Value>(part: Part<Value>): Part<Value> & { readonly absent: true } {
+  return { fault: part.fault, absent: true };
 }
 
 export function list<Value>(item: Part<Value>): Part<readonly Value[]> {
@@ -150,14 +161,11 @@ export function distinct<Item>(
   };
 }
 
-/** A record with exactly these fields, but that it may leave out those of `optional`. */
-export function record<F extends Fields, O extends Fields = Readonly<Record<never, never>>>(
-  fields: F,
-  optional?: O,
-): Part<Fielded<F> & Partial<Fielded<O>>> {
-  const names = Object.keys(fields);
-  const parts = Object.values(fields);
-  const more = Object.keys(optional ?? {});
+/** A record with exactly these fields, but that it may leave out an `optional` one. */
+export function record<F extends Fields>(fields: F): Part<Fielded<F>> {
+  const [names, more]: [string[], string[]] = [[], []];
+  for (const [name, part] of Object.entries(fields)) ("absent" in part ? more : names).push(name);
+  const parts = names.map((name) => fields[name]!);
   return {
     fault: (value, named) => {
       if (!isRecord(value)) return " must be a record";
@@ -171,7 +179,7 @@ export function record<F extends Fields, O extends Fields = Readonly<Record<neve
       let known = names.length;
       for (const name of more) {
         if (!Object.hasOwn(value, name)) continue;
-        const fault = optional![name]!.fault(value[name], named);
+        const fault = fields[name]!.fault(value[name], named);
         if (fault !== null) return `.${name}${fault}`;
         known += 1;
       }

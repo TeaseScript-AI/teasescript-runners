@@ -82,6 +82,7 @@ import {
   withPartChecks,
   withConstantWrite,
   withTypeCheck,
+  withLastingId,
   withPlaceType,
   withFallbackCheck,
   repairedBy,
@@ -272,6 +273,7 @@ export class InstructionCompiler {
       this.instructions.push({
         kind: "declareGlobal",
         name: declaration.name.name,
+        ...withLastingId(declaration.name),
         value: compileExpression(declaration.initial, this.typeChecks, this.coreChecks),
         ...withTypeCheck(this.typeChecks.get(declaration)),
         ...withPlaceType(declaration.typeAnnotation),
@@ -283,6 +285,7 @@ export class InstructionCompiler {
     this.instructions.push({
       kind: "declareSpeaker",
       name: declaration.name.name,
+      ...withLastingId(declaration.name),
       properties: declaration.properties.map((property) => ({
         name: property.name.name,
         value: compileExpression(property.value, this.typeChecks, this.coreChecks),
@@ -529,6 +532,7 @@ export class InstructionCompiler {
         this.instructions.push({
           kind: "declareBinding",
           name: statement.name.name,
+          ...withLastingId(statement.name),
           value: lowered.plan,
           ...withTypeCheck(this.typeChecks.get(statement)),
           ...withPartChecks(this.coreChecks.partChecks.get(statement)),
@@ -822,6 +826,7 @@ export class InstructionCompiler {
       global: declaration.global,
       selfHandle: null,
       name: declaration.name.name,
+      ...withLastingId(declaration.name),
       declarationSpan: planSpan(declaration.span),
       parameters: declaration.parameters.map((parameter, index) => ({
         name: parameter.name.name,

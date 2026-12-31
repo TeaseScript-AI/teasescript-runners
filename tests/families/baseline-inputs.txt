@@ -53,6 +53,7 @@ src/image-input.ts
 src/interaction-answers.ts
 src/interaction-limits.ts
 src/language-facts.ts
+src/lasting-id.ts
 src/lazy-defaults.ts
 src/lexer-open-text.ts
 src/lexer-string-text.ts
@@ -154,6 +155,7 @@ src/plan/validation/file-store-lock-media.ts
 src/plan/validation/files.ts
 src/plan/validation/instructions.ts
 src/plan/validation/interaction.ts
+src/plan/validation/lasting-ids.ts
 src/plan/validation/startup-prefix.ts
 src/plan/validation/type-plans.ts
 src/plan/waits.ts
@@ -199,6 +201,7 @@ src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
 src/semantic/expressions.ts
 src/semantic/initialization.ts
+src/semantic/lasting-ids.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts
 src/semantic/project-names.ts
