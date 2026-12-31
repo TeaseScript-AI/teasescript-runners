@@ -421,12 +421,6 @@ function shows(world: World, found: Found, isThere: (at: string | null) => boole
       return stop.kind === "broken";
     case "stuck":
       return stop.kind === "stuck" && isThere(placeText(script, world.place));
-    case "scene": {
-      // It is one scene, whichever line leads there.
-      if (stop.kind !== "failed" || stop.failure.code !== code) return false;
-      const named = (message: string): string => message.slice(0, message.lastIndexOf("'. "));
-      return named(stop.failure.message) === named(found.message);
-    }
     default: {
       if (!isFailure(kind) || stop.kind !== "failed" || stop.failure.code !== code) return false;
       const { path, span } = stop.failure;
@@ -877,10 +871,8 @@ function wrongGone(past: Past, script: Script): string | null {
     (met ||= past.kind === "long" ? world.sceneMs > LONG_MS : shows(world, past, isThere));
   const problem = walk(script, past.steps, null, see, false);
   const about = `${past.kind} at ${past.at}: called gone`;
-  if (met) return `${about}, and it shows on its way`;
-  // Its name says which scene it is, so the plan alone can tell that nothing leads there.
-  if (past.kind === "scene") return null;
   if (!past.replayed) return `${about}, by a way that did not lead to it`;
+  if (met) return `${about}, and it shows on its way`;
   if (past.steps.some(({ draws }) => draws.some((drawn) => drawn?.by === null)))
     return `${about}, though it does not say which calls led to a draw`;
   if (problem?.isKnown === true) return `${about}, though ${problem.text}`;

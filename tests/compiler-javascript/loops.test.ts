@@ -39,8 +39,8 @@ import { skipping } from "../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
 
-// Loops (`control.ts`, `loopCode` in `region-walk.ts`): `repeat` and `for`, their expression evaluated once, their
-// state in frame slots. Each program of the family, which waits on nothing in main.tease's root region, gives what V30
+// Loops (`control.ts`, `loopCode` in `generate.ts`): `repeat` and `for`, their expression evaluated once, their state
+// in frame slots. Each program of the family, which waits on nothing in main.tease's root region, gives what V30
 // gives it on generated code, and its names are checked against the plan; then loops that wait, and what a round
 // leaves in its source.
 

@@ -189,10 +189,11 @@ export const quote = (word) =>
 export const turnHolder = (env) => turnOf(env).holder;
 
 /**
- * Why `by` may not start #`number`'s check now, ending in the line that runs `pull-request.mjs` with `then` again, which
- * queues for the turn; undefined while the turn is held as `name`. Throws when the turn cannot be read.
+ * Why `by` may not start #`number`'s check now, ending in the line that runs `pull-request.mjs` with `then` (by default
+ * `ready`) again, which queues for the turn; undefined while the turn is held as `name`. Throws when the turn cannot be
+ * read.
  */
-export function turnRefusal(env, number, by, name, then) {
+export function turnRefusal(env, number, by, name, then = `ready '#${number}' --by ${by}`) {
   const turn = turnOf(env);
   if (turn.holder === name) return undefined;
   const override = env.FORGEJO_TURN ? `FORGEJO_TURN=${quote(turn.script)} ` : "";

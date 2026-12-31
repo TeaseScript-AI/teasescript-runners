@@ -14,12 +14,10 @@ import {
   isSameFault,
   isDoable,
   isSameWay,
-  isStop,
   isTold,
   isWatched,
   LONG_MS,
   lookOf,
-  NOT_THERE,
   type Outcome,
   outcomesOf,
   type Past,
@@ -161,10 +159,7 @@ function missed(script: Script, target: Target): string {
 
 export interface Report {
   readonly name: string;
-  /**
-   * `behindCrash`, where there are any: those of `reachable` that stand only behind a crash no session got past or a scene
-   * that is not there yet.
-   */
+  /** `behindCrash`, where there are any: those of `reachable` that stand only behind a crash no session got past. */
   readonly instructions: { reached: number; reachable: number; all: number; behindCrash?: number };
   /** Without those of `behindCrash`, as `percent`; `unreached` names them all. */
   readonly lines: { reached: number; reachable: number };
@@ -336,7 +331,7 @@ function foundOf(search: Search, finding: Finding, ms: number, behind: Behind): 
     ...(replayed &&
       isTold(steps) &&
       isProof && { evidence: isWatched(fault.kind) ? WATCH_EVIDENCE : EVIDENCE }),
-    behind: isStop(fault.kind) ? (behind.get(instruction) ?? 0) : 0,
+    behind: isFailure(fault.kind) ? (behind.get(instruction) ?? 0) : 0,
     way: wayOf(steps),
     steps,
   };
@@ -419,44 +414,42 @@ export const percentWithAll = ({ instructions }: Pick<Report, "instructions">): 
 const isLost = (seen: Uint8Array, open: Uint8Array, index: number): boolean =>
   seen[index] === 0 && open[index] === 0;
 
-/** By a stop that no session got past, the share of the reachable code, in percent, that no run gets to for it alone. */
+/** By a crash that no session got past, the share of the reachable code, in percent, that no run gets to for it alone. */
 type Behind = ReadonlyMap<number | null, number>;
 
-/**
- * What a run can reach, by instruction, where none gets past the stops that no session did nor past a scene that the
- * script names and that is not there yet, whether play came to it or not; and what is behind each stop that play met.
- */
-function behindStops({ passed, script, seen, stops }: Search): {
+/** What a run can reach, by instruction, where none gets past the crashes that no session did, and what is behind each. */
+function behindCrashes({ findings, passed, script, seen }: Search): {
   open: Uint8Array;
   behind: Behind;
 } {
   const { build, flow, knowledge, plan } = script;
-  const met = new Set([...stops].filter((stop) => passed[stop] === 0));
-  const all = new Set(met);
-  for (const [index, each] of plan.instructions.entries())
-    if (each.kind === "transfer" && "missing" in each.destination) all.add(index);
+  const crashes = new Set(
+    [...findings.values()].flatMap(({ kind, instruction }) =>
+      isFailure(kind) && instruction !== null && passed[instruction] === 0 ? [instruction] : [],
+    ),
+  );
   const past = (stops: ReadonlySet<number>): Uint8Array =>
     new Knowledge(plan, flow, build.calls, stops).reachable;
-  const open = all.size === 0 ? knowledge.reachable : past(all);
-  const shareOf = (stop: number): number => {
-    const left = all.size === 1 ? open : past(new Set([stop]));
-    let code = 0;
+  const open = crashes.size === 0 ? knowledge.reachable : past(crashes);
+  const shareOf = (crash: number): number => {
+    const left = crashes.size === 1 ? open : past(new Set([crash]));
+    let all = 0;
     let lost = 0;
     knowledge.reachable.forEach((isReachable, index) => {
       if (isReachable === 0 && seen[index] === 0) return;
-      code += 1;
+      all += 1;
       if (isLost(seen, left, index)) lost += 1;
     });
-    return +((100 * lost) / code).toFixed(1);
+    return +((100 * lost) / all).toFixed(1);
   };
-  return { open, behind: new Map([...met].map((stop) => [stop, shareOf(stop)])) };
+  return { open, behind: new Map([...crashes].map((crash) => [crash, shareOf(crash)])) };
 }
 
 export function reportOf(search: Search): Report {
   const { script, seen } = search;
   const names = search.options.off.has("names") ? null : namesOf(script);
   const reach = script.knowledge.reachable;
-  const { open, behind } = behindStops(search);
+  const { open, behind } = behindCrashes(search);
   const lines = new Map<string, boolean>();
   const openLines = new Set<string>();
   let reached = 0;
@@ -702,9 +695,6 @@ function namesText({ names, watches }: Report, limit: number): string[] {
 
 /** The report as text; `limit` caps each list but those of the finds, of this play and of earlier ones. */
 export function textOf(report: Report, limit = 12): string {
-  // The name of a scene is never cut.
-  const saidBy = ({ code, message }: Pick<Found, "code" | "message">): string =>
-    code === NOT_THERE ? message : message.slice(0, 200);
   const { places, crashed, tried, never } = report.risks;
   const { reached, reachable, all, behindCrash = 0 } = report.instructions;
   const out = [
@@ -712,7 +702,7 @@ export function textOf(report: Report, limit = 12): string {
     ...(behindCrash === 0
       ? []
       : [
-          `  left out: ${behindCrash} instructions that stand only behind a crash no session got past or a scene that is not there yet; with them it is ${percentWithAll(report)}%`,
+          `  left out: ${behindCrash} instructions that stand only behind a crash no session got past; with them it is ${percentWithAll(report)}%`,
         ]),
     `  ${report.seconds} s, ${report.steps} steps (${report.stepsPerSecond}/s), ${report.sessions} sessions, ${report.ends} ended; stopped by ${report.stoppedBy}, last news at ${report.lastNews.seconds} s; longest session about ${report.longestSessionHours} h by the script`,
     `  places of the kinds it checks where a value can crash the script: ${places}; ${crashed} crashed, ${tried.length} ran without a crash, ${never.length} never ran`,
@@ -735,12 +725,9 @@ export function textOf(report: Report, limit = 12): string {
       `  CUT SHORT: playing the finds again took longer than its ${REPLAYS_S} s. Not replayed: ${open} of ${report.findings.length}. What reads GONE may still show by another way.`,
     );
   }
-  const scenes = report.findings.filter(({ kind }) => kind === "scene");
-  for (const found of [...report.findings.filter(({ kind }) => kind !== "scene"), ...scenes]) {
-    const head =
-      found.kind === "scene" ? "SCENE NOT THERE YET" : `FOUND ${found.kind} ${found.code}`;
+  for (const found of report.findings) {
     out.push(
-      `  ${head} at ${found.at ?? "?"}${typeof found.calledAt === "string" ? `, called at ${found.calledAt}` : ""}${afterText(found.changed)} (${found.earlier === true ? "known, " : ""}${found.seen}x${found.replayed ? "" : ", NOT REPLAYED"}): ${saidBy(found)}`,
+      `  FOUND ${found.kind} ${found.code} at ${found.at ?? "?"}${typeof found.calledAt === "string" ? `, called at ${found.calledAt}` : ""}${afterText(found.changed)} (${found.earlier === true ? "known, " : ""}${found.seen}x${found.replayed ? "" : ", NOT REPLAYED"}): ${found.message.slice(0, 200)}`,
     );
     if (isFailure(found.kind) && found.part && !found.message.includes(found.part))
       out.push(`    in: ${found.part.replaceAll(/\s+/gu, " ")}`);
@@ -755,7 +742,7 @@ export function textOf(report: Report, limit = 12): string {
   }
   for (const { state, kind, code, at, calledAt, changed, message, why } of past)
     out.push(
-      `  ${state === "gone" ? "GONE" : "UNSURE"} ${kind} ${code}, last seen at ${at ?? "?"}${typeof calledAt === "string" ? `, called at ${calledAt}` : ""}${afterText(changed)}: ${saidBy({ code, message })}`,
+      `  ${state === "gone" ? "GONE" : "UNSURE"} ${kind} ${code}, last seen at ${at ?? "?"}${typeof calledAt === "string" ? `, called at ${calledAt}` : ""}${afterText(changed)}: ${message.slice(0, 200)}`,
       state === "gone"
         ? `    the same answers and the same luck no longer lead to it: ${why}`
         : `    its way could not be played as it was: ${why}`,

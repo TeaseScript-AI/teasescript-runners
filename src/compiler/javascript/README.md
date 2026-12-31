@@ -10,22 +10,11 @@ or is a recorded decision with a check of its own (ADR 0027's
 on a failed session, a long-running script and a Debug step are such; #1695). Any other plan, a copy of a compiled one
 included, is refused as `UncompiledPlan`. Plan validation treats a plan as outside data and is unchanged by this.
 
-- `generate.ts`: the entry, `generateJavaScript(plan)`, which puts the program together from its regions, in each form.
-- `generation-state.ts`: what generating reads and adds to (`Generation`), which every writer of code takes.
-- `region-walk.ts`: a region's code around its instructions: its conditions, loops, marks and resume places.
-- `instructions/`: the code of each instruction.
-  - `instructions/dispatch.ts`: the closed set of instructions the stage admits (`instructionCode`), with those of a
-    few lines.
-  - `instructions/stores.ts`: declarations, assignments, temporaries' stores, prepared references and the check of an
-    assignment's target.
-  - `instructions/messages.ts`: `say` and a speaker's declaration, with the callbacks they pass.
-  - `instructions/host-requests.ts`: what waits for the host's answer: asks, captures, file stores, locks and storage
-    writes.
-  - `instructions/calls.ts`: author and file calls, parameters, their defaults and `return`.
-  - `instructions/timers-and-media.ts`: waits, timers, permanent buttons and media, and the records their blocks share.
-  - `instructions/resume-cases.ts`: the resume cases, awaits and event holds, and the release of a handed-off result.
-  - `instructions/instruction-parts.ts`: what these files write an instruction's code from: a variable's or temporary's
-    slot, an expression's code, a trace site, a result's write record and a type check.
+- `generate.ts`: the entry, `generateJavaScript(plan)`, and the closed set of instructions it admits.
+- `stores.ts`: the code of declarations, assignments, temporaries' stores, prepared references and the check of an
+  assignment's target.
+- `instruction-parts.ts`: what both files write an instruction's code from: a variable's or temporary's slot, an
+  expression's code, a trace site, a result's write record and a type check.
 - `program-module.ts`: the module's frame around the regions' code (`programModule`).
 - `control.ts`: a region's constructs (`src/plan/structure.ts`, `planStructure`) as JavaScript's own `if`, labelled
   `while` (also for `repeat` and `for`), blocks, `break` and `continue`; plan validation refuses a `break` or `continue`
@@ -52,11 +41,10 @@ included, is refused as `UncompiledPlan`. Plan validation treats a plan as outsi
 - `meter.ts`: what the counted form tells its host, and the one writer of those calls.
 - `visits.ts`: what each form writes where an instruction runs or a condition takes its way; every such place asks it.
 
-To find a form's code, follow one chain. An instruction kind is an arm of `instructionCode`
-(`instructions/dispatch.ts`), which names the function that writes it; a construct is `constructCode`'s (`control.ts`).
-The entry the form calls is `rt.<entry>`, listed in `ENTRIES` (`entries.ts`) and defined under `src/runtime/entries/`,
-whose README states its contract. A waiting form's fixture sources are in
-`tests/helpers/generated-waiting/modules/`, and the form's stated plays are in
+To find a form's code, follow one chain. An instruction kind is an arm of `instructionCode` (`generate.ts`), which names
+the function that writes it; a construct is `constructCode`'s (`control.ts`). The entry the form calls is `rt.<entry>`,
+listed in `ENTRIES` (`entries.ts`) and defined under `src/runtime/entries/`, whose README states its contract. A
+waiting form's fixture sources are in `tests/helpers/generated-waiting/modules/`, and the form's stated plays are in
 `tests/compiler-javascript/waiting/`.
 
 `generateJavaScript(plan, { unadmitted: "stop" })` is a test instrument outside the stage's claim. Without it the
@@ -619,9 +607,9 @@ form: the host gives `loadBuild` a program that passes `m`.
   is taken over) give byte-equal modules and tables; the debug form's, when they also recorded equal statements (ADR
   0028 point 1). The owner's decision (2026-11-20): generating happens where compiling happens, on the same object; at
   the cutover a package that carries only a plan is rebuilt from its source, never regenerated from its plan.
-- **Admitted forms.** The instructions are the closed set of `instructionCode` (`instructions/dispatch.ts`) and the
-  constructs of `constructCode` (`control.ts`); the expressions are those `STEPS` (`expression-steps.ts`) gives a
-  step. Every file's root region, every author function's and every timer's, media and button block is generated.
+- **Admitted forms.** The instructions are the closed set of `instructionCode` (`generate.ts`) and the constructs of
+  `constructCode` (`control.ts`); the expressions are those `STEPS` (`expression-steps.ts`) gives a step. Every
+  file's root region, every author function's and every timer's, media and button block is generated.
   `instructionCode` names every kind, so a new one fails the type check there; a construct's outside its construct is
   refused as `instruction:<kind>`, which no compiled plan holds. Every other form
   throws `GenerationRefused`, naming the form; `form: "debug"` with `unadmitted` throws a `TypeError`; any other

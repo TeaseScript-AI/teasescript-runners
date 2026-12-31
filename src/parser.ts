@@ -3,15 +3,17 @@ import { DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import { isCommand } from "./language-facts.js";
 import { type FailedReading, failedReading, mayMissQuote } from "./lexer-open-text.js";
 import { lex, lexWithEndedTexts, type LexResult } from "./lexer.js";
-import type { CapitalWords, SmallLetters } from "./parser/shared-parse.js";
-import type {
-  CommandComma,
-  CommandRange,
-  Segment,
-  StatementRange,
-  UnreadComma,
-} from "./parser/source-ranges.js";
-import { isStatementStart, Parser } from "./parser/statement-parser.js";
+import {
+  isStatementStart,
+  Parser,
+  type CapitalWords,
+  type CommandComma,
+  type UnreadComma,
+  type CommandRange,
+  type Segment,
+  type SmallLetters,
+  type StatementRange,
+} from "./parser/statement-parser.js";
 import { readScriptHeader, type ScriptHeader } from "./script-header.js";
 import { TokenKind, type Token } from "./token.js";
 import { beforeComments } from "./parser/before-comments.js";

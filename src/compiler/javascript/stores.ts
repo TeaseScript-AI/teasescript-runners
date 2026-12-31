@@ -4,19 +4,19 @@ import {
   slotOwner,
   tracedReference,
   tracedWrite,
-} from "../trace-hooks.js";
-import { loweredLogicalOperator } from "../../../operand-labels.js";
-import { mayChangeHeld, mayChangeValue } from "../../../plan/effect-facts.js";
-import { expressionPlanChildren, preparedReference } from "../../../plan/expression-children.js";
-import { instructionExpressions, storeTarget } from "../../../plan/instruction-expressions.js";
-import { callsFunction, hasRole } from "../../../plan/instruction-roles.js";
-import type { ExpressionPlan, Instruction, InstructionPlan } from "../../../plan/model.js";
-import { booleanCheck, copyCode, entryCode, releaseCode } from "../entries.js";
-import { owned } from "../expression-steps.js";
-import { leaveCode, slotName, type TestExit } from "../expressions.js";
-import { indexFacts, referencePath, type PathContext } from "../reference-paths.js";
-import { GenerationRefused } from "../refusal.js";
-import type { Generation } from "../generation-state.js";
+} from "./trace-hooks.js";
+import { loweredLogicalOperator } from "../../operand-labels.js";
+import { mayChangeHeld, mayChangeValue } from "../../plan/effect-facts.js";
+import { expressionPlanChildren, preparedReference } from "../../plan/expression-children.js";
+import { instructionExpressions, storeTarget } from "../../plan/instruction-expressions.js";
+import { callsFunction, hasRole } from "../../plan/instruction-roles.js";
+import type { ExpressionPlan, Instruction, InstructionPlan } from "../../plan/model.js";
+import { booleanCheck, copyCode, entryCode, releaseCode } from "./entries.js";
+import { owned } from "./expression-steps.js";
+import { leaveCode, slotName, type TestExit } from "./expressions.js";
+import { indexFacts, referencePath, type PathContext } from "./reference-paths.js";
+import { GenerationRefused } from "./refusal.js";
+import type { Generation } from "./generate.js";
 import {
   expressionContext,
   fileExpression,
@@ -27,7 +27,7 @@ import {
   typeCheckCode,
   variableAccess,
 } from "./instruction-parts.js";
-import { writeCode } from "../visits.js";
+import { writeCode } from "./visits.js";
 
 /**
  * A prepared reference: the parts of its path in their order (`referencePath`), whose last call ends it. On a tested

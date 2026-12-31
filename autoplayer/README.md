@@ -358,9 +358,7 @@ reachable. Code that ran though it was called out of reach is reported, and mean
 **The first leaves out what stands only behind a crash at which every session that came there ended,** since nothing more
 can be played there (#9339). The report then says `left out`: how many instructions, and the percentage with them, which
 a mended script opens again. `not reached` still names their lines. Other ends, as a freeze, change nothing. A longer
-play that finds a way past the crash counts that code again, so its percentage can be lower though it reached more. What
-comes after the `call` of a file that the project does not have yet is left out too, and where the `call` names the file
-also when no play came to it: none gets past it before the file is there.
+play that finds a way past the crash counts that code again, so its percentage can be lower though it reached more.
 So `compare-plays.ts` counts all reachable code, and the list of `new-teases.ts` adds that figure as "with all" wherever it
 differs. A play by a commit from before #9339 has the figure with all alone. Two plays that reach as much can still be
 different plays: compare their finds and reports before you say that only the measure moved.
@@ -380,10 +378,6 @@ low. These cases are known:
 faults of the engine or the compiler, in a script that need hold no mistake: a session that failed with a code marked a
 defect in [the runtime's error codes](../docs/runtime/ERRORS.md#code-catalog), a runtime that threw, and what the watches
 on saves and on values found. A `missed` line is a comparison only ever seen with one result, with how close play came.
-
-`scene` is no fault: play came to a scene that is not there yet, a file still to write or one that has nothing to play
-(`TSR073`). The report lists these behind the finds as `SCENE NOT THERE YET`, once for each scene, with the best way to it,
-also where several lines lead there. Once the scene is written the next play says that the find is `GONE`.
 
 A finding's way is shortened, then played again both through `playOn` and through the ordinary operations, but for a
 `slow` or a `long` one, which takes too long for the second; `NOT REPLAYED` marks a finding that did not return by the
@@ -476,9 +470,6 @@ tell all that it did (`EVIDENCE`; a report of before that proves nothing). Then 
 | It waits, or draws what the way does not know, and nothing that it still holds can come to the find's line. | a crash, or a script that nothing can go on in |
 | It waits at the question where a session of days ended, after a day at most, the player's pauses included. | that session |
 | The very look that showed it finds nothing wrong, and nothing else on the way loses or leaves the same. | a lost save, a wrong value |
-
-A `scene` needs no way: its name says which one it is, so it is gone where nothing in the script can lead to it as not
-there.
 
 Anything else is `UNSURE`. Another crash proves nothing, since the find can lie behind it. A freeze is gone only where
 the session ends, since the line that a report names for it is a guess. Three kinds of case always stay unsure, also where
