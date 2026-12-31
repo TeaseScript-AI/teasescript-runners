@@ -157,9 +157,6 @@ export const DIAGNOSTIC_CODES = {
   TSH014: entry(["parser"], "warning", "Repeated keyword", DOCS.header),
   TSH015: entry(["parser"], "error", "Expected the end of the line", DOCS.header),
   TSH016: entry(["parser"], "error", "Expected a value", DOCS.header),
-  TSH017: entry(["name pass"], "error", "Invalid version", DOCS.header),
-  TSH018: entry(["name pass"], "error", "Version outside `main.tease`", DOCS.header),
-  TSH019: entry(["parser"], "warning", "Tag with the name of a header field", DOCS.header),
 
   TSV001: {
     ...entry(
@@ -372,7 +369,7 @@ export const DIAGNOSTIC_CODES = {
         "a start value that says, asks, waits, plays media, calls a function, or uses a local " +
           "or a later global (`startValueMessage`)",
         "the same rule with the same text for a start value that selects at random, with " +
-          "`random()` or a list in `${...}`, which needs the value's type",
+          "`.random` or a list in `${...}`, which needs the value's type",
       ],
     },
   },
@@ -482,11 +479,9 @@ export const DIAGNOSTIC_CODES = {
     "Name that no line of the script fills in",
     DOCS.values,
   ),
-  TSV082: entry(["name pass"], "warning", "Scene that is not there yet", DOCS.values),
-  TSV087: entry(["name pass"], "error", "Storage key that the language keeps", DOCS.values),
 
   TST001: entry(["parser"], "error", "Invalid tag query", DOCS.tags),
-  TST002: entry(["type checker"], "warning", "Tag query that matches nothing", DOCS.tags),
+  TST002: entry(["type checker"], "error", "Tag query that matches nothing", DOCS.tags),
   TST003: entry(["compiler"], "warning", "Image keywords that are not tags", DOCS.tags),
   TST004: {
     ...entry(
@@ -705,14 +700,13 @@ export const DIAGNOSTIC_CODES = {
   TSR065: entry(["runtime"], "error", "Calendar duration where a duration is needed", DOCS.runtime),
   TSR066: entry(["runtime"], "error", "File end without a calling file", DOCS.runtime),
   TSR067: entry(["runtime"], "error", "Start value that selects at random", DOCS.runtime),
-  TSR069: entry(["runtime"], "error", "`call` of the running file", DOCS.runtime),
+  TSR069: entry(["runtime"], "error", "Invalid `goto` or `call` target", DOCS.runtime),
   TSR070: entry(["runtime"], "error", "Variable read before its `let` ran", DOCS.runtime),
   TSR071: entry(["runtime"], "error", "`speaker` without a speaker", DOCS.runtime),
   TSR072: entry(["runtime"], "error", "File end without `exit` or `end`", DOCS.runtime),
-  TSR073: entry(["runtime"], "error", "Scene that is not there yet", DOCS.runtime),
   TSR080: entry(["runtime"], "error", "Tag number compared with something else", DOCS.runtime),
   TSR081: entry(["runtime"], "error", "Tag query option that is not tag names", DOCS.runtime),
-  TSR082: entry(["runtime"], "error", "Tagged `goto` or `call` that finds no file", DOCS.runtime),
+  TSR082: entry(["runtime"], "error", "Tag query that matches nothing", DOCS.runtime),
   TSR083: entry(["runtime"], "error", "Invalid `takePhoto` tags", DOCS.runtime),
   TSR084: entry(["runtime"], "error", "Text too long", DOCS.runtime),
   TSR085: entry(["runtime"], "error", "Stored file that could not be read", DOCS.runtime),
@@ -746,7 +740,7 @@ export const DIAGNOSTIC_CODES = {
   TSW011: entry(
     ["runtime"],
     "warning",
-    "`null` image or media file, or no image that matches the tags",
+    "`null` image or media file",
     "docs/specifications/accepted-syntaxes-v30.md#34-runtime-warnings-and-recoverable-values",
   ),
   TSW012: entry(

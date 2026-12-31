@@ -9,8 +9,6 @@ export const TokenKind = {
   InterpolationEnd: "interpolationEnd",
   StringEnd: "stringEnd",
   RegexLiteral: "regexLiteral",
-  /** What stands behind `version:` in a header, as it is written: `2.0.0` is no literal of TeaseScript. */
-  HeaderVersion: "headerVersion",
 
   KeywordSpeaker: "keywordSpeaker",
   KeywordSay: "keywordSay",

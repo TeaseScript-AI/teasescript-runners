@@ -563,16 +563,8 @@ async function heldWhileMoved(cdp, origin, move, still = false) {
   await button("mousePressed");
   await move();
   await delay(300);
-  // A key scrolls smoothly, over the browser's frames, which a busy worker starts late (#9413).
-  if (!still)
-    await waitFor(
-      cdp,
-      `${SCROLLER}.scrollTop !== ${before}`,
-      5_000,
-      "The view did not move while the press was held",
-    );
-  else if ((await value(cdp, `${SCROLLER}.scrollTop`)) !== before)
-    throw new Error("The view moved while the press was held");
+  if (((await value(cdp, `${SCROLLER}.scrollTop`)) === before) !== still)
+    throw new Error(`The view ${still ? "moved" : "did not move"} while the press was held`);
   await button("mouseReleased");
   for (let waited = 0; waited < 3_000; waited += 100) {
     if (await value(cdp, `!!${message("Skipped.")}`)) return true;

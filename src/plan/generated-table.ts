@@ -21,7 +21,7 @@ import { isRecord } from "../values/records.js";
 // reads (`program-facts.ts`), and what the debug form's play reads beside them.
 
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
-export const GENERATED_TABLE_VERSION = 7;
+export const GENERATED_TABLE_VERSION = 5;
 
 const LEVEL = such(whole, (level) => level > 0, "must be a whole number from 1");
 

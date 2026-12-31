@@ -4,7 +4,7 @@
 export const cases = (() => {
   const cases = [];
   const add = (id, body) => cases.push([id, body + "\nexit\n"]);
-  for (const member of ["first", "last", "random()"]) {
+  for (const member of ["first", "last", "random"]) {
     add(`direct-${member}`, `let xs: integer[] = hostValue\nlet out = xs.${member}`);
     add(`test-${member}`, `let xs = hostValue\nif xs is integer[] {\nlet out = xs.${member}\n}`);
     add(
@@ -21,7 +21,7 @@ export const cases = (() => {
     add(`host-element-${member}`, `let xs = [hostValue]\nlet out = xs.${member}`);
   }
   add("dict-values", "let d: integer dict = hostValue\nlet xs = d.values\nlet out = xs.first");
-  add("dict-keys", "let d: integer dict = hostValue\nlet xs = d.keys\nlet out = xs.random()");
+  add("dict-keys", "let d: integer dict = hostValue\nlet xs = d.keys\nlet out = xs.random");
   add(
     "dict-values-nested",
     "let d: integer[] dict = hostValue\nlet xs = d.values.first\nlet out = xs.last",
@@ -32,7 +32,7 @@ export const cases = (() => {
   );
   add(
     "property-copy",
-    "let xs: integer[] = hostValue\nlet box = {bag: {items: xs}}\nlet copy = box\nlet out = copy.bag.items.random()",
+    "let xs: integer[] = hostValue\nlet box = {bag: {items: xs}}\nlet copy = box\nlet out = copy.bag.items.random",
   );
   add("property-store", "let box = {items: [1]}\nbox.items = hostValue\nlet out = box.items.last");
   add(
@@ -41,16 +41,13 @@ export const cases = (() => {
   );
   add(
     "host-deep-copy",
-    "let a = hostValue\nlet b = a\nlet c = b\nlet xs: integer[] = c.items.rows[0]\nlet out = xs.random()",
+    "let a = hostValue\nlet b = a\nlet c = b\nlet xs: integer[] = c.items.rows[0]\nlet out = xs.random",
   );
   add(
     "get-inner",
     "let rows: integer[][] = hostValue\nlet xs = rows.get(0, default: [1])\nlet out = xs.first",
   );
-  add(
-    "loop-set",
-    "let rows: integer[] set = hostValue\nfor xs in rows {\nlet out = xs.random()\n}",
-  );
+  add("loop-set", "let rows: integer[] set = hostValue\nfor xs in rows {\nlet out = xs.random\n}");
   add(
     "loop-dict-values",
     "let rows: integer[] dict = hostValue\nfor xs in rows.values {\nlet out = xs.first\n}",
@@ -65,7 +62,7 @@ export const cases = (() => {
   );
   add(
     "loop-writes",
-    "let src: integer[] = hostValue\nlet xs: integer[] = []\nfor value in src { xs.add(value) }\nlet out = xs.random()",
+    "let src: integer[] = hostValue\nlet xs: integer[] = []\nfor value in src { xs.add(value) }\nlet out = xs.random",
   );
   add(
     "parameter-projection",
@@ -96,8 +93,8 @@ export const cases = (() => {
     "opaque-loop",
     'let text = "bbb"\nlet xs: string[] = []\nxs = text.findAll(/a/)\nlet ys: string[] = []\nfor value in xs { ys.add(value) }\nlet out = ys.first',
   );
-  add("json", "let xs: integer[] = fromJson(hostValue, default: [1])\nlet out = xs.random()");
-  add("load-literal", 'let xs: integer[] = load("choice", default: [1])\nlet out = xs.random()');
+  add("json", "let xs: integer[] = fromJson(hostValue, default: [1])\nlet out = xs.random");
+  add("load-literal", 'let xs: integer[] = load("choice", default: [1])\nlet out = xs.random');
   const key = "let key: string = hostValue\n";
   for (const gather of [false, true]) {
     const pre =
@@ -107,7 +104,7 @@ export const cases = (() => {
         : "let raw = load(key, default: {items: [1], n: 2})\n");
     for (const rev of [false, true]) {
       const scalar = "let n: integer = raw.n";
-      const list = "let xs: integer[] = raw.items\nlet out = xs.random()";
+      const list = "let xs: integer[] = raw.items\nlet out = xs.random";
       add(`computed-${gather}-${rev}`, pre + (rev ? list + "\n" + scalar : scalar + "\n" + list));
     }
   }
@@ -140,5 +137,5 @@ export const recorded = {
     ["node <evidence>/probes.mjs own", "R/astra-m4-i1303-review-evidence/manifest.json:9"],
   ],
   sources: 64,
-  sha256: "f0cc6ff79d8ea3a138398e3a642e15446d44c254eb99b9f231f8d812fdc40627",
+  sha256: "3bddea9fdae4669778848082193ab21a01e6c2a358a16b11f62659565d9f5209",
 };

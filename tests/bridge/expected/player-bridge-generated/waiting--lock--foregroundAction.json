@@ -8,10 +8,6 @@
   "node": "v26.13.0",
   "job": "11240154569b74"
  },
- "recorded": {
-  "how": "node tools/test-runner/record-frozen.mjs dist/tests/bridge/player-bridge-generated.test.js, after a build",
-  "commit": "2390e5941616f186aeeeb53f3b8b202659e70302"
- },
  "omitted": [
   "events",
   "revision",
@@ -129,9 +125,9 @@
           "column": 13
          },
          "end": {
-          "offset": 158,
+          "offset": 156,
           "line": 4,
-          "column": 101
+          "column": 99
          }
         }
        }
@@ -362,9 +358,9 @@
           "column": 13
          },
          "end": {
-          "offset": 158,
+          "offset": 156,
           "line": 4,
-          "column": 101
+          "column": 99
          }
         }
        }

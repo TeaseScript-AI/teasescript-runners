@@ -23,7 +23,7 @@ const TEXT: Uses = [
 ];
 const NAMES: Uses = [
   ["say @[0]", []],
-  ["exportText(@.random())", []],
+  ["exportText(@.random)", []],
   ["let found = findImages(all: @)", []],
   ["global names = @\nfor name in names {\n  say name\n}", []],
   ["let text: string = @", ["TSV041"]],

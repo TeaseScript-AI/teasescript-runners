@@ -365,7 +365,7 @@ function walk(
 
 /**
  * Whether a property read is a collection or an object its owner computes when it is read (a dict's `keys` and
- * `values`, a set's `first`, `last` and `random()`), so a change of it changes a copy.
+ * `values`, a set's `first`, `last` and `random`), so a change of it changes a copy.
  */
 function computedCopy(
   answers: Answers,

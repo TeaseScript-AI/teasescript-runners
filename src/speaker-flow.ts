@@ -524,7 +524,6 @@ class SpeakerFlow {
         case "unit":
         case "angleUnit":
         case "typeTest":
-        case "testedPath":
         case "range":
         case "storageLoad":
         case "tagQuery":
@@ -823,7 +822,6 @@ class SpeakerFlow {
     if (!("destination" in instruction) || mode !== "may") return out;
     if ("value" in instruction.destination) return out | this.#allStores;
     const { destination } = instruction;
-    if ("missing" in destination) return out;
     let stores = out;
     for (const option of "pick" in destination ? destination.pick : [destination])
       stores |= this.#ahead[option.target] ?? 0n;

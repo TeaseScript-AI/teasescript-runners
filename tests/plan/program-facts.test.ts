@@ -196,15 +196,6 @@ const MALFORMED: readonly (readonly [
     ".destination.files must have an item",
   ],
   [
-    "a missing scene without a name",
-    "goto-pick",
-    (facts) =>
-      Object.assign(site(facts, "transfer"), {
-        destination: { kind: "missing", what: "file", name: "" },
-      }),
-    ".destination.name must not be empty",
-  ],
-  [
     "a place twice",
     "repeat",
     (facts) => (facts.boundaries = [2, 2]),
@@ -247,12 +238,6 @@ const MALFORMED: readonly (readonly [
         { path: "a.jpg", tags: [] },
       ]),
     ".images[1] must follow the one before it in path order",
-  ],
-  [
-    "a version of 0",
-    "repeat",
-    (facts) => (facts.release = { version: "0.0", updatedBySave: false }),
-    ".release.version must be whole numbers above 0",
   ],
   [
     "storage types out of order",

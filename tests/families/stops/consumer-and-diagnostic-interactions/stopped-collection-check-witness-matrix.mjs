@@ -298,9 +298,7 @@ export const cases = (() => {
     add("typed-selection-empty", "say fromJson(hostValue, default: [false]).last", {
       fitting: [{ hostValue: "[true]" }],
     });
-    add("typed-selection-random", 'say load("r6-key", default: [false]).random()', {
-      fitting: [{}],
-    });
+    add("typed-selection-random", 'say load("r6-key", default: [false]).random', { fitting: [{}] });
     add(
       "typed-null-fallback",
       "let value: integer? = fromJson(hostValue, default: null)\nsay value otherwise hostOther",
@@ -490,5 +488,5 @@ export const recorded = {
     ],
   ],
   sources: 588,
-  sha256: "dc57fdbd0903b3699cdef0dc960d750581660f0bc1f3429c3c6d8cc8ec0b2216",
+  sha256: "372faffcc7b9aec8008984a4a09247fbcbe2e6c09826b17ac6ad06f58d080683",
 };

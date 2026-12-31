@@ -397,7 +397,7 @@ export function coreCheckResult(
   const source = messageSource(
     request.files.map((file) => file.source),
     published,
-    answers,
+    (base) => answers.keptName(base),
     (units) => answers.messageWork(units),
     request.files.map((file) => file.path),
     (speakers, property) => speakerFlow().gives(speakers, property),
@@ -593,7 +593,7 @@ function provedOnly(
   const source = messageSource(
     request.files.map((file) => file.source),
     proved,
-    answers,
+    (base) => answers.keptName(base),
     (units) => answers.messageWork(units),
   );
   return errorsAlone(request, proved, source, (diagnostic) =>

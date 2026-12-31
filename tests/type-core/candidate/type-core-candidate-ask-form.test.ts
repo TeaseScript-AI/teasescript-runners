@@ -768,7 +768,7 @@ const HELD_FORM =
 // r4-518: a form's field named as a selection is its own field where the ownership table covers the receiver, so a
 // guarded copy owes the field's check (#5346's witness); through a parameter the ask is refused; an identity call around
 // the fields is no such form and keeps the base's plan beside a read the table cannot classify.
-test("askForm's field named first or last: its own field under the ownership table, else the ask refused (r4-518)", () => {
+test("askForm's field named first, last or random: its own field under the ownership table, else the ask refused (r4-518)", () => {
   const form = (name: string) => `askForm "Q", fields: { ${name}: "Ada" }`;
   const guarded = `let r = ${form("first")}\nif r.first is string {\n  let v = r.first\n  v = hostValue\n  say v\n}\nexit\n`;
   answersWithRuns(
@@ -784,7 +784,7 @@ test("askForm's field named first or last: its own field under the ownership tab
     `${HELD_FORM}: ${form("last")}`,
   );
   answers(
-    'function keep(x) {\n  return x\n}\nlet r = askForm "Q", fields: keep({ first: "Ada" })\nlet xs: integer[] = [1, 2]\nsay "${xs.last}"\nexit\n',
+    'function keep(x) {\n  return x\n}\nlet r = askForm "Q", fields: keep({ random: "Ada" })\nlet xs: integer[] = [1, 2]\nsay "${xs.last}"\nexit\n',
     { plan: true, diagnostics: [] },
   );
 });

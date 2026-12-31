@@ -23,7 +23,7 @@ import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-d
 import { parse } from "./parser.js";
 import type { ScriptRepair } from "./parser/slip-reading.js";
 import type { ScriptHeader } from "./script-header.js";
-import { capturesTaggedPhotos, runsOnItsOwn } from "./project-globals.js";
+import { runsOnItsOwn } from "./project-globals.js";
 import type { Tag } from "./tags.js";
 import { type PlanValidationError, validateCapturedInstructionPlan } from "./plan/validation.js";
 import {
@@ -45,6 +45,7 @@ import {
   type TypeCheckPlan,
 } from "./plan/model.js";
 import { imageCatalog, type CatalogImage, type ProjectImageFile } from "./image-catalog.js";
+import { capturesTaggedPhotos } from "./capture-call.js";
 import {
   compareProjectPaths,
   liesIn,
@@ -55,12 +56,7 @@ import {
 import { CORE_RUNTIME_BUILTINS, PROTECTED_NAME_CODE } from "./language-facts.js";
 import { PlanControlFlow } from "./plan/control-flow.js";
 import { Reachability, unusedUnreadableMessage, type ComputedTarget } from "./reachability.js";
-import {
-  type FileSemanticResult,
-  type ProjectProgram,
-  validateProjectSemantics,
-  type SemanticValidationOptions,
-} from "./semantic.js";
+import { validateProjectSemantics, type SemanticValidationOptions } from "./semantic.js";
 import { stopsTypeCheck } from "./semantic/diagnostics.js";
 import { speakerFlowDiagnostics } from "./speaker-flow.js";
 import {
@@ -83,7 +79,6 @@ import {
   computedTargets,
   fileCalls,
   calledFiles,
-  type MissingProjectScene,
 } from "./compiler/project-flow.js";
 
 export interface CompileOptions extends SemanticValidationOptions {
@@ -140,8 +135,6 @@ export interface ProjectCompilationResult {
   readonly diagnostics: readonly ProjectDiagnostic[];
   /** One plan for all files, or `null` when any file has an error. */
   readonly plan: InstructionPlan | null;
-  /** The scenes that the story leads to and the project does not have yet, in project order (ADR 0022 §4.5). */
-  readonly missingScenes: readonly MissingProjectScene[];
 }
 
 export { CORE_RUNTIME_BUILTINS, PLATFORM_STANDARD_LIBRARY_PRELUDE } from "./language-facts.js";
@@ -333,7 +326,6 @@ function compileReadFiles(
   if (files[0]?.result.path !== MAIN_FILE_PATH)
     for (const file of unreadable) if (liesIn(MAIN_FILE_PATH, file)) named.add(file.path);
   let unused: ReadonlySet<UnreadablePackageFile> = new Set();
-  let reaches: SessionReaches | null = null;
   // An image's error leaves no plan, but no way through the code depends on it, so what the checks of the plan find is
   // told beside it. One can depend on a script file left out of the list, so these checks wait for the list.
   if (listDiagnostics.length === 0 && checked !== null) {
@@ -352,7 +344,7 @@ function compileReadFiles(
     const lowered = plan;
     const deep = lowered === null ? null : depthRefusal(lowered);
     if (plan !== null)
-      ({ plan, unused, reaches } = checkFlow(
+      ({ plan, unused } = checkFlow(
         files,
         plan,
         trace,
@@ -401,23 +393,6 @@ function compileReadFiles(
       ),
     ]),
     plan,
-    missingScenes: Object.freeze(
-      (files[0]?.missingScenes ?? []).map(({ what, name, places }) =>
-        Object.freeze({
-          what,
-          name,
-          places: Object.freeze(
-            places.map(({ file, statement, span }) =>
-              Object.freeze({
-                path: results[file]!.path,
-                span,
-                canRun: reaches === null ? null : reaches(statement),
-              }),
-            ),
-          ),
-        }),
-      ),
-    ),
   });
   return { result, packageDiagnostics };
 }
@@ -429,10 +404,6 @@ interface CompiledProjectFile {
   readonly parsed: ReturnType<typeof parse> | null;
   /** The files each glob target may pick, once the names are checked. */
   picks?: ReadonlyMap<FileTarget, readonly string[]>;
-  /** Its targets that the project does not have yet, once the names are checked. */
-  missing?: FileSemanticResult["missing"];
-  /** The missing scenes of the whole project, once the names are checked. */
-  missingScenes?: FileSemanticResult["missingScenes"];
   /** The files the host could not load that a path or glob written out in the file names, once the names are checked. */
   unreadableNamed?: ReadonlySet<string>;
   /** The variables each timer, media, or button block shares with the code that created it. */
@@ -556,8 +527,10 @@ function namesStayWrong(
     return (repair === undefined ? file : parseFile(file.result.path, repair.source)).result;
   });
   try {
-    return validateProjectSemantics(read.map(namedFile), options, (index) =>
-      others.has(read[index]!.path),
+    return validateProjectSemantics(
+      read.map((file) => ({ path: file.path, program: file.program, tags: scriptTags(file) })),
+      options,
+      (index) => others.has(read[index]!.path),
     ).some(({ diagnostics }) => hasErrors(diagnostics));
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
@@ -613,7 +586,11 @@ function checkProject(
   };
   try {
     const names = validateProjectSemantics(
-      files.map((file) => namedFile(file.result)),
+      files.map((file) => ({
+        path: file.result.path,
+        program: file.result.program,
+        tags: scriptTags(file.result),
+      })),
       options,
       (index) =>
         files[index]!.parsed !== null && !hasErrors(files[index]!.result.parserDiagnostics),
@@ -627,8 +604,6 @@ function checkProject(
         result.diagnostics.filter((diagnostic) => !reported.has(diagnosticKey(diagnostic))),
       );
       files[index]!.picks = result.picks;
-      files[index]!.missing = result.missing;
-      files[index]!.missingScenes = result.missingScenes;
       files[index]!.unreadableNamed = result.unreadableNamed;
       files[index]!.captures = result.captures;
     });
@@ -774,13 +749,11 @@ function addSemanticDiagnostics(
   });
 }
 
-type SessionReaches = ReturnType<Reachability["sessionReaches"]>;
-
 /**
  * The checks that follow the plan, with the ways the type check found possible: which code runs, variables at labels,
  * the endings of files and session, then the flow of speaker properties. The plan where none errs, else `null` with the
- * files' diagnostics; the unloadable files and folders no path or glob names that no running code uses
- * (`unusedUnreadable`); and which statements a session reaches, `null` where a check ran out of stack.
+ * files' diagnostics; and the unloadable files and folders no path or glob names that no running code uses
+ * (`unusedUnreadable`).
  */
 function checkFlow(
   files: CompiledProjectFile[],
@@ -789,11 +762,7 @@ function checkFlow(
   checked: CheckedProject,
   hostValues: boolean,
   unreadable: readonly UnreadablePackageFile[],
-): {
-  readonly plan: InstructionPlan | null;
-  readonly unused: ReadonlySet<UnreadablePackageFile>;
-  readonly reaches: SessionReaches | null;
-} {
+): { readonly plan: InstructionPlan | null; readonly unused: ReadonlySet<UnreadablePackageFile> } {
   try {
     const planFlow = new PlanControlFlow(plan);
     const programs = files.map((file) => file.result.program);
@@ -834,14 +803,10 @@ function checkFlow(
       ...checked.names[index]!.checkInitialization(statementFlow),
       ...transfers[index]!.filter((diagnostic) => diagnostic.severity === DiagnosticSeverity.Error),
     ]);
-    const reaches = reachability.sessionReaches(targets);
-    const gaps = new Set(
-      files[0]!.missingScenes?.flatMap(({ places }) => places.map(({ statement }) => statement)),
-    );
     // An error may be why no way reaches an `exit`.
     if (
       !errors.some((diagnostics) => diagnostics.length > 0) &&
-      !reachability.reachesExit(targets, reaches, gaps)
+      !reachability.reachesExit(targets)
     ) {
       const main = files[0]!.result.program;
       endings[0]!.push(
@@ -889,15 +854,14 @@ function checkFlow(
         ].sort((left, right) => left.span.start.offset - right.span.start.offset),
       ),
     );
-    if (errors.some((diagnostics) => diagnostics.length > 0))
-      return { plan: null, unused, reaches };
+    if (errors.some((diagnostics) => diagnostics.length > 0)) return { plan: null, unused };
     const flow = speakerFlowDiagnostics(
       planFlow,
       ways,
       () => reachability.parkedStarts(),
       checked.speakerFlow,
     );
-    if (!flow.some((diagnostics) => diagnostics.length > 0)) return { plan, unused, reaches };
+    if (!flow.some((diagnostics) => diagnostics.length > 0)) return { plan, unused };
     const missing = flow.map((diagnostics) =>
       diagnostics.filter(({ severity }) => severity === DiagnosticSeverity.Error),
     );
@@ -905,7 +869,7 @@ function checkFlow(
       withoutReadWarnings(files[index]!, missing[index]!);
       addSemanticDiagnostics(files[index]!, diagnostics);
     });
-    return { plan: missing.some((reads) => reads.length > 0) ? null : plan, unused, reaches };
+    return { plan: missing.some((reads) => reads.length > 0) ? null : plan, unused };
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
     const main = files[0]!;
@@ -916,7 +880,7 @@ function checkFlow(
       main.result.header,
       main.parsed?.diagnostics,
     );
-    return { plan: null, unused: new Set(), reaches: null };
+    return { plan: null, unused: new Set() };
   }
 }
 
@@ -943,9 +907,7 @@ function lowerProject(
         program: file.result.program,
         ...(file.picks === undefined ? {} : { picks: file.picks }),
         ...(file.captures === undefined ? {} : { captures: file.captures }),
-        ...(file.missing === undefined ? {} : { missing: file.missing }),
         tags: scriptTags(file.result),
-        version: file.result.header?.version?.text ?? null,
       })),
       typeChecks,
       (fileIndex) => {
@@ -1129,15 +1091,6 @@ function problemKey({ code, span }: Diagnostic): string {
 
 function hasErrors(diagnostics: readonly Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === DiagnosticSeverity.Error);
-}
-
-function namedFile(file: ProjectFileCompilation): ProjectProgram {
-  return {
-    path: file.path,
-    program: file.program,
-    tags: scriptTags(file),
-    version: file.header?.version ?? null,
-  };
 }
 
 /**

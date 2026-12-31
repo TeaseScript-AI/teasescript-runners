@@ -7,7 +7,6 @@ src/argument-rules.ts
 src/ask-options.ts
 src/ast.ts
 src/authored-presentation.ts
-src/block-runs.ts
 src/builtin-call-checks.ts
 src/capture-call.ts
 src/changed-copy-messages.ts
@@ -170,7 +169,6 @@ src/reachability.ts
 src/regex-case-pairs.ts
 src/regex-engine.ts
 src/regex.ts
-src/release.ts
 src/runtime/errors.ts
 src/runtime/native/values/codec.ts
 src/runtime/native/values/equality.ts
@@ -201,12 +199,9 @@ src/semantic.ts
 src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
 src/semantic/expressions.ts
-src/semantic/header-version.ts
 src/semantic/initialization.ts
-src/semantic/missing-scenes.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts
-src/semantic/owned-storage-key.ts
 src/semantic/project-names.ts
 src/semantic/scope.ts
 src/semantic/start-values.ts

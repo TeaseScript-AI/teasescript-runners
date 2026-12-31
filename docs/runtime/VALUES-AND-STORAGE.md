@@ -150,7 +150,7 @@ scopes of the running function or root, then for a timer, media, or button block
 ([Shared block variables](EXECUTION.md#shared-block-variables)), then, unless the running function or block is global, in the root
 of the activation it runs for, and otherwise among the globals. A name a file's `let` declares is that variable alone:
 used before its `let` has run in the activation, it is `TSR070` (V30 §29), never a global of that name. Start values are evaluated without random selection: a list of
-unknown type reaching `random()` or `${...}` there fails with `TSR067`. A file's entry, also `main.tease`'s, follows the
+unknown type reaching `.random` or `${...}` there fails with `TSR067`. A file's entry, also `main.tease`'s, follows the
 startup prefix, so no transfer runs the start values again.
 
 Restore never runs a start value again. A runtime failure, in the

@@ -1632,8 +1632,8 @@ const CONTROLS: readonly Case[] = [
     answer: { refused: OPERAND, at: "${«v»}" },
   },
   {
-    key: "T2 last",
-    source: "let o = { a: 1 }\nlet v = o.last\nsay round(v)\nexit",
+    key: "T2 random",
+    source: "let o = { a: 1 }\nlet v = o.random\nsay round(v)\nexit",
     answer: { refused: ARGUMENT, at: "round(«v»)" },
   },
   {

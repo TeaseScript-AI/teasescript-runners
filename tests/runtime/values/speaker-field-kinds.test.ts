@@ -117,7 +117,7 @@ const shown =
       code: "TSR058",
       sentence:
         kind === "list"
-          ? `A list cannot be the speaker's ${field}. Select one element with "\${list}" or list.random().`
+          ? `A list cannot be the speaker's ${field}. Select one element with "\${list}" or list.random.`
           : `The speaker's ${field} cannot be ${VALUE_KINDS[kind].description}.`,
     };
   };

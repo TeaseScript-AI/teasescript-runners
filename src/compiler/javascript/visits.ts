@@ -5,8 +5,7 @@ import type { TraceSite } from "./trace-declarations.js";
 import { defaultVisit, roundVisit, tracedBranch, visit } from "./trace-hooks.js";
 
 // What each form writes where an instruction runs or a condition takes its way: the debug form its trace's hooks, the
-// counted form its meter's calls, the release form nothing. Every place that emits such code asks here, but for the
-// value of an expression, which `ExpressionContext.told` tells.
+// counted form its meter's calls, the release form nothing. Every place that emits such code asks here.
 
 const DEFAULT_VISIT: TraceSite = { of: "construct", kind: "default", variant: "fresh guard" };
 
