@@ -9,6 +9,7 @@ import {
   type Earlier,
   faultOf,
   isSameWay,
+  isStop,
   isWatched,
   LONG_MS,
   lookOf,
@@ -241,6 +242,8 @@ export class Search implements Watch {
   stoppedBy = "";
   /** 1 for each instruction that a session got past: it went on from there, or waited or ended there. */
   readonly passed: Uint8Array;
+  /** The instructions at which a session failed or came to a scene that is not there yet: one find can be of several. */
+  readonly stops = new Set<number>();
   /** How many instructions had run by which step and second, at each news, each `MARKS` steps and the end. */
   readonly curve: { step: number; seconds: number; covered: number }[] = [];
 
@@ -1020,6 +1023,7 @@ export class Search implements Watch {
 
   /** Keeps `found`, or of two ways to one fault the better, whole: what it says, and a watch's look, go with the way. */
   #note(found: Finding): void {
+    if (isStop(found.kind) && found.instruction !== null) this.stops.add(found.instruction);
     const known = this.findings.get(found.key);
     const isBetter = known === undefined || byWorth(worthOf(found.way), worthOf(known.way)) < 0;
     const seen = (known?.seen ?? 0) + found.seen;
@@ -1588,7 +1592,8 @@ export class Search implements Watch {
           verdict = this.#follow(found, reach, again);
         shown = verdict === null;
         if (verdict === null) break;
-        const proofs = verdict.state === "gone" ? [proofOf(found)!] : [];
+        const proof = verdict.state === "gone" ? proofOf(found) : null;
+        const proofs = proof === null ? [] : [proof];
         past.push({ ...found, ...verdict, proofs, added: [...found.added] });
       }
       if (shown) this.shown.add(ways[0]!);
