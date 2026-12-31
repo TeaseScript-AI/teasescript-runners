@@ -16,7 +16,6 @@ what it finds (the variables each block shares, the files each glob may pick) go
   - `call-arguments.ts`: the arguments of calls.
   - `transfers.ts`: transfer targets and script references.
   - `start-values.ts`: start values.
-  - `header-version.ts`: what is wrong with a header's version.
   - `unknown-names.ts`: what a name that is not known may have been meant as, for the messages.
   - `nearest-file.ts`: the project's file nearest to a path that no file has.
   - `initialization.ts`: the initialization check (TSV054).
