@@ -20,10 +20,6 @@ export type StorageRule = Extract<
   }
 >;
 
-/** How to declare a key's type at a load, which may stand in another value, where no variable takes it directly. */
-const typedAtLoad = (store: string, type: string): string =>
-  `${store} directly in a variable, and put the type before '=' in the declaration, as in ': ${type}'.`;
-
 /** The sentence of a storage rule's error, naming the earlier load by its line, and its file where another one. */
 export function storageMessage(rule: StorageRule, source: MessageSource): string {
   if (rule.rule === "storage-session-default") {
@@ -41,7 +37,7 @@ export function storageMessage(rule: StorageRule, source: MessageSource): string
     return `This value cannot be saved: it holds ${VALUE_KINDS[rule.kind].description}. Speakers, camera views, permanent buttons, and timer, media, or message handles exist only in this session. ${fix}`;
   }
   if (rule.rule === "storage-null-default")
-    return `default: null needs a declared type. ${typedAtLoad("Store the load", "string?")}`;
+    return `default: null needs a declared type, as in 'let value: string? = load(${JSON.stringify(rule.key)}, default: null)'.`;
   const earlier = staticTypeOfPlan(rule.earlier);
   const declared =
     rule.rule === "storage-declared" || (rule.rule === "storage-save" && rule.declared);
@@ -52,7 +48,7 @@ export function storageMessage(rule: StorageRule, source: MessageSource): string
     const both = union([earlier, saved]);
     const fix =
       rule.suggest && suggestable(both)
-        ? ` To allow it, declare a type that includes it at the load. ${typedAtLoad("Store the load", typeName(both))}`
+        ? ` To allow it, declare a type that includes it, as in 'let value: ${typeName(both)} = load(...)'.`
         : "";
     return `${on}, so it cannot be saved as ${describeValue(saved)} here.${fix}`;
   }
@@ -63,14 +59,14 @@ export function storageMessage(rule: StorageRule, source: MessageSource): string
     const line = lineOf(rule, source);
     const facts = rule.differences.map((each) => differenceText(each, rule.loaded.kind, line));
     const fix = rule.suggest
-      ? `To allow both, declare the key's type at one load. ${typedAtLoad("Store that load", typeName(loaded))}`
+      ? `To allow both, declare the key's type at one load, as in 'let value: ${typeName(loaded)} = load(...)'.`
       : "Give both defaults the same properties, with values of the same types.";
     return `${keyLabel(rule)} is loaded on ${line} and here with defaults that do not agree. In them, ${facts.join(", and ")}. ${fix}`;
   }
   const both = union([earlier, loaded]);
   const fix =
     rule.suggest && suggestable(both)
-      ? ` To allow both, declare its type at one load. ${typedAtLoad("Store that load", typeName(both))}`
+      ? ` To allow both, declare its type at one load, as in 'let value: ${typeName(both)} = load(...)'.`
       : "";
   return `${on}, so it cannot be loaded as ${describeValue(loaded)} here.${fix}`;
 }

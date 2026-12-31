@@ -96,14 +96,14 @@ export { described, pathPhrase } from "./messages/words.js";
 
 /**
  * The message source of a project's files and their diagnostics, each fact of a file worked out once, on first need.
- * `names`: the analysis's names for a kept value (`Answers.keptName`), else surveyed here; `charge`: where the walks to a
- * landing and an owner count their work, else nowhere; `paths`: the files' paths, without which a line of another file is
- * named by its number alone.
+ * `keptName`: the analysis's name for a kept value (`Answers.keptName`), else one surveyed here; `charge`: where the
+ * walks to a landing and an owner count their work, else nowhere; `paths`: the files' paths, without which a line of
+ * another file is named by its number alone.
  */
 export function messageSource(
   sources: readonly string[],
   diagnostics: readonly CheckedDiagnostic[],
-  names?: { keptName(base: string): string },
+  keptName?: (base: string) => string,
   charge?: Charge,
   paths: readonly string[] = [],
   givesField: (speakers: readonly string[], property: string) => boolean = () => false,
@@ -256,19 +256,21 @@ export function messageSource(
   };
   // (the kept variable's name: the analysis's, chosen once and charged as its question, else surveyed here once, uncharged)
   const surveyed = new Map<string, string>();
-  const surveyedName = (base: string): string => {
-    let name = surveyed.get(base);
-    if (name === undefined) {
-      name = keptVariableName(
-        sources.map((_, file) => programOf(file)),
-        [],
-        base,
-        null,
-      );
-      surveyed.set(base, name);
-    }
-    return name;
-  };
+  const freeName =
+    keptName ??
+    ((base: string): string => {
+      let name = surveyed.get(base);
+      if (name === undefined) {
+        name = keptVariableName(
+          sources.map((_, file) => programOf(file)),
+          [],
+          base,
+          null,
+        );
+        surveyed.set(base, name);
+      }
+      return name;
+    });
   // the written type of each declaration (a `let`'s, a `global`'s, a parameter's) by its site, each file's gathered once
   const annotations = new Map<number, Map<string, TypeAnnotation | null>>();
   const declared = (site: SourceSite): TypeAnnotation | null => {
@@ -329,7 +331,7 @@ export function messageSource(
     return site !== null && refused.has(declarationKey(site));
   };
   return {
-    freeName: (base) => names?.keptName(base) ?? surveyedName(base),
+    freeName,
     charge: (units) => {
       if (units > 0) charge?.(units);
     },
@@ -339,6 +341,7 @@ export function messageSource(
     owner,
     ask: (site) => asksOf(site.file).asks.get(`${site.start}:${site.end}`) ?? null,
     inAsk: (site) => asksOf(site.file).places.get(`${site.start}:${site.end}`) ?? null,
+    takesUnion: (name, file) => !usesOf(file).refusing.has(name),
     declaredKey: (key) => sources.some((_, file) => usesOf(file).keys.has(key)),
     takesType: (root) =>
       !refusesStore(root) &&
@@ -770,7 +773,9 @@ function staticMessage(rule: StaticRule, site: SourceSite, source: MessageSource
         ? `from: '${rule.pattern}' matches no file of the project.`
         : `Every file matching '${rule.pattern}' holds declarations only and runs nothing, so there is nothing to pick.`;
     case "empty-pick":
-      return `No photo in the package matches '${source.text(site)}' yet. Until you add one, showImage shows no image here and the script goes on.`;
+      return rule.none
+        ? "The package has no images to pick from."
+        : "No image in the package has these tags.";
     case "text-argument":
     case "element-read":
     case "length":

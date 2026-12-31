@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { PackageFolder } from "../playground/package-folder.js";
-import { compileProject } from "../src/compiler.js";
 import { generateJavaScript } from "../src/compiler/javascript/generate.js";
+import type { Look } from "../src/compiler/javascript/model.js";
 import { PlanControlFlow } from "../src/plan/control-flow.js";
 import { loadInstructionPlan } from "../src/plan/load.js";
 import type { InstructionPlan } from "../src/plan/model.js";
@@ -21,6 +21,7 @@ import { NativeSet } from "../src/runtime/native/values/native-set.js";
 import { NativeDict, type NativeValue } from "../src/runtime/native/values/native-value.js";
 import { serializeValidatedRuntimeJson } from "../src/runtime/snapshot/checkpoint-json.js";
 import { type Call, printOf, type Site } from "./acts.js";
+import { compileConcluding, type Concluded, expected, type Expected } from "./concluded.js";
 import { tellingCalls, tellingKinds } from "./kind-stores.js";
 import { KindsWatch } from "./kinds-watch.js";
 import { Meter } from "./meter.js";
@@ -64,6 +65,8 @@ export interface Script {
   readonly risks: Risks;
   /** The watch on what each place holds. */
   readonly kinds: KindsWatch;
+  /** What the compiler concluded of each expression that the program tells of. */
+  readonly expected: Expected;
   readonly warnings: readonly Warning[];
   readonly wording: Wording;
   /** The call that an instruction makes, as a site names it. */
@@ -83,6 +86,8 @@ interface Kept {
   readonly plan: string;
   readonly table: GeneratedTable;
   readonly warnings: readonly Warning[];
+  readonly looks: readonly Look[];
+  readonly concluded: Concluded;
 }
 
 export class DoesNotCompile extends Error {}
@@ -122,7 +127,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   const stored = join(cache, `${key}.json`);
   const code = join(cache, `${key}.mjs`);
   if (!existsSync(stored)) {
-    const compiled = compileProject(sources, { images });
+    const { compiled, concluded } = compileConcluding(sources, { images });
     if (compiled.plan === null) {
       const error = compiled.diagnostics.find(({ severity }) => severity === "error")!;
       throw new DoesNotCompile(
@@ -131,6 +136,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     }
     const program = generateJavaScript(compiled.plan, { form: "counted" });
     writeFileSync(code, program.module);
+    const looks = program.looks!;
     const kept: Kept = {
       plan: serializeValidatedRuntimeJson(compiled.plan),
       table: program.table,
@@ -140,11 +146,14 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
         line: found.span.start.line + 1,
         message: found.message,
       })),
+      looks,
+      concluded: concluded(compiled.plan, looks),
     };
     writeFileSync(stored, JSON.stringify(kept));
   }
   // EVIDENCE: the file under this key was written above, from a `Kept`; `loadBuild` checks the table.
-  const { plan: text, table, warnings } = JSON.parse(readFileSync(stored, "utf8")) as Kept;
+  const kept = JSON.parse(readFileSync(stored, "utf8")) as Kept;
+  const { plan: text, table, warnings } = kept;
   const loaded = loadInstructionPlan(text);
   if (loaded.kind !== "valid") throw new Error("The cached plan does not load.");
   const { plan } = loaded;
@@ -160,7 +169,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   };
   const watch: Script["watch"] = { current: null };
   const flow = new PlanControlFlow(plan);
-  const knowledge = new Knowledge(plan, flow);
+  const knowledge = new Knowledge(plan, flow, build.calls);
   const risks = new Risks(plan, places, knowledge, flow);
   const kinds = new KindsWatch(plan, flow, places);
   const meter = new Meter(plan.instructions.length, loopHeads(flow), kinds);
@@ -181,6 +190,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     knowledge,
     risks,
     kinds,
+    expected: expected(kept.looks, kept.concluded, (at) => flow.fileOf(at)),
     warnings,
     wording,
     callAt: callsIn(plan, flow, wording),

@@ -67,7 +67,7 @@ async function refusal(work: Promise<unknown>): Promise<string> {
 async function keepSession(data: PlayerData, at: Scope, script: string, operationId = "keep") {
   const build = generatedBuildOf(script);
   const held = await heldBuildOf(build);
-  const authority = buildAuthority(build.table, async () => null);
+  const authority = buildAuthority(build, async () => null);
   const runner = held.fresh({ scriptStorage: [{ key: "photo", value: PHOTO }] });
   const events = runner.run().events.map((event) => JSON.stringify(event));
   const keep = keepCandidate(
@@ -208,7 +208,7 @@ test("Clear's eligibility is judged as Continue is, again at its commit: refused
   // A session waiting at its choice, kept by another build: the Playroom of this one offers Start, and Clear commits,
   // also where this build's reader would take the save.
   const otherBuild = generatedBuildOf('say "Two."\nlet next = askChoice "Next"\nexit\n');
-  const other = buildAuthority(otherBuild.table, async () => null);
+  const other = buildAuthority(otherBuild, async () => null);
   const readsIt = { ...other, admitSave: (save: string) => authority.admitSave(save) };
   assert.equal(await clear("c4", await review(readsIt), readsIt), "committed");
   // A saved value written after the review makes it stale.

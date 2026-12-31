@@ -1,6 +1,6 @@
 // Whether a script a listed smoke scenario plays (`core-refusals.mjs`) still gets `TSC014`, compiled as the smoke
-// compiles it: a test package as the playground server publishes it, a waiting fixture as
-// `tools/generated-build/write-package.mjs` builds it, a development scenario as the engine's host builds it.
+// compiles it: a test package or a waiting fixture as the playground server publishes it, a development scenario as the
+// engine's host builds it.
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { PackageFolder } from "../../dist/playground/package-folder.js";
