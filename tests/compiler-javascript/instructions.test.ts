@@ -13,7 +13,7 @@ import { placesOf } from "../helpers/plan-facts.js";
 
 const test = skipping(baseTest, import.meta.url);
 
-// Three instructions of the stage (`generate.ts`): an instant `say` without a speaker, `exit` and `end`, their calls
+// Three instructions of the stage (`dispatch.ts`): an instant `say` without a speaker, `exit` and `end`, their calls
 // checked against the runtime entries' convention through a recording `rt`.
 
 function compiled(

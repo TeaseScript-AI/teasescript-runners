@@ -1,5 +1,5 @@
-import type { Generation } from "./generate.js";
-import { instructionSite } from "./instruction-parts.js";
+import type { Generation } from "./generation-state.js";
+import { instructionSite } from "./instructions/instruction-parts.js";
 import { countVisit, countWay, countWrite } from "./meter.js";
 import type { TraceSite } from "./trace-declarations.js";
 import { defaultVisit, roundVisit, tracedBranch, visit } from "./trace-hooks.js";
