@@ -77,6 +77,7 @@ let hostedRoom: (
     readonly room: {
       readonly prepared: (outcome: RoomPrepared) => void;
       readonly onBegin: () => void;
+      readonly onLeave: () => void;
       readonly onMagnified: () => void;
     };
   },
@@ -150,13 +151,7 @@ function opened(
     const player = usePlayerSession({
       bridge,
       keptSessions: { ...memoryKeptSessionStore(), session },
-      scriptStorage: {
-        scope: SCOPE,
-        load: async () => [],
-        write: async () => {},
-        replace: async () => {},
-        clear: async () => {},
-      },
+      scriptStorage: { scope: SCOPE, load: async () => [] },
       savedDataSettings: "parent",
       openParentTransfer: async () => false,
       showParentTheme: async () => {},
@@ -181,6 +176,7 @@ function opened(
         room: {
           prepared: (outcome) => void answers.push(outcome),
           onBegin: () => {},
+          onLeave: () => {},
           onMagnified: () => {},
         },
       },

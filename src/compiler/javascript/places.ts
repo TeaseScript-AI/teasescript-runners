@@ -3,7 +3,7 @@ import {
   GENERATED_TABLE_FORMAT,
   type GeneratedTable,
   openingInstructions,
-  tableVersion,
+  GENERATED_TABLE_VERSION,
 } from "../../plan/generated-table.js";
 import type { InstructionPlan, PlanSourceLocation } from "../../plan/model.js";
 import type { PlanAnalyses } from "../../plan/plan-analyses.js";
@@ -119,7 +119,7 @@ export class ProgramTable {
     for (const { instruction, span } of places) add(instruction, span);
     return {
       format: GENERATED_TABLE_FORMAT,
-      version: tableVersion(facts),
+      version: GENERATED_TABLE_VERSION,
       generator: GENERATOR_VERSION,
       runtimeAbi: RUNTIME_ABI,
       planSha256: this.#planSha256,

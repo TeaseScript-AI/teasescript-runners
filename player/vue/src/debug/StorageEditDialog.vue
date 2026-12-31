@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DialogActions from "@/components/DialogActions.vue";
-import { computed, ref, watch } from "vue";
+import { computed, ref, useId, watch } from "vue";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import Dialog from "@/components/ui/dialog/Dialog.vue";
@@ -14,16 +14,22 @@ import { Textarea } from "@/components/ui/textarea";
 import type { SerializableRuntimeValue } from "../../../../src/index.js";
 import { admitScriptStorageEntries } from "../../../../src/runtime/host-data/script-storage.js";
 import { CheckpointError, serializeValidatedRuntimeJson } from "../../../../src/canonical-json.js";
+import { plainRow } from "../../../../src/storage-slots.js";
 import { storageNotation } from "../../../persistence/storage-preview.js";
 import type { PlayerSessionHost } from "../session/usePlayerSession";
 import type { SavedDataEditResult } from "../session/persistence/useSavedValues";
 
 // Debug's editor for one saved value (DEBUGGER.md "Playroom Debug"): change it with its type, add a key, or delete one.
-// The change is stored first; a running session's next `load` then returns it.
+// A running session takes the change, and its next keep stores it; without one it is stored at once.
 export type StorageEdit =
-  | { readonly kind: "edit"; readonly key: string; readonly value: SerializableRuntimeValue }
   | { readonly kind: "add" }
-  | { readonly kind: "delete"; readonly key: string; readonly value: SerializableRuntimeValue };
+  | {
+      readonly kind: "edit" | "delete";
+      /** What the value is stored under, and what the script names it by. */
+      readonly key: string;
+      readonly name: string;
+      readonly value: SerializableRuntimeValue;
+    };
 
 const props = defineProps<{ player: PlayerSessionHost; edit: StorageEdit | null }>();
 const emit = defineEmits<{ close: []; saved: [result: { key: string; deleted: boolean }] }>();
@@ -36,12 +42,26 @@ const typeLabels: Record<ValueType, string> = {
   boolean: "Yes/no",
   advanced: "Advanced (stored JSON)",
 };
-const key = ref("");
+/** The key as the script names it. */
+const name = ref("");
 const type = ref<ValueType>("text");
 const text = ref("");
 const flag = ref(false);
 const problem = ref<string | null>(null);
 const saving = ref(false);
+const KEY_HINT = "The full name used by load or save, with any ${…} values filled in.";
+const KEY_REFUSED =
+  "This key ends with a lasting ID. Enter the full name used by load or save now, without the ID. Fill in any ${…} values.";
+const keyHintId = useId();
+const keyField = ref<InstanceType<typeof Input> | null>(null);
+const keyEndsOnId = computed(
+  () => (props.player.storageSlots.value?.idInText(name.value) ?? null) !== null,
+);
+/** A new key is refused once it was left or saved, never while it is typed, and until it is right. */
+const keyRefused = ref(false);
+watch(keyEndsOnId, (wrong) => {
+  if (!wrong) keyRefused.value = false;
+});
 const TOO_LARGE =
   "This value is too large to show as text. Enter a new value to replace it, or delete it.";
 
@@ -60,8 +80,9 @@ watch(
   (edit) => {
     problem.value = null;
     saving.value = false;
+    keyRefused.value = false;
     if (edit === null) return;
-    key.value = edit.kind === "add" ? "" : edit.key;
+    name.value = edit.kind === "add" ? "" : edit.name;
     const value = edit.kind === "add" ? "" : edit.value;
     type.value = typeOf(value);
     shownType = type.value;
@@ -150,7 +171,7 @@ function parsed(): { value: SerializableRuntimeValue } | { problem: string } {
       }
       if (value === null)
         return { problem: "A saved value can't be null; delete the key instead." };
-      const failure = admitScriptStorageEntries([{ key: key.value, value }], "value");
+      const failure = admitScriptStorageEntries([{ key: "", value }], "value");
       return failure === null
         ? {
             // EVIDENCE: validation: admitScriptStorageEntries accepted the parsed value and made it whole.
@@ -162,19 +183,28 @@ function parsed(): { value: SerializableRuntimeValue } | { problem: string } {
 }
 
 const live = computed(() => props.player.savedDataEditing.value.live);
-const scriptSaving = computed(() => props.player.savedDataEditing.value.scriptSaving);
 const title = computed(() =>
   props.edit?.kind === "add"
     ? "Add a saved value"
     : props.edit?.kind === "delete"
-      ? `Delete ${storageNotation(props.edit.key)}?`
-      : `Edit ${storageNotation(props.edit?.key ?? "")}`,
+      ? `Delete ${storageNotation(props.edit.name)}?`
+      : `Edit ${storageNotation(props.edit?.name ?? "")}`,
 );
 
 async function submit() {
   const edit = props.edit;
   if (edit === null || saving.value) return;
   problem.value = null;
+  if (edit.kind === "add" && keyEndsOnId.value) {
+    keyRefused.value = true;
+    // EVIDENCE: invariant: `Input`'s one root element is its `<input>`, which Vue exposes as `$el`.
+    (keyField.value?.$el as HTMLInputElement | undefined)?.focus();
+    return;
+  }
+  const key =
+    edit.kind === "add"
+      ? (props.player.storageSlots.value?.rowsOf(name.value)[0] ?? plainRow(name.value))
+      : edit.key;
   let value: SerializableRuntimeValue;
   let expected: SerializableRuntimeValue | undefined;
   if (edit.kind === "delete") {
@@ -192,14 +222,12 @@ async function submit() {
   saving.value = true;
   let result: SavedDataEditResult;
   try {
-    result = await props.player.editSavedData({ key: key.value, value, expected });
+    result = await props.player.editSavedData({ key, value, expected });
   } finally {
     saving.value = false;
   }
-  if (result.kind === "saved") emit("saved", { key: key.value, deleted: value === null });
+  if (result.kind === "saved") emit("saved", { key: name.value, deleted: value === null });
   else if (result.kind === "busy") problem.value = "The script is saving… try again in a moment.";
-  else if (result.kind === "overtaken")
-    problem.value = "The script saved this value meanwhile; its value stands.";
   else if (result.kind === "changed")
     problem.value =
       edit.kind === "add"
@@ -227,10 +255,34 @@ async function submit() {
           <p>Loads use their own defaults. Saved photos stay until no saved value uses them.</p>
         </template>
         <template v-else>
-          <label v-if="edit?.kind === 'add'" class="grid gap-2">
-            Key
-            <Input v-model="key" autocomplete="off" spellcheck="false" data-storage-editor-key />
-          </label>
+          <div v-if="edit?.kind === 'add'" class="grid gap-2">
+            <label class="grid gap-2">
+              Key
+              <Input
+                ref="keyField"
+                v-model="name"
+                autocomplete="off"
+                spellcheck="false"
+                :aria-invalid="keyRefused ? 'true' : undefined"
+                :aria-describedby="keyHintId"
+                data-storage-editor-key
+                @blur="keyRefused = keyEndsOnId"
+              />
+            </label>
+            <!-- The hint's place keeps the refusal's room, so that a refusal moves nothing below it. -->
+            <div class="grid">
+              <p
+                :id="keyHintId"
+                class="col-start-1 row-start-1"
+                :class="keyRefused ? 'text-destructive' : 'text-muted-foreground'"
+                aria-live="polite"
+                data-storage-editor-key-hint
+              >
+                {{ keyRefused ? KEY_REFUSED : KEY_HINT }}
+              </p>
+              <p class="invisible col-start-1 row-start-1" aria-hidden="true">{{ KEY_REFUSED }}</p>
+            </div>
+          </div>
           <label class="grid gap-2">
             Type
             <span data-field-pan>
@@ -272,9 +324,6 @@ async function submit() {
           </label>
           <p class="text-muted-foreground">The script checks the type when it loads the value.</p>
         </template>
-        <p v-if="scriptSaving" class="text-muted-foreground" role="status" data-storage-editor-busy>
-          The script is saving… try again in a moment.
-        </p>
         <Alert v-if="problem" variant="destructive" data-storage-editor-problem>
           <AlertDescription>{{ problem }}</AlertDescription>
         </Alert>
@@ -292,7 +341,7 @@ async function submit() {
             type="submit"
             :variant="edit?.kind === 'delete' ? 'destructive' : 'default'"
             class="min-h-11"
-            :disabled="saving || scriptSaving"
+            :disabled="saving"
             data-storage-editor-save
           >
             {{ edit?.kind === "delete" ? "Delete" : "Save" }}

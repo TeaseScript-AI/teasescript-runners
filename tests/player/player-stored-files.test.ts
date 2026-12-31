@@ -6,6 +6,7 @@ import { effectScope, type Ref } from "vue";
 import { CapturedMediaStore } from "../../player/media/captured-media.js";
 import type { PlayerRuntimeSessionOptions } from "../../player/runtime/runtime-adapter.js";
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
+import type { KeptSessionStore } from "../../player/persistence/kept-sessions.js";
 import type { ScriptStorageProvider } from "../../player/persistence/script-storage.js";
 import type { PlayerBridge } from "../../player/runtime/player-bridge.js";
 import { answerFileStore } from "../../player/media/stored-files.js";
@@ -14,6 +15,7 @@ import type {
   RuntimeFileToStore,
   SerializableRuntimeValue,
 } from "../../src/index.js";
+import { type HeldValues, keptBeside } from "../helpers/player/kept-beside.js";
 import { FakeMediaRepository } from "../helpers/player/media/fake-media-repository.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { serveScripts, sourceStart, type PlanStart } from "../helpers/prepared-plan.js";
@@ -165,11 +167,13 @@ interface FileHost {
   resolveAsset(path: string): string | null;
   loadScriptStorage(): Promise<void>;
   scriptStorageOptions(): PlayerRuntimeSessionOptions;
-  prepare(create: PlanStart): void;
+  prepareScript(plan: string, create: PlanStart): Promise<void>;
   activate(): Promise<void>;
+  readonly notices: Readonly<Ref<readonly { readonly key: string }[]>>;
 }
 let usePlayerSession: (options: {
   scriptStorage?: ScriptStorageProvider;
+  keptSessions?: KeptSessionStore;
   capturedMedia?: { repository: FakeMediaRepository };
   bridge?: Promise<PlayerBridge>;
 }) => FileHost;
@@ -211,7 +215,7 @@ function stubBrowser(context: TestContext) {
 
 function memoryStorage(scope: string) {
   const entries = new Map<string, SerializableRuntimeValue>();
-  const provider: ScriptStorageProvider = {
+  const provider: HeldValues = {
     scope,
     load: async () => [...entries].map(([key, value]) => ({ key, value })),
     write: async (key, value) =>
@@ -226,13 +230,13 @@ function memoryStorage(scope: string) {
 }
 
 /**
- * Plays `source`'s generated build in a mounted Playroom with `storage` and `repository` until it ends, and gives its
- * variables, read from the host's checkpoint. With `topology`, on a Worker; else on the in-process backend.
+ * Plays `source`'s generated build in a mounted Playroom with `storage` and `repository` until it ended and its last
+ * keep did, stored or refused, and gives its variables, read from the host's checkpoint. With `topology`, on a Worker; else on the in-process backend.
  */
 async function playInPlayer(
   context: TestContext,
   source: string,
-  storage: ScriptStorageProvider,
+  storage: HeldValues,
   repository: FakeMediaRepository,
   { topology }: { readonly topology?: Topology } = {},
 ) {
@@ -240,9 +244,11 @@ async function playInPlayer(
   serveScripts(source);
   const transport = topology === undefined ? null : await topologyBridge(context, topology);
   const scope = effectScope();
+  const kept = keptBeside(storage);
   const host = scope.run(() =>
     usePlayerSession({
       scriptStorage: storage,
+      keptSessions: kept,
       capturedMedia: { repository },
       bridge: transport === null ? inProcessBackend() : Promise.resolve(transport.bridge),
     }),
@@ -251,16 +257,25 @@ async function playInPlayer(
   context.after(() => scope.stop());
   await host.loadScriptStorage();
   transport?.assertTopology();
-  host.prepare(await sourceStart(host.bridge, source, () => host.scriptStorageOptions()));
+  const create = await sourceStart(host.bridge, source, () => host.scriptStorageOptions());
+  await host.prepareScript(create.plan, create);
   await host.activate();
   const within = withinHostTime();
   while (host.session.value?.state.status !== "halted") {
     assert.ok(within(), `the session did not end: ${host.session.value?.state.status}`);
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
+  const keptEnd = async () =>
+    host.notices.value.some((notice) => notice.key === "keep-refused") ||
+    String((await kept.session(storage.scope))?.snapshotJson).includes('"status":"halted"');
+  const keeping = withinHostTime();
+  while (!(await keptEnd())) {
+    assert.ok(keeping(), "the ended session's keep did not settle");
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
   const ended = host.session.value;
   const { state, values } = keptStateOf(await checkpointStateText(await host.bridge, ended));
-  return { host, scope, state, events: ended.events, variables: values };
+  return { host, scope, state, variables: values };
 }
 
 /*
@@ -316,8 +331,8 @@ RERUN.rows(
     assert.deepEqual(
       [...entries],
       [
-        ["picture", picture],
         ["page", page],
+        ["picture", picture],
       ],
     );
     assert.deepEqual(
@@ -327,8 +342,8 @@ RERUN.rows(
         record.mimeType,
       ]),
       [
-        [picture, "image", "image/png"],
         [page, "file", "application/octet-stream"],
+        [picture, "image", "image/png"],
       ],
     );
     first.scope.stop();
@@ -360,7 +375,7 @@ RERUN.rows(
 
 RERUN.rows(
   "storage full",
-  "when the browser's storage is full a save of a file keeps the previous value, and the file stays usable",
+  "when the browser's storage is full a saved file counts in the script and stays usable, and the stored value stays the previous one",
   async (context, topology, end) => {
     stubBrowser(context);
     class FullRepository extends FakeMediaRepository {
@@ -385,12 +400,9 @@ RERUN.rows(
       { topology },
     );
     const { picture, data, kept } = played.variables;
-    assert.deepEqual([data, kept], [PNG, "previous"]);
+    assert.deepEqual([data, kept], [PNG, picture]);
     assert.deepEqual([...entries], [["picture", "previous"]]);
-    assert.deepEqual(
-      played.events.flatMap((event) => (event.kind === "developerWarning" ? [event.code] : [])),
-      ["TSW014"],
-    );
+    assert.ok(played.host.notices.value.some((notice) => notice.key === "keep-refused"));
     assert.ok(typeof picture === "string");
     assert.notEqual(played.host.resolveAsset(picture), null);
     assert.equal(repository.size, 0);

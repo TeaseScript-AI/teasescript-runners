@@ -18,9 +18,10 @@ import {
   type PlayerSession,
 } from "../../../player/runtime/runtime-view.js";
 import type { ScriptStorageProvider } from "../../../player/persistence/script-storage.js";
-import type { KeptRoomStore } from "../../../player/persistence/kept-sessions.js";
+import type { KeptRoomStore, KeptSessionStore } from "../../../player/persistence/kept-sessions.js";
 import type { SerializableRuntimeValue } from "../../../src/index.js";
 import { loadPlayerModule } from "../player-modules.js";
+import type { HeldValues } from "./kept-beside.js";
 import { loadHostFacade, onHost } from "./host-sessions.js";
 import type { PlayerBridge } from "../../../player/runtime/player-bridge.js";
 import type * as ClientModule from "../../../player/engine-bridge/client.js";
@@ -54,6 +55,7 @@ export interface RewindHost {
   loadScriptStorage(): Promise<void>;
   scriptStorageOptions(): PlayerRuntimeSessionOptions;
   prepare(create: PlanStart): void;
+  prepareScript(plan: string, create: PlanStart): Promise<void>;
   activate(): void;
   prepareRestore(given: PlayerSession): void;
   reportHostError(error: unknown): void;
@@ -74,7 +76,7 @@ export interface RewindHost {
     readonly images: readonly never[];
   }): Promise<ImportReview>;
   importSavedData(review: ImportReview, chosen: ReadonlySet<string>): Promise<void>;
-  clearScriptStorage(): Promise<boolean>;
+  clearScriptStorage(): Promise<string>;
   readonly bridge: Promise<PlayerBridge>;
   reportHostError(error: unknown): void;
   editSavedData(edit: {
@@ -93,6 +95,7 @@ export interface RewindHost {
 export let usePlayerSession: (options: {
   bridge: Promise<PlayerBridge>;
   scriptStorage: ScriptStorageProvider;
+  keptSessions?: KeptSessionStore;
   debugRooms?: KeptRoomStore;
 }) => RewindHost;
 // Import directly from ./host-error-reports.js to avoid registering this module's setup hook.
@@ -147,23 +150,23 @@ function lossyBridge(): { readonly bridge: PlayerBridge; lose(): void } {
 
 /**
  * Saved data in memory, recording each provider call. It does not keep the Playroom's issue order
- * (`captured-media-persistence.ts`): a `load` during a held `write` reads the earlier values.
+ * (`captured-media-persistence.ts`): a `load` during a held `replace` reads the earlier values.
  */
 export function memoryStorage() {
   const entries = new Map<string, SerializableRuntimeValue>();
   const calls: string[] = [];
-  let writeHeld: Promise<void> | null = null;
-  const provider: ScriptStorageProvider = {
+  let replaceHeld: Promise<void> | null = null;
+  const provider: HeldValues = {
     scope: "test",
     load: async () => [...entries].map(([key, value]) => ({ key, value })),
     write: async (key, value) => {
       calls.push(`write ${key}`);
-      await writeHeld;
       if (value === null) entries.delete(key);
       else entries.set(key, value);
     },
     replace: async (replacement) => {
       calls.push("replace");
+      await replaceHeld;
       entries.clear();
       for (const entry of replacement) entries.set(entry.key, entry.value);
     },
@@ -173,10 +176,10 @@ export function memoryStorage() {
     provider,
     calls,
     saved: () => Object.fromEntries(entries),
-    /** Holds every write until `release` is called. */
-    holdWrites() {
+    /** Holds every replacement, as a keep's is, until `release` is called. */
+    holdReplacements() {
       let release!: () => void;
-      writeHeld = new Promise((resolve) => (release = resolve));
+      replaceHeld = new Promise((resolve) => (release = resolve));
       return () => release();
     },
   };
@@ -186,6 +189,7 @@ export function createHost(
   context: TestContext,
   provider: ScriptStorageProvider,
   options: {
+    readonly keptSessions?: KeptSessionStore;
     readonly debugRooms?: KeptRoomStore;
     /** A bridge of its own whose connection the test can lose (`lose`), as `player-bridge-loss.test.ts` does it. */
     readonly lossy?: boolean;
@@ -219,6 +223,7 @@ export function createHost(
     usePlayerSession({
       bridge: lossy === null ? inProcessBackend() : Promise.resolve(lossy.bridge),
       scriptStorage: provider,
+      ...(options.keptSessions && { keptSessions: options.keptSessions }),
       ...(options.debugRooms && { debugRooms: options.debugRooms }),
     }),
   );

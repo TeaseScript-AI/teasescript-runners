@@ -188,7 +188,7 @@ the `Debug` and `Auto-skip` switches, the `Skip event`, `+10 s` and `+1 min` but
 `-timers-toggle`), the tabs by `[data-debug-tab]`, the Storage tab's `[data-debug-storage]` with `-summary`, `-row`
 (`-key`), `-photos` and `-refresh`, each value's `[data-storage-preview]`, `[data-storage-expand]` and
 `[data-storage-more]`, the editor's `-add`, `-edit` and `-delete` buttons, its `[data-storage-editor]` dialog with
-`-key`, `-type`, `-value`, `-flag`, `-problem` and `-save`, the result in `[data-debug-storage-saved]`, the
+`-key` (and `-key-hint`), `-type`, `-value`, `-flag`, `-problem` and `-save`, the result in `[data-debug-storage-saved]`, the
 `[data-debug-storage-edited]` mark, a thumbnail's
 `[data-storage-photo]` with its `data-state` (`loading`, `ready`, `missing`), the Variables tab's `[data-debug-variables]`
 with `[data-debug-trace-status]`, each derivation list `[data-debug-trace]` with rows `[data-trace-row]` (their

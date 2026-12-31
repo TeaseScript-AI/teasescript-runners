@@ -48,6 +48,7 @@ import { coreClick, type PermanentButtonProjection } from "../background/permane
 import type { MessagePresentation } from "../../message-presentation.js";
 import type { PresentationSettings } from "../../temporal.js";
 import { admittedCapabilityBuiltins, type RuntimeCapabilities } from "../host-data/capabilities.js";
+import type { RuntimeScriptStorageEntrySnapshot } from "../host-data/script-storage.js";
 import { keepMissingName, type MissingName } from "../debug/missing-names.js";
 import { stepPlace } from "../debug/step-places.js";
 import type { RuntimeSessionCallPath } from "../debug/session-views.js";
@@ -58,6 +59,7 @@ import {
   type SavedScope,
 } from "../snapshot/save-records.js";
 import { createFreshGeneratedState } from "../snapshot/snapshot-construction.js";
+import { storageSlots } from "../../storage-slots.js";
 import {
   type FreshRuntimeOptions,
   type RuntimeSnapshot,
@@ -1045,6 +1047,7 @@ export class GeneratedRuntimeSession {
     return completeWaiting(active, value, {
       state,
       speakers: this.#state.speakers,
+      facts: this.#build.facts,
       awaits: this.#build.awaits,
       reentries: this.#build.reentries,
       execution,
@@ -1110,7 +1113,11 @@ export class GeneratedRuntimeSession {
           this.#state.snapshot,
           edit,
           this.#execution.parkedActions(this.#state.snapshot),
-          (key, stored) => this.#state.trace?.storageEdited(key, stored),
+          (key, stored) =>
+            this.#state.trace?.storageEdited(
+              storageSlots(this.#build.facts.keys).nameOf(key) ?? key,
+              stored,
+            ),
         ),
       options,
     );
@@ -1391,6 +1398,11 @@ export class GeneratedRuntimeSession {
         this.#creators,
       ),
     );
+  }
+
+  /** A copy of the script's saved values as the session holds them, which `exportSave` writes too; by key, each once. */
+  public savedValues(): readonly RuntimeScriptStorageEntrySnapshot[] {
+    return this.#read(() => copyPlainData(this.#state.snapshot.scriptStorage, "publish"));
   }
 
   /**

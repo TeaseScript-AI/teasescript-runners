@@ -33,7 +33,7 @@ export interface PersistenceOwnership {
   kept(store: KeptSessionStore): KeptSessionStore;
   /** The debug rooms of `store`, with their sessions, saved values and photos, each call admitted. */
   rooms(store: KeptRoomStore): KeptRoomStore;
-  /** The session imports of `imports`, each call admitted; a commit's `check` runs at its switch. */
+  /** `imports`, admitted at the call and again inside its transaction, before it writes. */
   imports(imports: SessionImports): SessionImports;
 }
 
@@ -81,9 +81,6 @@ export function persistenceOwnership(
   const values = (provider: ScriptStorageProvider): ScriptStorageProvider => ({
     scope: provider.scope,
     load: () => admit(() => provider.load()),
-    write: (key, value) => admit(() => provider.write(key, value)),
-    replace: (entries) => admit(() => provider.replace(entries)),
-    clear: () => admit(() => provider.clear()),
   });
   const photos = (repository: CapturedMediaRepository): CapturedMediaRepository => ({
     get: (namespace, reference) => admit(() => repository.get(namespace, reference)),
@@ -93,7 +90,10 @@ export function persistenceOwnership(
   });
   const kept = (store: KeptSessionStore): KeptSessionStore => ({
     session: (scope) => admit(() => store.session(scope)),
-    publish: (scope, session, base) => admit(() => store.publish(scope, session, base)),
+    publish: (scope, session) => admit(() => store.publish(scope, session)),
+    placeSeen: (scope) => store.placeSeen(scope),
+    editValue: (scope, edit) => admit(() => store.editValue(scope, edit)),
+    clear: (scope, endsSession) => admit(() => store.clear(scope, endsSession)),
     discard: (scope) => admit(() => store.discard(scope)),
     media: photos(store.media),
   });
@@ -120,27 +120,13 @@ export function persistenceOwnership(
       discardSession: (scope) => admit(() => store.discardSession(scope)),
     }),
     imports: (imports) => ({
-      durable: imports.durable,
-      reserve: () => imports.reserve(),
-      observe: (scope, needs) => admit(() => imports.observe(scope, needs)),
-      retire: (seen) => admit(() => imports.retire(seen)),
-      stage: (scope, update, records) => admit(() => imports.stage(scope, update, records)),
-      stageDiscard: (scope, generation) => admit(() => imports.stageDiscard(scope, generation)),
-      // The switch rechecks ownership itself, synchronously with the head's write.
-      commit: (scope, generation, entries, checked) =>
+      replaceScope: (scope, entries, session, admitted) =>
         admit(() =>
-          imports.commit(scope, generation, entries, () => {
+          imports.replaceScope(scope, entries, session, () => {
             check();
-            checked();
+            admitted();
           }),
         ),
-      finish: (scope, generation, finished) =>
-        admit(() => imports.finish(scope, generation, finished)),
-      drop: (scope, generation) => admit(() => imports.drop(scope, generation)),
-      settle: (scope) => admit(() => imports.settle(scope)),
-      discardTarget: (scope, generation) => admit(() => imports.discardTarget(scope, generation)),
-      discard: (scope) => admit(() => imports.discard(scope)),
-      replaceValues: (scope, entries) => admit(() => imports.replaceValues(scope, entries)),
     }),
   };
 }
