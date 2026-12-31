@@ -53,8 +53,8 @@ import {
  * the parent's admission of a keep against the host's build, and the one transaction shape of its player data.
  */
 
-const SCRIPT = 'say "One."\nsay "Two."\nlet next = askChoice ["Next"]\nsay "Three."\nexit\n';
-const OTHER = 'say "Other."\nlet next = askChoice ["Next"]\nexit\n';
+const SCRIPT = 'say "One."\nsay "Two."\nlet next = askChoice "Next"\nsay "Three."\nexit\n';
+const OTHER = 'say "Other."\nlet next = askChoice "Next"\nexit\n';
 const NO_MARKS = { editedWhileDebugging: null, rewoundWhileDebugging: null };
 const REFERENCE = "captured-media:12345678-1234-4234-8234-123456789abc:1";
 const OTHER_REFERENCE = "captured-media:12345678-1234-4234-8234-123456789abd:1";
@@ -266,6 +266,16 @@ test("the parent's build authority is the Worker's identity, and refuses a keep 
   // The saved string with a lone surrogate, which the save reader takes but the Playroom's writer escapes.
   const lone = save.replace('"plain"', '"plain\uD800"');
   assert.notEqual(lone, save);
+  // A storage edit's event with its two times as JSON text; `1e400` reads as infinity, which JSON cannot write (#9625).
+  const edited = (current: string, observed: string) =>
+    startOf(
+      save,
+      [
+        `{"kind":"scriptStorageEdited","sequence":1,"key":"n","operation":"set","currentSessionTimeMs":${current},"observedSessionTimeMs":${observed}}`,
+      ],
+      authority.identity,
+    );
+  await checkedKeep(edited("1e300", "1e300"), authority);
   const cases: [string, ReturnType<typeof startOf>, string][] = [
     ["a save that is no checkpoint", startOf("{}", events, authority.identity), "malformed"],
     ["a save that is no JSON", startOf("x", events, authority.identity), "malformed"],
@@ -287,6 +297,8 @@ test("the parent's build authority is the Worker's identity, and refuses a keep 
       startOf(save, ['{"kind":"nothing","sequence":1}'], authority.identity),
       "malformed",
     ],
+    ["a current time that is not finite", edited("1e400", "0"), "malformed"],
+    ["an observed time that is not finite", edited("0", "1e400"), "malformed"],
     [
       "a staged file the save does not name",
       { ...startOf(save, events, authority.identity), files: [REFERENCE] },

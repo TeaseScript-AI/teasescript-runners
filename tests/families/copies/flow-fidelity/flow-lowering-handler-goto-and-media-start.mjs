@@ -16,7 +16,7 @@ export const recorded = {
     ["node validate6.mjs <dist> [--list]", "R/3a-newcore/checkpoint-9/spike6/README.md:37"],
   ],
   sources: 56,
-  sha256: "dbf17f2b444a25150be261b166a094cccdd045efdd96cb2c2cbabbca2db6ce9b",
+  sha256: "5f17fe5785bcf0b23e2847cd35afc17667bd4ae339b173d341482f8a6e77ad4e",
   dropped: [
     [
       "209fe5d79f877248e5668726e5a2a5cbe898df89af22c3848eb168ddcfa03c6a",

@@ -3246,8 +3246,8 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sure?","spans":[],"ending":""}]}],"visibleText":"Sure?"},"text":"Sure?","span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":75,"line":4,"column":21}}},
-{"kind":"actionRequested","sequence":6,"action":{"kind":"interaction","interactionKind":"choice","actionId":2,"owningInstruction":4,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":700,"timeoutMs":null,"requestEventSequence":6},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":75,"line":4,"column":21}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sure?","spans":[],"ending":""}]}],"visibleText":"Sure?"},"text":"Sure?","span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":76,"line":4,"column":22}}},
+{"kind":"actionRequested","sequence":6,"action":{"kind":"interaction","interactionKind":"choice","actionId":2,"owningInstruction":4,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":700,"timeoutMs":null,"requestEventSequence":6},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":76,"line":4,"column":22}}}
 ], "changed": {
 "nextEventSequence": 7,
 "foregroundAction": {"kind":"interaction","interactionKind":"choice","actionId":2,"owningInstruction":4,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":700,"timeoutMs":null,"requestEventSequence":6},
@@ -3256,8 +3256,8 @@
 "status": "waiting"
 }},
 {"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"interaction","interactionKind":"choice","payload":{"kind":"selectedOption","optionIndex":0}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":4,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"playerTranscript","sequence":7,"target":"standardChat","requestingSpeakerId":null,"text":"Yes","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":75,"line":4,"column":21}}},
-{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":4,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":75,"line":4,"column":21}}}
+{"kind":"playerTranscript","sequence":7,"target":"standardChat","requestingSpeakerId":null,"text":"Yes","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":76,"line":4,"column":22}}},
+{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":4,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":76,"line":4,"column":22}}}
 ], "changed": {
 "nextEventSequence": 9,
 "foregroundAction": null,
@@ -3266,8 +3266,8 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":9,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"test","spans":[],"ending":""}]}],"visibleText":"test"},"text":"test","span":{"start":{"offset":80,"line":5,"column":2},"end":{"offset":94,"line":5,"column":16}}},
-{"kind":"exit","sequence":10,"span":{"start":{"offset":97,"line":7,"column":0},"end":{"offset":101,"line":7,"column":4}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":9,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"test","spans":[],"ending":""}]}],"visibleText":"test"},"text":"test","span":{"start":{"offset":81,"line":5,"column":2},"end":{"offset":95,"line":5,"column":16}}},
+{"kind":"exit","sequence":10,"span":{"start":{"offset":98,"line":7,"column":0},"end":{"offset":102,"line":7,"column":4}}}
 ], "changed": {
 "nextEventSequence": 11,
 "interactionResultHandoff": null,
@@ -3305,8 +3305,8 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sure?","spans":[],"ending":""}]}],"visibleText":"Sure?"},"text":"Sure?","span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":75,"line":4,"column":21}}},
-{"kind":"actionRequested","sequence":6,"action":{"kind":"interaction","interactionKind":"choice","actionId":2,"owningInstruction":4,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":30000,"timeoutMs":null,"requestEventSequence":6},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":75,"line":4,"column":21}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":5,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sure?","spans":[],"ending":""}]}],"visibleText":"Sure?"},"text":"Sure?","span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":76,"line":4,"column":22}}},
+{"kind":"actionRequested","sequence":6,"action":{"kind":"interaction","interactionKind":"choice","actionId":2,"owningInstruction":4,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":30000,"timeoutMs":null,"requestEventSequence":6},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":76,"line":4,"column":22}}}
 ], "changed": {
 "nextEventSequence": 7,
 "foregroundAction": {"kind":"interaction","interactionKind":"choice","actionId":2,"owningInstruction":4,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":30000,"timeoutMs":null,"requestEventSequence":6},
@@ -3315,8 +3315,8 @@
 "status": "waiting"
 }},
 {"operation": {"kind":"completeAction","request":{"actionId":2,"actionKind":"interaction","interactionKind":"choice","payload":{"kind":"selectedOption","optionIndex":0}}}, "outcome": {"kind":"completed","settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":4,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"playerTranscript","sequence":7,"target":"standardChat","requestingSpeakerId":null,"text":"Yes","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":75,"line":4,"column":21}}},
-{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":4,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":75,"line":4,"column":21}}}
+{"kind":"playerTranscript","sequence":7,"target":"standardChat","requestingSpeakerId":null,"text":"Yes","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":76,"line":4,"column":22}}},
+{"kind":"actionCompleted","sequence":8,"settlement":{"actionId":2,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":4,"requestEventSequence":6,"transcriptEventSequence":7,"completionEventSequence":8,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},"span":{"start":{"offset":57,"line":4,"column":3},"end":{"offset":76,"line":4,"column":22}}}
 ], "changed": {
 "nextEventSequence": 9,
 "foregroundAction": null,
@@ -3325,8 +3325,8 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":9,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"test","spans":[],"ending":""}]}],"visibleText":"test"},"text":"test","span":{"start":{"offset":80,"line":5,"column":2},"end":{"offset":94,"line":5,"column":16}}},
-{"kind":"exit","sequence":10,"span":{"start":{"offset":97,"line":7,"column":0},"end":{"offset":101,"line":7,"column":4}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":9,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"test","spans":[],"ending":""}]}],"visibleText":"test"},"text":"test","span":{"start":{"offset":81,"line":5,"column":2},"end":{"offset":95,"line":5,"column":16}}},
+{"kind":"exit","sequence":10,"span":{"start":{"offset":98,"line":7,"column":0},"end":{"offset":102,"line":7,"column":4}}}
 ], "changed": {
 "nextEventSequence": 11,
 "interactionResultHandoff": null,
@@ -3973,27 +3973,27 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sure?","spans":[],"ending":""}]}],"visibleText":"Sure?"},"text":"Sure?","span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":196,"line":5,"column":41}}},
-{"kind":"actionRequested","sequence":9,"action":{"kind":"interaction","interactionKind":"choice","actionId":3,"owningInstruction":35,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":700,"timeoutMs":null,"requestEventSequence":9},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":196,"line":5,"column":41}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sure?","spans":[],"ending":""}]}],"visibleText":"Sure?"},"text":"Sure?","span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":197,"line":5,"column":42}}},
+{"kind":"actionRequested","sequence":9,"action":{"kind":"interaction","interactionKind":"choice","actionId":3,"owningInstruction":37,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":700,"timeoutMs":null,"requestEventSequence":9},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":197,"line":5,"column":42}}}
 ], "changed": {
 "nextEventSequence": 10,
-"foregroundAction": {"kind":"interaction","interactionKind":"choice","actionId":3,"owningInstruction":35,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":700,"timeoutMs":null,"requestEventSequence":9},
+"foregroundAction": {"kind":"interaction","interactionKind":"choice","actionId":3,"owningInstruction":37,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":700,"timeoutMs":null,"requestEventSequence":9},
 "nextActionId": 4,
 "interactionResultHandoff": null,
 "status": "waiting"
 }},
-{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","payload":{"kind":"selectedOption","optionIndex":0}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":35,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"playerTranscript","sequence":10,"target":"standardChat","requestingSpeakerId":null,"text":"Yes","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":196,"line":5,"column":41}}},
-{"kind":"actionCompleted","sequence":11,"settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":35,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":196,"line":5,"column":41}}}
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","payload":{"kind":"selectedOption","optionIndex":0}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":37,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":10,"target":"standardChat","requestingSpeakerId":null,"text":"Yes","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":197,"line":5,"column":42}}},
+{"kind":"actionCompleted","sequence":11,"settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":37,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":197,"line":5,"column":42}}}
 ], "changed": {
 "nextEventSequence": 12,
 "foregroundAction": null,
-"lastSettlement": {"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":35,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},
-"interactionResultHandoff": {"actionKind":"interaction","actionId":3,"owningInstruction":35,"result":true},
+"lastSettlement": {"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":37,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":3,"owningInstruction":37,"result":true},
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":12,"span":{"start":{"offset":197,"line":6,"column":0},"end":{"offset":201,"line":6,"column":4}}}
+{"kind":"exit","sequence":12,"span":{"start":{"offset":198,"line":6,"column":0},"end":{"offset":202,"line":6,"column":4}}}
 ], "changed": {
 "nextEventSequence": 13,
 "interactionResultHandoff": null,
@@ -4050,27 +4050,27 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sure?","spans":[],"ending":""}]}],"visibleText":"Sure?"},"text":"Sure?","span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":196,"line":5,"column":41}}},
-{"kind":"actionRequested","sequence":9,"action":{"kind":"interaction","interactionKind":"choice","actionId":3,"owningInstruction":35,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":30000,"timeoutMs":null,"requestEventSequence":9},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":196,"line":5,"column":41}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":8,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"Sure?","spans":[],"ending":""}]}],"visibleText":"Sure?"},"text":"Sure?","span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":197,"line":5,"column":42}}},
+{"kind":"actionRequested","sequence":9,"action":{"kind":"interaction","interactionKind":"choice","actionId":3,"owningInstruction":37,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":30000,"timeoutMs":null,"requestEventSequence":9},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":197,"line":5,"column":42}}}
 ], "changed": {
 "nextEventSequence": 10,
-"foregroundAction": {"kind":"interaction","interactionKind":"choice","actionId":3,"owningInstruction":35,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":30000,"timeoutMs":null,"requestEventSequence":9},
+"foregroundAction": {"kind":"interaction","interactionKind":"choice","actionId":3,"owningInstruction":37,"expectedResult":"choice","target":"standardChat","speakerId":null,"ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}},"createdAtMs":30000,"timeoutMs":null,"requestEventSequence":9},
 "nextActionId": 4,
 "interactionResultHandoff": null,
 "status": "waiting"
 }},
-{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","payload":{"kind":"selectedOption","optionIndex":0}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":35,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"playerTranscript","sequence":10,"target":"standardChat","requestingSpeakerId":null,"text":"Yes","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":196,"line":5,"column":41}}},
-{"kind":"actionCompleted","sequence":11,"settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":35,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":196,"line":5,"column":41}}}
+{"operation": {"kind":"completeAction","request":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","payload":{"kind":"selectedOption","optionIndex":0}}}, "outcome": {"kind":"completed","settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":37,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}}}, "interrupt": {"action":null,"atMs":null}, "events": [
+{"kind":"playerTranscript","sequence":10,"target":"standardChat","requestingSpeakerId":null,"text":"Yes","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":197,"line":5,"column":42}}},
+{"kind":"actionCompleted","sequence":11,"settlement":{"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":37,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},"span":{"start":{"offset":163,"line":5,"column":8},"end":{"offset":197,"line":5,"column":42}}}
 ], "changed": {
 "nextEventSequence": 12,
 "foregroundAction": null,
-"lastSettlement": {"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":35,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},
-"interactionResultHandoff": {"actionKind":"interaction","actionId":3,"owningInstruction":35,"result":true},
+"lastSettlement": {"actionId":3,"actionKind":"interaction","interactionKind":"choice","settlementKind":"completed","owningInstruction":37,"requestEventSequence":9,"transcriptEventSequence":10,"completionEventSequence":11,"result":true,"transcriptText":"Yes","ui":{"kind":"choice","options":[{"text":"Yes","value":true},{"text":"No","value":false}],"preselected":1,"accessibleName":{"kind":"localizedDefault","key":"chooseOption"}}},
+"interactionResultHandoff": {"actionKind":"interaction","actionId":3,"owningInstruction":37,"result":true},
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":12,"span":{"start":{"offset":197,"line":6,"column":0},"end":{"offset":201,"line":6,"column":4}}}
+{"kind":"exit","sequence":12,"span":{"start":{"offset":198,"line":6,"column":0},"end":{"offset":202,"line":6,"column":4}}}
 ], "changed": {
 "nextEventSequence": 13,
 "interactionResultHandoff": null,
