@@ -1,4 +1,5 @@
-import type { BinaryExpression, InteractionExpression, Program } from "../../../ast.js";
+import type { BinaryExpression, Expression, InteractionExpression, Program } from "../../../ast.js";
+import { askArguments, isAsk } from "../../../capture-call.js";
 import { expressionParts } from "../../../expression-children.js";
 import { someNode } from "../../../project-globals.js";
 import type { SourceSpan } from "../../../source.js";
@@ -61,22 +62,15 @@ const siteKey = ({ start, end }: SourceSpan): string => `${start.offset}:${end.o
 export function programAsks(program: Program): ProgramAsks {
   const found = new Map<string, CompactAsk>();
   const places = new Map<string, AskPlace>();
-  // (an ask in another's question, whose own question was read with that one)
-  const nested = new Set<object>();
   someNode(program, (node) => {
-    if (node.kind !== "interactionExpression") return false;
-    // EVIDENCE: invariant: a parser-owned node whose kind is `interactionExpression` is one.
-    const ask = node as InteractionExpression;
+    // EVIDENCE: invariant: a parser-owned node is read here only by the kind of an ask, which names its interface.
+    const ask = node as Expression;
+    if (!isAsk(ask)) return false;
+    for (const { value } of askArguments(ask).filter(({ name }) => name === "message"))
+      for (const { span } of operationsIn(value)) places.set(siteKey(span), "inside");
+    // (an `askImage(...)` has its parentheses)
+    if (ask.kind !== "interactionExpression") return false;
     const { question } = ask;
-    if (question !== null && !nested.has(ask))
-      someNode(question, (part) => {
-        if (part.kind === "interactionExpression") nested.add(part);
-        if (part.kind === "binaryExpression") {
-          // EVIDENCE: invariant: a parser-owned node whose kind is `binaryExpression` is one.
-          places.set(siteKey((part as BinaryExpression).span), "inside");
-        }
-        return false;
-      });
     const parts = expressionParts(ask);
     let end = (ask.speaker?.span ?? ask.commandSpan).end.offset;
     for (const part of parts) end = Math.max(end, part.span.end.offset);
@@ -109,4 +103,18 @@ export function programAsks(program: Program): ProgramAsks {
     return false;
   });
   return { asks: found, places };
+}
+
+/**
+ * The operations that make `question`, the question of one ask: those of the values it evaluates, so none in a block,
+ * as a timer's, and none of another ask within it.
+ */
+function operationsIn(question: Expression): readonly BinaryExpression[] {
+  const operations: BinaryExpression[] = [];
+  const pending = [question];
+  for (let value = pending.pop(); value !== undefined; value = pending.pop()) {
+    if (value.kind === "binaryExpression") operations.push(value);
+    if (!isAsk(value)) for (const part of expressionParts(value)) pending.push(part);
+  }
+  return operations;
 }
