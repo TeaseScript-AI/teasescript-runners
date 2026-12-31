@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { BridgeRequestError } from "../../player/engine-bridge/client.js";
 import { isRecord } from "../../player/engine-bridge/argument-checks.js";
-import type { PackageBuild, PlayerOpsContext } from "../../player/engine-bridge/player-ops.js";
+import type { PlayerOpsContext } from "../../player/engine-bridge/player-ops.js";
 import { SaveSpacing } from "../../player/engine-bridge/save-spacing.js";
 import { saveDigest } from "../../player/engine-bridge/save-digest.js";
 import { GROUP_KEY_KINDS } from "../../player/debug/debug-variables.js";
@@ -1151,7 +1151,7 @@ test("the call view the page opened before the save is in its context, and the r
   assert.equal(stepsOf(span).length, 1);
 });
 
-test("a build whose module or needs, or whose debug form's module or sidecar, is not the one recorded is refused at its artifacts", async () => {
+test("a build whose module, or whose debug form's module or sidecar, is not the one recorded is refused at its artifacts", async () => {
   const fixture = served(SCRIPT);
   const { loader } = fixture;
   const recorded = await record(
@@ -1164,7 +1164,6 @@ test("a build whose module or needs, or whose debug form's module or sidecar, is
   );
   const changes = [
     ["release", (build: { module: string }) => ({ module: `${build.module}\n` })],
-    ["release", ({ needs }: PackageBuild) => ({ needs: { ...needs!, camera: !needs!.camera } })],
     ["debug", (build: { module: string }) => ({ module: `${build.module}\n` })],
     ["debug", (build: { sidecar?: string }) => ({ sidecar: `${build.sidecar ?? ""} ` })],
   ] as const;
@@ -1172,7 +1171,7 @@ test("a build whose module or needs, or whose debug form's module or sidecar, is
     await refusedBy("artifacts", () =>
       replayTo(recorded.snapshot, recorded.saves[0]!, recorded.witnesses.at(-1)!, (id, form) =>
         loader(id, form).then((build) =>
-          "table" in build && (form ?? "release") === changed
+          "plan" in build && (form ?? "release") === changed
             ? { ...build, ...change(build) }
             : build,
         ),

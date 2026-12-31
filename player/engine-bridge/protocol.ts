@@ -1,5 +1,5 @@
 /**
- * The versioned bridge between the Playroom and the engine Worker that owns its builds and sessions. Messages are plain
+ * The versioned bridge between the Playroom and the engine Worker that owns its plans and sessions. Messages are plain
  * structured-clone data, which `transport.ts` carries at any depth. Each side checks the envelope of every message it
  * receives; the Worker also checks each op's arguments. Reply payloads come from the same build (`ready.build`) and are not checked again.
  */

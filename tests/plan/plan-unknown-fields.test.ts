@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 
-import { compileSource } from "../../src/index.js";
+import { compileSource, validateInstructionPlan } from "../../src/index.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 import { skipping } from "../helpers/core-refusals.js";
-import { validateInstructionPlan } from "../../src/plan/validation.js";
 
 const test = skipping(baseTest, import.meta.url);
 

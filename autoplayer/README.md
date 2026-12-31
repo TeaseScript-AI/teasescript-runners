@@ -139,17 +139,6 @@ node autoplayer/equal-plays.ts converted-SET --owner NAME --base COMMIT --steps 
 - **What it tries before it knows a script** stands in `tries.ts`, one row for each: texts to type, ways to fill a form, and
   pauses of 10 seconds and 2 minutes. Each choice falls by chance; a form with two or more is also filled with every one the
   first, and every one the second where there is one.
-- **It guesses a row of answers** (`rows.ts`), such as the cells of a grid that a script asks for one by one. Where it
-  chooses freely and the session has a recent cell, it tries with a chance of 50 % to go on: after A1 with A2 or B1, and
-  after A1 and A2 with A3. At the last sign it gives any answer. Not where the cells stand in a list, come as numbers or
-  are asked in two questions.
-  - **What it goes by:** the signs that a script looked up and found, by question and by length of the answer. An answer
-    needs two signs at least. For the inferred position of each, one call must have found two different signs in the same
-    text of three or more letters or digits that rise, such as `"ABCDEFG"`, each the one typed there, in capitals or not.
-  - **When it guesses wrong:** a script's own signs that vary can match. `"aeiou"` can pass for a row. Looking up only the
-    first or the last sign of `AA` can teach both positions. The same answer at two questions can teach the later one.
-  - **What that costs:** answers. A guess is an answer like any other: only a fault that play meets, or a session that the
-    script stretches beyond a day, is a find.
 - **It pauses before an answer.** Where it chooses freely at a question, 7 in a hundred of what it does is a pause of a time
   that the script was seen to compare or keeps of a press, and 1 in a hundred one of those two. Before it knows any such time,
   the 7 go to those two.
@@ -158,8 +147,8 @@ node autoplayer/equal-plays.ts converted-SET --owner NAME --base COMMIT --steps 
 ## What it knows of the run
 
 - The generator's `"counted"` form (`src/compiler/javascript/meter.ts`): the release program, which also tells its host
-  each instruction that runs, each way a condition takes, what goes into each variable, and the value that each
-  expression leaves. The autoplayer's host side is `meter.ts` here, which also ends a run that never waits.
+  each instruction that runs, each way a condition takes, and what goes into each variable. The autoplayer's host side
+  is `meter.ts` here, which also ends a run that never waits.
 - `engine.ts` wraps entries of the library a program is given, to see comparisons, text methods, clock reads, what is
   looked up in a list or a dict, and what comes to a place that a value can crash.
 - `playOn` (`src/runtime/chain/session.ts`) plays a session on through its waits in one operation and asks its host at
@@ -225,9 +214,8 @@ until play first came there, without the luck it took.
 
 After the search it plays up to 20 of its ways again, each with one part of a stored value or of JSON of another kind.
 It starts no other and takes no further step once they took a twentieth of the play's time and a quarter of a second.
-The report names what it put in, into which part of what which line reads: `[]` is each element of a list, a set or a
-dict, `.price` a property. It counts the stores of these plays among those it looked at. Of the other finds in them only
-those of the watch on values count.
+The report names what it put in, and counts the stores of these plays among those it looked at. Nothing else that
+happens in them counts.
 
 What it does not see, and why:
 
@@ -244,84 +232,21 @@ What it does not see, and why:
   parts of a value, down to six steps deep. It puts in no `null`, list or missing part, and only into what the search
   read. More would take time from the search.
 
-**`values`** (`value-watch.ts`): the compiler concludes which kinds of value each expression can leave where it stands.
-The watch holds every value against that, each time the expression runs, and its parts too. So a wrong value shows also
-where the run checks nothing: in a comparison, in a text, on a lasting button. A find of the kind `value` names the
-expression, what it left and what the compiler had concluded. One of the two is wrong: the checker's conclusion, or the
-value that the generator or the runtime made. One fault can show at many expressions, since each that reads the value is
-a find; start with the one that runs first. An expression is known by its line, where it begins there, and a fingerprint
-of its whole text.
-
-What the compiler concluded comes from the checker's table of moments (`concluded.ts`, the only place that asks it). It
-is kept with the compilation in the cache.
-
-It looks at every number, text, `true`, `false` and `null`, and at whether a list, set, dict or object may stand there.
-At the parts of those, and at a value such as a duration or a date, it looks the first 20 times an expression runs, and
-then at the 32nd, 64th, 128th and so on, since a loop over a long list would else take most of the play. Only the first
-12 of these finds in a play get their ways shortened.
-
-An earlier find of a value is played again as one of a save is ([Earlier finds](#earlier-finds)), with every value looked
-at whole. Each look tells what is wrong, and whether that is all: it is not where the compiler does not know what may
-stand there, or where the value has more parts than are looked at. Then the find is not gone.
-
-It also looks in the plays that the watch on kinds makes with other values from outside. A find that only such a play
-showed says what GOD had put in, as there, and what the player did in it. It is kept apart from the same find of a play
-without that value, which is the one told where both are there. No way proves it: its way is not shortened or played
-again, and it is unsure until such a play shows it once more. The next play may still try its steps, without that value.
-
-What it does not see, and why:
-
-- **A wrong value of the right kind,** as 3 for 4.
-- **What the compiler does not know the kind of.** Data from outside without a written type stays unknown, with its
-  parts. The checker also does not follow everything, as what a player chose. The report counts these expressions.
-- **What the compiler made for itself:** the parts of a `case`, of an ask or of a default, and the target of a `+=`. No
-  creator wrote those, and the checker answers only for what is written. An expression counts as one of them too where
-  the compiler made another at the same words, since the checker answers for one of the two. The report counts these.
-- **What leaves no value of its own in the program:** a literal, whose kind is written in the program; what `+=` leaves
-  in a variable or a part, or `x = x + ...`, which the runtime joins in its own store; whether a default is still to be
-  worked out; the steps of a path that is written to or whose method is called, and the name of what is called. A wrong
-  value there shows where an expression reads it. In `a otherwise b otherwise c otherwise d` where `a` is no `null`,
-  the watch looks at `a otherwise b` and at the whole, and not at the one between: it has the same value.
-- **Some rounds of a loop, for a value's parts and for a value such as a duration or a date:** see above.
-- **The parts of a value past the first 500,** those nearest to the whole first.
-
 ## Reading a report
 
 The report gives two percentages: of the code a run can reach, and of all code. Before any play, `knowledge.ts` works out
 from the plan which values each variable can hold and which code that leaves in reach; what it cannot tell counts as
 reachable. Code that ran though it was called out of reach is reported, and means that working-out is wrong.
 
-**The first leaves out what stands only behind a crash at which every session that came there ended,** since nothing more
-can be played there (#9339). The report then says `left out`: how many instructions, and the percentage with them, which
-a mended script opens again. `not reached` still names their lines. Other ends, as a freeze, change nothing. A longer
-play that finds a way past the crash counts that code again, so its percentage can be lower though it reached more.
-So `compare-plays.ts` counts all reachable code, and the list of `new-teases.ts` adds that figure as "with all" wherever it
-differs. A play by a commit from before #9339 has the figure with all alone. Two plays that reach as much can still be
-different plays: compare their finds and reports before you say that only the measure moved.
-The count of all reachable code moved with #9339 too: the default of an argument that every call supplies left it. That is
-one instruction in most of the packages where it happens; the pull request #9565 lists them.
-
-Where the working-out cannot prove that code needs a way past the crash, the code counts, and the percentage stays too
-low. These cases are known:
-
-- **A `call` of a file is taken to come back,** also where that file always crashes or exits (#9579).
-- **Values are not told apart by call:** where `price(0)` always crashes and `price(2)` does not, what follows
-  `price(0)` counts.
-- **What comes first is not known:** the block of a timer that is set just before a crash counts, and so does what follows
-  a wait during which a block always crashes.
-
-`crash`, `frozen`, `slow`, `stuck` and `long` are findings about the script. `ours`, `broken`, `save` and `value` are
-faults of the engine or the compiler, in a script that need hold no mistake: a session that failed with a code marked a
-defect in [the runtime's error codes](../docs/runtime/ERRORS.md#code-catalog), a runtime that threw, and what the watches
-on saves and on values found. A `missed` line is a comparison only ever seen with one result, with how close play came.
+`crash`, `frozen`, `slow`, `stuck` and `long` are findings about the script. `ours`, `broken` and `save` are faults of the
+engine or the compiler, in a script that need hold no mistake: a session that failed with a code marked a defect in
+[the runtime's error codes](../docs/runtime/ERRORS.md#code-catalog), a runtime that threw, and what the watch on saves
+found. A `missed` line is a comparison only ever seen with one result, with how close play came.
 
 A finding's way is shortened, then played again both through `playOn` and through the ordinary operations, but for a
 `slow` or a `long` one, which takes too long for the second; `NOT REPLAYED` marks a finding that did not return by the
-same way, of whose way not every answer is known, or that came only after GOD had put another value into what comes from
-outside. All finds of a play get 90 seconds of processor time for this together; what the script computes at that moment
-still runs to its next stop. `CUT SHORT` says that this stopped a replay, beside how many finds read `NOT REPLAYED`, for
-whatever reason; what reads `GONE` may then still show by another way. **A way is what its last play did,** and each
-world writes its own as it plays (`World.way`, `acts.ts`):
+same way, or of whose way not every answer is known. **A way is what its last play did,** and each world writes its own as
+it plays (`World.way`, `acts.ts`):
 
 - the option, button or field by its text, and which one of those that say the same;
 - which line made a permanent button, and what its block says where another line reads the same;
@@ -384,15 +309,15 @@ what it types anyway: a word where a number is asked for, a half, a number far t
 
 A search finds something in one play and misses it in the next. So a play begins with what earlier reports found
 (`earlier.ts`): it gives the same answers at the same questions, with the same outcome for each random draw (`moves.ts`).
-This costs the search none of its time. Each earlier find ends in one of four ways:
+This costs the search none of its time. Each earlier find ends in one of three ways:
 
 - **Shown again:** it is a finding of this report, marked `known`, with the place where it is now. A fault is known by its
   line and its place in it, the expression that failed, what its message says and the call it came through
   (`isSameFault` in `earlier.ts`).
-- **Met another way:** its own way no longer led to it, but another play of this run did. It is a finding of this report,
-  not marked `known`. What a watch found, a lost save or a wrong value, does not end so.
 - **`GONE`:** the whole way was played and no longer leads to it. Another way still may: the search looks for that.
 - **`UNSURE`:** anything else; the report names the first thing that stood in the way.
+
+A crash or a session of days that another way led to, and its own did not, is a finding too: met another way.
 
 Only `gone.ts` calls a find gone, and only where it can prove that. It lays the way beside what play did: each answer and
 each draw must be the same, at the same site, in the same order, and the report must have played the way to the find and
@@ -400,10 +325,10 @@ tell all that it did (`EVIDENCE`; a report of before that proves nothing). Then 
 
 | What play came to after the way | What it proves gone |
 | --- | --- |
-| The session ended by itself. | any find but one of a watch; a session of days if this one took a day at most, the player's pauses included |
+| The session ended by itself. | any find but one of a save; a session of days if this one took a day at most, the player's pauses included |
 | It waits, or draws what the way does not know, and nothing that it still holds can come to the find's line. | a crash, or a script that nothing can go on in |
 | It waits at the question where a session of days ended, after a day at most, the player's pauses included. | that session |
-| The very look that showed it finds nothing wrong, and nothing else on the way loses or leaves the same. | a lost save, a wrong value |
+| The very look that showed it finds nothing lost, and nothing else on the way loses the same. | a lost save |
 
 Anything else is `UNSURE`. Another crash proves nothing, since the find can lie behind it. A freeze is gone only where
 the session ends, since the line that a report names for it is a guess. Three kinds of case always stay unsure, also where
@@ -416,16 +341,15 @@ a reader would call them the same or gone:
   call it was: the first play that reads its report lists each crash inside a function as new, with the old one beside it
   as unsure, also where the script did not change. From the next report on it is known again.
 - **A way through a file that a `call` leads to.** Which line called the file is not recorded, so nothing is proven by an
-  answer, a draw, a save or a value in it. The way is still told, and shows the find again where it is still there.
+  answer, a draw or a save in it. The way is still told, and shows the find again where it is still there.
 - **A question that keeps coming back.** The last answer is given again, up to 30 times, and the find can show in a later
   round. That a round seemed to change nothing proves nothing: the clock may have gone on, or a count that nobody sees.
 
 What is gone or unsure stays in the report, with the three shortest ways to it, so that every next play tries it again.
 
-**A lost save or a wrong value is known in two ways.** What the save lost, or what is wrong with which expression, says
-which fault it is, whichever way leads there: that is told once, and is `known` where an earlier report had it. What a
-report proves of it is one look: the wait by its line or the expression by all that it says, the calls that led there,
-each by its line and a fingerprint of all that it says, the step, and the how manieth look there it was.
+**A lost save is known in two ways.** What it lost says which fault it is, wherever it shows: that is told once, and is
+`known` where an earlier report had it. What a report proves of it is one look: the wait by its line, the calls that led
+there, each by its line and a fingerprint of all that it says, the step, and the how manieth look at that line it was.
 
 - **Each find of each earlier report gets its own answer:** the same, gone or unsure, by its own look. The other reports
   and their order change nothing. The report keeps the answers (`Report.answers`), and a comparison of two sets reads
@@ -437,7 +361,6 @@ each by its line and a fingerprint of all that it says, the step, and the how ma
 - **All of the way must be the same,** the draws after the look included. A line that is gone is another way here.
 - **A report from before `WATCH_EVIDENCE` proves nothing of a save,** nor does a play by such a commit: it did not keep
   that look. Its ways are still played again.
-- **A find that takes a value of GOD's own proves nothing,** whatever way it tells.
 
 The script may have changed since the report. A question and a draw are known by the text of their line:
 

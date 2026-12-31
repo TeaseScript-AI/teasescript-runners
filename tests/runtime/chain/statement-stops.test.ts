@@ -61,7 +61,7 @@ async function built(
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   // EVIDENCE: the generator writes `program(rt)`, or in the debug form `program(rt, d)`, as the default export.
   const program = imported.default as ProgramFunction<GeneratedLibrary>;
-  return loadBuild<GeneratedLibrary>(table, (rt, d) =>
+  return loadBuild<GeneratedLibrary>(plan, table, (rt, d) =>
     program(rt, d === undefined ? d : withHolds(d, around(rt, d))),
   );
 }
@@ -563,7 +563,7 @@ async function handshake(
   };
   const other = (mark: number) =>
     marks.findIndex((_, each) => inFunction(each) !== inFunction(mark));
-  const build = loadBuild<GeneratedLibrary>(table, (rt, d) => {
+  const build = loadBuild<GeneratedLibrary>(plan, table, (rt, d) => {
     const parts = program(library(rt), withHolds(d!, wrap(d!, other)));
     const each =
       (region: Region): Region =>

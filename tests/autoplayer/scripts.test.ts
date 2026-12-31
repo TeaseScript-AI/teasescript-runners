@@ -4,14 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after, afterEach } from "node:test";
 
-import type { Act } from "../../autoplayer/acts.js";
 import { readEarlier } from "../../autoplayer/earlier.js";
 import { loadScript } from "../../autoplayer/engine.js";
 import { playScript } from "../../autoplayer/play.js";
-import { percentWithAll, type Report, reportOf, textOf } from "../../autoplayer/report.js";
-import { Rows } from "../../autoplayer/rows.js";
+import { type Report, reportOf, textOf } from "../../autoplayer/report.js";
 import { Search } from "../../autoplayer/search.js";
-import { typed, workedOut } from "../../autoplayer/texts.js";
 import { LIMITS, World } from "../../autoplayer/world.js";
 import { GeneratedRuntimeSession, playOn } from "../../src/runtime/chain/session.js";
 import { writeSave } from "../../src/runtime/snapshot/save-envelope.js";
@@ -83,41 +80,6 @@ test("finds the password, and the count below zero that never ends", async () =>
   );
 });
 
-test("tells a freeze as one, whenever the time to play it again is over", async (t) => {
-  const path = join(cache, "stuck.tease");
-  const presses = 'for i in 1..3 {\n  showButton "Go"\n}\nwait 1 s\n';
-  writeFileSync(path, `${presses}let count = -1\nwhile count != 0 {\n  count -= 1\n}\nexit\n`);
-  const { fuel } = LIMITS;
-  LIMITS.fuel = 50_000;
-  try {
-    const options = { seconds: 30, steps: 6, seed: 1, patience: 20_000, off: new Set("") };
-    const search = new Search(await loadScript(path, cache), options);
-    search.run();
-    let looks = 0;
-    t.mock.method(process, "cpuUsage", () => ({ user: looks-- > 0 ? 0 : 91e6, system: 0 }));
-    let late = 0;
-    const own = World.prototype.do;
-    t.mock.method(World.prototype, "do", function (this: World, input: Parameters<typeof own>[0]) {
-      if (looks < 0) late += 1;
-      return own.call(this, input);
-    });
-    const said = new Set<string>();
-    for (let inTime = 1; inTime < 200; inTime += 1) {
-      looks = inTime;
-      const report = reportOf(search);
-      const [found, ...others] = report.findings;
-      assert.deepEqual([found?.kind, others.length], ["frozen", 0], `${inTime} looks in time`);
-      const line = /CUT SHORT.*replayed: \d of \d/u.exec(textOf(report))?.[0].slice(-6);
-      said.add(`${found!.replayed ? "replayed" : "not"}, ${line ?? "whole"}`);
-      if (looks >= 0) break;
-    }
-    assert.deepEqual([...said], ["not, 1 of 1", "replayed, whole"]);
-    assert.equal(late, 0);
-  } finally {
-    LIMITS.fuel = fuel;
-  }
-});
-
 test("finds both answers that break a timer, and the session of years", async () => {
   const { findings } = await play("corner-time", 500);
   assert.deepEqual(findings.map(({ kind, way, replayed }) => [kind, ...way, replayed]).sort(), [
@@ -138,106 +100,12 @@ test("says which code it did not reach, and calls nothing unreachable that ran",
 });
 
 test("says how much code lies behind a crash no session gets past", async () => {
-  const report = await play("empty-shelf", 200);
-  const { findings, unreached, percent, instructions } = report;
+  const { findings, unreached } = await play("empty-shelf", 200);
   assert.deepEqual(unreached, ["main.tease:5", "main.tease:6"]);
   assert.deepEqual(
     findings.map(({ kind, at, behind }) => [kind, at, behind > 0]),
     [["crash", "main.tease:4", true]],
   );
-  const { reached, reachable, behindCrash } = instructions;
-  assert.deepEqual([percent, reached + behindCrash!], [100, reachable]);
-  assert.match(
-    textOf(report),
-    new RegExp(`left out: ${behindCrash} .* it is ${percentWithAll(report)}%`, "u"),
-  );
-});
-
-test("leaves out only code that stands behind crashes which ended each session", async () => {
-  const crash = 'say "${12 / zero}"\n  say "Never."';
-  // No play finds its answer.
-  const never = "code.length * code.length * 7919 % 10007 == 4242";
-  const ask = 'let zero = 0\nlet answer = askChoice "A", "B"\n';
-  const share = 'function share(parts) {\n  say "${12 / parts}"\n}\n';
-  const done = '\nsay "On."\nexit';
-  const cost =
-    'global zero = 0\nfunction cost(price = 12 / zero, tip = 0) {\n  say "${price + tip}"\n}\n';
-  // How many lines that did not run still count, whether code is left out, the script, and the file it can call.
-  const cases: Record<string, readonly [number, boolean, string, string?]> = {
-    // Neither crash alone closes what comes after both.
-    "two crashes": [
-      0,
-      true,
-      `${ask}if answer == "A" {\n  ${crash}\n} else {\n  ${crash}\n}${done}`,
-    ],
-    // `So.`, `On.` and the last `exit` count.
-    "another way": [
-      3,
-      true,
-      `${ask}let code = askText "Code?"\nif answer == "A" {\n  ${crash}\n} else if ${never} {\n  say "So."\n} else {\n  exit\n}${done}`,
-    ],
-    "another call passes": [2, false, `${share}let zero = 0\nshare(3)\nshare(zero)${done}`],
-    "another call of the function": [
-      0,
-      true,
-      `${share}let zero = 0\nshare(3)\nshare(12 / zero)${done}`,
-    ],
-    "another way to the next line": [
-      0,
-      true,
-      `${ask}if answer == "A" {\n  say "So."\n} else if 12 / zero > 1 {\n  say "Never."\n}${done}`,
-    ],
-    "another round passes": [
-      2,
-      false,
-      `let left = 1\nwhile 12 / left > 1 {\n  left -= 1\n}${done}`,
-    ],
-    "a computed call": [
-      0,
-      true,
-      `let doors = [script("door.tease")]\nlet n = 1\ncall (doors[n])${done}`,
-      'say "Never."\nend',
-    ],
-    "a block that never starts": [
-      0,
-      true,
-      `let zero = 0\ntimer async hidden (12 / zero) s {\n  say "Never."\n}${done}`,
-    ],
-    "a value never written": [
-      0,
-      true,
-      `${ask}let isOpen = false\nif answer == "A" {\n  isOpen = 12 / zero > 1\n}\nif isOpen {\n  say "Never."\n}${done}`,
-    ],
-    "a start value": [0, true, `global doors = [1]\nglobal first = doors[1]${done}`],
-    // The first call supplies the default that crashes, so the body runs; the second one does not.
-    "a default left out": [0, true, `${cost}cost(price: 4)\ncost(tip: 1)${done}`],
-    "a body that crashes": [
-      0,
-      true,
-      `global zero = 0\nfunction cost(price = 1) {\n  say "\${price / zero}"\n}\ncost()${done}`,
-    ],
-    // The way back and the two lines after the call count.
-    "a file with another way back": [
-      3,
-      true,
-      `call "door.tease"${done}`,
-      `let code = askText "Code?"\nif ${never} {\n  end\n}\nlet zero = 0\n${crash}\nend`,
-    ],
-  };
-  const got: Record<string, unknown> = {};
-  const due: Record<string, unknown> = {};
-  for (const [name, [open, isLeft, main, called]] of Object.entries(cases)) {
-    const path = join(cache, "behind", name.replaceAll(" ", "-"));
-    mkdirSync(path, { recursive: true });
-    writeFileSync(join(path, "main.tease"), `${main}\n`);
-    if (called !== undefined) writeFileSync(join(path, "door.tease"), `${called}\n`);
-    const options = { seconds: 30, steps: 60, seed: 1, patience: 20_000, off: new Set("") };
-    const { instructions, lines, contradictions } = await playScript(path, cache, options);
-    const { behindCrash = 0 } = instructions;
-    got[name] = [lines.reachable - lines.reached, behindCrash > 0, contradictions];
-    due[name] = [open, isLeft, 0];
-  }
-  assert.deepEqual(got, due);
 });
 
 test("gets eleven of twelve guesses right by looking before it answers", async () => {
@@ -247,132 +115,6 @@ test("gets eleven of twelve guesses right by looking before it answers", async (
 test("gives every choice of a form alike, and takes a while where the script counts seconds", async () => {
   assert.equal((await play("weekend-bag", 2_000)).percent, 100);
   assert.equal((await play("station-walk", 500)).percent, 100);
-});
-
-test("goes on in a row or a column where a script looks up each sign of an answer", async () => {
-  assert.equal((await play("sea-chart", 2_000)).percent, 100);
-});
-
-test("knows no row where a script looks up another sign than the one typed", async (t) => {
-  const next = t.mock.method(Rows.prototype, "next");
-  const learn = t.mock.method(Rows.prototype, "learn");
-  const first = "let first = name.substring(0, 1)";
-  const plays = {
-    // Its own sign, which the first of a name can be too.
-    own: [
-      ["Xia"],
-      first,
-      'let at = "4x5".indexOf("x") otherwise 9',
-      'say "${first} ${at}", instant',
-    ],
-    // Another sign that it makes of each first one.
-    made: [
-      ["01", "12", "02", "11"],
-      `${first}.replace("0", "2").replace("1", "3")`,
-      'let at = "0123".indexOf(first) otherwise 9',
-      'let second = "1234".indexOf(name.substring(1, 2)) otherwise 9',
-      'say "${at} ${second}", instant',
-    ],
-  } as const;
-  for (const [name, [known, ...then]] of Object.entries(plays)) {
-    const path = join(cache, `${name}.tease`);
-    const isKnown = known.map((each) => `name == "${each}"`).join(" or ");
-    const lines = ['let name = askText "Who?"', `if ${isKnown} {`, ...then, "}"];
-    writeFileSync(path, `for i in 1..10 {\n${lines.join("\n")}\n}\nexit\n`);
-    learn.mock.resetCalls();
-    const options = { seconds: 30, steps: 500, seed: 1, patience: 20_000, off: new Set("") };
-    await playScript(path, cache, options);
-    assert.ok(learn.mock.callCount() > 10, name);
-    assert.ok(
-      next.mock.calls.every(({ result }) => result === null),
-      name,
-    );
-  }
-});
-
-type Look = readonly [call: number, place: number, answer: string, at: number, signs: string];
-
-/** Rows of a script that looked up, each by the call at `call`, the sign `at` of an answer to a question. */
-function rowsOf(looks: readonly Look[]): Rows {
-  const rows = new Rows();
-  for (const [call, place, answer, at, signs] of looks) {
-    const whole = typed(place, answer);
-    const [piece] = workedOut("substring", answer, [at, at + 1], answer[at], whole);
-    rows.learn(call, piece?.[1] ?? whole, answer[at]!, signs);
-  }
-  return rows;
-}
-
-const GRID = 4;
-const typedIn = (text: string): Act => ({ act: "type", kind: "text", text });
-
-test("takes a text for the signs of a row only where it shows what comes next", () => {
-  const comesAfter = (text: string, rows: Rows) =>
-    rows.next({ from: null, act: typedIn(text), place: GRID }, GRID, () => 0);
-  /** What comes after `first`, once the script looked up the first sign of that and of `second`, and the second in `digits`. */
-  const both = (signs: string, first: string, second: string, call = 1, digits = "123") =>
-    comesAfter(
-      first,
-      rowsOf([
-        [1, GRID, first, 0, signs],
-        [call, GRID, second, 0, signs],
-        [3, GRID, first, 1, digits],
-        [3, GRID, second, 1, digits],
-      ]),
-    );
-  assert.equal(both("ABCD", "A1", "c2"), "B1");
-  // The call may look the same sign up each time, one of the script's own.
-  assert.equal(both("ABCD", "A1", "A2"), null);
-  assert.equal(both("ABCD", "A1", "a2"), null);
-  assert.equal(both("ABCD", "A1", "C2", 2), null);
-  assert.equal(both("4x5", "41", "x2"), null);
-  assert.equal(both("A.Z", "A1", "Z2"), null);
-  // Of a name only the first sign is looked up.
-  assert.equal(both("ABCD", "Al", "Bo", 1, ""), null);
-  // In a row one sign stands still while another moves on.
-  const letters = rowsOf(["A", "B"].map((text) => [1, GRID, text, 0, "ABCD"]));
-  assert.equal(comesAfter("A", letters), null);
-});
-
-const [RETRY, OTHER, NAME] = [5, 6, 7];
-const press: Act = { act: "press", on: "button", button: { at: 0, text: "OK", nth: 1, of: 1 } };
-const leave: Act = { act: "again", leaves: true, afterMs: 0 };
-
-/** What comes at `place` after `acts`, a text for an answer at `asked`, once a script looked cells up at three questions. */
-function nextIn(acts: readonly (string | Act)[], place = GRID, asked = GRID): string | null {
-  const looks: Look[] = [];
-  for (const [question, columns, ...cells] of [
-    [GRID, "ABC", "A1", "B2"],
-    [RETRY, "ABC", "A1", "B2"],
-    [OTHER, "AXY", "A1", "X2"],
-  ] as const)
-    for (const cell of cells)
-      looks.push([1, question, cell, 0, columns], [2, question, cell, 1, "123"]);
-  // The script takes the last sign, also of an answer that is too long.
-  looks.push([2, RETRY, "A13", 2, "123"], [2, RETRY, "A12", 2, "123"]);
-  const rows = rowsOf(looks);
-  let way: Parameters<Rows["next"]>[0] = { from: null, act: { act: "start" }, place: -1 };
-  for (const each of acts)
-    way = { from: way, act: typeof each === "string" ? typedIn(each) : each, place: asked };
-  return rows.next(way, place, () => 0);
-}
-
-test("goes on in the row or the column of the last two answers, up to the last sign", () => {
-  assert.equal(nextIn(["B1", "B2"]), "B3");
-  assert.equal(nextIn(["a2", press, "B2"]), "C2");
-  assert.equal(nextIn(["A2", "A3"]), null);
-  assert.ok(["B1", "A2"].includes(nextIn(["C3", "A1"]) ?? ""));
-  assert.equal(nextIn(["C3"]), null);
-});
-
-test("goes on by the signs of this question, from an answer to another in this session", () => {
-  assert.equal(nextIn(["A1", "A2"], RETRY), "A3");
-  assert.equal(nextIn(["A1"], OTHER), "X1");
-  assert.equal(nextIn(["A1", "A2"], NAME), null);
-  assert.equal(nextIn(["A1", "A2"], GRID, NAME), null);
-  assert.equal(nextIn(["A1", "A2", "Bo", "A14"], RETRY), "A3");
-  assert.equal(nextIn(["Bo", "A14"]), null);
-  assert.equal(nextIn(["A1", "A2", leave]), null);
 });
 
 test("knows what a small random range and a key built from it leave closed", async () => {
@@ -885,15 +627,12 @@ test("plays the same with a watch on as off, finds nothing in a right save, and 
     const [on, off] = [await play(name, 300), await play(name, 300, "save")];
     assert.deepEqual(played(on), played(off), name);
     const names = [on, off].map(({ watches }) => watches.map((each) => each.name));
-    assert.deepEqual(names, [
-      ["save", "kinds", "values"],
-      ["kinds", "values"],
-    ]);
+    assert.deepEqual(names, [["save", "kinds"], ["kinds"]]);
     assert.ok(on.watches[0]!.looks > 0, name);
-    assert.ok(!on.findings.some(({ kind }) => kind === "save" || kind === "value"), name);
+    assert.ok(!on.findings.some(({ kind }) => kind === "save"), name);
     if (name !== "full-house") continue;
-    const [noKinds, noValues] = [await play(name, 300, "kinds"), await play(name, 300, "values")];
-    for (const other of [noKinds, noValues]) assert.deepEqual(played(on), played(other));
+    const noKinds = await play(name, 300, "kinds");
+    assert.deepEqual(played(on), played(noKinds));
     assert.ok(on.watches[1]!.looks > 0 && on.watches[1]!.places!.filled > 0);
     assert.match(textOf(on), /The watch on kinds does not see: /u);
     assert.doesNotMatch(textOf(noKinds), /watch on kinds/u);

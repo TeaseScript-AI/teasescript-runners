@@ -31,7 +31,7 @@ import { type Construct, planStructure } from "../../plan/structure.js";
 import { numberedPreparedInteraction } from "../../plan/temporary-uses.js";
 import { slotLifetimes, type SlotLifetimes } from "../../plan/variable-initialization.js";
 // The plan's digest, as Debug's source sidecar binds to it.
-import { validatedPlanSha256 } from "../../plan/plan-hash.js";
+import { validatedPlanSha256 } from "../../runtime/debug/source-sidecar.js";
 import { constructCode, exitCode } from "./control.js";
 import { functionRanges, type RegionRange, rootRanges } from "./structure-depth.js";
 import {
@@ -63,12 +63,11 @@ import {
   slotName,
 } from "./expressions.js";
 import { writeJson } from "./json.js";
-import type { GeneratedProgram, Look } from "./model.js";
+import type { GeneratedProgram } from "./model.js";
 import type { PlanNames, Variable } from "../../plan/names.js";
 import { hostResult } from "../../plan/held-results.js";
 import { hasRole } from "../../plan/instruction-roles.js";
-import { type PlaceRegistry, ProgramTable } from "./places.js";
-import { type GivenNumbers, holdTable } from "./held-table.js";
+import { type GeneratedPlace, ProgramTable } from "./places.js";
 import { programModule } from "./program-module.js";
 import { regionCode } from "./region.js";
 import {
@@ -116,8 +115,8 @@ export interface Generation {
   /** The region being written: a file's root, or an author function's. */
   readonly region: PlanRegion;
   /**
-   * Each author function by its ID, with its region's frame slots (`regionSlots`) and each parameter's frame slot, `null`
-   * for one a block shares.
+   * Each author function by its ID, with its region's frame slots (`regionSlots`), each parameter's frame slot, `null`
+   * for one a block shares, and each parameter's index by name.
    */
   readonly callees: ReadonlyMap<
     number,
@@ -125,10 +124,9 @@ export interface Generation {
       readonly definition: CompiledFunctionDefinition;
       readonly slots: readonly RegionSlot[];
       readonly parameterSlots: readonly (number | null)[];
+      readonly parameterAt: ReadonlyMap<string, number>;
     }
   >;
-  /** Each author call's arguments by its instruction (`callArguments`). */
-  readonly calls: ReadonlyMap<number, CallArguments>;
   readonly names: PlanNames;
   readonly table: ProgramTable;
   /**
@@ -176,8 +174,6 @@ export interface Generation {
   readonly positions: Positions;
   /** Whether the code is the counted form's, which tells its host's meter what runs (`meter.ts`). */
   readonly counted: boolean;
-  /** The counted form's expressions whose values it tells its meter, in the order written; `null` in another form. */
-  readonly looks: Look[] | null;
   /** In the debug form, each mark's number among the stops (`StatementStops`) by its position; else `null`. */
   readonly marks: ReadonlyMap<number, number> | null;
   /** In the debug form, each unit row's index in `debug.units` by its position, a mark's (`drawUnits`); else `null`. */
@@ -284,42 +280,23 @@ export function generateJavaScript(
   if (options.form === "debug" && options.unadmitted !== undefined)
     throw new TypeError("The debug form is not generated under unadmitted.");
   const analyses = planAnalyses(plan);
-  const { program, given } = generatedForm(plan, analyses, options);
-  holdTable(program.table, analyses, given);
-  return program;
-}
-
-/** The program in the form `options` ask for, not held yet against the numbers its module has (`holdTable`). */
-function generatedForm(
-  plan: InstructionPlan,
-  analyses: PlanAnalyses,
-  options: GenerationOptions,
-): ReturnType<typeof generated> {
-  const calls = new Map(
-    plan.instructions.flatMap((instruction, index): [number, CallArguments][] =>
-      instruction.kind === "callFunction"
-        ? [[index, callArguments(instruction, analyses.parameterAt.get(instruction.functionId))]]
-        : [],
-    ),
-  );
   if (options.form !== "debug")
     return generated(
       plan,
       analyses,
-      calls,
       options.unadmitted === "stop",
       null,
       null,
       options.form === "counted",
-    );
+    ).program;
   // The release form's refusals first: the marks give the debug walk held shapes of its own, which could admit more.
-  const release = generated(plan, analyses, calls, false, null, null);
+  const release = generated(plan, analyses, false, null, null);
   const stops = debugStops(plan, statementMarks(plan, compiledStatements(plan)));
-  return generated(plan, analyses, calls, false, stops, {
+  return generated(plan, analyses, false, stops, {
     constants: release.constants,
     places: release.places,
     facts: release.facts,
-  });
+  }).program;
 }
 
 /**
@@ -329,7 +306,7 @@ function generatedForm(
 interface ReleaseNumbering {
   /** Each constant's JSON text with its index in the pool, in that order. */
   readonly constants: ReadonlyMap<string, number>;
-  readonly places: PlaceRegistry;
+  readonly places: readonly GeneratedPlace[];
   /** What a play reads of the plan, by those places: the same in both forms. */
   readonly facts: TableFacts;
 }
@@ -337,19 +314,18 @@ interface ReleaseNumbering {
 /**
  * The program of `plan` in the release form, under the option where `stop`; where `counted`, in the counted form; or
  * with `stops` in the debug form: each mark an entered position of its region (`POSITIONS`), with its enter path and
- * continue case (`ControlHooks.mark`, or `ControlHooks.inside` in a loop), and so each unit row, at `mark`'s; the debug
- * form numbered after `release`. Gives the program, its constant pool and its numbers.
+ * continue case (`ControlHooks.mark`, and `ControlHooks.inside` for a `while`'s test and a round), and so each unit
+ * row, at `mark`'s; the debug form numbered after `release`. Gives the program and its constant pool.
  */
 function generated(
   plan: InstructionPlan,
   analyses: PlanAnalyses,
-  calls: Generation["calls"],
   stop: boolean,
   stops: DebugStops | null,
   release: ReleaseNumbering | null,
   counted = false,
-): ReleaseNumbering & { readonly program: GeneratedProgram; readonly given: GivenNumbers } {
-  const { flow, names, waits, held, slotsOf, entered, shares } = analyses;
+): ReleaseNumbering & { readonly program: GeneratedProgram } {
+  const { flow, names, waits, held, slotsOf, entered, shares, parameterAt } = analyses;
   const positions = stops === null ? PLACES : POSITIONS;
   const constants = new Map(release?.constants);
   // A capture's result is handed off as an ask's, so no read names its destination's slot (`frameSlotNames`).
@@ -373,7 +349,6 @@ function generated(
     table: programTable,
     labels: new OperandLabels(plan),
     pool: (value: unknown) => constantCode(constants, value),
-    looks: counted ? [] : null,
     stop,
     contextualTemporaries: speakerTemporaries(plan),
     handles: referenceHandles(plan, declaredSpeakers(plan)),
@@ -390,10 +365,12 @@ function generated(
             if (slot.kind === "variable" && slot.variable.kind === "parameter")
               held.set(slot.variable.name, at);
           const parameterSlots = definition.parameters.map(({ name }) => held.get(name) ?? null);
-          return [definition.id, { definition, slots, parameterSlots }];
+          return [
+            definition.id,
+            { definition, slots, parameterSlots, parameterAt: parameterAt.get(definition.id)! },
+          ];
         }),
     ),
-    calls,
   };
   // Each file's root region, in file order, with its own frame slots; pool and table are shared.
   // A region's code in the cases of the places a session enters it at, each running on into the next's.
@@ -541,20 +518,13 @@ function generated(
     if (unheld !== undefined && unheld >= 0)
       throw new Error(`The event row ${unheld} has no hold in its region.`);
   }
-  // What the check and Debug's prefix read is kept from the table's writer: this registry, and the list of marks.
-  const places = programTable.places;
   const table = programTable.table(analyses, {
     ...(shared.stop ? { unadmitted: "stop" } : {}),
     ...(stops === null
       ? {}
       : {
           debug: {
-            // (without the maps the rows are held against)
-            ...debugPositions(flow, {
-              marks: [...stops.marks],
-              positionOf: stops.positionOf,
-              units: stops.units,
-            }),
+            ...debugPositions(flow, stops),
             events: shared.events!.rows,
             receivers: methodReceivers(plan, programTable.place),
           },
@@ -609,20 +579,8 @@ function generated(
       ),
     }),
     table,
-    ...(shared.looks === null ? {} : { looks: shared.looks }),
   };
-  return {
-    program,
-    given: {
-      places,
-      callees: shared.callees,
-      calls: shared.calls,
-      debug: stops === null ? null : { stops, events: shared.events! },
-    },
-    constants,
-    places,
-    facts: table.facts,
-  };
+  return { program, constants, places: programTable.places, facts: table.facts };
 }
 
 /** Frame slot `index` of a region: its native local, or its element of `f` from `FRAME_LOCALS` on. */
@@ -1476,35 +1434,6 @@ function fileCallCode(
   ];
 }
 
-/** An author call's arguments by the number of their parameter among the callee's. */
-interface CallArguments {
-  /** In the order the call writes and evaluates them. */
-  readonly written: readonly number[];
-  /**
-   * Each argument by its number in `written`, in the parameters' order, in which `rt.call` takes them; `null` where that
-   * is the order they are written in.
-   */
-  readonly order: readonly number[] | null;
-  /** The parameters in their own order. */
-  readonly supplied: readonly number[];
-}
-
-function callArguments(
-  { arguments: given }: Extract<Instruction, { kind: "callFunction" }>,
-  parameterAt: ReadonlyMap<string, number> | undefined,
-): CallArguments {
-  const written = given.map(({ parameterName }) => {
-    const at = parameterAt?.get(parameterName);
-    if (at === undefined)
-      throw new Error(`A call gives '${parameterName}', no parameter of its callee.`);
-    return at;
-  });
-  if (written.every((at, nth) => nth === 0 || written[nth - 1]! < at))
-    return { written, order: null, supplied: written };
-  const order = [...written.keys()].sort((left, right) => written[left]! - written[right]!);
-  return { written, order, supplied: order.map((nth) => written[nth]!) };
-}
-
 /**
  * An author call: its arguments in written order, each but a literal held in its slot, copied but for a value of its
  * own, then each argument's check; then `SAVE(2i)`, `rt.call` with the supplied arguments in parameter order, and the
@@ -1518,11 +1447,12 @@ function callCode(
   depth: number,
 ): string[] {
   const resume = resumeCase(generation, beforePlace(index + 1));
-  const { written, order } = generation.calls.get(index)!;
+  const target = generation.callees.get(instruction.functionId);
+  if (target === undefined) throw new Error(`Instruction ${index} calls no author function.`);
   // Each argument's lines are one part, flattened once: a wide operand overflows `push`'s spread arguments. Each
   // argument stays in its slot while the next is walked in the slots after it.
   const parts: (readonly string[])[] = [];
-  const values: string[] = [];
+  const supplied: { readonly at: number; readonly value: string }[] = [];
   let from = 0;
   // Each source argument under a collector of its own, parked for the driver once copied.
   const traced = generation.marks !== null;
@@ -1531,6 +1461,7 @@ function callCode(
   for (const [ordinal, argument] of instruction.arguments.entries()) {
     const code = fileExpression(generation, argument.value, index, depth, from);
     const copied = !owned(argument.value, code.literal);
+    const parameter = target.parameterAt.get(argument.parameterName);
     parts.push(
       traced ? [argumentOpen(instructionSite(generation, index, "argument"), callPlace)] : [],
       code.statements,
@@ -1541,13 +1472,16 @@ function callCode(
               instructionSite(generation, index, "argument"),
               callPlace,
               ordinal,
-              written[ordinal]!,
+              parameter!,
             ),
           ]
         : [],
     );
     from = Math.max(from, code.slots);
-    values.push(code.value);
+    const at = target.parameterAt.get(argument.parameterName);
+    if (at === undefined)
+      throw new Error(`Instruction ${index} supplies no parameter of its callee.`);
+    supplied.push({ at, value: code.value });
   }
   for (const [n, argument] of instruction.arguments.entries())
     if (argument.typeCheck !== undefined)
@@ -1556,11 +1490,16 @@ function callCode(
           generation,
           argument.typeCheck,
           generation.table.place(index, argument.value.span),
-          values[n]!,
+          supplied[n]!.value,
         ),
       ]);
   const lines = parts.flat();
-  const args = order === null ? values : order.map((nth) => values[nth]!);
+  // In parameter order: written so but for named arguments out of order, which only then are sorted, in the call's
+  // own arguments.
+  const ordered = supplied.every((each, at) => at === 0 || supplied[at - 1]!.at < each.at);
+  const args = (ordered ? supplied : [...supplied].sort((left, right) => left.at - right.at)).map(
+    ({ value }) => value,
+  );
   const call = [
     `${frameCode("save", "fr", String(beforePlace(index)), "V()")};`,
     `return ${frameCode("call", String(generation.table.place(index)), `[${args.join(", ")}]`)};`,

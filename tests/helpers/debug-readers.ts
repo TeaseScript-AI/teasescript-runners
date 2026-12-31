@@ -26,7 +26,6 @@ import {
   type PlayerRuntimeDebugNow,
   type PlayerSession,
 } from "../../player/runtime/runtime-view.js";
-import { planOf } from "./player/known-plans.js";
 
 /*
  * Playroom Debug's readers as tests use them (the view projection). The readers run in the main realm on a published view; this file
@@ -54,9 +53,8 @@ type TodayState = Omit<
  * each action's and its own place read as the plan instruction it is of
  * (`instructionOfPlace`), its root's start before its first run.
  */
-function today(session: PlayerRuntimeSession): TodayState {
-  const { state } = session;
-  const plan = planOf(session);
+function today(session: Pick<PlayerRuntimeSession, "plan" | "state">): TodayState {
+  const { plan, state } = session;
   const named = <A extends object>(action: A) =>
     "place" in action && typeof action.place === "number"
       ? { ...action, owningInstruction: instructionOfPlace(action.place) }
@@ -157,7 +155,7 @@ export function viewed(session: PlayerSession) {
     hatch(session, (held) => {
       // The host's latest publication is the store's: the same revision.
       assert.equal(held.revision, session.revision);
-      const plan = planOf(held);
+      const { plan } = held;
       const own = today(held);
       // Each owner is its action's owning instruction's: its file, line and kind, a `wait` giving its command.
       const actions = [
@@ -269,7 +267,9 @@ export function withoutViews<T>(value: T, keys: readonly string[] = ["viewed"]):
 
 // The oracle: the readers before the view projection, verbatim but for their names.
 
-function planDebugCountdown(session: PlayerRuntimeSession): PlayerRuntimeDebugCountdown | null {
+function planDebugCountdown(
+  session: Pick<PlayerRuntimeSession, "plan" | "state">,
+): PlayerRuntimeDebugCountdown | null {
   const snapshot = today(session);
   if (snapshot.status !== "running" && snapshot.status !== "waiting") return null;
   const foreground = snapshot.foregroundAction;
@@ -278,7 +278,7 @@ function planDebugCountdown(session: PlayerRuntimeSession): PlayerRuntimeDebugCo
     const deadlineMs = interactionDeadlineMs(foreground);
     if (deadlineMs !== null) countdown = { kind: "button", deadlineMs };
   } else if (foreground?.kind === "delay") {
-    const owner = planOf(session).instructions[foreground.owningInstruction];
+    const owner = session.plan.instructions[foreground.owningInstruction];
     if (owner?.kind === "wait" && owner.command === "wait")
       countdown = { kind: "wait", deadlineMs: foreground.deadlineMs };
   } else if (foreground?.kind === "chatPacingGate") {
@@ -329,8 +329,10 @@ function debugWaitKind(plan: InstructionPlan, action: RuntimeForegroundActionSna
  * The active calls, innermost first, also of a failed session, where they are the calls the error happened in. Work is
  * proportional to the call depth.
  */
-function planCalls(session: PlayerRuntimeSession): readonly PlayerDebugCall[] {
-  const plan = planOf(session);
+function planCalls(
+  session: Pick<PlayerRuntimeSession, "plan" | "state">,
+): readonly PlayerDebugCall[] {
+  const { plan } = session;
   const snapshot = today(session);
   // Each frame runs in the file that the next inner frame was called from, the innermost in the next statement's file.
   const calls: PlayerDebugCall[] = [];
@@ -357,8 +359,11 @@ function planCalls(session: PlayerRuntimeSession): readonly PlayerDebugCall[] {
  * whose foreground action it waits for, the active calls, every timer, hidden ones included, and the active media. Paths are package
  * paths, relative to the folder of the entry script. Read-only and derived on demand; it adds nothing to the session.
  */
-function planDebugNow(session: PlayerRuntimeSession, nowMs: number): PlayerRuntimeDebugNow {
-  const plan = planOf(session);
+function planDebugNow(
+  session: Pick<PlayerRuntimeSession, "plan" | "state">,
+  nowMs: number,
+): PlayerRuntimeDebugNow {
+  const { plan } = session;
   const snapshot = today(session);
   const now = Math.max(snapshot.observedSessionTimeMs, nowMs);
   const active = snapshot.status === "running" || snapshot.status === "waiting";

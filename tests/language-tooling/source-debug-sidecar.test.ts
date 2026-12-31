@@ -5,6 +5,7 @@ import {
   classifyTokens,
   compileProject,
   createSourceDebugSidecar,
+  loadInstructionPlan,
   loadSourceDebugSidecar,
   parse,
   sourceEnclosingSpans,
@@ -18,8 +19,6 @@ import {
   type PrototypeChange,
   withPrototypeChange,
 } from "../helpers/prototype-changes.js";
-import { loadInstructionPlan } from "../../src/plan/load.js";
-import { validatedPlanSha256 } from "../../src/plan/plan-hash.js";
 
 /*
  * The source debug sidecar (docs/DEBUGGER.md "Random draws") carries what a source view shows of each plan file, for a
@@ -70,16 +69,8 @@ function lineSpan(span: SourceSpan) {
   };
 }
 
-/** What `text` loads as for a build of `plan`, which knows its plan by hash and file paths. */
-const loadFor = (text: unknown, plan: InstructionPlan) =>
-  loadSourceDebugSidecar(
-    text,
-    `sha256:${validatedPlanSha256(plan)}`,
-    plan.files.map((file) => file.path),
-  );
-
-function loaded(text: unknown): SourceDebugSidecar {
-  const load = loadFor(text, PLAN);
+function loaded(text: unknown, plan: InstructionPlan = PLAN): SourceDebugSidecar {
+  const load = loadSourceDebugSidecar(text, plan);
   assert.equal(load.kind, "valid", load.kind === "valid" ? "" : load.message);
   return load.kind === "valid" ? load.sidecar : { files: [] };
 }
@@ -114,6 +105,14 @@ test("a sidecar gives each plan file's source with the token classes and enclosi
   assert.ok(main.tokens.some((token) => token.kind === "comment"));
 });
 
+test("a sidecar loads for the same plan however that plan was admitted", () => {
+  const load = loadInstructionPlan(JSON.stringify(PLAN));
+  assert.equal(load.kind, "valid");
+  if (load.kind === "valid") loaded(SIDECAR, load.plan);
+  // EVIDENCE: fixture: the plan's JSON; the sidecar loader captures and validates it.
+  loaded(SIDECAR, JSON.parse(JSON.stringify(PLAN)) as InstructionPlan);
+});
+
 test("a sidecar made for another plan is stale", () => {
   const edited = compiled([
     { ...FILES[0]!, source: FILES[0]!.source.replace("😀", "😃") },
@@ -135,7 +134,8 @@ test("a sidecar made for another plan is stale", () => {
     ["files reordered", JSON.stringify({ ...parsed, files: [...parsed.files].reverse() }), PLAN],
     ["file missing", JSON.stringify({ ...parsed, files: parsed.files.slice(0, 1) }), PLAN],
   ];
-  for (const [name, text, plan] of cases) assert.equal(loadFor(text, plan).kind, "stale", name);
+  for (const [name, text, plan] of cases)
+    assert.equal(loadSourceDebugSidecar(text, plan).kind, "stale", name);
 });
 
 test("a malformed sidecar is rejected as a whole", () => {
@@ -174,7 +174,8 @@ test("a malformed sidecar is rejected as a whole", () => {
     ["span not an integer", withFile((file) => (file.enclosing.blocks[0] = 0.5))],
     ["enclosing null", withFile((file) => Reflect.set(file, "enclosing", null))],
   ];
-  for (const [name, text] of cases) assert.equal(loadFor(text, PLAN).kind, "invalid", name);
+  for (const [name, text] of cases)
+    assert.equal(loadSourceDebugSidecar(text, PLAN).kind, "invalid", name);
 });
 
 test("a sidecar loads and binds as natively when Array.prototype or Object.prototype is changed", () => {
@@ -202,7 +203,8 @@ test("a sidecar loads and binds as natively when Array.prototype or Object.proto
     assert.equal(load.kind, "valid");
     return load.kind === "valid" ? load.plan : PLAN;
   };
-  const loadAll = (plan: InstructionPlan) => sidecars.map((text) => loadFor(text, plan));
+  const loadAll = (plan: InstructionPlan) =>
+    sidecars.map((text) => loadSourceDebugSidecar(text, plan));
   const native = loadAll(freshPlan());
   assert.deepEqual(
     native.map((load) => load.kind),

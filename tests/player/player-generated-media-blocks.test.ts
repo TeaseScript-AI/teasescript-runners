@@ -14,8 +14,11 @@ import {
   PUBLISHED_SCRIPT_FORMAT,
   PUBLISHED_SCRIPT_VERSION,
 } from "../../playground/package-catalog.js";
+import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
+import { validatedPlanSha256 } from "../../src/runtime/debug/source-sidecar.js";
 import { loadPlayerModule } from "../helpers/player-modules.js";
 import { waitingFixture } from "../helpers/generated-waiting/waiting-side.js";
+import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import {
   loadTopology,
   TOPOLOGIES,
@@ -25,7 +28,6 @@ import {
   withinHostTime,
 } from "../helpers/player/worker-topology.js";
 import { holdClocks } from "../helpers/player/page-clocks.js";
-import { buildOfPlan, buildId } from "../helpers/player/generated-builds.js";
 
 /*
  * A media play's cue and finish blocks on generated code through the Playroom (#3035): the generator's code for sources
@@ -79,6 +81,7 @@ const FIXTURES = [
 type Fixture = (typeof FIXTURES)[number];
 
 const builds: Record<string, PackageBuild> = {};
+const planHashes: Record<string, string> = {};
 
 before(async () => {
   const session = await loadPlayerModule("player/vue/src/session/usePlayerSession.ts");
@@ -96,7 +99,13 @@ before(async () => {
   await loadTopology();
   for (const name of FIXTURES) {
     const { plan } = await waitingFixture(name);
-    builds[name] = buildOfPlan(plan);
+    const program = generateJavaScript(plan);
+    builds[name] = {
+      plan: serializeValidatedRuntimeJson(plan),
+      table: JSON.stringify(program.table),
+      module: program.module,
+    };
+    planHashes[name] = validatedPlanSha256(plan);
   }
 });
 
@@ -154,7 +163,11 @@ function browser(context: TestContext) {
         version: PUBLISHED_SCRIPT_VERSION,
         identity: { title: null, author: null },
         catalog,
-        result: { kind: "prepared", planSha256: buildId(build) },
+        result: {
+          kind: "prepared",
+          plan: build.plan,
+          sidecar: JSON.stringify({ planSha256: planHashes[id] }),
+        },
       }),
     );
   };

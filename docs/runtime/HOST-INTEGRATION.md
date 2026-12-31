@@ -22,14 +22,13 @@ start, or cannot load a part of its own code to prepare the script (a `worker` e
 failure to open the script, whose card says "The Playroom ran into an error"
 ([session start](../ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md#session-start-and-user-activation)). The Playroom on the playground
 development server (`?package=<id>` without `?dev`) loads a package as the playground server compiled it, at
-`/dev-package/<id>/published.json` (#2708, the development delivery route): its plan's digest and the package's catalog,
-so neither the page nor the Worker loads the compiler, or a plan, to start it; a script the
-Playroom refuses shows "This Tease can't be opened". It plays the package's generated build (#1695): the Worker loads
-the build the server makes of the package's files (`/dev-package/<id>/generated-build.json`: its table, its module, and
-what the page needs before it plays, `PlayNeeds`), checks that its table names the published plan's digest,
-and keeps the build's identity as a kept session's plan text; a missing
-build, with the server's reason in its Technical details where it gives one (#5269), a stale build, a build the
-Worker refuses, or a publication in another version of its format, shows the same card. The
+`/dev-package/<id>/published.json` (#2708, the development delivery route): its plan, the source debug sidecar made
+with it and the package's catalog, so neither the page nor the Worker loads the compiler to start it; a script the
+Playroom refuses shows "This Tease can't be opened". It plays the package's generated build (#1695): the page checks
+the published plan's digest, and the Worker loads the build the server makes of the package's files
+(`/dev-package/<id>/generated-build.json`) and keeps the build's identity as a kept session's plan text; a missing
+build, with the server's reason in its Technical details where it gives one (#5269), a stale build, or a build the
+Worker refuses, shows the same card. The
 Worker loads the build's debug form (`/dev-package/<id>/generated-debug-build.json`), with the source debug sidecar
 made with it for Debug's draw code ([Random draws](../DEBUGGER.md#random-draws)), when a held plan first needs it,
 for the page's ask before it offers Steps or Random draws (`loadDebugForm`), Debug Start, a Start under Debug's

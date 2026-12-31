@@ -13,7 +13,6 @@ import { validateInstructionPlan } from "../../src/plan/validation.js";
 import { generatedStart, restoredFrom } from "../helpers/player/generated-builds.js";
 import { AMSTERDAM } from "../helpers/runtime/temporal-fixtures.js";
 import { skipping } from "../helpers/player-refusals.js";
-import { compileValidPlan } from "../helpers/compile-valid-plan.js";
 
 const test = skipping(baseTest, import.meta.url);
 
@@ -166,8 +165,9 @@ test("a checkpoint while the field is open restores the control and its default"
     playerRuntimeKeptStateJson(answer(session, "2026-10-05").session),
   );
 });
-test("plan validation keeps the date and time rules", () => {
-  const plan = compileValidPlan('let value = askTime prefill: toTime("14:30")\nexit');
+test("plan validation keeps the date and time rules", async () => {
+  const { session } = await start('let value = askTime prefill: toTime("14:30")\nexit');
+  const { plan } = session;
   const instruction = plan.instructions.find((candidate) => candidate.kind === "interaction")!;
   assert.ok("preparedUi" in instruction && instruction.preparedUi.kind === "temporal");
   const instructions = plan.instructions.map((candidate) =>

@@ -452,7 +452,11 @@ export async function built(plan: InstructionPlan, debug = true): Promise<Build>
   );
   assert.ok(typeof imported === "object" && imported !== null && "default" in imported);
   // EVIDENCE: the generator writes `program(rt)`, or in the debug form `program(rt, d)`, as the default export.
-  return loadBuild<GeneratedLibrary>(table, imported.default as ProgramFunction<GeneratedLibrary>);
+  return loadBuild<GeneratedLibrary>(
+    plan,
+    table,
+    imported.default as ProgramFunction<GeneratedLibrary>,
+  );
 }
 
 /** Whether the session stands at a statement stop or an event hold. */

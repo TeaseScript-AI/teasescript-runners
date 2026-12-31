@@ -16,6 +16,7 @@ import { NO_MARKS } from "../../player/debug/debug-history-marks.js";
 import { type IssuedDebugView, PlayerBridge } from "../../player/runtime/player-bridge.js";
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import { loadBuildSource } from "../../player/engine-bridge/build-source.js";
+import { compileProject } from "../../src/compiler.js";
 import { nextOwnerNumber } from "../../src/runtime/chain/variable-previews.js";
 import { createInProcessBackend } from "../helpers/bridge/in-process.js";
 import {
@@ -130,7 +131,8 @@ function generatedSide(worker: boolean): VariablesSide {
     },
     async settled(source, atMs) {
       const build = generatedBuildOf(projectOf(source));
-      const held = await loadBuildSource(build);
+      const { plan } = compileProject(projectOf(source).files);
+      const held = await loadBuildSource(plan!, build.table, build.module);
       const runner = held.fresh({ seed: 1 });
       runner.run();
       runner.observeTime(atMs);

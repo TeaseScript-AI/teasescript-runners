@@ -15,14 +15,13 @@ ownership", decides who changes what.
   `type-inference/core/` (`type-inference/README.md`).
 - `compiler/`: what runs after the checks, which lowers a project's checked ASTs into one plan (`compiler/README.md`).
   `compiler/lowering/` turns one file's AST into plan instructions (`compiler/lowering/README.md`).
-- `plan/`: the compiled program as data, which the compiler writes and the generator reads, and the generated table's
-  facts, which the runtime reads (`plan/README.md`, `plan/validation/README.md`,
-  `plan/instruction-stream-analyses/README.md`).
+- `plan/`: the compiled program as data, which the compiler writes and the generator and the runtime read
+  (`plan/README.md`, `plan/validation/README.md`, `plan/instruction-stream-analyses/README.md`).
 - `compiler/javascript/`: the stage that turns a validated plan into an ES module and its table, from the plan alone
   (`compiler/javascript/README.md`).
 - `values/`: what a value is, which every side reads: the shapes, the guards and the table of kinds
   (`values/README.md`).
-- `runtime/`: the engine that runs the code generated from a plan on explicit, serializable state (`runtime/README.md`).
+- `runtime/`: the engine that runs a compiled plan on explicit, serializable state (`runtime/README.md`).
 - `language-tooling/`: two jobs of the language tooling beside its entry `language-tooling.ts`: the token classes
   (`token-classification.ts`) and document formatting (`formatting.ts`).
 - `editor/`: the Monaco adapters of the language tooling (`editor/README.md`).
@@ -59,8 +58,8 @@ The Playroom (`player/`) is outside `src/`: `player/README.md`.
   and the other rule files beside them, such as `delay-rules.ts` and `loop-rules.ts`. A compile-time check and the
   runtime both read each one, so they report a rule in one text (`operand-rules.ts`).
 - **Playback and the sidecar:**
-  - `playback.ts`, the playback entry: what a play reads of its script, its snapshots, checkpoints and source view. It
-    loads no compiler, parser, lexer or language-tooling module (`tests/player/playback-entry.test.ts`).
+  - `playback.ts`, the playback entry, for loading, running, saving, restoring and inspecting a plan. It loads no
+    compiler, parser, lexer or language-tooling module (`tests/player/playback-entry.test.ts`).
   - `session-formats.ts`, the session-data entry: the snapshot's and save's formats and revisions, the engine interface
     level and the revision check, for the Playroom's persistence to recognise another revision.
   - `source-debug-sidecar.ts` is built on the authoring side: it parses the source and classifies its tokens
@@ -87,13 +86,12 @@ These are the directions the code has today:
   - `static-evaluation.ts` and other top-level checks import `runtime/values/`;
   - `type-inference/core/` imports `runtime/values/`;
   - `reachability.ts` imports `runtime/scopes/activation-validation.ts`;
-  - `source-debug-sidecar.ts` imports `runtime/debug/source-sidecar.ts`, the format it writes;
+  - the generator imports `runtime/debug/source-sidecar.ts`;
   - shared top-level modules import the runtime too: `tag-query.ts`, `choice-values.ts`, `regex.ts`,
     `operand-labels.ts`, `authored-presentation.ts` and `message-markup.ts` import `runtime/values/` by value;
     `handle-members.ts` and `text-operations.ts` import it by type only, and `random-functions.ts` imports
     `runtime/random/random-control.ts` by type only. Each of them but `authored-presentation.ts` is imported by the
     runtime in turn, so `runtime/` and they import each other.
-- The compile side alone reads the plan's control-flow analyses: `plan/control-flow.ts` and `plan/dataflow.ts` the
-  compiler's flow checks (`reachability.ts`, `speaker-flow.ts`), `plan/control-flow.ts` also `compiler.ts`,
-  `way-facts.ts` and the generator. The runtime reads the generated table's facts, and of `plan/statement-units.ts`
-  only its type.
+- Both sides read the plan's control-flow analyses. `plan/control-flow.ts` and `plan/dataflow.ts` are read by the
+  compiler's flow checks (`reachability.ts`, `speaker-flow.ts`); `plan/control-flow.ts` also by `compiler.ts`,
+  `way-facts.ts`, the generator, and the runtime's build, Debug marks and statement units.

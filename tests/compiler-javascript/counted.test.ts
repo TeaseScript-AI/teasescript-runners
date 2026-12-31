@@ -4,7 +4,7 @@ import test from "node:test";
 
 import { compileSource } from "../../src/compiler.js";
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
-import { type Meter, METER_CALLS } from "../../src/compiler/javascript/meter.js";
+import type { Meter } from "../../src/compiler/javascript/meter.js";
 import { GenerationRefused } from "../../src/compiler/javascript/refusal.js";
 import type { InstructionPlan } from "../../src/plan/model.js";
 import { planNames } from "../../src/plan/names.js";
@@ -24,13 +24,7 @@ function compiled(source: string): InstructionPlan {
   return plan!;
 }
 
-/** A line that tells the meter something, alone or where a call goes on or a default is bound: the call and its number. */
-const CALL = new RegExp(
-  `^ *(?:if \\(.+\\) )?m\\.(${METER_CALLS.join("|")})\\((\\d+)(?:, .+)?\\);$`,
-  "u",
-);
-
-test("the counted form is the release form with a mark per instruction, a way per condition and a word per store into a variable and per value of an expression", () => {
+test("the counted form is the release form with a mark per instruction, a way per condition and a word per store into a variable", () => {
   let compared = 0;
   for (const name of readdirSync(MODULES).filter((file) => file.endsWith(".tease"))) {
     const { plan } = compileSource(readFileSync(`${MODULES}/${name}`, "utf8"));
@@ -44,13 +38,17 @@ test("the counted form is the release form with a mark per instruction, a way pe
     }
     const counted = generateJavaScript(plan, { form: "counted" });
     assert.deepEqual(counted.table, release.table, name);
-    const told: Record<string, number[]> = Object.fromEntries(
-      METER_CALLS.map((call) => [call, []]),
-    );
+    const marks: number[] = [];
+    const ways: number[] = [];
+    const writes: number[] = [];
     const rest = counted.module.split("\n").filter((line) => {
-      const call = CALL.exec(line);
-      if (call !== null) told[call[1]!]!.push(Number(call[2]));
-      return call === null;
+      const mark = /^ *(?:if \(p < 0\) )?m\.at\((\d+)\);$/u.exec(line);
+      const way = /^ *m\.way\((\d+), .+\);$/u.exec(line);
+      const write = /^ *(?:if \(.+\) )?m\.write\((\d+), .+\);$/u.exec(line);
+      if (mark !== null) marks.push(Number(mark[1]));
+      if (way !== null) ways.push(Number(way[1]));
+      if (write !== null) writes.push(Number(write[1]));
+      return mark === null && way === null && write === null;
     });
     const head = "\nexport default function program(rt";
     assert.equal(
@@ -60,10 +58,10 @@ test("the counted form is the release form with a mark per instruction, a way pe
         .replace(`${head}) {`, `${head}, m) {`),
       name,
     );
-    const ascending = (call: keyof Meter) => told[call]!.sort((left, right) => left - right);
-    assert.deepEqual(ascending("at"), [...plan.instructions.keys()], name);
+    const ascending = (list: number[]) => list.sort((left, right) => left - right);
+    assert.deepEqual(ascending(marks), [...plan.instructions.keys()], name);
     assert.deepEqual(
-      ascending("way"),
+      ascending(ways),
       plan.instructions.flatMap(({ kind }, index) =>
         kind === "jumpIfFalse" || kind === "loopStart" ? [index] : [],
       ),
@@ -72,7 +70,7 @@ test("the counted form is the release form with a mark per instruction, a way pe
     const names = planNames(plan);
     // One for each variable it binds, or for the one an assignment names; a global's store has an entry that tells.
     assert.deepEqual(
-      ascending("write"),
+      ascending(writes),
       plan.instructions.flatMap((each, index) =>
         each.kind === "assign"
           ? each.target.kind === "identifier" &&
@@ -83,14 +81,12 @@ test("the counted form is the release form with a mark per instruction, a way pe
       ),
       name,
     );
-    // (one that can be decided early has a line there too)
-    assert.deepEqual([...new Set(ascending("value"))], [...counted.looks!.keys()], name);
     compared += 1;
   }
   assert.ok(compared > 0, "no fixture was compared");
 });
 
-test("a counted program tells its meter what runs, which way each condition took and what each variable gets and each expression leaves", async () => {
+test("a counted program tells its meter what runs, which way each condition took and what each variable gets", async () => {
   const plan = compiled(
     [
       "function two {",
@@ -116,7 +112,7 @@ test("a counted program tells its meter what runs, which way each condition took
       "exit",
     ].join("\n"),
   );
-  const { module, table, looks } = generateJavaScript(plan, { form: "counted" });
+  const { module, table } = generateJavaScript(plan, { form: "counted" });
   // EVIDENCE: `COUNTED_PROGRAM_HEAD` writes `program(rt, m)` as the module's default export.
   const loaded = (await import(
     `data:text/javascript;base64,${Buffer.from(module).toString("base64")}`
@@ -124,19 +120,14 @@ test("a counted program tells its meter what runs, which way each condition took
   const ran: string[] = [];
   const ways: string[] = [];
   const writes: string[] = [];
-  const values: string[] = [];
   const line = (index: number) => plan.instructions[index]!.span.sl + 1;
   const meter: Meter = {
     at: (index) => void ran.push(`${line(index)} ${plan.instructions[index]!.kind}`),
     way: (index, holds) => void ways.push(`${line(index)} ${holds}`),
     write: (index, old, value, nth) =>
       void writes.push(`${line(index)}${nth === undefined ? "" : ` ${nth}`}: ${old} to ${value}`),
-    value: (look, value) => {
-      const { instruction, kind } = looks![look]!;
-      if (kind === "binary") values.push(`${line(instruction)}: ${value}`);
-    },
   };
-  const build = loadBuild<GeneratedLibrary>(table, (rt) => loaded.default(rt, meter));
+  const build = loadBuild<GeneratedLibrary>(plan, table, (rt) => loaded.default(rt, meter));
   const session = createFreshGeneratedSession(build, { seed: 1 });
   session.run();
   for (const nowMs of [1000, 2000]) {
@@ -175,6 +166,4 @@ test("a counted program tells its meter what runs, which way each condition took
     "18 1: undefined to false",
     "19: 9 to 9",
   ]);
-  // The sums and the comparisons, in the order they ran.
-  assert.deepEqual(values, ["6: 2", "6: 4", "12: false", "15: true", "6: 5", "15: false"]);
 });

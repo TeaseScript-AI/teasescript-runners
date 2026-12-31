@@ -1,14 +1,7 @@
 import type { InstructionPlan } from "../../src/plan/model.js";
 import { evaluateTagSteps } from "../../src/tag-query.js";
-import type { PlayNeeds } from "./play-needs.js";
 
-export function playNeeds(plan: InstructionPlan): PlayNeeds {
-  return {
-    stageImages: playerRuntimeStageImages(plan),
-    ...planLockNeeds(plan),
-    camera: planHasPhotoOrCameraViewInstruction(plan),
-  };
-}
+// What the Playroom reads from a plan before it runs, without the compiler: the engine Worker reports it with the plan.
 
 /**
  * The Stage images a plan names before it runs, in plan order, for the Playroom to load ahead: the path of each
@@ -34,7 +27,7 @@ export function playerRuntimeStageImages(plan: InstructionPlan): readonly string
 }
 
 /** Whether a plan locks or opens anything, and whether it encrypts, so the Playroom loads that code while it is online. */
-function planLockNeeds(plan: InstructionPlan): {
+export function planLockNeeds(plan: InstructionPlan): {
   readonly locks: boolean;
   readonly encrypts: boolean;
 } {
@@ -51,7 +44,7 @@ function planLockNeeds(plan: InstructionPlan): {
  * Whether a plan contains a photo-capture or camera-view instruction anywhere, also in a branch no run takes: every
  * file's root region, functions and block regions are among its instructions. `askImage` is neither.
  */
-function planHasPhotoOrCameraViewInstruction(plan: InstructionPlan): boolean {
+export function planHasPhotoOrCameraViewInstruction(plan: InstructionPlan): boolean {
   return plan.instructions.some(
     (instruction) => instruction.kind === "capture" || instruction.kind === "showCamera",
   );

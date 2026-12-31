@@ -75,7 +75,7 @@ export function debugStops(plan: InstructionPlan, marks: readonly StatementMark[
 /** The table's rows of `stops`, of `flow`'s plan, each with what the unit it starts may draw (`statementUnits`). */
 export function debugPositions(
   flow: PlanControlFlow,
-  { marks, positionOf, units: drawing }: Pick<DebugStops, "marks" | "positionOf" | "units">,
+  { marks, positionOf, units: drawing }: DebugStops,
 ): Pick<DebugRows, "marks" | "units"> {
   const rows = drawing.map((instruction) => ({ instruction }));
   const units = statementUnits(flow, [...marks, ...rows]).map((unit) =>
