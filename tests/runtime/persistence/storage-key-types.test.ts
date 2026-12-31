@@ -94,7 +94,7 @@ test("every load needs a default, and null says the value may be missing", () =>
   assert.deepEqual(errors('let name = load("name", default: null)\nexit'), [
     [
       "TSV041",
-      "default: null needs a declared type. Store the load directly in a variable, and put the type before '=' in the declaration, as in ': string?'.",
+      `default: null needs a declared type, as in 'let value: string? = load("name", default: null)'.`,
       'load("name", default: null)',
     ],
   ]);
@@ -199,7 +199,7 @@ test("loads of one key agree on its type, across files", () => {
       [
         "b.tease",
         "TSV041",
-        `Storage key "level" is loaded as a whole number (integer) on line 1 of main.tease, so it cannot be loaded as text (string) here. To allow both, declare its type at one load. Store that load directly in a variable, and put the type before '=' in the declaration, as in ': integer | string'.`,
+        `Storage key "level" is loaded as a whole number (integer) on line 1 of main.tease, so it cannot be loaded as text (string) here. To allow both, declare its type at one load, as in 'let value: integer | string = load(...)'.`,
       ],
     ],
   );
@@ -260,20 +260,20 @@ test("a save fits every load of its key, and a key that is never loaded is not c
   assert.deepEqual(errors('let level = load("level", default: 1)\nsave "high" as "level"\nexit'), [
     [
       "TSV041",
-      `Storage key "level" is loaded as a whole number (integer) on line 1, so it cannot be saved as text (string) here. To allow it, declare a type that includes it at the load. Store the load directly in a variable, and put the type before '=' in the declaration, as in ': integer | string'.`,
+      `Storage key "level" is loaded as a whole number (integer) on line 1, so it cannot be saved as text (string) here. To allow it, declare a type that includes it, as in 'let value: integer | string = load(...)'.`,
       '"high"',
     ],
   ]);
   // A declared type decides; without one, the narrowest load does: a number does not fit a load of a whole number.
   assert.deepEqual(
     errors('let any: number = load("score", default: 0)\nsave "high" as "score"\nexit')[0]?.[1],
-    `Storage key "score" is declared as a number on line 1, so it cannot be saved as text (string) here. To allow it, declare a type that includes it at the load. Store the load directly in a variable, and put the type before '=' in the declaration, as in ': number | string'.`,
+    `Storage key "score" is declared as a number on line 1, so it cannot be saved as text (string) here. To allow it, declare a type that includes it, as in 'let value: number | string = load(...)'.`,
   );
   assert.deepEqual(
     errors(
       'let any = load("score", default: 0.5)\nlet whole = load("score", default: 0)\nsave 2.5 as "score"\nexit',
     )[0]?.[1],
-    `Storage key "score" is loaded as a whole number (integer) on line 2, so it cannot be saved as a number here. To allow it, declare a type that includes it at the load. Store the load directly in a variable, and put the type before '=' in the declaration, as in ': number'.`,
+    `Storage key "score" is loaded as a whole number (integer) on line 2, so it cannot be saved as a number here. To allow it, declare a type that includes it, as in 'let value: number = load(...)'.`,
   );
   // A save checked before the load in checking order is checked too, and a list literal element by element.
   assert.deepEqual(
@@ -318,7 +318,7 @@ test("a key type that only a later check settles still decides the saves and the
   assert.deepEqual(errors(source('"half"')), [
     [
       "TSV041",
-      `Storage key "copy" is loaded as a number on line 2, so it cannot be saved as text (string) here. To allow it, declare a type that includes it at the load. Store the load directly in a variable, and put the type before '=' in the declaration, as in ': number | string'.`,
+      `Storage key "copy" is loaded as a number on line 2, so it cannot be saved as text (string) here. To allow it, declare a type that includes it, as in 'let value: number | string = load(...)'.`,
       '"half"',
     ],
   ]);
@@ -327,7 +327,7 @@ test("a key type that only a later check settles still decides the saves and the
     errors(
       'function later {\n    let late = load("level", default: 1)\n}\nlet level = load("level", default: 2)\nlater()\nsave "high" as "level"\nexit',
     )[0]?.[1],
-    `Storage key "level" is loaded as a whole number (integer) on line 2, so it cannot be saved as text (string) here. To allow it, declare a type that includes it at the load. Store the load directly in a variable, and put the type before '=' in the declaration, as in ': integer | string'.`,
+    `Storage key "level" is loaded as a whole number (integer) on line 2, so it cannot be saved as text (string) here. To allow it, declare a type that includes it, as in 'let value: integer | string = load(...)'.`,
   );
 });
 
@@ -737,7 +737,7 @@ test("every pair of loads without a declared type agrees, not only each with the
     [
       [
         "TSV041",
-        `Storage key "k" is loaded as a whole number (integer) or text (string) on line 3, so it cannot be loaded as a whole number (integer) or true or false (boolean) here. To allow both, declare its type at one load. Store that load directly in a variable, and put the type before '=' in the declaration, as in ': integer | string | boolean'.`,
+        `Storage key "k" is loaded as a whole number (integer) or text (string) on line 3, so it cannot be loaded as a whole number (integer) or true or false (boolean) here. To allow both, declare its type at one load, as in 'let value: integer | string | boolean = load(...)'.`,
       ],
     ],
   );

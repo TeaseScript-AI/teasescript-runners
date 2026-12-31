@@ -1841,8 +1841,7 @@ This section describes the normal setting.
 Where the story goes next may still be open while the creator writes: a scene that is missing, empty or without an end
 is a warning, on the strict setting too, and the play stops there
 ([ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5; owner decision, 2026-12-30). Publishing, which is not built,
-is refused while one is left. Until #9564 builds them, an empty scene, a missing label, a pattern without a file and a
-missing file in `script(...)` are compile errors.
+is refused while one is left. A missing or empty scene is a compile error until #9564 builds it.
 
 Valid code always compiles. The one exception is the analysis limit of the new type checker (O4): an analysis that
 exceeds its work limit, its statement nesting, its read depth or its value depth (a type nested more than 255 levels in
@@ -2457,68 +2456,6 @@ if secondCondition {
 }
 ```
 
-### Lasting IDs
-
-A name can have a lasting ID behind it where it is made: `~` and five signs. A save is to find a thing by its ID, so that
-a creator can rename the thing and no player loses anything (owner decisions 61 and 70 of 2026-12-30, #9513).
-
-```text
-global level~w5n3c = 1
-let score~k3x9m = 0
-function praise~a7k2p {
-    say "You have ${score} points."
-}
-
-score += level
-praise()
-```
-
-- **Where:** behind the name of a function, a speaker, a global, and a variable or constant at the top level of a file.
-  Everywhere else, as at a use, a local variable, a parameter or a label, it is a compile error that says to leave it out.
-- **Form:** five signs, each a digit or a small letter other than `i`, `l`, `o` and `u`, right behind the `~`, which stands
-  right behind the name. Other signs there, also a sign that no name has, as in `score~k3x!m`, are a compile error that
-  says to put the original ID back.
-- **One thing, one ID:** the same ID on two things of a package is a compile error.
-- **The name is the part before the `~`.** The script uses that name, and messages show it. An ID changes nothing in how a
-  script runs, and a name without one is as good.
-- TeaseScript's tools are to give the IDs, so a creator never types one.
-
-**A storage key** ([§25](#25-persistent-storage-and-keys)) has its ID in the text of its `load`, and the player's value is
-kept under that ID:
-
-```text
-let score = load("points~k3x9m", default: 0)
-save score + 1 as "points"
-
-for name in ["Ann", "Jo"] {
-    let dish = load("dish~m4q8t.${name}", default: 0)
-}
-```
-
-- **Where:** at the end of a key without `${`. In a key with `${`, behind a name before the first one: the ID is then of
-  every key that starts with that fixed part, here `dish.`. At every `load` of the key; a `load` without the ID that
-  another has is a warning. A key that nothing loads has it at its `save`. An ID at a `delete`, at a `save` whose key is
-  loaded, or elsewhere in a key is a compile error, as are two IDs for one key.
-- **Every use finds the value,** by the text in play: a `save`, `load` or `delete` of `"points"`, also with a key worked
-  out in play. A key with an ID of its own goes before the keys of a fixed part, and a longer fixed part before a shorter
-  one.
-- **A text in play that ends on an ID of the script** stops the play (`TSR089`), unless it is a key with an ID itself, as
-  a key of a fixed part that ends so.
-- **When a release first gives a key its ID,** or gives one key of a fixed part its own, a Start moves the value from
-  under the name, or from under the ID of that fixed part, to the new ID, over what stands there. The session is then
-  kept with one value for the key, so only a release without the new ID can have written elsewhere since.
-- **What is still lost:**
-  - The value of a player who never played that release, once the key gets another name.
-  - What a page of the release before saves while it is still open beside the new one, once the key gets another name;
-    and a value it deletes comes back.
-  - A release without the ID, published again later, does not find what is kept under it.
-  - Two values for one key: when fixed parts that overlap, such as `a.` and `a.b.`, got their IDs in releases that did
-    not know each other's, and a later one has both, a Start can keep the older value. When a fixed part gets the name
-    of another, two values that were separate become one key's. The value under the shorter fixed part wins then.
-- Other signs behind a `~`, as in `"a~b"`, are signs of the key.
-
-Not built (#9512): what a save of the session does with the IDs of names.
-
 ### Variables in timer, media, and button blocks
 
 **Status:** Accepted (Owner decision on #627, 2026-10-05; [ADR 0024](../decisions/0024-shared-block-variables.md))
@@ -2633,53 +2570,9 @@ object's properties, which a script may write and name ([§13](#13-explicit-type
 2026-12-30). Classes, with their data and functions in one, are accepted and not yet built (#9459): [ADR
 0036](../decisions/0036-what-is-made-from-a-class-is-a-reference.md) and [ADR
 0038](../decisions/0038-how-a-class-is-written-and-extended.md), by which a field with a `load` or `loadAndAutosave`
-goes on in the next session, for each thing by itself, and the others begin again. Advanced developers may extend the
-engine through TypeScript libraries.
-
-### Enums
-
-**Status:** Accepted ([ADR 0041](../decisions/0041-enums.md)). The declaration and its errors are built; every use of an
-enum is still a compile error (#9514).
-
-`enum` declares a fixed list of entries, each with a name and, if wanted, data written as an object literal:
-
-```text
-enum Exercise {
-  squats { text: "Squats", level: 1 }
-  plank { text: "Plank", level: 1 }
-}
-enum Mood { calm, angry }
-```
-
-- A line break or a comma separates the entries. An entry may have any word as its name, a keyword too, but not
-  `toObject`, `toDict`, `toList` or `toSet`, and each name stands once.
-- The enum is fixed: its data is what the start value of a `global` may be ([§12](#global-variables)) without reading
-  anything: no variable, global, speaker or `load`, and no text with `${...}`.
-- A property has one type in every entry that has it, as in the objects of one list ([§16](#16-lists)):
-
-```text
-enum Exercise {
-  squats { level: 1 }
-  plank { level: "high" }    // compile error: level holds an integer in one entry and text in another
-}
-```
-
-- The whole file knows the enum, also above its line. Its name is taken in the file as that of a function is: a label
-  may have it too, and so may a parameter or a variable inside a `global function`, which knows no name of the file.
-- So far, an enum stands at the outer level of a file, and only that file knows it. So where the file never runs, a
-  mistake that the type check finds in the data is a warning.
-
-Accepted and not yet built:
-
-- `let exercise = Exercise.squats` says which entry it is. The entry's data can be read through the variable and not
-  changed. `null`, with the type `Exercise?`, means that none is chosen.
-- `toObject()` and `toDict()` give data of the script's own for each entry, which may change; `toList()` and `toSet()`
-  give the entries themselves, in the order of the enum. After `let mine = Exercise.toObject()`, `mine.squats` is
-  always the data of `squats`, and `mine[exercise]` that of the entry in the variable. No other object is read with
-  brackets.
-- `${exercise}` shows the name of the entry.
-- `exercise.next` and `exercise.previous` give the entry after and before it, and `null` past the end.
-- An enum is a type wherever a type stands, also in a shape and in a union.
+goes on in the next session, for each thing by itself, and the others begin again. Enums, fixed lists of names with data
+at each where wanted, are accepted and not yet built (#7581): [ADR 0041](../decisions/0041-enums.md). Advanced
+developers may extend the engine through TypeScript libraries.
 
 ## 16. Lists
 
@@ -5017,11 +4910,13 @@ delete "player.name"
 
 Deleting an absent key is a no-op.
 
-A `save` or `delete` counts at once: a later `load` in the session sees the change, and the script waits for nothing. A
-host that persists storage keeps the stored values and the player's place in the game in one write, at the moments it
-keeps the session and at its end: both are new, or, where the write fails, both stay as they were, and the script goes on
-([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 9). Without persistent storage, such as in tests or a
-development preview, the values end with the session.
+A write is atomic. Without persistent storage, such as in tests or a development preview, storage is session-local:
+a later `load` in the session sees the saved value at once. When the host persists storage, `save` and `delete` wait
+until the host acknowledges the write, and only a successful write changes what later `load` calls see. A failed write
+keeps the previous value, or leaves the key absent, reports developer warning `TSW014`, and the script continues. A
+timer or media block due while a write waits runs after the write settles, at its own due time.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 9 replaces this for `save` when #7203 builds it: a change
+counts at once in the script, and stored values and the player's place in the game are kept in one write.
 
 Rules:
 
@@ -5050,7 +4945,7 @@ Rules:
 - What is stored is found by a lasting ID, with its name as an alias, so that a rename loses nothing, when #9512 and
   #9513 build [ADR 0040](../decisions/0040-lasting-ids-under-names.md) (owner decision, 2026-12-30): a key written as
   text, a file, a function, a class and the fields it keeps, a speaker, and a variable that saves itself. For a key
-  worked out in play it is not decided. Built for a key written as text ([§14](#lasting-ids)).
+  worked out in play it is not decided.
 - In a class, not built (#9459), a key such as `"total"` belongs to each thing of the class by itself
   ([ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 5; owner decision, 2026-12-30).
 - `lastVersion`, not built (#9524), is the version of the Tease that the player's save is up to date with, for code that
@@ -5562,14 +5457,10 @@ Rules:
 - A `goto label` in a block of an entry other than the running one continues that entry at the label, with its own
   variables. If that entry called the running file, the calls above it are abandoned and its own callers stay; if the
   session had left that entry, it takes the place of the running one.
-- A path that leaves the package is a compile error.
-- A `goto` or `call` of a file that is not there yet is a warning, on the strict setting too, so that a creator can play
-  what stands (owner decision, 2026-12-30, #9564; [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5). The play
-  stops there with a message that names the file (`TSR073`), also at a `call`. One missing file is one warning
-  (`TSV082`), at the first line that leads there; it names the other files that do, up to three by name, and asks "Did
-  you mean …?" where the project has a file of nearly that name. The lines behind such a `call` are checked as if the
-  file were there and came back. When #9564 builds the rest, that holds below too, for a glob without a file, a missing
-  file in `script(...)`, and a `goto` to a file that runs nothing.
+- A path that leaves the package and a missing file are compile errors. When #9564 builds
+  [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5, a missing file is a warning, on the strict setting too, and
+  the play stops there with a message that names it (owner decision, 2026-12-30). That holds below too, for a glob
+  without a file, a missing file in `script(...)`, and a `goto` to a file that runs nothing.
 - In a glob, `*` stands for any characters within one folder or file name. Globs are expanded at compile time. A glob
   only picks files that do something: the matched files that do not hold declarations only. A glob with no such file
   is a compile error. A `goto` glob may pick the file it stands in.
@@ -5582,10 +5473,9 @@ Rules:
   must be a reference.
 - A `script(...)` whose path is literal, quoted text without `${...}`, is checked like a file target: a path that leaves
   the package, a missing file, a glob, and a `goto` to a file of declarations only are compile errors, also for another
-  reference whose target the compiler can see. Any other reference is checked when a transfer uses it: at a missing
-  file, or a `goto` to a file of declarations only, the play stops with a message that names it (`TSR073`), and a `goto`
-  that may lead to a file of declarations only is a warning (`TSV074`). A reference read back from storage is such a
-  reference: it keeps the path it was saved with, also
+  reference whose target the compiler can see. Any other reference is checked when a transfer uses it: a missing file,
+  or a `goto` to a file of declarations only, is a runtime error, and a `goto` that may lead to such a file is a
+  warning (`TSV074`). A reference read back from storage is such a reference: it keeps the path it was saved with, also
   when a later version of the package has no file at that path, and its file is checked only when a transfer uses it.
   [ADR 0040](../decisions/0040-lasting-ids-under-names.md) has a renamed file found by a lasting ID when #9512 builds it
   (owner decision, 2026-12-30).
@@ -5626,8 +5516,7 @@ Behavior:
     not say whether a play always comes there or only may, and can stand where none does, as after two `if`s that
     together cover every answer or beside a timer whose `exit` always comes first;
   - no way reaches an `exit` (`TSV053`, on the last statement of `main.tease`). Not where the story reaches a file's end
-    that `TSV052` tells of without entering a `call`, or a file that is not there yet (`TSV082`): that is the ending it
-    lacks, or may hold it.
+    that `TSV052` tells of without entering a `call`: that is the ending it lacks.
 - A play that runs past the end of a file stops there with a message (`TSR072`), below the file's last code or label,
   where the ending belongs. It does not go back to the file that called it: only `end` does that.
 - `end` ends the current file, also from inside a function or block, and returns to the file that `call`ed it.
@@ -5638,7 +5527,7 @@ Behavior:
   where the `end` fails whatever a block does.
   The message points to `call`, `goto`, or `exit`. Where the compiler cannot prove it, it is a warning (`TSV071`,
   [§13](#compile-errors-warnings-and-checks-when-the-script-runs)).
-- A file of declarations only (functions, global functions, speakers, enums, globals without `default:`, and labels) runs
+- A file of declarations only (functions, global functions, speakers, globals without `default:`, and labels) runs
   nothing on its own and needs no ending: a `call` of it comes back, and a `goto` into it is a compile error, until #9564
   makes it a warning ([§29](#29-script-files-and-paths)).
   ([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
@@ -5664,11 +5553,11 @@ Static analysis should warn, but not necessarily fail compilation, when:
 - statements are unreachable, also all of a file that no `goto` or `call` starts (`TSV065`)
   ([ADR 0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run, which this warning reports too; a
   fault there, of a type or of a known value, is a warning as well and does not stop compilation, but for what the rule
-  keeps a compile error there: written types, declarations, a storage key's type, names, syntax, and transfers, but for
-  one to a file that is not there yet; a wrong default in a function that nothing calls is a warning too; by that rule,
-  a value there that does not fit a written type is a warning too, and the side of a test that no call can take is such
-  code, both #7927; a fault in what a followed variable leaves out is a warning too, and following it brings no warning
-  of its own that the code never runs, #7927);
+  keeps a compile error there: written types, declarations, a storage key's type, names, syntax, and transfers; a wrong
+  default in a function that nothing calls is a warning too; by that rule, a value there that does not fit a written
+  type is a warning too, and the side of a test that no call can take is such code, both #7927; a fault in what a
+  followed variable leaves out is a warning too, and following it brings no warning of its own that the code never runs,
+  #7927);
 - an `exit` is declared but unreachable (`TSV066`);
 - a `wait` or timer has a length written in days or weeks, which counts only time while the Playroom is open (`TSV061`,
   [§27](#time));
@@ -7186,7 +7075,6 @@ call
 end
 exit
 global
-enum
 tagged
 save
 load
@@ -7448,7 +7336,7 @@ written, so no other error follows from it. `!=` stays the comparison, and `?` a
 TeaseScript writes 'and' with a space on each side instead of '&&': if a and b { say "both" }
 TeaseScript writes 'or' with a space on each side instead of '||': if a or b { say "one or both" }
 TeaseScript writes 'not' with a space on each side instead of '!': if not a { say "not a" }
-TeaseScript writes 'otherwise' with a space on each side instead of '??': say nickname otherwise "pet"
+TeaseScript writes 'otherwise' with a space on each side instead of '??': let name = nickname otherwise "pet"
 ```
 
 ### Reserved generic media controls

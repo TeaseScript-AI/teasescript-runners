@@ -4,7 +4,6 @@ import type { StartValueOwner } from "../../start-value-rules.js";
 import {
   findScriptStorageEntry,
   type RuntimeScriptStorageEntrySnapshot,
-  type StorageKey,
   storageKeyPlace,
 } from "../host-data/script-storage.js";
 import { mergedReading, readExpected } from "../values/expected-reading.js";
@@ -38,12 +37,12 @@ export type StoredForLoad =
  */
 export function storedForLoad(
   storage: { readonly scriptStorage: RuntimeScriptStorageEntrySnapshot[] },
-  { text: key, slot }: StorageKey,
+  key: string,
   type: TypePlan | null,
   repair: boolean,
   warn: (message: string) => void,
 ): StoredForLoad {
-  const entry = findScriptStorageEntry(storage, slot);
+  const entry = findScriptStorageEntry(storage, key);
   if (entry === undefined) return { fits: false, missing: true, record: null };
   if (repair && type !== null) {
     const reading = readExpected(entry.value, type, false);

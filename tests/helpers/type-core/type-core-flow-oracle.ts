@@ -9,7 +9,7 @@ import { staticText, unwrap } from "../../../src/expression-children.js";
 import { parse } from "../../../src/parser.js";
 import { type FlowEdge, PlanControlFlow } from "../../../src/plan/control-flow.js";
 import { expressionPlanChildren } from "../../../src/plan/expression-children.js";
-import type { InstructionPlan, TransferInstruction } from "../../../src/plan/model.js";
+import type { InstructionPlan } from "../../../src/plan/model.js";
 import { blockStartAfter } from "../../../src/plan/resume-rows.js";
 import { planWaits } from "../../../src/plan/waits.js";
 import { compareProjectPaths } from "../../../src/project-paths.js";
@@ -118,7 +118,6 @@ function lower(
     programs.map((file, index) => ({
       ...file,
       picks: names[index]!.picks,
-      missing: names[index]!.missing,
       captures: names[index]!.captures,
     })),
     types.runtimeChecks,
@@ -197,6 +196,14 @@ function planReturns(lowered: Lowered): {
         : [],
     ),
   ];
+  const targetsOf = (index: number): number[] => {
+    const instruction = plan.instructions[index]!;
+    if (instruction.kind !== "transfer") return [];
+    const destination = instruction.destination;
+    return "value" in destination
+      ? plan.files.map((_, file) => file)
+      : ("pick" in destination ? destination.pick : [destination]).map((option) => option.file);
+  };
   let changed = true;
   while (changed) {
     changed = false;
@@ -230,7 +237,7 @@ function planReturns(lowered: Lowered): {
         if (
           instruction.kind === "transfer" &&
           instruction.mode === "goto" &&
-          transferFiles(plan, instruction)?.some((file) => files.has(file)) === true
+          targetsOf(index).some((file) => files.has(file))
         )
           ends = true;
         for (const { edge, target } of lowered.ways.successors(index)) {
@@ -244,7 +251,7 @@ function planReturns(lowered: Lowered): {
           if (
             edge.kind === "resume" &&
             instruction.kind === "transfer" &&
-            !comesBack(plan, instruction, files)
+            !targetsOf(index).some((file) => files.has(file))
           )
             continue;
           if (!seen.has(target)) {
@@ -400,12 +407,16 @@ function successorsGiven(
         !returns.functions.has(instruction.functionId)
       )
         continue;
-      if (
-        edge.kind === "resume" &&
-        instruction.kind === "transfer" &&
-        !comesBack(plan, instruction, returns.files)
-      )
-        continue;
+      if (edge.kind === "resume" && instruction.kind === "transfer") {
+        const destination = instruction.destination;
+        const files =
+          "value" in destination
+            ? plan.files.map((_, file) => file)
+            : ("pick" in destination ? destination.pick : [destination]).map(
+                (option) => option.file,
+              );
+        if (!files.some((file) => returns.files.has(file))) continue;
+      }
       out.push(target);
     }
     for (const handler of flow.handlersOf(index)) {
@@ -414,22 +425,6 @@ function successorsGiven(
     }
     return out;
   };
-}
-
-/** The files a transfer may start, or `null` for a scene that is not there yet. */
-function transferFiles(plan: InstructionPlan, { destination }: TransferInstruction) {
-  if ("missing" in destination) return null;
-  if ("value" in destination) return plan.files.map((_, file) => file);
-  return ("pick" in destination ? destination.pick : [destination]).map(({ file }) => file);
-}
-
-/** Whether a `call` comes back, where the files of `returns` do: for the checks one of a missing scene does too. */
-function comesBack(
-  plan: InstructionPlan,
-  transfer: TransferInstruction,
-  returns: ReadonlySet<number>,
-): boolean {
-  return transferFiles(plan, transfer)?.some((file) => returns.has(file)) ?? true;
 }
 
 function reachable(start: number, successors: (index: number) => readonly number[]): Set<number> {

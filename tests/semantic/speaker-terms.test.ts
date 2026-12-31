@@ -298,7 +298,7 @@ test("reading a field, term, or name list that no declaration or assignment give
       ],
       [
         "TSV043",
-        "Speaker 'vera' has no 'heShe': no declaration or assignment gives it 'heShe' or 'gender'. Give it a gender in its block, as in 'gender: \"female\"', or assign 'vera.heShe' before this line.",
+        "Speaker 'vera' has no 'heShe': no declaration or assignment gives it 'heShe' or 'gender'. Give it a gender, as in 'global speaker vera { gender: \"female\" }', or assign 'vera.heShe' before this line.",
         "heShe",
       ],
       [
@@ -323,7 +323,7 @@ test("reading a field, term, or name list that no declaration or assignment give
       ],
       [
         "TSV043",
-        "Speaker 'vera' has no 'boyGirl': no declaration or assignment gives it 'boyGirl' or 'gender'. Give it a gender in its block, as in 'gender: \"female\"', or assign 'vera.boyGirl' before this line.",
+        "Speaker 'vera' has no 'boyGirl': no declaration or assignment gives it 'boyGirl' or 'gender'. Give it a gender, as in 'global speaker vera { gender: \"female\" }', or assign 'vera.boyGirl' before this line.",
         "boyGirl",
       ],
     ],

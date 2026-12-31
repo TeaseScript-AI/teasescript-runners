@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 119;
+export const INSTRUCTION_PLAN_VERSION = 116;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -42,8 +42,6 @@ export interface InstructionPlan {
    * load of the key accepts, which each value saved under the key has to fit (ADR 0021 §6, V30 §25).
    */
   readonly storageTypes: readonly StorageTypePlan[];
-  /** The storage keys that have a lasting ID, unique and in name order, a whole key before a family. */
-  readonly keys: readonly StorageKeyPlan[];
 }
 
 /** The Tease's version and how a script signals an update (#9524). */
@@ -58,14 +56,6 @@ export interface PlanRelease {
 export interface StorageTypePlan {
   readonly key: string;
   readonly type: TypePlan;
-}
-
-/** A storage key that is stored under its lasting ID (V30 §14). */
-export interface StorageKeyPlan {
-  /** The key's text, or the text that each key of the family starts with, `dish.` for `"dish~m4q8t.${name}"`. */
-  readonly name: string;
-  readonly lastingId: string;
-  readonly family?: true;
 }
 
 /**
@@ -143,8 +133,6 @@ export interface CompiledFunctionDefinition {
   /** For a media block of `let NAME = play... async`, the local name bound to its own handle on entry. */
   readonly selfHandle: string | null;
   readonly name: string;
-  /** Of a user function, as {@link DeclareGlobalInstruction}'s. */
-  readonly lastingId?: string;
   readonly declarationSpan: PlanSourceLocation;
   readonly parameters: readonly CompiledFunctionParameter[];
   readonly entryInstruction: number;
@@ -216,8 +204,6 @@ interface InstructionBase {
 export interface DeclareGlobalInstruction extends InstructionBase {
   readonly kind: "declareGlobal";
   readonly name: string;
-  /** The ID its source gives it beside the name (`isLastingId`), which stays where a creator renames it (V30 §14). */
-  readonly lastingId?: string;
   readonly value: ExpressionPlan;
   readonly typeCheck?: TypeCheckPlan;
   /** The written type of the place, which a restore may check a saved value against. */
@@ -229,8 +215,6 @@ export interface DeclareGlobalInstruction extends InstructionBase {
 export interface DeclareSpeakerInstruction extends InstructionBase {
   readonly kind: "declareSpeaker";
   readonly name: string;
-  /** As {@link DeclareGlobalInstruction}'s. */
-  readonly lastingId?: string;
   readonly properties: readonly PlannedProperty[];
   readonly file: number;
 }
@@ -259,8 +243,6 @@ export interface LeaveScopeInstruction extends InstructionBase {
 export interface DeclareBindingInstruction extends InstructionBase {
   readonly kind: "declareBinding";
   readonly name: string;
-  /** Of a file's top-level variable, as {@link DeclareGlobalInstruction}'s. */
-  readonly lastingId?: string;
   readonly value: ExpressionPlan;
   readonly typeCheck?: TypeCheckPlan;
   readonly partChecks?: readonly PartCheckPlan[];
@@ -1110,20 +1092,6 @@ export interface PlanPick {
 
 export type PlanTransferDestination = PlanDestination | PlanPick;
 
-/** What a target names that is not there yet; `empty` is a file that runs nothing. */
-export const MISSING_KINDS = ["file", "pattern", "label", "empty"] as const;
-
-/** A scene that the project does not have yet, by the name the source gives it (ADR 0022 §4.5). */
-export interface PlanMissing {
-  readonly what: (typeof MISSING_KINDS)[number];
-  readonly name: string;
-}
-
-/** A target that is not there yet: a play that gets here stops. */
-export interface PlanMissingDestination {
-  readonly missing: PlanMissing;
-}
-
 /**
  * A computed target, such as `goto (next)`: each time it runs, `value` evaluates to a script reference, which names the
  * destination by its path.
@@ -1134,13 +1102,12 @@ export interface PlanComputedDestination {
 
 /**
  * `goto` or `call` naming a file: starts `destination` at its entry with fresh top-level variables. A `goto` leaves the
- * current file like a `goto label`; a `call` continues after it once that file reaches `end`. At a missing destination
- * the play stops before anything is left or entered.
+ * current file like a `goto label`; a `call` continues after it once that file reaches `end`.
  */
 export interface TransferInstruction extends InstructionBase {
   readonly kind: "transfer";
   readonly mode: "goto" | "call";
-  readonly destination: PlanTransferDestination | PlanComputedDestination | PlanMissingDestination;
+  readonly destination: PlanTransferDestination | PlanComputedDestination;
 }
 
 /** `end`, and the end the compiler adds after the last statement of a file's root region. */

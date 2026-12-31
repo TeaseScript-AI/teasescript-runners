@@ -199,7 +199,7 @@ test("the plain document keeps stored values readable, one saved value per line"
   const document: unknown = JSON.parse(plain);
   assert.deepEqual(document, {
     format: "teasescript-script-storage",
-    version: 3,
+    version: 2,
     scripts: [
       { scope: "development-package:Example", name: "Example", photos: [photo, second], entries },
     ],
@@ -236,22 +236,6 @@ test("values edited by hand and a replaced photo are accepted, without any signa
   assert.deepEqual(read.images, [{ reference: photo, bytes: replacement }]);
   // The same edit, compressed by another tool, reads as a file.
   assert.deepEqual(await readStorageTransferFile(gzipSync(JSON.stringify(edited))), read);
-});
-
-test("a file from before version 3 has each value under its key's text, which goes to the row of that key", async () => {
-  const entries = [
-    { key: "a", value: 1 },
-    { key: "x~k3x9m", value: 2 },
-  ];
-  const scripts = [{ scope: "s", name: null, photos: [], entries }];
-  const keysOf = async (version: number) =>
-    (
-      await readStorageTransferText(
-        JSON.stringify({ format: "teasescript-script-storage", version, scripts, images: [] }),
-      )
-    ).scripts[0]!.entries.map(({ key }) => key);
-  assert.deepEqual(await keysOf(2), ["a", "x~k3x9m~"]);
-  assert.deepEqual(await keysOf(3), ["a", "x~k3x9m"]);
 });
 
 test("values saved before durations were whole are imported whole, of set members that become equal the first kept (#4130)", async () => {
@@ -333,7 +317,7 @@ test("a document that is not valid saved data is refused in the player's terms, 
     [[], /not saved data or a session exported/],
     [null, /not saved data or a session exported/],
     [{ ...base, format: "teasescript-checkpoint" }, /not saved data or a session exported/],
-    [{ ...base, version: 4 }, /can't read this version of the exported saved data/],
+    [{ ...base, version: 3 }, /can't read this version of the exported saved data/],
     [{ ...base, version: "1" }, /can't read this version of the exported saved data/],
     [{ ...base, extra: true }, UNREADABLE],
     [{ format: base["format"], version: 1, scope: "s", entries: [] }, UNREADABLE],

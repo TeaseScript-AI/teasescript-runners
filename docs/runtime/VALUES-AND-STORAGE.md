@@ -31,19 +31,6 @@ itself. Fresh-session creation validates the entry array, string keys, key uniqu
 under §25; top-level values cannot be `null`. Invalid fresh-session storage input throws `TypeError`. Storage values, loaded values, and
 action payloads are independent copies.
 
-An entry's `key` is the row its value is stored in (`src/storage-slots.ts`). For a key with a lasting ID
-(`InstructionPlan.keys`, V30 §14) that is what follows the key's or family's name, then `~` and the ID: `~k3x9m` for
-`points`, `Jo~m4q8t` for `dish.Jo`. For any other key it is the key's text, with one more `~` where that ends on a `~`
-or as a row of an ID does: `a~` in `a~~`, `x~k3x9m` in `x~k3x9m~`. So every release tells a row of an ID from a key's
-text, also of an ID it does not know; such a row it carries along as it is.
-
-A key can have a value in several rows, written by releases that gave it other IDs or none. `StorageSlots.rowsOf` is the
-one list of them, for a release: first the row it writes, then those of the other families the key is of, the longest
-name first, and last that of its text. The last one that has a value is the newest, as long as each release that
-knew an ID took away the rows after it, which every one does whose keys keep the IDs they had. A fresh session's view
-has each value in the first row of its key (`StorageSlots.moves`), and the session's keep stores that view, so one row
-stays. A `storageWrite` action and a debugging edit name a row; messages and a trace show the key's text.
-
 Each `storageLoad` carries `type`, the type its `load` reads the stored value as, or `null` for a load the compiler
 cannot type ([ADR 0021 §6](../decisions/0021-static-types.md)). A stored value that does not fit it and that its default
 cannot repair (below) is ignored for that load: developer warning `TSW016` at the load, then the default; the entry
@@ -77,21 +64,18 @@ as a string literal accepts; every non-null saved value under such a key, also t
 the `save` fails with `TSR058`, after `TSV043` for a value that cannot be stored. Host storage and debugging edits may
 hold any storable value; each load decides whether it fits.
 
-`save` and `delete` change the view at once; no action or warning is produced. The host reads the view with
-`savedValues()` where it reads the save it keeps, so that both are of one moment, and stores them in one write
-([browser storage](../DATA-AND-API.md#script-storage-in-the-browser)).
+`FreshRuntimeOptions.persistentScriptStorage` (default `false`, retained as `scriptStoragePersistent`) selects the
+write path:
 
-`FreshRuntimeOptions.persistentScriptStorage` (default `false`, retained as `scriptStoragePersistent`) selects another
-path, which the Playroom asks for no session it starts, and serves only for one kept before it stopped asking:
-
-- Each `save` and `delete` creates a foreground `storageWrite` action
+- **Session-local:** `save` and `delete` change the view at once; no action or warning is produced.
+- **Persistent:** each `save` and `delete` creates a foreground `storageWrite` action
   (`{ key, value }`, `value: null` removing the key) and emits `actionRequested`; the view does not change yet. The
-  host answers the write and completes the action through `completeAction` with `actionKind: "storageWrite"` and
+  host persists the write and completes the action through `completeAction` with `actionKind: "storageWrite"` and
   payload `{ kind: "stored" }` or `{ kind: "failed" }`. Only `stored` changes the view; `failed` keeps the previous
   value or absence and emits developer warning `TSW014` at the `save` or `delete` statement, among the completion's
   events before its `actionCompleted`. The settlement records `outcome` and `key`, is retained for replay like other
-  foreground settlements, and the script continues at the next instruction. The Playroom answers `stored` at once,
-  and its next keep stores the value with the session.
+  foreground settlements, and the script continues at the next instruction. The host persists only writes requested by
+  actions it completes; retained event history and restored snapshots never repeat a write.
 
 A pending write is not interruptible. A timer expiry or media cue block that becomes due waits for it: scene-time
 catch-up holds at the block's due time, the completion is accepted at that scene time, and the block then runs at its
@@ -353,8 +337,8 @@ decode, keep, read, or hash them, as outside a secure context, where the browser
 At Start it names the references in the saved values that its store holds, or had stored when it read them, so saved
 text that only has the shape of a reference stays text. Its media store resolves a reference only for
 its own kind and the Playroom asks only for images, so only an image is ever shown, and stored audio and video are not
-played. Where the files of a saved value cannot be stored durably, as when the browser's storage is full, the session is
-not kept and the values stored before stay; the script reads the new value, and its files stay usable for the session.
+played. A save whose files cannot be stored durably, as when the browser's storage is full, fails like any failed
+persistent write, with `TSW014` and the previous value, and the files stay usable for the session.
 
 ## Locks
 

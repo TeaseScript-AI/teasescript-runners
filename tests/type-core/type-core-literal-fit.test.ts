@@ -224,7 +224,7 @@ test("a declared element that does not fit is named by its written type, at toda
     [
       '[a, n, "s"]',
       "n",
-      "This list mixes a whole number (integer) and a number. A list holds one type. To allow both, put the type before '=' in the declaration, as in ': number[]'.",
+      "This list mixes a whole number (integer) and a number. A list holds one type. To allow both, declare it with the type 'number[]'.",
     ],
     [
       '[{p: a}, {p: n}, {p: "s"}]',
@@ -235,7 +235,7 @@ test("a declared element that does not fit is named by its written type, at toda
     [
       "[2.5, u]",
       "u",
-      "This list mixes a number and a whole number (integer) or text (string). A list holds one type. To allow both, put the type before '=' in the declaration, as in ': (number | string)[]'.",
+      "This list mixes a number and a whole number (integer) or text (string). A list holds one type. To allow both, declare it as 'let xs: (number | string)[] = [2.5, u]'.",
     ],
   ];
   for (const [literal, at, sentence] of cases) {

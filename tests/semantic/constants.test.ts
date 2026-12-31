@@ -70,7 +70,7 @@ test("a global constant's one value exists before the story, and only a 'global'
   const fix =
     "Use a value that is available then. For a later value, change 'global const' to 'global'.";
   const assigned =
-    "Give 'a' a start value that suits every place that reads it before its new value comes. Declare it with that value, as in '= 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
+    "Give 'a' a start value that suits every place that reads it before its new value comes. Declare it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
   for (const [declaration, message] of [
     [
       "global const a = n, default: 0",

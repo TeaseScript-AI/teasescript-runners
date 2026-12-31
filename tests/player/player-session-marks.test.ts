@@ -50,11 +50,7 @@ test("an applied storage edit publishes its mark in its own host step: the edit'
   const bridge = await inProcessBridge(undefined, servedBuild);
   const session = await bridge.start(await prepared(bridge), START, false);
   await bridge.request(session, "observeTime", { atMs: 1_500, media: [] });
-  const outcome = await bridge.request(session, "applyStorageEdit", {
-    key: "k",
-    value: 1,
-    expected: null,
-  });
+  const outcome = await bridge.request(session, "applyStorageEdit", { key: "k", value: 1 });
   assert.equal(outcome.kind, "applied");
   const edited = bridge.latest(session)!;
   assert.deepEqual(edited.marks.editedWhileDebugging, {
@@ -62,7 +58,7 @@ test("an applied storage edit publishes its mark in its own host step: the edit'
     editCount: 1,
   });
   await bridge.request(session, "observeTime", { atMs: 2_000, media: [] });
-  await bridge.request(session, "applyStorageEdit", { key: "k", value: 2, expected: 1 });
+  await bridge.request(session, "applyStorageEdit", { key: "k", value: 2 });
   assert.deepEqual(bridge.latest(session)!.marks.editedWhileDebugging, {
     firstEditSceneTimeMs: 1_500,
     editCount: 2,
@@ -73,7 +69,7 @@ test("a stop after the host applied a storage edit still publishes that edit wit
   const bridge = await inProcessBridge(undefined, servedBuild);
   const session = await bridge.start(await prepared(bridge), START, false);
   await bridge.request(session, "observeTime", { atMs: 1_500, media: [] });
-  const edit = bridge.request(session, "applyStorageEdit", { key: "k", value: 1, expected: null });
+  const edit = bridge.request(session, "applyStorageEdit", { key: "k", value: 1 });
   await bridge.halt(session);
   assert.equal((await edit).kind, "applied");
   assert.ok(bridge.frozen(session));
@@ -112,7 +108,7 @@ test("every storage edit a held session takes passes the edit's mark: one adapte
   walk(root, "player/");
   assert.deepEqual(calls.sort(), [
     "player/debug/generated-replay.ts: runner.applyExternalStorageEdit(first)",
-    "player/engine-bridge/ops/input.ts: applyPlayerRuntimeStorageEdit(current, { key, value })",
+    "player/engine-bridge/ops/input.ts: applyPlayerRuntimeStorageEdit(held.sessionForOperation(), edit)",
     "player/runtime/generated-runner.ts: applyExternalStorageEdit(edit: unknown)",
     "player/runtime/generated-runner.ts: this.#session.applyExternalStorageEdit(change, given(trace))",
     "player/runtime/runtime-adapter.ts: runtime.applyExternalStorageEdit(edit)",
