@@ -37,7 +37,7 @@ export const PLAYER_DECLARATION: SpeakerDeclaration = Object.freeze({
 
 /** What a file holds for the session start, found in one walk over it (see {@link fileSurvey}). */
 interface FileSurvey {
-  /** Its globals and speakers by source position. */
+  /** Its globals and speakers by source position, behind the constants of its enums (`bindEnums`). */
   readonly declarations: readonly (GlobalStatement | SpeakerDeclaration)[];
   readonly namesPlayer: boolean;
   /** Its first `player.copyFrom(playerProfile)` statement in walk order: its call. */
@@ -77,9 +77,15 @@ function fileSurvey(program: Program): FileSurvey {
     }
     return false;
   });
+  const isOfEnum = (each: GlobalStatement | SpeakerDeclaration): boolean =>
+    each.kind === "globalStatement" && each.ofEnum !== undefined;
   const survey: FileSurvey = Object.freeze({
     declarations: Object.freeze(
-      declarations.sort((left, right) => left.span.start.offset - right.span.start.offset),
+      declarations.sort(
+        (left, right) =>
+          Number(isOfEnum(right)) - Number(isOfEnum(left)) ||
+          left.span.start.offset - right.span.start.offset,
+      ),
     ),
     namesPlayer,
     playerProfileCopy: copy,
@@ -168,13 +174,15 @@ export function someNode(program: Program, test: (node: SyntaxNode) => boolean):
 
 /**
  * Whether a top-level statement runs anything where it stands. A speaker, or a global without `default:`, is set up at
- * the start of the session instead; a function only runs when called, and a label only names a place.
+ * the start of the session instead; a function only runs when called, a label only names a place, and what holds an
+ * enum's data never runs (`bindEnums`).
  */
 export function runsOnItsOwn(statement: Statement): boolean {
   return !(
     statement.kind === "functionDeclaration" ||
     statement.kind === "speakerDeclaration" ||
     statement.kind === "labelStatement" ||
-    (statement.kind === "globalStatement" && statement.assignment === null)
+    (statement.kind === "globalStatement" && statement.assignment === null) ||
+    (statement.kind === "letStatement" && statement.ofEnum !== undefined)
   );
 }

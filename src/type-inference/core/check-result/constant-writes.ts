@@ -2,11 +2,13 @@ import type { AssignmentStatement, CallExpression, Expression } from "../../../a
 import {
   constantWriteMessage,
   constantWriteWarning,
+  enumWriteMessage,
   type ConstantWrite,
 } from "../../../constant-rules.js";
 import { changesEntries } from "../../../dict-operations.js";
 import { HANDLE_KINDS, isHandleKind, isHandleMethod } from "../../../handle-members.js";
 import { hasListMethod } from "../../../list-methods.js";
+import { enumUseOf } from "../../../operation-checks.js";
 import { hasIdentity } from "../../../values/value-kinds.js";
 import type { Answers } from "../answers.js";
 import { REASON, type Item } from "../items.js";
@@ -54,7 +56,8 @@ function writesOf(answers: Answers, index: SliceIndex, files: Files): ConstantWr
       lost ??= new Set(changedCopies(answers, index).errors.map((error) => error.at));
       if (lost.has(written.changed)) continue;
       const at = index.site(unwrap(written.changed));
-      const { name } = place.kind;
+      const used = enumUseOf(written.receiver);
+      const name = used?.name ?? place.kind.name;
       const write: ConstantWrite = {
         path: pathText(files[at.file]!.source.slice(at.start, at.end), name),
         name,
@@ -62,8 +65,11 @@ function writesOf(answers: Answers, index: SliceIndex, files: Files): ConstantWr
         file: place.site.file === at.file ? null : files[place.site.file]!.path,
       };
       const told = { kind: "static", code: "TSV004", site: at } as const;
-      if (reaches === "data") {
-        const rule = { rule: "constant-write", message: constantWriteMessage(write) } as const;
+      // (what an enum holds is never a speaker or a handle, so no run has to decide)
+      if (reaches === "data" || used !== undefined) {
+        const message =
+          used === undefined ? constantWriteMessage(write) : enumWriteMessage(write.path, used);
+        const rule = { rule: "constant-write", message } as const;
         diagnostics.push({ ...told, class: "compile-error", at: written.changed, rule });
       } else {
         const message = constantWriteWarning(write);

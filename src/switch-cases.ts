@@ -20,6 +20,7 @@ import {
 import type { StaticScalar } from "./static-evaluation.js";
 import { describeValue } from "./static-types/type-names.js";
 import { staticText, unwrap } from "./expression-children.js";
+import { writtenName } from "./operation-check-support.js";
 import { mayEqualKinds, VALUE_KINDS, type ValueKind } from "./values/value-kinds.js";
 
 const switchCaseCode = {
@@ -111,7 +112,7 @@ export function impossibleCaseMessage(
 
 function describeSubject(expression: Expression): string {
   expression = unwrap(expression);
-  return expression.kind === "identifier" ? `'${expression.name}'` : "the switched value";
+  return expression.kind === "identifier" ? `'${writtenName(expression)}'` : "the switched value";
 }
 
 function caseValue(
