@@ -38,6 +38,7 @@ import { dropUnreachableRecordsFrom } from "../../../src/runtime/snapshot/record
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { OLDER_LEVELS, OTHER_LEVELS } from "../../helpers/interface-levels.js";
+import type { MalformedTable } from "../../helpers/malformed-table.js";
 import {
   checkSayStaging,
   checkSpeakerStaging,
@@ -267,13 +268,13 @@ test("the build load refuses a table without its generator, interface level, fac
     { ...valid, runtimeAbi: 1.5 },
     { ...valid, planVersion: "26" },
     { ...valid, planVersion: undefined },
-  ])
+  ] satisfies readonly MalformedTable[])
     assert.throws(() => loadBuild(table, program), TypeError);
   // Another interface's table, whose format is none this runtime knows.
   const runs = [...OLDER_LEVELS.slice(0, 1), RUNTIME_ABI].join(" to ");
   for (const runtimeAbi of OTHER_LEVELS)
     assert.throws(
-      () => loadBuild({ runtimeAbi, facts: null }, program),
+      () => loadBuild({ runtimeAbi, facts: null } satisfies MalformedTable, program),
       (error) =>
         error instanceof GeneratedBuildRefused &&
         error.reason === "engine interface" &&
@@ -282,7 +283,10 @@ test("the build load refuses a table without its generator, interface level, fac
     );
   assert.equal(ran, false);
   for (const runtimeAbi of OLDER_LEVELS)
-    assert.equal(loadBuild({ ...valid, runtimeAbi }, program).code.runtimeAbi, runtimeAbi);
+    assert.equal(
+      loadBuild({ ...valid, runtimeAbi } satisfies GeneratedTable, program).code.runtimeAbi,
+      runtimeAbi,
+    );
   const { code, planVersion } = loadBuild(valid, program);
   assert.equal(planVersion, plan.version);
   assert.deepEqual(code, {
