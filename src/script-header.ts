@@ -203,7 +203,7 @@ class HeaderReader {
     return Object.freeze({
       header,
       end: this.#index,
-      diagnostics: Object.freeze(this.#diagnostics),
+      diagnostics: Object.freeze(firstErrorOfEachLine(this.#diagnostics)),
       unquotedNames: Object.freeze(this.#unquotedNames),
     });
   }
@@ -284,25 +284,28 @@ class HeaderReader {
   }
 
   #readValue(name: Token, values: HeaderValues): void {
-    if (!this.#readFieldValue(name, values)) {
-      this.#skipLine();
-      return;
-    }
-    if (!this.#atLineEnd()) {
-      this.#report(
+    if (!this.#readFieldValue(name, values) || !this.#endsLine(name.lexeme)) this.#skipLine();
+  }
+
+  /** Whether the line ends behind the value just read; what else stands there is told. */
+  #endsLine(field: string): boolean {
+    return (
+      this.#atLineEnd() ||
+      this.#fail(
         headerDiagnosticCode.expectedLineEnd,
-        `Expected the end of the line after the header field '${name.lexeme}'.`,
+        `Expected the end of the line after the header field '${field}'.`,
         this.#peek().span,
-      );
-      this.#skipLine();
-    }
+      )
+    );
   }
 
   /** Whether a value stood behind the field's `:` and was read whole; a version is judged by the name pass alone. */
   #readFieldValue({ lexeme: name, span }: Token, values: HeaderValues): boolean {
-    if (name === "tags") return this.#readList(() => this.#readTag(values.tags));
+    if (name === "tags") return this.#readList(name, () => this.#readTag(values.tags));
     if (name === "keywords")
-      return this.#readList(() => (this.#atValue() ? this.#readKeyword(values.keywords) : null));
+      return this.#readList(name, () =>
+        this.#atValue() ? this.#readKeyword(values.keywords) : null,
+      );
     if (name === "version") {
       const version = this.#readVersion();
       values.version = Object.freeze(version ?? { text: "", span });
@@ -333,8 +336,8 @@ class HeaderReader {
     return written && this.lexer.attempt(() => this.#atBoundary() || null) === null;
   }
 
-  /** Reads comma-separated entries, each with `readEntry`, which gives `null` where none stands. */
-  #readList(readEntry: () => boolean | null): boolean {
+  /** Reads comma-separated entries, each with `readEntry`: `null` where none stands, and `false` where it is wrong. */
+  #readList(field: string, readEntry: () => boolean | null): boolean {
     for (;;) {
       const sign = this.#peek(-1);
       const complete = readEntry();
@@ -344,9 +347,21 @@ class HeaderReader {
           "Expected a value after the ':' or ','.",
           sign.span,
         );
-      if (!complete) return false;
-      if (this.#peek().kind !== TokenKind.Comma) return true;
+      if (this.#peek().kind !== TokenKind.Comma) {
+        if (complete && this.#endsLine(field)) return true;
+        this.#skipEntry();
+        if (this.#peek().kind !== TokenKind.Comma) return false;
+      }
       this.#index += 1;
+    }
+  }
+
+  /** Goes to the comma behind a wrong entry, or to the list's end; a number may stand on a line below its `:`. */
+  #skipEntry(): void {
+    while (this.#peek().kind !== TokenKind.Comma && !this.#atBoundary()) {
+      if (!this.#atLineEnd()) this.#index += 1;
+      else if (this.#peek(-1).kind === TokenKind.Colon) this.#skipNewlines();
+      else return;
     }
   }
 
@@ -625,6 +640,17 @@ class HeaderReader {
   #warn(code: OwnedDiagnosticCode<"parser", "warning">, message: string, span: SourceSpan): void {
     this.#diagnostics.push(createDiagnostic(DiagnosticSeverity.Warning, code, message, span));
   }
+}
+
+/** Of a line's errors only the first, whose repair often takes the others away; every warning stays. */
+function firstErrorOfEachLine(diagnostics: readonly Diagnostic[]): Diagnostic[] {
+  let line = -1;
+  return diagnostics.filter(({ severity, span }) => {
+    if (severity !== DiagnosticSeverity.Error) return true;
+    const told = span.start.line === line;
+    line = span.start.line;
+    return !told;
+  });
 }
 
 /** Whether `start`–`end` lies within one of the ranges, which are in source order and do not overlap. */
