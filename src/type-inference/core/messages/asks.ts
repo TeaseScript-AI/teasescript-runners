@@ -1,4 +1,4 @@
-import type { BinaryExpression, InteractionExpression, Program } from "../../../ast.js";
+import type { BinaryExpression, Expression, InteractionExpression, Program } from "../../../ast.js";
 import { expressionParts } from "../../../expression-children.js";
 import { someNode } from "../../../project-globals.js";
 import type { SourceSpan } from "../../../source.js";
@@ -11,6 +11,8 @@ export interface CompactAsk {
   /** The comparison, type test, `and` or `or` it took into its question, an option or a named argument, if any. */
   readonly took: SourceSpan | null;
   readonly kind: AskKind;
+  /** Where that is all a choice has: its first operand, the text the choice would ask by itself. */
+  readonly question?: SourceSpan;
 }
 
 type AskKind = InteractionExpression["interactionKind"];
@@ -47,7 +49,7 @@ const COMPARED: Readonly<Partial<Record<AskKind, string>>> = {
 export const comparedAsk = (ask: CompactAsk): string | null => COMPARED[ask.kind] ?? null;
 /** The same for an ask that `operator` joins with another: only an answer of true or false can be joined as it is. */
 export const joinedAsks = (ask: CompactAsk, operator: string): string | null =>
-  ask.kind === "boolean" ? `(askBoolean "Ready?") ${operator} (askBoolean "Sure?")` : null;
+  ask.kind === "boolean" ? `(askChoice "Ready?") ${operator} (askChoice "Sure?")` : null;
 
 /** The operators whose result is true or false; any other, as in `"Hi " + name`, can make the question itself. */
 const CONDITIONS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=", ">", ">=", "and", "or"]);
@@ -82,14 +84,20 @@ export function programAsks(program: Program): ProgramAsks {
     for (const part of parts) end = Math.max(end, part.span.end.offset);
     // (a `)` ends it after its last part)
     if (end < ask.span.end.offset) return false;
-    const kind = ask.interactionKind;
     const taken = parts.filter(
       (part) =>
         part.kind === "typeTestExpression" ||
         (part.kind === "binaryExpression" && CONDITIONS.has(part.operator)),
     );
+    // (a choice of one option that took a condition, into it or into a setting, was meant as a yes/no question)
+    const kind =
+      ask.interactionKind === "choice" && ask.options.length === 1 && taken.length > 0
+        ? "boolean"
+        : ask.interactionKind;
     found.set(siteKey(ask.span), { took: taken[0]?.span ?? null, kind });
     for (const part of taken) {
+      if (parts.length === 1 && ask.options[0]?.value === null)
+        found.set(siteKey(part.span), { took: part.span, kind, question: firstOperand(part).span });
       let first = part;
       while (
         first.kind === "binaryExpression" &&
@@ -109,4 +117,14 @@ export function programAsks(program: Program): ProgramAsks {
     return false;
   });
   return { asks: found, places };
+}
+
+/** The operand a condition starts with: of `"Ready?" == true and late`, `"Ready?"`. */
+function firstOperand(condition: Expression): Expression {
+  let first = condition;
+  for (;;)
+    if (first.kind === "typeTestExpression") first = first.value;
+    else if (first.kind === "binaryExpression" && CONDITIONS.has(first.operator))
+      first = first.left;
+    else return first;
 }

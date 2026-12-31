@@ -8,6 +8,7 @@ import {
   choicePropertyMessage,
   EMPTY_CHOICE_MESSAGE,
   isChoiceObjectProperty,
+  ONLY_OPTION_RULE,
   TOO_MANY_CHOICES_MESSAGE,
 } from "../../choice-rules.js";
 import { normalizeColor } from "../../color.js";
@@ -44,6 +45,9 @@ export function expandChoiceOptions(
   span: SourceSpan,
 ): readonly InteractionChoiceOption[] {
   const buttons: InteractionChoiceOption[] = [];
+  const [only, second] = options;
+  if (only !== undefined && second === undefined && !isList(only) && !isSet(only))
+    throw fault("TSR052", `${ONLY_OPTION_RULE}, but this is ${describeShownValue(only)}.`, span);
   const add = (option: SerializableRuntimeValue, value: PreparedInteractionChoiceValue | null) => {
     if (buttons.length === MAX_INTERACTION_OPTION_ENTRIES)
       throw fault("TSR052", TOO_MANY_CHOICES_MESSAGE, span);

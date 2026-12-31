@@ -1,6 +1,7 @@
 import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import { angleDegrees } from "./angle.js";
 import type { Expression, InteractionExpression, RangeExpression, SwitchStatement } from "./ast.js";
+import { DEFAULT_CHOICE_BUTTONS } from "./choice-rules.js";
 import { durationLiteralValue, durationParts, isCalendar, negateDuration } from "./duration.js";
 import {
   MAYBE_THREE_DOTS_FIX,
@@ -416,21 +417,27 @@ export interface ButtonFold {
   readonly step: () => void;
 }
 
-/** What a button returns, and the expression that gives its text: of an option's computed collection, the collection. */
+/**
+ * What a button returns, and its text or the expression that gives it: of an option's computed collection, the
+ * collection.
+ */
 export interface ChoiceButton {
   readonly value: StaticScalar;
-  readonly text: Expression | undefined;
+  readonly text: Expression | string | undefined;
 }
 
 /**
- * Every button a compact `askChoice` can show (V30 §19), as `fold` knows it: with the value written before `:` (none
- * for an empty list or set, one for a computed collection), or the value that gives the button, a choice object's
- * `value` or else its `text`; `undefined` when a button's value is not known, so the list is complete or none.
+ * Every button an `askChoice` can show (V30 §19), as `fold` knows it: the default yes/no ones, or with the value written
+ * before `:` (none for an empty list or set, one for a computed collection), or the value that gives the button, a
+ * choice object's `value` or else its `text`; `undefined` when a button's value is not known, or for another ask, so the
+ * list is complete or none.
  */
 export function choiceButtons(
   choice: InteractionExpression,
   fold: ButtonFold,
 ): ChoiceButton[] | undefined {
+  if (choice.interactionKind === "boolean") return [...DEFAULT_CHOICE_BUTTONS];
+  if (choice.interactionKind !== "choice") return undefined;
   const buttons: ChoiceButton[] = [];
   // (the parentheses around an option or a button, each a step)
   const bare = (expression: Expression): Expression => {

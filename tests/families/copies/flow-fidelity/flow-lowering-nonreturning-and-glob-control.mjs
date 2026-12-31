@@ -6,7 +6,7 @@ export const cases = [
   ["if-literal-false", 'say "A"\nif false { say "B" }\nsay "C"'],
   ["if-literal-true-else", 'say "A"\nif true { say "B" } else { say "C" }\nsay "D"'],
   ["nested-ifs", 'say "A"\nif hostFlag { if hostFlag { say "B" }\n say "C" }\nsay "D"'],
-  ["if-ask", 'say "A"\nif askBoolean "Go?" { say "B" }\nsay "C"'],
+  ["if-ask", 'say "A"\nif askChoice "Go?" { say "B" }\nsay "C"'],
   [
     "switch-host",
     'say "A"\nswitch hostValue { case 1 { say "B" } case 2 { say "C" } default { say "D" } }\nsay "E"',
@@ -334,7 +334,7 @@ export const recorded = {
     ],
   ],
   sources: 69,
-  sha256: "83ecf1d80e876d4afbe14864cc9205d09ef6d68ba74f054f39e5070e63b90f72",
+  sha256: "306e3ea7d2e41d7e5922cdfc60b9fec0405f894c3930de1eebd265a1c1c4bb32",
   dropped: [
     [
       "209fe5d79f877248e5668726e5a2a5cbe898df89af22c3848eb168ddcfa03c6a",

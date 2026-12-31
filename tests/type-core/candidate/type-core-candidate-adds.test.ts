@@ -553,7 +553,7 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "O5 an ask in the argument (#3706)",
-    'let xs = [] | xs.add(askBoolean("q")) | say xs.length, instant',
+    'let xs = [] | xs.add(askChoice("q")) | say xs.length, instant',
     plays(NONE, ["q", "1"]),
   ),
   row(
@@ -1075,22 +1075,26 @@ test("a lifted addAll carries its element check and judges every member before i
   }
 });
 
-// (#3706 design round 1: the argument's walk takes an ask's operands as `askParts` gives them; at each, a form with no
+// (#3706 design round 1: the argument's walk takes an ask's operands as `askOperands` gives them; at each, a form with no
 // complete operand row, a tag query, keeps the add from lifting, refused at `main`'s first gate, the receiver of a
 // literal start; a typed parse, which reads by the place it stands in, lifts (#5771))
 test("each ask operand holding an unenumerated form keeps the add refused, and one holding a typed parse does not", async () => {
   const operands: readonly (readonly [string, string, (text: string) => string])[] = [
-    ["the question", "let xs = [false]", (text) => `xs.add(askBoolean(${text}))`],
-    ["a named value", "let xs = [false]", (text) => `xs.add(askBoolean("q", yesText: ${text}))`],
+    ["the question", "let xs = [false]", (text) => `xs.add(askChoice(message: ${text}))`],
+    [
+      "a named value",
+      "let xs = [false]",
+      (text) => `xs.add(askChoice(message: "q", true: ${text}, false: "n"))`,
+    ],
     [
       "the presentation",
       "let xs = [false]",
-      (text) => `xs.add(askBoolean prose(align: ${text}) "q")`,
+      (text) => `xs.add(askChoice prose(align: ${text}) "q")`,
     ],
     ["an option", 'let xs = ["start"]', (text) => `xs.add(askChoice ${text}, "close")`],
     ["the hint", 'let xs = [""]', (text) => `xs.add(askText("q", hint: ${text}))`],
     ["the prefill", 'let xs = [""]', (text) => `xs.add(askText("q", prefill: ${text}))`],
-    ["an addAll's list", "let xs = [false]", (text) => `xs.addAll([askBoolean(${text})])`],
+    ["an addAll's list", "let xs = [false]", (text) => `xs.addAll([askChoice(message: ${text})])`],
   ];
   const held = refused(RECEIVER);
   for (const [where, start, at] of operands) {
@@ -1098,7 +1102,7 @@ test("each ask operand holding an unenumerated form keeps the add refused, and o
     assert.deepEqual(await answered(source, held), held, where);
   }
   const parse =
-    'let xs = [false]\nxs.add(askBoolean("${fromJson(hostValue, default: "center")}"))\nexit\n';
+    'let xs = [false]\nxs.add(askChoice("${fromJson(hostValue, default: "center")}"))\nexit\n';
   assert.deepEqual(await answered(parse, held), "a plan");
 });
 
@@ -1116,7 +1120,7 @@ test("a lifted add carries its element check, and its value one warning, the ana
       [ELEMENT_INTEGER],
       [["TSV041", "hostValue"]],
     ],
-    ['let xs = [false]\nxs.add(askBoolean("q"))\nexit\n', ["an element of 'xs' boolean"], []],
+    ['let xs = [false]\nxs.add(askChoice("q"))\nexit\n', ["an element of 'xs' boolean"], []],
     ["let xs = [1]\nxs.add(2)\nexit\n", [ELEMENT_INTEGER], []],
     // (X2's all-literal adds: each carries the integer check, though its value fits)
     [

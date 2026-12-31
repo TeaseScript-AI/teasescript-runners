@@ -1303,8 +1303,14 @@ export function errorSentence(
           : rule.holder;
       return rule.nested ? unwritableJsonMessage(kind, holder) : unwritableJsonMessage(kind);
     }
-    case "choice":
+    case "choice": {
+      const grouped = rule.part === "only" ? groupedAsk(source, site) : null;
+      if (grouped !== null)
+        return `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.` + grouped;
+      if (kinds.includes("unknown"))
+        return `${operandRule(rule, text)}, but the type of '${text}' is known only when the script runs.${choiceFix(rule, kinds, text)}`;
       return `${operandRule(rule, text)}, but ${choiceSubject(rule, text)} is ${described(kinds)}.${choiceFix(rule, kinds, text)}`;
+    }
     // (today's checker's sentences: `shown-text-rules.ts` for a name or title, the rule and the value otherwise)
     case "speakerField": {
       // (as today's: a field that takes some kinds names every kind of the value, a text field the first it cannot show)
@@ -1491,10 +1497,60 @@ export function choiceFix(
   kinds: readonly ItemTag[],
   text: string,
 ): string {
+  if (rule.part === "only") return onlyOptionFix(rule, kinds, text);
   const kind = known(kinds).length === 1 ? known(kinds)[0] : undefined;
   if (kind === undefined) return "";
   if (rule.part === "value") return ` ${choiceValueFix(kind)}`;
   return rule.part === "option" && kind === "range" ? ` ${listCopyFix(text)}` : "";
+}
+
+/** The fix of an `askChoice` whose question took the condition written after it (V30 §20): the ask in parentheses. */
+function groupedAsk(source: MessageSource, site: SourceSite): string | null {
+  const { took, question } = source.ask(site) ?? {};
+  if (took == null || question === undefined) return null;
+  const part = (start: number, end: number) => source.text({ file: site.file, start, end });
+  const asked = part(took.start.offset, question.end.offset);
+  const code = `(askChoice ${asked})${part(question.end.offset, took.end.offset)}`;
+  return (
+    " An ask without parentheses takes the rest of the expression. Put the ask in parentheses" +
+    `${ownText(code) ? `, as in '${code}'` : ""}.`
+  );
+}
+
+/**
+ * What a maker does about an only option that is not surely a list or set (V30 §20): a question, a pause, two buttons, a
+ * test, or a list.
+ */
+function onlyOptionFix(
+  { asked, elements }: Extract<DiagnosticRule, { rule: "choice" }>,
+  kinds: readonly ItemTag[],
+  text: string,
+): string {
+  const tests = [
+    ...(kinds.includes("list")
+      ? [
+          `A list gives the buttons, as in 'if choices is ${elements ?? "string"}[] { askChoice choices }'.`,
+        ]
+      : []),
+    ...(kinds.includes("set")
+      ? ["A set gives the buttons, as in 'if choices is set { askChoice choices }'."]
+      : []),
+  ];
+  if (tests.length > 0)
+    return (
+      ` Check its type first. ${tests.join(" ")}` +
+      (asked || !(kinds.includes("string") || kinds.includes("unknown"))
+        ? ""
+        : ` Text is the question, as in 'if choices is string { askChoice message: choices }'.`)
+    );
+  if (kinds.includes("unknown"))
+    return (
+      (asked ? "" : ` If it is the question, write 'askChoice message: ${text}'.`) +
+      ` If it gives the buttons, write their type where you get them, as in 'let choices: string[] = ["Stay", "Go"]', and then 'askChoice choices'.`
+    );
+  return asked
+    ? ` Remove it to show Yes and No, or give both buttons a text, as in 'true: "Sure!", false: "No, thanks"'.`
+    : ` To ask a yes or no question, write it after 'message:', as in 'askChoice message: "Ready?"'. For one button to go on, use showButton.`;
 }
 
 /**

@@ -63,35 +63,35 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
   ],
   [
     "TSV029 value error (object option value)",
-    'let c = askChoice {text: "x", value: {n: 1}}\n',
+    'let c = askChoice [{text: "x", value: {n: 1}}]\n',
     [
       "E TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but '{n: 1}' is an object. Give the buttons text or number values, and pick the object from the answer.",
     ],
   ],
   [
     "TSV029 written text object",
-    "let c = askChoice {text: {n: 1}}\nexit\n",
+    "let c = askChoice [{text: {n: 1}}]\nexit\n",
     [
       "E TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but '{n: 1}' is an object. Give the buttons text or number values, and pick the object from the answer.",
     ],
   ],
   [
     "TSV029 held value object",
-    'let w = {text: "t", value: {n: 1}}\nlet c = askChoice w\nexit\n',
+    'let w = {text: "t", value: {n: 1}}\nlet c = askChoice w, "b"\nexit\n',
     [
       "E TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but 'w.value' is an object. Give the buttons text or number values, and pick the object from the answer.",
     ],
   ],
   [
     "TSV029 value error (text object)",
-    "let w = {text: {n: 1}}\nlet c = askChoice w\n",
+    'let w = {text: {n: 1}}\nlet c = askChoice w, "b"\n',
     [
       "E TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but 'w.text' is an object. Give the buttons text or number values, and pick the object from the answer.",
     ],
   ],
   [
     "TSV029 held list of lists",
-    'let w = [["a"]]\nlet c = askChoice w\nexit\n',
+    'let w = [["a"]]\nlet c = askChoice w, "b"\nexit\n',
     [
       "W TSV029: A choice list element must be a choice value or a choice object { value?, text, background? }, but an element of 'w' may be a list here. If it is, the Tease stops with an error at this line.",
     ],
@@ -113,28 +113,28 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
   ],
   [
     "TSV029 value error (list)",
-    'let c = askChoice {text: "x", value: [1]}\n',
+    'let c = askChoice [{text: "x", value: [1]}]\n',
     [
       "E TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but '[1]' is a list. Give the buttons text or number values, and pick the list from the answer.",
     ],
   ],
   [
     "TSV029 value warning",
-    'let c = askChoice {text: "x", value: hostValue otherwise {n: 1}}\n',
+    'let c = askChoice [{text: "x", value: hostValue otherwise {n: 1}}]\n',
     [
       "W TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but 'hostValue otherwise {n: 1}' may be an object here. If it is, the Tease stops with an error at this line. Give the buttons text or number values, and pick the object from the answer.",
     ],
   ],
   [
     "TSV029 value warning hostValue",
-    'let c = askChoice {text: "x", value: hostValue}\n',
+    'let c = askChoice [{text: "x", value: hostValue}]\n',
     [
       "W TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
     ],
   ],
   [
     "TSV029 value warning beside a known button",
-    'let c = askChoice [{text: "one", value: 1}, {text: "two", value: hostValue}][1]\nexit\n',
+    'let c = askChoice [{text: "one", value: 1}, {text: "two", value: hostValue}][1], 2\nexit\n',
     [
       'W TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but \'[{text: "one", value: 1}, {text: "two", value: hostValue}][1].value\' may be a value of another type here. If it is, the Tease stops with an error at this line. The value comes from outside the script, so its type is known only when the script runs.',
       "W TSV041: 'c' holds a whole number (integer), but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a whole number (integer) first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
@@ -157,14 +157,14 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
   ],
   [
     "TSV029 option warning",
-    "let c = askChoice hostValue otherwise dict{a: 1}\nexit\n",
+    'let c = askChoice hostValue otherwise dict{a: 1}, "b"\nexit\n',
     [
       "W TSV029: A choice option must be a choice value, a choice object { value?, text, background? }, a list, or a set, but 'hostValue otherwise dict{a: 1}' may be a dict here. If it is, the Tease stops with an error at this line.",
     ],
   ],
   [
     "TSV029 computed option",
-    "let o = 1..3\nlet c = askChoice o\nexit\n",
+    'let o = 1..3\nlet c = askChoice o, "b"\nexit\n',
     [
       "E TSV029: A choice option must be a choice value, a choice object { value?, text, background? }, a list, or a set, but 'o' is a range. Copy 'o' into a list with the toList method first.",
     ],

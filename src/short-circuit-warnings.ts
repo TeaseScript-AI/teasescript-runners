@@ -116,7 +116,7 @@ function warning(
   form: Expression,
   source: string,
 ): Diagnostic {
-  // Every such form's source starts with its word, as `askBoolean`, `say`, `timer` or `takePhoto`.
+  // Every such form's source starts with its word, as `askChoice`, `say`, `timer` or `takePhoto`.
   FORM_WORD.lastIndex = form.span.start.offset;
   const word = FORM_WORD.exec(source)?.[0] ?? "";
   const operator = binary.operator;
