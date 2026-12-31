@@ -128,7 +128,7 @@ test("an image keeps its keywords however far into the file they stand", async (
     "far.png": Buffer.concat([png.subarray(0, 33), chunk, png.subarray(33)]),
   };
   for (const [path, bytes] of Object.entries(far)) await writeFile(join(root, path), bytes);
-  // Its image data goes on for 2 GiB, which Node reads into no buffer: the answer comes from the start alone.
+  // The sparse file is 2 GiB, beyond Node's whole-file read limit: the answer comes from the start alone.
   await writeFile(join(root, "vast.jpg"), jpeg);
   await truncate(join(root, "vast.jpg"), 2 ** 31);
   assert.deepEqual(
@@ -156,6 +156,48 @@ test("a photo that is replaced while the folder is read has the keywords of eith
   });
   assert.deepEqual((await new PackageFolder(root).scan()).images, [{ path: "room.jpg", keywords }]);
   assert.equal(saved.mock.callCount(), 1);
+});
+
+test("a photo that is still being saved is not called damaged, and one that stays damaged is", async (context) => {
+  const root = await mkdtemp(join(tmpdir(), "teasescript-images-"));
+  context.after(() => rm(root, { recursive: true, force: true }));
+  const path = join(root, "room.webp");
+  const whole = await readFile(join(fixtures, "keywords.webp"));
+  await writeFile(path, whole.subarray(0, whole.length / 2));
+  const { ctimeMs: changed } = await stat(path);
+  let now = changed + 1_000;
+  context.mock.method(Date, "now", () => now);
+  // The save began just after the scan asked for the file's times.
+  const ask = files.stat;
+  const earlier = [changed - 60_000];
+  const asked = context.mock.method(files, "stat", async (file: string) => {
+    const information = await ask(file);
+    information.ctimeMs = earlier.pop() ?? information.ctimeMs;
+    return information;
+  });
+  syncBuiltinESMExports();
+  context.after(() => {
+    asked.mock.restore();
+    syncBuiltinESMExports();
+  });
+  const folder = new PackageFolder(root);
+  const images = async () => (await folder.scan()).images;
+  const called = (tagsProblem: string) => [{ path: "room.webp", keywords: [], tagsProblem }];
+  const changing = called(
+    "'room.webp' changed a moment ago and may not be complete yet. When it is, open the package in a new tab to keep your edits here.",
+  );
+  assert.deepEqual(await images(), changing);
+  assert.deepEqual(await images(), changing);
+  const damaged = called(
+    "The WebP has a malformed or truncated chunk. Save the tags of 'room.webp' again with your photo tool.",
+  );
+  now = changed + 60_000;
+  assert.deepEqual(await images(), damaged);
+  // A file server's clock runs ahead.
+  now = changed - 60_000;
+  assert.deepEqual((await new PackageFolder(root).scan()).images, damaged);
+  await writeFile(path, whole);
+  assert.deepEqual(await images(), [{ path: "room.webp", keywords }]);
 });
 
 test("an image cut off after its signature has the answer of the whole image, or is called invalid", async () => {
