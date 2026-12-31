@@ -67,37 +67,6 @@ test("the first form a creator thinks of hears what is planned, and what a list 
   assert.match(call ?? "", /'Mood' is an enum\. Write the path of the file/u);
 });
 
-test("the data of an entry is read, and changed only in an object made from it", () => {
-  const copy = "Make your own copy of its data, as in 'let mine = E.toObject()', and change that.";
-  const fixed = (place: string) => `Cannot change '${place}', since an enum never changes. ${copy}`;
-  const lost = "This changes a copy that no variable holds, so the change is lost.";
-  for (const [source, place, words] of [
-    ["let m = E.toObject()\nm.a.n += E.a.n\nglobal g = E.a.n"],
-    ["E.a.n = 2", "TSV004 2:1", fixed("E.a.n")],
-    ["E.a.xs.add(2)", "TSV004 2:1", fixed("E.a.xs")],
-    ["E.a = { n: 2 }", "TSV004 2:1", fixed("E.a")],
-    ["E.toObject().a.n = 2", "TSV067 2:1", lost],
-    ["E.toObject().a.xs.add(2)", "TSV067 2:1", lost],
-    ["let m = E.toObject", "TSV028 2:9", "it needs parentheses, as in 'E.toObject()'"],
-    ["let m = E.toObject(1)", "TSV020 2:9", "toObject() takes no arguments, received 1."],
-    ["let m = E.a.x", "TSV043 2:9", "'E.a' has no property 'x'. Its properties are 'n' and 'xs'."],
-    ["let m = E.a", "TSV028 2:9", "read its data, as in 'E.a.n'"],
-    ["let v = 1\nlet m = v otherwise E.a.n", "TSV062 3:11", "Remove 'otherwise E.a.n'."],
-  ] as const) {
-    const found = problems(`enum E { a { n: 1, xs: [1] }, none }\n${source}`);
-    assert.deepEqual(
-      found.map((each) => each[0]),
-      place === undefined ? [] : [place],
-      source,
-    );
-    if (words !== undefined) assert.ok(found[0]![1].includes(words), found[0]![1]);
-  }
-  assert.match(
-    problems("enum Mood { calm }\nlet m = Mood.toObject()")[0]![1],
-    /^No entry of the enum 'Mood' has data, so 'Mood\.toObject\(\)' has nothing to hold\./u,
-  );
-});
-
 test("a name of the script that an entry has too means what the script gave it", () => {
   assert.deepEqual(
     places(
@@ -123,8 +92,6 @@ test("an entry, a property and the name of the enum each stand once", () => {
     ["enum Mood { calm, angry, calm }", "TSV007 1:26"],
     ["enum Mood { calm { level: 1, level: 2 } }", "TSV007 1:30"],
     ["enum Mood { calm, toList }", "TSV001 1:19"],
-    // (an object inside the data is an ordinary one)
-    ["enum Mood { calm { next: 1, o: { next: 2 }, previous: 3 } }", "TSV001 1:20", "TSV001 1:45"],
     ["enum Mood { calm }\nlet Mood = 1", "TSV001 2:5"],
     ["enum Mood { calm }\nenum Mood { angry }", "TSV001 2:6"],
     ["function Mood { }\nenum Mood { calm }", "TSV001 1:10"],

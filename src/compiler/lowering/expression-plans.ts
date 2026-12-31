@@ -30,11 +30,14 @@ import {
   isTakePhotoCall,
 } from "../../capture-call.js";
 import { durationLiteralValue, isStorableDuration } from "../../duration.js";
-import { type CoreRuntimeChecks, type RuntimeCheckSite } from "../../type-inference/backend.js";
+import {
+  NO_CORE_CHECKS,
+  type CoreRuntimeChecks,
+  type RuntimeCheckSite,
+} from "../../type-inference/backend.js";
 import { typeFromAnnotation } from "../../static-types/annotations.js";
 import { typePlan } from "../../type-plans.js";
 import { testedPathPlan } from "../../plan/tested-paths.js";
-import type { FixedValues } from "./fixed-values.js";
 import {
   testsBothSides,
   expressionChildren as instructionEmissionChildren,
@@ -80,8 +83,7 @@ export function normalizeUnaryExpression(
 export function compileExpression(
   expression: Expression,
   typeChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan>,
-  core: CoreRuntimeChecks,
-  fixed: FixedValues,
+  core: CoreRuntimeChecks = NO_CORE_CHECKS,
 ): ExpressionPlan {
   const plans = new WeakMap<Expression, ExpressionPlan>();
   const work: { expression: Expression; expanded: boolean }[] = [{ expression, expanded: false }];
@@ -89,15 +91,12 @@ export function compileExpression(
     const frame = work.pop()!;
     const current = unwrap(frame.expression);
     if (frame.expanded) {
-      plans.set(current, checked(current, assembleExpression(current, child, typeChecks, core)));
+      const plan = assembleExpression(current, child, typeChecks, core);
+      const cellCheck = core.cellChecks?.get(current);
+      plans.set(current, cellCheck === undefined ? plan : { ...plan, cellCheck });
       continue;
     }
     if (plans.has(current)) continue;
-    const value = fixed.read(current, (data) => compileExpression(data, typeChecks, core, fixed));
-    if (value !== null) {
-      plans.set(current, checked(current, value));
-      continue;
-    }
     work.push({ expression: current, expanded: true });
     const children =
       current.kind === "unaryExpression"
@@ -109,10 +108,6 @@ export function compileExpression(
   return child(expression);
   function child(expression: Expression): ExpressionPlan {
     return plans.get(unwrap(expression))!;
-  }
-  function checked(expression: Expression, plan: ExpressionPlan): ExpressionPlan {
-    const cellCheck = core.cellChecks?.get(expression);
-    return cellCheck === undefined ? plan : { ...plan, cellCheck };
   }
 }
 

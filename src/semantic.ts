@@ -79,10 +79,8 @@ import {
   reportEnumCase,
   reportEnumMember,
   reportEnumUse,
-  reportToObject,
   validateEnum,
 } from "./semantic/enums.js";
-import { bindEnums, withConstants } from "./semantic/enum-data.js";
 import { reportLastingIds } from "./semantic/lasting-ids.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
 import { versionFault } from "./semantic/header-version.js";
@@ -158,8 +156,6 @@ export function validateSemantics(
 /** The name checks of one file; the transfer and initialization checks wait for the flow of the type check. */
 export interface FileSemanticResult {
   readonly diagnostics: readonly Diagnostic[];
-  /** The file as the later stages read it: the nodes that the other results name, with its uses of enums bound. */
-  readonly program: Program;
   /** The files each glob target may pick, in project order. */
   readonly picks: ReadonlyMap<FileTarget, readonly string[]>;
   /** The targets that the project does not have yet, where a play stops (ADR 0022 §4.5). */
@@ -239,19 +235,14 @@ export function validateProjectSemantics(
   validate: (file: number) => boolean = () => true,
   onFile: (file: number) => void = () => {},
 ): readonly FileSemanticResult[] {
-  const bound = files.map(({ program }, index) => bindEnums(program, index));
-  const project = new ProjectNames(
-    files.map((file, index) => ({ ...file, program: bound[index]!.program })),
-    options,
-  );
+  const project = new ProjectNames(files, options);
   reportLastingIds(project, files, validate);
-  const validators = bound.map((file, index) => {
+  const validators = files.map((file, index) => {
     if (!validate(index)) return null;
     onFile(index);
-    const { path, version } = files[index]!;
-    if (version != null) {
-      const fault = versionFault(version.text, path);
-      if (fault !== null) project.report(index, fault.code, fault.message, version.span, true);
+    if (file.version != null) {
+      const fault = versionFault(file.version.text, file.path);
+      if (fault !== null) project.report(index, fault.code, fault.message, file.version.span, true);
     }
     const validator = new SemanticValidator(options, project, index);
     validator.validate(file.program);
@@ -261,7 +252,6 @@ export function validateProjectSemantics(
   return project.diagnostics.map((diagnostics, index) =>
     Object.freeze({
       diagnostics: Object.freeze([...diagnostics]),
-      program: withConstants(bound[index]!),
       picks: validators[index]?.picks ?? new Map<FileTarget, readonly string[]>(),
       missing: validators[index]?.missing ?? new Map<FileTarget, PlanMissing>(),
       missingScenes,
@@ -277,7 +267,7 @@ export function validateProjectSemantics(
       writtenGlobals: validators[index]?.writtenGlobals ?? new Set<string>(),
       speakers: validators[index]?.speakers ?? new Map<Identifier, string>(),
       checkInitialization: (flow: StatementFlow) =>
-        validators[index]?.checkInitialization(bound[index]!.program, flow) ?? [],
+        validators[index]?.checkInitialization(files[index]!.program, flow) ?? [],
     }),
   );
 }
@@ -1223,8 +1213,7 @@ export class SemanticValidator {
       this.#reportPlayerProfileChange(target, true);
       return;
     }
-    if (target.kind === "propertyAccessExpression" && this.reportEnumMember(target, scope, true))
-      return;
+    if (target.kind === "propertyAccessExpression" && this.reportEnumMember(target, scope)) return;
     this.validateExpression(target.object, scope, null);
     if (target.kind === "indexExpression") {
       this.validateExpression(target.index, scope, null);
@@ -1358,8 +1347,6 @@ export class SemanticValidator {
           );
           return;
         }
-        // (bound to its enum already, `bindEnums`)
-        if (expression.ofEnum !== undefined) return;
         const binding = scope.resolve(expression.name);
         this.#recordRootAccess(expression.name, binding, expression.span);
         if (binding === undefined) {
@@ -1528,8 +1515,7 @@ export class SemanticValidator {
           (changes || reordersList(method.property.name))
         )
           this.#recordWrite(rootName(method.object), scope);
-        // (`Mood.toObject()()` calls a value, though `bindEnums` gave it a name)
-        if (expression.callee.kind === "identifier" && expression.callee.ofEnum === undefined) {
+        if (expression.callee.kind === "identifier") {
           const name = expression.callee.name;
           const binding = scope.resolve(name);
           const known = binding ?? this.laterVariable(name);
@@ -1640,7 +1626,6 @@ export class SemanticValidator {
         } else if (
           method.kind === "propertyAccessExpression" &&
           !isCalledProperty(method.property.name) &&
-          !reportToObject(this, method, expression, scope) &&
           !this.reportEnumMember(method, scope)
         ) {
           yield* compileChild(
@@ -1676,7 +1661,7 @@ export class SemanticValidator {
           );
           // Grouping a name does not make it callable: `(x)()` fails as `x()` does. The check of the name as a value
           // already reports a function, an enum, a built-in, or an unknown name.
-          if (method.kind === "identifier" && method.ofEnum === undefined) {
+          if (method.kind === "identifier") {
             const binding = scope.resolve(method.name);
             const kind =
               unboundValue(method.name, contextualSpeaker) ??
@@ -1925,20 +1910,11 @@ export class SemanticValidator {
     return true;
   }
 
-  /** The enum that `object` names, in parentheses or not. */
-  enumOf(object: Expression, scope: SemanticScope): EnumDeclaration | undefined {
-    const named = unwrap(object);
-    return named.kind === "identifier" ? scope.lookup(named.name)?.enum : undefined;
-  }
-
-  /** Reports a use of a member of an enum by itself, if `expression` is one; `isWrite` says that the script sets it. */
-  reportEnumMember(
-    expression: PropertyAccessExpression,
-    scope: SemanticScope,
-    isWrite = false,
-  ): boolean {
-    const used = this.enumOf(expression.object, scope);
-    if (used !== undefined) reportEnumMember(this, used, expression, isWrite);
+  /** Reports a use of a member of an enum, if `expression` is one. */
+  reportEnumMember(expression: PropertyAccessExpression, scope: SemanticScope): boolean {
+    const object = unwrap(expression.object);
+    const used = object.kind === "identifier" ? scope.lookup(object.name)?.enum : undefined;
+    if (used !== undefined) reportEnumMember(this, used, expression);
     return used !== undefined;
   }
 

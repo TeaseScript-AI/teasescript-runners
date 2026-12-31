@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 119; // #9616
+export const INSTRUCTION_PLAN_VERSION = 118;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -42,14 +42,6 @@ export interface InstructionPlan {
    * load of the key accepts, which each value saved under the key has to fit (ADR 0021 §6, V30 §25).
    */
   readonly storageTypes: readonly StorageTypePlan[];
-  /** Values that read nothing, each written once, before what refers to it: the data of enums that the script uses. */
-  readonly fixed: readonly FixedValuePlan[];
-}
-
-/** A value a `FixedExpressionPlan` makes, whose places stand in file `file`. */
-export interface FixedValuePlan {
-  readonly file: number;
-  readonly value: ExpressionPlan;
 }
 
 /** The Tease's version and how a script signals an update (#9524). */
@@ -1182,8 +1174,7 @@ export type ExpressionPlan =
   | StorageLoadExpressionPlan
   | TagQueryExpressionPlan
   | TypeTestExpressionPlan
-  | TestedPathExpressionPlan
-  | FixedExpressionPlan;
+  | TestedPathExpressionPlan;
 
 interface ExpressionPlanBase {
   readonly cellCheck?: TypeCheckPlan;
@@ -1193,12 +1184,6 @@ interface ExpressionPlanBase {
 export interface LiteralExpressionPlan extends ExpressionPlanBase {
   readonly kind: "literal";
   readonly value: string | number | boolean | null;
-}
-
-/** The value at `index` of the plan's `fixed`, as if worked out where this stands: no use sees another's. */
-export interface FixedExpressionPlan extends ExpressionPlanBase {
-  readonly kind: "fixed";
-  readonly index: number;
 }
 
 /** A regex literal (V30 §8): its pattern and its flags, valid and in canonical order, as a regex value holds them. */

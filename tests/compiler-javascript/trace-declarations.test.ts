@@ -54,7 +54,6 @@ const MORE = [
     "exit",
   ),
   lines("let t = timer async 1 s", "timer async 5 ms {", "  t.stop()", "}", "wait 10 ms", "exit"),
-  lines("enum E { a { n: 1 } }", "let n = E.a.n", "exit"),
   lines(
     "let rule: regex = /\\d+/i",
     "let span = 1 calendar month",

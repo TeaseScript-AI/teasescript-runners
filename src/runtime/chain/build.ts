@@ -15,7 +15,6 @@ import { positiveSafeInteger } from "../../session-formats.js";
 import type { SourceSpan } from "../../source.js";
 import { isRecord } from "../../values/records.js";
 import type { Call, Void } from "../entries/await.js";
-import type { FixedPlace } from "../entries/fixed-values.js";
 import type { Yield } from "../entries/yield.js";
 import { meetsInterface, otherInterface } from "../entries/abi.js";
 import type { Exit } from "../entries/library.js";
@@ -140,8 +139,6 @@ export interface GeneratedBuild<Library> {
   readonly placeRegions: Int32Array;
   /** For each place, its file's source path. */
   readonly paths: readonly string[];
-  /** The places that the code of the plan's fixed values names. */
-  readonly fixedPlaces: readonly FixedPlace[];
   /** The plan's await places, `2i + 1`, with their instruction and its span. */
   readonly awaits: ReadonlyMap<ResumePlace, AwaitPlace>;
   /** The plan's re-entries, `2i + 1` of a file store or a lock, which runs again there, with its instruction and span. */
@@ -271,7 +268,7 @@ export function loadBuild<Library>(
   options: BuildOptions = {},
 ): GeneratedBuild<Library> {
   refuseOtherInterface(given);
-  const { table, facts, debug: debugRows, temporaries, fixed } = readGeneratedTable(given);
+  const { table, facts, debug: debugRows, temporaries } = readGeneratedTable(given);
   const { planSha256, planVersion, generator, runtimeAbi } = table;
   const unadmitted = table.unadmitted !== undefined;
   if (unadmitted && options.unadmitted !== "stop")
@@ -297,7 +294,6 @@ export function loadBuild<Library>(
       return site.kind === "say" ? site.selective : undefined;
     }),
     paths: places.map((place) => facts.files[place.file]!.path),
-    fixedPlaces: fixed.map(({ file, span }) => ({ span, path: facts.files[file]!.path })),
     placeRegions: Int32Array.from(places, (place) => facts.regions[place.instruction]!),
     ...waitingPlaces(facts),
     main: { start: beforePlace(facts.files[0]!.startInstruction) },

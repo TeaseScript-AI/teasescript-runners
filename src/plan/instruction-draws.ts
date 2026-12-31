@@ -74,7 +74,6 @@ function operandDraws(
         case "regex":
         case "duration":
         case "calendarDuration":
-        case "fixed":
         case "identifier":
         case "debugMode":
         case "playerProfileField":

@@ -25,7 +25,6 @@ import {
 import { linesBack } from "../accepted-record/lines-back.mjs";
 import { pullEvents } from "./forge-events.mjs";
 import { textRefusal } from "./issue-text.mjs";
-import { heldBase } from "./stacks.mjs";
 import {
   BUDGET_MINUTES,
   CHECK_MINUTES,
@@ -150,7 +149,6 @@ push      push this checkout's HEAD to its branch, and for a ready pull request 
           head's commits had taken out and this one holds again, as its pages merge by union without a conflict (Q-773).
           A merge head not yet on the forge is refused for a ready one,
           as its quick check runs from the forge: make it a draft (edit --title 'WIP: …'), push, then ready.
-          Where items of the change's reading list have no answer yet, it says how many.
           HEAD is pushed from the pull request's own branch, or detached on top of its head, as a repair for somebody
           else is, with no other open pull request's head in between; any other is refused, naming both branches,
           unless --other-branch says it is meant
@@ -571,22 +569,6 @@ function changedByEach(pulls, { cwd, env }) {
     if (field !== "") of.push(field);
   }
   return pulls.map((pull) => ({ pull, files: files.get(pairOf(pull)) }));
-}
-
-/** The line that `head`, just pushed to `pull`, has items on its reading list without an answer, or nothing. */
-async function withoutAnswer(pull, head, { cwd, env, forge, fetch }, spawn) {
-  try {
-    const { answersOf, BEFORE, gitIn } = await import("../reading-list.mjs");
-    if (pull.number <= BEFORE) return "";
-    const command = `node tools/review-list.mjs --base origin/${pull.base.ref}\n`;
-    const { base, refusal } = heldBase({ spawn }, `origin/${pull.base.ref}`);
-    if (refusal !== undefined) return `reading list: not counted; for the reason: ${command}`;
-    const change = { git: gitIn(cwd, env), base, head, number: pull.number };
-    const { missing } = await answersOf({ ...change, forge, fetch });
-    return missing === 0 ? "" : `reading list: ${missing} without an answer: ${command}`;
-  } catch (error) {
-    return `reading list: not counted: ${error.message.trim().split("\n")[0]}\n`;
-  }
 }
 
 /**
@@ -1239,9 +1221,6 @@ export async function run({
                 .join(""),
           );
       }
-      stdout.write(
-        await withoutAnswer(pull, head, { cwd, env, forge, fetch }, (args) => git(...args)),
-      );
       if (!ready) {
         stdout.write(`#${number} pushed to ${branch}\n`);
         return 0;

@@ -29,7 +29,7 @@ export function validateStartValue(
       for (const child of part) work.push(child);
       continue;
     }
-    // (a use of an enum that is not bound has its own error)
+    // (a use of an enum has its own error)
     if (part === "call" && isOfEnum(expression, scope)) continue;
     if (part !== "name" || expression.kind !== "identifier") {
       validator.report(

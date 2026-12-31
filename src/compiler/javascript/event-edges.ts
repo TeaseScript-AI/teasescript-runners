@@ -48,7 +48,6 @@ function emits(expression: ExpressionPlan): boolean {
       case "regex":
       case "duration":
       case "calendarDuration":
-      case "fixed":
       case "identifier":
       case "debugMode":
       case "playerProfileField":

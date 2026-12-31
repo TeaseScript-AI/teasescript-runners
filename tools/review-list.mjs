@@ -1,8 +1,7 @@
-// Lists, for a review brief, what a change touches of four kinds between a base and the working tree
+// Lists, for a review brief, what a change touches of three kinds between a base and the working tree
 // (docs/review-and-audit/IMPLEMENTATION-AND-REVIEW.md, "Listed kinds"): the comments on added lines and, apart, the
 // other comments of the units the change touches (`touched-units.mjs`, for the cleanup "Code that does not mislead"
-// asks of them), the tests added, changed or removed, and the names newly exported; and below them the reading list
-// (`reading-list.mjs`), which builder and reviewer answer on the pull request. Run it in a checkout of the head:
+// asks of them), the tests added, changed or removed, and the names newly exported. Run it in a checkout of the head:
 //
 //   node tools/review-list.mjs --base REV|TREE
 //   node tools/review-list.mjs --held FILE.test.ts…
@@ -64,13 +63,12 @@ const fallback =
   !existsSync(join(checkout, "node_modules")) && existsSync(join(MAIN, "node_modules"))
     ? registerHooks({ resolve: resolveFrom(pathToFileURL(MAIN).href) })
     : undefined;
-const [{ ts }, { CannotRun, changedComments }, { commentGroups, scriptsOf }, { unitLabel }, list] =
+const [{ ts }, { CannotRun, changedComments }, { commentGroups, scriptsOf }, { unitLabel }] =
   await Promise.all([
     import("ts-morph"),
     import("./oxlint/comments/check-comment-limits.mjs"),
     import("./oxlint/comments/comments.mjs"),
     import("./oxlint/comments/touched-units.mjs"),
-    import("./reading-list.mjs"),
   ])
     .finally(() => fallback?.deregister())
     .catch((error) => {
@@ -478,10 +476,6 @@ function main(args) {
         `Embedded code not read (a template literal with substitutions, escapes, another tag or a syntax error): ${result.unread.join(", ")}`,
       );
   }
-  const git = list.gitIn(process.cwd());
-  const places = list.readingList({ git, base: result.mergeBase });
-  out.push("", list.form(places, git(["rev-parse", "HEAD"]), result.mergeBase));
-  if (places.length > 0) out.push("", list.HOW);
   process.stdout.write(`${out.join("\n")}\n`);
   return 0;
 }
