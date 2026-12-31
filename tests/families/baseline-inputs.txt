@@ -79,6 +79,7 @@ src/parser/asks.ts
 src/parser/before-comments.ts
 src/parser/blocks.ts
 src/parser/buttons-and-popups.ts
+src/parser/choice-ask.ts
 src/parser/closed-brackets.ts
 src/parser/control-flow.ts
 src/parser/declarations.ts
