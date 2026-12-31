@@ -497,7 +497,10 @@ const ROWS = {
     { also: [{ actionId: 1, stored: false }] },
   ),
   // The engine validates the value (`invalidEdit`): the host admits any.
-  applyStorageEdit: record({ key: "k", value: 1 }, { key: S, value: ANY }),
+  applyStorageEdit: record(
+    { key: "k", value: 1, expected: null },
+    { key: S, value: ANY, expected: ANY },
+  ),
   // The engine validates the report (`invalidReport`): the host admits any record.
   reportMediaLoad: record(
     { mediaId: 0, report: { kind: "loaded", durationMs: 1 } },
