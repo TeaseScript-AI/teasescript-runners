@@ -127,7 +127,8 @@ function* outsideClass(admission: Admission, d: Definition, whole: boolean): Rea
       break;
     case "clear": // (nothing stored)
       return "a clear";
-    case "weaken": // (no value of its own)
+    case "weaken": // (no value of its own, as the next)
+    case "possible":
       return "a removal";
     case "const": // (a result `null`, a dict loop's text key)
       return "a fixed value";

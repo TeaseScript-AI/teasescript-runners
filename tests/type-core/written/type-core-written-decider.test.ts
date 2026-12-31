@@ -244,7 +244,7 @@ test("a decision never reads the written decider's summary, so it charges what i
  * long-comment -- what each stopped input tests and the answer expected after the stop, which the rows cannot show
  * The same-admission stop witnesses (#1444): a question asked, an input of
  * its answer stopped on the same admission (`Contract.stop`, as a stopped decision does; every record kept, so a stop
- * may still forget there, as where a pass's targets decide receivers), the question asked again.
+ * may still forget there, as where a pass decides receivers before its walk), the question asked again.
  * The answer after the stop is the scan's with no memo of its own; the stop's forget is counted, the summary's maps are
  * replaced, and its groups' answers are made again. The inputs stopped: an `otherwise` operand (each link's answer and
  * the region it selects), the operand a `get` receives (an operation's own kinds, the mask), the earliest deciding

@@ -103,7 +103,6 @@ const MEMBERS = new Map([
   ["ownable", "constraint graph"],
   ["prefixes", "constraint graph"],
   ["files", "syntax"],
-  ["namedForms", "syntax"],
   ["deep", "syntax"],
   ["globals", null],
   ["builtins", null],
