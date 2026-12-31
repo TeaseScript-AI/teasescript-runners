@@ -5,32 +5,7 @@ import type { ScalarKind, WrittenKind } from "./values/value-kinds.js";
 export interface Program {
   readonly kind: "program";
   readonly statements: readonly Statement[];
-  /** The enums of the file, absent where it has none. They run nothing and hold in the whole file, so no `Statement`. */
-  readonly enums?: readonly EnumDeclaration[];
   readonly span: SourceSpan;
-}
-
-export interface EnumDeclaration {
-  readonly kind: "enumDeclaration";
-  readonly name: Identifier;
-  readonly entries: readonly EnumEntry[];
-  readonly span: SourceSpan;
-}
-
-export interface EnumEntry {
-  readonly kind: "enumEntry";
-  readonly name: Identifier;
-  readonly data: ObjectLiteral | null;
-  readonly span: SourceSpan;
-}
-
-/** The enum that a node stands for, where no script wrote the node so (`bindEnums`, `src/semantic/enum-data.ts`). */
-export interface EnumUse {
-  readonly name: string;
-  /** Whether an entry of it has data. */
-  readonly hasData: boolean;
-  /** The method that made the node: a new value with that data, which no variable holds. */
-  readonly method?: string;
 }
 
 export type Statement =
@@ -163,7 +138,7 @@ export type TimerDisplay = "visible" | "mystery" | "hidden";
 
 /**
  * Shared data of the short form `timer [async] [display] <duration> [unit] ["label"] [{ ... }]` and the named form
- * `timer(duration:, async:, display:, label:, repeat:, persist:) [{ ... }]`.
+ * `timer(duration:, async:, display:, label:, repeat:, persist:, priorityInterrupt:) [{ ... }]`.
  */
 export interface TimerParts {
   readonly form: "short" | "named";
@@ -177,6 +152,8 @@ export interface TimerParts {
   readonly label: Expression | null;
   readonly repeat: boolean;
   readonly persist: boolean;
+  /** Whether its block is of the higher level (`CompiledFunctionDefinition.higherLevel`). */
+  readonly priorityInterrupt: boolean;
   readonly handler: Block | null;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
@@ -269,12 +246,14 @@ export interface ImportTextExpression {
 }
 
 /**
- * Shared data of `showPermanentButton <text>[, persist: true] { ... }`. The block is the click action; `persist: true`
- * keeps the button when the file entry that showed it is left.
+ * Shared data of `showPermanentButton <text>[, persist: true][, priorityInterrupt: true] { ... }`. The block is the
+ * click action; `persist: true` keeps the button when the file entry that showed it is left.
  */
 export interface ShowPermanentButtonParts {
   readonly text: Expression;
   readonly persist: boolean;
+  /** Whether its block is of the higher level (`CompiledFunctionDefinition.higherLevel`). */
+  readonly priorityInterrupt: boolean;
   readonly handler: Block;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
@@ -321,7 +300,7 @@ export type MediaHandlers =
 
 /**
  * Shared data of the short form `playAudio|playVideo [async] [repeat] <file> [{ ... }]` and the named form
- * `playAudio|playVideo(file:, async:, repeat:, startAt:, endAt:, volume:) [{ ... }]`.
+ * `playAudio|playVideo(file:, async:, repeat:, startAt:, endAt:, volume:, priorityInterrupt:) [{ ... }]`.
  */
 export interface MediaParts {
   readonly media: MediaKind;
@@ -332,6 +311,8 @@ export interface MediaParts {
   readonly startAt: Expression | null;
   readonly endAt: Expression | null;
   readonly volume: Expression | null;
+  /** Whether its blocks are of the higher level (`CompiledFunctionDefinition.higherLevel`). */
+  readonly priorityInterrupt: boolean;
   readonly handlers: MediaHandlers | null;
   readonly commandSpan: SourceSpan;
   readonly span: SourceSpan;
@@ -480,8 +461,6 @@ export interface LetStatement {
   readonly name: Identifier;
   readonly typeAnnotation: TypeAnnotation | null;
   readonly initializer: Expression;
-  /** The enum whose data this constant holds for the type checker. */
-  readonly ofEnum?: EnumUse;
   readonly span: SourceSpan;
 }
 
@@ -499,8 +478,6 @@ export interface GlobalStatement {
   readonly initial: Expression;
   /** With `default:`, the assignment `name = value` that the declaration performs each time it runs. */
   readonly assignment: AssignmentStatement | null;
-  /** The enum whose data this constant holds for the type checker. */
-  readonly ofEnum?: EnumUse;
   readonly span: SourceSpan;
 }
 
@@ -756,8 +733,6 @@ export interface InteractionChoiceOption {
 export interface Identifier {
   readonly kind: "identifier";
   readonly name: string;
-  /** The enum whose constant this names. */
-  readonly ofEnum?: EnumUse;
   readonly span: SourceSpan;
 }
 
@@ -913,8 +888,6 @@ export interface PropertyAccessExpression {
   readonly kind: "propertyAccessExpression";
   readonly object: Expression;
   readonly property: Identifier;
-  /** The enum whose `toObject()` this is. */
-  readonly ofEnum?: EnumUse;
   readonly span: SourceSpan;
 }
 

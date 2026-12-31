@@ -4,6 +4,7 @@ import { wordsOf } from "./acts.js";
 import {
   askedAgain,
   byWay,
+  type Changed,
   type Earlier,
   EVIDENCE,
   type Fault,
@@ -25,14 +26,18 @@ import {
   type Witness,
 } from "./earlier.js";
 import { kindOf, lineOf, type Script } from "./engine.js";
-import { type Met, metAt, metIn } from "./faults.js";
+import { changedAt, type Met, metAt, metIn } from "./faults.js";
 import { Knowledge } from "./knowledge.js";
 import type { KindSeen, KindsFound } from "./kinds-watch.js";
-import { KIND_HEADS, KINDS_UNSEEN } from "./new-teases.js";
-import { SaveWatch } from "./save-watch.js";
+import { KIND_HEADS, KINDS_UNSEEN, putIn, VALUES_UNSEEN } from "./new-teases.js";
+import type { SaveWatch } from "./save-watch.js";
 import { amount, crashOf, type Finding, LONG, type Search, type Target } from "./search.js";
 import { stepsOf, told } from "./ways.js";
-import { LIMITS, watchedBy, type World } from "./world.js";
+import type { ValueWatch } from "./value-watch.js";
+import { LIMITS, watchedBy, watchFor, type World } from "./world.js";
+
+/** So many wrong values get their ways shortened: one fault of the compiler can show at hundreds of expressions. */
+const SHORTENED = 12;
 
 /** How long all finds of a play may be played again together, in processor time: a script that computes for long can need hours. */
 const REPLAYS_S = 90;
@@ -52,20 +57,18 @@ function metAgain(search: Search, world: World | null, finding: Finding): Met | 
   return isOneOfMany ? { ...met, calledAt: null, caller: null } : null;
 }
 
-/** Plays `way` again, with the watch at every wait where that found `finding`; all that it finds is kept. */
+/** Plays `way` again, watched each time where a watch found `finding`; all that it finds is kept. */
 const playedAgain = (search: Search, finding: Finding, way: readonly Witness[]): World | null =>
   watchedBy(
-    {
-      save: isWatched(finding.kind) ? new SaveWatch(new Set()) : null,
-      collect: (world) => search.collect(world, 0),
-    },
+    { ...watchFor(search.script, finding.kind), collect: (world) => search.collect(world, 0) },
     () => search.replay(way),
   );
 
 /**
  * Leaves out steps of a finding's way as long as the same finding returns, for at most `ms`. `steps` are those of the
  * last play that showed it, and `met` is what it met there, `null` where none did: the same crash names other values on
- * another way, and a freeze or a fault of a save can show at another line.
+ * another way, and a freeze or a fault of a save can show at another line. What came only after GOD had put in another
+ * value is not played again, since that value is not there then.
  */
 export function shorten(
   search: Search,
@@ -83,7 +86,7 @@ export function shorten(
     met = now;
     return true;
   };
-  if (!returns(steps)) return { steps, met };
+  if (finding.changed !== undefined || !returns(steps)) return { steps, met };
   const until = performance.now() + ms;
   for (let size = Math.ceil(steps.length / 2); size >= 1;) {
     const { length } = steps;
@@ -144,7 +147,9 @@ function missed(script: Script, target: Target): string {
 
 export interface Report {
   readonly name: string;
-  readonly instructions: { reached: number; reachable: number; all: number };
+  /** `behindCrash`, where there are any: those of `reachable` that stand only behind a crash no session got past. */
+  readonly instructions: { reached: number; reachable: number; all: number; behindCrash?: number };
+  /** Without those of `behindCrash`, as `percent`; `unreached` names them all. */
   readonly lines: { reached: number; reachable: number };
   readonly percent: number;
   /** Of all code, that no run can reach included. */
@@ -197,8 +202,11 @@ export interface Report {
 }
 
 interface Watched {
-  readonly name: "save" | "kinds";
-  /** For `kinds` the stores, those of the plays with a changed value from outside among them, as in `lost`. */
+  readonly name: "save" | "kinds" | "values";
+  /**
+   * For `kinds` the stores, and for `values` the values that expressions left; those of the plays with a changed value
+   * from outside among them, as in `lost`.
+   */
   readonly looks: number;
   /** For `save`: how many waits play came to, and at how many of them it looked. */
   readonly waits?: SaveWatch["waits"];
@@ -209,8 +217,10 @@ interface Watched {
   readonly places?: { readonly filled: number; readonly single: number };
   readonly lost?: number;
   readonly changed?: { readonly plays: number; readonly left: number };
-  /** For `kinds` only those plays: a store is too small to time. */
-  readonly seconds: number;
+  /** For `values`: how many expressions left them, by whether there was something to hold them against. */
+  readonly expressions?: Omit<ValueWatch["counts"], "values">;
+  /** For `kinds` only those plays: a store is too small to time. A value is too, so `values` has none. */
+  readonly seconds?: number;
 }
 
 /** A place that held several kinds; `KindsFound` says what each field is. */
@@ -220,8 +230,8 @@ export interface KindPlace extends Omit<KindsFound, "seen"> {
     readonly at: string | null;
     /** The inputs on the way play first took there; `null` where that is not known. */
     readonly way: readonly string[] | null;
-    /** What GOD had put into which line's value from outside, where it came only after that. */
-    readonly changed: { readonly at: string; readonly kind: string } | null;
+    /** What GOD had put in from outside, where it came only after that. */
+    readonly changed: Changed | null;
   })[];
 }
 
@@ -274,7 +284,7 @@ const isKnown = ({ known, showed }: Search, finding: Finding): boolean =>
     : showed.has(finding.key);
 
 /** `finding` as a reader gets it, by the shortest way that leads to it again which `ms` are enough to find. */
-function foundOf(search: Search, finding: Finding, ms: number): Found {
+function foundOf(search: Search, finding: Finding, ms: number, behind: Behind): Found {
   const { steps, met } = shorten(search, finding, ms);
   const { way: _way, seen, ...own } = finding;
   const { key, instruction, ...fault } = met ?? own;
@@ -297,7 +307,7 @@ function foundOf(search: Search, finding: Finding, ms: number): Found {
     ...(replayed &&
       isTold(steps) &&
       isProof && { evidence: isWatched(fault.kind) ? WATCH_EVIDENCE : EVIDENCE }),
-    behind: isFailure(fault.kind) ? shareBehind(search, instruction) : 0,
+    behind: isFailure(fault.kind) ? (behind.get(instruction) ?? 0) : 0,
     way: wayOf(steps),
     steps,
   };
@@ -351,6 +361,12 @@ function longFound(search: Search): Found[] {
   ];
 }
 
+/** `all` without each find that took a value of GOD's own, where it shows without that too. */
+function withoutNeedless(all: readonly Found[]): Found[] {
+  const faults = new Set(all.map(faultOf));
+  return all.filter(({ changed, ...own }) => changed === undefined || !faults.has(faultOf(own)));
+}
+
 /** What `replays` gives, which plays ways again, and whether that was cut short once `REPLAYS_S` were over. */
 function withinTime<T>(search: Search, replays: () => T): readonly [T, boolean] {
   const until = search.seconds + REPLAYS_S;
@@ -366,12 +382,54 @@ function withinTime<T>(search: Search, replays: () => T): readonly [T, boolean] 
   }
 }
 
+/** How much a play reached of all reachable code, in percent, with that of `behindCrash`. */
+export const percentWithAll = ({ instructions }: Pick<Report, "instructions">): number =>
+  +((100 * instructions.reached) / instructions.reachable).toFixed(1);
+
+/** Whether the reachable instruction `index` is behind the crashes that leave `open`: what ran never is. */
+const isLost = (seen: Uint8Array, open: Uint8Array, index: number): boolean =>
+  seen[index] === 0 && open[index] === 0;
+
+/** By a crash that no session got past, the share of the reachable code, in percent, that no run gets to for it alone. */
+type Behind = ReadonlyMap<number | null, number>;
+
+/** What a run can reach, by instruction, where none gets past the crashes that no session did, and what is behind each. */
+function behindCrashes({ findings, passed, script, seen }: Search): {
+  open: Uint8Array;
+  behind: Behind;
+} {
+  const { build, flow, knowledge, plan } = script;
+  const crashes = new Set(
+    [...findings.values()].flatMap(({ kind, instruction }) =>
+      isFailure(kind) && instruction !== null && passed[instruction] === 0 ? [instruction] : [],
+    ),
+  );
+  const past = (stops: ReadonlySet<number>): Uint8Array =>
+    new Knowledge(plan, flow, build.calls, stops).reachable;
+  const open = crashes.size === 0 ? knowledge.reachable : past(crashes);
+  const shareOf = (crash: number): number => {
+    const left = crashes.size === 1 ? open : past(new Set([crash]));
+    let all = 0;
+    let lost = 0;
+    knowledge.reachable.forEach((isReachable, index) => {
+      if (isReachable === 0 && seen[index] === 0) return;
+      all += 1;
+      if (isLost(seen, left, index)) lost += 1;
+    });
+    return +((100 * lost) / all).toFixed(1);
+  };
+  return { open, behind: new Map([...crashes].map((crash) => [crash, shareOf(crash)])) };
+}
+
 export function reportOf(search: Search): Report {
   const { script, seen } = search;
   const reach = script.knowledge.reachable;
+  const { open, behind } = behindCrashes(search);
   const lines = new Map<string, boolean>();
+  const openLines = new Set<string>();
   let reached = 0;
   let total = 0;
+  let behindCrash = 0;
   let contradictions = 0;
   for (let index = 0; index < reach.length; index += 1) {
     if (reach[index] === 0) {
@@ -382,6 +440,8 @@ export function reportOf(search: Search): Report {
     reached += seen[index]!;
     const line = lineOf(script, index);
     lines.set(line, (lines.get(line) ?? false) || seen[index] === 1);
+    if (isLost(seen, open, index)) behindCrash += 1;
+    else openLines.add(line);
   }
   const freezesSeen = [...search.findings.values()]
     .filter((found) => found.kind === "frozen" && !isKnown(search, found))
@@ -389,33 +449,44 @@ export function reportOf(search: Search): Report {
   const { size } = search.findings;
   const all: Found[] = [];
   const [long, cutShort] = withinTime(search, () => {
-    let count = 0;
+    let [count, wrongValues] = [0, 0];
     // What a watch finds while the report plays these again comes behind them, with the way that showed it and no shorter one.
     for (const finding of search.findings.values()) {
       count += 1;
+      if (finding.kind === "value") wrongValues += 1;
+      const isOneOfMany = finding.kind === "value" && wrongValues > SHORTENED;
       if (!freezesSeen.includes(finding))
-        all.push(foundOf(search, finding, count > size ? 0 : 1500));
+        all.push(foundOf(search, finding, count > size || isOneOfMany ? 0 : 1500, behind));
     }
     return longFound(search);
   });
-  const findings = [...oncePerLine(all), ...long];
+  const told = withoutNeedless(all);
+  const findings = [...oncePerLine(told), ...long];
   // Any play may have met by another way what the earlier one no longer leads to.
-  const isMet = (then: Fault): boolean => [...all, ...long].some((now) => isSameFault(then, now));
-  const watched = search.past.filter(({ kind }) => isWatched(kind));
+  const isMet = (then: Fault): boolean => [...told, ...long].some((now) => isSameFault(then, now));
   const others = search.past.filter((past) => !isWatched(past.kind) && !isMet(past));
   const isShown = (then: Earlier): boolean =>
     isWatched(then.kind) ? isMet(then) : search.shown.has(then);
   const isMetElse = (then: Earlier): boolean => isMet(then) && !isShown(then);
   const faults = new Set(findings.map(faultOf));
+  // No way proves a find that takes a value of GOD's own: it is there again where a play with one shows it.
+  const watched = search.past.filter(
+    (past) => isWatched(past.kind) && (past.changed === undefined || !faults.has(faultOf(past))),
+  );
   const outcomes = outcomesOf([...others, ...watched]).filter(
     ({ fault, open }) => open > 0 || !faults.has(fault),
   );
   const reachedLines = [...lines.values()].filter(Boolean).length;
   return {
     name: script.name,
-    instructions: { reached, reachable: total, all: reach.length },
-    lines: { reached: reachedLines, reachable: lines.size },
-    percent: +((100 * reached) / total).toFixed(1),
+    instructions: {
+      reached,
+      reachable: total,
+      all: reach.length,
+      ...(behindCrash > 0 && { behindCrash }),
+    },
+    lines: { reached: reachedLines, reachable: openLines.size },
+    percent: +((100 * reached) / (total - behindCrash)).toFixed(1),
     percentOfAll: +((100 * reached) / reach.length).toFixed(1),
     seconds: +search.seconds.toFixed(1),
     loadMs: Math.round(script.loadMs),
@@ -477,6 +548,7 @@ export function reportOf(search: Search): Report {
               seconds: search.changed.seconds,
             },
           ]),
+      ...(search.values === null ? [] : [valuesWatched(search.values)]),
     ],
     kinds: search.kinds.map((found) => ({
       ...found,
@@ -486,16 +558,26 @@ export function reportOf(search: Search): Report {
         plays,
         at: instruction === null ? null : lineOf(script, instruction),
         way: way === undefined ? null : wayOf(stepsOf(way)),
-        changed: change === null ? null : { at: lineOf(script, change.at), kind: change.kind },
+        changed: change && changedAt(script, change),
       })),
     })),
   };
 }
 
+function valuesWatched({ counts }: ValueWatch): Watched {
+  const { values: looks, ...expressions } = counts;
+  return { name: "values", looks, expressions };
+}
+
 /** What a watch did, in words. */
-function watchedText({ name, looks, waits, places, lost, changed, seconds }: Watched): string {
+function watchedText(watched: Watched): string {
+  const { name, looks, waits, places, lost, changed, seconds, expressions } = watched;
   if (waits !== undefined)
     return `${name} (looked ${looks} times, at ${waits.looked} of ${waits.met} waits, ${seconds} s)`;
+  if (expressions !== undefined) {
+    const { held, made, unknown } = expressions;
+    return `${name} (looked at ${looks} values of ${held + made + unknown} expressions, ${made} of them the compiler's own and ${unknown} of a kind it does not know)`;
+  }
   return `${name} (looked at ${looks} stores into ${places!.filled} places, ${places!.single} of them filled by one line only, and could not at ${lost} more; ${changed!.plays} plays with another value from outside, ${changed!.left} left to try, ${seconds} s)`;
 }
 
@@ -508,6 +590,10 @@ function wayText(way: readonly string[]): string {
   return shown.join(" > ") || "start";
 }
 
+/** After what GOD had put into a value from outside something came, or "". */
+const afterText = (changed: Changed | null = null): string =>
+  changed === null ? "" : `, after ${putIn(changed)}`;
+
 function kindsText({ kinds, watches }: Report): string[] {
   if (!watches.some(({ name }) => name === "kinds")) return [];
   const out: string[] = [];
@@ -518,10 +604,8 @@ function kindsText({ kinds, watches }: Report): string[] {
       out.push(`    ${place}${written === null ? "" : `, written as ${written}`}`);
       for (const { kind, at, visits, plays, way, changed } of seen) {
         const by = at === null ? "stood there" : `by ${at}, ${visits}x in ${plays} plays`;
-        const after =
-          changed === null ? "" : `, after GOD put a ${changed.kind} into what ${changed.at} reads`;
         const reached = way === null ? "" : `; way: ${wayText(way)}`;
-        out.push(`      ${kind} ${by}${after}${reached}`);
+        out.push(`      ${kind} ${by}${afterText(changed)}${reached}`);
       }
     }
   }
@@ -531,8 +615,14 @@ function kindsText({ kinds, watches }: Report): string[] {
 /** The report as text; `limit` caps each list but those of the finds, of this play and of earlier ones. */
 export function textOf(report: Report, limit = 12): string {
   const { places, crashed, tried, never } = report.risks;
+  const { reached, reachable, all, behindCrash = 0 } = report.instructions;
   const out = [
-    `${report.name}: ${report.percent}% of the reachable code, ${report.percentOfAll}% of all (${report.instructions.reached} of ${report.instructions.reachable} of ${report.instructions.all} instructions, ${report.lines.reached} of ${report.lines.reachable} reachable lines)`,
+    `${report.name}: ${report.percent}% of the reachable code, ${report.percentOfAll}% of all (${reached} of ${reachable - behindCrash} of ${all} instructions, ${report.lines.reached} of ${report.lines.reachable} reachable lines)`,
+    ...(behindCrash === 0
+      ? []
+      : [
+          `  left out: ${behindCrash} instructions that stand only behind a crash no session got past; with them it is ${percentWithAll(report)}%`,
+        ]),
     `  ${report.seconds} s, ${report.steps} steps (${report.stepsPerSecond}/s), ${report.sessions} sessions, ${report.ends} ended; stopped by ${report.stoppedBy}, last news at ${report.lastNews.seconds} s; longest session about ${report.longestSessionHours} h by the script`,
     `  places of the kinds it checks where a value can crash the script: ${places}; ${crashed} crashed, ${tried.length} ran without a crash, ${never.length} never ran`,
     `  watches: ${report.watches.map(watchedText).join(", ") || "none"}`,
@@ -556,7 +646,7 @@ export function textOf(report: Report, limit = 12): string {
   }
   for (const found of report.findings) {
     out.push(
-      `  FOUND ${found.kind} ${found.code} at ${found.at ?? "?"}${typeof found.calledAt === "string" ? `, called at ${found.calledAt}` : ""} (${found.earlier === true ? "known, " : ""}${found.seen}x${found.replayed ? "" : ", NOT REPLAYED"}): ${found.message.slice(0, 200)}`,
+      `  FOUND ${found.kind} ${found.code} at ${found.at ?? "?"}${typeof found.calledAt === "string" ? `, called at ${found.calledAt}` : ""}${afterText(found.changed)} (${found.earlier === true ? "known, " : ""}${found.seen}x${found.replayed ? "" : ", NOT REPLAYED"}): ${found.message.slice(0, 200)}`,
     );
     if (isFailure(found.kind) && found.part && !found.message.includes(found.part))
       out.push(`    in: ${found.part.replaceAll(/\s+/gu, " ")}`);
@@ -569,14 +659,16 @@ export function textOf(report: Report, limit = 12): string {
     if (found.behind > 0)
       out.push(`    no session got past it: ${found.behind}% of the reachable code lies behind it`);
   }
-  for (const { state, kind, code, at, calledAt, message, why } of past)
+  for (const { state, kind, code, at, calledAt, changed, message, why } of past)
     out.push(
-      `  ${state === "gone" ? "GONE" : "UNSURE"} ${kind} ${code}, last seen at ${at ?? "?"}${typeof calledAt === "string" ? `, called at ${calledAt}` : ""}: ${message.slice(0, 200)}`,
+      `  ${state === "gone" ? "GONE" : "UNSURE"} ${kind} ${code}, last seen at ${at ?? "?"}${typeof calledAt === "string" ? `, called at ${calledAt}` : ""}${afterText(changed)}: ${message.slice(0, 200)}`,
       state === "gone"
         ? `    the same answers and the same luck no longer lead to it: ${why}`
         : `    its way could not be played as it was: ${why}`,
     );
   out.push(...kindsText(report));
+  if (report.watches.some(({ name }) => name === "values"))
+    out.push(`  The watch on values does not see: ${VALUES_UNSEEN}.`);
   for (const [list, words] of [
     [never, "never ran"],
     [tried, "ran without a crash"],
@@ -592,31 +684,4 @@ export function textOf(report: Report, limit = 12): string {
       `  not reached: ${report.unreached.slice(0, limit).join(", ")}${report.unreached.length > limit ? ` and ${report.unreached.length - limit} more` : ""}`,
     );
   return out.join("\n");
-}
-
-/**
- * The share of the reachable code, in percent, that no run gets to because each session that came to `instruction` ended
- * there; 0 where one went on.
- */
-function shareBehind({ seen, script }: Search, instruction: number | null): number {
-  const { flow, knowledge, plan } = script;
-  if (instruction === null) return 0;
-  const went = flow.successors(instruction);
-  // A `goto` to a computed place names no target here, so whether one went on is not known.
-  if (went.some(({ edge, target }) => edge.kind === "computed" || seen[target ?? -1] === 1))
-    return 0;
-  // A `return` goes on where its function was called.
-  const inside = flow.functionOf(instruction)?.id;
-  const returns = went.some(({ edge }) => edge.kind === "return");
-  const wentBack = plan.instructions.some(
-    (each) =>
-      each.kind === "callFunction" &&
-      each.functionId === inside &&
-      seen[each.returnInstruction] === 1,
-  );
-  if (returns && wentBack) return 0;
-  const without = new Knowledge(plan, flow, new Set([instruction])).reachable;
-  const reachable = knowledge.reachable.reduce((sum, each) => sum + each, 0);
-  const left = without.reduce((sum, each) => sum + each, 0);
-  return +((100 * (reachable - left)) / reachable).toFixed(1);
 }

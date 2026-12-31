@@ -584,10 +584,14 @@ on such a tree and merges only when its stated plays pass there; none is skipped
 missing. A slice ahead of its entry refuses the form by name, and emits it once the entry exists.
 
 `generateJavaScript(plan, { form: "counted" })` is the counted form (#7745), for a host that plays a script to test it
-and wants to know which code ran. It is `program(rt, m)`: the release form's code and table, and beside them
-`m.at(index)` where each instruction of the plan runs, by its index there, and `m.way(index, holds)` where a condition or
-a loop's round takes its way (`Meter`, `meter.ts`). The host makes `m` and keeps the counts, so the module still holds no
-state. No player's session runs this form: the host gives `loadBuild` a program that passes `m`.
+and wants to know which code ran and with which values. It is `program(rt, m)`: the release form's code and table, and
+beside them calls of `m` (`Meter`, `meter.ts`): `m.at(index)` where each instruction of the plan runs, by its index
+there; `m.way(index, holds)` where a condition or a loop's round takes its way; `m.write(...)` where a variable gets a
+value; and `m.value(look, value)` where an expression has left its value, `look` its index in the program's `looks`. Not
+told are a literal, a `+` whose value a store's entry makes, and a default's probe. Where a chain of `and`, `or` or
+`otherwise` is left early, the operation that was decided is told and the whole, not those between them, which have the
+same value. The host makes `m` and keeps the counts, so the module still holds no state. No player's session runs this
+form: the host gives `loadBuild` a program that passes `m`.
 
 ## The contract
 
@@ -685,8 +689,8 @@ state. No player's session runs this form: the host gives `loadBuild` a program 
   resumes at its case `2(i + 1)` when an `end` returns to it; a block its destination makes due starts above the
   called root, as above.
   A `goto` of a label is `return rt.gotoLabel(null, P);`, with nothing saved, unset or
-  ended before it: the driver clears the frame on `rt.GOTO`. Generated code returns the result of an `end`'s call (`return rt.end(null, P);`); with
-  no file call waiting, the entry fails as `TSR066` at `P`; with one, the caller's frame resumes at its call's `2(i + 1)`.
+  ended before it: the driver clears the frame on `rt.GOTO`. Generated code returns the result of an `end`'s call (`return rt.end(null, P);`),
+  which fails at `P` as `TransferEntries` says; else the caller's frame resumes at its call's `2(i + 1)`.
 - **Operand facts.** Where an entry's constant takes `OperandFacts` (`src/runtime/entries/values.ts`), generated code
   gives the operand's place, its label by the rule of the message that reads it (`src/operand-labels.ts`), its source
   name and whether it is a literal; other constants are as their family declares them.

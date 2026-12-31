@@ -450,8 +450,8 @@ parent page reads it on load and again at a failed opening's Try again; the pare
 the parent does not answer. The parent page is the Tease's hallway (`ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md`
 "The hallway"), which frames a room only once the player chose Start, Continue or Restart session there, or Debug on in
 the Playroom; the title
-and author it shows, and the errors that keep the Tease from starting, come from the host (on the playground,
-`/dev-package/<id>/hallway.json`, read from what the published script reads). A hosted Playroom's Settings offer the
+and author it shows, and the errors that keep the Tease from starting, come from the host (on the playground, the
+package's [manifest](runtime/FORMATS.md#a-published-tease)). A hosted Playroom's Settings offer the
 saved data's Export and Import; the hosted normal room's Clear is the hallway's, under its Saved data (92775 on #5853).
 The parent shows Export and Import on its own page, above the frame, and asks the Debug room's Clear as well; in the
 Debug room Export and Import take the Playroom's saved data, and an import there leaves the Debug session playing.
@@ -760,7 +760,9 @@ and `false` takes that tab's offer to move the Tease away, whatever either tab's
 ## Stability and future contracts
 
 Things are stored by a lasting ID, with the name as an alias that can change: a fundamental rule for the whole platform,
-not built ([ADR 0040](decisions/0040-lasting-ids-under-names.md)).
+not built ([ADR 0040](decisions/0040-lasting-ids-under-names.md)). A player's save also knows which version of the Tease
+it is up to date with, and before an update a snapshot is kept, neither of them built
+([ADR 0043](decisions/0043-the-version-of-a-tease-and-old-saves.md)).
 
 The current TypeScript exports and internal instruction-plan, runtime-snapshot, and checkpoint formats are POC implementation surfaces. The current numeric revisions are documented in [`runtime/FORMATS.md`](runtime/FORMATS.md#format-evolution). Their current use does not establish permanent third-party API stability, a production wire-format guarantee, or a final Laravel/Playroom protocol.
 

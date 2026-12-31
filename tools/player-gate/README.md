@@ -58,11 +58,11 @@ whose row then holds the error.
     A Start the host prepares over each of those questions or the lock's dialog, alone or after an error stop in the
     same task, is reached by the pointer and by Tab, and activates.
 - **`generated-wait.mjs`** runs by itself: a pass or fail of a Playroom package address for a session of generated
-  code (#2831's slice B2) on `wait-say`'s package, which `tools/generated-build/write-package.mjs` writes. It
+  code (#2831's slice B2) on the package `wait-say`, whose script `tests/helpers/generated-waiting/modules/` holds. It
   first requires a host of the same build that serves no development package to run no generated code: its engine
   Worker, started on plain `/player/` unnamed or under any name, and the one `/player/?package=absent`
   starts beside the route's notice, refuse a `prepare` that carries a build and load no package's build; nor does an
-  id that leads out of its package's endpoint (`..`) or an endpoint that redirects to another origin. It then
+  id that leads out of its package's address (`..`) or an address that redirects to another origin. It then
   starts the package, sees its wait in the host object of a gate variant (`--player-app`), hides the page, reads the
   keep from the store, reloads before the deadline, presses Continue and waits for the last line and the end dialog.
   Before that trial the same keep is made invalid in the store; the reloaded page must offer Start alone, whose click

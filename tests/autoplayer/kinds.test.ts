@@ -1,38 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { registerHooks } from "node:module";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import test, { after } from "node:test";
-import { pathToFileURL } from "node:url";
+import test from "node:test";
 
-import { playScript } from "../../autoplayer/play.js";
 import type { Report } from "../../autoplayer/report.js";
-
-const root = mkdtempSync(join(tmpdir(), "kinds-"));
-after(() => rmSync(root, { recursive: true }));
-
-// Each 4242 of a script played here is a text once its program runs, as if the compiler had let a text through there,
-// and each 4243 is 1.5. A text of the program can quote the line, so one in a text stays.
-const hooks = registerHooks({
-  load(url, context, next) {
-    const loaded = next(url, context);
-    if (!url.startsWith(pathToFileURL(root).href)) return loaded;
-    const source = String(loaded.source).replaceAll(/"(?:[^"\\]|\\.)*"|\b424[23]\b/gu, (found) =>
-      found === "4242" ? '"let through"' : found === "4243" ? "1.5" : found,
-    );
-    return { ...loaded, source };
-  },
-});
-after(() => hooks.deregister());
-
-async function played(source: string, steps = 60): Promise<Report> {
-  const folder = mkdtempSync(join(root, "script-"));
-  const path = join(folder, "main.tease");
-  writeFileSync(path, source);
-  const options = { seconds: 30, steps, seed: 1, patience: 20_000, off: new Set<string>() };
-  return playScript(path, folder, options);
-}
+import { played } from "../helpers/autoplayer/let-through.js";
 
 /** Each place that held several kinds, with each kind and the line that brought it; `*` where GOD had put it in. */
 const told = ({ kinds }: Report): string[] =>

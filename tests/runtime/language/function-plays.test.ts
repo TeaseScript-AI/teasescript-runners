@@ -178,7 +178,8 @@ test("a callee changes its own copies of its arguments, also through a waiting d
       '  return "${items.join(",")}|${entries["a"].join(",")}|${entries.contains("b")}|${nested.inner.values.join(",")}|${again.join(",")}"',
       "}",
       "say change(numbers, table, record, numbers)",
-      'say "${numbers.join(",")}|${table["a"].join(",")}|${table.contains("b")}|${record.inner.values.join(",")}"',
+      // (drawn, so that the compiler does not know the key)
+      'say "${numbers.join(",")}|${table["a"].join(",")}|${table.contains(["b"].random)}|${record.inner.values.join(",")}"',
       "exit",
     ].join("\n"),
     through(1),
