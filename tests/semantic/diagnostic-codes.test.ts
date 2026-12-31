@@ -35,6 +35,7 @@ const OWNER_SOURCES: Readonly<Record<DiagnosticOwner, readonly string[]>> = {
     "authored-presentation.ts",
     "handle-members.ts",
     "type-inference/core/",
+    "type-inference/missing-names.ts",
   ],
   compiler: ["compiler.ts", "image-catalog.ts", "day-waits.ts", "short-circuit-warnings.ts"],
   lowering: ["compiler/"],
