@@ -67,7 +67,6 @@ const ASK_EXAMPLES: ReadonlyMap<InteractionExpression["interactionKind"], string
   string
 >([
   ["password", 'askPassword "Code?", hint: "Four digits"'],
-  ["boolean", 'askBoolean "Ready?", yesText: "Sure!", noText: "No, thanks"'],
   ["booleans", 'askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]'],
   ["form", 'askForm "About you", fields: { age: 30 }'],
 ]);
@@ -96,8 +95,8 @@ export function askOtherEquals(
 
 /** `askChoice "Slow": 1`, whose order the parser cannot judge. */
 export const CHOICE_VALUE_FIRST = `In an askChoice, the value of a button stands first, then ':' and then its text, as in 'askChoice 1: "Slow", 2: "Fast"'.`;
-/** `askChoice -6: "Slower"` (V30 §19 has a name or a numeric literal there). */
-export const CHOICE_OTHER_VALUE = `In an askChoice, only a name or a number without a sign can stand before ':'. Write a button with another value as an object, as in 'askChoice { value: -6, text: "Slower" }, 6: "Faster"'.`;
+/** `askChoice -6: "Slower"` (V30 §19 has a name, a numeric literal, `true` or `false` there). */
+export const CHOICE_OTHER_VALUE = `In an askChoice, only a name, a number without a sign, true or false can stand before ':'. Write a button with another value as an object, as in 'askChoice { value: -6, text: "Slower" }, 6: "Faster"'.`;
 
 export const WAIT_OPTION =
   "Give 'wait' a duration directly, as in 'wait 5 s'. It takes no named options. Another statement stands on a line of its own.";

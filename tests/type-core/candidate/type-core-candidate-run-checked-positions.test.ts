@@ -662,16 +662,9 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
       ],
     ]),
   ),
-  "interactionExpression askBoolean.question": fieldText("let r = askBoolean (_)", "askBoolean"),
-  "interactionExpression askBoolean.yesText": fieldText(
-    'let r = askBoolean "Q?", yesText: (_)',
-    "askBoolean",
-    () => ["Q?"],
-  ),
-  "interactionExpression askBoolean.noText": fieldText(
-    'let r = askBoolean "Q?", noText: (_)',
-    "askBoolean",
-    () => ["Q?"],
+  "interactionExpression askChoice.question": fieldText(
+    'let r = askChoice "A", "B", message: (_)',
+    UNSETTLED,
   ),
   "interactionExpression askForm.question": fieldText(
     'let r = askForm((_), fields: { n: { type: "integer", value: 1 } })',
@@ -1389,11 +1382,18 @@ function played(plan: InstructionPlan, hostValue: SerializableRuntimeValue, wait
   };
 }
 
+/** Positions where an unsettled value is an error, so that only a possible `null` lifts there. */
+const NULL_ONLY: ReadonlySet<string> = new Set([
+  // ("the only option of askChoice is a list or set …" and "an only option that brings null …" play it, V30 §20)
+  "interactionExpression askChoice.only",
+]);
+
 test("every position the route plans past with TSV078 has its witness, and no other (#5691)", () => {
   const lifted = Object.entries(OPERAND_POSITIONS).flatMap(([kind, positions]) =>
     Object.keys(positions)
       .filter((position) => runCheckedPosition(kind, position))
-      .map((position) => `${kind} ${position}`),
+      .map((position) => `${kind} ${position}`)
+      .filter((position) => !NULL_ONLY.has(position)),
   );
   assert.deepEqual(lifted.sort(), Object.keys(WITNESSES).sort());
 });

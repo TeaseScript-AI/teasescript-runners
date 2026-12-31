@@ -23,7 +23,7 @@ function program(k, a) {
     lines.push(
       `let second = {${many(k, (i) => `f${i}: ${sources === "same" || i % 2 ? "1" : "2.5"}`, ", ")}}`,
     );
-  if (where === "loop") lines.push('let flag = askBoolean "flag"', "while flag {");
+  if (where === "loop") lines.push('let flag = askChoice "flag"', "while flag {");
   const source = (i) => (sources !== "one" && i % 2 ? "second" : "payload");
   if (depth >= 2) lines.push(many(k, (i) => `let q${i} = ${source(i)}`));
   if (depth >= 1) lines.push(many(k, (i) => `let p${i} = ${depth >= 2 ? `q${i}` : source(i)}`));
@@ -91,5 +91,5 @@ export const recorded = {
     ],
   ],
   sources: 2305,
-  sha256: "bebf62df0687faf26ee9f4a2f74f729992fdd04cb7f88dac2802b98afb706b01",
+  sha256: "1f2dc8b9692b5975c24d7052a6d782886a53fe3c230866a14318482f7348670e",
 };

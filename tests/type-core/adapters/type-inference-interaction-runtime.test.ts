@@ -98,7 +98,7 @@ function partKinds(value: SerializableRuntimeValue): Record<string, ValueKind> {
 
 test("a labelled choice settles to its label", () => {
   // fact `string{"one"}`.
-  const r = answered(asked('let r = askChoice one: "a"\nexit'), "choice", {
+  const r = answered(asked('let r = askChoice one: ["a"]\nexit'), "choice", {
     kind: "selectedOption",
     optionIndex: 0,
   });
@@ -108,7 +108,7 @@ test("a labelled choice settles to its label", () => {
 
 test("a choice object settles to its value, written alone or as an element of a written list", () => {
   // fact `integer{1}`, for the object as a written element and written alone.
-  for (const options of ['{ text: "A", value: 1 }', '[{ text: "A", value: 1 }]']) {
+  for (const options of ['{ text: "A", value: 1 }, 2', '[{ text: "A", value: 1 }]']) {
     const r = answered(asked(`let r = askChoice ${options}\nexit`), "choice", {
       kind: "selectedOption",
       optionIndex: 0,

@@ -24,6 +24,9 @@ const OPTIONS: readonly ItemTag[] = [...CHOICE_VALUES, "object", "list", "set"];
 /** An element of a list or set option: a choice value or a choice object. */
 const ELEMENTS: readonly ItemTag[] = [...CHOICE_VALUES, "object"];
 
+/** The only option of a choice: a list or set, whose elements give the buttons. */
+const ONLY_OPTION: readonly ItemTag[] = ["list", "set"];
+
 /**
  * TSV029 (V30 §19): what each button of an `askChoice` returns, by its known kinds. All choice values, quiet; none, all
  * definite and the button certain to exist and return that part, an error; else, an unknown value included, a warning
@@ -35,7 +38,8 @@ export function choiceValues(
   c: Extract<ValueConstraint, { readonly kind: "operation" }>,
   node: FlowNode,
 ): void {
-  const options = c.evidence?.kind === "choice" ? c.evidence.options : [];
+  const choice = c.evidence?.kind === "choice" ? c.evidence : null;
+  const options = choice?.options ?? [];
   const { program } = walk.pass;
   const check = (
     value: PlaceId | null,
@@ -101,6 +105,34 @@ export function choiceValues(
   };
   const selected = (object: ChoiceObjectEvidence): void =>
     check(object.value ?? object.text, CHOICE_VALUES, "value");
+  // whether the only option may be a list or set; any other kind is an error, one that is not known too, so that the
+  // source shows whether it asks a question or offers buttons (V30 §20). `null` beside one is the null rule's to say, at
+  // its operand's row
+  const givesButtons = (value: PlaceId): boolean => {
+    const quiet = quietKinds(walk, value);
+    if (quiet !== null && quiet.every((tag) => ONLY_OPTION.includes(tag))) {
+      walk.skip(value);
+      return true;
+    }
+    program.work.charge("checks");
+    const kinds = domainItems(walk, value, node, []).map((item) => item.tag);
+    // (a kind no option may have gets every option's error)
+    if (kinds.length > 0 && kinds.every((tag) => tag !== "unknown" && !OPTIONS.includes(tag))) {
+      check(value, OPTIONS, "option");
+      return false;
+    }
+    const others = kinds.filter((tag) => !ONLY_OPTION.includes(tag));
+    const known = others.every((tag) => tag === "null");
+    if (known && (others.length === 0 || others.length < kinds.length)) return true;
+    error(
+      walk,
+      "operator",
+      ownSpan(walk, value, c.site),
+      { rule: "choice", part: "only", ...(choice?.asked === undefined ? {} : { asked: true }) },
+      kinds,
+    );
+    return false;
+  };
   // a choice object the options hold without writing it, below `at`, as `choiceItems` reads its buttons: per record
   // alternative its `value`, else its `text`; a key with a store below it by its key. A misfit is certain only where
   // every button returns that part: none where some record has the other, or where `mixed` says that the option may hold
@@ -135,8 +167,10 @@ export function choiceValues(
   };
   c.arguments.forEach((argument, index) => {
     const option = options[index];
-    if (option?.label !== undefined && option.label !== null) return;
     const content = option?.content;
+    const only = options.length === 1 && content?.kind !== "list" && content?.kind !== "set";
+    if (only && !givesButtons(argument)) return;
+    if (option?.label !== undefined && option.label !== null) return;
     if (content?.kind === "object") {
       selected(content.object);
       return;
@@ -154,7 +188,7 @@ export function choiceValues(
     }
     // a computed option: a value, a choice object, or a list or set of them (an unknown one owes its option's check,
     // which the runtime makes of its buttons too)
-    check(argument, OPTIONS, "option");
+    if (!only) check(argument, OPTIONS, "option");
     const kinds = domainItems(walk, argument, node, []);
     if (kinds.some((item) => item.tag === "object"))
       held(argument, [], !kinds.every((item) => item.tag === "object"));
