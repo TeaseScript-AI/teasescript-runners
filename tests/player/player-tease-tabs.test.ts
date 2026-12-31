@@ -2,12 +2,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import type { Entry, RoomPrepared } from "../../player/persistence/player-data/contract.js";
 import type { Cut, Room } from "../../player/persistence/player-data/database.js";
-import {
-  type Choice,
-  type Play,
-  teaseTabs,
-  type View,
-} from "../../player/vue/src/parent/ownership.js";
+import { type Play, teaseTabs, type View } from "../../player/vue/src/parent/ownership.js";
 import { cardOf } from "../../player/vue/src/parent/tab-message.js";
 import { TabLocks } from "../helpers/player/tab-locks.js";
 
@@ -65,8 +60,6 @@ function play(claims: (() => Promise<number>)[] = [], shared = true) {
     failCopy: false,
     /** The most frames live at once. */
     mostLive: 0,
-    /** Each choice whose session its room refused, as the page was told. */
-    refused: new Array<Choice>(),
     get prepared() {
       return prepared.value;
     },
@@ -81,7 +74,6 @@ function play(claims: (() => Promise<number>)[] = [], shared = true) {
       return claims.shift()?.() ?? Promise.resolve((epochs += 1));
     },
     keptRevision: async (room) => (room === "debug" ? record.debugKept : record.kept),
-    refused: (choice) => void record.refused.push(choice),
     sourceCut() {
       // Read as it begins, as the database's read transaction is ordered then.
       record.sourceReads.push(record.holder());
@@ -549,25 +541,19 @@ test("a room is shown and begins only at its ready; Back before it is a cancella
   assert.equal(a.live().length, 0);
 });
 
-test("a room that answers changed or refused goes without beginning, and the tab shows the hallway; only of a refused one is the page told which choice it was", async (t) => {
+test("a room that answers changed goes without beginning, and the tab shows the hallway", async (t) => {
   const time = clock(t);
-  for (const outcome of ["changed", "refused"] as const) {
-    const room = play();
-    room.record.prepared = outcome;
-    const a = tab(new TabLocks(), "A", room, null);
-    await time.until(() => a.view() === "hallway", "A shows the hallway");
-    a.act("continue");
-    await time.until(
-      () => a.record.frames.length === 1 && a.live().length === 0 && a.view() === "hallway",
-      "A shows the hallway",
-    );
-    const { begins, entry, kept } = a.record.frames[0]!;
-    assert.equal(begins, 0);
-    assert.deepEqual(
-      a.record.refused.map((choice) => [choice.entry, choice.kept]),
-      outcome === "refused" ? [[entry, kept]] : [],
-    );
-  }
+  const locks = new TabLocks();
+  const room = play();
+  room.record.prepared = "changed";
+  const a = tab(locks, "A", room, null);
+  await time.until(() => a.view() === "hallway", "A shows the hallway");
+  a.act("restart");
+  await time.until(
+    () => a.record.frames.length === 1 && a.live().length === 0 && a.view() === "hallway",
+    "A shows the hallway",
+  );
+  assert.equal(a.record.frames[0]!.begins, 0);
 });
 
 test("a room that answers failed goes without beginning; Try again repeats the player's choice; after a room closed as it played, it shows the hallway and repeats no Restart", async (t) => {

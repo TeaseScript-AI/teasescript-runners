@@ -28,6 +28,7 @@ import {
   write,
   writeLibrary,
 } from "./compiler-replay/test-fixtures.mjs";
+import { parse, STEPS } from "./compiler-replay.mjs";
 import { submissions } from "./compiler-replay/submit.mjs";
 import { evidenceReportStep } from "./compiler-replay/evidence-inputs.mjs";
 
@@ -50,8 +51,6 @@ test("a step the tool does not have, or one missing its arguments or an option's
     ),
     // (an option's value a step checks itself)
     ["evidence", "b", "h", "--owner", "o", "--memory", "0"],
-    // (an option of other steps, which would else be dropped)
-    ["submit", "b", "h", "--owner", "o", "--for", "review"],
     // (a purpose the queue takes, but for a landing's own runs)
     ["messages", "b", "h", "--owner", "o", "--for", "landing"],
   ]) {
@@ -82,6 +81,84 @@ test("a step the tool does not have, or one missing its arguments or an option's
       message: `no record of what p queued: ${manifest}; evidence-report reads a campaign \`evidence\` queued, collect one \`submit\` queued`,
     },
   );
+});
+
+test("an option a step does not know, or another step's, is a usage error that names it and those the step takes, before the step runs, and so is a word too many (#9499)", () => {
+  const mistyped = [
+    "crossing",
+    "f.mjs",
+    "HEAD",
+    "HEAD",
+    "--owner",
+    "o",
+    "--two-tree",
+    "x",
+    "--dry",
+  ];
+  for (const [option, args] of [
+    ["--two-tree", mistyped],
+    ["--dry", ["rerun-stalls", "p", "b", "h", "--owner", "o", "--dry"]],
+    ["--dry", ["plan-checks", "plan.json", "--dry"]],
+  ]) {
+    const [step] = args;
+    const { status, stderr } = spawnSync(process.execPath, [tool, ...args], { encoding: "utf8" });
+    const its = STEPS[step].takes;
+    const said = `compiler-replay: ${step} takes no ${option}; ${its === "" ? "it takes no option" : `its options: ${its}`}\nusage: node tools/compiler-replay.mjs ${step} `;
+    assert.equal(status, 2, stderr);
+    assert.equal(stderr.slice(0, said.length), said);
+  }
+  const words = ["submit", "b", "h", "extra", "--owner", "o", "--dry"];
+  const { status, stderr } = spawnSync(process.execPath, [tool, ...words], { encoding: "utf8" });
+  assert.equal(status, 2, stderr);
+  assert.match(
+    stderr,
+    /^compiler-replay: submit takes no extra; words beside its options: at most 2\nusage: /u,
+  );
+});
+
+test("each step takes the words and every option that its lines in the header show, and a queue job's step those the job gives it (#9499)", () => {
+  // (the steps that a job runs, which the header does not show: their commands in bundles, aside, facts and package-changes)
+  const shown = new Map([
+    ["run-shards", " rings-0of1 true..."],
+    ["aside-run", " b h rows.jsonl declare.json plan.json stored.json aside.jsonl"],
+    ["facts-compile", ""],
+    [
+      "package-messages",
+      " p.jsonl --root k --tree base=b --tree head=h --timeout 9 --memory 9 --within 9",
+    ],
+    ["package-messages-compile", ""],
+  ]);
+  let step;
+  for (const line of readFileSync(tool, "utf8").split("\n")) {
+    const first = /^\/\/ {3}node tools\/compiler-replay\.mjs (\S+)(.*)/u.exec(line);
+    if (first !== null) shown.set((step = first[1]), first[2]);
+    // (its synopsis goes on in lines of options; what follows is prose and the example)
+    else if (step !== undefined && /^\/\/ {5}(?:\[|--)/u.test(line))
+      shown.set(step, `${shown.get(step)} ${line.slice(7)}`);
+    else step = undefined;
+  }
+  assert.deepEqual([...shown.keys()].sort(), Object.keys(STEPS).sort());
+  const pair = `${jobId("a", 0)}=${jobId("b", 0)}`;
+  for (const [name, synopsis] of shown) {
+    const words = synopsis
+      .replaceAll("<job>=<job>", pair)
+      .matchAll(/(--[a-z-]+)(?: ([^\s[\]|()-][^\s\])|]*))?/gu);
+    const given = [...words].map(([, option, value]) => [option, value].filter(Boolean));
+    const beside = synopsis
+      .split(/ \[?--| \| /u, 1)[0]
+      .split(" ")
+      .filter(Boolean);
+    const { positional, options } = parse(name, [...beside, ...given.flat()]);
+    assert.deepEqual(positional, beside);
+    assert.equal(
+      STEPS[name].words,
+      beside.some((word) => word.endsWith("...")) ? Infinity : beside.length,
+      name,
+    );
+    const read = Object.keys(options).filter((key) => key !== "replace" || options.replace.length);
+    const named = new Set(given.map(([option]) => option.slice(2)));
+    assert.deepEqual(read.sort(), [...named].sort(), name);
+  }
 });
 
 /**

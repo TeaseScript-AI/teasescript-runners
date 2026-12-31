@@ -65,6 +65,8 @@ test("dict keys keep source order, replacement in place, stored nulls, and their
         'say notes.get("quiet", default: "unset")',
         "exit",
       ].join("\n"),
+      // (the two names that no line stores)
+      { warnings: ["TSV081", "TSV081"] },
     ),
     [
       'dict{ "2": "two", "10": "ten", "1": "one", "x": "x2", "y": "y" }',
@@ -94,6 +96,8 @@ test("a lookup evaluates the default only for a missing key and fails for a key 
     "    return text",
     "}",
     'let d = dict{ a: "kept" }',
+    // (a key the compiler does not know, so that it says nothing of the names below)
+    'd[["a"].random] = "kept"',
   ].join("\n");
   assert.deepEqual(
     says(
@@ -171,6 +175,7 @@ test("a wide literal and a large dict a script builds keep every key in order an
       'say counts["k0"]',
       "exit",
     ].join("\n"),
+    { warnings: ["TSV081"] },
   );
   assert.equal(result.failure, null);
   assert.deepEqual(result.said, [
@@ -343,6 +348,7 @@ test("a copy of a dict and the dict it came from change apart", () => {
         "say a == dict{ y: 20, x: 1 }",
         "exit",
       ].join("\n"),
+      { warnings: ["TSV081", "TSV081"] },
     ),
     [
       "true",
