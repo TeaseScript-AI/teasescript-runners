@@ -15,7 +15,7 @@ export function expressionPlanChildren(expression: ExpressionPlan): readonly Exp
     case "duration":
     case "calendarDuration":
     case "identifier":
-    case "sessionValue":
+    case "debugMode":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":
@@ -69,7 +69,7 @@ export function pathStep(expression: ExpressionPlan): PathStepPlan | null {
     case "duration":
     case "calendarDuration":
     case "identifier":
-    case "sessionValue":
+    case "debugMode":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":
@@ -110,7 +110,7 @@ export function heldRoot(
     case "regex":
     case "duration":
     case "calendarDuration":
-    case "sessionValue":
+    case "debugMode":
     case "playerProfileField":
     case "temporary":
     case "list":
@@ -156,7 +156,7 @@ export function temporaryRead(expression: ExpressionPlan): number | null {
     case "duration":
     case "calendarDuration":
     case "identifier":
-    case "sessionValue":
+    case "debugMode":
     case "playerProfileField":
     case "list":
     case "set":
@@ -200,7 +200,7 @@ export function callTarget(callee: ExpressionPlan): CallTarget {
     case "regex":
     case "duration":
     case "calendarDuration":
-    case "sessionValue":
+    case "debugMode":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":
@@ -253,7 +253,7 @@ export function conditionalExpressionPlanChildren(
     case "duration":
     case "calendarDuration":
     case "identifier":
-    case "sessionValue":
+    case "debugMode":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":
@@ -315,7 +315,7 @@ export function storedLoad(expression: ExpressionPlan): StorageLoadExpressionPla
     case "duration":
     case "calendarDuration":
     case "identifier":
-    case "sessionValue":
+    case "debugMode":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":
@@ -357,7 +357,7 @@ export function methodReceiver(expression: ExpressionPlan): PreparedReferenceExp
     case "duration":
     case "calendarDuration":
     case "identifier":
-    case "sessionValue":
+    case "debugMode":
     case "playerProfileField":
     case "temporary":
     case "preparedReference":

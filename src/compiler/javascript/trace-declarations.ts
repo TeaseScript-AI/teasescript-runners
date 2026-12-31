@@ -149,7 +149,7 @@ const EXPRESSION_TRACE: { readonly [K in ExpressionPlan["kind"]]: Row } = {
     },
     excluded: { speaker: "the contextual speaker, which the say or the declaration sets" },
   },
-  sessionValue: FRAMED,
+  debugMode: FRAMED,
   playerProfileField: FRAMED,
   list: FRAMED,
   object: FRAMED,

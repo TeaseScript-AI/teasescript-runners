@@ -19,8 +19,7 @@ export function amountLiteral<T extends AmountLiteral>(parser: Parser, literal: 
 }
 
 function finite(literal: AmountLiteral): boolean {
-  // (one that reads as no number, such as `1e` or `2.0.0`, has the lexer's error)
-  if (literal.kind === "numberLiteral") return literal.value !== Infinity;
+  if (literal.kind === "numberLiteral") return Number.isFinite(literal.value);
   const { value } = literal.amount;
   const count = literal.calendar
     ? CALENDAR_UNIT_FACTS[literal.unit].count

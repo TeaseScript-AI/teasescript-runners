@@ -667,7 +667,7 @@ test("the plan's lazy parts are the right side of and, or and otherwise, a load'
     duration: true,
     calendarDuration: true,
     identifier: true,
-    sessionValue: true,
+    debugMode: true,
     testedPath: true,
     playerProfileField: true,
     list: true,

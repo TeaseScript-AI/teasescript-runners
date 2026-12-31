@@ -86,7 +86,7 @@ const SOURCE: Partial<Record<Look["kind"], RegExp>> = {
   // (what is kept of an expression of any kind, as of a call or of an operand before one that waits)
   temporary: /./u,
   preparedReference: /./u,
-  sessionValue: /./u,
+  debugMode: /./u,
   playerProfileField: /./u,
   unary: /^unaryExpression$/u,
   unit: /^unitExpression$/u,

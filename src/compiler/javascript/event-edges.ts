@@ -49,7 +49,7 @@ function emits(expression: ExpressionPlan): boolean {
       case "duration":
       case "calendarDuration":
       case "identifier":
-      case "sessionValue":
+      case "debugMode":
       case "playerProfileField":
       case "temporary":
       case "preparedReference":

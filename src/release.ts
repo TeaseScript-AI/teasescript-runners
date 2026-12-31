@@ -8,16 +8,6 @@ export function isOwnRelease(text: string): boolean {
   return isRelease(text) && compareReleases(text, "0") > 0;
 }
 
-/** The operators that compare two releases, each by `compareReleases`. */
-export const RELEASE_COMPARISONS: ReadonlySet<unknown> = new Set([
-  "==",
-  "!=",
-  "<",
-  "<=",
-  ">",
-  ">=",
-]);
-
 /**
  * Which of two releases comes first: below 0 for `left`, above 0 for `right`, and 0 where they are the same. Part by part
  * from the left, each as a whole number of any length; a part that is not there counts as 0. Both are `isRelease`.

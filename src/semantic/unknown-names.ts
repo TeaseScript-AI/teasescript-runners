@@ -2,7 +2,7 @@ import type { Block, Expression, Identifier, LetStatement, Statement } from "../
 import { isDictMethod } from "../dict-operations.js";
 import { expressionChildren } from "../expression-children.js";
 import { isAnyHandleMethod } from "../handle-members.js";
-import { BUILT_IN_VALUES, COMMANDS } from "../language-facts.js";
+import { COMMANDS } from "../language-facts.js";
 import { isListMethod } from "../list-methods.js";
 import { nearestEngineName } from "../nearest-name.js";
 import type { SemanticValidator } from "../semantic.js";
@@ -28,7 +28,7 @@ const ENGINE_VALUES: ReadonlyMap<string, NamedKind> = new Map([
   ["true", "value"],
   ["false", "value"],
   ["null", "value"],
-  ...Array.from(BUILT_IN_VALUES.keys(), (name): [string, NamedKind] => [name, "value"]),
+  ["debugMode", "value"],
   [PLAYER, "speaker"],
   ["playerProfile", "profile"],
 ]);

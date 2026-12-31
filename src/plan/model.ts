@@ -3,12 +3,11 @@ import type { ConstantWrite } from "../constant-rules.js";
 import type { FileConversion } from "../conversions.js";
 import type { StoredCalendarDuration, StoredDuration, WholeMilliseconds } from "../duration.js";
 import type { LazyDefaultOperation } from "../lazy-defaults.js";
-import type { SessionValueName } from "../language-facts.js";
 import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 117;
+export const INSTRUCTION_PLAN_VERSION = 116;
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -1131,7 +1130,7 @@ export type ExpressionPlan =
   | DurationExpressionPlan
   | CalendarDurationExpressionPlan
   | IdentifierExpressionPlan
-  | SessionValueExpressionPlan
+  | DebugModeExpressionPlan
   | PlayerProfileFieldExpressionPlan
   | ListExpressionPlan
   | ObjectExpressionPlan
@@ -1190,10 +1189,9 @@ export interface IdentifierExpressionPlan extends ExpressionPlanBase {
   readonly name: string;
 }
 
-/** A read of a protected value that the session holds, by its name (V30 §38, §41). */
-export interface SessionValueExpressionPlan extends ExpressionPlanBase {
-  readonly kind: "sessionValue";
-  readonly name: SessionValueName;
+/** A read of the protected `debugMode`: the session's current Debug state, which the host sets (`setDebugMode`). */
+export interface DebugModeExpressionPlan extends ExpressionPlanBase {
+  readonly kind: "debugMode";
 }
 
 /** A read of a person field of the player profile, which the host gives at the start (V30 §37). */
@@ -1506,8 +1504,6 @@ export interface BinaryExpressionPlan extends ExpressionPlanBase {
     | "otherwise";
   readonly left: ExpressionPlan;
   readonly right: ExpressionPlan;
-  /** For a comparison with `lastVersion`: its two sides are versions as text, and compare as such (V30 §41). */
-  readonly versions?: true;
   /**
    * For `otherwise`, the fallback's check where it is selected (ADR 0021 rule 7.1): a value other than `null` that does
    * not fit fails with `TSR058` at the fallback. On a call it checks the selected `default:` instead, in place of the
