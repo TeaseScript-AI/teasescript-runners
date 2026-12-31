@@ -9,7 +9,7 @@ kinds, operations, projections, presence of properties, narrowing and guards.
 
 **A read below an element step follows the literal's own structure only.**
 
-**Rule.** An element read (`xs.first`, `xs.last`, `xs.random`, `xs[i]`, `d[key]`, and a path through them) projects
+**Rule.** An element read (`xs.first`, `xs.last`, `xs.random()`, `xs[i]`, `d[key]`, and a path through them) projects
 through the element step over the literal's own structure only:
 
 - an element that is a literal contributes its own kind (`[1.5, 2.5].first` is a definite number;
@@ -684,7 +684,7 @@ written on a record literal read through its cell, found by the literal's own ke
 and on through each further such copy), a later store of another proved kind is refused where it stands, and each
 store of outside data, an earlier one included, is checked where it lands, read or not (#4007, #3986, #4029). Not
 followed, keeping `main`'s answer: a copy out of a collection's element or an index's selection (#5037), through
-`otherwise` or a `load`'s default (#5038); a property `length`, `first`, `last` or `random`,
+`otherwise` or a `load`'s default (#5038); a property `length`, `first`, `last` or `random()`,
 `element` after a selected cell, or a step's name in a selected cell's destination path (#5054); and a literal's
 selection through an unwritten `let`'s sole initializer (#5058). Along one walk from a test's path,
 discovery declines by name, at the closing store, where the same steps are put before the path at the same place on
@@ -1170,7 +1170,7 @@ runtime's.
 **A local object literal's own field named like a built-in member is its property.**
 
 **Rule.** This changes F11's dispatch by receiver. A projection whose step the base dispatch takes as a selection
-(`first`, `last`, `random`), a dict's `values` or `keys`, a declared member or a `length` reads the receiver's own
+(`first`, `last`), a dict's `values` or `keys`, a declared member or a `length` reads the receiver's own
 property of that name where the receiver is an object literal, or a read of an unwritten local `let` whose one whole
 store is its initializer and which reaches an object literal through such copies; a list, set or dict literal reached
 so keeps the base dispatch. The request's table is certified once, before its first pass. Any other receiver of such a
@@ -1213,6 +1213,9 @@ object source, as an object literal is.
 
 **Changed by [r4-488](stops-and-finishing.md#r4-488)** for the completion: none runs, so none loses the roots'
 obligations.
+
+**Changed by [r4-581](#r4-581)** as a whole: each read is resolved by its own receiver; no table is certified for a
+request, no use of the value read is excluded, and no base dispatch or screen runs beside it.
 
 ### r4-484
 
@@ -1774,7 +1777,7 @@ whose value has no add gives the member error. Outside data it brings into a lit
 a write of that `let` at its path ([r4-509](admission.md#r4-509)).
 
 **Reason.** V30 §§12 and 16: a list's element, a dict's entry, an object's property and a list's `first`, `last` and
-`random` keep a change, and the variable keeps its type. A set's member and a dict's `values` and `keys` are copies,
+`random()` keep a change, and the variable keeps its type. A set's member and a dict's `values` and `keys` are copies,
 whose change the analysis would let reach the source's items.
 
 **Source.** #3706 (page 104890, look 104927, decision 104930), 2026-12-13.
@@ -1886,7 +1889,7 @@ value is read from, which a test does not declare.
 object source, as an object literal is.
 
 **Rule.** This extends [r4-483](#r4-483). The answer of an `askForm` whose author wrote `fields:` as an object in place
-(through parentheses) with a field named `first`, `last` or `random` is an object source for r4-483's table, as an
+(through parentheses) with a field named `first` or `last` is an object source for r4-483's table, as an
 object literal is: its receivers, use guard, kept bindings, frozen table and per-pass confirmation apply unchanged, and
 under the table a read of the field is the form's own field, typed by its descriptor (V30 §20). Whether an ask is such
 a form is read on the source as its author wrote it, never on the analysis's view, where an identity call around the
@@ -1901,6 +1904,9 @@ check. The table gives the form's field what a field named `p` owes; the refusal
 receiver the table does not cover, which is #5346's residual.
 
 **Source.** #5346 (page 110501, look 110536, repair 110621, decision 110628), 2026-12-14.
+
+**Changed by [r4-581](#r4-581)** as a whole: a form is an object like any other, and its ask is never refused for the
+name of a field.
 
 ### r4-519
 
@@ -1936,7 +1942,7 @@ its store reaches no item of the dict, and the refusal guarded nothing.
 **Source.** #6567 (page 112492, look 112520, decision 112524, final review 113694, ruling 113743), 2026-12-15.
 
 **Bounded by:** a store through a dict's list loses its own error beside TSV067 (#6788); a change through a set's
-`first`, `last` or `random` keeps its target and the refusal (#6567).
+`first`, `last` or `random()` keeps its target and the refusal (#6567).
 ### r4-520
 
 **A test of an identity call's result is read from the source: a call, so it narrows, proves and marks nothing.**
@@ -2557,7 +2563,7 @@ What keeps its warning and the runtime's check: a receiver that may hold another
 property (#2768), and a property V30 gives the kind that is not built (a permanent button's `disabled`, #1111). Without
 any diagnostic, as before: a store through a call's result that may hold several kinds, since its call may bring the
 right one (#2768), and a store through a member or an element of a literal written in place
-(`[a, b].random.text = "A"`) or of a dict's `values` (`d.values[0].text = "A"`, #6816).
+(`[a, b].random().text = "A"`) or of a dict's `values` (`d.values[0].text = "A"`, #6816).
 
 **Reason.** V30 §27: "Unknown handle members are compile errors when the handle's variable is initialized from `timer
 async`, also through a copy of the handle"; §15 makes a read or store an error "when every receiver it can reach lacks
@@ -2665,3 +2671,34 @@ The analysis then checks the receiver, and what the options' values and the name
 that the call is not supported. A property's name in a variable could not be told as misspelled (V30 §16).
 
 **Source.** #9458 (the coordinator's answers, comment 197908) and #9470, 2026-12-30.
+
+### r4-581
+
+**A read of a field named like a built-in member is the object's own wherever its receiver holds only objects.**
+
+**Changes [r4-483](#r4-483)** as a whole: each read is resolved by its own receiver; no table is certified for a
+request, no use of the value read is excluded, and no base dispatch or screen runs beside it.
+
+**Changes [r4-518](#r4-518)** as a whole: a form is an object like any other, and its ask is never refused for the
+name of a field.
+
+**Rule.** Before a pass walks the program it asks, for each read whose step the name alone takes as a selection, a
+dict's `values` or `keys`, a declared member or a `length`, what the receiver holds. Where it holds only objects, `null`
+aside, the read is the object's own property; elsewhere the name's step stays. A place whose stores are checked holds
+what admission admits there (#1275's rule for stores), so also where outside data is stored in it. A parameter without a
+written type and a value that no place holds have only their own kinds, and one that is not known keeps the name's step.
+A receiver known only through reads not yet resolved counts as an object once, and the next analysis confirms or drops
+it. A pass whose receivers own other reads than it was made with ends there, and an analysis with those starts, on an
+allowance of its own; the question itself is counted apart, up to an allowance of its own. A read enters at most twice,
+so the analyses end, and one dropped after that keeps the name's step, whose checks hold for any receiver.
+
+**Reason.** The runtime reads an object's own field of any name as its property (V30 §§12, 13, 15; ADR 0021 rules 1.3,
+1.4, 5.4). A table for the whole request gave one read that it could not place, or one use that it did not list, a say
+over every other: right scripts got false warnings, lost errors or did not compile. #3979's design chose it for its
+cost on long chains; taking an unresolved receiver as an object first makes the number of analyses independent of a
+chain's length.
+
+**Source.** #9605 and #5346 (the coordinator's rulings 203314 and 203571 on the builder's plan 203560), 2026-12-31.
+
+**Bounded by:** a script with such a field has its field's types to check, so its analysis can be larger than one that
+read the field as a list's, and a script just within the work limit can pass it.

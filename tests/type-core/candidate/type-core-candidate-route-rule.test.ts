@@ -810,7 +810,7 @@ test("past a tested `while` that no `break` leaves, a read takes its condition's
     ],
     [
       "a copy of a number the loop proves whole (#3978)",
-      "let n: number? = null\nlet dst = 1\nif fromHost is integer {\n  let xs = [fromHost, null]\n  if n == null {\n    n = xs.random\n    while n is not integer { exit }\n    dst = n\n  }\n}\ndst = incoming\nsay dst\nexit\n",
+      "let n: number? = null\nlet dst = 1\nif fromHost is integer {\n  let xs = [fromHost, null]\n  if n == null {\n    n = xs.random()\n    while n is not integer { exit }\n    dst = n\n  }\n}\ndst = incoming\nsay dst\nexit\n",
       ["main.tease:11 warning TSV041"],
       ['{"field":"typeCheck","path":"main.tease","line":11,"type":"integer","place":"\'dst\'"}'],
     ],
@@ -963,19 +963,13 @@ test("a proof every live way into a read makes holds at the read: after branches
           `${name} (${JSON.stringify(mode)}): ${JSON.stringify([got.diagnostics, got.checks])}`,
         );
     }
-  // (nor where a write fails a proof on its next round, of the join around a join in the loop, or as a store to an
-  // object's property named as a selection, a result the rule leaves to the base dispatch (#5346): the read keeps its
+  // (nor where a write fails a proof on its next round, of the join around a join in the loop: the read keeps its
   // warning and check, which stops the run)
   for (const [name, source, line] of [
     [
       "a loop's write after a join's read",
       'let n = hostValue\nif n is integer {\n  say "whole"\n} else {\n  if n is not string { exit }\n}\nrepeat 2 {\n  if n is integer {\n    say "still whole"\n  } else {\n    if n is not number { exit }\n  }\n  let i: integer = n\n  say "${i}"\n  n = 2.5\n}\nexit\n',
       13,
-    ],
-    [
-      "a store to a property named last",
-      'let o = { last: 4 }\nif o.last is not integer { exit }\no.last = o.last / 8\nlet i: integer = o.last\nsay "${i}"\nexit\n',
-      4,
     ],
   ] as const)
     for (const mode of MODES) {

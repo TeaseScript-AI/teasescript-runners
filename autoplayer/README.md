@@ -297,7 +297,7 @@ It counts the kinds in this table, so a script can still crash in another way.
 | `list[i]`, `dict[key]` | an index past the end or below 0; a key that is not there | the index; not the key |
 | changing `list[i]` | an index past the end or below 0 | no |
 | `list.removeAt(i)`, `dict.remove(key)` | the same as `list[i]` and `dict[key]` | the index; not the key |
-| `.random`, `.first`, `.last`, `removeFirst()`, `removeLast()`, a list's choices offered to the player | an empty list | yes |
+| `.random()`, `.first`, `.last`, `removeFirst()`, `removeLast()`, a list's choices offered to the player | an empty list | yes |
 | `text.substring()` | a position outside the text, an end before the start | yes |
 | `take()`, `takeLast()`, `repeat()`, `padStart()`, `padEnd()` | a count below 0; no text to pad with | the count |
 | `text.replace()`, `text.count()` | an empty text to look for | no |

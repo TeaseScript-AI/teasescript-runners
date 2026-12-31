@@ -554,7 +554,7 @@ export type StaticErrorRule = Exclude<StaticRule, StaticWarningRule>;
 /** The rule of a `StaticDiagnostic`, with the facts its sentence names. */
 export type StaticRule =
   /**
-   * V30 §12, ADR 0022 rule 6.4: a start value's random selection, `.random` of a value the analysis proves a list or set
+   * V30 §12, ADR 0022 rule 6.4: a start value's random selection, `random()` of a value the analysis proves a list or set
    * or a value it proves a list shown in `${…}` (#5939): the name pass's sentence (`startValueMessage`).
    */
   | { readonly rule: "start-value"; readonly owner: StartValueOwner; readonly use: StartValueUse }
@@ -966,7 +966,7 @@ export function provenanceOf(item: Item, detail: ContextDetail): Provenance {
 
 /**
  * The step a selection or index adds to a target: `entry`, a dict's value, when the receiver is a dict on
- * every run; else `element`, which every list or set element, `first`, `last`, `random`, `get` and `[i]` is.
+ * every run; else `element`, which every list or set element, `first`, `last`, `random()`, `get` and `[i]` is.
  */
 export function elementStep(receiver: readonly ItemTag[]): "element" | "entry" {
   const kinds = receiver.filter((tag) => tag !== "empty");

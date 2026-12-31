@@ -5301,10 +5301,10 @@
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
 {"kind":"actionRequested","sequence":1,"action":{"kind":"timer","actionId":1,"owningInstruction":0,"createdAtMs":0,"requestEventSequence":1,"timer":{"timerId":1,"state":"running","display":"visible","label":"Go","repeat":false,"persist":false,"handlerFunctionId":null,"range":null,"repeatDurationMs":null,"roundDurationMs":2000,"deadlineMs":2000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":8,"line":0,"column":8},"end":{"offset":28,"line":0,"column":28}}},
 {"kind":"actionRequested","sequence":2,"action":{"kind":"timer","actionId":2,"owningInstruction":3,"createdAtMs":0,"requestEventSequence":2,"timer":{"timerId":2,"state":"running","display":"hidden","label":null,"repeat":true,"persist":false,"handlerFunctionId":null,"range":null,"repeatDurationMs":1000,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":0,"overrunReported":false}},"span":{"start":{"offset":40,"line":1,"column":11},"end":{"offset":106,"line":1,"column":77}}},
-{"kind":"actionRequested","sequence":3,"action":{"kind":"timer","actionId":3,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":3,"timer":{"timerId":3,"state":"running","display":"visible","label":"Odd","repeat":true,"persist":false,"handlerFunctionId":null,"range":{"start":1,"end":3,"inclusive":true,"unit":"s"},"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":117,"line":2,"column":10},"end":{"offset":224,"line":2,"column":117}}},
-{"kind":"actionRequested","sequence":4,"action":{"kind":"timer","actionId":4,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":4,"timer":{"timerId":4,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":null,"range":null,"repeatDurationMs":null,"roundDurationMs":0,"deadlineMs":0,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":235,"line":3,"column":10},"end":{"offset":250,"line":3,"column":25}}},
-{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":4,"actionKind":"timer","settlementKind":"finished","timerId":4,"owningInstruction":9,"requestEventSequence":4,"completionEventSequence":5,"completedAtMs":0},"span":{"start":{"offset":235,"line":3,"column":10},"end":{"offset":250,"line":3,"column":25}}},
-{"kind":"actionRequested","sequence":6,"action":{"kind":"delay","actionId":5,"owningInstruction":12,"createdAtMs":0,"deadlineMs":3000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":6},"span":{"start":{"offset":251,"line":4,"column":0},"end":{"offset":259,"line":4,"column":8}}}
+{"kind":"actionRequested","sequence":3,"action":{"kind":"timer","actionId":3,"owningInstruction":6,"createdAtMs":0,"requestEventSequence":3,"timer":{"timerId":3,"state":"running","display":"visible","label":"Odd","repeat":true,"persist":false,"handlerFunctionId":null,"range":{"start":1,"end":3,"inclusive":true,"unit":"s"},"repeatDurationMs":null,"roundDurationMs":1000,"deadlineMs":1000,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":117,"line":2,"column":10},"end":{"offset":226,"line":2,"column":119}}},
+{"kind":"actionRequested","sequence":4,"action":{"kind":"timer","actionId":4,"owningInstruction":9,"createdAtMs":0,"requestEventSequence":4,"timer":{"timerId":4,"state":"running","display":"visible","label":null,"repeat":false,"persist":false,"handlerFunctionId":null,"range":null,"repeatDurationMs":null,"roundDurationMs":0,"deadlineMs":0,"remainingMs":null,"elapsedMs":0,"runningSinceMs":0,"anchoredRounds":null,"overrunReported":false}},"span":{"start":{"offset":237,"line":3,"column":10},"end":{"offset":252,"line":3,"column":25}}},
+{"kind":"actionCompleted","sequence":5,"settlement":{"actionId":4,"actionKind":"timer","settlementKind":"finished","timerId":4,"owningInstruction":9,"requestEventSequence":4,"completionEventSequence":5,"completedAtMs":0},"span":{"start":{"offset":237,"line":3,"column":10},"end":{"offset":252,"line":3,"column":25}}},
+{"kind":"actionRequested","sequence":6,"action":{"kind":"delay","actionId":5,"owningInstruction":12,"createdAtMs":0,"deadlineMs":3000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":6},"span":{"start":{"offset":253,"line":4,"column":0},"end":{"offset":261,"line":4,"column":8}}}
 ], "changed": {
 "rng": {"algorithm":"xorshift32-v1","state":470389255},
 "nextEventSequence": 7,
@@ -5355,7 +5355,7 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "calls": [], "events": [
-{"kind":"actionRequested","sequence":3,"action":{"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"mystery","label":"Hold","requestEventSequence":3},"span":{"start":{"offset":50,"line":4,"column":0},"end":{"offset":137,"line":4,"column":87}}}
+{"kind":"actionRequested","sequence":3,"action":{"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"mystery","label":"Hold","requestEventSequence":3},"span":{"start":{"offset":50,"line":4,"column":0},"end":{"offset":139,"line":4,"column":89}}}
 ], "changed": {
 "rng": {"algorithm":"xorshift32-v1","state":470389255},
 "nextEventSequence": 4,
@@ -5364,7 +5364,7 @@
 "status": "waiting"
 }},
 {"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":3,"completionEventSequence":4,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":50,"line":4,"column":0},"end":{"offset":137,"line":4,"column":87}}}
+{"kind":"actionCompleted","sequence":4,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":3,"completionEventSequence":4,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":50,"line":4,"column":0},"end":{"offset":139,"line":4,"column":89}}}
 ], "changed": {
 "nextEventSequence": 5,
 "currentSessionTimeMs": 2000,
@@ -5374,7 +5374,7 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":5,"span":{"start":{"offset":138,"line":5,"column":0},"end":{"offset":142,"line":5,"column":4}}}
+{"kind":"exit","sequence":5,"span":{"start":{"offset":140,"line":5,"column":0},"end":{"offset":144,"line":5,"column":4}}}
 ], "changed": {
 "nextEventSequence": 6,
 "status": "halted"

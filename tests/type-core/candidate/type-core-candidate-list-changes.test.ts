@@ -224,7 +224,7 @@ const FOLLOWS: Record<string, string | null> = {
   length: "say R.length",
   first: "say R.first",
   last: "say R.last",
-  random: "say R.random",
+  random: "say R.random()",
   index: "say R[0]",
   join: "say R.join()",
   loop: "for v in R {\n  say v\n}",
@@ -359,7 +359,7 @@ const C3_FORMS: ReadonlySet<string> = new Set([
 const ELEMENT_READS: Readonly<Record<string, string>> = {
   first: "first",
   last: "last",
-  random: "random",
+  random: "random()",
   "element arithmetic": "first",
 };
 /** The follows whose element read is a say's whole value, which the route plans with the runtime's check (#3748). */
@@ -976,7 +976,7 @@ test("a shuffle draws from the session's source, and its draws decide the order"
     return null;
   };
   const pick = (line: string) => /^(?:[1-9]|1\d|20)$/.test(line);
-  const picks = `let ys = [${Array.from({ length: 20 }, (_, i) => i + 1).join(", ")}]\n${"say ys.random\n".repeat(3)}exit\n`;
+  const picks = `let ys = [${Array.from({ length: 20 }, (_, i) => i + 1).join(", ")}]\n${"say ys.random()\n".repeat(3)}exit\n`;
   for (const seed of [7, 11]) {
     const kept = await said(`let xs = [3, 1, 2]\n${picks}`, seed, pick, 3);
     const shuffled = await said(`let xs = [3, 1, 2]\nxs.shuffle()\n${picks}`, seed, pick, 3);

@@ -70,16 +70,16 @@ test("a text join's example puts the operand that is not text in '${...}', and t
 /**
  * Length checks, `⟦…⟧` around the collection a read selects from, and whether it is a stable path: the
  * fix checks a stable path itself, and keeps any other in a new variable first, so the check and the read see one
- * selection (`if groups.random.length > 0 { say groups.random.last }` checks one and reads another).
+ * selection (`if groups.random().length > 0 { say groups.random().last }` checks one and reads another).
  */
 const GROUPS = "let groups: integer[][] = [[], [21]]\n";
 const SELECTIONS: readonly (readonly [string, boolean])[] = [
-  [`${GROUPS}say ⟦groups.random⟧.last\nexit\n`, false],
-  ["let catalog = {groups: [[], [21]]}\nsay ⟦catalog.groups.random⟧.last\nexit\n", false],
-  [`${GROUPS}function pick { return groups.random }\nsay ⟦pick()⟧.last\nexit\n`, false],
+  [`${GROUPS}say ⟦groups.random()⟧.last\nexit\n`, false],
+  ["let catalog = {groups: [[], [21]]}\nsay ⟦catalog.groups.random()⟧.last\nexit\n", false],
+  [`${GROUPS}function pick { return groups.random() }\nsay ⟦pick()⟧.last\nexit\n`, false],
   [`${GROUPS}let i = 0\nsay ⟦groups[i + 1]⟧.last\nexit\n`, false],
   [
-    `${GROUPS}let xs: integer[]? = null\nlet ys = groups.random\nsay (⟦xs otherwise ys⟧).last\nexit\n`,
+    `${GROUPS}let xs: integer[]? = null\nlet ys = groups.random()\nsay (⟦xs otherwise ys⟧).last\nexit\n`,
     false,
   ],
   [`${GROUPS}say ⟦groups[1]⟧.last\nexit\n`, true],
@@ -91,7 +91,7 @@ const SELECTIONS: readonly (readonly [string, boolean])[] = [
   ['let d = dict{"a": [21], "b": []}\nsay ⟦d[ "a" ]⟧.last\nexit\n', true],
 ];
 
-/** Seeds under which `groups.random` picks, in turn, the same and different selections. */
+/** Seeds under which `groups.random()` picks, in turn, the same and different selections. */
 const SEEDS = [2026, 31337, 123456, 424242, 654321, 987654, 999999];
 
 test("a length check's fix checks the selection the read takes, under every seed", () => {
@@ -109,8 +109,8 @@ test("a length check's fix checks the selection the read takes, under every seed
       says: saidTexts(events),
     };
   };
-  // (the control: a check of `groups.random` itself and its read pick different selections under one of the seeds)
-  const unstable = `${GROUPS}if groups.random.length > 0 { say groups.random.last }\nexit\n`;
+  // (the control: a check of `groups.random()` itself and its read pick different selections under one of the seeds)
+  const unstable = `${GROUPS}if groups.random().length > 0 { say groups.random().last }\nexit\n`;
   assert.ok(SEEDS.some((seed) => run(unstable, seed).failed));
   for (const [marked, stable] of SELECTIONS) {
     const collection = /⟦([^⟧]*)⟧/.exec(marked)![1]!;
@@ -153,31 +153,34 @@ test("a length check's fix checks the selection the read takes, under every seed
 
 const cases: readonly (readonly [string, string])[] = [
   // a condition (a selection, its text and list variants, a call)
-  ['let readings = [0, 73]\nif readings.random { say "selected" }\nexit\n', "Compare it instead."],
   [
-    'let readings = ["", "Harbor"]\nif readings.random { say "selected" }\nexit\n',
+    'let readings = [0, 73]\nif readings.random() { say "selected" }\nexit\n',
     "Compare it instead.",
   ],
   [
-    'let readings = [[], [73]]\nif readings.random { say "selected" }\nexit\n',
+    'let readings = ["", "Harbor"]\nif readings.random() { say "selected" }\nexit\n',
+    "Compare it instead.",
+  ],
+  [
+    'let readings = [[], [73]]\nif readings.random() { say "selected" }\nexit\n',
     "Check its length instead.",
   ],
   ['function f { return 1 }\nif f() { say "x" }\nexit\n', "Compare it instead."],
   // a member of a type without it, a speaker's member (#1268: words for the function, never a template)
   [
-    "let ns = [1, 2]\nsay (ns /* any */ .random).length\nexit\n",
+    "let ns = [1, 2]\nsay (ns /* any */ .random()).length\nexit\n",
     "Convert the value to text first with the toString function.",
   ],
   [
-    'let ts = [toAbsoluteDateTime("2026-01-01T00:00:00Z")]\nsay ts.random.year\nexit\n',
-    "Convert 'ts.random' with the toDateTime method first.",
+    'let ts = [toAbsoluteDateTime("2026-01-01T00:00:00Z")]\nsay ts.random().year\nexit\n',
+    "Convert 'ts.random()' with the toDateTime method first.",
   ],
   [
-    "let ss = [set[1]]\nsay ss.random.indexOf(1)\nexit\n",
-    "Copy 'ss.random' into a list with the toList method first.",
+    "let ss = [set[1]]\nsay ss.random().indexOf(1)\nexit\n",
+    "Copy 'ss.random()' into a list with the toList method first.",
   ],
   [
-    "let rack = [player, hostValue]\nsay rack.random.title\nexit\n",
+    "let rack = [player, hostValue]\nsay rack.random().title\nexit\n",
     "Assign the property before this line.",
   ],
   [
@@ -187,7 +190,7 @@ const cases: readonly (readonly [string, string])[] = [
   // (members named in words, each of its own type)
   [
     'let xs = ["a"]\nsay xs.foo + 1\nexit\n',
-    "Use one of its properties instead: length, first, last, or random.",
+    "Use one of its properties instead: length, first, last, or random().",
   ],
   [
     "let d = 1 calendar day\nsay d.seconds + 1\nexit\n",
@@ -256,7 +259,7 @@ const cases: readonly (readonly [string, string])[] = [
   ["let caption: string = (1 /* one */)\nexit\n", "To show the value as text, put it in a text."],
   // (a selection that is no stable path, its text not code on one line: kept first, without the example)
   [
-    "let groups: integer[][] = [[], [21]]\nsay (groups /* any */ .random).last\nexit\n",
+    "let groups: integer[][] = [[], [21]]\nsay (groups /* any */ .random()).last\nexit\n",
     "Keep the value in a new variable only when the script gets to it, and check its length first.",
   ],
   ["say (1 s + 2 s).seconds\nexit\n", "Divide '1 s + 2 s' by a unit, such as '1 second'."],
@@ -269,11 +272,11 @@ const cases: readonly (readonly [string, string])[] = [
     "Compare its date with the toDate function.",
   ],
   [
-    'let ds = [toDateTime("2026-01-01T00:00:00")]\nsay ds.random + 1 s\nexit\n',
+    'let ds = [toDateTime("2026-01-01T00:00:00")]\nsay ds.random() + 1 s\nexit\n',
     "Convert it with the toAbsoluteDateTime method first, or use calendar units to keep the clock time.",
   ],
   [
-    'let ds = [toDateTime("2026-01-01T00:00:00")]\nsay ds.random - ds[0]\nexit\n',
+    'let ds = [toDateTime("2026-01-01T00:00:00")]\nsay ds.random() - ds[0]\nexit\n',
     "Subtract their dates with the toDate function, or convert both with the toAbsoluteDateTime method for the " +
       "elapsed time.",
   ],
@@ -291,27 +294,27 @@ const cases: readonly (readonly [string, string])[] = [
   ['let at: time = "25:00"\nexit\n', "Convert the text with the toTime function."],
   ['let text = "bad"\nlet day: date = text\nexit\n', "Convert the text with the toDate function."],
   [
-    "let angles = [90 deg]\nsay angles.random.degrees\nexit\n",
+    "let angles = [90 deg]\nsay angles.random().degrees\nexit\n",
     "Use the toDeg function for its size in degrees.",
   ],
-  ['let ts = ["a"]\nsay ts.random.trim\nexit\n', "Call the trim method with parentheses."],
+  ['let ts = ["a"]\nsay ts.random().trim\nexit\n', "Call the trim method with parentheses."],
   [
-    'let ts = ["a"]\nsay ts.random.length()\nexit\n',
+    'let ts = ["a"]\nsay ts.random().length()\nexit\n',
     "Read the length property without parentheses.",
   ],
-  ['let ts = ["a"]\nsay ts.random.size\nexit\n', "Use the length property."],
+  ['let ts = ["a"]\nsay ts.random().size\nexit\n', "Use the length property."],
   [
     'let t = "hello"\nsay t.substring\nexit\n',
     "Call the substring method with its arguments in parentheses.",
   ],
   ['let t = "hello"\nsay t.includes("l")\nexit\n', "Use the contains method."],
   [
-    'let os = [{n: 1}]\nsay os.random["n"]\nexit\n',
+    'let os = [{n: 1}]\nsay os.random()["n"]\nexit\n',
     "If the object has a property 'n', use a dot instead of brackets.",
   ],
   [
-    "let ds = [dict{a: 1}]\nsay ds.random.collar\nexit\n",
-    "To read a value by its key, write the key in brackets, where 'ds.random' has that key.",
+    "let ds = [dict{a: 1}]\nsay ds.random().collar\nexit\n",
+    "To read a value by its key, write the key in brackets, where 'ds.random()' has that key.",
   ],
   // (a key the dict may not have, also a value of objects; a loop's iterable, whose variable the body reads;
   // a list of objects, whose element's properties the fix cannot prove)
@@ -332,7 +335,7 @@ const cases: readonly (readonly [string, string])[] = [
     "To add one element, put the element in brackets for a new list.",
   ],
   [
-    "let ds = [dict{a: 1}]\nds.random.b = 2\nexit\n",
+    "let ds = [dict{a: 1}]\nds.random().b = 2\nexit\n",
     "To store a value by its key, write the key in brackets.",
   ],
   [
@@ -340,10 +343,10 @@ const cases: readonly (readonly [string, string])[] = [
     "Assign the value to a key of the dict instead.",
   ],
   [
-    'let ls = [["A"]]\nsay ls.random + "B"\nexit\n',
+    'let ls = [["A"]]\nsay ls.random() + "B"\nexit\n',
     "To add one element, put the element in brackets for a new list.",
   ],
-  ["let ls = [[1]]\nsay 2 + ls.random\nexit\n", "Put the element in brackets for a new list."],
+  ["let ls = [[1]]\nsay 2 + ls.random()\nexit\n", "Put the element in brackets for a new list."],
   // (a join of elements whose type it cannot show, also of a list cleared or filled later, of
   // lists, of a dict's objects, nested; of elements whose type is not known; a warning's receiver, which may be of
   // another type or null, so its fix is in words)

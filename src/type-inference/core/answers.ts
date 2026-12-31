@@ -103,7 +103,7 @@ import {
 } from "./program.js";
 import type { AnalysisInput } from "./region/input.js";
 import { dictListOf, type ResolvedStep } from "./projection-steps.js";
-import { certifiedTable, confirmed, heldForm, OwnedInput } from "./ownership.js";
+import { OwnedInput, type OwnedReads, otherReads, receiverOf } from "./ownership.js";
 import { withSpeakerFields } from "./speaker-fields/settle.js";
 import {
   checksBySite,
@@ -348,7 +348,7 @@ function passOf(
 
 /**
  * long-comment -- the runtime reads a property receiver and an element receiver apart, and a dict's list is a copy: why these stores are collected
- * The stores whose receivers select a `first`, `last` or `random` above the stored place (`box.first.n = 2`), by their
+ * The stores whose receivers select a `first`, `last` or `random()` above the stored place (`a.first.n = 2`), by their
  * places (ADR 0021 §1.1, §1.4). The runtime reads such a receiver as an object's own property or as a list's or a set's
  * element, so these stores' targets follow what admission admits there (`storeTargets`). So do the stores into or below
  * a list a `values` or `keys` gives (`d.values.add(x)`, `d.values[0].add(x)`), and the removals from it
@@ -380,7 +380,7 @@ function selectingStores(program: CoreProgram): SelectingStore[] {
       continue;
     }
     if (c.kind !== "store") continue;
-    // (a `first`, `last` or `random` that is the stored place's own step names a property, ADR 0021 §1.4)
+    // (a `first` or `last` that is the stored place's own step names a property, ADR 0021 §1.4)
     const own = program.projOf.get(c.into);
     let at = own === undefined ? undefined : (program.occurrenceOf.get(own.owner) ?? own.owner);
     let selects = false;
@@ -481,11 +481,8 @@ function targetsText(targets: StoreTargets): string {
     .join("|");
 }
 
-/** No read its receiver owns: a pass without an ownership table. */
+/** No read its receiver owns. */
 const NOT_OWNED: ReadonlySet<PlaceId> = Object.freeze(new Set<PlaceId>());
-/** The route's sentence where a request left to the base dispatch refuses a named form's ask (`heldForm`, r4-518). */
-const HELD_FORM =
-  "an askForm field named as a selection, beside a read the analysis does not classify";
 
 /** Which path answered a read; a value that is no read: `value`. */
 export type Route = "quiet" | "exact" | "contract" | "value";
@@ -634,10 +631,6 @@ export interface Answers {
   /** Every warning's obligation, one per warning, and the boundary checks. */
   readonly checks: readonly Obligation[];
   readonly graph: FlowGraph;
-  /** Whether the request's ownership table owns any read (#3979): the route then screens the base dispatch too. */
-  readonly ownsAny: boolean;
-  /** Whether the analysis ran under an ownership table (r4-483). */
-  readonly speculative: boolean;
   /** A property access's step as the program's resolver gives it (`CoreProgram.accessStep`). */
   accessStep(access: PropertyAccessExpression): ResolvedStep;
   /** Whether the ask at `site` is an `askForm` over a dict of toggles, as the collector found it (`SyntaxEvidence`). */
@@ -895,67 +888,70 @@ export interface Answers {
   joinedDecision(decisions: readonly FieldDecision[]): FieldDecision;
 }
 
-/**
- * The end of an analysis under the ownership policy, by a pass that does not confirm its table: its units, for the base
- * dispatch's analysis to report.
- */
-class SpeculativeRefusal extends Error {
-  public constructor(readonly units: number) {
-    super("The analysis under the ownership policy ended.");
+/** What an analysis starts from: the reads it takes as their receivers' own, and the units of those that ended before. */
+interface Start {
+  readonly reads: OwnedReads;
+  readonly earlierWork: number;
+}
+
+const NOTHING_KNOWN: Start = Object.freeze({
+  reads: Object.freeze({ owned: NOT_OWNED, entered: Object.freeze(new Map<PlaceId, number>()) }),
+  earlierWork: 0,
+});
+
+/** The end of an analysis whose receivers own other reads than it was made with: what the next starts from. */
+class OtherReads extends Error {
+  public constructor(readonly next: Start) {
+    super("The analysis's receivers own other reads.");
   }
 }
 
 /**
  * The core's answers, published after its last pass; past a limit it throws `TypeAnalysisRefused` (ADR 0021 rule 1.10),
- * a statement nested past the nesting limit before the analysis. With `ownership`, under the request's table (r4-483); an
- * unconfirmed table reruns the base dispatch on its own allowance, the attempt counted apart.
- * `dispatches` records the prior work in each root ledger before indexing. Regions debit their parent. `holdForms`: r4-518.
+ * a statement nested past the nesting limit before the analysis. An analysis whose receivers own other reads than it was
+ * made with ends there, and the next, with those, has its own allowance. `dispatches` records the prior work in each root
+ * ledger before indexing. Regions debit their parent.
  */
 export function analyseCore(
   request: CoreAnalysisRequest,
-  ownership = true,
   dispatches?: Map<WorkLedger, number>,
-  holdForms = true,
   /** The request's syntax index, given where literal cells may be reserved (`reserveCells`), #4551. */
   index?: SliceIndex,
 ): Answers {
-  try {
-    return analysedCore(request, ownership, 0, dispatches, holdForms, index);
-  } catch (error) {
-    if (!(error instanceof SpeculativeRefusal)) throw error;
-    return analysedCore(request, false, error.units, dispatches, holdForms, index);
+  let start = NOTHING_KNOWN;
+  for (;;) {
+    try {
+      return analysedCore(request, start, dispatches, index);
+    } catch (error) {
+      if (!(error instanceof OtherReads)) throw error;
+      start = error.next;
+    }
   }
 }
 
 function analysedCore(
   request: CoreAnalysisRequest,
-  ownership: boolean,
-  ownershipWork: number,
+  { reads, earlierWork }: Start,
   dispatches?: Map<WorkLedger, number>,
-  holdForms = true,
   index?: SliceIndex,
 ): Answers {
   let program = new CoreProgram(request);
   if (program.deep.length > 0)
     throw analysisRefusal(program.flow, program.work, "nesting", program.deep[0]!);
-  if (ownershipWork > 0) program.work.record("ownershipAttempt", ownershipWork);
-  if (
-    request.callMode?.kind === "retryWithoutEnvironments" &&
-    (ownershipWork === 0 || request.later === undefined)
-  )
+  if (request.callMode?.kind === "retryWithoutEnvironments")
     program.work.record("environmentAttempt", request.callMode.previousWork);
   // Only the first dispatch carries the earlier analyses. Retries already include them in their sum.
   else if (request.later !== undefined && dispatches?.size === 0)
     program.work.record("earlierAnalyses", request.later.earlierWork);
-  dispatches?.set(program.work, program.work.whole);
+  const recorded = program.work.whole;
+  if (earlierWork > 0) program.work.record("ownershipAttempt", earlierWork);
+  dispatches?.set(program.work, recorded);
   let analysed: { readonly pass: CorePass; readonly consumers: Consumers } | null = null;
   let rejected: ReadonlyMap<number, ReadonlySet<Key>> = new Map();
   let stops: readonly StoppedKey[] = [];
   // the stores below a selection, their targets by the receivers each pass admits; new targets start the passes
   // again from no rejection, and targets a pass has used before are kept (no cycle of targets)
   let targets: StoreTargets = Retained.map("DefinitionIndex.storeTargets");
-  // (whether the analysis runs under a table: its passes and later questions are the speculative attempt's)
-  let speculative = false;
   let reserved: Reservations = NO_RESERVATIONS;
   // (one list of a program for its reservation and its passes: a reserved cell's store has no receiver that selects,
   // and what the reservation adds to the constraints is no store)
@@ -980,22 +976,7 @@ function analysedCore(
     indexed(program);
     // (the roots tests may name, walked before the index ended, kept now that the program can hold them)
     if (reserved.mentioned !== null) keepMentions({ program }, reserved.mentioned);
-    // the request's ownership table (#3979, #2009; r4-483), certified before the first pass and fixed; a pass whose
-    // admission does not confirm it ends the analysis for the base dispatch's. The guard is counted apart, so a request
-    // it finds no table for is the base dispatch's analysis on the base dispatch's allowance, in every later question
-    const table =
-      ownership && program.ownable.length > 0
-        ? program.work.apart(() => certifiedTable(program))
-        : null;
-    speculative = table !== null;
-    // (on base dispatch, refuse one named ask in constraint order, read or not, only if an ownable read has a receiver
-    // that cannot be traced to a list, set or dict literal: `heldForm`, r4-518)
-    const held =
-      holdForms && table === null && program.leftSlice !== undefined && program.ownable.length > 0
-        ? program.work.apart(() => heldForm(program))
-        : null;
-    if (held !== null) program.leftSlice!(held, HELD_FORM);
-    const owned = table?.owned ?? NOT_OWNED;
+    const { owned } = reads;
     // the passes repeat, every memo recomputed, until the rejected set is stable; a set that
     // repeats is a cycle, whose changing stores stay possibilities. After a pass that stopped keys
     // the next starts with every stopped key stopped, once per rejected set (accepted record r4-180)
@@ -1008,14 +989,17 @@ function analysedCore(
       const pass = createPass(program, passRejected, stops, passTargets, owned);
       // (the stop records count its targets' receiver decisions as ones that can stop, though none has stopped since
       // #2801, so every place's stop records live until they have run)
-      pass.contract.targetsDecide = (selecting.length > 0 || table !== null) && !last;
-      // (the targets the pass's admission gives, and whether it confirms the table, asked before its walk: new targets
-      // start the passes again; a table it does not confirm ends them)
-      const asked: { next: StoreTargets | null; base: boolean } = { next: null, base: false };
+      pass.contract.targetsDecide = (selecting.length > 0 && !last) || program.ownable.length > 0;
+      // (the reads its receivers own and the targets its admission gives, asked before its walk: other reads end the
+      // analysis, new targets start the passes again)
+      const asked: { next: StoreTargets | null } = { next: null };
       const consumers = new Consumers(pass, rejected, cycling, last, (admission, decide) => {
-        if (table !== null && !confirmed(table, admission, decide, program.work)) {
-          asked.base = true;
-          return false;
+        const others = program.work.aside(() =>
+          otherReads(program, reads, (read) => receiverOf(program, pass, read, admission, decide)),
+        );
+        if (others !== null) {
+          dispatches?.delete(program.work);
+          throw new OtherReads({ reads: others, earlierWork: program.work.whole - recorded });
         }
         if (selecting.length === 0 || last) return true;
         used.add(targetsText(targets));
@@ -1026,7 +1010,6 @@ function analysedCore(
       });
       analysed = { pass, consumers };
       consumers.check();
-      if (asked.base) throw new SpeculativeRefusal(program.work.whole);
       const stoppedMore = pass.contract.stoppedCount > stops.length;
       if (stoppedMore) {
         program.work.charge("stopPasses");
@@ -1070,7 +1053,7 @@ function analysedCore(
   const written = writtenTypeErrors(request.files.map((file) => file.program));
   const { pass, consumers } = analysed!;
   try {
-    return new CoreAnswers(program, pass, consumers, written, null, null, speculative, reserved);
+    return new CoreAnswers(program, pass, consumers, written, null, null, reserved);
   } catch (error) {
     // (the answers' own setup after the finished analysis: its questions spend the same limit)
     if (!(error instanceof BudgetExhausted)) throw error;
@@ -1412,8 +1395,6 @@ class CoreAnswers implements Answers {
   readonly diagnostics: readonly CoreDiagnostic[];
   readonly checks: readonly Obligation[];
   readonly graph: FlowGraph;
-  readonly ownsAny: boolean;
-  readonly speculative: boolean;
   readonly dominators: Dominators;
   #corridors: CorridorScratch | undefined;
   readonly #end: AnalysisEnd;
@@ -1454,15 +1435,12 @@ class CoreAnswers implements Answers {
     written: readonly WrittenTypeError[],
     exhausted: BudgetLimit | null,
     stoppedIn: StopPhase | null = null,
-    speculative = false,
     reserved: Reservations = NO_RESERVATIONS,
   ) {
     this.#program = program;
     this.#pass = pass;
     this.#reserved = reserved;
     this.reservesCells = reserved.stores.size > 0;
-    this.speculative = speculative;
-    this.ownsAny = pass.program !== program;
     this.#consumers = consumers;
     this.epoch = epochOf(pass);
     this.unprovedOutsideStores = [...consumers.admission.unprovedOutside.values()]
