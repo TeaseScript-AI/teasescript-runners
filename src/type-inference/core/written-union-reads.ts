@@ -23,6 +23,7 @@ import {
   declarations,
   flowNodeAt,
   isTransfer,
+  nodeOf,
   OutsideContract,
   type SliceIndex,
   storedValue,
@@ -556,12 +557,15 @@ function consumed(reads: Reads, read: Expression, carried: Carried): boolean | "
     // (beside a conversion's `default:`, V30 §13 asks no warning: the conversion's own gate decides, `slice-answers.ts`;
     // else a kind the read holds outside the row's kinds, or text at a conversion that may fail on it)
     if (parent.kind === "callExpression" && conversionDefaulted(parent)) return true;
-    const takes = operandRules(parent.kind)?.[position]?.takes ?? [];
+    const rule = operandRules(parent.kind)?.[position];
+    const takes = rule?.takes ?? [];
     const textMayFail =
       parent.kind === "callExpression" &&
       parent.callee.kind === "identifier" &&
       failsOnText(parent.callee.name);
-    const members = carried.tags ?? ["unknown"];
+    const sole =
+      rule?.sole === true ? reads.answers.soleOption(nodeOf(reads.answers, index, read)) : null;
+    const members = sole?.items.map(({ tag }) => tag) ?? carried.tags ?? ["unknown"];
     return members.some((tag) => !takes.includes(tag) || (textMayFail && tag === "string"))
       ? "warn"
       : true;

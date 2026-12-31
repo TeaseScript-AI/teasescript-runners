@@ -25,35 +25,35 @@ test("the route rule's error stands where a run can bring the null unchecked, an
     // (a loop's exit tests out the null: a check the compiler cannot keep, the warning; the other polarity is the error,
     // the fixture's `forms/while-false-exit`, #1937)
     [
-      'let n = 1\nif askBoolean "Clear?" { n = null }\nwhile n == null { n = 1 }\nrepeat n {}\nexit\n',
+      'let n = 1\nif askChoice "Clear?" { n = null }\nwhile n == null { n = 1 }\nrepeat n {}\nexit\n',
       false,
     ],
     // (a test of the producer in the use's own condition before it, of the needed form; another comparison checks
     // nothing)
     [
-      'function f { if askBoolean("f") { return null }\n return 1 }\nif f() != null and f() > 0 { say "yes" }\nexit\n',
+      'function f { if askChoice("f") { return null }\n return 1 }\nif f() != null and f() > 0 { say "yes" }\nexit\n',
       false,
     ],
     [
-      'function f { if askBoolean("f") { return null }\n return 1 }\nif f() != 2 { repeat f() {} }\nexit\n',
+      'function f { if askChoice("f") { return null }\n return 1 }\nif f() != 2 { repeat f() {} }\nexit\n',
       true,
     ],
     // (#1937: a `not`, a later test of the same call, an `or`'s guard, a leaving guard, an optional type test
     // of a union, and an `else` arm of a non-null test)
     [
-      'let n = 1\nif askBoolean "Clear?" { n = null }\nwhile not (n != null) { n = 1 }\nrepeat n {}\nexit\n',
+      'let n = 1\nif askChoice "Clear?" { n = null }\nwhile not (n != null) { n = 1 }\nrepeat n {}\nexit\n',
       false,
     ],
     [
-      'function f { if askBoolean("f") { return null }\n return 1 }\nif f() != null and f() > 0 and f() != null { say "y" }\nexit\n',
+      'function f { if askChoice("f") { return null }\n return 1 }\nif f() != null and f() > 0 and f() != null { say "y" }\nexit\n',
       false,
     ],
     [
-      'function f { if askBoolean("f") { return null }\n return 1 }\nif f() == null or f() > 0 { say "y" }\nexit\n',
+      'function f { if askChoice("f") { return null }\n return 1 }\nif f() == null or f() > 0 { say "y" }\nexit\n',
       false,
     ],
     [
-      'function f { if askBoolean("f") { return null }\n return 1 }\nif f() == null { exit }\nrepeat f() {}\nexit\n',
+      'function f { if askChoice("f") { return null }\n return 1 }\nif f() == null { exit }\nrepeat f() {}\nexit\n',
       false,
     ],
     [
@@ -61,34 +61,34 @@ test("the route rule's error stands where a run can bring the null unchecked, an
       false,
     ],
     [
-      'function f { if askBoolean("f") { return null }\n return 1 }\nif f() != null { say "y" } else { repeat f() {} }\nexit\n',
+      'function f { if askChoice("f") { return null }\n return 1 }\nif f() != null { say "y" } else { repeat f() {} }\nexit\n',
       true,
     ],
     // (#1937: a guard that leaves through its `else` arm or its `then` arm beside an `else`, or with
     // `continue` in a loop, is a check on every route past it; one of the wrong form, one in a sibling block, or a
     // `while` a `break` leaves is not)
     [
-      'function f { if askBoolean("f") { return null }\n return 1 }\nif f() != null { say "y" } else { exit }\nrepeat f() {}\nexit\n',
+      'function f { if askChoice("f") { return null }\n return 1 }\nif f() != null { say "y" } else { exit }\nrepeat f() {}\nexit\n',
       false,
     ],
     [
-      'function f { if askBoolean("f") { return null }\n return 1 }\nif f() == null { exit } else { say "y" }\nrepeat f() {}\nexit\n',
+      'function f { if askChoice("f") { return null }\n return 1 }\nif f() == null { exit } else { say "y" }\nrepeat f() {}\nexit\n',
       false,
     ],
     [
-      'function f { if askBoolean("f") { return null }\n return 1 }\nrepeat 2 { if f() == null { continue }\nrepeat f() {} }\nexit\n',
+      'function f { if askChoice("f") { return null }\n return 1 }\nrepeat 2 { if f() == null { continue }\nrepeat f() {} }\nexit\n',
       false,
     ],
     [
-      'function f { if askBoolean("f") { return null }\n return 1 }\nif f() == null { say "y" } else { exit }\nrepeat f() {}\nexit\n',
+      'function f { if askChoice("f") { return null }\n return 1 }\nif f() == null { say "y" } else { exit }\nrepeat f() {}\nexit\n',
       true,
     ],
     [
-      'function f { if askBoolean("f") { return null }\n return 1 }\nif askBoolean("b") { if f() == null { exit } }\nrepeat f() {}\nexit\n',
+      'function f { if askChoice("f") { return null }\n return 1 }\nif askChoice("b") { if f() == null { exit } }\nrepeat f() {}\nexit\n',
       true,
     ],
     [
-      'let n = 1\nif askBoolean "Clear?" { n = null }\nwhile n == null { if askBoolean "b" { break }\nn = 1 }\nrepeat n {}\nexit\n',
+      'let n = 1\nif askChoice "Clear?" { n = null }\nwhile n == null { if askChoice "b" { break }\nn = 1 }\nrepeat n {}\nexit\n',
       true,
     ],
     // (a called function's written union proves itself)
@@ -98,11 +98,11 @@ test("the route rule's error stands where a run can bring the null unchecked, an
     ["function use(n = null) { repeat n {} }\nuse()\nuse(2)\nexit\n", true],
     // (a call's result is its own producer; a test of the same call around it is a check the compiler cannot keep)
     [
-      'function read { if askBoolean("v") { return null }\n return 2 }\nrepeat read() {}\nexit\n',
+      'function read { if askChoice("v") { return null }\n return 2 }\nrepeat read() {}\nexit\n',
       true,
     ],
     [
-      'function read { if askBoolean("v") { return null }\n return 2 }\nif read() != null { repeat read() {} }\nexit\n',
+      'function read { if askChoice("v") { return null }\n return 2 }\nif read() != null { repeat read() {} }\nexit\n',
       false,
     ],
   ] as const)
@@ -114,7 +114,7 @@ test("the route rule's error stands where a run can bring the null unchecked, an
   // (a written union's other kind the use does not take, made by a non-literal producer, certifies the union's route as
   // the member's does, #1073)
   const union =
-    'let flagHost = askBoolean "f"\nlet d = dict{a: true}\nlet value: boolean | string | null = d.get("x", default: null)\n' +
+    'let flagHost = askChoice "f"\nlet d = dict{a: true}\nlet value: boolean | string | null = d.get("x", default: null)\n' +
     'if flagHost { value = "w" }\nsay d.get(value, default: false)\nexit\n';
   const request = coreRequest([{ path: "main.tease", source: union }], ["hostValue"]);
   assert.ok(request !== null);
@@ -173,7 +173,7 @@ test("the tested-producer rule admits its closed set of forms over every axis, a
   // exit kind leaves for good. A use with a check on every route warns; any other is the error)
   const KINDS = {
     null: {
-      declare: 'function f { if askBoolean("f") { return null }\n return 1 }\n',
+      declare: 'function f { if askChoice("f") { return null }\n return 1 }\n',
       forms: [
         ["f() != null", true, false],
         ["f() == null", false, true],
@@ -183,7 +183,7 @@ test("the tested-producer rule admits its closed set of forms over every axis, a
       ],
     },
     string: {
-      declare: 'function f: integer | string { if askBoolean("f") { return "s" }\n return 1 }\n',
+      declare: 'function f: integer | string { if askChoice("f") { return "s" }\n return 1 }\n',
       forms: [
         ["f() is integer", true, false],
         ["f() is string", false, true],
@@ -211,8 +211,8 @@ test("the tested-producer rule admits its closed set of forms over every axis, a
   ])[] = [
     ["then arm", (c) => `if ${c} { ${USE} }`, H, ["none"]],
     ["else arm", (c) => `if ${c} { say "n" } else { ${USE} }`, F, ["none"]],
-    ["else-if arm", (c) => `if ${c} { say "n" } else if askBoolean("e") { ${USE} }`, F, ["none"]],
-    ["nested in then arm", (c) => `if ${c} { if askBoolean("e") { ${USE} } }`, H, ["none"]],
+    ["else-if arm", (c) => `if ${c} { say "n" } else if askChoice("e") { ${USE} }`, F, ["none"]],
+    ["nested in then arm", (c) => `if ${c} { if askChoice("e") { ${USE} } }`, H, ["none"]],
     ["loop body", (c) => `while ${c} { ${USE}\nbreak }`, H, ["none"]],
     ["after an and", (c) => `if ${c} and ${COMPARE} { say "y" }`, H, ["none"]],
     ["after an or", (c) => `if ${c} or ${COMPARE} { say "y" }`, F, ["none"]],
@@ -220,7 +220,7 @@ test("the tested-producer rule admits its closed set of forms over every axis, a
     ["past a while", (c) => `while ${c} { say "w" }\n${USE}`, F, ["none"]],
     [
       "past a while a break leaves",
-      (c) => `while ${c} { if askBoolean("b") { break } }\n${USE}`,
+      (c) => `while ${c} { if askChoice("b") { break } }\n${USE}`,
       NEVER,
       ["none"],
     ],
@@ -234,19 +234,19 @@ test("the tested-producer rule admits its closed set of forms over every axis, a
     ["past a leaving else arm", (c, e) => `if ${c} { say "y" } else { ${e} }\n${USE}`, H, ANY],
     [
       "past a guard in both arms",
-      (c, e) => `if askBoolean("s") { if ${c} { ${e} } } else { if ${c} { ${e} } }\n${USE}`,
+      (c, e) => `if askChoice("s") { if ${c} { ${e} } } else { if ${c} { ${e} } }\n${USE}`,
       F,
       ANY,
     ],
     [
       "past a guard in one arm",
-      (c, e) => `if askBoolean("s") { if ${c} { ${e} } }\n${USE}`,
+      (c, e) => `if askChoice("s") { if ${c} { ${e} } }\n${USE}`,
       NEVER,
       ANY,
     ],
     [
       "past a guard a label follows",
-      (c, e) => `if askBoolean("g") { goto back }\nif ${c} { ${e} }\nlabel back\n${USE}`,
+      (c, e) => `if askChoice("g") { goto back }\nif ${c} { ${e} }\nlabel back\n${USE}`,
       NEVER,
       TOP,
     ],
@@ -298,7 +298,7 @@ test("the tested-producer rule admits its closed set of forms over every axis, a
 const FEASIBILITY = {
   // (`other` may be an object, null or text: every arm of every form is entered on some run)
   feasible:
-    'let other = {k: 1}\nif askBoolean("o") { other = null }\nif askBoolean("p") { other = "s" }\n',
+    'let other = {k: 1}\nif askChoice("o") { other = null }\nif askChoice("p") { other = "s" }\n',
   // (`other` is an object on every run)
   "infeasible by entry narrowing": "let other = {k: 1}\n",
   // (a comparison, not N1's form: the guard proves nothing, and the arm counts as a run, #1938's residual)
@@ -313,7 +313,7 @@ const FORMS: readonly (readonly [string, boolean, boolean])[] = [
 
 // (the default's siblings, each the warning: a whole copy, nesting, `else if`, a loop's body, a second callable, a
 // callable reached through another; and a program whose arms are all entered keeps the error)
-const writer = 'let c = askBoolean "c"\nlet n = 1\nif c { n = null }\nlet other = {k: 1}\n';
+const writer = 'let c = askChoice "c"\nlet n = 1\nif c { n = null }\nlet other = {k: 1}\n';
 const SIBLINGS: readonly (readonly [string, string, boolean])[] = [
   [
     "a whole copy",
@@ -328,7 +328,7 @@ const SIBLINGS: readonly (readonly [string, string, boolean])[] = [
   ],
   [
     "an else if",
-    `${writer}if askBoolean("e") { n = 1 } else if other != null { n = 1 }\nrepeat n {}\nexit\n`,
+    `${writer}if askChoice("e") { n = 1 } else if other != null { n = 1 }\nrepeat n {}\nexit\n`,
     false,
   ],
   ["a loop's body", `${writer}repeat 2 { if other != null { n = 1 } }\nrepeat n {}\nexit\n`, false],
@@ -365,7 +365,7 @@ const SIBLINGS: readonly (readonly [string, string, boolean])[] = [
   ],
   [
     "a second callable whose arms are entered",
-    'function g {\n  if askBoolean("g") { return null }\n  return 1\n}\nlet n = g()\nrepeat n {}\nexit\n',
+    'function g {\n  if askChoice("g") { return null }\n  return 1\n}\nlet n = g()\nrepeat n {}\nexit\n',
     true,
   ],
 ];
@@ -414,8 +414,8 @@ const gate = "let n=1\nif hostValue is boolean { n=null }\n";
 const merged = "let a = null\nlet other = { k: 1 }\nif other != null { a = 1 }\n";
 const pasted = (save: string) =>
   'let keyA = "alpha"\nlet keyB = "beta"\nlet raw = 1\nraw = load(keyA, default: null)\n' +
-  'if askBoolean("Second ingress?") { raw = load(keyB, default: null) }\n' +
-  'if askBoolean("Opaque source?") { let value = player.firstName\nif value is integer { raw = value } }\n' +
+  'if askChoice("Second ingress?") { raw = load(keyB, default: null) }\n' +
+  'if askChoice("Opaque source?") { let value = player.firstName\nif value is integer { raw = value } }\n' +
   `${save}repeat raw {}\nexit\n`;
 const NARROWED: readonly (readonly [string, string, boolean])[] = [
   [
@@ -552,7 +552,7 @@ const NARROWED: readonly (readonly [string, string, boolean])[] = [
   ],
   [
     "a conditional exit before the use",
-    `${gate}let o = {k: 1}\nif o != null { say "guard" }\nif askBoolean("q") { exit }\nrepeat n {}\nexit\n`,
+    `${gate}let o = {k: 1}\nif o != null { say "guard" }\nif askChoice("q") { exit }\nrepeat n {}\nexit\n`,
     false,
   ],
   [
@@ -611,12 +611,12 @@ const NARROWED: readonly (readonly [string, string, boolean])[] = [
   ["a load's literal default beside an unavailable arm", pasted(""), true],
   [
     "a load's literal default where the program saves its key",
-    pasted('if askBoolean("Keep?") { save 2 as "beta" }\n'),
+    pasted('if askChoice("Keep?") { save 2 as "beta" }\n'),
     false,
   ],
   [
     "a load's literal default where a function saves its key",
-    pasted('function keep { save 2 as "beta" }\nif askBoolean("Keep?") { keep() }\n'),
+    pasted('function keep { save 2 as "beta" }\nif askChoice("Keep?") { keep() }\n'),
     false,
   ],
   [
@@ -626,7 +626,7 @@ const NARROWED: readonly (readonly [string, string, boolean])[] = [
   ],
   [
     "a load's literal default where the program saves under a computed key",
-    pasted('let which = "be" + "ta"\nif askBoolean("Keep?") { save 2 as which }\n'),
+    pasted('let which = "be" + "ta"\nif askChoice("Keep?") { save 2 as which }\n'),
     false,
   ],
 ];
@@ -646,7 +646,7 @@ test("a route through an arm its entry narrowing leaves no kind does not promote
               ? `if ${condition} { ${kill} }`
               : `if ${condition} { say "y" } else { ${kill} }`;
           const source =
-            'let c = askBoolean "c"\nlet n = 1\nif c { n = null }\n' +
+            'let c = askChoice "c"\nlet n = 1\nif c { n = null }\n' +
             declare +
             statement +
             "\nrepeat n {}\nexit\n";

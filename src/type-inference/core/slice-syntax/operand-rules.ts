@@ -149,6 +149,8 @@ export interface OperandRule {
    * (`operand-errors.ts`); one that only may be of such a kind is run-checked with its warning, not refused.
    */
   readonly otherKinds?: { readonly code: CoreCode; readonly message: string };
+  /** The only option of an `askChoice`: judged by what the tests at the read leave (`Answers.soleOption`). */
+  readonly sole?: true;
 }
 
 /**
@@ -650,7 +652,7 @@ export const OPERAND_POSITIONS = {
     "askText.prefill": PREFILL_RULES.text,
     "askNumber.prefill": PREFILL_RULES.number,
     "askInteger.prefill": PREFILL_RULES.integer,
-    "askBoolean.prefill": PREFILL_RULES.boolean,
+    "askChoice.prefill": PREFILL_RULES.boolean,
     "askDate.prefill": PREFILL_RULES.date,
     "askTime.prefill": PREFILL_RULES.time,
     "askDateTime.prefill": PREFILL_RULES.datetime,
@@ -668,9 +670,6 @@ export const OPERAND_POSITIONS = {
     "askDateTime.hint": shown(SHOWN_TEXT),
     "askPassword.question": shown(SHOWN_TEXT),
     "askPassword.hint": shown(SHOWN_TEXT),
-    "askBoolean.question": shown(SHOWN_TEXT),
-    "askBoolean.yesText": shown(SHOWN_TEXT),
-    "askBoolean.noText": shown(SHOWN_TEXT),
     // (`askBooleans`' message, its lists and its cancel button, V30 §20; the run shows any value a field shows as its
     // message, which is held, #6308)
     "askBooleans.question": argumentKinds("askBooleans.question", SHOWN_TEXT),
@@ -730,6 +729,7 @@ export const OPERAND_POSITIONS = {
     "askChoice.question": shown(SHOWN_TEXT),
     // (an `askChoice`'s buttons, V30 §19)
     "askChoice.option": choice([...CHOICE_VALUES, "object", "list", "set"], "returns"),
+    "askChoice.only": { ...choice(["list", "set"], null), sole: true },
     "askChoice.element": choice([...CHOICE_VALUES, "object"], "returns"),
     "askChoice.label": choice([...SHOWS, "object", "list", "set"], "labelled"),
     "askChoice.labelledElement": choice([...SHOWS, "object"], "labelled"),
@@ -950,7 +950,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         "askText.prefill": true,
         "askNumber.prefill": true,
         "askInteger.prefill": true,
-        "askBoolean.prefill": false,
+        "askChoice.prefill": false,
         "askDate.prefill": false,
         "askTime.prefill": false,
         "askDateTime.prefill": false,
@@ -968,9 +968,6 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         "askDateTime.hint": SHOWN,
         "askPassword.question": SHOWN,
         "askPassword.hint": SHOWN,
-        "askBoolean.question": SHOWN,
-        "askBoolean.yesText": SHOWN,
-        "askBoolean.noText": SHOWN,
         // (a form's argument whose row and run both read `ARGUMENT_KIND_RULES`, #5749)
         "askBooleans.question": SHOWN,
         "askBooleans.texts": true,
@@ -999,6 +996,8 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         // (a choice's shown part: its row takes what `expandChoiceOptions` shows on a button, and it refuses every
         // other value)
         "askChoice.option": false,
+        // (a possible `null`, and a kind that `soleOption` finds possible and not shown; one shown is an error)
+        "askChoice.only": true,
         "askChoice.element": false,
         "askChoice.label": true,
         "askChoice.labelledElement": true,
@@ -1048,7 +1047,7 @@ export const ASK_NAMES = {
   time: "askTime",
   datetime: "askDateTime",
   password: "askPassword",
-  boolean: "askBoolean",
+  boolean: "askChoice",
   choice: "askChoice",
   form: "askForm",
   booleans: "askBooleans",
@@ -1326,12 +1325,16 @@ const askAt = <A extends string, P extends string>(
 function askOperandsByPosition(ask: InteractionExpression) {
   const options = presentationOperands(ask.presentation);
   if (ask.interactionKind === "form") return [...options, ...formOperands(ask)];
-  if (ask.interactionKind === "choice")
+  if (ask.interactionKind === "choice" || ask.interactionKind === "boolean")
     return [
       ...options,
       ...askParts(ask).flatMap(({ name }) => [
         ...(name === "message" ? askAt("askChoice", "question", ask.question) : []),
-        ...(name === "options" ? ask.options.flatMap(choiceOperands) : []),
+        ...(name === "options"
+          ? ask.options.flatMap((option) => choiceOperands(option, ask.options.length === 1))
+          : []),
+        // (the prefill of the default yes/no buttons alone: with options it may be any value, V30 §19)
+        ...(name === "prefill" ? askAt("askChoice", "prefill", computedPrefill(ask)) : []),
       ]),
     ];
   return [...options, ...otherAskOperands(ask, ASK_NAMES[ask.interactionKind])];
@@ -1375,19 +1378,21 @@ function writtenFields(value: Expression): ObjectLiteral["properties"] {
 }
 
 /**
- * An `askChoice` option's operands: a labelled option and each of its list's elements, or an option, or each element
- * of a list written as the option, each with its choice object's parts.
+ * An `askChoice` option's operands: the only option, a labelled option and each of its list's elements, or an option,
+ * or each element of a list written as the option, each with its choice object's parts.
  */
-function choiceOperands(option: InteractionExpression["options"][number]) {
+function choiceOperands(option: InteractionExpression["options"][number], only: boolean) {
   const value = unwrapped(option.expression);
   const literal = collectionLiteralOf(value);
   const labelled = option.value !== null;
   return [
-    ...(labelled
-      ? [["askChoice.label", option.expression] as const]
-      : literal === null
-        ? [["askChoice.option", option.expression] as const]
-        : []),
+    ...(only && literal === null
+      ? [["askChoice.only", option.expression] as const]
+      : labelled
+        ? [["askChoice.label", option.expression] as const]
+        : literal === null
+          ? [["askChoice.option", option.expression] as const]
+          : []),
     ...(value.kind === "objectLiteral" ? choiceObject(value, labelled) : []),
     ...(literal === null
       ? []
@@ -1408,22 +1413,16 @@ function otherAskOperands(ask: InteractionExpression, name: OtherAsk) {
     ask.formArguments.find((given) => given.name.name === argument)?.value ?? null;
   return [
     ...askAt(name, "question", ask.question ?? named("message")),
-    ...(name === "askBoolean"
+    ...(name === "askBooleans"
       ? [
-          ...askAt(name, "yesText", named("yesText")),
-          ...askAt(name, "noText", named("noText")),
-          ...askAt(name, "prefill", computedPrefill(ask)),
+          ...askAt(name, "texts", named("texts")),
+          ...askAt(name, "prefill", named("prefill")),
+          ...askAt(name, "cancel", named("cancel")),
         ]
-      : name === "askBooleans"
-        ? [
-            ...askAt(name, "texts", named("texts")),
-            ...askAt(name, "prefill", named("prefill")),
-            ...askAt(name, "cancel", named("cancel")),
-          ]
-        : [
-            ...askAt(name, "hint", ask.hint),
-            ...(name === "askPassword" ? [] : askAt(name, "prefill", computedPrefill(ask))),
-          ]),
+      : [
+          ...askAt(name, "hint", ask.hint),
+          ...(name === "askPassword" ? [] : askAt(name, "prefill", computedPrefill(ask))),
+        ]),
   ].sort((a, b) => a[1].span.start.offset - b[1].span.start.offset);
 }
 
@@ -1752,7 +1751,7 @@ export function lineSelectors(call: CallExpression): readonly Expression[] {
   return [y, x].filter((selector) => selector !== undefined);
 }
 
-/** An ask's `prefill:`, a basic ask's or a choice's own, or `askBoolean`'s named argument. */
+/** An ask's `prefill:`, a basic ask's or a choice's own, or `askBooleans`' named argument. */
 export function askPrefill(ask: InteractionExpression): Expression | null {
   return (
     ask.prefill ??
