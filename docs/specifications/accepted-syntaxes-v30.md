@@ -1765,10 +1765,13 @@ let level: integer = saved   // valid: saved is an integer here
 - A check holds in the places listed above, and only where every route into the place establishes it, also at labels and
   in called files. A function, timer, media, or button body does not inherit the checks of the code around it.
   [ADR 0021](../decisions/0021-static-types.md) rule 5.5 changes that for a function when #7927 follows values into
-  calls: a use there that always goes well then gets no message. In such a body, a use that still needs a check, on a
-  variable from outside the body or on a copy that the body takes of it, counts as one with a check that the compiler
-  cannot keep, the third outcome below. That ends where the body itself tests that variable or that copy, or stores
-  something else in it. Not built for every block in a function, where today's compiler can give an error: #8890.
+  calls: a use there that always goes well then gets no message. For a timer, media, or button block it changes too,
+  if #9550 manages to build it: the block then knows what stands in a variable at the line that starts or shows it, and
+  what can still change after that line (owner decision, 2026-12-30; that media go along they were told). In such a
+  body, a use that still needs a check, on a variable from outside the body or on a copy that the body takes of it,
+  counts as one with a check that the compiler cannot keep, the third outcome below. That ends where the body itself
+  tests that variable or that copy, or stores something else in it. Not built for every block in a function, where
+  today's compiler can give an error: #8890.
 - The compiler keeps a check while it can prove that the path still selects a value for which the check holds, as
   `xs[0]` does after `xs[1] = null`. It drops the check on any of these unless it can prove that the change leaves
   that value in place:
@@ -1833,6 +1836,11 @@ there? Never is an error. Perhaps, or where the compiler cannot tell, is a warni
 (not built), which `check: "strict"` in the [header](#file-header) turns on. Always is nothing (owner decision,
 2026-12-29; #9369). [ADR 0021](../decisions/0021-static-types.md) rule 1.10 has the rule and what is open beside it.
 This section describes the normal setting.
+
+Where the story goes next may still be open while the creator writes: a scene that is missing, empty or without an end
+is a warning, on the strict setting too, and the play stops there, when #9418 and #9564 build
+[ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5 (owner decision, 2026-12-30). Publishing is refused while one
+is left. Until then each is a compile error.
 
 Valid code always compiles. The one exception is the analysis limit of the new type checker (O4): an analysis that
 exceeds its work limit, its statement nesting, its read depth or its value depth (a type nested more than 255 levels in
@@ -3367,8 +3375,11 @@ Rules:
   ```
 
 - The elements of a list option are values or choice objects, not lists or sets.
-- [ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 6, accepted and not yet built, lets a
-  button give back a thing of a class, as in `{ text: "Dice", value: dice }` (owner decision, 2026-12-30).
+- Accepted and not yet built: a choice may also give back an entry of an enum
+  ([ADR 0041](../decisions/0041-enums.md)) or a thing of a class, as in `{ text: "Dice", value: dice }`
+  ([ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 6), at `askChoice`, `askChoices` and
+  `askForm` (owner decision, 2026-12-30; [ADR
+  0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice)).
 - A choice object has `text`, and optionally `value` and `background`. It has no `value` property when a value is
   written before its option's `:`, also as an element of a list or set option.
 - An empty list or set contributes no buttons. An `askChoice` without any button is an error: a compile error when the
@@ -3780,6 +3791,10 @@ Rules:
   exactly one with `value: false` and one with `value: true`, in either order. `{ type: "boolean" }` starts `false`.
 - A cycle's `options:` are values or choice objects as for `askChoice` ([§19](#19-choices)), whose values are not `null`
   and share one type. A press shows the next option and wraps around; `value:` starts at the first option equal to it.
+  Two changes are accepted and not yet built (owner decisions, 2026-12-30;
+  [ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice)): the values may be of different kinds,
+  and `null` where the creator put it in an option, as at `askChoice` (#1111); and with more than two options a press
+  opens a list that is attached to the field (#9554).
 - Every field may set `background:`; the `background:` of a toggle's or cycle's shown option wins. Author colours keep
   their contrast rule ([§37](#authored-colours)).
 - A typed field (`integer`, `number`, `text`, or a date or time) opens in the composer with its value, which Enter keeps
@@ -4911,6 +4926,10 @@ Rules:
   worked out in play it is not decided.
 - In a class, not built (#9459), a key such as `"total"` belongs to each thing of the class by itself
   ([ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 5; owner decision, 2026-12-30).
+- `lastVersion`, not built (#9524), is the version of the Tease that the player's save is up to date with, for code that
+  puts an older save right, as in `if lastVersion < "2.0.0" { … }`. `save "2.0.0" as "lastVersion"` says that such an
+  update is done, and it cannot be copied into a variable
+  ([ADR 0043](../decisions/0043-the-version-of-a-tease-and-old-saves.md); owner decisions, 2026-12-30).
 - A key that the compiler can see is not a string, also inside parentheses, is a compile error (`TSV038`). Other keys
   are checked at runtime and raise `TSR054` if non-string. For `load`, the diagnostic explains:
   `Storage key must be a string. To compare the loaded value, write 'let value: string? = load("k", default: null)', then 'value == null'.`
@@ -4957,7 +4976,8 @@ Rules:
   anywhere, but not a bare `goto label` in a global function ([§11](#global-functions)).
 - Labels are local to their file; `goto label` moves within the current file. Another file is entered only at its top
   ([§29](#29-script-files-and-paths)).
-- Unknown labels and duplicate labels in one file are compile errors.
+- Unknown labels and duplicate labels in one file are compile errors. An unknown label becomes a warning when #9564
+  builds [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5 (owner decision, 2026-12-30).
 - A `goto` discards the current function, loop, and block continuations.
 - Top-level `let`s are not hoisted: a `let` sets its variable when it runs. A `goto` back to an earlier label runs the
   top-level `let`s after it again, which set their variables anew. A variable of the file may be used after a label only
@@ -5392,7 +5412,10 @@ Rules:
 - A `goto label` in a block of an entry other than the running one continues that entry at the label, with its own
   variables. If that entry called the running file, the calls above it are abandoned and its own callers stay; if the
   session had left that entry, it takes the place of the running one.
-- A path that leaves the package and a missing file are compile errors.
+- A path that leaves the package and a missing file are compile errors. When #9564 builds
+  [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5, a missing file is a warning, on the strict setting too, and
+  the play stops there with a message that names it (owner decision, 2026-12-30). That holds below too, for a glob
+  without a file, a missing file in `script(...)`, and a `goto` to a file that runs nothing.
 - In a glob, `*` stands for any characters within one folder or file name. Globs are expanded at compile time. A glob
   only picks files that do something: the matched files that do not hold declarations only. A glob with no such file
   is a compile error. A `goto` glob may pick the file it stands in.
@@ -5444,13 +5467,14 @@ Behavior:
   in `if pick { call "scene.tease" } else { goto "scene.tease" }` when `scene.tease` consists of `say "scene"` and `end`.
   The message points to `call`, `goto`, or `exit`. Where the compiler cannot prove it, it is a warning (`TSV071`,
   [§13](#compile-errors-warnings-and-checks-when-the-script-runs)).
-- A story without an end becomes a warning, and an error on strict, when #9418 builds
+- A story without an end becomes a warning, on strict too, when #9418 builds
   [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5 (owner decision, 2026-12-30): no `exit` that can be reached,
-  or a file's end without `end`, `exit`, or a transfer, both a compile error here. On normal the play goes up to the
-  file's end and stops there with a message, and an endless loop goes on.
+  or a file's end without `end`, `exit`, or a transfer, both a compile error here. The play goes up to the file's end
+  and stops there with a message, and an endless loop goes on. Publishing is refused while one is left.
 - A reachable end of a file without `end`, `exit`, or a transfer is a compile error in every file. A file of
   declarations only (functions, global functions, speakers, and globals without `default:`) runs nothing on its own
-  and needs no ending; a `goto` into such a file is a compile error.
+  and needs no ending; a `goto` into such a file is a compile error, until #9564 makes it a warning
+  ([§29](#29-script-files-and-paths)).
   ([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global`
   (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.)
   A call
@@ -7384,7 +7408,9 @@ exit
 ### Tags
 
 - [ADR 0040](../decisions/0040-lasting-ids-under-names.md), accepted and not yet built, puts a lasting ID behind a tag's
-  name, so that a tag can be renamed and several spellings can be one tag (owner decision, 2026-12-30).
+  name, so that a tag can be renamed and several spellings can be one tag (owner decision, 2026-12-30). A creator then
+  chooses a tag from a list in the Writer's Den and does not write it
+  ([ADR 0023](../decisions/0023-tags-for-scripts-and-images.md) §2).
 - A tag name has lowercase ASCII letters `a`–`z`, digits, and hyphens, such as `corner-time`. Surrounding spaces are
   removed and uppercase letters lowered, so `"Punishment"` is `punishment`.
 - A tag may carry a number: `punishment: 4`. The number is finite, may be negative or a decimal, and uses the forms of
@@ -7427,11 +7453,12 @@ if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }
   is a compile error where the compiler can prove it, and is otherwise checked when it runs, as for any `call`
   ([§29](#29-script-files-and-paths)). A file of declarations only runs nothing on its own and is skipped, as for a
   glob. The option `from:` limits the candidates to a path or glob written out in quotes, as for `goto`; one that names
-  no file that runs something is a compile error. Accepted and not yet implemented (owner decision, 2026-11-29; #4794): a
-  `findScripts` `from:` glob that matches no file is a compile warning instead, and the result is an empty list.
-  `findScripts` takes `where:`, `all:`, `none:`, `any:`, and `from:` as named arguments and returns `script`
-  references to all matching candidates in path order, as a `script[]`. A pick, too, chooses among the candidates in
-  path order.
+  no file that runs something is a compile error, and a warning when #9564 builds
+  [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5, as is a `goto tagged` or `call tagged` that no file can
+  match (below). Accepted and not yet implemented (owner decision, 2026-11-29; #4794): a `findScripts` `from:` glob that
+  matches no file is a compile warning instead, and the result is an empty list. `findScripts` takes `where:`, `all:`,
+  `none:`, `any:`, and `from:` as named arguments and returns `script` references to all matching candidates in path
+  order, as a `script[]`. A pick, too, chooses among the candidates in path order.
 - Comparison bounds and tag lists are evaluated once, in written order, before any candidate is matched. Matching draws
   no random number. A pick (`showImage tagged`, `goto tagged`, `call tagged`) draws once from the session random
   generator, and restoring a checkpoint never draws again.

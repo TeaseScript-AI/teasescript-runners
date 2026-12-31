@@ -760,7 +760,9 @@ and `false` takes that tab's offer to move the Tease away, whatever either tab's
 ## Stability and future contracts
 
 Things are stored by a lasting ID, with the name as an alias that can change: a fundamental rule for the whole platform,
-not built ([ADR 0040](decisions/0040-lasting-ids-under-names.md)).
+not built ([ADR 0040](decisions/0040-lasting-ids-under-names.md)). A player's save also knows which version of the Tease
+it is up to date with, and before an update a snapshot is kept, neither of them built
+([ADR 0043](decisions/0043-the-version-of-a-tease-and-old-saves.md)).
 
 The current TypeScript exports and internal instruction-plan, runtime-snapshot, and checkpoint formats are POC implementation surfaces. The current numeric revisions are documented in [`runtime/FORMATS.md`](runtime/FORMATS.md#format-evolution). Their current use does not establish permanent third-party API stability, a production wire-format guarantee, or a final Laravel/Playroom protocol.
 
