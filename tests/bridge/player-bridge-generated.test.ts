@@ -66,7 +66,7 @@ import { ADMITTED_KINDS, PARKED_KINDS } from "../../src/runtime/chain/waiting-ki
 import { generateJavaScript } from "../../src/compiler/javascript/generate.js";
 import { serializeValidatedRuntimeJson } from "../../src/runtime/snapshot/checkpoint-json.js";
 import type { MediaLoadReport } from "../../src/playback.js";
-import { RUNTIME_ABI } from "../../src/runtime/entries/abi.js";
+import { otherInterface } from "../../src/runtime/entries/abi.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
 import { createSourcePosition, createSourceSpan } from "../../src/source.js";
 import { createInProcessBackend, hatch, inProcessBridge } from "../helpers/bridge/in-process.js";
@@ -2682,10 +2682,7 @@ test("a malformed table is refused before its module is imported, and a module w
   });
   // A table of another engine interface, in whatever format, or of another version is refused for good.
   for (const [id, message] of [
-    [
-      "olderInterface",
-      `The generated table needs engine interface 1; this runtime has ${RUNTIME_ABI}.`,
-    ],
+    ["olderInterface", otherInterface("The generated table", 1)],
     [
       "olderTable",
       `The generated table is of version 3; this runtime reads version ${GENERATED_TABLE_VERSION}.`,

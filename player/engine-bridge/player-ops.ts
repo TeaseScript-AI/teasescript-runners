@@ -35,7 +35,7 @@ import { ConnectionTrace } from "./trace-ownership.js";
 
 /**
  * What `prepare` gives: a build the Worker now holds, under a token for this instance of its plan; a scenario that does
- * not compile, with its diagnostics; or a build of another engine interface or table version than this runtime's (#6334).
+ * not compile, with its diagnostics; or a build of an engine interface or table version this runtime does not run (#6334).
  */
 export type PrepareResult =
   | {
@@ -354,8 +354,8 @@ export function playerBridgeOps(context: PlayerOpsContext = playerOpsContext()) 
     try {
       build = await loadBuildSource(source);
     } catch (error) {
-      // A build of another engine interface or table version, as an older release's after a Playroom update (#6334), is
-      // refused for good: its page may open another release instead.
+      // A build of an engine interface or table version this runtime does not run, as an older release's after a Playroom
+      // update (#6334), is refused for good: its page may open another release instead.
       if (isOtherInterface(error)) return { kind: "incompatible", message: error.message };
       throw error;
     }

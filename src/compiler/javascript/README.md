@@ -648,8 +648,8 @@ form: the host gives `loadBuild` a program that passes `m`.
   obligation, which the walk does not check. An unindented declaration in an instruction's, a condition's or a loop's
   entry or round code, which a switch's cases or a flattened scope block would share, is a defect too.
 - **The table** (`places.ts`; its description and check, `src/plan/generated-table.ts`): JSON-safe and bound to the plan by `validatedPlanSha256`. It names the
-  generator version and the interface level of the entries the module calls (`runtimeAbi`, the library's `RUNTIME_ABI`),
-  which `loadBuild` requires to be the runtime's own. A place is one instruction and one span, registered once, the
+  generator version and the interface level of the entries the module calls (`runtimeAbi`, today's `RUNTIME_ABI`),
+  which `loadBuild` requires the runtime to run. A place is one instruction and one span, registered once, the
   start and the entry of each file first, but for a path's preparation (`openingInstructions`); its row is the instruction
   alone where the span is that one's own. A span is its
   start and length alone, and `spanLines` gives the lines and columns (`src/plan/table-spans.ts`). A fact names
