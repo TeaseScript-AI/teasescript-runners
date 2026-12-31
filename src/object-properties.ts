@@ -7,13 +7,15 @@ import {
 } from "./speaker-terms.js";
 
 /**
- * The message for a name that a literal gives twice (TSV007): a property of a speaker declaration or an object
- * literal, or a key whose text a dict literal writes twice (V30 §40); a key from a variable is not compared.
+ * The message for a name that is given twice (TSV007): a property of a speaker declaration or an object literal, a key
+ * whose text a dict literal writes twice (V30 §40), or an entry of an enum; a key from a variable is not compared.
  */
 export function duplicateEntryMessage(
-  literal: "speaker" | "object" | "dict",
+  literal: "speaker" | "object" | "dict" | "enum",
   name: string,
 ): string {
+  if (literal === "enum")
+    return `Duplicate enum entry '${name}'. Each entry may appear only once. Remove one of them.`;
   const entry =
     literal === "dict" ? `dict key ${JSON.stringify(name)}` : `${literal} property '${name}'`;
   return `Duplicate ${entry}. Each ${literal === "dict" ? "key" : "property"} may appear only once. Remove one of the entries.`;
