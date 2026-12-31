@@ -524,6 +524,7 @@ class SpeakerFlow {
         case "unit":
         case "angleUnit":
         case "typeTest":
+        case "testedPath":
         case "range":
         case "storageLoad":
         case "tagQuery":
@@ -1242,7 +1243,7 @@ class SpeakerFlow {
           : ` ${capitalize(line)} assigns ${sources.length === 1 ? "it" : `'${store.source}'`}, but ${store.runs ? "never before this line runs" : "that line never runs"}.`;
     }
     return missingSpeakerPropertyMessage(
-      { speaker, name, sources: field ? sources : [] },
+      { speaker, name, sources: field ? sources : [], example: speaker },
       { kind: "notYet", late, given: [...(this.#givenProperties.get(speaker) ?? [])] },
     );
   }

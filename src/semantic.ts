@@ -56,7 +56,7 @@ import {
   TEASESCRIPT_GRAMMAR_KEYWORDS,
   TEASESCRIPT_PROTECTED_NAMES,
 } from "./language-facts.js";
-import { changesElements, reordersList } from "./list-methods.js";
+import { changesElements, isCalledProperty, reordersList } from "./list-methods.js";
 import { NameIndex } from "./nearest-name.js";
 import { duplicateEntryMessage } from "./object-properties.js";
 import { noteSharing, rootName, type Sharing } from "./operation-checks.js";
@@ -72,12 +72,11 @@ import {
   validateShowPopupArguments,
 } from "./semantic/call-arguments.js";
 import { semanticCode, type NamePassCode } from "./semantic/diagnostics.js";
-import type { StorageKeyPlan } from "./plan/model.js";
-import { reportLastingIds } from "./semantic/lasting-ids.js";
-import { reportKeyIds, writtenKey } from "./semantic/key-ids.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
+import { versionFault } from "./semantic/header-version.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
 import { openUrlMessage } from "./semantic/open-url.js";
+import { reportOwnedKey } from "./semantic/owned-storage-key.js";
 import { ProjectNames } from "./semantic/project-names.js";
 import { startValueMessage, startValueOwner } from "./start-value-rules.js";
 import {
@@ -111,6 +110,7 @@ import {
   speakerQuestion,
   variableQuestion,
 } from "./semantic/unknown-names.js";
+import type { HeaderVersion } from "./script-header.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { PLAYER, SPEAKER_NAME_LISTS } from "./speaker-terms.js";
 import { validateSwitchCases } from "./switch-cases.js";
@@ -164,8 +164,6 @@ export interface FileSemanticResult {
    * script runs may be, or `null` for any (see `ProjectNames.computedMedia`).
    */
   readonly computedMedia: ReadonlySet<string> | null;
-  /** The storage keys of the whole project that have a lasting ID. */
-  readonly keys: readonly StorageKeyPlan[];
   /** The variables each timer, media, or button block shares with the code that created it (V30 §14). */
   readonly captures: ReadonlyMap<Block, readonly string[]>;
   /** The declarations of the shared variables that a block assigns or changes in place, with how. */
@@ -202,6 +200,8 @@ export interface ProjectProgram {
    * `undefined` when the tags are not known.
    */
   readonly tags?: readonly Tag[] | null;
+  /** What the file's header gives as the version, which this pass judges; `null` or left out for none. */
+  readonly version?: HeaderVersion | null;
 }
 
 /**
@@ -217,15 +217,17 @@ export function validateProjectSemantics(
   onFile: (file: number) => void = () => {},
 ): readonly FileSemanticResult[] {
   const project = new ProjectNames(files, options);
-  const taken = reportLastingIds(project, files, validate);
   const validators = files.map((file, index) => {
     if (!validate(index)) return null;
     onFile(index);
+    if (file.version != null) {
+      const fault = versionFault(file.version.text, file.path);
+      if (fault !== null) project.report(index, fault.code, fault.message, file.version.span, true);
+    }
     const validator = new SemanticValidator(options, project, index);
     validator.validate(file.program);
     return validator;
   });
-  const keys = reportKeyIds(project, taken);
   return project.diagnostics.map((diagnostics, index) =>
     Object.freeze({
       diagnostics: Object.freeze([...diagnostics]),
@@ -236,7 +238,6 @@ export function validateProjectSemantics(
       targetFiles: () => validators[index]?.targetFiles() ?? new Map<Statement, TargetFiles>(),
       referencedScripts: project.referencedScripts,
       computedMedia: project.computedMedia,
-      keys,
       captures: validators[index]?.captures ?? new Map<Block, readonly string[]>(),
       sharedWrites: validators[index]?.sharedWrites ?? new Map<VariableSite, Sharing>(),
       writtenLets: validators[index]?.writtenLets ?? new Set<LetStatement>(),
@@ -817,13 +818,13 @@ export class SemanticValidator {
           this.validateExpression(argument.value, scope, null);
         return;
       case "saveStatement":
-        this.project.keyUses.set(statement, this.file);
         this.validateExpression(statement.value, scope, null);
         this.validateExpression(statement.key, scope, null);
+        reportOwnedKey(this, statement.key);
         return;
       case "deleteStatement":
-        this.project.keyUses.set(statement, this.file);
         this.validateExpression(statement.key, scope, null);
+        reportOwnedKey(this, statement.key);
         return;
       case "assignmentStatement":
         this.#validateAssignmentTarget(statement.target, scope);
@@ -1385,7 +1386,8 @@ export class SemanticValidator {
         return;
       case "propertyAccessExpression":
         // The player profile is read by its fields, which the type check knows.
-        if (isPlayerProfile(expression.object)) return;
+        if (isPlayerProfile(expression.object) && !isCalledProperty(expression.property.name))
+          return;
         yield* compileChild(
           this.#validateExpressionTask(expression.object, scope, contextualSpeaker),
         );
@@ -1415,13 +1417,14 @@ export class SemanticValidator {
       case "showCameraExpression":
         return;
       case "loadExpression":
-        this.project.keyUses.set(expression, this.file);
         yield* compileChild(this.#validateExpressionTask(expression.key, scope, contextualSpeaker));
+        reportOwnedKey(this, expression.key);
         if (expression.defaultValue === null) {
+          const key = staticText(expression.key);
           this.report(
             semanticCode.argumentCount,
             missingDefaultMessage(
-              `load(${writtenKey(expression.key) ?? "key"}, default: value)`,
+              `load(${key === undefined ? "key" : JSON.stringify(key)}, default: value)`,
               "for a key that has not been saved",
               choiceTookDefaultFix(expression.key) ??
                 "Add one, such as 'default: 0', or 'default: null' to check for a missing value with '!= null'.",
@@ -1562,7 +1565,7 @@ export class SemanticValidator {
             const hint =
               this.#sayStatementValues.has(expression) &&
               (name === "skippable" || name === "unskippable")
-                ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, as behind a '=', takes its text in parentheses, as in 'say ${name} ("Hi", instant)'.`
+                ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, such as 'let line = say ${name} ("Hi", instant)', takes its text in parentheses.`
                 : this.#askQuestions.has(expression) && (name === "bubble" || name === "prose")
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
                   : this.#inSessionDeclaration
@@ -1578,7 +1581,10 @@ export class SemanticValidator {
               expression.callee.span,
             );
           }
-        } else if (method.kind === "propertyAccessExpression") {
+        } else if (
+          method.kind === "propertyAccessExpression" &&
+          !isCalledProperty(method.property.name)
+        ) {
           yield* compileChild(
             this.#validateExpressionTask(method.object, scope, contextualSpeaker),
           );
@@ -1589,6 +1595,18 @@ export class SemanticValidator {
               semanticCode.unknownFunction,
               `Unknown method '${method.property.name}'. Use '${renamed}()'.`,
               method.property.span,
+            );
+          // Nor has any value a `random` that takes arguments; without them the parser reads no call.
+          else if (isCalledProperty(`${method.property.name}()`))
+            this.report(
+              semanticCode.argumentCount,
+              argumentCountMessage(
+                method.property.name,
+                "no arguments",
+                expression.arguments.length,
+                "It gives one element of a list or a set.",
+              ),
+              expression.span,
             );
         } else {
           if (method.kind === "identifier") this.#groupedCallees.add(method);

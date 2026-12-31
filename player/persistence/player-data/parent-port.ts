@@ -198,11 +198,6 @@ const WRITES: { readonly [M in Mutation]: (bound: Bound, payload: Payload<M>) =>
       write: () => data.writeValue(scope, lifetime, payload.operationId, candidate),
     };
   },
-  "values.move": ({ scope, lifetime, data }, { operationId, moves }) => ({
-    claims: claims(operationId, { values: true }),
-    ready: Promise.resolve(),
-    write: () => data.moveValues(scope, lifetime, operationId, moves),
-  }),
   "media.stage": ({ scope, lifetime, data }, payload) => {
     const candidate = stageCandidate(payload);
     // Awaited by the transaction's caller; one refused before it is not.
@@ -710,7 +705,6 @@ const MUTATIONS: ReadonlySet<Operation> = new Set<Mutation>([
   "keep",
   "session.discard",
   "values.write",
-  "values.move",
   "media.stage",
   "media.release",
   "saved.clear",

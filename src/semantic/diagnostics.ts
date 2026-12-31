@@ -35,24 +35,16 @@ export const semanticCode = {
   noSpeaker: "TSV063",
   invalidRegex: "TSV064",
   invalidMediaForm: "TSV069",
-  lastingIdPlace: "TSV082",
-  lastingIdForm: "TSV083",
-  lastingIdTwice: "TSV084",
-  keyTwoIds: "TSV088",
   foreignForm: FOREIGN_FORM_CODE,
+  invalidVersion: "TSH017",
+  misplacedVersion: "TSH018",
+  ownedStorageKey: "TSV087",
   unreadableFile: "TSC011",
-  keyWithoutId: "TSV089",
-} as const satisfies Record<string, OwnedDiagnosticCode<"name pass">>;
+} as const satisfies Record<string, NamePassCode>;
 
 export type NamePassCode = OwnedDiagnosticCode<"name pass", "error">;
-export type NamePassWarningCode = OwnedDiagnosticCode<"name pass", "warning">;
 
-/**
- * The name-pass errors that leave the type check its basis: every name resolves, and every construct it walks is whole.
- * They are a start value's placement (TSV055), a `load` without `default:` and what is wrong with a lasting ID (TSV082 to
- * TSV084 and TSV088), so the type check still reports the problems of the values there, such as a load's key that is a
- * comparison.
- */
+/** The name-pass errors that leave the type check its basis: every name resolves, and every construct it walks is whole. */
 export const LEAVES_TYPES_CHECKABLE = new WeakSet<Diagnostic>();
 
 export function stopsTypeCheck(diagnostic: Diagnostic): boolean {

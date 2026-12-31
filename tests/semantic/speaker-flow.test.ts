@@ -421,7 +421,7 @@ test("reading a built-in field, term, or name list where no way gave it one is a
       [
         "TSV043",
         "main.tease:6",
-        `Speaker 'vera' has no 'heShe' yet here: nothing assigns 'heShe' or 'gender' before this line runs. Line 7 assigns 'gender', but never before this line runs. Give it a gender in its block, as in 'gender: "female"', or assign 'vera.heShe' before this line.`,
+        `Speaker 'vera' has no 'heShe' yet here: nothing assigns 'heShe' or 'gender' before this line runs. Line 7 assigns 'gender', but never before this line runs. Give it a gender, as in 'global speaker vera { gender: "female" }', or assign 'vera.heShe' before this line.`,
       ],
       [
         "TSV043",
@@ -747,7 +747,7 @@ test("a block that leaves a called file for another file gives what that file gi
     const { events } = await playToEnd(project(main, others), {
       playerProfile: {},
       seed: SEED,
-      warnings: ["TSV043", "TSV071"],
+      warnings: ["TSV043"],
       ending: expected[0] === "Dr" ? "halted" : "failed",
       press: (session, played) =>
         played.some(({ kind }) => kind === "permanentButtonPressed")

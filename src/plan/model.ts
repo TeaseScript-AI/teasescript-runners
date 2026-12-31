@@ -32,6 +32,8 @@ export interface InstructionPlan {
   readonly files: readonly PlanFile[];
   /** The package images that tag queries search, by path (ADR 0023). */
   readonly images: readonly PlanImage[];
+  /** The Tease's own release (V30 §41), or `null` where `main.tease`'s header gives none. */
+  readonly release: PlanRelease | null;
   readonly temporaryCount: number;
   readonly functions: readonly CompiledFunctionDefinition[];
   readonly instructions: readonly Instruction[];
@@ -40,22 +42,20 @@ export interface InstructionPlan {
    * load of the key accepts, which each value saved under the key has to fit (ADR 0021 §6, V30 §25).
    */
   readonly storageTypes: readonly StorageTypePlan[];
-  /** The storage keys that have a lasting ID, unique and in name order, a whole key before a family. */
-  readonly keys: readonly StorageKeyPlan[];
+}
+
+/** The Tease's version and how a script signals an update (#9524). */
+export interface PlanRelease {
+  /** The header's `version:`, as it is written (`isOwnRelease`). */
+  readonly version: string;
+  /** Whether the script says itself, with a save, that a player's saved values are up to date. */
+  readonly updatedBySave: boolean;
 }
 
 /** A storage key and the type its stored value has to fit. */
 export interface StorageTypePlan {
   readonly key: string;
   readonly type: TypePlan;
-}
-
-/** A storage key that is stored under its lasting ID (V30 §14). */
-export interface StorageKeyPlan {
-  /** The key's text, or the text that each key of the family starts with, `dish.` for `"dish~m4q8t.${name}"`. */
-  readonly name: string;
-  readonly lastingId: string;
-  readonly family?: true;
 }
 
 /**
@@ -133,8 +133,6 @@ export interface CompiledFunctionDefinition {
   /** For a media block of `let NAME = play... async`, the local name bound to its own handle on entry. */
   readonly selfHandle: string | null;
   readonly name: string;
-  /** Of a user function, as {@link DeclareGlobalInstruction}'s. */
-  readonly lastingId?: string;
   readonly declarationSpan: PlanSourceLocation;
   readonly parameters: readonly CompiledFunctionParameter[];
   readonly entryInstruction: number;
@@ -206,8 +204,6 @@ interface InstructionBase {
 export interface DeclareGlobalInstruction extends InstructionBase {
   readonly kind: "declareGlobal";
   readonly name: string;
-  /** The ID its source gives it beside the name (`isLastingId`), which stays where a creator renames it (V30 §14). */
-  readonly lastingId?: string;
   readonly value: ExpressionPlan;
   readonly typeCheck?: TypeCheckPlan;
   /** The written type of the place, which a restore may check a saved value against. */
@@ -219,8 +215,6 @@ export interface DeclareGlobalInstruction extends InstructionBase {
 export interface DeclareSpeakerInstruction extends InstructionBase {
   readonly kind: "declareSpeaker";
   readonly name: string;
-  /** As {@link DeclareGlobalInstruction}'s. */
-  readonly lastingId?: string;
   readonly properties: readonly PlannedProperty[];
   readonly file: number;
 }
@@ -249,8 +243,6 @@ export interface LeaveScopeInstruction extends InstructionBase {
 export interface DeclareBindingInstruction extends InstructionBase {
   readonly kind: "declareBinding";
   readonly name: string;
-  /** Of a file's top-level variable, as {@link DeclareGlobalInstruction}'s. */
-  readonly lastingId?: string;
   readonly value: ExpressionPlan;
   readonly typeCheck?: TypeCheckPlan;
   readonly partChecks?: readonly PartCheckPlan[];
@@ -288,12 +280,11 @@ export interface PrepareReferenceInstruction extends InstructionBase {
   readonly expression: ExpressionPlan;
   readonly destinationTemporary: number;
   /**
-   * For the steps of a tested path before a key that runs instructions (`tested-paths.ts`): the temporary of the test's
-   * answer, which receives `nothing` where the path leads to nothing, and its opposite where it leads somewhere. In the
-   * first case `destinationTemporary` stays empty, and the next instruction, a `jumpIfFalse` on the answer, skips the
-   * rest of the test.
+   * For the steps of a tested path before a key that runs instructions (`tested-paths.ts`): the temporary of the path's
+   * value, which receives `null` where these steps lead to nothing, and `true` where they lead somewhere. In the first
+   * case `destinationTemporary` stays empty, and the next instruction, a `jumpIfFalse`, skips the rest of the path.
    */
-  readonly answer?: { readonly temporaryId: number; readonly nothing: boolean };
+  readonly reached?: number;
 }
 
 export interface ValidateCallReceiverInstruction extends InstructionBase {
@@ -1159,7 +1150,8 @@ export type ExpressionPlan =
   | PreparedReferenceExpressionPlan
   | StorageLoadExpressionPlan
   | TagQueryExpressionPlan
-  | TypeTestExpressionPlan;
+  | TypeTestExpressionPlan
+  | TestedPathExpressionPlan;
 
 interface ExpressionPlanBase {
   readonly cellCheck?: TypeCheckPlan;
@@ -1454,6 +1446,12 @@ export interface TypeTestExpressionPlan extends ExpressionPlanBase {
   readonly value: ExpressionPlan;
   readonly type: TypePlan;
   readonly negated: boolean;
+}
+
+/** The value a tested path leads to, or `null` where a step of it finds nothing (`tested-paths.ts`). */
+export interface TestedPathExpressionPlan extends ExpressionPlanBase {
+  readonly kind: "testedPath";
+  readonly value: ExpressionPlan;
 }
 
 export interface UnaryExpressionPlan extends ExpressionPlanBase {

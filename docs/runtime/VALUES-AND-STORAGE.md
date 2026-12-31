@@ -31,13 +31,6 @@ itself. Fresh-session creation validates the entry array, string keys, key uniqu
 under §25; top-level values cannot be `null`. Invalid fresh-session storage input throws `TypeError`. Storage values, loaded values, and
 action payloads are independent copies.
 
-An entry's `key` is the slot its value is stored under (`src/storage-slots.ts`). For a key with a
-lasting ID (`InstructionPlan.keys`, V30 §14) that is what follows the key's or family's name, then `~` and the ID:
-`~k3x9m` for `points`, `Jo~m4q8t` for `dish.Jo`. Any other key is its own slot. The engine makes the slot from the text
-in play, and messages and a trace show that text. A fresh session's view has each entry in the slot of its release
-(`StorageSlots.moves`); the host does the same moves in its store, and a `storageWrite` action and a debugging edit name
-a slot.
-
 Each `storageLoad` carries `type`, the type its `load` reads the stored value as, or `null` for a load the compiler
 cannot type ([ADR 0021 §6](../decisions/0021-static-types.md)). A stored value that does not fit it and that its default
 cannot repair (below) is ignored for that load: developer warning `TSW016` at the load, then the default; the entry
@@ -157,7 +150,7 @@ scopes of the running function or root, then for a timer, media, or button block
 ([Shared block variables](EXECUTION.md#shared-block-variables)), then, unless the running function or block is global, in the root
 of the activation it runs for, and otherwise among the globals. A name a file's `let` declares is that variable alone:
 used before its `let` has run in the activation, it is `TSR070` (V30 §29), never a global of that name. Start values are evaluated without random selection: a list of
-unknown type reaching `.random` or `${...}` there fails with `TSR067`. A file's entry, also `main.tease`'s, follows the
+unknown type reaching `random()` or `${...}` there fails with `TSR067`. A file's entry, also `main.tease`'s, follows the
 startup prefix, so no transfer runs the start values again.
 
 Restore never runs a start value again. A runtime failure, in the

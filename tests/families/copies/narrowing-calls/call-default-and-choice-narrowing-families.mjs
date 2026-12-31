@@ -265,7 +265,7 @@ const s10p2bAstraR2WheelFamilies = (() => {
 
   // The selection controls its semantics run added: the collection-test cases of each selection.
   const tested = new Map(collectionTests);
-  const captured = ["xs[0]", "xs.first", "xs.last", "xs.random"].map((selection, i) => [
+  const captured = ["xs[0]", "xs.first", "xs.last", "xs.random()"].map((selection, i) => [
     `semantics-${i}/${i === 0 ? 15 : 14}`,
     tested.get(`collection test: ${selection}`),
   ]);
@@ -340,5 +340,5 @@ export const recorded = {
     ),
   ],
   sources: 163,
-  sha256: "da45eb692047c26fd3a21fa65d6fa5b6af1dc0dc44fe4d2f13914953a8aca8b5",
+  sha256: "bbba23bc7c9eba7838037019fed4e6a40c99128ee9775d55a9dc1528444f39e5",
 };

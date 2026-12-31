@@ -7,7 +7,6 @@ import {
   type Instruction,
   type InstructionPlan,
 } from "./model.js";
-import { lastingIdOf } from "../lasting-id.js";
 import { PLAYER } from "../speaker-terms.js";
 
 /**
@@ -19,8 +18,6 @@ export interface Variable {
   /** Unique in the program; ids follow the walk: file roots, then author functions, then blocks. */
   readonly id: number;
   readonly name: string;
-  /** Of a file's top-level variable, where its source gives it one. */
-  readonly lastingId?: string;
   readonly kind: "root" | "local" | "parameter" | "loop" | "self";
   /** Where the record that holds it is opened; a file's top-level variables are fields of its activation record. */
   readonly scope: VariableScope;
@@ -130,13 +127,8 @@ function walkNames(
   /** Blocks in the order their creating instructions were walked. */
   const blockQueue: number[] = [];
 
-  const variable = (
-    name: string,
-    kind: Variable["kind"],
-    scope: VariableScope,
-    declaration: { readonly lastingId?: string } = {},
-  ): Variable => {
-    const created = { id: variables.length, name, ...lastingIdOf(declaration), kind, scope };
+  const variable = (name: string, kind: Variable["kind"], scope: VariableScope): Variable => {
+    const created: Variable = { id: variables.length, name, kind, scope };
     variables.push(created);
     return created;
   };
@@ -166,12 +158,7 @@ function walkNames(
     const fileRoot = definition === null || definition.global ? null : rootsOfFiles[file]!;
     const later = (definition === null ? undefined : laterFrom.get(definition.id)) ?? Infinity;
     const ownFunctions = definition?.global === true ? null : fileFunctions[file]!;
-    const bind = (
-      name: string,
-      kind: Variable["kind"],
-      site: DeclarationSite | null,
-      declaration?: { readonly lastingId?: string },
-    ): Variable => {
+    const bind = (name: string, kind: Variable["kind"], site: DeclarationSite | null): Variable => {
       if (
         site !== null &&
         (visible.has(name) ||
@@ -182,7 +169,7 @@ function walkNames(
       )
         problems.push({ kind: "declared", name, site });
       const atRoot = root !== null && scopes.length === 1;
-      const created = variable(name, atRoot ? "root" : kind, scopes.at(-1)!.opens, declaration);
+      const created = variable(name, atRoot ? "root" : kind, scopes.at(-1)!.opens);
       if (atRoot) root.set(name, created);
       scopes.at(-1)!.names.push({ name, hidden: visible.get(name) });
       visible.set(name, created);
@@ -242,10 +229,7 @@ function walkNames(
           close();
           break;
         case "declareBinding":
-          declare(
-            index,
-            bind(instruction.name, "local", { instruction: index, field: "name" }, instruction),
-          );
+          declare(index, bind(instruction.name, "local", { instruction: index, field: "name" }));
           break;
         case "loopStart":
           scopes.push({
@@ -406,6 +390,7 @@ function namesRead(instruction: Instruction): readonly string[] {
       case "unit":
       case "angleUnit":
       case "typeTest":
+      case "testedPath":
       case "binary":
       case "range":
       case "storageLoad":

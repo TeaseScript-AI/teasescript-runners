@@ -153,19 +153,19 @@ export const cases = [
   ],
   [
     "null value at integer declaration/x otherwise 0",
-    "let x = [4, null].random\nlet v: integer = x otherwise 0\nexit\n",
+    "let x = [4, null].random()\nlet v: integer = x otherwise 0\nexit\n",
   ],
   [
     "null value at integer argument/x otherwise 0",
-    "let x = [4, null].random\nfunction count(p: integer) {\n  say p\n}\ncount(x otherwise 0)\nexit\n",
+    "let x = [4, null].random()\nfunction count(p: integer) {\n  say p\n}\ncount(x otherwise 0)\nexit\n",
   ],
   [
     "null value at nested product/(x otherwise 0)",
-    "let x = [4, null].random\nsay 2 * (3 * (x otherwise 0))\nexit\n",
+    "let x = [4, null].random()\nsay 2 * (3 * (x otherwise 0))\nexit\n",
   ],
   [
     "null value at ask prompt/(x otherwise 0)",
-    'let x = [4, null].random\nlet asked = askInteger("${(x otherwise 0) + 1}")\nexit\n',
+    'let x = [4, null].random()\nlet asked = askInteger("${(x otherwise 0) + 1}")\nexit\n',
   ],
   [
     'null element\'s length at sum/(xs[1] otherwise "")',
@@ -173,23 +173,23 @@ export const cases = [
   ],
   [
     'null value\'s length at say/(x otherwise "")',
-    'let x = ["ab", null].random\nsay (x otherwise "").length\nexit\n',
+    'let x = ["ab", null].random()\nsay (x otherwise "").length\nexit\n',
   ],
   [
     'null value\'s length at count/(x otherwise "")',
-    'let x = ["ab", null].random\nrepeat (x otherwise "").length {\n  say "x"\n}\nexit\n',
+    'let x = ["ab", null].random()\nrepeat (x otherwise "").length {\n  say "x"\n}\nexit\n',
   ],
   [
     'null property\'s length at sum/(holder.t otherwise "")',
-    'let holder = {t: ["ab", null].random}\nsay (holder.t otherwise "").length + 1\nexit\n',
+    'let holder = {t: ["ab", null].random()}\nsay (holder.t otherwise "").length + 1\nexit\n',
   ],
   [
     'null dict value\'s length at say/(x otherwise "")',
-    'let x = dict{a: "ab", b: null}.values.random\nsay (x otherwise "").length\nexit\n',
+    'let x = dict{a: "ab", b: null}.values.random()\nsay (x otherwise "").length\nexit\n',
   ],
   [
     'null dict value\'s length at count/(x otherwise "")',
-    'let x = dict{a: "ab", b: null}.values.random\nrepeat (x otherwise "").length {\n  say "x"\n}\nexit\n',
+    'let x = dict{a: "ab", b: null}.values.random()\nrepeat (x otherwise "").length {\n  say "x"\n}\nexit\n',
   ],
   [
     'null ellipsis key\'s length at sum/(d["..."] otherwise "")',
@@ -197,99 +197,99 @@ export const cases = [
   ],
   [
     "3 into duration declaration/3 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 3 s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 3 s\nexit\n',
   ],
   [
     "fine.n into duration declaration/fine.n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = fine.n s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = fine.n s\nexit\n',
   ],
   [
     '[say("Strokes: 0", instant)].length into duration declaration/[say("Strokes: 0", instant)].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = [say("Strokes: 0", instant)].length s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = [say("Strokes: 0", instant)].length s\nexit\n',
   ],
   [
     "n + 1 into duration assignment/(n + 1) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = (n + 1) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = (n + 1) s\nexit\n',
   ],
   [
     "2 * (n * 3) into duration assignment/(2 * (n * 3)) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = (2 * (n * 3)) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = (2 * (n * 3)) s\nexit\n',
   ],
   [
     "-3 into property/(-3) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = (-3) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = (-3) s\nexit\n',
   ],
   [
     "({v: n + 1}).v into property/({v: n + 1}).v s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = ({v: n + 1}).v s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = ({v: n + 1}).v s\nexit\n',
   ],
   [
     'askInteger("How many?") into property/(askInteger("How many?")) s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = (askInteger("How many?")) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = (askInteger("How many?")) s\nexit\n',
   ],
   [
     '[(showButton "Continue")].length into property/[(showButton "Continue")].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = [(showButton "Continue")].length s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = [(showButton "Continue")].length s\nexit\n',
   ],
   [
     "1.5 into duration element/1.5 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add(1.5 s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add(1.5 s)\nexit\n',
   ],
   [
     "({n: n}).n into duration element/({n: n}).n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add(({n: n}).n s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add(({n: n}).n s)\nexit\n',
   ],
   [
     '"${n}".length into duration element/"${n}".length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add("${n}".length s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add("${n}".length s)\nexit\n',
   ],
   [
     "3 into duration argument/3 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse(3 s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse(3 s)\nexit\n',
   ],
   [
     "fine.n into duration argument/fine.n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse(fine.n s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse(fine.n s)\nexit\n',
   ],
   [
     '[say("Strokes: 0", instant)].length into duration argument/[say("Strokes: 0", instant)].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse([say("Strokes: 0", instant)].length s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse([say("Strokes: 0", instant)].length s)\nexit\n',
   ],
   [
     "n into angle declaration/n deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: angle = n deg\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: angle = n deg\nexit\n',
   ],
   [
     "n into angle assignment/n deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: angle = 1 deg\np = n deg\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: angle = 1 deg\np = n deg\nexit\n',
   ],
   [
     "n into property/n deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 deg}\nbox.p = n deg\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 deg}\nbox.p = n deg\nexit\n',
   ],
   [
     "n into angle element/n deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: angle[] = [1 deg]\nps.add(n deg)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: angle[] = [1 deg]\nps.add(n deg)\nexit\n',
   ],
   [
     "n into angle argument/n deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: angle) {\n  say p\n}\nuse(n deg)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: angle) {\n  say p\n}\nuse(n deg)\nexit\n',
   ],
   [
     'n + 1 into string declaration/"${n + 1}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: string = "${n + 1}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: string = "${n + 1}"\nexit\n',
   ],
   [
     'n into string assignment/"${n}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: string = "x"\np = "${n}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: string = "x"\np = "${n}"\nexit\n',
   ],
   [
     'n + 1 into property/"${n + 1}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: "x"}\nbox.p = "${n + 1}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: "x"}\nbox.p = "${n + 1}"\nexit\n',
   ],
   [
     'n + 1 into string argument/"${n + 1}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: string) {\n  say p\n}\nuse("${n + 1}")\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: string) {\n  say p\n}\nuse("${n + 1}")\nexit\n',
   ],
   ["text size at declaration/t.length", 'let t = "hello"\nlet v = t.length\nsay v\nexit\n'],
   ["text size at sum/t.length", 'let t = "hello"\nsay t.length + 1\nexit\n'],
@@ -468,19 +468,19 @@ export const cases = [
   ],
   [
     "null value at sum/(x otherwise 0)",
-    "let x = [4, null].random\nsay (x otherwise 0) + 1\nexit\n",
+    "let x = [4, null].random()\nsay (x otherwise 0) + 1\nexit\n",
   ],
   [
     "null value at count/x otherwise 0",
-    'let x = [4, null].random\nrepeat x otherwise 0 {\n  say "x"\n}\nexit\n',
+    'let x = [4, null].random()\nrepeat x otherwise 0 {\n  say "x"\n}\nexit\n',
   ],
   [
     "null value at object contents/(x otherwise 0)",
-    "let x = [4, null].random\nsay ({v: (x otherwise 0) + 1}).v\nexit\n",
+    "let x = [4, null].random()\nsay ({v: (x otherwise 0) + 1}).v\nexit\n",
   ],
   [
     "null value at button label/(x otherwise 0)",
-    'let x = [4, null].random\nlet pressed = showButton "${(x otherwise 0) + 1}"\nexit\n',
+    'let x = [4, null].random()\nlet pressed = showButton "${(x otherwise 0) + 1}"\nexit\n',
   ],
   [
     'null element\'s length at integer argument/(xs[1] otherwise "")',
@@ -488,23 +488,23 @@ export const cases = [
   ],
   [
     'null value\'s length at integer declaration/(x otherwise "")',
-    'let x = ["ab", null].random\nlet v: integer = (x otherwise "").length\nexit\n',
+    'let x = ["ab", null].random()\nlet v: integer = (x otherwise "").length\nexit\n',
   ],
   [
     'null value\'s length at untyped argument/(x otherwise "")',
-    'let x = ["ab", null].random\nfunction show(p) {\n  say p\n}\nshow((x otherwise "").length)\nexit\n',
+    'let x = ["ab", null].random()\nfunction show(p) {\n  say p\n}\nshow((x otherwise "").length)\nexit\n',
   ],
   [
     'null property\'s length at integer argument/(holder.t otherwise "")',
-    'let holder = {t: ["ab", null].random}\nfunction count(p: integer) {\n  say p\n}\ncount((holder.t otherwise "").length)\nexit\n',
+    'let holder = {t: ["ab", null].random()}\nfunction count(p: integer) {\n  say p\n}\ncount((holder.t otherwise "").length)\nexit\n',
   ],
   [
     'null dict value\'s length at integer declaration/(x otherwise "")',
-    'let x = dict{a: "ab", b: null}.values.random\nlet v: integer = (x otherwise "").length\nexit\n',
+    'let x = dict{a: "ab", b: null}.values.random()\nlet v: integer = (x otherwise "").length\nexit\n',
   ],
   [
     'null dict value\'s length at untyped argument/(x otherwise "")',
-    'let x = dict{a: "ab", b: null}.values.random\nfunction show(p) {\n  say p\n}\nshow((x otherwise "").length)\nexit\n',
+    'let x = dict{a: "ab", b: null}.values.random()\nfunction show(p) {\n  say p\n}\nshow((x otherwise "").length)\nexit\n',
   ],
   [
     'null ellipsis key\'s length at integer argument/(d["..."] otherwise "")',
@@ -560,79 +560,79 @@ export const cases = [
   ],
   [
     "n + 1 into duration declaration/(n + 1) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = (n + 1) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = (n + 1) s\nexit\n',
   ],
   [
     "2 * (n * 3) into duration declaration/(2 * (n * 3)) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = (2 * (n * 3)) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = (2 * (n * 3)) s\nexit\n',
   ],
   [
     "-3 into duration assignment/(-3) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = (-3) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = (-3) s\nexit\n',
   ],
   [
     "({v: n + 1}).v into duration assignment/({v: n + 1}).v s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = ({v: n + 1}).v s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = ({v: n + 1}).v s\nexit\n',
   ],
   [
     'askInteger("How many?") into duration assignment/(askInteger("How many?")) s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = (askInteger("How many?")) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = (askInteger("How many?")) s\nexit\n',
   ],
   [
     '[(showButton "Continue")].length into duration assignment/[(showButton "Continue")].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = [(showButton "Continue")].length s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = [(showButton "Continue")].length s\nexit\n',
   ],
   [
     "1.5 into property/1.5 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = 1.5 s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = 1.5 s\nexit\n',
   ],
   [
     "({n: n}).n into property/({n: n}).n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = ({n: n}).n s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = ({n: n}).n s\nexit\n',
   ],
   [
     '"${n}".length into property/"${n}".length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = "${n}".length s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = "${n}".length s\nexit\n',
   ],
   [
     "3 into duration element/3 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add(3 s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add(3 s)\nexit\n',
   ],
   [
     "fine.n into duration element/fine.n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add(fine.n s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add(fine.n s)\nexit\n',
   ],
   [
     '[say("Strokes: 0", instant)].length into duration element/[say("Strokes: 0", instant)].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add([say("Strokes: 0", instant)].length s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add([say("Strokes: 0", instant)].length s)\nexit\n',
   ],
   [
     "n + 1 into duration argument/(n + 1) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse((n + 1) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse((n + 1) s)\nexit\n',
   ],
   [
     "2 * (n * 3) into duration argument/(2 * (n * 3)) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse((2 * (n * 3)) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse((2 * (n * 3)) s)\nexit\n',
   ],
   [
     '"10:30" into time assignment/toTime("10:30")',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: time = toTime("10:00")\np = toTime("10:30")\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: time = toTime("10:00")\np = toTime("10:30")\nexit\n',
   ],
   [
     '5 into string declaration/"${5}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: string = "${5}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: string = "${5}"\nexit\n',
   ],
   [
     'true into string assignment/"${true}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: string = "x"\np = "${true}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: string = "x"\np = "${true}"\nexit\n',
   ],
   [
     '5 into property/"${5}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: "x"}\nbox.p = "${5}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: "x"}\nbox.p = "${5}"\nexit\n',
   ],
   [
     '5 into string argument/"${5}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: string) {\n  say p\n}\nuse("${5}")\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: string) {\n  say p\n}\nuse("${5}")\nexit\n',
   ],
   ["text size at product/t.length", 'let t = "hello"\nsay 2 * t.length\nexit\n'],
   ["text size at interpolation/t.length", 'let t = "hello"\nsay "${t.length}"\nexit\n'],
@@ -776,11 +776,11 @@ export const cases = [
   ],
   [
     "null value at product/(x otherwise 0)",
-    "let x = [4, null].random\nsay 2 * (x otherwise 0)\nexit\n",
+    "let x = [4, null].random()\nsay 2 * (x otherwise 0)\nexit\n",
   ],
   [
     "null value at interpolated sum/(x otherwise 0)",
-    'let x = [4, null].random\nsay "${(x otherwise 0) + 1}"\nexit\n',
+    'let x = [4, null].random()\nsay "${(x otherwise 0) + 1}"\nexit\n',
   ],
   [
     'null element\'s length at say/(xs[1] otherwise "")',
@@ -792,19 +792,19 @@ export const cases = [
   ],
   [
     'null value\'s length at sum/(x otherwise "")',
-    'let x = ["ab", null].random\nsay (x otherwise "").length + 1\nexit\n',
+    'let x = ["ab", null].random()\nsay (x otherwise "").length + 1\nexit\n',
   ],
   [
     'null property\'s length at say/(holder.t otherwise "")',
-    'let holder = {t: ["ab", null].random}\nsay (holder.t otherwise "").length\nexit\n',
+    'let holder = {t: ["ab", null].random()}\nsay (holder.t otherwise "").length\nexit\n',
   ],
   [
     'null property\'s length at count/(holder.t otherwise "")',
-    'let holder = {t: ["ab", null].random}\nrepeat (holder.t otherwise "").length {\n  say "x"\n}\nexit\n',
+    'let holder = {t: ["ab", null].random()}\nrepeat (holder.t otherwise "").length {\n  say "x"\n}\nexit\n',
   ],
   [
     'null dict value\'s length at sum/(x otherwise "")',
-    'let x = dict{a: "ab", b: null}.values.random\nsay (x otherwise "").length + 1\nexit\n',
+    'let x = dict{a: "ab", b: null}.values.random()\nsay (x otherwise "").length + 1\nexit\n',
   ],
   [
     'null ellipsis key\'s length at say/(d["..."] otherwise "")',
@@ -840,83 +840,83 @@ export const cases = [
   ],
   [
     "-3 into duration declaration/(-3) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = (-3) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = (-3) s\nexit\n',
   ],
   [
     "({v: n + 1}).v into duration declaration/({v: n + 1}).v s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = ({v: n + 1}).v s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = ({v: n + 1}).v s\nexit\n',
   ],
   [
     'askInteger("How many?") into duration declaration/(askInteger("How many?")) s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = (askInteger("How many?")) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = (askInteger("How many?")) s\nexit\n',
   ],
   [
     '[(showButton "Continue")].length into duration declaration/[(showButton "Continue")].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = [(showButton "Continue")].length s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = [(showButton "Continue")].length s\nexit\n',
   ],
   [
     "1.5 into duration assignment/1.5 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = 1.5 s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = 1.5 s\nexit\n',
   ],
   [
     "({n: n}).n into duration assignment/({n: n}).n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = ({n: n}).n s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = ({n: n}).n s\nexit\n',
   ],
   [
     '"${n}".length into duration assignment/"${n}".length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = "${n}".length s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = "${n}".length s\nexit\n',
   ],
   [
     "3 into property/3 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = 3 s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = 3 s\nexit\n',
   ],
   [
     "fine.n into property/fine.n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = fine.n s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = fine.n s\nexit\n',
   ],
   [
     '[say("Strokes: 0", instant)].length into property/[say("Strokes: 0", instant)].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = [say("Strokes: 0", instant)].length s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = [say("Strokes: 0", instant)].length s\nexit\n',
   ],
   [
     "n + 1 into duration element/(n + 1) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add((n + 1) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add((n + 1) s)\nexit\n',
   ],
   [
     "2 * (n * 3) into duration element/(2 * (n * 3)) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add((2 * (n * 3)) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add((2 * (n * 3)) s)\nexit\n',
   ],
   [
     "-3 into duration argument/(-3) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse((-3) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse((-3) s)\nexit\n',
   ],
   [
     "({v: n + 1}).v into duration argument/({v: n + 1}).v s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse(({v: n + 1}).v s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse(({v: n + 1}).v s)\nexit\n',
   ],
   [
     'askInteger("How many?") into duration argument/(askInteger("How many?")) s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse((askInteger("How many?")) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse((askInteger("How many?")) s)\nexit\n',
   ],
   [
     '[(showButton "Continue")].length into duration argument/[(showButton "Continue")].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse([(showButton "Continue")].length s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse([(showButton "Continue")].length s)\nexit\n',
   ],
   [
     'n into string declaration/"${n}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: string = "${n}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: string = "${n}"\nexit\n',
   ],
   [
     'n + 1 into string assignment/"${n + 1}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: string = "x"\np = "${n + 1}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: string = "x"\np = "${n + 1}"\nexit\n',
   ],
   [
     'n into property/"${n}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: "x"}\nbox.p = "${n}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: "x"}\nbox.p = "${n}"\nexit\n',
   ],
   [
     'n into string argument/"${n}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: string) {\n  say p\n}\nuse("${n}")\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: string) {\n  say p\n}\nuse("${n}")\nexit\n',
   ],
   [
     "text size at integer declaration/t.length",
@@ -1083,12 +1083,15 @@ export const cases = [
   ],
   [
     "null value at comparison/(x otherwise 0)",
-    "let x = [4, null].random\nsay (x otherwise 0) > 2\nexit\n",
+    "let x = [4, null].random()\nsay (x otherwise 0) > 2\nexit\n",
   ],
-  ["null value at minus/(x otherwise 0)", "let x = [4, null].random\nsay -(x otherwise 0)\nexit\n"],
+  [
+    "null value at minus/(x otherwise 0)",
+    "let x = [4, null].random()\nsay -(x otherwise 0)\nexit\n",
+  ],
   [
     "null value at say operand/(x otherwise 0)",
-    'let x = [4, null].random\nlet shown = say("${(x otherwise 0) + 1}", instant)\nexit\n',
+    'let x = [4, null].random()\nlet shown = say("${(x otherwise 0) + 1}", instant)\nexit\n',
   ],
   [
     'null element\'s length at integer declaration/(xs[1] otherwise "")',
@@ -1100,19 +1103,19 @@ export const cases = [
   ],
   [
     'null value\'s length at integer argument/(x otherwise "")',
-    'let x = ["ab", null].random\nfunction count(p: integer) {\n  say p\n}\ncount((x otherwise "").length)\nexit\n',
+    'let x = ["ab", null].random()\nfunction count(p: integer) {\n  say p\n}\ncount((x otherwise "").length)\nexit\n',
   ],
   [
     'null property\'s length at integer declaration/(holder.t otherwise "")',
-    'let holder = {t: ["ab", null].random}\nlet v: integer = (holder.t otherwise "").length\nexit\n',
+    'let holder = {t: ["ab", null].random()}\nlet v: integer = (holder.t otherwise "").length\nexit\n',
   ],
   [
     'null property\'s length at untyped argument/(holder.t otherwise "")',
-    'let holder = {t: ["ab", null].random}\nfunction show(p) {\n  say p\n}\nshow((holder.t otherwise "").length)\nexit\n',
+    'let holder = {t: ["ab", null].random()}\nfunction show(p) {\n  say p\n}\nshow((holder.t otherwise "").length)\nexit\n',
   ],
   [
     'null dict value\'s length at integer argument/(x otherwise "")',
-    'let x = dict{a: "ab", b: null}.values.random\nfunction count(p: integer) {\n  say p\n}\ncount((x otherwise "").length)\nexit\n',
+    'let x = dict{a: "ab", b: null}.values.random()\nfunction count(p: integer) {\n  say p\n}\ncount((x otherwise "").length)\nexit\n',
   ],
   [
     'null ellipsis key\'s length at integer declaration/(d["..."] otherwise "")',
@@ -1132,127 +1135,127 @@ export const cases = [
   ],
   [
     "1.5 into duration declaration/1.5 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1.5 s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1.5 s\nexit\n',
   ],
   [
     "({n: n}).n into duration declaration/({n: n}).n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = ({n: n}).n s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = ({n: n}).n s\nexit\n',
   ],
   [
     '"${n}".length into duration declaration/"${n}".length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = "${n}".length s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = "${n}".length s\nexit\n',
   ],
   [
     "3 into duration assignment/3 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = 3 s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = 3 s\nexit\n',
   ],
   [
     "fine.n into duration assignment/fine.n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = fine.n s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = fine.n s\nexit\n',
   ],
   [
     '[say("Strokes: 0", instant)].length into duration assignment/[say("Strokes: 0", instant)].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: duration = 1 s\np = [say("Strokes: 0", instant)].length s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: duration = 1 s\np = [say("Strokes: 0", instant)].length s\nexit\n',
   ],
   [
     "n + 1 into property/(n + 1) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = (n + 1) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = (n + 1) s\nexit\n',
   ],
   [
     "2 * (n * 3) into property/(2 * (n * 3)) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 s}\nbox.p = (2 * (n * 3)) s\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 s}\nbox.p = (2 * (n * 3)) s\nexit\n',
   ],
   [
     "-3 into duration element/(-3) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add((-3) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add((-3) s)\nexit\n',
   ],
   [
     "({v: n + 1}).v into duration element/({v: n + 1}).v s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add(({v: n + 1}).v s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add(({v: n + 1}).v s)\nexit\n',
   ],
   [
     'askInteger("How many?") into duration element/(askInteger("How many?")) s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add((askInteger("How many?")) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add((askInteger("How many?")) s)\nexit\n',
   ],
   [
     '[(showButton "Continue")].length into duration element/[(showButton "Continue")].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: duration[] = [1 s]\nps.add([(showButton "Continue")].length s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add([(showButton "Continue")].length s)\nexit\n',
   ],
   [
     "1.5 into duration argument/1.5 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse(1.5 s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse(1.5 s)\nexit\n',
   ],
   [
     "({n: n}).n into duration argument/({n: n}).n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse(({n: n}).n s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse(({n: n}).n s)\nexit\n',
   ],
   [
     '"${n}".length into duration argument/"${n}".length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: duration) {\n  say p\n}\nuse("${n}".length s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: duration) {\n  say p\n}\nuse("${n}".length s)\nexit\n',
   ],
   [
     "90 into angle declaration/90 deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: angle = 90 deg\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: angle = 90 deg\nexit\n',
   ],
   [
     "90 into angle assignment/90 deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: angle = 1 deg\np = 90 deg\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: angle = 1 deg\np = 90 deg\nexit\n',
   ],
   [
     "90 into property/90 deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: 1 deg}\nbox.p = 90 deg\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: 1 deg}\nbox.p = 90 deg\nexit\n',
   ],
   [
     "90 into angle element/90 deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet ps: angle[] = [1 deg]\nps.add(90 deg)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: angle[] = [1 deg]\nps.add(90 deg)\nexit\n',
   ],
   [
     "90 into angle argument/90 deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: angle) {\n  say p\n}\nuse(90 deg)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: angle) {\n  say p\n}\nuse(90 deg)\nexit\n',
   ],
   [
     '"2026-10-28" into date declaration/toDate("2026-10-28")',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: date = toDate("2026-10-28")\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: date = toDate("2026-10-28")\nexit\n',
   ],
   [
     '"2026-10-28" into date assignment/toDate("2026-10-28")',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: date = toDate("2026-01-01")\np = toDate("2026-10-28")\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: date = toDate("2026-01-01")\np = toDate("2026-10-28")\nexit\n',
   ],
   [
     '"2026-10-28" into property/toDate("2026-10-28")',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: toDate("2026-01-01")}\nbox.p = toDate("2026-10-28")\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: toDate("2026-01-01")}\nbox.p = toDate("2026-10-28")\nexit\n',
   ],
   [
     '"2026-10-28" into date argument/toDate("2026-10-28")',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: date) {\n  say p\n}\nuse(toDate("2026-10-28"))\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: date) {\n  say p\n}\nuse(toDate("2026-10-28"))\nexit\n',
   ],
   [
     '"10:30" into time declaration/toTime("10:30")',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: time = toTime("10:30")\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: time = toTime("10:30")\nexit\n',
   ],
   [
     '"10:30" into property/toTime("10:30")',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: toTime("10:00")}\nbox.p = toTime("10:30")\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: toTime("10:00")}\nbox.p = toTime("10:30")\nexit\n',
   ],
   [
     '"10:30" into time argument/toTime("10:30")',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: time) {\n  say p\n}\nuse(toTime("10:30"))\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: time) {\n  say p\n}\nuse(toTime("10:30"))\nexit\n',
   ],
   [
     'true into string declaration/"${true}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: string = "${true}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: string = "${true}"\nexit\n',
   ],
   [
     '5 into string assignment/"${5}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet p: string = "x"\np = "${5}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet p: string = "x"\np = "${5}"\nexit\n',
   ],
   [
     'true into property/"${true}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nlet box = {p: "x"}\nbox.p = "${true}"\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet box = {p: "x"}\nbox.p = "${true}"\nexit\n',
   ],
   [
     'true into string argument/"${true}"',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random\nfunction use(p: string) {\n  say p\n}\nuse("${true}")\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nfunction use(p: string) {\n  say p\n}\nuse("${true}")\nexit\n',
   ],
 ];
 
@@ -1308,5 +1311,5 @@ export const recorded = {
     ],
   ],
   sources: 451,
-  sha256: "5bdc92f466b7e8665fca2902425e0f9d3e77a41eddf6406a30f8eff8db8d2e7e",
+  sha256: "453c915e15651919b062f6850b62a92e067e7cc1207126906125642647663fa8",
 };

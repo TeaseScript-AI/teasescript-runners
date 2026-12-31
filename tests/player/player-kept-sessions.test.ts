@@ -507,7 +507,6 @@ test("the sweep keeps every photo a stored kept session shows, and defers when t
       load: async () => [],
       write: async () => {},
       replace: async () => {},
-      move: async () => {},
       clear: async () => {},
     };
     const idle: CapturedMediaLocks = {

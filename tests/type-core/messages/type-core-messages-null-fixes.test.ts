@@ -299,8 +299,8 @@ const WORDED: readonly (readonly [string, string])[] = [
     "Give a fallback, as in '(read() otherwise 0)'.",
   ],
   [
-    'let ns = [1, 2, null, 3]\nsay "${[10, 20]} ${⟦ns.random⟧ + 1}"\nexit\n',
-    "Give a fallback, as in '(ns.random otherwise 0)'.",
+    'let ns = [1, 2, null, 3]\nsay "${[10, 20]} ${⟦ns.random()⟧ + 1}"\nexit\n',
+    "Give a fallback, as in '(ns.random() otherwise 0)'.",
   ],
   // a kept value the statement reads twice: a check of one read leaves the other
   [
@@ -329,7 +329,7 @@ const WORDED: readonly (readonly [string, string])[] = [
     "Check its length first.",
   ],
   [
-    "let groups: integer[][] = [[], [21]]\nlet x = groups.random.last\nexit\n",
+    "let groups: integer[][] = [[], [21]]\nlet x = groups.random().last\nexit\n",
     "Keep the value in a new variable and check its length first.",
   ],
   // after an error, a form that reads a call's or an index read's result into another operation: a
@@ -345,7 +345,7 @@ const WORDED: readonly (readonly [string, string])[] = [
   // a start value over lines (#1273's sibling)
   [
     'let mood⟦⟧ = [\n  1\n][0]\nmood = "happy"\nexit\n',
-    "To allow both, put the type before '=' in the declaration, as in ': integer | string'.",
+    "To allow both, declare it with the type 'integer | string'.",
   ],
   [
     'function use(n⟦: integer⟧ = [\n  1\n][0]) { say n }\nuse("x")\nexit\n',
@@ -371,9 +371,7 @@ test("a use no check may hold as written gets the check in words, with no block 
     );
     // (the code the words still offer, in its place, adds no error: a use it does not mend keeps its own)
     const fallback = /fallback, as in '([^']*)'/.exec(words)?.[1];
-    const type = /(?:with the type '|before '=' in the declaration, as in ': )([^']*)'/.exec(
-      words,
-    )?.[1];
+    const type = /with the type '([^']*)'/.exec(words)?.[1];
     const offered = fallback ?? (type === undefined ? undefined : `: ${type}`);
     assert.equal(marked.includes("⟦"), offered !== undefined, marked);
     if (offered === undefined) continue;

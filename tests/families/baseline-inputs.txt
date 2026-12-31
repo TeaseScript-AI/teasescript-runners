@@ -7,6 +7,7 @@ src/argument-rules.ts
 src/ask-options.ts
 src/ast.ts
 src/authored-presentation.ts
+src/block-runs.ts
 src/builtin-call-checks.ts
 src/capture-call.ts
 src/changed-copy-messages.ts
@@ -54,9 +55,7 @@ src/image-input.ts
 src/interaction-answers.ts
 src/interaction-limits.ts
 src/language-facts.ts
-src/lasting-id.ts
 src/lazy-defaults.ts
-src/lexer-damaged-id.ts
 src/lexer-open-text.ts
 src/lexer-string-text.ts
 src/lexer.ts
@@ -83,7 +82,6 @@ src/parser/blocks.ts
 src/parser/buttons-and-popups.ts
 src/parser/closed-brackets.ts
 src/parser/control-flow.ts
-src/parser/damaged-ids.ts
 src/parser/declarations.ts
 src/parser/diagnostic-codes.ts
 src/parser/diagnostic-log.ts
@@ -158,7 +156,6 @@ src/plan/validation/file-store-lock-media.ts
 src/plan/validation/files.ts
 src/plan/validation/instructions.ts
 src/plan/validation/interaction.ts
-src/plan/validation/lasting-ids.ts
 src/plan/validation/startup-prefix.ts
 src/plan/validation/type-plans.ts
 src/plan/waits.ts
@@ -173,6 +170,7 @@ src/reachability.ts
 src/regex-case-pairs.ts
 src/regex-engine.ts
 src/regex.ts
+src/release.ts
 src/runtime/errors.ts
 src/runtime/native/values/codec.ts
 src/runtime/native/values/equality.ts
@@ -203,11 +201,11 @@ src/semantic.ts
 src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
 src/semantic/expressions.ts
+src/semantic/header-version.ts
 src/semantic/initialization.ts
-src/semantic/key-ids.ts
-src/semantic/lasting-ids.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts
+src/semantic/owned-storage-key.ts
 src/semantic/project-names.ts
 src/semantic/scope.ts
 src/semantic/start-values.ts

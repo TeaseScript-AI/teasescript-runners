@@ -25,10 +25,15 @@ import { Unknown } from "./unknown.js";
 import type { ProgramPlace } from "../src/plan/program-facts.js";
 import type { Played } from "./world.js";
 
-/** Another kind that GOD put into what a script reads from outside: `at` is the instruction that reads it. */
+/**
+ * Another kind that GOD put into what a script reads from outside: `at` is the instruction that reads it, `part` which of
+ * its parts got it, by `stepText`, "" for the whole, and `value` what it was, as a script writes it.
+ */
 export interface Change {
   readonly at: number;
+  readonly part: string;
   readonly kind: string;
+  readonly value: string;
 }
 
 /** Something that play came to. */

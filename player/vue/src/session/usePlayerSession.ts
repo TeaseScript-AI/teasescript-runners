@@ -89,7 +89,6 @@ import {
 import { debugModeTransition, runPastStop } from "./debugModeTransition.js";
 import { useSavedValues } from "./persistence/useSavedValues.js";
 import { useLossRecovery } from "./activation/useLossRecovery.js";
-import { storageSlots } from "../../../../src/storage-slots.js";
 import type { RecoveryWorker } from "../../../debug/recovery-worker/recovery-client.js";
 
 export interface PlayerSessionOptions {
@@ -1159,7 +1158,6 @@ export function usePlayerSession(options: PlayerSessionOptions) {
   ) {
     const previous = session.value;
     const paused = rewindView !== undefined;
-    if (!paused) savedValues.placeValues(next);
     // A failed write concerns the run it happened in.
     notices.dismiss(playerNoticeKeys.storageWriteFailed);
     media.forgetReportedMedia();
@@ -1646,11 +1644,6 @@ export function usePlayerSession(options: PlayerSessionOptions) {
         : Promise.reject(new Error("This script keeps no saved data.")),
     savedDataRevision: computed(() => savedDataRevision.value),
     editSavedData,
-    /** Where the shown session's release has each saved value, or that of the Start offered; `null` before one is. */
-    storageSlots: computed(() => {
-      const keys = session.value?.keys ?? lastStart.value?.keys;
-      return keys === undefined ? null : storageSlots(keys);
-    }),
     /** Whether Debug can change saved values now, and whether a running session takes the change too. */
     savedDataEditing: computed(() => ({
       available:

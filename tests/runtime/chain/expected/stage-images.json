@@ -1,5 +1,5 @@
 {
-"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/stage-images.test.js, after a build","commit":"b63fd3fdbd5b918839dbe46a43682346cebf017e","start":{"format":"teasescript-runtime-snapshot","version":100,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/chain/stage-images.test.js, after a build","commit":"a57e51d3a3df617a52b6e2db75a3e5d340e2773b","start":{"format":"teasescript-runtime-snapshot","version":100,"globals":[],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
 "tests": {
 "showImage of a value shows text, clears the Stage with a warning for null, and fails for another value": [
 {"source": "fixture:stage-image-value", "fresh": {"seed":7}, "ending": "halted", "operations": [
@@ -142,8 +142,8 @@
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","spans":[],"ending":""}]}],"visibleText":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]"},"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","span":{"start":{"offset":9,"line":1,"column":0},"end":{"offset":87,"line":1,"column":78}}},
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"images/bedroom-soft.jpg shown","spans":[],"ending":""}]}],"visibleText":"images/bedroom-soft.jpg shown"},"text":"images/bedroom-soft.jpg shown","span":{"start":{"offset":88,"line":2,"column":0},"end":{"offset":157,"line":2,"column":69}}},
-{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":158,"line":3,"column":0},"end":{"offset":166,"line":3,"column":8}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"images/bedroom-soft.jpg shown","spans":[],"ending":""}]}],"visibleText":"images/bedroom-soft.jpg shown"},"text":"images/bedroom-soft.jpg shown","span":{"start":{"offset":88,"line":2,"column":0},"end":{"offset":159,"line":2,"column":71}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":160,"line":3,"column":0},"end":{"offset":168,"line":3,"column":8}}}
 ], "changed": {
 "rng": {"algorithm":"xorshift32-v1","state":1892583},
 "nextEventSequence": 6,
@@ -152,7 +152,7 @@
 "status": "waiting"
 }},
 {"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":158,"line":3,"column":0},"end":{"offset":166,"line":3,"column":8}}}
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":160,"line":3,"column":0},"end":{"offset":168,"line":3,"column":8}}}
 ], "changed": {
 "nextEventSequence": 7,
 "currentSessionTimeMs": 2000,
@@ -162,7 +162,7 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"exit","sequence":7,"span":{"start":{"offset":212,"line":5,"column":0},"end":{"offset":216,"line":5,"column":4}}}
+{"kind":"exit","sequence":7,"span":{"start":{"offset":214,"line":5,"column":0},"end":{"offset":218,"line":5,"column":4}}}
 ], "changed": {
 "rng": {"algorithm":"xorshift32-v1","state":470389255},
 "nextEventSequence": 8,
@@ -245,11 +245,11 @@
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","spans":[],"ending":""}]}],"visibleText":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]"},"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","span":{"start":{"offset":9,"line":1,"column":0},"end":{"offset":87,"line":1,"column":78}}},
-{"kind":"runtimeFailure","sequence":4,"code":"TSV042","message":"'${...}' shows one random element of a list, but this list is empty. Check its length first.","path":"main.tease","span":{"start":{"offset":134,"line":2,"column":46},"end":{"offset":146,"line":2,"column":58}}}
+{"kind":"runtimeFailure","sequence":4,"code":"TSV042","message":"'${...}' shows one random element of a list, but this list is empty. Check its length first.","path":"main.tease","span":{"start":{"offset":136,"line":2,"column":48},"end":{"offset":148,"line":2,"column":60}}}
 ], "changed": {
 "nextEventSequence": 5,
 "status": "failed",
-"failure": {"code":"TSV042","message":"'${...}' shows one random element of a list, but this list is empty. Check its length first.","path":"main.tease","span":{"start":{"offset":134,"line":2,"column":46},"end":{"offset":146,"line":2,"column":58}}}
+"failure": {"code":"TSV042","message":"'${...}' shows one random element of a list, but this list is empty. Check its length first.","path":"main.tease","span":{"start":{"offset":136,"line":2,"column":48},"end":{"offset":148,"line":2,"column":60}}}
 }}
 ], "variables": []},
 {"source": "fixture:tag-query-faults", "fresh": {"seed":7}, "ending": "halted", "operations": [
@@ -273,8 +273,8 @@
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
 {"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":3,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","spans":[],"ending":""}]}],"visibleText":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]"},"text":"[\"images/bedroom-strict.jpg\", \"images/garden.jpg\"]","span":{"start":{"offset":9,"line":1,"column":0},"end":{"offset":87,"line":1,"column":78}}},
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"images/bedroom-soft.jpg shown","spans":[],"ending":""}]}],"visibleText":"images/bedroom-soft.jpg shown"},"text":"images/bedroom-soft.jpg shown","span":{"start":{"offset":88,"line":2,"column":0},"end":{"offset":157,"line":2,"column":69}}},
-{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":158,"line":3,"column":0},"end":{"offset":166,"line":3,"column":8}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":4,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"images/bedroom-soft.jpg shown","spans":[],"ending":""}]}],"visibleText":"images/bedroom-soft.jpg shown"},"text":"images/bedroom-soft.jpg shown","span":{"start":{"offset":88,"line":2,"column":0},"end":{"offset":159,"line":2,"column":71}}},
+{"kind":"actionRequested","sequence":5,"action":{"kind":"delay","actionId":2,"owningInstruction":3,"createdAtMs":1000,"deadlineMs":2000,"expectedCompletion":"time","display":"hidden","label":null,"requestEventSequence":5},"span":{"start":{"offset":160,"line":3,"column":0},"end":{"offset":168,"line":3,"column":8}}}
 ], "changed": {
 "rng": {"algorithm":"xorshift32-v1","state":1892583},
 "nextEventSequence": 6,
@@ -283,7 +283,7 @@
 "status": "waiting"
 }},
 {"operation": {"kind":"observeTime","nowMs":2000,"reports":[]}, "outcome": {"kind":"observed","currentSessionTimeMs":2000}, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":158,"line":3,"column":0},"end":{"offset":166,"line":3,"column":8}}}
+{"kind":"actionCompleted","sequence":6,"settlement":{"actionId":2,"actionKind":"delay","settlementKind":"completed","owningInstruction":3,"requestEventSequence":5,"completionEventSequence":6,"deadlineMs":2000,"completedAtMs":2000},"span":{"start":{"offset":160,"line":3,"column":0},"end":{"offset":168,"line":3,"column":8}}}
 ], "changed": {
 "nextEventSequence": 7,
 "currentSessionTimeMs": 2000,
@@ -293,8 +293,8 @@
 "status": "running"
 }},
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"developerWarning","sequence":7,"severity":"warning","code":"TSW011","message":"showImage got no image, so the Stage shows none: its value is null, or no image matches its tags.","span":{"start":{"offset":167,"line":4,"column":0},"end":{"offset":211,"line":4,"column":44}}},
-{"kind":"exit","sequence":8,"span":{"start":{"offset":212,"line":5,"column":0},"end":{"offset":216,"line":5,"column":4}}}
+{"kind":"developerWarning","sequence":7,"severity":"warning","code":"TSW011","message":"showImage got no image, so the Stage shows none: its value is null, or no image matches its tags.","span":{"start":{"offset":169,"line":4,"column":0},"end":{"offset":213,"line":4,"column":44}}},
+{"kind":"exit","sequence":8,"span":{"start":{"offset":214,"line":5,"column":0},"end":{"offset":218,"line":5,"column":4}}}
 ], "changed": {
 "nextEventSequence": 9,
 "status": "halted"

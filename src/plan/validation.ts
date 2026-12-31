@@ -1,4 +1,5 @@
 import { packageAssetPathProblem } from "../project-paths.js";
+import { isOwnRelease } from "../release.js";
 import { normalizeTagName } from "../tags.js";
 import {
   INSTRUCTION_PLAN_FORMAT,
@@ -6,7 +7,6 @@ import {
   type InstructionPlan,
 } from "./model.js";
 import { analyzeInstructionStream } from "./instruction-stream-analyses.js";
-import { STORAGE_KEYS } from "./program-facts.js";
 import { collectFunctionIds } from "./instruction-stream-analyses/function-definitions.js";
 import { validateWholePlanRules } from "./instruction-stream-analyses/whole-plan-rules.js";
 import {
@@ -52,8 +52,8 @@ export function validateCapturedInstructionPlan(value: unknown): PlanValidationR
   // After the revision checks, so another revision's fields report that revision as unsupported first.
   rejectUnknownFields(value, PLAN_FIELDS, "$", errors);
   validatePlanImages(value.images, errors);
+  validateRelease(value.release, errors);
   validateStorageTypes(value.storageTypes, errors);
-  validateStorageKeys(value.keys, errors);
   const temporaryCount = nonNegativeSafeInteger(value.temporaryCount) ? value.temporaryCount : -1;
   if (temporaryCount < 0) {
     errors.push(
@@ -101,12 +101,28 @@ const PLAN_FIELDS = [
   "version",
   "files",
   "images",
+  "release",
   "temporaryCount",
   "functions",
   "instructions",
   "storageTypes",
-  "keys",
 ];
+
+function validateRelease(value: unknown, errors: PlanValidationError[]): void {
+  if (value === null) return;
+  if (!isRecord(value) || !hasExactKeys(value, ["version", "updatedBySave"])) {
+    errors.push(
+      planError("TSC002", "A plan's release is null, or a version and updatedBySave.", "$.release"),
+    );
+    return;
+  }
+  if (typeof value.version !== "string" || !isOwnRelease(value.version))
+    errors.push(
+      planError("TSC002", "A release's version is whole numbers above 0.", "$.release.version"),
+    );
+  if (typeof value.updatedBySave !== "boolean")
+    errors.push(planError("TSC002", "updatedBySave must be a boolean.", "$.release.updatedBySave"));
+}
 
 /** The types of storage keys: unique keys in UTF-16 code-unit order, each with a valid type (ADR 0021 §6). */
 function validateStorageTypes(value: unknown, errors: PlanValidationError[]): void {
@@ -131,11 +147,6 @@ function validateStorageTypes(value: unknown, errors: PlanValidationError[]): vo
     }
     validateTypePlan(entry.type, `${path}.type`, errors);
   }
-}
-
-function validateStorageKeys(value: unknown, errors: PlanValidationError[]): void {
-  const fault = STORAGE_KEYS.fault(value, () => false);
-  if (fault !== null) errors.push(planError("TSC002", `Plan keys${fault}.`, "$.keys"));
 }
 
 /** The image catalog: unique package paths in order, each with canonical tags in name order (ADR 0023). */

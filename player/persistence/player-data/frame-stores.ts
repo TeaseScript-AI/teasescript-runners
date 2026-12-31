@@ -181,9 +181,6 @@ export function hostedStores(
       });
       selected(carriedFiles);
     },
-    async move(moves) {
-      await mutate("values.move", { moves });
-    },
     async replace(_entries: readonly RuntimeScriptStorageEntrySnapshot[]) {
       throw new HostedOperationUnavailable("Replacing every saved value is the parent's.");
     },

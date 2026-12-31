@@ -93,7 +93,6 @@ const PAYLOAD_SAMPLES: { readonly [O in Operation]: Payload<O> } = {
   "session.discard": { operationId: "op" },
   "values.read": {},
   "values.write": { operationId: "op", key: "k", value: null, files: [] },
-  "values.move": { operationId: "op", moves: [{ from: "points", to: "~k3x9m" }] },
   "media.read": { reference: REFERENCE },
   "media.stage": { operationId: "op", record: RECORD },
   "media.release": { operationId: "op", reference: REFERENCE },
@@ -120,7 +119,6 @@ const RESULT_SAMPLES: { readonly [O in Operation]: Result<O> } = {
   "session.discard": { ...RECEIPT, kind: "session.discard" },
   "values.read": { entries: [["k", "v"]], savedRevision: 3, files: [REFERENCE] },
   "values.write": { ...RECEIPT, kind: "values.write" },
-  "values.move": { ...RECEIPT, kind: "values.move" },
   "media.read": { record: RECORD },
   "media.stage": { ...RECEIPT, kind: "media.stage" },
   "media.release": { ...RECEIPT, kind: "media.release" },
@@ -154,13 +152,6 @@ test("each operation's payload and result decode exactly: an extra field, a miss
     );
   }
   assert.equal(decodeRequest({ requestId: 1, op: "values.replace", payload: {} }), null);
-  // A move onto a key that moves too has no order that both stores share.
-  const moves = [
-    { from: "a", to: "b" },
-    { from: "b", to: "c" },
-  ];
-  const chain = { requestId: 1, op: "values.move", payload: { operationId: "op", moves } };
-  assert.equal(decodeRequest(chain), null);
   assert.equal(decodeRequest({ requestId: 1, op: "toString", payload: {} }), null);
   assert.equal(decodeReply("keep", { requestId: 1, ok: false, refusal: "other" }), null);
   // A list with a hole, a reference outside the captured-media grammar, marks of another form, an append without a
@@ -211,7 +202,7 @@ async function played() {
   const runner = held.fresh({ scriptStorage: [{ key: "note", value: "plain" }] });
   const early = saveOf(runner);
   const { events } = runner.run();
-  const authority = buildAuthority(build.table, async () => null);
+  const authority = buildAuthority(build, async () => null);
   return {
     held,
     authority,
@@ -438,36 +429,6 @@ test("a keep selects the files its save knows as stored, each of which must be t
   const decoded = capturedMediaReferencesInData(JSON.parse(`[${text},${written.join(",")}]`));
   assert.ok(decoded.has(every));
   assert.deepEqual(capturedMediaReferencesIn(text, written), decoded);
-});
-
-test("a move of saved values is one transaction and one revision, whatever number moves", async () => {
-  const data = await claimed("tease-a");
-  const write = (key: string, value: number) => {
-    const operationId = `write ${key}`;
-    const candidate = valueCandidate({
-      operationId,
-      key,
-      value: `{"v":1,"value":${value}}`,
-      files: [],
-    });
-    return data.writeValue(scope(), life(), operationId, candidate);
-  };
-  await write("points", 7);
-  await write("~k3x9m", 3);
-  await write("dish.Jo", 4);
-  const moves = [
-    { from: "points", to: "~k3x9m" },
-    { from: "gone", to: "~c6r2p" },
-    { from: "dish.Jo", to: "Jo~m4q8t" },
-  ];
-  const move = () => data.moveValues(scope(), life(), "move", moves);
-  assert.equal((await move()).savedRevision, 4);
-  // Asked again after a lost answer, it is the same move.
-  assert.equal((await move()).savedRevision, 4);
-  assert.deepEqual((await data.readValues(scope(), "life")).entries, [
-    ["Jo~m4q8t", '{"v":1,"value":4}'],
-    ["~k3x9m", '{"v":1,"value":7}'],
-  ]);
 });
 
 test("a saved value selects the stored files it names, which only their staging lifetime or a selection reaches", async () => {

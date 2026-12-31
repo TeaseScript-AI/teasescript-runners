@@ -19,7 +19,6 @@ import {
   validateTemporaryId,
 } from "../validation-support.js";
 import { PROPERTY_FIELDS, reportRepeatedNames, validateExpression } from "./expressions.js";
-import { validateOptionalLastingId } from "./lasting-ids.js";
 import {
   validateOptionalPartChecks,
   validateOptionalPlaceType,
@@ -71,8 +70,8 @@ function validateDestinationShape(
 
 /** Fields of instruction kinds whose case in validateInstruction does not already require exact keys. */
 const INSTRUCTION_FIELDS = fieldsByKind([
-  ["declareGlobal", "name", "lastingId", "value", "typeCheck", "placeType", "file"],
-  ["declareSpeaker", "name", "lastingId", "properties", "file"],
+  ["declareGlobal", "name", "value", "typeCheck", "placeType", "file"],
+  ["declareSpeaker", "name", "properties", "file"],
   ["setDefaultSpeaker", "name"],
   ["copyPlayerProfile"],
   ["enterScope"],
@@ -81,8 +80,8 @@ const INSTRUCTION_FIELDS = fieldsByKind([
   ["end"],
   ["goto", "target"],
   ["transfer", "mode", "destination"],
-  ["declareBinding", "name", "lastingId", "value", "typeCheck", "partChecks", "placeType"],
-  ["prepareReference", "expression", "destinationTemporary", "answer"],
+  ["declareBinding", "name", "value", "typeCheck", "partChecks", "placeType"],
+  ["prepareReference", "expression", "destinationTemporary", "reached"],
   ["validateAssignmentTarget", "target"],
   ["assign", "target", "value", "typeCheck", "requireExisting", "constantWrite", "partChecks"],
   ["validateCallReceiver", "receiver", "method"],
@@ -160,12 +159,10 @@ export function validateInstruction(
   switch (value.kind) {
     case "declareSpeaker":
       requireString(value.name, `${path}.name`, errors);
-      validateOptionalLastingId(value, path, errors);
       validateProperties(value.properties, `${path}.properties`, errors, temporaryCount);
       return;
     case "declareGlobal":
       requireString(value.name, `${path}.name`, errors);
-      validateOptionalLastingId(value, path, errors);
       validateExpression(value.value, `${path}.value`, errors, false, temporaryCount);
       validateOptionalTypeCheck(value, path, errors);
       validateOptionalPlaceType(value, path, errors);
@@ -192,7 +189,6 @@ export function validateInstruction(
       return;
     case "declareBinding":
       requireString(value.name, `${path}.name`, errors);
-      validateOptionalLastingId(value, path, errors);
       validateExpression(value.value, `${path}.value`, errors, false, temporaryCount);
       validateOptionalTypeCheck(value, path, errors);
       validateOptionalPartChecks(value, path, errors);
@@ -206,24 +202,8 @@ export function validateInstruction(
         temporaryCount,
         errors,
       );
-      if ("answer" in value) {
-        const { answer } = value;
-        if (
-          !isRecord(answer) ||
-          !hasExactKeys(answer, ["temporaryId", "nothing"]) ||
-          typeof answer.nothing !== "boolean"
-        )
-          errors.push(
-            planError("TSC002", "A tested path's answer is malformed.", `${path}.answer`),
-          );
-        else
-          validateTemporaryId(
-            answer.temporaryId,
-            `${path}.answer.temporaryId`,
-            temporaryCount,
-            errors,
-          );
-      }
+      if ("reached" in value)
+        validateTemporaryId(value.reached, `${path}.reached`, temporaryCount, errors);
       return;
     case "validateAssignmentTarget":
       validateExpression(value.target, `${path}.target`, errors, true, temporaryCount);

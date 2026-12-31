@@ -1,10 +1,10 @@
 import { parseChild, runParse, type ParseTask } from "../parse-continuation.js";
+import { isCalledProperty } from "../list-methods.js";
 import type {
   AssignmentStatement,
   AssignmentTarget,
   Block,
   CallExpression,
-  DeclaredName,
   DurationLiteral,
   Expression,
   ExpressionStatement,
@@ -34,10 +34,9 @@ import {
   type StatementCommand,
   type ValueCommand,
 } from "../language-facts.js";
-import { lastingIdOf } from "../lasting-id.js";
 import { HEADER_LINE_MESSAGE, readMisplacedHeader } from "../script-header.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "../source.js";
-import { TokenKind, type Token, type WrittenLastingId } from "../token.js";
+import { TokenKind, type Token } from "../token.js";
 import {
   findBlock,
   followerHere,
@@ -53,7 +52,6 @@ import {
   CLOSING_TOKENS,
   tokenValue,
   copySpan,
-  wordSpan,
   delimiterClosers,
   isAssignmentOperator,
   isBinaryOperatorKind,
@@ -267,16 +265,6 @@ export interface SharedParse {
   lexerErrors: ReadonlySet<number>;
   /** See `HeaderReadResult.wrongOpening`. */
   wrongHeaderOpening: Token | null;
-  /** See `Program.lastingIds`. */
-  lastingIds: readonly WrittenLastingId[];
-  /**
-   * In a reading that may still find where a damaged ID ends (`readDamagedIds`): the offset of each `~` behind a word that
-   * begins no lasting ID, and for the first token of each statement where its first error stands, `Infinity` without one.
-   */
-  doubtfulIds: {
-    readonly doubtful: ReadonlySet<number>;
-    readonly faults: Map<number, number>;
-  } | null;
   capitalWords: CapitalWords;
   /** The words read with a small first letter, or `null` in a reading that takes each word as it is written. */
   smallLetters: SmallLetters | null;
@@ -495,8 +483,6 @@ export class Parser {
       readPart: null,
       lexerErrors: new Set(),
       wrongHeaderOpening: null,
-      lastingIds: [],
-      doubtfulIds: null,
       capitalWords: { names: new Set(), met: false },
       smallLetters: null,
     },
@@ -573,7 +559,6 @@ export class Parser {
     return Object.freeze({
       kind: "program",
       statements,
-      lastingIds: this.shared.lastingIds,
       span: createSourceSpan(createSourcePosition(0, 0, 0), this.peek().span.end),
     });
   }
@@ -1262,6 +1247,9 @@ export class Parser {
     }
     if (
       expression.kind !== "callExpression" &&
+      !(
+        expression.kind === "propertyAccessExpression" && isCalledProperty(expression.property.name)
+      ) &&
       !(expression.kind === "tagQueryExpression" && expression.select === "list") &&
       // A statement may discard the answer of `askBooleans(...)`, as that of a call.
       !(expression.kind === "interactionExpression" && expression.interactionKind === "booleans")
@@ -1714,7 +1702,7 @@ export class Parser {
   }
 
   public identifier(token: Token): Identifier {
-    return Object.freeze({ kind: "identifier", name: token.lexeme, span: wordSpan(token) });
+    return Object.freeze({ kind: "identifier", name: token.lexeme, span: copySpan(token.span) });
   }
 
   public stringText(token: Token): StringText {
@@ -1768,12 +1756,6 @@ export class Parser {
     if (this.recoveredAtStatementBoundary) this.recoveredAtStatementBoundary = false;
     else this.#finishStatement(statement, start, inBlock);
     this.#settleFixOffers(start, diagnosticCount, !inBlock);
-    if (this.diagnostics.length > diagnosticCount)
-      this.shared.doubtfulIds?.faults.set(
-        start,
-        this.diagnostics.get(diagnosticCount).span.start.offset,
-      );
-    else if (statement !== null) this.shared.doubtfulIds?.faults.set(start, Infinity);
     let end = this.current;
     // A statement with an error may be unfinished, such as one that ends in a comma or misses a list's `]`, so it also
     // holds the line breaks after it, where an author completes it, as a recovered one does.
@@ -2118,7 +2100,7 @@ export class Parser {
     message: string | EqualsRule,
     token: Token,
   ): void {
-    this.reportSpan(code, message, wordSpan(token));
+    this.reportSpan(code, message, token.span);
   }
 
   public reportSpan(
@@ -2195,7 +2177,7 @@ export class Parser {
     if (!named.failedSince(mark) && named.#atStatementEnd()) return false;
 
     const message = capitalWordMessage(small.lexeme);
-    const error = createDiagnostic(DiagnosticSeverity.Error, code, message, wordSpan(token));
+    const error = createDiagnostic(DiagnosticSeverity.Error, code, message, token.span);
     smallLetters.replaced.push({ index: this.current, token, error });
     smallLetters.tokens[this.current] = small;
     return true;
@@ -2251,7 +2233,7 @@ export class Parser {
    * which gives the name check's diagnostic (TSV001) also here, where the name is read, so it is reported when a later
    * use of the name, such as `${timer}`, cannot be parsed and the name check does not run.
    */
-  public declarationName(declaration: "label" | "speaker" | "other"): DeclaredName {
+  public declarationName(declaration: "label" | "speaker" | "other"): Identifier {
     const token = this.advance();
     if (declaration !== "label") this.shared.capitalWords.names.add(token.lexeme);
     if (PROTECTED_NAMES.has(token.lexeme))
@@ -2260,7 +2242,7 @@ export class Parser {
         protectedNameMessage(token.lexeme, declaration),
         token,
       );
-    return Object.freeze({ ...this.identifier(token), ...lastingIdOf(token) });
+    return this.identifier(token);
   }
 
   public advance(): Token {
@@ -2293,7 +2275,8 @@ export function isStatementStart(kind: TokenKind): boolean {
 function isAssignmentTarget(expression: Expression): expression is AssignmentTarget {
   return (
     expression.kind === "identifier" ||
-    expression.kind === "propertyAccessExpression" ||
+    (expression.kind === "propertyAccessExpression" &&
+      !isCalledProperty(expression.property.name)) ||
     expression.kind === "indexExpression"
   );
 }

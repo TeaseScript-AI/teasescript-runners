@@ -277,7 +277,7 @@ function drawRandom(
   span: SourceSpan,
   operation: RuntimeDebugRandomOperation,
 ): number {
-  // The compiler reports '.random' and a list in '${...}' where it knows the value's type, and every other random
+  // The compiler reports '.random()' and a list in '${...}' where it knows the value's type, and every other random
   // operation of a start value as a call.
   if (evaluator.startValue !== null)
     throw fault(

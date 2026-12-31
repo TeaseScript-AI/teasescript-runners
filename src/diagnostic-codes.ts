@@ -157,6 +157,9 @@ export const DIAGNOSTIC_CODES = {
   TSH014: entry(["parser"], "warning", "Repeated keyword", DOCS.header),
   TSH015: entry(["parser"], "error", "Expected the end of the line", DOCS.header),
   TSH016: entry(["parser"], "error", "Expected a value", DOCS.header),
+  TSH017: entry(["name pass"], "error", "Invalid version", DOCS.header),
+  TSH018: entry(["name pass"], "error", "Version outside `main.tease`", DOCS.header),
+  TSH019: entry(["parser"], "warning", "Tag with the name of a header field", DOCS.header),
 
   TSV001: {
     ...entry(
@@ -369,7 +372,7 @@ export const DIAGNOSTIC_CODES = {
         "a start value that says, asks, waits, plays media, calls a function, or uses a local " +
           "or a later global (`startValueMessage`)",
         "the same rule with the same text for a start value that selects at random, with " +
-          "`.random` or a list in `${...}`, which needs the value's type",
+          "`random()` or a list in `${...}`, which needs the value's type",
       ],
     },
   },
@@ -479,21 +482,7 @@ export const DIAGNOSTIC_CODES = {
     "Name that no line of the script fills in",
     DOCS.values,
   ),
-  TSV082: entry(
-    ["name pass"],
-    "error",
-    "Lasting ID where nothing is made that has one",
-    DOCS.values,
-  ),
-  TSV083: entry(["name pass"], "error", "Signs behind `~` that are no lasting ID", DOCS.values),
-  TSV084: entry(["name pass"], "error", "One lasting ID on two things", DOCS.values),
-  TSV088: entry(["name pass"], "error", "Two lasting IDs for one storage key", DOCS.values),
-  TSV089: entry(
-    ["name pass"],
-    "warning",
-    "`load` without the lasting ID that its key has",
-    DOCS.values,
-  ),
+  TSV087: entry(["name pass"], "error", "Storage key that the language keeps", DOCS.values),
 
   TST001: entry(["parser"], "error", "Invalid tag query", DOCS.tags),
   TST002: entry(["type checker"], "warning", "Tag query that matches nothing", DOCS.tags),
@@ -728,12 +717,6 @@ export const DIAGNOSTIC_CODES = {
   TSR086: entry(["runtime"], "error", "Lock that could not be made or opened", DOCS.runtime),
   TSR087: entry(["runtime"], "error", "Regex work limit exceeded", DOCS.runtime),
   TSR088: entry(["runtime"], "error", "Collection too large", DOCS.runtime),
-  TSR089: entry(
-    ["runtime"],
-    "error",
-    "Lasting ID in a storage key worked out in play",
-    DOCS.runtime,
-  ),
   TSR100: {
     ...entry(["runtime"], "error", "Invalid instruction plan", DOCS.runtime),
     retired: true,

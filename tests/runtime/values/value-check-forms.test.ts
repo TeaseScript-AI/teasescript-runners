@@ -911,7 +911,7 @@ function lengthFamilies(): readonly Family[] {
     [
       [["function f(k) {\n    return load(-k, default: 0)\n}", "-k", "key"]],
       "TSV038",
-      `Storage key must be a string. To compare the loaded value, load it on a line before this one, as in 'let value: string? = load("k", default: null)', then use 'value == null'.${PARKED}`,
+      `Storage key must be a string. To compare the loaded value, write 'let value: string? = load("k", default: null)', then 'value == null'.${PARKED}`,
       null,
     ],
     [
@@ -1010,7 +1010,7 @@ test("a refused repeatDuration keeps an active timer's period and range and fail
   // A repeating range's timer: a store it takes sets repeatDurationMs and drops the range.
   const ranged = "let t = timer(duration: (1..=3) s, async: true, repeat: true)\n";
   for (const [store, message, initialSessionTimeMs] of [
-    ["[0.4 ms].random", ZERO_ROUND, 0],
+    ["[0.4 ms].random()", ZERO_ROUND, 0],
     [
       "20 s",
       "This timer is too long for scene time to reach. Use a shorter duration.",
@@ -1042,7 +1042,7 @@ test("a refused repeatDuration keeps an active timer's period and range and fail
 test("a value problem does not hide a type error elsewhere in the script", () => {
   const typeError = [
     "TSV041",
-    `'b' is declared as a whole number (integer), so it cannot take text (string). To allow both, put the type before '=' in the declaration, as in ': integer | string'.`,
+    `'b' is declared as a whole number (integer), so it cannot take text (string). To allow both, declare it as 'let b: integer | string = "x"'.`,
     '"x"',
   ] as const;
   for (const [source, code] of [

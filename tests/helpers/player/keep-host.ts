@@ -174,7 +174,6 @@ export function browser() {
     load: async () => [],
     write: async () => {},
     replace: async () => {},
-    move: async () => {},
     clear: async () => {},
   };
   const inner = memoryKeptSessionStore();

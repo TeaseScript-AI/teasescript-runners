@@ -359,7 +359,7 @@ test("what rule 1.11 keeps an error also where code cannot run: a default's chec
       'let a = load("k", default: 1)\nexit\nlet b = load("k", default: "x")',
     ],
     ["a load without a type", 'exit\nlet a = load("k", default: null)'],
-    ["a start value", "exit\nglobal g = false and [true, false].random"],
+    ["a start value", "exit\nglobal g = false and [true, false].random()"],
     ["a transfer's from:", 'exit\ngoto tagged "a", from: "attic/*.tease"'],
     ["a from: outside the package", 'exit\nlet found = findScripts(from: "../x/*.tease")'],
     [

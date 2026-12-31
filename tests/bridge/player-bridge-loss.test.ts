@@ -12,6 +12,7 @@ import { LockService } from "../../player/encryption/lock-service.js";
 import type { PlayerBridge, ServiceSection } from "../../player/runtime/player-bridge.js";
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
 import { CaptureService } from "../../player/media/session-camera.js";
+import type { PublishedBuild } from "../../player/publication/manifest.js";
 import { FileStoreService } from "../../player/media/stored-files.js";
 import { createInProcessBackend } from "../helpers/bridge/in-process.js";
 import {
@@ -624,7 +625,6 @@ async function keepingPage(
     load: async () => [],
     write: async () => {},
     replace: async () => {},
-    move: async () => {},
     clear: async () => {},
   };
   const transport = await topologyBridge(context, topology, { packageBuilds: buildsOf(build) });
@@ -830,7 +830,7 @@ interface HostedBuild {
   readonly identity: { readonly title: null; readonly author: null };
   readonly files: readonly { readonly path: string; readonly source: string }[];
   readonly packageId: string;
-  readonly plan: string;
+  readonly named: PublishedBuild;
 }
 const HOSTED = 'say "x"\nexit';
 const HOSTED_BUILD = generatedBuildOf(HOSTED);
@@ -841,7 +841,7 @@ const hostedScript = () => ({
       identity: { title: null, author: null },
       files: [{ path: "main.tease", source: HOSTED }],
       packageId: buildId(HOSTED_BUILD),
-      plan: buildId(HOSTED_BUILD),
+      named: HOSTED_BUILD.named,
     } satisfies HostedBuild,
   }),
 });
@@ -1167,9 +1167,7 @@ test("each connection's post log and reply gate see its own requests alone, with
     const before = held.posts.length;
     held.hold("prepare");
     const id = buildId(HOSTED_BUILD);
-    const reply = other.bridge.client.request("prepare", {
-      source: { kind: "package", id, plan: id },
-    });
+    const reply = other.bridge.client.request("prepare", { source: { kind: "package", id } });
     let settled: string | null = null;
     void reply.then(
       (answer) => (settled = answer.result.kind),

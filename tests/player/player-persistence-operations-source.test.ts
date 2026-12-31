@@ -240,12 +240,8 @@ const OUTSIDE: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     "scriptStorage.write": RESOURCE,
     "scriptStorage.replace": RESOURCE,
     "scriptStorage.clear": RESOURCE,
-    "scriptStorage.move": RESOURCE,
     loadScriptStorage: READ,
     scriptStorageOptions: READ,
-    placeValues:
-      "brings the shown script's saved values to where its release has them, in one move that its saves wait for: no kept session",
-    save: "a session's own save, sent at once or behind that move (`useSavedValues.watchWrites`)",
     applySavedDataEdit: EDIT,
     clearScriptStorage: EDIT,
   },

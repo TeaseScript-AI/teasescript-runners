@@ -1096,7 +1096,6 @@ for (const camera of [false, true])
         },
         write: async () => {},
         replace: async () => {},
-        move: async () => {},
         clear: async () => {},
       };
       const bridge = facade.createInProcessBackend(BUILD, { packageBuild: servedBuild });

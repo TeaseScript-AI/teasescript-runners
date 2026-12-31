@@ -277,13 +277,11 @@ After an error, or when a form adds a read at a new site or evaluates a receiver
 is words. A warning's form that only wraps the diagnosed read at the same site may keep that read's runtime behavior
 (2026-10-28, #1296).
 
-A message shows only what changes of a declaration, as `': integer | string'` before its `=`, `'= 5'`, or a speaker's
-field: a name may have a lasting ID behind it (V30 §14), and a whole line to copy would drop it. A whole declaration
-stands only in the creator's own line, mended elsewhere than at the name and its ID, or as a line to add before another,
-which the message says. A guard form gives the complete
-guarded statement. For a whole number or a truth value stored in a text variable or parameter, the message shows the
-text form in place where it can, and teaches the written union (V30 §12) by the type alone, since every other use of the
-variable and every call decide whether its own declaration takes one.
+A declaration form keeps the declaration's own initializer, including a call or index read, and a guard form gives the
+complete guarded statement. A type suggestion names the type at the type position, without carrying the author's
+initializer into a replacement declaration. For a whole number or a truth value stored in a text variable or parameter,
+the message shows the text form in place where it can, and teaches the written union (V30 §12) by an example, since
+every other use of the variable and every call decide whether its own declaration takes one.
 
 A load whose own `default: null` does not fit its place's written type is told that type with null, or a default of the
 type; the default alone where another load of the key has a default other than null, since that load may declare the key
@@ -383,7 +381,7 @@ and none of these diagnostics is published.
   written in days or weeks, the right sides of `and` and `or` that the player sees or answers, the check of the compiled
   plan, and the host's call stack.
 - **lowering** (`src/compiler/`): the instruction plan.
-- **plan analysis** (`src/reachability.ts`, `src/reachability-warnings.ts`, `src/speaker-flow.ts`): which code can run
+- **plan analysis** (`src/reachability.ts`, `src/reachability-warnings.ts`, `src/block-runs.ts`, `src/speaker-flow.ts`): which code can run
   and how files and the session end, and which speaker properties a read can find, on the compiled plan.
 - **plan validation** (`src/plan/`): the shape of an instruction plan, also one that a checkpoint brings.
 - **runtime** and **checkpoint**: see [`runtime/`](runtime/README.md).
@@ -481,7 +479,8 @@ quotes a straight one before a comma or a closing bracket ends the text, and bet
 
 ## File header (TSH)
 
-The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)).
+The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)); the name pass,
+which knows the file's path, judges the version in it.
 
 | Code | Title | Severity | Owner |
 | --- | --- | --- | --- |
@@ -501,6 +500,9 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSH014` | Repeated keyword | warning | parser |
 | `TSH015` | Expected the end of the line | error | parser |
 | `TSH016` | Expected a value | error | parser |
+| `TSH017` | Invalid version | error | name pass |
+| `TSH018` | Version outside `main.tease` | error | name pass |
+| `TSH019` | Tag with the name of a header field | warning | parser |
 
 ## Names, types, and values (TSV)
 
@@ -579,11 +581,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
 | `TSV081` | Name that no line of the script fills in | warning or info | type checker |
-| `TSV082` | Lasting ID where nothing is made that has one | error | name pass |
-| `TSV083` | Signs behind `~` that are no lasting ID | error | name pass |
-| `TSV084` | One lasting ID on two things | error | name pass |
-| `TSV088` | Two lasting IDs for one storage key | error | name pass |
-| `TSV089` | `load` without the lasting ID that its key has | warning | name pass |
+| `TSV087` | Storage key that the language keeps | error | name pass |
 
 ## Tags (TST)
 
@@ -664,7 +662,7 @@ list index that is not a whole number. Two problems need a code each.
   - runtime: the same rule with the same text for an index it does not know
 - `TSV055`
   - name pass: a start value that says, asks, waits, plays media, calls a function, or uses a local or a later global (`startValueMessage`)
-  - type checker: the same rule with the same text for a start value that selects at random, with `.random` or a list in `${...}`, which needs the value's type
+  - type checker: the same rule with the same text for a start value that selects at random, with `random()` or a list in `${...}`, which needs the value's type
 - `TSV057`
   - name pass: a file target that names no file the `goto` or `call` can start, among them a `goto` to a file of declarations only, by its path or a `script(...)` of its path written out (`declarationsOnlyMessage`)
   - plan analysis: the same rule with the same text for a computed `goto`, such as `goto (next)`, when the references it may hold can name only one file and it holds declarations only, and with a text of its own when they can name several and all hold declarations only

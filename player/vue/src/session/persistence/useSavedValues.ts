@@ -25,7 +25,6 @@ import {
 import { RETIRED, type InputSectionHost } from "../runtime-input";
 import { validateScriptStorageEntries } from "../../../../../src/runtime/host-data/script-storage.js";
 import { serializableEquals } from "../../../../../src/runtime/values/serializable-values.js";
-import { movedEntries, storageSlots } from "../../../../../src/storage-slots.js";
 import type {
   RuntimeScriptStorageEntrySnapshot,
   SerializableRuntimeValue,
@@ -106,11 +105,6 @@ export function useSavedValues({
     load: () => storageProvider.load(),
     write: (key, value) =>
       whenStored(storageProvider.write(key, value), () => noteStored(key, value)),
-    move: (moves) =>
-      whenStored(storageProvider.move(moves), () => {
-        if (storedEntries.value !== null)
-          storedEntries.value = movedEntries(storedEntries.value, moves);
-      }),
     replace: (entries) =>
       whenStored(storageProvider.replace(entries), () => {
         if (storedEntries.value !== null) storedEntries.value = [...entries];
@@ -198,12 +192,6 @@ export function useSavedValues({
   // previous value when it failed (warning TSW014). Every published session is observed, whichever operation made it.
   // Keyed by session generation too: a newer session reuses action IDs.
   const writesInFlight = new Set<string>();
-  /**
-   * The move that brings the stored values to where the shown session's release has them (`placeValues`), while it is
-   * under way or once it failed. The session's own view had it at its Start. So a session whose move failed keeps none
-   * of its saves: a save under an ID beside an older value under the name would be lost to that value at the next Start.
-   */
-  let placing: Promise<void> | null = null;
   // For each Debug edit being stored: the script writes stored meanwhile, by key, which then stand over the edit.
   const scriptWritesStored = new Set<Map<string, SerializableRuntimeValue>>();
   // A running or resumable session keeps its own view of the stored values, so clearing waits until it ends; while a
@@ -418,24 +406,6 @@ export function useSavedValues({
     };
   }
   const editsInFlight = ref(0);
-  /**
-   * Moves the stored values that stand elsewhere than in the slots of `shown`, a session about to show: a Start's, and a
-   * Continue's, after which a session of a release without these lasting IDs may have saved (V30 §14).
-   */
-  function placeValues({ keys }: PlayerSession): void {
-    placing = null;
-    if (!scriptStorage || storedEntries.value === null) return;
-    const moves = storageSlots(keys).moves(storedEntries.value.map(({ key }) => key));
-    if (moves.length === 0) return;
-    const move = scriptStorage.move(moves);
-    placing = move;
-    move.then(
-      () => {
-        if (placing === move) placing = null;
-      },
-      () => {},
-    );
-  }
 
   return {
     scriptStorage,
@@ -447,7 +417,6 @@ export function useSavedValues({
     scriptStorageOptions,
     clearing,
     importing,
-    placeValues,
     debugEdits,
     liveSession,
     scriptSaving,
@@ -472,8 +441,7 @@ export function useSavedValues({
           const flight = `${sessionGeneration}:${write.actionId}`;
           if (writesInFlight.has(flight)) return;
           writesInFlight.add(flight);
-          const save = () => scriptStorage.write(write.key, write.value);
-          void (placing === null ? save() : placing.then(save)).then(
+          void scriptStorage.write(write.key, write.value).then(
             () => yieldThenReport(true),
             () => yieldThenReport(false),
           );

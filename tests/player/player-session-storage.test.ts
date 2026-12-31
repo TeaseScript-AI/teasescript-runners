@@ -26,7 +26,6 @@ test("Vue host writes each pending action once and continues only in a later tas
       return persistence.promise;
     },
     replace: async () => {},
-    move: async () => {},
     clear: async () => {},
   });
   const pending = await start(host, 'save 1 as "first"\nsave 2 as "second"\nexit');
@@ -77,7 +76,6 @@ test("Vue host deduplicates by generation and ignores a replaced session's write
       return report.promise;
     },
     replace: async () => {},
-    move: async () => {},
     clear: async () => {},
   });
   const original = await start(host, 'save 1 as "answer"\nexit');
@@ -114,7 +112,6 @@ test("Vue host reports rejected writes in a later task and preserves the previou
     load: async () => [{ key: "answer", value: "previous" }],
     write: () => persistence.promise,
     replace: async () => {},
-    move: async () => {},
     clear: async () => {},
   });
   const pending = await start(
@@ -158,7 +155,6 @@ for (const settleBeforeDisposal of [false, true]) {
         return persistence.promise;
       },
       replace: async () => {},
-      move: async () => {},
       clear: async () => {},
     });
     const pending = await start(host, 'save 1 as "answer"\nsave 2 as "next"\nexit');
@@ -185,7 +181,6 @@ test("Vue host schedules no clock wake-ups while a pending write holds scene tim
     load: async () => [],
     write: () => persistence.promise,
     replace: async () => {},
-    move: async () => {},
     clear: async () => {},
   });
   await start(
@@ -239,7 +234,6 @@ for (const [name, source, expected] of [
       load: async () => [],
       write: () => persistence.promise,
       replace: async () => {},
-      move: async () => {},
       clear: async () => {},
     });
     await start(host, source);
@@ -274,7 +268,6 @@ test("Vue host scopes the write-failure notice to the run it happened in", async
       return write.promise;
     },
     replace: async () => {},
-    move: async () => {},
     clear: async () => {},
   });
   // A rejection reported after its session was replaced says nothing about the current run.
