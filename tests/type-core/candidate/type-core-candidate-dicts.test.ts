@@ -247,8 +247,9 @@ const BOOLEAN = "true or false (boolean)";
 const ELEMENT = (what: string): string =>
   `An element of 'd' is declared as ${what}, so it cannot contain ${WHOLE}. Use a separate variable for a value of another type.`;
 const HOLDS = (words: string, kind: string, fix: string): string =>
-  `'d' holds ${words}, so it cannot contain ${kind}. To allow both, put the type before '=', as in ': ${fix}'.`;
-const BOTH = (fix: string): string => `To allow both, put the type before '=', as in ': ${fix}'.`;
+  `'d' holds ${words}, so it cannot contain ${kind}. To allow both, declare it as 'let d: ${fix} = ...'.`;
+const BOTH = (fix: string, value: string): string =>
+  `To allow both, declare it as 'let d: ${fix} = ${value}'.`;
 
 const FORMS: readonly Form[] = [
   {
@@ -258,7 +259,7 @@ const FORMS: readonly Form[] = [
     bad: '"x"',
     hosts: [dict({ a: 1 }), dict({ a: null })],
     today: HOLDS("integer values (integer dict)", TEXT, "(integer | string) dict"),
-    candidate: `'d' holds whole numbers (integer dict), so it cannot contain ${TEXT}. ${BOTH("(integer | string) dict")}`,
+    candidate: `'d' holds whole numbers (integer dict), so it cannot contain ${TEXT}. ${BOTH("(integer | string) dict", 'dict{ a: "x" }')}`,
   },
   {
     type: "integer? dict",
@@ -267,7 +268,7 @@ const FORMS: readonly Form[] = [
     bad: '"x"',
     hosts: [dict({ a: null }), dict({ a: "x" })],
     today: HOLDS("integer? values (integer? dict)", TEXT, "(integer | string | null) dict"),
-    candidate: `'d' holds whole numbers or null (integer? dict), so it cannot contain ${TEXT}. ${BOTH("(integer | string | null) dict")}`,
+    candidate: `'d' holds whole numbers or null (integer? dict), so it cannot contain ${TEXT}. ${BOTH("(integer | string | null) dict", 'dict{ a: "x" }')}`,
   },
   {
     type: "integer dict?",
@@ -276,7 +277,7 @@ const FORMS: readonly Form[] = [
     bad: '"x"',
     hosts: [null, dict({ a: "x" })],
     today: HOLDS("integer values (integer dict)", TEXT, "(integer | string) dict?"),
-    candidate: `'d' holds whole numbers (integer dict), so it cannot contain ${TEXT}. ${BOTH("(integer | string) dict")}`,
+    candidate: `'d' holds whole numbers (integer dict), so it cannot contain ${TEXT}. ${BOTH("(integer | string) dict", 'dict{ a: "x" }')}`,
   },
   {
     type: "integer[] dict",
@@ -316,7 +317,7 @@ const FORMS: readonly Form[] = [
       BOOLEAN,
       "(integer | string | boolean) dict",
     ),
-    candidate: `'d' holds whole numbers or texts ((integer | string) dict), so it cannot contain ${BOOLEAN}. ${BOTH("(integer | string | boolean) dict")}`,
+    candidate: `'d' holds whole numbers or texts ((integer | string) dict), so it cannot contain ${BOOLEAN}. ${BOTH("(integer | string | boolean) dict", "dict{ a: true }")}`,
   },
   {
     type: "(integer | string)? dict",
@@ -329,7 +330,7 @@ const FORMS: readonly Form[] = [
       BOOLEAN,
       "(integer | string | boolean | null) dict",
     ),
-    candidate: `'d' holds whole numbers, texts, or null ((integer | string | null) dict), so it cannot contain ${BOOLEAN}. ${BOTH("(integer | string | boolean | null) dict")}`,
+    candidate: `'d' holds whole numbers, texts, or null ((integer | string | null) dict), so it cannot contain ${BOOLEAN}. ${BOTH("(integer | string | boolean | null) dict", "dict{ a: true }")}`,
   },
   {
     type: "(integer | string | boolean) dict",
@@ -356,7 +357,7 @@ const FORMS: readonly Form[] = [
       BOOLEAN,
       "(integer | string | boolean | null) dict",
     ),
-    candidate: `'d' holds whole numbers, texts, or null ((integer | string | null) dict), so it cannot contain ${BOOLEAN}. ${BOTH("(integer | string | boolean | null) dict")}`,
+    candidate: `'d' holds whole numbers, texts, or null ((integer | string | null) dict), so it cannot contain ${BOOLEAN}. ${BOTH("(integer | string | boolean | null) dict", "dict{ a: true }")}`,
   },
   {
     type: "(integer[] | null) dict",
@@ -374,7 +375,7 @@ const FORMS: readonly Form[] = [
     bad: "[1]",
     hosts: [dict({ a: 1, b: "x" }), list([1])],
     today:
-      "'d' is declared as dict, so it cannot start as a list (integer[]). To allow both, put the type before '=', as in ': dict | integer[]'.",
+      "'d' is declared as dict, so it cannot start as a list (integer[]). To allow both, declare it as 'let d: dict | integer[] = ...'.",
     candidate:
       "'d' is declared as a dict, so it cannot take a list. Use a separate variable for a value of another type.",
   },
@@ -570,7 +571,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV041",
         '"x"',
-        "'d' holds integer values (integer dict), so it cannot contain text (string). To allow both, put the type before '=', as in ': (integer | string) dict'.",
+        "'d' holds integer values (integer dict), so it cannot contain text (string). To allow both, declare it as 'let d: (integer | string) dict = ...'.",
       ],
     ],
     candidate: [
@@ -578,7 +579,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV041",
         '"x"',
-        "'d' holds whole numbers (integer dict) since line 1, so it cannot contain text (string). To allow both, put the type before '=', as in ': (integer | string) dict'.",
+        "'d' holds whole numbers (integer dict) since line 1, so it cannot contain text (string). To allow both, declare it as 'let d: (integer | string) dict = dict{ a: 1 }'.",
       ],
     ],
   },
@@ -599,7 +600,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV044",
         '"x"',
-        "This dict mixes a whole number (integer) and text (string). A dict holds one type. To allow both, put the type before '=', as in ': (integer | string) dict'.",
+        "This dict mixes a whole number (integer) and text (string). A dict holds one type. To allow both, declare it as 'let d: (integer | string) dict = dict{ a: 1, b: \"x\" }'.",
       ],
     ],
   },
@@ -661,7 +662,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV041",
         '"x"',
-        "'d' holds integer values (integer dict) since line 2, so it cannot contain text (string). To allow both, put the type before '=', as in ': (integer | string) dict'.",
+        "'d' holds integer values (integer dict) since line 2, so it cannot contain text (string). To allow both, declare it as 'let d: (integer | string) dict = ...'.",
       ],
     ],
     candidate: [
@@ -669,7 +670,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV041",
         '"x"',
-        "'d' holds whole numbers (integer dict) since line 2, so it cannot contain text (string). To allow both, put the type before '=', as in ': (integer | string) dict'.",
+        "'d' holds whole numbers (integer dict) since line 2, so it cannot contain text (string). To allow both, declare it as 'let d: (integer | string) dict = dict{}'.",
       ],
     ],
   },

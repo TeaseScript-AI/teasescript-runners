@@ -92,7 +92,7 @@ test("a part in the wrong place or form is one error that shows how such a state
       ['showButton("Bag"), permanent', "TSP002 1:18"],
     ],
     [
-      `To let the player choose between buttons, write it as in 'askChoice "Yes", "No"'. Another statement stands on a line of its own.`,
+      `To let the player choose between buttons, write it as in 'let answer = askChoice "Yes", "No"'. Another statement stands on a line of its own.`,
       ['showButton "Yes", showButton "No"', "TSP032 1:17"],
       ['showButton("Yes"), showButton("No")', "TSP002 1:18"],
     ],
@@ -110,7 +110,7 @@ test("a part in the wrong place or form is one error that shows how such a state
     for (const [slip, place] of slips)
       assert.deepEqual(errors(`${slip}\nexit`), [[place, message]], slip);
     for (const [, example] of message.matchAll(
-      /'((?:say|timer|askChoice|askImage|showButton|showPermanentButton)[ (].+?)'(?=[.,]| or| takes)/g,
+      /'((?:say|timer|let answer|askImage|showButton|showPermanentButton)[ (].+?)'(?=[.,]| or| takes)/g,
     ))
       examples.add(example!);
   }

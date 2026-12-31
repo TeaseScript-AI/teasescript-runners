@@ -512,15 +512,11 @@ test("probe --route gives each compile the case's package images, which a tagged
   );
   for (const mode of HELD_MODES) {
     // (V30 §41: a pick no package image can match is TST002; without the images it is known only when it runs)
-    const warned = named(lines, "name", "empty pick").route[mode.name];
-    assert.match(JSON.stringify(warned?.diagnostics), /"code":"TST002"/, mode.name);
-    assert.deepEqual(
-      named(lines, "name", "no images").route[mode.name]?.diagnostics,
-      [],
-      mode.name,
-    );
+    const refused = named(lines, "name", "empty pick").route[mode.name];
+    assert.equal(refused?.outcome, "errors", mode.name);
+    assert.match(JSON.stringify(refused?.diagnostics), /"code":"TST002"/, mode.name);
     const [unknown] = runsOf(named(lines, "name", "no images").route[mode.name]);
-    assert.match(unknown?.events?.join("\n") ?? "", /^warning TSW011 /m, mode.name);
+    assert.match(unknown?.events?.join("\n") ?? "", /^runtime failure TSR082 /m, mode.name);
     const [shown] = runsOf(named(lines, "name", "pick").route[mode.name]);
     assert.deepEqual([shown?.status, shown?.events], ["halted", ["say: shown", "exit"]], mode.name);
   }

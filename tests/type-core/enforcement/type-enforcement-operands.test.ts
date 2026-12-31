@@ -36,7 +36,7 @@ test("a parenthesized list add checks its argument", () => {
   assert.deepEqual(mismatches('let items = [1]\n(items.add)("x")\nexit'), [
     [
       "TSV041",
-      "'items' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, put the type before '=', as in ': (integer | string)[]'.",
+      "'items' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, declare it as 'let items: (integer | string)[] = [1]'.",
       '"x"',
     ],
   ]);
@@ -317,7 +317,7 @@ test("a say statement that calls skippable or unskippable names the forms that s
   assert.deepEqual(mismatches('say unskippable("Hi")\nexit'), [
     [
       "TSV018",
-      "Unknown function 'unskippable'. To say a message unskippable, write its text without parentheses, as in 'say unskippable \"Hi\"'. Only a say used as a value, as behind a '=', takes its text in parentheses, as in 'say unskippable (\"Hi\", instant)'.",
+      "Unknown function 'unskippable'. To say a message unskippable, write its text without parentheses, as in 'say unskippable \"Hi\"'. Only a say used as a value, such as 'let line = say unskippable (\"Hi\", instant)', takes its text in parentheses.",
       "unskippable",
     ],
   ]);

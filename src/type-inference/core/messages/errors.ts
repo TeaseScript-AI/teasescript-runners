@@ -116,7 +116,7 @@ function undeclaredField(
     );
   if (more.length === 0)
     return missingSpeakerPropertyMessage(
-      { speaker: speaker!, name: property, sources: [] },
+      { speaker: speaker!, name: property, sources: [], example: speaker! },
       { kind: "never", properties, names },
     );
   const none = more.length === 1 ? "neither" : "none of them";
@@ -682,7 +682,8 @@ function mixedChoiceSentence(
         ? type === null
           ? null
           : `declare the result type of function '${root.name}' as '${type}'`
-        : ((subject) => declaration(root, written, source, diagnosed, `${subject} '${root.name}'`))(
+        : ((subject) =>
+            declaration(root, written, source, diagnosed, subject, `${subject} '${root.name}'`))(
             collection === undefined ? "the variable" : `the ${collection}`,
           );
   if (declared === null)

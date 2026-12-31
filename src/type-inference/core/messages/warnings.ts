@@ -62,6 +62,7 @@ import { codeAt, type Diagnosed, unlike, UNPROVED } from "./code-forms.js";
 import { defaultsToNull, readByType } from "./name-uses.js";
 import {
   declaration,
+  declaredBy,
   stepsBelow,
   handleDomain,
   storeFix,
@@ -883,10 +884,8 @@ export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: 
   const { rule, text, kinds, site } = warned;
   // (a copy of a union whose member the compiler cannot see: the fix declares the union, V30 §12)
   const union = rule.rule === "store" && rule.union !== undefined ? typeText(rule.union) : null;
-  if (union !== null && rule.rule === "store" && rule.root?.kind === "let") {
-    const declared = declaration(rule.root, union, source, diagnosed);
-    if (declared !== null) return `To allow either, ${declared}.`;
-  }
+  if (union !== null && rule.rule === "store" && rule.root?.kind === "let")
+    return `To allow either, declare the union: '${declaredBy(rule.root, source)} ${rule.root.name}: ${union} = ${text}'.`;
   // (made first whatever is said: a kept value's name is charged work, which a message may not save)
   const fix = valueFix(warned, source, diagnosed);
   return nullDefaultFix(rule, kinds, text, site, source, diagnosed) ?? fix;

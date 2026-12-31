@@ -208,9 +208,9 @@ test('6.2, "without a declared type for the key, `default: null` is an error tha
     RESEARCH,
   );
   assert.equal(result.plan, null);
-  assert.equal(
+  assert.match(
     result.diagnostics[0]!.message,
-    "default: null needs a declared type. Give the variable that takes the value one before its '=', as in ': string?'.",
+    /^default: null needs a declared type, as in 'let value: string\? = load\("k", default: null\)'\.$/,
   );
   assert.deepEqual(errorsOf('let b: integer? = load("k", default: null)\nexit\n'), []);
   // "A default that is a variable with a written type, … gives that written type", whatever value it holds
@@ -242,8 +242,7 @@ test("1.1, \"The compiler ignores the rejected value, so later uses are checked 
     };
   };
   const later = (found: Seen): Seen => found.filter(([line]) => line > 1);
-  const rejection =
-    "default: null needs a declared type. Give the variable that takes the value one before its '=', as in ': string?'.";
+  const rejection = "default: null needs a declared type";
   // (the null check of a copy, and the type a later store is checked against: `seed`'s decided type)
   const copy = "let box = {f: seed}\nif box.f > 0 {\n  repeat box.f {}\n}\nexit\n";
   const host = outcomeOf("let seed = hostValue", copy);
@@ -274,7 +273,7 @@ test("1.1, \"The compiler ignores the rejected value, so later uses are checked 
     const { found } = outcomeOf(`let seed = ${load}`, uses);
     assert.deepEqual(
       found.filter(([line, diagnostic]) => line === 1 && diagnostic.startsWith("error ")),
-      [[1, `error TSV041 12 ${rejection}`]],
+      [[1, `error TSV041 12 ${rejection}, as in 'let value: string? = load("k", default: null)'.`]],
       load,
     );
     assert.deepEqual(later(found), hostLater(uses), load);
@@ -382,8 +381,8 @@ test('6.3, "of two load types, one accepts every value of the other, as `number`
 
 test("6.3's error names the properties in which two defaults differ, and a declared type where one takes every load of the key", () => {
   const object =
-    "To allow both, declare the key's type at one load, as in ': object' before the '='.";
-  const list = object.replace("': object'", "': object[]'");
+    "To allow both, declare the key's type at one load, as in 'let value: object = load(...)'.";
+  const list = object.replace("object =", "object[] =");
   const same = "Give both defaults the same properties, with values of the same types.";
   for (const [first, second, differ, fix, third = ""] of [
     [
@@ -409,7 +408,7 @@ test("6.3's error names the properties in which two defaults differ, and a decla
       'dict { "a": { left: 0 } }',
       'dict { "a": { right: 0 } }',
       "'left' of a value of the dict is only in the default on line 1, and 'right' of a value of the dict is only in the default here",
-      object.replace("': object'", "': object dict'"),
+      object.replace("object =", "object dict ="),
     ],
     // (no one type takes the third load)
     [

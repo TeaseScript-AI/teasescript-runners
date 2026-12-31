@@ -2,6 +2,15 @@
 // (`assemble --dry-run`, #8711), read from Git's objects alone.
 
 export class GitError extends Error {}
+/**
+ * The lists in which two changes that Git joins need no stack, each with the check that judges the whole file: `check`
+ * runs it on what lands together, so it must be among check-changed's quick checks (`lightPlan`).
+ */
+export const LINE_LISTS = {
+  "tools/README.md": "check:tools-readme",
+  "tools/check/player-readers.txt": "check:player-readers",
+  "tests/families/baseline-inputs.txt": "check:baseline-inputs",
+};
 export const short = (sha) => sha.slice(0, 10);
 /** Whether the commit `sha` holds `ancestor`, both full SHAs: a list asks it of each pair of heads, so Git once a head. */
 export const isAncestor = (ctx, ancestor, sha) => {
@@ -249,7 +258,8 @@ function movedToMerges(ctx, nodes, main) {
 
 /**
  * How `changes`, each `{ key, head }`, can stand on each other on `main`: `lines` to print, none where no two of them
- * share a path without one standing on the other; `atPath(a, b, path)`, what two of them do at a path both touch.
+ * share a path without one standing on the other (one of `LINE_LISTS` counts where they conflict); `atPath(a, b, path)`,
+ * what two of them do at a path both touch.
  */
 export function stackOrder(ctx, changes, main) {
   const nodes = changes
@@ -287,12 +297,14 @@ export function stackOrder(ctx, changes, main) {
     setBy(one, line) !== "" && setBy(one, line) === setBy(two, line);
   const shared = nodes.flatMap((node, at) =>
     nodes.slice(0, at).flatMap((other, before) => {
-      const paths = [...node.paths].filter((path) => other.paths.has(path));
-      if (paths.length === 0 || node.after.has(before) || other.after.has(at)) return [];
+      const common = [...node.paths].filter((path) => other.paths.has(path));
+      if (common.length === 0 || node.after.has(before) || other.after.has(at)) return [];
       // (from the change that both stand on, whose lines are neither's)
       const both = highest([...node.after].filter((each) => other.after.has(each)));
       const base = both === undefined ? main : nodes[both].tree;
       const { tree, conflicts: met = [] } = mergeTree(ctx, other.tree, node.tree, base);
+      const paths = common.filter((path) => !Object.hasOwn(LINE_LISTS, path) || met.includes(path));
+      if (paths.length === 0) return [];
       return [
         {
           pair: [before, at],

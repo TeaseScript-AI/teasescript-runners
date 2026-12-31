@@ -1,5 +1,6 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import {
+  copyFileSync,
   existsSync,
   lstatSync,
   mkdtempSync,
@@ -8,6 +9,7 @@ import {
   realpathSync,
   rmSync,
   symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
@@ -70,7 +72,8 @@ const { changedDiagnostics, testsMentioning } = siblings[8];
 //   node tools/check-changed.mjs --quick --tests NAME [--part i/N] [--base <ref>] [<file>...]
 
 // `--needed` finds what `STILL NEEDED` names again, queues each as a job of its own and waits for all of it: the line
-// `--quick` prints above its last one. It ends with what passed and what failed; exit 0 only when all passed.
+// `--quick` prints above its last one. It ends with what passed and what failed; exit 0 only when all passed, and
+// `--quick` itself on the same files and base: before (`stateOf`), or as one more job.
 //   node tools/check-changed.mjs --quick --needed [--base <ref>] [<file>...]
 
 // Both modes end with such a line for each suite that they never run and the change can fail (`suitesLeft`): a pull
@@ -212,6 +215,41 @@ const HELD_HERE =
  * its fixture packages.
  */
 const PLAYER_PATH = /^(?:player|tests\/fixtures\/packages)\//u;
+
+/** The Playroom's preview checks, which no CI run plays either (#9582). */
+export const PLAYER_PREVIEW = "the Playroom's preview checks";
+const PREVIEW_LINE = "node tools/player-preview-checks.mjs";
+/**
+ * The folders and files whose change needs them: what their groups press and read, not all that a preview page loads,
+ * so that the line keeps its meaning.
+ */
+const PREVIEW_PATHS = [
+  // the tools menu, settings, fullscreen, the sidebar and the focus mark
+  "player/vue/src/components/",
+  "player/vue/src/shell/",
+  "player/vue/src/style.css",
+  "player/theme/palette.ts",
+  // media playback
+  "player/media/",
+  "player/presentation/notices.ts",
+  "player/vue/src/generatedAudio.ts",
+  "player/vue/src/notifications/",
+  "player/vue/src/session/useSessionMedia.ts",
+  "player/vue/src/stage/",
+  "player/vue/src/start-and-end/",
+  // the wheel over the conversation, and the composer
+  "player/vue/src/transcript/",
+  "player/vue/src/interaction/",
+  // what the preview shows
+  "player/engine-bridge/development-scenario-build.ts",
+  "player/vue/src/development/",
+  // the checks' own modules
+  "tools/failure-artifacts.mjs",
+  "tools/player-preview-checks.mjs",
+  "tools/player-preview-server.mjs",
+  "tools/player-smoke/shown-within.mjs",
+];
+const owesPreview = (path) => PREVIEW_PATHS.some((start) => path.startsWith(start));
 
 /** The core, a change to which prints the suites that pin its work. */
 const CORE = "src/type-inference/core/";
@@ -627,14 +665,14 @@ function prettier() {
 
 /**
  * The checks this run started, in order, the verdicts of those that ended, and, once every check has started, the
- * project checks no changed path needs, and whether a changed path owes the browser smoke: what the last line names
- * (`lastLine`).
+ * project checks no changed path needs, and the Playroom's browser checks a changed path owes: what the last line
+ * names (`lastLine`).
  */
 const progress = {
   started: [],
   ended: new Map(),
   notNeeded: null,
-  smokeOwed: false,
+  owed: [],
   // (the compiled tests a failed fast check kept from starting, with why)
   stopped: [],
   // (`REST_NOT_RUN` or `CORE_REST_NOT_RUN` once it runs compiled tests)
@@ -726,7 +764,7 @@ function lastLine() {
       `${always.length > 0 ? `; left by every quick run: ${names(always)}` : ""} (${seconds} s)`
     );
   }
-  const owed = progress.smokeOwed ? [{ name: PLAYER_BROWSER_SMOKE, status: "NOT RUN" }] : [];
+  const owed = progress.owed.map((name) => ({ name, status: "NOT RUN" }));
   if (progress.notNeeded === null)
     return `check-changed: ${summaryLine([{ name: "every check", status: "NOT RUN" }, ...owed])}`;
   const verdict = (name) =>
@@ -1236,9 +1274,31 @@ function pinningLeft(output, ran, onto) {
   return [{ name, line, command: queuedChange(line, onto) }];
 }
 
+/** What a pass of `--quick` stands for: the tree of the folder as it is, new files too, and the change's base. */
+function stateOf(mergeBase) {
+  const index = git("rev-parse", "--git-path", `check-changed-index-${process.pid}`);
+  const env = { ...process.env, GIT_INDEX_FILE: resolve(index) };
+  try {
+    copyFileSync(git("rev-parse", "--git-path", "index"), index);
+    execFileSync("git", ["add", "-A"], { env, stdio: "pipe" });
+    return `${execFileSync("git", ["write-tree"], { env, encoding: "utf8" }).trim()} ${mergeBase}\n`;
+  } finally {
+    rmSync(index, { force: true });
+  }
+}
+
+/** The line, in the checkout's own Git folder, with the last state (`stateOf`) that `--quick` passed on. */
+const passedOn = () => git("rev-parse", "--git-path", "check-changed-quick-passed");
+
+/** The entry of `--needed` for what `--quick` itself runs. */
+const QUICK_CHECKS = "quick checks";
+/** What its job takes as `focused-run` queues it: a type error is one of its findings, and hides no other. */
+const REPORTS_TYPES = " --no-typecheck 'check-changed reports its own type check'";
+
 /**
- * `--needed`: runs what `quickPlan` leaves that the change calls for, each entry as queue jobs of its own, or here where
- * it queues its own (`here`), and waits for all of it: 0 when all passed, 1 when one failed, 3 when one still runs.
+ * `--needed`: runs what `quickPlan` leaves that the change calls for, and `--quick` where it has not passed on this
+ * state, each entry as queue jobs of its own, or here where it queues its own (`here`), and waits for all of it: 0 when
+ * all passed, 1 when one failed, 3 when one still runs.
  */
 async function runNeeded(change, onto) {
   // (what starts here only waits)
@@ -1247,6 +1307,14 @@ async function runNeeded(change, onto) {
   const [, mapper] = checks.find(([name]) => name === "pin suites");
   const pinned = typeof mapper === "string" ? "" : (await run("pin suites", ...mapper)).output;
   const needed = [...pinningLeft(pinned, ran, onto), ...notRun].filter(({ always }) => !always);
+  const state = stateOf(change.mergeBase);
+  const before = existsSync(passedOn()) && readFileSync(passedOn(), "utf8") === state;
+  const quickLine = [
+    "node tools/check-changed.mjs --quick --base",
+    onto,
+    ...change.named.map(quoted),
+  ];
+  if (!before) needed.unshift({ name: QUICK_CHECKS, line: quickLine.join(" ") });
   const own = needed.filter(({ here }) => here !== undefined);
   if (
     own.length > 0 &&
@@ -1263,6 +1331,8 @@ async function runNeeded(change, onto) {
     state: "still running",
     where: "",
   }));
+  if (before)
+    states.push({ name: QUICK_CHECKS, state: "passed", where: " (before, on this state)" });
   leftRun = () => {
     const those = (state) =>
       states
@@ -1281,7 +1351,9 @@ async function runNeeded(change, onto) {
     needed.map(async ({ name, tests, line, command, parts, here }, at) => {
       if (here !== undefined) return [];
       const job = (tests?.key ?? name).replaceAll(/[^\w.:-]+/gu, "-");
-      const as = `--owner focused-run --campaign ${campaign} --name ${job} --for ready`;
+      const as =
+        `--owner focused-run --campaign ${campaign} --name ${job} --for ready` +
+        (name === QUICK_CHECKS ? REPORTS_TYPES : "");
       const submit = queuedChange(line ?? command, onto, { parts, as });
       const { passed, output } = await run(name, "bash", ["-c", submit]);
       if (passed) {
@@ -1307,6 +1379,8 @@ async function runNeeded(change, onto) {
     }),
   ]);
   if (ended) return null;
+  if (!before && change.named.length === 0 && states[0].state === "passed")
+    writeFileSync(passedOn(), state);
   if (states.some(({ state }) => state === "failed")) return 1;
   return states.every(({ state }) => state === "passed") ? 0 : 3;
 }
@@ -1759,6 +1833,12 @@ async function quickPlan(
   if (!lintAll && breaksCitations(mergeBase, touched))
     notRun.push({ ...COMMENT_FORECASTS, command: queuedChange(COMMENT_FORECASTS.line, onto) });
   notRun.push(...suites);
+  if (touches(owesPreview))
+    notRun.push({
+      name: PLAYER_PREVIEW,
+      line: PREVIEW_LINE,
+      command: queuedChange(PREVIEW_LINE, onto),
+    });
   if (touches((path) => PLAYER_PATH.test(path)))
     notRun.push({ name: PLAYER_BROWSER_SMOKE, here: SMOKE_HERE });
   const designSource = /^player\/vue\/src\/.*\.(?:vue|ts)$/u;
@@ -2143,7 +2223,9 @@ async function check(cleanups, approved) {
       texts,
       commit: commit === null ? null : git("rev-parse", "HEAD"),
     });
-  progress.smokeOwed = touched.some((path) => PLAYER_PATH.test(path));
+  if (touched.some(owesPreview))
+    progress.owed.push(`${PLAYER_PREVIEW} (a queue job: ${PREVIEW_LINE})`);
+  if (touched.some((path) => PLAYER_PATH.test(path))) progress.owed.push(PLAYER_BROWSER_SMOKE);
   const projects = projectsFor(touched);
   process.stdout.write(
     `check-changed: ${touched.length} changed files since ${ref} (${mergeBase.slice(0, 9)}); ` +
@@ -2422,6 +2504,9 @@ async function main() {
     if (ended) return;
   }
   const approved = here?.light ? null : here;
+  // (before the run, so that a file saved during it is no part of what passed)
+  const state =
+    here === null || here.run.fix || here.run.named.length > 0 ? null : stateOf(here.run.mergeBase);
   if (approved !== null)
     process.stderr.write(
       "check-changed: documents alone, no code file: the document checks run here, not on the queue\n",
@@ -2441,9 +2526,9 @@ async function main() {
       { FOCUSED_RUN_LIGHT, ...process.env },
       process.cwd(),
     );
-    return;
   }
-  await runChecks(approved);
+  if (approved !== null || handedTo === undefined) await runChecks(approved);
+  if (state !== null && process.exitCode === 0) writeFileSync(passedOn(), state);
 }
 
 /**

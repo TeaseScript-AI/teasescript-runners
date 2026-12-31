@@ -2455,36 +2455,6 @@ if secondCondition {
 }
 ```
 
-### Lasting IDs
-
-A name can have a lasting ID behind it where it is made: `~` and five signs. A save is to find a thing by its ID, so that
-a creator can rename the thing and no player loses anything (owner decisions 61 and 70 of 2026-12-30, #9513).
-
-```text
-global level~w5n3c = 1
-let score~k3x9m = 0
-function praise~a7k2p {
-    say "You have ${score} points."
-}
-
-score += level
-praise()
-```
-
-- **Where:** behind the name of a function, a speaker, a global, and a variable or constant at the top level of a file.
-  Everywhere else, as at a use, a local variable, a parameter or a label, it is a compile error that says to leave it out.
-- **Form:** five signs, each a digit or a small letter other than `i`, `l`, `o` and `u`, right behind the `~`, which stands
-  right behind the name. Other signs there, also a sign that no name has, as in `score~k3x!m`, are a compile error that
-  says to put the original ID back.
-- **One thing, one ID:** the same ID on two things of a package is a compile error.
-- **The name is the part before the `~`.** The script uses that name, and messages show it. An ID changes nothing in how a
-  script runs, and a name without one is as good.
-- TeaseScript's tools are to give the IDs, so a creator never types one.
-
-Not built (#9513, #9512): an ID in the text of a storage key ([§25](#25-persistent-storage-and-keys)), where
-`"points~k3x9m"` is still a key of its own, and what a save does with an ID. Until it does, the compiler carries the IDs
-to the generated code, and the Playroom refuses to play a script that has one.
-
 ### Variables in timer, media, and button blocks
 
 **Status:** Accepted (Owner decision on #627, 2026-10-05; [ADR 0024](../decisions/0024-shared-block-variables.md))
@@ -4335,8 +4305,7 @@ showImage tagged "bedroom" // a random package image with these tags, see §41
 
 `showImage` sets the persistent Stage image; it stays until the next `showImage` or `hideImage`. `hideImage` takes no
 arguments and clears the Stage. `showImage null` also clears the Stage and reports developer warning `TSW011`
-([§34](#34-runtime-warnings-and-recoverable-values)), and so does a `showImage tagged` that finds no image
-([§41](#tagged-selection)). Accepted and not yet implemented (owner decision, 2026-11-29; #4794):
+([§34](#34-runtime-warnings-and-recoverable-values)). Accepted and not yet implemented (owner decision, 2026-11-29; #4794):
 where the compiler sees the `null`, as in `showImage null`, it also gives a compile warning, and `TSW011` stays. Both
 use command syntax only.
 
@@ -7551,16 +7520,14 @@ if pool.length > 0 { goto (pool.random) } else { goto "fallback.tease" }
   `none:`, `any:`, and `from:` as named arguments and returns `script` references to all matching candidates in path
   order, as a `script[]`. A pick, too, chooses among the candidates in path order.
 - Comparison bounds and tag lists are evaluated once, in written order, before any candidate is matched. Matching draws
-  no random number. A pick (`showImage tagged`, `goto tagged`, `call tagged`) that finds a candidate draws once from
-  the session random generator, and restoring a checkpoint never draws again.
+  no random number. A pick (`showImage tagged`, `goto tagged`, `call tagged`) draws once from the session random
+  generator, and restoring a checkpoint never draws again.
 - A `goto tagged` or `call tagged` that the compiler can see matches no candidate within its `from:` is a compile
   error, as when its tag tests and literal tag lists match none: every file's header is known when the project
   compiles.
-- A `showImage tagged` that finds no image when it runs is no error: it clears the Stage as `showImage null` does
-  ([§22](#stage-image)), and the script goes on. Where the compiler can prove that it matches no image, it gives a
-  warning, a reminder that the photos are still to come, as when its tag tests and literal tag lists match none of the
-  package images and no photo they could match can be taken before the pick (owner decisions, 2026-12-30, #9538).
-- A `goto tagged` or `call tagged` that finds no file when it runs is a runtime error, since there is nowhere to go on.
+- A `showImage tagged` that the compiler can prove matches no image is a compile error, as when its tag tests and
+  literal tag lists match none of the package images and no photo they could match can be taken before the pick.
+  Any other pick that finds no image is a runtime error.
 
 ### Image tags
 

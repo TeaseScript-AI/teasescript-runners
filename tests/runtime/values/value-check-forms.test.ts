@@ -1042,7 +1042,7 @@ test("a refused repeatDuration keeps an active timer's period and range and fail
 test("a value problem does not hide a type error elsewhere in the script", () => {
   const typeError = [
     "TSV041",
-    `'b' is declared as a whole number (integer), so it cannot take text (string). To allow both, put the type before '=', as in ': integer | string'.`,
+    `'b' is declared as a whole number (integer), so it cannot take text (string). To allow both, declare it as 'let b: integer | string = "x"'.`,
     '"x"',
   ] as const;
   for (const [source, code] of [
