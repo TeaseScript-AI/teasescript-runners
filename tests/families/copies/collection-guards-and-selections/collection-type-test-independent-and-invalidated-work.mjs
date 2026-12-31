@@ -2,7 +2,7 @@
 const corpus = (() => {
   const lines = (n, f, sep = "\n") => Array.from({ length: n }, (_, i) => f(i)).join(sep);
   const select = (i) => ["first", "last", "random"][i % 3];
-  const pre = 'let c = askChoice "change?"';
+  const pre = 'let c = askBoolean "change?"';
   const families = {
     width: (k) =>
       `${pre}\nlet xs: integer?[] = [${lines(k, () => "7", ",")}]\nif c { xs = [null] }\nif xs is integer[] {\n${lines(k, (i) => `let take${i}: integer = xs.${select(i)}`)}\n}\nexit\n`,
@@ -52,5 +52,5 @@ export const recorded = {
     ],
   ],
   sources: 16,
-  sha256: "b5fe82093c15abce28fd548792048f32662b6e07808617338ce1d6ea52ccf51f",
+  sha256: "c953d123937e528e41cdf81b1dd458d610214724683a165721b3bc1d622c2994",
 };

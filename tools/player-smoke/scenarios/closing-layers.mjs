@@ -30,10 +30,10 @@ let pulse = timer(duration: 1 h, async: true) {
 let laterPulse = timer(duration: 2 h, async: true) {
     say "Second", instant
 }
-let first = askChoice ["Stop timer"]
+let first = askChoice "Stop timer"
 pulse.stop()
 showImage "images/Red.svg"
-let done = askChoice ["Finish"]
+let done = askChoice "Finish"
 say "The last message.", instant
 exit
 `,

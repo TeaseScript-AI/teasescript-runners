@@ -502,7 +502,7 @@ const VIEW: DebugViewRequest = {
   trees: {},
 };
 
-const SUCCESSOR = 'say "successor", instant\nlet next = askChoice ["Go"]\nexit';
+const SUCCESSOR = 'say "successor", instant\nlet next = askChoice "Go"\nexit';
 
 /**
  * The host errors one run of `c` reports, ending its held reply as `mode` says, each as often. A same-lineage Continue
@@ -626,7 +626,7 @@ async function run(context: TestContext, c: Case, mode: Mode): Promise<Seen> {
     c.transition === "preparation" ? await tokenOf('say "prepared", instant\nexit') : null;
   const nextPlayerPlan =
     c.successor === "newPlayer"
-      ? await tokenOf('say "next Playroom", instant\nlet next = askChoice ["Go"]\nexit')
+      ? await tokenOf('say "next Playroom", instant\nlet next = askChoice "Go"\nexit')
       : null;
 
   // Up to the held reply.

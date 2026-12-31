@@ -61,9 +61,7 @@ async function host(source: string, change?: (module: string) => string): Promis
   const bridge = new PlayerBridge(
     await connectBridge(nodeWorkerPort(PLAYER_WORKER, BUILD, { [id]: { release, debug } }), BUILD),
   );
-  const reply = await bridge.client.request("prepare", {
-    source: { kind: "package", id, plan: id },
-  });
+  const reply = await bridge.client.request("prepare", { source: { kind: "package", id } });
   assert.ok(reply.result.kind === "prepared");
   return {
     bridge,
@@ -513,7 +511,7 @@ test("a call that throws freezes the recording at it, and its end is the state t
         '    say "deep", instant',
         "  }",
         "}",
-        'let pick = askChoice ["Again"]',
+        'let pick = askChoice "Again"',
         "exit",
       ),
       // The build's code throws in the timer block's middle (`player-bridge-session.test.ts`'s planted throw).

@@ -27,8 +27,7 @@ function assertTold(cases: readonly (readonly [string, string, string])[]): void
 const option = (example: string) =>
   `In the options of a question, ':' stands between a name and its value, not '=', as in '${example}'.`;
 const TEXT = option('askText "Name?", prefill: "Bo"');
-/** Of an `askChoice`, whose other names stand before its buttons. */
-const CHOICE = `Here, ':' stands between a name and its value, not '=', as in 'name: "Bo"'.`;
+const BOOLEAN = option('askBoolean "Ready?", yesText: "Sure!", noText: "No, thanks"');
 const COMPARE = "To compare two values, write '=='.";
 
 test("a '=' after an option of an ask without parentheses is named wherever the ask ends", () => {
@@ -49,7 +48,8 @@ test("a '=' after an option of an ask without parentheses is named wherever the 
           `TSP005 1:37 ${option('askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]')}`,
         ],
         // The option belongs to the ask inside.
-        ['let a = askText askChoice "First?", prefill = true', `TSP005 1:45 ${CHOICE}`],
+        ['let a = askText askBoolean "First?", yesText = "Yes"', `TSP005 1:46 ${BOOLEAN}`],
+        ['let a = askText askBoolean "First?", prefill = true', `TSP005 1:46 ${BOOLEAN}`],
         ['let a = (askText "Name?", prefill = "Bo")', `TSP005 1:35 ${TEXT}`],
         // The list and the `say` took the comma, so what follows may be a value of its own, which is compared.
         ['let a = [askText "Name?", prefill = "Bo"]', `TSP005 1:35 ${TEXT}`, ` ${COMPARE}`],
@@ -57,7 +57,7 @@ test("a '=' after an option of an ask without parentheses is named wherever the 
         ['say askText "Name?", prefill = "Bo"', `TSP005 1:30 ${TEXT}`, ` ${COMPARE}`],
         ['say "Hi ${askText "Name?", prefill = "Bo"}"', `TSP005 1:36 ${TEXT}`],
         ['save askText "Name?", prefill = "Bo" as "name"', `TSP005 1:31 ${TEXT}`],
-        ['if askChoice "Ready?", prefill = true {\n  say "x"\n}', `TSP005 1:32 ${CHOICE}`],
+        ['if askBoolean "Ready?", yesText = "Go" {\n  say "x"\n}', `TSP005 1:33 ${BOOLEAN}`],
       ] as const
     ).map(([wrong, told, rest = ""]) => {
       const right = wrong.replace(/(?<!let a) = /u, ": ");
@@ -73,13 +73,18 @@ test("a '=' after an option of an ask without parentheses is named wherever the 
     ],
   ]);
   // The error in the button inside is enough.
-  assert.deepEqual(errors('let a = askText showButton("Go", time: 3 s), hint = "Go"'), [
-    "TSP032 1:34 Unknown showButton option 'time'. Use 'background:' or 'timeout:'.",
+  assert.deepEqual(errors('let a = askBoolean showButton("Go", time: 3 s), yesText = "Go"'), [
+    "TSP032 1:37 Unknown showButton option 'time'. Use 'background:' or 'timeout:'.",
   ]);
 });
 
 test("a '=' after a word that is no option of the ask names the options, and leaves room for a variable", () => {
   assertTold([
+    [
+      'let a = askBoolean "Ready?", yes = "Yes"',
+      `TSP002 1:28 Besides its question, askBoolean takes only 'yesText:', 'noText:' and 'prefill:', with ':' and not '=' before the value, as in 'askBoolean "Ready?", yesText: "Sure!", noText: "No, thanks"'. If this should be another variable, it stands on a line of its own.`,
+      'let a = askBoolean "Ready?", yesText: "Yes"',
+    ],
     [
       'let a = askPassword "Code?", b = 2',
       `TSP002 1:28 Besides its question, askPassword takes only 'hint:', with ':' and not '=' before the value, as in 'askPassword "Code?", hint: "Four digits"'. If this should be another variable, it stands on a line of its own.`,
@@ -111,9 +116,9 @@ test("a ':' after what is no button's value shows how the button is written", ()
       'let a = askChoice { value: -6, text: "Slower" }, 6: "Faster"',
     ],
     [
-      'let a = askChoice "Slow down": -1, 1: "Speed up"',
+      'let a = askChoice "Slow down": -1',
       `TSP031 1:30 ${first} If the text in quotes is the value, it stands after 'value:' in an object, with the button's text after 'text:'.`,
-      'let a = askChoice { value: -1, text: "Slow down" }, 1: "Speed up"',
+      'let a = askChoice { value: -1, text: "Slow down" }',
     ],
   ]);
   assert.deepEqual(errors('let a = askChoice "Slow": 1, "Fast": 2'), [
@@ -140,10 +145,10 @@ test("a '=' after a name that 'wait' or a media command read as its value says w
 
 test("a comparison in an ask is no slip", () => {
   for (const source of [
-    'let hint = "Bo"\nlet a = askChoice message: hint == "Bo"',
-    'let n = 2\nlet a = askChoice "Ready?", prefill: n == 2',
+    'let hint = "Bo"\nlet a = askBoolean hint == "Bo"',
+    'let n = 2\nlet a = askBoolean "Ready?", prefill: n == 2',
     "let n = 2\nlet a = askChoice yes: n == 2, no: n != 2",
-    'let prefill = false\nlet a: (string | boolean)[] = [askText "Ready?", prefill == true]',
+    'let prefill = false\nlet a = [askBoolean "Ready?", prefill == true]',
     "let prefill = false\nlet a = askChoice true, prefill == true",
   ])
     assert.deepEqual(errors(source), [], source);

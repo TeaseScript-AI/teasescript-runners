@@ -38,7 +38,7 @@ const OTHER = {
   assign: ["let = 5", "let w = 5"],
   object: ["let o = { a: 1", "let o = { a: 1 }"],
   brace: ['if false {\n say "n"', 'if false {\n say "n"\n}'],
-  option: ['let o = (askForm "Q", yep: { y: 1 })', 'let o = (askForm "Q", fields: { y: 1 })'],
+  option: ['let o = (askBoolean "Q", yep: 1)', 'let o = (askBoolean "Q")'],
 };
 const onLinesOfTheirOwn = (text) =>
   text.replace(/(?<!dict) \{\n/gu, "\n{\n").replace(/^(\s*)\} else/gmu, "$1}\nelse");

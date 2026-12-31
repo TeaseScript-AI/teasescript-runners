@@ -627,11 +627,11 @@ test("a choice result has the type of its values, and an option without a writte
   );
   // A `null` value and an optional option keep their types.
   assert.deepEqual(
-    codes('let answer: integer = askChoice [{ text: "Nothing", value: null }]\nexit'),
-    [["TSV041", 'askChoice [{ text: "Nothing", value: null }]']],
+    codes('let answer: integer = askChoice { text: "Nothing", value: null }\nexit'),
+    [["TSV041", 'askChoice { text: "Nothing", value: null }']],
   );
   assert.deepEqual(
-    codes("let value: integer? = null\nlet answer = askChoice value, 5\nanswer = null\nexit"),
+    codes("let value: integer? = null\nlet answer = askChoice value\nanswer = null\nexit"),
     [],
   );
   // A direct option is the value as it was evaluated: a later option's call does not change it.
@@ -643,7 +643,7 @@ test("a choice result has the type of its values, and an option without a writte
   // A computed choice object returns its value or text, whose type is not known here.
   assert.deepEqual(
     codes(
-      'let option = { text: "Yes" }\nlet answer: string = askChoice option, option\nlet other = askChoice [option]\nsay "${other}"\nexit',
+      'let option = { text: "Yes" }\nlet answer: string = askChoice option\nlet other = askChoice [option]\nsay "${other}"\nexit',
     ),
     [],
   );

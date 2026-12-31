@@ -51,7 +51,7 @@ const corpus = (() => {
       ].join("\n"),
     ownFlag: (k) =>
       SHAPES.own(k)
-        .replace("let picked", 'let flag = askChoice "flag"\nif flag {\nlet picked')
+        .replace("let picked", 'let flag = askBoolean "flag"\nif flag {\nlet picked')
         .replace("\nexit", "\n}\nexit"),
     ownStore: (k) => SHAPES.own(k).replace("let options", "p0.f1 = 2.5\nlet options"),
     ownStores: (k) =>
@@ -151,5 +151,5 @@ export const recorded = {
     ],
   ],
   sources: 90,
-  sha256: "f4fdd4c1b0ec3e37d1afbcae26ad0cd5646f3a298333955eb7200449192618ce",
+  sha256: "6c8139cd85d61d0915078872f38b4acd6adef409f032cb32342de2a4c5028157",
 };

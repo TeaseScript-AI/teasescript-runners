@@ -159,10 +159,10 @@ test("record-valued nested choices compose no record: below their literal analog
   const chain = (k: number, read: boolean): string => {
     let value = "0";
     for (let index = k - 1; index >= 0; index -= 1)
-      value = `{x: askChoice [{text: "${index}", value: ${value}}]}`;
+      value = `{x: askChoice {text: "${index}", value: ${value}}}`;
     return read
-      ? `let c = (askChoice [{text: "top", value: ${value}}])${".x".repeat(k)}\nexit\n`
-      : `let c = askChoice [{text: "top", value: ${value}}]\nexit\n`;
+      ? `let c = (askChoice {text: "top", value: ${value}})${".x".repeat(k)}\nexit\n`
+      : `let c = askChoice {text: "top", value: ${value}}\nexit\n`;
   };
   const analogue = (k: number): string => {
     let value = "0";

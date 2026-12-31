@@ -376,12 +376,12 @@ const a3StoreAndCallCorridors = (() => {
       [
         "k calls between k null stores and k uses",
         (k) =>
-          `let clear = askChoice "Clear?"\n${many(k, (i) => `let n${i} = 1`)}\nfunction restoreAll {\n${many(k, (i) => `n${i} = 2`)}\n}\nif clear {\n${many(k, (i) => `n${i} = null`)}\n}\n${many(k, () => "restoreAll()")}\n${many(k, (i) => `repeat n${i} {}`)}\nexit`,
+          `let clear = askBoolean "Clear?"\n${many(k, (i) => `let n${i} = 1`)}\nfunction restoreAll {\n${many(k, (i) => `n${i} = 2`)}\n}\nif clear {\n${many(k, (i) => `n${i} = null`)}\n}\n${many(k, () => "restoreAll()")}\n${many(k, (i) => `repeat n${i} {}`)}\nexit`,
       ],
       [
         "k calls before k null stores and k uses",
         (k) =>
-          `let clear = askChoice "Clear?"\n${many(k, (i) => `let n${i} = 1`)}\nfunction restoreAll {\n${many(k, (i) => `n${i} = 2`)}\n}\n${many(k, () => "restoreAll()")}\nif clear {\n${many(k, (i) => `n${i} = null`)}\n}\n${many(k, (i) => `repeat n${i} {}`)}\nexit`,
+          `let clear = askBoolean "Clear?"\n${many(k, (i) => `let n${i} = 1`)}\nfunction restoreAll {\n${many(k, (i) => `n${i} = 2`)}\n}\n${many(k, () => "restoreAll()")}\nif clear {\n${many(k, (i) => `n${i} = null`)}\n}\n${many(k, (i) => `repeat n${i} {}`)}\nexit`,
       ],
       [
         "k closed candidates then k reads",
@@ -402,7 +402,7 @@ const a3StoreAndCallCorridors = (() => {
       [
         "a scalar copy chain",
         (k) =>
-          `let clear = askChoice "Clear?"\nlet n = 1\nif clear { n = null }\nlet s0 = n\n${many(k - 1, (i) => `let s${i + 1} = s${i}`)}\n${many(k, () => `repeat s${k - 1} {}`)}\nexit`,
+          `let clear = askBoolean "Clear?"\nlet n = 1\nif clear { n = null }\nlet s0 = n\n${many(k - 1, (i) => `let s${i + 1} = s${i}`)}\n${many(k, () => `repeat s${k - 1} {}`)}\nexit`,
       ],
     ];
     return { shapes: Object.fromEntries(CORRIDOR.map((row) => [row[0], row[1]])) };
@@ -490,5 +490,5 @@ export const recorded = {
     ],
   ],
   sources: 117,
-  sha256: "2e9cd3f0d45b85b3d680d32a35c29c6d48cb31d8a30259005f56a742bea9cd99",
+  sha256: "6fc291a852883ef2d9f9e61a1c721fa4532c3b96dbd434bf657f2db35cbd09f3",
 };

@@ -52,17 +52,18 @@ field or buttons appear with it, and it follows ordinary staging and checkpoint 
 answer, an interrupt, or a restore never says the question again; a question known as static text, without a mode, with
 a static field becomes a literal `say` before a static interaction.
 
-An `askChoice` says its `message:` in the same way: after the options of its mode, `message:`, the options and
-`prefill:` are evaluated in written order, the `say` runs, and the buttons open.
-
 An `askChoice` with `prefill:` is always prepared: its prefill is evaluated after the options, into a temporary of its
 own. When the choice opens, the first button whose value equals it is the UI's `preselected` position; `null` preselects
 none, and a value that no button has preselects none and reports developer warning `TSW017`. The temporary keeps the
 value, so a restored pending choice finds the same button again.
 
-An `askChoice` without options lowers to a `choice` of its default yes/no buttons, `Yes` with the value `true` and `No`
-with `false`. Its `prefill:` is the choice's, marked `booleanPrefill`: `null` or blank text preselects none, and any
-other value that is not `true` or `false` fails with `TSR052` as the choice would open, instead of warning.
+`askBoolean` lowers to a `choice` of two buttons, `{ text: yesText, value: true }` and `{ text: noText, value: false }`,
+with `"Yes"` and `"No"` as the default texts, and its `prefill:` as the choice's, marked `booleanPrefill`: `null` or
+blank text preselects none, and any other value that is not `true` or `false` fails with `TSR052` as the choice would
+open, instead of warning. A literal `true` or `false` is a static `preselected` of 0 or 1. With static texts and a static positional question, or none, it is a static choice, after a
+literal `say` of the question when there is one. Otherwise, also with a question named `message:`, like a
+[form](#forms) it evaluates its question and named arguments once, in written order, into one request temporary, says
+the question from it, and prepares the two choice objects from it.
 
 Result-bearing text, number, choice, and valued button instructions require the destination temporary to be absent
 when the interaction is requested. Successful completion atomically writes the typed result into that prepared ordinary runtime temporary,

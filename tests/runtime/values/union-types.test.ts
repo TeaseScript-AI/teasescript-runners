@@ -226,10 +226,10 @@ test("display, choice, and speaker text checks look at every member of a union",
     ['function f(x: object | integer set) {\n    say "${x}"\n}\nexit', "TSV075"],
     ['function f(x: string | object) {\n    say "${[x]}"\n}\nexit', "TSV043"],
     [
-      'function f(x: string | integer[]) {\n    let answer = askChoice [{ text: "go", value: x }]\n}\nexit',
+      'function f(x: string | integer[]) {\n    let answer = askChoice { text: "go", value: x }\n}\nexit',
       "TSV043",
     ],
-    ['function f(x: string | timer) {\n    let answer = askChoice x, "B"\n}\nexit', "TSV043"],
+    ["function f(x: string | timer) {\n    let answer = askChoice x\n}\nexit", "TSV043"],
     [
       "speaker vera {}\nfunction f(voice: speaker | object) {\n    voice.firstName = [1]\n}\nexit",
       "TSV040",
@@ -262,9 +262,9 @@ test("display, choice, and speaker text checks look at every member of a union",
   // A value that may also be text or null names the test for it.
   for (const [source, test] of [
     ['function f(n: string | object[]) {\n    say "${n}"\n}\nexit', "string"],
-    ['function f(n: string | timer[]) {\n    let answer = askChoice n, "B"\n}\nexit', "string"],
+    ["function f(n: string | timer[]) {\n    let answer = askChoice n\n}\nexit", "string"],
     ['function f(n: object[]?) {\n    say "${n}"\n}\nexit', "null"],
-    ['function f(n: timer[]?) {\n    let answer = askChoice n, "B"\n}\nexit', "null"],
+    ["function f(n: timer[]?) {\n    let answer = askChoice n\n}\nexit", "null"],
   ] as const)
     assert.match(
       diagnostics(source)[0]?.[1] ?? "",

@@ -132,7 +132,7 @@ const plansByV30 = (sample: Sample): boolean =>
   (sample.kind === "null" &&
     (sample.row === "importTextExpression"
       ? sample.operand === "prefill"
-      : ["Text", "Number", "Integer", "Choice", "Date", "Time", "DateTime"].some(
+      : ["Text", "Number", "Integer", "Boolean", "Date", "Time", "DateTime"].some(
           (ask) => sample.operand === `ask${ask}.prefill`,
         )));
 

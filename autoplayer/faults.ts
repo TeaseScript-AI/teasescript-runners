@@ -2,8 +2,9 @@
 import { instructionOfPlace } from "../src/plan/instruction-places.js";
 import { isOwnFault } from "../src/runtime/errors.js";
 import { exact } from "./acts.js";
-import { type Fault, said } from "./earlier.js";
+import { type Changed, type Fault, faultOf, said } from "./earlier.js";
 import { lineOf, placeIn, type Script } from "./engine.js";
+import type { Change } from "./kinds-watch.js";
 import type { Lost } from "./save-watch.js";
 import type { World } from "./world.js";
 
@@ -77,19 +78,31 @@ function failureAt(
   };
 }
 
-/** What a look at a save found. It is one fault of the engine, whichever line shows it. */
-export function metAt(script: Script, { what, message, instruction, look }: Lost): Met {
-  const at = standing(script, instruction);
-  return { ...at, kind: "save", key: `save ${what}`, code: "SAVE", message, part: what, look };
+/** What a look of a watch found, in a play with `change` if there was one. */
+export function metAt(
+  script: Script,
+  { kind, what, message, instruction, place, look }: Lost,
+  change: Change | null = null,
+): Met {
+  const at = standing(script, instruction, place);
+  const fault = { ...at, kind, code: kind.toUpperCase(), message, part: what, look };
+  const all = change === null ? fault : { ...fault, changed: changedAt(script, change) };
+  return { ...all, key: faultOf(all) };
 }
 
+export const changedAt = (script: Script, { at, ...change }: Change): Changed => ({
+  at: lineOf(script, at),
+  ...change,
+});
+
+/** Where `instruction` stands, or the `place` in it. */
 function standing(
   script: Script,
   instruction: number | null,
+  place = instruction === null ? null : placeIn(script, instruction),
 ): Pick<Met, "at" | "line" | "column" | "twin" | "instruction"> {
-  if (instruction === null) return { at: null, line: null, instruction };
-  const site = script.wording.site(placeIn(script, instruction));
-  return { at: lineOf(script, instruction), ...site, instruction };
+  if (place === null) return { at: null, line: null, instruction };
+  return { at: place.replace(/:\d+$/u, ""), ...script.wording.site(place), instruction };
 }
 
 /**
