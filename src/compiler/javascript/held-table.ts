@@ -1,4 +1,5 @@
 import type { DebugRows, GeneratedTable } from "../../plan/generated-table.js";
+import { lastingIdOf } from "../../lasting-id.js";
 import { decrypts } from "../../lock-rules.js";
 import { storedLoad, temporaryRead } from "../../plan/expression-children.js";
 import { rangedDuration, timerDraws } from "../../plan/instruction-draws.js";
@@ -149,6 +150,7 @@ function planFacts(analyses: PlanAnalyses, given: GivenNumbers): Omit<ProgramFac
     return {
       id,
       name,
+      ...lastingIdOf(definition),
       creator: shares.get(id)?.creator ?? null,
       handler,
       higherLevel: definition.higherLevel === true,
@@ -228,13 +230,15 @@ function planSites(
     switch (instruction.kind) {
       case "declareGlobal": {
         const { kind, name, file } = instruction;
-        return { kind, span, name, declaredIn: file, loaded: loaded(instruction) };
+        const id = lastingIdOf(instruction);
+        return { kind, span, name, ...id, declaredIn: file, loaded: loaded(instruction) };
       }
       case "declareSpeaker":
         return {
           kind: instruction.kind,
           span,
           name: instruction.name,
+          ...lastingIdOf(instruction),
           declaredIn: instruction.file,
         };
       case "declareBinding":
