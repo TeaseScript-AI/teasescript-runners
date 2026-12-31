@@ -108,6 +108,13 @@ const HANDLE_STORES: ReadonlySet<string> = new Set([
 /** Whether a store into a property of this name may make a block due, which the runtime then starts right after it. */
 export const storeMayStartBlock = (property: string): boolean => HANDLE_STORES.has(property);
 
+/** Whether the expression itself calls a method by which a timer or media handle may make a block due. */
+export function callMayStartBlock(expression: ExpressionPlan): boolean {
+  if (expression.kind !== "call") return false;
+  const { method } = callTarget(expression.callee);
+  return method !== null && HANDLE_METHODS.has(method.name);
+}
+
 export const stopsMedia = (kind: Instruction["kind"]): boolean => kindHasRole(kind, "stopsMedia");
 
 /**
@@ -204,11 +211,9 @@ function blocksItMayStart(instruction: Instruction): {
   while (pending.length > 0 && !timerOrMediaBlocks) {
     const expression = pending.pop()!;
     switch (expression.kind) {
-      case "call": {
-        const { method } = callTarget(expression.callee);
-        if (method !== null && HANDLE_METHODS.has(method.name)) timerOrMediaBlocks = true;
+      case "call":
+        if (callMayStartBlock(expression)) timerOrMediaBlocks = true;
         break;
-      }
       case "literal":
       case "regex":
       case "duration":
