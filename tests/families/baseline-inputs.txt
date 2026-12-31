@@ -169,6 +169,7 @@ src/reachability.ts
 src/regex-case-pairs.ts
 src/regex-engine.ts
 src/regex.ts
+src/release.ts
 src/runtime/errors.ts
 src/runtime/native/values/codec.ts
 src/runtime/native/values/equality.ts
@@ -199,6 +200,7 @@ src/semantic.ts
 src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
 src/semantic/expressions.ts
+src/semantic/header-version.ts
 src/semantic/initialization.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts

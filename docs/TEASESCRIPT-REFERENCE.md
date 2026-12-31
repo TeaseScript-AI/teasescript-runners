@@ -502,10 +502,11 @@ if askBoolean "Stop now?" { exit }
 
 ### File header: `---`
 
-**Syntax:** `---` lines around `title:`, `author:`, `description:`, `tags:`, `keywords:`
+**Syntax:** `---` lines around `title:`, `author:`, `description:`, `version:`, `tags:`, `keywords:`
 
 - **Gives:** metadata; nothing runs. Text fields are literal strings without interpolation; tags may carry numbers.
-- **Fails:** a header that is not first; unknown or repeated fields.
+  `version:` is the Tease's own version, whole numbers with a dot between them and without quotes.
+- **Fails:** a header that is not first; unknown or repeated fields; a `version:` outside `main.tease`, or of 0.
   [ADR 0031](decisions/0031-data-across-teases-and-players.md) adds `teaseId:` and `authorId:` to `main.tease`'s header
   when #6350 builds them.
 - **Status:** Implemented. Not built: `check: "strict"` in `main.tease`'s header, which makes an error of a warning that
@@ -515,6 +516,7 @@ if askBoolean "Stop now?" { exit }
 ```tease
 ---
 title: "Strict punishment"
+version: 2.0.0
 tags: "corner-time", punishment: 4
 ---
 exit
