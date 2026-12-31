@@ -1375,7 +1375,7 @@ complete element check.
 1. An add the receiver, element, owed-check or fallback gate refuses (`insertionRefusals`) plans past it where its
    receiver is a `let` started by a list or set literal, with or without a written type, whose own adds in its own
    code are its only writers; and where its argument, walked over the operands the screen and the index enumerate
-   (`expressionParts`, an ask's by `askParts`), holds no typed parse and no load at any node and no form whose
+   (`expressionParts`, an ask's by `askOperands`), holds no typed parse and no load at any node and no form whose
    operands that enumeration does not give whole (`argumentWalk`). Its call carries the receiver's complete element
    contract (`runtimeChecks`, as the call plan's `typeCheck`), which the run checks on the value the argument gives
    (TSR058), only where that check is the receiving binding's own written element type with every level written

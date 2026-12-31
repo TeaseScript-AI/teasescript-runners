@@ -52,6 +52,9 @@ field or buttons appear with it, and it follows ordinary staging and checkpoint 
 answer, an interrupt, or a restore never says the question again; a question known as static text, without a mode, with
 a static field becomes a literal `say` before a static interaction.
 
+An `askChoice` says its `message:` in the same way: after the options of its mode, `message:`, the options and
+`prefill:` are evaluated in written order, the `say` runs, and the buttons open.
+
 An `askChoice` with `prefill:` is always prepared: its prefill is evaluated after the options, into a temporary of its
 own. When the choice opens, the first button whose value equals it is the UI's `preselected` position; `null` preselects
 none, and a value that no button has preselects none and reports developer warning `TSW017`. The temporary keeps the

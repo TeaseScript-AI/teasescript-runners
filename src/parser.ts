@@ -7,6 +7,8 @@ import {
   isStatementStart,
   Parser,
   type CapitalWords,
+  type CommandComma,
+  type UnreadComma,
   type CommandRange,
   type Segment,
   type SmallLetters,
@@ -23,7 +25,7 @@ import { withSignMessages } from "./parser/signs-no-reading-accepts.js";
 import { readPastSlips, type ScriptRepair, type SlipReading } from "./parser/slip-reading.js";
 import { listsBefore } from "./parser/slips.js";
 
-export type { StatementRange };
+export type { CommandComma, StatementRange, UnreadComma };
 
 export interface ParseResult {
   readonly program: Program;
@@ -50,6 +52,11 @@ export interface ParseResult {
    * position with them.
    */
   readonly commandRanges: readonly CommandRange[];
+  /**
+   * The commas between the parts of an `askChoice`, by their source offset: whose they are and what may follow, or that
+   * nobody read them. Language tooling and the choice's own errors read it there. The other commands have none yet (#9578).
+   */
+  readonly commas: ReadonlyMap<number, CommandComma | UnreadComma>;
 }
 
 /** The regex offsets of `starts`, with those of each part taken over, read once without recursion. */
@@ -130,6 +137,7 @@ function selectReading(
         : Object.freeze({ ...result, diagnostics: shown, repair });
     return readPast === null ? asRead : orWithLists(parser, asRead, repair !== null, readPast);
   }
+  // (the commas stay those of the source: a closer that a repair adds would move them)
   const { statements, commands } = past.parser.ranges();
   const repaired = Object.freeze({
     ...result,
@@ -233,7 +241,7 @@ function parseSource(
       for (const offset of added) regexStarts.add(offset);
       continue;
     }
-    const { statements, commands } = parser.ranges();
+    const { statements, commands, commas } = parser.ranges();
     const others = parser.diagnostics
       .toArray()
       .filter((diagnostic) => !parser.shared.followUps.has(diagnostic));
@@ -250,6 +258,7 @@ function parseSource(
       ]),
       statementRanges: Object.freeze(statements),
       commandRanges: Object.freeze(commands),
+      commas,
       repair: null,
     });
     const fails = result.diagnostics.some(isError);
