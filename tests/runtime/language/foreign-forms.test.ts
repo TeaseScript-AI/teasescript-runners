@@ -68,7 +68,7 @@ test("each form of another language is one error that names the TeaseScript form
   const cases: [string, [string, string, string][]][] = [
     [
       'var count = 1\nsay "${count}"\nexit',
-      [["TSP037", writes("let", "var", "let count = 1"), "var"]],
+      [["TSP037", "TeaseScript writes 'let' instead of 'var'.", "var"]],
     ],
     // On the line of the `}`, and on the next line before a condition, also one in parentheses.
     ...["elif", "elsif", "elseif"].map((word): [string, [string, string, string][]] => [
@@ -93,13 +93,10 @@ test("each form of another language is one error that names the TeaseScript form
     ),
     ...["None", "nil", "undefined"].map((word): [string, [string, string, string][]] => [
       `let answer: string? = ${word}\nexit`,
-      [["TSP037", writes("null", word, "let answer = null"), word]],
+      [["TSP037", writes("null", word, "answer = null"), word]],
     ]),
-    ['if True { say "x" }\nexit', [["TSP037", writes("true", "True", "let done = true"), "True"]]],
-    [
-      'if False { say "x" }\nexit',
-      [["TSP037", writes("false", "False", "let done = false"), "False"]],
-    ],
+    ['if True { say "x" }\nexit', [["TSP037", writes("true", "True", "done = true"), "True"]]],
+    ['if False { say "x" }\nexit', [["TSP037", writes("false", "False", "done = false"), "False"]]],
     [
       'let a = 1\nif a === 1 { say "x" }\nexit',
       [["TSP037", writes("==", "===", 'if a == b { say "same" }'), "==="]],
@@ -257,8 +254,11 @@ const USES: Readonly<
     // A call with no value or two, which 'say' does not take in place of 'print'.
     print: { names: "", sources: ['@("Hello")', '@ "Hello"', "@()", '@("one", "two")'] },
     var: { names: "", sources: ['@ count = 1\nsay "${count}"'] },
-    None: { names: "", sources: ["let answer: string? = @"] },
-    True: { names: "", sources: ['if @ { say "x" }', 'let done = @\nsay "${done}"'] },
+    None: { names: 'let answer: string? = "yes"\n', sources: ["let reply: string? = @"] },
+    True: {
+      names: "let done = false\n",
+      sources: ['if @ { say "x" }', 'let ready = @\nsay "${ready}"'],
+    },
   };
   // On the line of the `}`, and on the next line.
   for (const word of ["elif", "elsif", "elseif"])
@@ -267,7 +267,7 @@ const USES: Readonly<
       sources: ['if a { say "x" } @ b { say "y" }', 'if a {\n  say "x"\n}\n@ b {\n  say "y"\n}'],
     };
   for (const word of ["nil", "undefined"]) uses[word] = uses.None!;
-  uses.False = { names: "", sources: ['let done = @\nsay "${done}"'] };
+  uses.False = { names: "let done = true\n", sources: ['let ready = @\nsay "${ready}"'] };
   return uses;
 })();
 

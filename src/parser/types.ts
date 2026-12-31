@@ -226,7 +226,7 @@ export function namesType(token: Token): boolean {
 }
 
 /** `speaker`, `set`, and `null` are keywords elsewhere. */
-function typeName(token: Token): TypeName | undefined {
+export function typeName(token: Token): TypeName | undefined {
   switch (token.kind) {
     case TokenKind.Identifier:
       return IDENTIFIER_TYPE_NAMES.get(token.lexeme);
