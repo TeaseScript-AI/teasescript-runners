@@ -26,9 +26,9 @@ function diagnosticsOf(text: string): string[] {
 }
 
 const HALL = '\n-- rooms/hall.tease\nsay "hall"\nexit\n';
-const ROOT = 'Paths start at the package root, such as "rooms/hall.tease".';
+const STOPS = "yet. If the story gets here, it stops.";
 
-/** A slip, what its first error asks, the script with the name it asks about, and what that script then says. */
+/** A slip, what its first message asks, the script with the name it asks about, and what that script then says. */
 const ASKED: readonly (readonly [
   name: string,
   slip: string,
@@ -53,7 +53,7 @@ const ASKED: readonly (readonly [
   [
     "a file without its folder",
     `goto "hall.tease"${HALL}`,
-    "TSV057 The project has no file 'hall.tease'. Did you mean the file 'rooms/hall.tease'?",
+    `TSV082 There is no scene 'hall.tease' ${STOPS} Did you mean the file 'rooms/hall.tease'?`,
     `goto "rooms/hall.tease"${HALL}`,
     "hall",
   ],
@@ -135,8 +135,8 @@ for (const [name, slip, asks, meant, said] of ASKED)
     assert.deepEqual(playValid(filesOf(meant)).said, [said]);
   });
 
-/** Scripts whose first error asks nothing, says more than the name, or asks about what a case above plays. */
-const FIRST_ERRORS: readonly (readonly [name: string, script: string, says: string])[] = [
+/** Scripts whose first message asks nothing, says more than the name, or asks about what a case above plays. */
+const FIRST_MESSAGES: readonly (readonly [name: string, script: string, says: string])[] = [
   [
     "a label of a series",
     "label roomA\ngoto roomB",
@@ -145,37 +145,37 @@ const FIRST_ERRORS: readonly (readonly [name: string, script: string, says: stri
   [
     "a file in a folder of a series, with a slip in its name besides",
     'goto "intro/roomB/en/hal.tease"\n-- intro/roomA/en/hall.tease\nsay "A"\nexit\n',
-    `TSV057 The project has no file 'intro/roomB/en/hal.tease'. ${ROOT}`,
+    `TSV082 There is no scene 'intro/roomB/en/hal.tease' ${STOPS}`,
   ],
   [
     "a file with a slip in its folder and another in its name",
     `goto "room/hal.tease"${HALL}`,
-    "TSV057 The project has no file 'room/hal.tease'. Did you mean the file 'rooms/hall.tease'?",
+    `TSV082 There is no scene 'room/hal.tease' ${STOPS} Did you mean the file 'rooms/hall.tease'?`,
   ],
   [
     "a file as near to one by its folder as to another by its name",
     'goto "room/hall.tease"\n-- rooms/hall.tease\nsay "a"\nexit\n-- room/halls.tease\nsay "b"\nexit\n',
-    `TSV057 The project has no file 'room/hall.tease'. ${ROOT}`,
+    `TSV082 There is no scene 'room/hall.tease' ${STOPS}`,
   ],
   [
     "a file nearest to another of its series, not to a stranger further on",
     'goto "level1/hall.tease"\n-- level2/hall.tease\nsay "a"\nexit\n-- levelsX1/hall.tease\nsay "b"\nexit\n',
-    `TSV057 The project has no file 'level1/hall.tease'. ${ROOT}`,
+    `TSV082 There is no scene 'level1/hall.tease' ${STOPS}`,
   ],
   [
     "a goto near a file that only declares, where it cannot go",
     'goto "helper.tease"\n-- helpers.tease\nglobal function hi { say "Hi" }\n',
-    `TSV057 The project has no file 'helper.tease'. ${ROOT}`,
+    `TSV082 There is no scene 'helper.tease' ${STOPS}`,
   ],
   [
     "a call near the running file, which it cannot start",
     'call "mian.tease"\nexit',
-    `TSV057 The project has no file 'mian.tease'. ${ROOT}`,
+    `TSV082 There is no scene 'mian.tease' ${STOPS}`,
   ],
   [
     "a call in a global function, which does not know the running file",
     'go()\nexit\n-- library.tease\nglobal function go { call "mian.tease" }\n',
-    `TSV057 The project has no file 'mian.tease'. ${ROOT}`,
+    `TSV082 There is no scene 'mian.tease' ${STOPS}`,
   ],
   [
     "a file in script(...), where no label can stand",
@@ -224,8 +224,8 @@ const FIRST_ERRORS: readonly (readonly [name: string, script: string, says: stri
   ],
 ];
 
-for (const [name, script, says] of FIRST_ERRORS)
-  test(`the first error of ${name}`, () => {
+for (const [name, script, says] of FIRST_MESSAGES)
+  test(`the first message of ${name}`, () => {
     assert.equal(diagnosticsOf(script)[0], says);
   });
 
@@ -360,6 +360,8 @@ test("a name is near by its slips, for its length, and never beside another as n
     ["bedrom3", ["bedroom1"], null],
     ["day12", ["day1"], null],
     ["kitchen2", ["kitchen", "kichens2"], null],
+    ["kichen2", ["kitchen2", "kichen3"], null],
+    ["chikcen", ["thicken", "chickens", "chicken"], "chicken"],
     ["part_b", ["part_a"], null],
     ["teamBScore", ["teamAScore"], null],
     ["rooma", ["roomA"], "roomA"],

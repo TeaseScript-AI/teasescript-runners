@@ -1,6 +1,7 @@
 import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import type { LexResult } from "./lexer.js";
+import { CLOSERS } from "./parser/tokens.js";
 import { createSourceSpan, type SourceSpan } from "./source.js";
 import {
   addTag,
@@ -189,6 +190,14 @@ interface TagEntry {
   readonly end: SourceSpan["end"];
 }
 
+interface HeaderText {
+  readonly text: string;
+  readonly span: SourceSpan;
+}
+
+/** Reads one entry of a list: `null` where none stands, and `false` where it is wrong. */
+type EntryReader<Entry extends object> = () => Entry | false | null;
+
 class HeaderReader {
   readonly #diagnostics: Diagnostic[] = [];
   readonly #unquotedNames: SourceRange[] = [];
@@ -203,7 +212,7 @@ class HeaderReader {
     return Object.freeze({
       header,
       end: this.#index,
-      diagnostics: Object.freeze(this.#diagnostics),
+      diagnostics: Object.freeze(firstErrorOfEachLine(this.#diagnostics)),
       unquotedNames: Object.freeze(this.#unquotedNames),
     });
   }
@@ -274,9 +283,7 @@ class HeaderReader {
         nameToken.span,
       );
       // Of a repeated field only that is told, and nothing the reader finds in its value.
-      const told = this.#diagnostics.length;
-      this.#readValue(nameToken, noValues());
-      this.#diagnostics.length = told;
+      this.#untold(() => this.#readValue(nameToken, noValues()));
       return;
     }
     names.add(name);
@@ -284,25 +291,35 @@ class HeaderReader {
   }
 
   #readValue(name: Token, values: HeaderValues): void {
-    if (!this.#readFieldValue(name, values)) {
-      this.#skipLine();
-      return;
+    if (this.#readFieldValue(name, values)) {
+      if (this.#atLineEnd()) return;
+      this.#reportRest(name.lexeme, this.#peek());
     }
-    if (!this.#atLineEnd()) {
-      this.#report(
-        headerDiagnosticCode.expectedLineEnd,
-        `Expected the end of the line after the header field '${name.lexeme}'.`,
-        this.#peek().span,
-      );
-      this.#skipLine();
-    }
+    this.#skipLine();
+  }
+
+  #reportRest(field: string, rest: Token): void {
+    this.#report(
+      headerDiagnosticCode.expectedLineEnd,
+      `Expected the end of the line after the header field '${field}'.`,
+      rest.span,
+    );
   }
 
   /** Whether a value stood behind the field's `:` and was read whole; a version is judged by the name pass alone. */
   #readFieldValue({ lexeme: name, span }: Token, values: HeaderValues): boolean {
-    if (name === "tags") return this.#readList(() => this.#readTag(values.tags));
+    if (name === "tags")
+      return this.#readList(
+        name,
+        () => this.#readTag(),
+        (entry, beginsLine) => this.#addTag(values.tags, entry, beginsLine),
+      );
     if (name === "keywords")
-      return this.#readList(() => (this.#atValue() ? this.#readKeyword(values.keywords) : null));
+      return this.#readList(
+        name,
+        () => this.#readKeyword(),
+        (keyword) => this.#addKeyword(values.keywords, keyword),
+      );
     if (name === "version") {
       const version = this.#readVersion();
       values.version = Object.freeze(version ?? { text: "", span });
@@ -333,38 +350,102 @@ class HeaderReader {
     return written && this.lexer.attempt(() => this.#atBoundary() || null) === null;
   }
 
-  /** Reads comma-separated entries, each with `readEntry`, which gives `null` where none stands. */
-  #readList(readEntry: () => boolean | null): boolean {
+  #readList<Entry extends object>(
+    field: string,
+    read: EntryReader<Entry>,
+    add: (entry: Entry, beginsLine: boolean) => void,
+  ): boolean {
     for (;;) {
       const sign = this.#peek(-1);
-      const complete = readEntry();
-      if (complete === null)
+      this.#skipNewlines();
+      const beginsLine = this.#peek(-1).kind === TokenKind.Newline;
+      if (!this.#readEntry(field, read, (entry) => add(entry, beginsLine)))
         return this.#fail(
           headerDiagnosticCode.expectedValue,
           "Expected a value after the ':' or ','.",
           sign.span,
         );
-      if (!complete) return false;
-      if (this.#peek().kind !== TokenKind.Comma) return true;
+      if (this.#peek().kind !== TokenKind.Comma) return this.#atLineEnd();
       this.#index += 1;
     }
   }
 
-  /** Reads a tag into `tags`; `null` where none stands, and `false` where it is wrong. */
-  #readTag(tags: Map<string, Tag>): boolean | null {
-    this.#skipNewlines();
-    const beginsLine = this.#peek(-1).kind === TokenKind.Newline;
-    const entry = this.#readTagEntry();
-    if (!entry) return entry;
-    const { tag, name } = entry;
-    const span = createSourceSpan(name.start, entry.end);
+  /**
+   * Reads all that stands up to the list's next comma or its end, and adds at most the one entry it begins with: only a
+   * comma outside brackets and texts starts another. `false` where nothing stands.
+   */
+  #readEntry<Entry extends object>(
+    field: string,
+    read: EntryReader<Entry>,
+    add: (entry: Entry) => void,
+  ): boolean {
+    const entry = read();
+    if (entry === null) return false;
+    const rest = this.#atEntryEnd() ? null : this.#peek();
+    const anotherFollows = rest !== null && this.#readRest(read);
+    if (!entry) return true;
+    // In `"red" + "blue"` the first text is part of something else, and adding it could make a right `"red"` a repeat.
+    if (rest === null || anotherFollows) add(entry);
+    if (rest !== null) this.#reportRest(field, rest);
+    return true;
+  }
+
+  /**
+   * Goes to the end of the entry and keeps only the places of the tag names on the way, which the lexer may have read as
+   * numbers. Whether another entry, right or with a wrong number, stands right here, so that a comma is missing.
+   */
+  #readRest(read: EntryReader<object>): boolean {
+    return this.#untold(() => {
+      let anotherFollows: boolean | null = null;
+      while (!this.#atEntryEnd()) {
+        const [index, names] = [this.#index, this.#unquotedNames.length];
+        const entry = read();
+        anotherFollows ??= Boolean(entry) || this.#unquotedNames.length > names;
+        if (this.#peek().kind === TokenKind.Colon) {
+          this.#index += 1;
+          this.#skipNewlines();
+        } else if (this.#index === index) this.#skipPart();
+      }
+      return anotherFollows === true;
+    });
+  }
+
+  #atEntryEnd(): boolean {
+    return this.#peek().kind === TokenKind.Comma || this.#atLineEnd() || this.#atBoundary();
+  }
+
+  /** Goes past one token, a whole text or a whole bracket; one that is not closed ends where the list must end. */
+  #skipPart(): void {
+    const closers: TokenKind[] = [];
+    do {
+      const { kind } = this.#peek();
+      if (kind === TokenKind.StringStart) {
+        this.#untold(() => this.#readText(""));
+        continue;
+      }
+      this.#index += 1;
+      const closer = CLOSERS.get(kind);
+      if (closer !== undefined) closers.push(closer.kind);
+      else if (kind === closers.at(-1)) closers.pop();
+    } while (closers.length > 0 && !this.#atEnd() && !this.#atFieldInBracket());
+  }
+
+  /** Whether a header's field begins here, inside a bracket; else a number's argument of its name is gone past. */
+  #atFieldInBracket(): boolean {
+    return this.#atKnownField() && this.#tryNumber(true) === null;
+  }
+
+  #addTag(tags: Map<string, Tag>, { tag, name, end }: TagEntry, beginsLine: boolean): void {
+    const span = createSourceSpan(name.start, end);
     const outcome = addTag(tags, tag);
-    if (outcome === "conflict")
-      return this.#fail(
+    if (outcome === "conflict") {
+      this.#report(
         headerDiagnosticCode.conflictingTagValue,
         conflictingTagMessage(tags.get(tag.name)!, tag),
         span,
       );
+      return;
+    }
     if (outcome === "repeated")
       this.#warn(
         headerDiagnosticCode.repeatedTag,
@@ -373,14 +454,13 @@ class HeaderReader {
       );
     if (beginsLine && FIELDS.includes(tag.name))
       this.#warn(headerDiagnosticCode.tagNamedAsField, tagNamedAsFieldMessage(tag.name), name);
-    return true;
   }
 
   /** A plain tag in quotes, `"chastity"`, or a tag with a number, `punishment: 4`. */
-  #readTagEntry(): TagEntry | false | null {
+  #readTag(): TagEntry | false | null {
     const first = this.#peek();
-    if (this.#atField() && FIELDS.includes(first.lexeme)) {
-      const number = this.#tryNumber(2);
+    if (this.#atKnownField()) {
+      const number = this.#tryNumber(false);
       return (
         number && {
           tag: { name: first.lexeme, value: number.value },
@@ -420,7 +500,9 @@ class HeaderReader {
 
     // An unquoted name is the source text up to the `:`, such as `corner-time`, which the lexer splits into tokens.
     const nameStart = this.#index;
-    while (!isNameEnd(this.#peek().kind)) this.#index += 1;
+    // Behind a bracket that is not closed, the header's next field or its end may stand here.
+    while (!isNameEnd(this.#peek().kind) && !this.#atEnd() && !this.#atKnownField())
+      this.#skipPart();
     if (this.#index === nameStart) {
       return this.#fail(
         headerDiagnosticCode.expectedTag,
@@ -460,18 +542,42 @@ class HeaderReader {
     if (!this.#atValue())
       return this.#fail(headerDiagnosticCode.invalidTagValue, NUMBER_EXPECTED, colon.span);
     const number = this.#readNumber();
-    return (
-      number !== null && { tag: { name, value: number.value }, name: nameSpan, end: number.end }
-    );
+    if (number === null) return false;
+    if (!this.#atEntryEnd())
+      return this.#fail(
+        headerDiagnosticCode.invalidTagValue,
+        "A tag's value is a plain number, such as punishment: 4.",
+        this.#peek().span,
+      );
+    return { tag: { name, value: number.value }, name: nameSpan, end: number.end };
   }
 
-  /** The number behind a tag's `:`, `ahead` tokens on; where no number a tag can have stands there, nothing is read. */
-  #tryNumber(ahead: number): TagNumber | null {
-    const [index, told] = [this.#index, this.#diagnostics.length];
-    this.#index += ahead;
-    const number = this.lexer.attempt(() => (this.#atValue() ? this.#readNumber() : null));
-    if (number === null) [this.#index, this.#diagnostics.length] = [index, told];
+  /** The number behind a field's name and `:`; where the line is that field and no tag or argument, nothing is read. */
+  #tryNumber(inBracket: boolean): TagNumber | null {
+    const index = this.#index;
+    this.#index += 2;
+    const number = this.lexer.attempt(() => {
+      const read = this.#atValue() ? this.#untold(() => this.#readNumber()) : null;
+      return read !== null && this.#endsNumber(read, inBracket) ? read : null;
+    });
+    if (number === null) this.#index = index;
     return number;
+  }
+
+  /**
+   * Whether `number` is whole, and not the start of a version such as `1.2.3`. What stands behind it is read on trial
+   * only: a sign that the lexer stops at there is no token yet.
+   */
+  #endsNumber(number: TagNumber, inBracket: boolean): boolean {
+    let ends = false;
+    this.lexer.attempt(() => {
+      const { kind, span } = this.#peek();
+      if (this.#atLineEnd()) ends = !inBracket;
+      else if (kind === TokenKind.Comma || kind === TokenKind.HeaderVersion) ends = true;
+      else ends = kind !== TokenKind.Colon && span.start.offset > number.end.offset;
+      return null;
+    });
+    return ends;
   }
 
   /** A number with an optional sign, as in `punishment: -1.5`. */
@@ -496,38 +602,31 @@ class HeaderReader {
       }
       return null;
     }
-    if (!this.#atLineEnd() && this.#peek().kind !== TokenKind.Comma) {
-      this.#report(
-        headerDiagnosticCode.invalidTagValue,
-        "A tag's value is a plain number, such as punishment: 4.",
-        this.#peek().span,
-      );
-      return null;
-    }
     return { value, end: number.span.end };
   }
 
-  #readKeyword(keywords: Set<string>): boolean {
-    const text = this.#readText('A keyword is text in quotes, such as "long session".');
-    if (text === null) return false;
-    const keyword = text.text.trim();
+  #readKeyword(): HeaderText | false | null {
+    if (this.#atBoundary()) return null;
+    return this.#readText('A keyword is text in quotes, such as "long session".') ?? false;
+  }
+
+  #addKeyword(keywords: Set<string>, { text, span }: HeaderText): void {
+    const keyword = text.trim();
     if (keyword === "") {
-      return this.#fail(headerDiagnosticCode.emptyKeyword, "A keyword cannot be empty.", text.span);
-    }
-    if (keywords.has(keyword)) {
+      this.#report(headerDiagnosticCode.emptyKeyword, "A keyword cannot be empty.", span);
+    } else if (keywords.has(keyword)) {
       this.#warn(
         headerDiagnosticCode.repeatedKeyword,
         `The keyword '${keyword}' is listed more than once.`,
-        text.span,
+        span,
       );
     } else {
       keywords.add(keyword);
     }
-    return true;
   }
 
   /** A string literal without interpolation; `expected` reports anything else, or nothing when empty. */
-  #readText(expected: string): { readonly text: string; readonly span: SourceSpan } | null {
+  #readText(expected: string): HeaderText | null {
     const start = this.#peek();
     if (start.kind !== TokenKind.StringStart) {
       if (expected !== "") this.#report(headerDiagnosticCode.expectedText, expected, start.span);
@@ -582,6 +681,10 @@ class HeaderReader {
     return this.#peek().kind === TokenKind.EndOfFile || this.#atDelimiter();
   }
 
+  #atKnownField(): boolean {
+    return this.#atField() && FIELDS.includes(this.#peek().lexeme);
+  }
+
   /** Reads no token behind the field's `:`. */
   #atField(): boolean {
     if (this.#peek().kind === TokenKind.Identifier) this.#peek(1);
@@ -613,6 +716,13 @@ class HeaderReader {
     return this.lexer.token(this.#index + offset);
   }
 
+  #untold<Result>(read: () => Result): Result {
+    const told = this.#diagnostics.length;
+    const result = read();
+    this.#diagnostics.length = told;
+    return result;
+  }
+
   #fail(code: OwnedDiagnosticCode<"parser", "error">, message: string, span: SourceSpan): false {
     this.#report(code, message, span);
     return false;
@@ -625,6 +735,17 @@ class HeaderReader {
   #warn(code: OwnedDiagnosticCode<"parser", "warning">, message: string, span: SourceSpan): void {
     this.#diagnostics.push(createDiagnostic(DiagnosticSeverity.Warning, code, message, span));
   }
+}
+
+/** Of a line's errors only the first, whose repair often takes the others away; every warning stays. */
+function firstErrorOfEachLine(diagnostics: readonly Diagnostic[]): Diagnostic[] {
+  let line = -1;
+  return diagnostics.filter(({ severity, span }) => {
+    if (severity !== DiagnosticSeverity.Error) return true;
+    const told = span.start.line === line;
+    line = span.start.line;
+    return !told;
+  });
 }
 
 /** Whether `start`–`end` lies within one of the ranges, which are in source order and do not overlap. */

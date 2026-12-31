@@ -19,11 +19,10 @@ import { isAskImageCall, isTakePhotoCall } from "../capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "../compile-continuation.js";
 import { isConversion } from "../conversions.js";
 import {
-  askOperands,
+  askParts,
   expressionChildren,
   handlerBlocks,
   mediaOperands,
-  namedAskArguments,
   sayOperands,
   showButtonOptions,
   statementExpressions,
@@ -1528,35 +1527,16 @@ class Collector {
   }
 
   *#interaction(expression: InteractionExpression, scope: Scope): CompileTask<PlaceId> {
-    // The options of the question's mode are evaluated first, as for `say`; then the options of `askChoice`, each
-    // the value of its expression (a label written before `:` is evidence, not source); then the other operands.
+    // (the buttons of `askChoice` by position, each the value of its expression: a label written before `:` is
+    // evidence, not source; every other part by its name)
     const named: NamedPlace[] = [];
-    if (expression.presentation !== null)
-      named.push({
-        name: "presentation",
-        value: yield* compileChild(this.#expression(expression.presentation, scope)),
-      });
     const options: PlaceId[] = [];
-    for (const option of expression.options)
-      options.push(yield* compileChild(this.#expression(option.expression, scope)));
-    for (const operand of askOperands(expression)) {
-      if (operand === expression.presentation) continue;
-      const argument = namedAskArguments(expression).find(
-        (candidate) => candidate.value === operand,
-      );
-      named.push({
-        name:
-          argument?.name ??
-          (operand === expression.question
-            ? "message"
-            : operand === expression.hint
-              ? "hint"
-              : operand === expression.prefill
-                ? "prefill"
-                : "operand"),
-        value: yield* compileChild(this.#expression(operand, scope)),
-      });
-    }
+    for (const { name, operands } of askParts(expression))
+      for (const operand of operands) {
+        const value = yield* compileChild(this.#expression(operand, scope));
+        if (name === "options") options.push(value);
+        else named.push({ name, value });
+      }
     return this.#operation(
       { family: "interaction", name: expression.interactionKind },
       null,

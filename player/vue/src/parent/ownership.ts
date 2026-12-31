@@ -12,7 +12,8 @@ import type { Cut, Room } from "../../../persistence/player-data/database.js";
 /** What a tab shows (the texts are `tab-message.ts`'s). */
 export type View =
   | { readonly kind: "opening" | "playing" | "ending" }
-  | { readonly kind: "checking" | "silent" | "failed" | "closed" | "hallway" }
+  | { readonly kind: "checking" | "silent" | "failed" | "closed" }
+  | { readonly kind: "hallway" }
   /** Open in a tab that answers; `waits` while this tab waits for that tab to let it go, else its card asks again. */
   | { readonly kind: "elsewhere"; readonly waits: boolean };
 
@@ -26,6 +27,8 @@ export interface Play {
    * Frames the room of the player's `choice` under `epoch`, welcomed only while `live()`; `events` report its lifetime.
    */
   mount(epoch: number, choice: Choice, live: () => boolean, events: FrameEvents): Mounted;
+  /** The room refused `choice`'s session: while its kept revision and the build stay, the hallway offers Start, with why. */
+  refused(choice: Choice): void;
   /** The kept revision of the Tease's `room` now (`PlayerData.revisions`). */
   keptRevision(room: Room): Promise<number>;
   /**
@@ -93,7 +96,7 @@ export interface TabHost {
 }
 
 interface FrameEvents {
-  /** The room prepared the player's choice: `ready`, or it `changed`, or it `failed` (`FRAME_PREPARED`). */
+  /** How the room prepared the player's choice (`FRAME_PREPARED`). */
   prepared(outcome: RoomPrepared): void;
   /**
    * The frame's lifetime is ending by itself, as a navigation or a removal of the frame ends it, or it was never
@@ -671,7 +674,8 @@ export function teaseTabs(
               publish(holder, { kind: "playing" });
               return mounted?.begin();
             }
-            holder.finish(outcome === "changed" ? { kind: "hallway" } : { kind: "failed" });
+            if (outcome === "refused") play.refused(holder.choice);
+            holder.finish(outcome === "failed" ? { kind: "failed" } : { kind: "hallway" });
           },
           retiring() {
             // A frame whose lifetime ends plays no more: the tab waits until the writes it submitted settled (`lost`).

@@ -77,23 +77,30 @@ test("a projected copy of a written type widens by its own fraction and refuses 
 
 /**
  * #1240 (V30 §15, ADR 0021 §1.4): a store into an object's own `first` or `last` sets that property, checked
- * against its type. Each form compiles and runs with the stored value, quietly; another type gets the checker's error.
+ * against its type. Each form compiles and runs with the stored value, quietly but a list element's read (F11's warning,
+ * #5346); in `if`, a function and a compound store the core finds nothing; another type gets the checker's error.
  */
 test("a store into an object's own first or last sets that property and checks its type (#1240)", () => {
-  for (const [source, says] of [
-    ['let record = {first: 1}\nrecord.first = 2\nsay "DONE"\nexit\n', ["DONE"]],
-    ["let a = {last: 1}\na.last = 2\nexit\n", []],
-    ['let box = {entry: {last: 1}}\nbox.entry.last = 2\nsay "DONE"\nexit\n', ["DONE"]],
-    ["let a = {last: 1}\na.last = 2\nsay a.last\nexit\n", ["2"]],
+  for (const [source, says, quiet] of [
+    ['let record = {first: 1}\nrecord.first = 2\nsay "DONE"\nexit\n', ["DONE"], true],
+    ["let a = {last: 1}\na.last = 2\nexit\n", [], true],
+    ['let box = {entry: {last: 1}}\nbox.entry.last = 2\nsay "DONE"\nexit\n', ["DONE"], true],
+    ["let a = {last: 1}\na.last = 2\nsay a.last\nexit\n", ["2"], true],
     [
       "let source = {first: 1}\nlet copied = source\ncopied.first = 2\nsay copied.first\nexit\n",
       ["2"],
+      true,
     ],
-    ["let xs = [{last: 1}]\nxs[0].last = 2\nsay xs[0].last\nexit\n", ["2"]],
-    ["let a = {last: 1}\na.last += 2\nsay a.last\nexit\n", ["3"]],
+    ["let xs = [{last: 1}]\nxs[0].last = 2\nsay xs[0].last\nexit\n", ["2"], false],
   ] as const) {
     const [{ plan }, diagnostics] = inBothOrdersAs(() => candidate(source), sited);
-    assert.deepEqual(diagnostics, [], source);
+    assert.ok(
+      quiet
+        ? diagnostics.length === 0
+        : diagnostics.length > 0 &&
+            diagnostics.every((diagnostic) => diagnostic.startsWith("warning")),
+      `${source}: ${diagnostics.join(", ")}`,
+    );
     assert.ok(plan !== null, source);
     assert.deepEqual(runWith(plan, 0).says, says, source);
   }
@@ -105,6 +112,24 @@ test("a store into an object's own first or last sets that property and checks i
     assert.ok(request !== null, source);
     assert.deepEqual(analyseCore(request).diagnostics, [], source);
   }
+  // a compound store reads the own property first, as its binary form does (F11's own selection, opaque: a result
+  // stored into a property leaves the request to the base dispatch, #5346)
+  const operands = (source: string): string[] => {
+    const request = coreRequest([{ path: "main.tease", source }]);
+    assert.ok(request !== null, source);
+    return compactAnalysis(request)
+      .checks.filter((check) => check.kind === "operand")
+      .map((check) => `${check.target} [${check.against.join(", ")}] @${check.site.offset}`);
+  };
+  assert.deepEqual(operands("let a = {last: 1}\na.last += 2\nexit\n"), [
+    "a.last [integer, number] @18",
+  ]);
+  assert.deepEqual(
+    operands("let a = {last: 1}\na.last += 2\nexit\n"),
+    operands("let a = {last: 1}\na.last = a.last + 2\nexit\n").map((check) =>
+      check.replace("@27", "@18"),
+    ),
+  );
   const wrong = candidate('let a = {first: 1}\na.first = "bad"\nexit\n');
   assert.deepEqual(sited(wrong), ["error TSV041@29"]);
   assert.match(

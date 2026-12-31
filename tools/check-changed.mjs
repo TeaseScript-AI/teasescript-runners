@@ -1305,8 +1305,16 @@ async function runNeeded(change, onto) {
   gate = (start) => start();
   const { checks, notRun, ran } = await quickPlan({ ...change, onto, texts: [] }, () => {});
   const [, mapper] = checks.find(([name]) => name === "pin suites");
-  const pinned = typeof mapper === "string" ? "" : (await run("pin suites", ...mapper)).output;
-  const needed = [...pinningLeft(pinned, ran, onto), ...notRun].filter(({ always }) => !always);
+  const pinned = typeof mapper === "string" ? null : await run("pin suites", ...mapper);
+  if (ended) return null;
+  if (pinned?.passed === false) {
+    quickProgress.failed.push("pin suites");
+    process.stdout.write(failure("pin suites", mapper, pinned));
+    cannotRun("nothing queued: pin suites failed (above)");
+  }
+  const needed = [...pinningLeft(pinned?.output ?? "", ran, onto), ...notRun].filter(
+    ({ always }) => !always,
+  );
   const state = stateOf(change.mergeBase);
   const before = existsSync(passedOn()) && readFileSync(passedOn(), "utf8") === state;
   const quickLine = [

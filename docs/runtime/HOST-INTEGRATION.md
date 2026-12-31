@@ -28,11 +28,12 @@ the build it names to the Worker, which loads its table and its module (#1695) a
 session's plan text. One function loads every file a manifest names (`loadPublishedFile`,
 `playground/package-catalog.ts`): it gives the bytes only where their size and SHA-256 are the manifest's, before the
 table is read or the module runs; a page without `crypto.subtle`, over plain HTTP, works the hash out itself. One
-function loads every table, for the Worker, Debug and the parent page (`loadBuildData`,
+function loads every table, for the Worker, Debug and the parent page's review of an imported session (`loadBuildData`,
 `player/engine-bridge/build-data.ts`): only one of the code its manifest names. A
 malformed or missing manifest, one of another version, a build the server or the Worker refuses, with its reason in
 Technical details (#5269), and a table or a module of the release that is gone or is not the one its manifest names, as
-after a new publication, show "This Tease can't be opened". A script error's line of code is not loaded until its dialog
+after a new publication, show "This Tease can't be opened". A hosted Playroom's parent shows that for the manifest
+alone; what the room then cannot load shows "This Tease couldn't open here" with Try again, once the player chose. A script error's line of code is not loaded until its dialog
 opens, which then fetches the source file; without it the dialog has no line. The
 Worker loads the build's debug form (`/dev-package/<id>/debug-manifest.json` and the files that names), with the source
 file for Debug's draw code ([Random draws](../DEBUGGER.md#random-draws)), when a held plan first needs it,
@@ -137,8 +138,11 @@ Continue waits for the result of one uncached `HEAD` of the kept release's `mani
 Start even with a warm cache. Otherwise the browser can reuse the release's manifest and files, including its
 Debug form, even if the request failed. The Playroom, the parent page and the playground end a request for the pointer,
 a manifest, a file it names or a catalog whose answer has not begun within
-10 seconds, as a failed one; a body still arriving is not cut (#6504, #6547). An answer that breaks off is a failed
-request too, never a malformed one, and what is kept stays.
+10 seconds, as a failed one; a body still arriving is not cut (#6504, #6547). So a host that needs longer for a manifest
+can begin its answer early, as the playground server does before it compiles a package (#9606): a `HEAD` request's with
+the head, a `GET` request's with the body's first bytes too, before which Firefox counts no answer. A proxy in front
+passes them on as they come. From then on no limit ends the wait, also where the host stops for good with the connection
+open. An answer that breaks off is a failed request too, never a malformed one, and what is kept stays.
 The host sends a strong `ETag` on release media and honors matching `If-Range` so the same device can replay a cached
 clip, though Chromium needed the server again before playing any of a partly received clip.
 When the server does not answer, that clip and uncached media get the existing sound or image notice and the script goes on.

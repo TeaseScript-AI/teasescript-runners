@@ -13,6 +13,7 @@ import {
 import { RuntimeSessionError } from "../../../src/runtime/errors.js";
 import { stepPlace } from "../../../src/runtime/debug/step-places.js";
 import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js";
+import type { GeneratedTable } from "../../../src/plan/generated-table.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import { generatedFixture, loadPlanned } from "../../helpers/generated-waiting/waiting-side.js";
 
@@ -294,7 +295,7 @@ function ability {
   // (another instruction's place after the path's root cuts the root off from the steps)
   const places = table.places.with(root + 1, entryInstruction + 1);
   const session = createFreshGeneratedSession(
-    loadPlanned(plan, { ...table, places }, program),
+    loadPlanned(plan, { ...table, places } satisfies GeneratedTable, program),
     DEBUG,
   );
   session.run();

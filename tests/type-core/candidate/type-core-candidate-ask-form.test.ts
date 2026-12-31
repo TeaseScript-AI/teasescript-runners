@@ -226,8 +226,13 @@ test("F2, askForm's answer: each written type, field name and use, as V30 §20 g
   assert.equal(F2.length, 7 * 4 * 8);
   assert.equal(new Set(F2.map((row) => row.key)).size, F2.length);
   for (const row of SWEEP ? F2 : F2.filter((each) => each.sampled)) {
-    if (row.use === "missing") erredAsToday(row.source.replace(/\nexit\n$/u, ""), "TSV043", true);
-    else if (row.use === "relay")
+    // (r4-518: a field named as a selection is the form's own; stored into another form's start, a use the ownership
+    // table does not admit, the ask is refused; relayed, its typed store keeps today's check, which a twin's proves, D9)
+    if (row.name === "first" && row.use === "start")
+      routeRefuses(row.source, `${HELD_FORM}: ${row.ask}`);
+    else if (row.use === "missing")
+      erredAsToday(row.source.replace(/\nexit\n$/u, ""), "TSV043", true);
+    else if (row.use === "relay" && row.name !== "first")
       provedStore(row.source, `let t: ${row.kind.answer} = y.${row.name}`, row.kind.answer);
     else formAsToday(row.source);
   }
@@ -757,9 +762,13 @@ for (const [name, body] of [
     assert.deepEqual(current.diagnostics, []);
   });
 
-// V30 §20: a guarded copy of the field owes the field's check; a parameter that takes the form, and an identity call
-// around its fields, change nothing (#5346).
-test("askForm's field named first or last is the form's own field, through a guard, a parameter and wrapped fields", () => {
+const HELD_FORM =
+  "an askForm field named as a selection, beside a read the analysis does not classify";
+
+// r4-518: a form's field named as a selection is its own field where the ownership table covers the receiver, so a
+// guarded copy owes the field's check (#5346's witness); through a parameter the ask is refused; an identity call around
+// the fields is no such form and keeps the base's plan beside a read the table cannot classify.
+test("askForm's field named first or last: its own field under the ownership table, else the ask refused (r4-518)", () => {
   const form = (name: string) => `askForm "Q", fields: { ${name}: "Ada" }`;
   const guarded = `let r = ${form("first")}\nif r.first is string {\n  let v = r.first\n  v = hostValue\n  say v\n}\nexit\n`;
   answersWithRuns(
@@ -770,12 +779,12 @@ test("askForm's field named first or last is the form's own field, through a gua
       [2, "failed TSR058"],
     ],
   );
-  answers(`let r = ${form("last")}\nfunction show(x) {\n  say "\${x.last}"\n}\nshow(r)\nexit\n`, {
-    plan: true,
-    diagnostics: [],
-  });
+  routeRefuses(
+    `let r = ${form("last")}\nfunction show(x) {\n  say "\${x.last}"\n}\nshow(r)\nexit\n`,
+    `${HELD_FORM}: ${form("last")}`,
+  );
   answers(
-    'function keep(x) {\n  return x\n}\nlet r = askForm "Q", fields: keep({ first: "Ada" })\nlet xs: integer[] = [1, 2]\nsay "${r.first} ${xs.last}"\nexit\n',
+    'function keep(x) {\n  return x\n}\nlet r = askForm "Q", fields: keep({ first: "Ada" })\nlet xs: integer[] = [1, 2]\nsay "${xs.last}"\nexit\n',
     { plan: true, diagnostics: [] },
   );
 });
