@@ -193,10 +193,11 @@ error" and "The session stopped. This Tease did not cause
 this. You can reload the page to try again.", without its first sentence when no session shows. Its **Technical
 details**, collapsed, give the script error's file and line ("rules.tease, line 3"), the error code with the runtime's
 message ("TSR036: Division by zero: '1 / zero' has no result because 'zero' is 0. Check that 'zero' is not 0 first."),
-the failing line in the colours Debug gives code, with the failing expression marked, when the host supplied the
-script's source, and, for an error
+the failing line in the colours Debug gives code, with the failing expression marked, and, for an error
 inside a function, called file, or timer, media, or button block, the call path, such as "in punish(), called from
-main.tease:6"; after a Playroom exception, the error's name. For a script error while Debug runs, **Open in Debug**
+main.tease:6"; after a Playroom exception, the error's name. The dialog asks the server for the line as it opens:
+without an answer it says nothing about it, and a line that comes while Technical details is open shows the next time
+they are opened, so that nothing moves under a press. For a script error while Debug runs, **Open in Debug**
 closes it and opens the Debug panel's Now tab, which names the error and its statement. **Close**, which takes focus when the dialog opens, and Escape close it, not a click beside
 it; focus then goes to the start page's control where the start page shows, else to the notification bell. An error
 notice with **Details**, which opens the dialog again, stays until a new session starts. In a hosted room its **Close** is

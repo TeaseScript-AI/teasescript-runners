@@ -171,7 +171,7 @@ repeat 2 {
   say "\${rooms[0].stats[rooms.removeFirst().which] is string}", instant
 }
 let colours = dict{ "${long}color": 1 }
-say "\${colours.contains(["${long}colour"].random())}", instant
+say "\${colours.contains(["${long}colour"].random)}", instant
 exit`,
   );
   session.run();

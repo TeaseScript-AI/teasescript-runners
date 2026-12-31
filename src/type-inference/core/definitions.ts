@@ -644,8 +644,15 @@ export class DefinitionIndex {
 
   public constructor(
     readonly program: AnalysisInput,
-    /** The stores into or below a dict's `values` or `keys`, and the removals from it: no definition is made (#2378). */
-    readonly unstored: ReadonlySet<PlaceId> = Retained.set("DefinitionIndex.unstored"),
+    /**
+     * The selecting stores' targets by their place: where a `first`, `last` or `random` stands above the stored place,
+     * an object's own property or an element (#1275); `null` for a store into or below a dict's `values` or `keys`, or
+     * a removal from it, which makes no definition (#2378).
+     */
+    readonly storeTargets: ReadonlyMap<
+      PlaceId,
+      ReturnType<AnalysisInput["targetRoot"]> | null
+    > = Retained.map("DefinitionIndex.storeTargets"),
   ) {
     const work = program.work;
     this.stored = new KeyTrie(
@@ -862,9 +869,10 @@ export class DefinitionIndex {
 
   #store(constraint: Extract<AnalysisInput["constraints"][number], { kind: "store" }>): void {
     const program = this.program;
+    const known = this.storeTargets.get(constraint.into);
     // (#2378: a store into or below a dict's `values` or `keys`, a list nothing holds, goes into nothing: no definition)
-    if (this.unstored.has(constraint.into)) return;
-    const target = program.targetRoot(constraint.into, true);
+    if (known === null) return;
+    const target = known ?? program.targetRoot(constraint.into, true);
     const projection = program.projOf.get(constraint.into);
     const add =
       ["element", "elements", "entry"].includes(constraint.how) &&
@@ -1036,7 +1044,7 @@ export class DefinitionIndex {
 
   #removal(receiver: PlaceId, name: string, effect: "clears" | "removes", site: SourceSite): void {
     // (#2378: a removal from a dict's `values` or `keys`, a list nothing holds, changes nothing: no definition)
-    if (this.unstored.has(receiver)) return;
+    if (this.storeTargets.get(receiver) === null) return;
     const program = this.program;
     const target = program.targetRoot(program.occurrenceOf.get(receiver) ?? receiver);
     const node = program.effectNode(site);

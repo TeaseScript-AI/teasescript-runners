@@ -584,10 +584,14 @@ on such a tree and merges only when its stated plays pass there; none is skipped
 missing. A slice ahead of its entry refuses the form by name, and emits it once the entry exists.
 
 `generateJavaScript(plan, { form: "counted" })` is the counted form (#7745), for a host that plays a script to test it
-and wants to know which code ran. It is `program(rt, m)`: the release form's code and table, and beside them
-`m.at(index)` where each instruction of the plan runs, by its index there, and `m.way(index, holds)` where a condition or
-a loop's round takes its way (`Meter`, `meter.ts`). The host makes `m` and keeps the counts, so the module still holds no
-state. No player's session runs this form: the host gives `loadBuild` a program that passes `m`.
+and wants to know which code ran and with which values. It is `program(rt, m)`: the release form's code and table, and
+beside them calls of `m` (`Meter`, `meter.ts`): `m.at(index)` where each instruction of the plan runs, by its index
+there; `m.way(index, holds)` where a condition or a loop's round takes its way; `m.write(...)` where a variable gets a
+value; and `m.value(look, value)` where an expression has left its value, `look` its index in the program's `looks`. Not
+told are a literal, a `+` whose value a store's entry makes, and a default's probe. Where a chain of `and`, `or` or
+`otherwise` is left early, the operation that was decided is told and the whole, not those between them, which have the
+same value. The host makes `m` and keeps the counts, so the module still holds no state. No player's session runs this
+form: the host gives `loadBuild` a program that passes `m`.
 
 ## The contract
 

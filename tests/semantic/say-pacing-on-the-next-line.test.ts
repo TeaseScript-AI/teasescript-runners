@@ -31,7 +31,7 @@ test("a value that fills the line below a say's comma is its pacing, as on one l
     // The words `prose` and `skippable` are names here only when the pacing below them is read.
     "say prose,\n  2 s",
     "say skippable,\n  instant",
-    'let line = say "a",\n  spans.random()',
+    'let line = say "a",\n  spans.random',
     'if ready { say "a",\n  2 s }',
     'let all = [say "a",\n  2 s, 3]',
   ])

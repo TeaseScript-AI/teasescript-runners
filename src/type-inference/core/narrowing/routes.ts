@@ -28,6 +28,7 @@ import { locationOf, pathKey, peel, removes, stablePath, type StablePath } from 
 import { countIn, type TreeBlock, type TreeStatement } from "./statement-tree.js";
 import { LoopExits } from "./loop-exits.js";
 import { storesNonNull } from "./loop-exit-admission.js";
+import { selectsElement } from "../method-categories.js";
 import type { Place } from "./route-tests.js";
 import type { Candidate, Candidates, Layer } from "./route-candidates.js";
 import {
@@ -136,7 +137,7 @@ function externalOnly(work: WorkLedger, items: readonly Item[]): boolean {
 
 /**
  * The expressions that are their own value's producer at a use: a call, a `load`, an `otherwise`, a selection
- * (`.first`, `.last`, `.random()`).
+ * (`.first`, `.last`, `.random`).
  */
 function producerAt(program: AnalysisInput, expression: Expression, work: WorkLedger): boolean {
   work.charge("exactQueries");
@@ -236,7 +237,7 @@ export class NarrowingRoutes extends RouteEntries {
     }
     const path = stablePath(program, node.file, expression);
     const last = path === null ? undefined : path.steps[path.steps.length - 1];
-    // (a selection, `.first`, `.last`, `.random()`, is its own producer where it is read, as a call is)
+    // (a selection, `.first`, `.last`, `.random`, is its own producer where it is read, as a call is)
     if (path === null || (last?.kind === "property" && last.selects))
       return (path !== null || producerAt(program, expression, program.work)) &&
         !this.checked(node, this.text(site), tag, -1) &&
@@ -1390,7 +1391,8 @@ export class NarrowingRoutes extends RouteEntries {
         steps: mapped(work, "indexSteps", path, (step) => ({
           kind: "property",
           name: propertyName(step),
-          selects: false,
+          // (a key's step by its spelling: the base dispatch of a key's suffix)
+          selects: selectsElement(propertyName(step)),
         })),
       },
       work,

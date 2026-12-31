@@ -61,7 +61,7 @@ export function expressionEffects(node: ExpressionPlan): EffectFacts {
       if (fn !== null) return functionEffects(fn.name);
       return method === null ? ANY : methodEffects(method.name);
     }
-    // `random()` draws, whatever value it turns out to be read from.
+    // A list read of `random` draws, whatever value it turns out to be read from.
     case "property":
     case "tagQuery":
       return drawKind(node) === null ? PURE : DRAWS;

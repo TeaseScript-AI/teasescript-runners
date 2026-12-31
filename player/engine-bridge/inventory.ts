@@ -96,6 +96,14 @@ export const ALLOWED_SOURCE: readonly {
     modules: ["src/runtime/values/sha256.ts", "src/text-hash.ts"],
   },
   {
+    reason: "The reader of the source file a stop's line of code comes from (#6047)",
+    modules: [
+      "src/runtime/debug/source-sidecar.ts",
+      "src/source-sidecar.ts",
+      "src/token-classes.ts",
+    ],
+  },
+  {
     reason: "The Start context: the host's time zone and presentation, sampled in the page",
     modules: ["src/temporal-capture.ts", "src/temporal.ts"],
   },

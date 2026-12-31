@@ -71,7 +71,7 @@ import type {
   DebugEditedWhileDebugging,
 } from "../../../../debug/debug-history-marks.js";
 import type { Problem } from "../../start-and-end/ProblemCard.vue";
-import type { PlayerSessionStart } from "../sessionStart.js";
+import type { PlayerSessionStart, ScriptSource } from "../sessionStart.js";
 import type { useRuntimeSceneClock } from "../useRuntimeSceneClock";
 import type { useStorageRoute } from "./useStorageRoute.js";
 
@@ -118,8 +118,8 @@ interface KeptSessionHost {
   readonly prepareRestore: (given: PlayerSession, keep?: ContinuedKeep) => void;
   /** The latest Start, read when used. */
   readonly lastStart: () => Readonly<Ref<PlayerSessionStart | null>>;
-  /** Remembers the Start a preparation of the script offers, and the source text of its files. */
-  readonly remember: (create: PlayerSessionStart, sources?: ReadonlyMap<string, string>) => void;
+  /** Remembers the Start a preparation of the script offers, and who gives the source text of its files. */
+  readonly remember: (create: PlayerSessionStart, source?: ScriptSource) => void;
   /** The scene clock, read when used. */
   readonly clock: () => ReturnType<typeof useRuntimeSceneClock>;
   /** A failed store call's fallback, unless the call was refused as stale (`useSavedValues`). */
@@ -560,7 +560,7 @@ export function useKeptSession({
   async function prepareScript(
     plan: string,
     create: PlayerSessionStart,
-    sources?: ReadonlyMap<string, string>,
+    source?: ScriptSource,
     refused?: { readonly release: string | null; readonly problem: Problem },
   ): Promise<void> {
     // The host holds the plan, under the token `prepare` gave it.
@@ -571,7 +571,7 @@ export function useKeptSession({
     planPrepared(plan);
     scriptPlan = plan;
     refusedRelease = refused ?? null;
-    remember(create, sources);
+    remember(create, source);
     await prepareKept(owner);
   }
   /**
