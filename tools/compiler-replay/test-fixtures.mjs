@@ -592,10 +592,9 @@ export const mode = (index, head = same) => ({
 });
 
 /**
- * A stand-in `sx-job` in `bin` that runs a submitted batch's jobs at once, each in an empty folder as the queue does, on
- * the trees `base` and `head` of `home`, or the one named as the commit of a job on one tree alone, and keeps its result
- * under `home`; `wait` ends at once, `status` gives a job of the level `REPLAY_LEVEL`, and `priority` refuses where
- * `HELD` is set. It refuses the jobs `refusalOf` does. Its calls, `status` and `--check` aside, one a line, in `calls`.
+ * A stand-in `sx-job` in `bin` that runs a submitted batch's jobs at once, on the trees of `home` that their commits name,
+ * and keeps the results there. `status` gives a job of the level `REPLAY_LEVEL`, or of ids their states in `STATES` (else
+ * done); `priority` refuses where `HELD` is set. Its calls, `status` and `--check` aside, one a line, in `calls`.
  */
 export function queueThatRuns(bin, home) {
   writeFileSync(
@@ -605,6 +604,12 @@ const { spawnSync } = require("child_process");
 const fs = require("fs");
 const { jobsIn, refusalOf } = require("${REFUSALS}");
 const [step, ...rest] = process.argv.slice(2);
+if (step === "status" && !rest[0].startsWith("--")) {
+  const given = JSON.parse(process.env.STATES ?? "{}");
+  const states = rest.slice(0, rest.indexOf("--json")).map((id) => ({ id, state: given[id] ?? "done" }));
+  console.log(JSON.stringify(states.filter(({ state }) => state !== "unknown")));
+  process.exit();
+}
 if (step === "status") {
   console.log(JSON.stringify([{ level: process.env.REPLAY_LEVEL ?? "campaign" }]));
   process.exit();

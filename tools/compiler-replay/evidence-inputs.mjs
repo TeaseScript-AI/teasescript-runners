@@ -568,17 +568,17 @@ function moversOr(manifest, left) {
 
 /**
  * Puts what the packages whose messages differ say at each change (`madeByChange`) into `inputs`, for the report to be
- * made again: the ids of the jobs that did not end well as `short`, or null for `--dry`.
+ * made again: the lines that name the jobs that did not end well as `partial`, or null for `--dry`.
  */
 function askedByChange(prefix, file, inputs, r, options) {
   const { shown: labels, messages } = inputs.parts.packages ?? {};
   const { packages = [], missing = {} } = r.parts.packages?.messages ?? {};
   const [apart, left] = [packages.map((each) => each.package), Object.values(missing).flat()];
-  if (apart.length + left.length === 0) return { short: [] };
+  if (apart.length + left.length === 0) return { partial: [] };
   const changes = moversOr(inputs.manifest, left.length > 0);
   messages.changes = changes.map(({ name }) => name);
   const asked = changes.length > 1 ? [...apart, ...left] : left;
-  if (asked.length === 0) return { short: [] };
+  if (asked.length === 0) return { partial: [] };
   const wants = (name, root) => asked.includes(labels[JSON.stringify([root, name])]);
   const large = left.some((label) => messages.rows[label]?.failed.startsWith(HEAP));
   const which = { wants, large };
@@ -611,11 +611,11 @@ export function evidenceReportStep({ positional: [prefix], options }) {
   if (inputs.manifest !== null && inputs.manifest.prefix !== prefix)
     throw new Usage(`${file} records the run ${inputs.manifest.prefix}, not ${prefix}`);
   let r = evidenceReport(inputs);
-  let late = false;
+  let partial = [];
   if (options["by-change"]) {
     const made = askedByChange(prefix, file, inputs, r, options);
     if (made === null) return 0;
-    late = made.short.length > 0;
+    ({ partial } = made);
     r = evidenceReport(inputs);
   }
   const messages = r.parts.packages?.messages;
@@ -636,11 +636,7 @@ export function evidenceReportStep({ positional: [prefix], options }) {
     writeFileSync(places, placesText(own.map((label) => [label, rows[label]])));
     messages.file = path.resolve(places);
   } else rmSync(places, { force: true });
-  process.stdout.write(
-    reportLines(r)
-      .map((line) => `${line}\n`)
-      .join(""),
-  );
+  process.stdout.write([...partial, ...reportLines(r)].map((line) => `${line}\n`).join(""));
   json(r);
-  return late ? 3 : r.status;
+  return partial.length > 0 ? 3 : r.status;
 }

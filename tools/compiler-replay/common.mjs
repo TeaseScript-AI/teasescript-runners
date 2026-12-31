@@ -213,6 +213,9 @@ export function queue(args) {
 export const idsIn = (text) =>
   text.split("\n").filter((line) => /^[0-9a-f]{14}$/u.test(line.trim()));
 
+/** The states `sx-job status` gives a job that has ended. */
+export const ENDED = ["done", "failed", "cancelled"];
+
 /**
  * `sx-job submit`'s options for a job that `who` (`--for`) waits for, none where nobody is named. The queue refuses a
  * READY run of a checkout that does not say why it is not merged with its base.

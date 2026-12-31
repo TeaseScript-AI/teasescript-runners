@@ -10,6 +10,9 @@
 //   not made     it could not be made again
 // and `analysis alone` only for a source of which none holds: every run shows what the replay recorded, whole, and that
 // is in the answers, the record, the occurrences or the stops. A part of any other name is a kind by that name.
+//
+// The sources whose plan differs are counted once more, by the fields that differ there (`fieldsOf`): one field that a
+// change gives every plan is then one line, and a source where another differs too stands in another (#9638).
 import { counted, word } from "./by-change.mjs";
 
 const KINDS = ["outcome", "new", "gone", "reworded", "plan", "diagnostics", "not shown"];
@@ -71,6 +74,36 @@ export function kindsOf({ runs, failed }, lacks) {
 /** A row's kinds as `apart` prints them and `--kind` takes them. */
 export const kindName = ({ kinds }) => kinds.join("+");
 
+/** How many lines of the plans' fields are printed, and how many fields in one. */
+const [LINES, FIELDS] = [12, 20];
+/** The fields in which a row's plans differ (`apart-compile.mjs`, `fieldsOf`), as one text. */
+const fieldsOf = ({ runs }) =>
+  JSON.stringify([...new Set(runs.flatMap(({ apart }) => apart.plan?.fields ?? []))].sort());
+/** `fields` as they are printed: the first of them, and how many more. */
+export const fieldsShown = (fields) =>
+  fields.slice(0, FIELDS).join(", ") +
+  (fields.length > FIELDS ? ` and ${fields.length - FIELDS} more fields` : "");
+
+/** The rows whose plans differ, counted by those fields, the most first, each line with one of them. */
+function linesOfPlans(rows) {
+  const by = Map.groupBy(
+    rows.filter(({ runs = [] }) => runs.some(({ apart }) => apart.plan !== undefined)),
+    fieldsOf,
+  );
+  if (by.size === 0) return [];
+  const lines = [...by].sort(([, a], [, b]) => b.length - a.length);
+  return [
+    "sources whose plan differs, by the fields that do:",
+    ...lines
+      .slice(0, LINES)
+      .map(
+        ([fields, of]) =>
+          `  ${fieldsShown(JSON.parse(fields))}: ${of.length}, as ${of[0].part} ${of[0].place}`,
+      ),
+    ...(lines.length > LINES ? [`  and ${lines.length - LINES} more lines (--json)`] : []),
+  ];
+}
+
 /** The counts of `rows`, each with its `kinds`, as lines: by those, then by outcome and by code, of sources each. */
 export function linesNoticed(rows) {
   const runs = rows.flatMap((row, at) => (row.runs ?? []).map((run) => ({ at, ...run })));
@@ -94,5 +127,6 @@ export function linesNoticed(rows) {
       ...line(`${kind}, the outcome the same`, stays, (run) => toldApart(run)[kind]),
       ...line(`${kind}, with another outcome`, moves, (run) => toldApart(run)[kind]),
     ]),
+    ...linesOfPlans(rows),
   ];
 }
