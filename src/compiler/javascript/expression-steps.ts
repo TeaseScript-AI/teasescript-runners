@@ -23,6 +23,7 @@ import type {
   TagQueryExpressionPlan,
   TemplatePartPlan,
 } from "../../plan/model.js";
+import { answerForNothing, mayFindNothing } from "../../plan/tested-paths.js";
 import type { TestedRead } from "../../runtime/values/access-rules.js";
 import {
   booleanCheck,
@@ -253,24 +254,20 @@ export const STEPS: { readonly [K in Kind]: Step<K> } = {
   },
   storageLoad,
   tagQuery,
-  typeTest: (walk, expression, _frame, stage) => {
+  // Where its path leads to nothing, the test leaves its block with the answer written before it.
+  typeTest: (walk, expression, frame, stage) => {
     const { type, negated } = expression;
-    if (stage === 0) walk.child(expression.value);
-    else {
-      const call = entryCode(walk.pool, "typeTest", { type, negated }, walk.P(), walk.written);
-      walk.statements.push(`${walk.target} = ${call};`);
-      walk.finish(null);
-    }
-  },
-  // A step that finds nothing leaves the path's block with the `null` written before it.
-  testedPath: (walk, expression, frame, stage) => {
     if (stage === 0) {
-      const label = walk.openTest();
-      walk.statements.push(`${walk.target} = null;`, `${label}: {`);
-      frame.held = 1;
+      if (mayFindNothing(expression.value)) {
+        const label = walk.openTest();
+        walk.statements.push(`${walk.target} = ${answerForNothing(type, negated)};`, `${label}: {`);
+        frame.held = 1;
+      }
       walk.child(expression.value);
     } else {
-      walk.statements.push(`${walk.target} = ${walk.written};`, "}");
+      const call = entryCode(walk.pool, "typeTest", { type, negated }, walk.P(), walk.written);
+      walk.statements.push(`${walk.target} = ${call};`);
+      if (frame.tested !== undefined) walk.statements.push("}");
       walk.finish(null);
     }
   },

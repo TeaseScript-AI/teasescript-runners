@@ -1,75 +1,83 @@
-import type { Expression } from "../../ast.js";
+import type { TypeTestExpression } from "../../ast.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
 import type { SourceSpan } from "../../source.js";
-import type { JumpIfFalseInstruction } from "../../plan/model.js";
-import { mayFindNothing, testedPathPlan } from "../../plan/tested-paths.js";
+import type { ExpressionPlan, JumpIfFalseInstruction, TypePlan } from "../../plan/model.js";
+import { answerForNothing, mayFindNothing } from "../../plan/tested-paths.js";
+import { typeFromAnnotation } from "../../static-types/annotations.js";
+import { typePlan } from "../../type-plans.js";
 import type { InstructionCompiler, LoweredExpression } from "./compiler.js";
-import { planSpan } from "./expression-plans.js";
+import { planSpan, typeTestPlan } from "./expression-plans.js";
 
 /**
- * A tested path whose keys run instructions, such as `rows[3][next()]` in `rows[3][next()] == 5`. V30 §5 checks a step
- * before a later key runs, so where the steps before such a key lead to nothing, the key does not run and the path has
- * its value, `null`, which these steps write: a jump past the rest of the path.
+ * The tested path of an `is` whose keys run instructions, such as `rows[3][next()] is integer`. V30 §5 checks a step
+ * before a later key runs, so where the steps before such a key lead to nothing, the key does not run and the test has
+ * its answer, which these steps write: a jump past the rest of the test.
  */
 export class TestedPath {
   readonly #compiler: InstructionCompiler;
-  readonly #span: SourceSpan;
-  /** The jumps past the rest of the path, each to have the path's end as its target. */
+  readonly #test: TypeTestExpression;
+  readonly #type: TypePlan | null;
+  /** The jumps past the rest of the test, each to have the test's end as its target. */
   readonly #jumps: { readonly at: number; readonly instruction: JumpIfFalseInstruction }[] = [];
-  /** The temporary of the path's value, once a key runs instructions. */
-  #value: number | null = null;
+  #answer: { readonly temporaryId: number; readonly nothing: boolean } | null = null;
 
-  public constructor(compiler: InstructionCompiler, span: SourceSpan) {
+  public constructor(compiler: InstructionCompiler, test: TypeTestExpression) {
     this.#compiler = compiler;
-    this.#span = span;
+    this.#test = test;
+    this.#type = typePlan(typeFromAnnotation(test.type));
   }
 
-  /** `steps`, those before a key that runs instructions, as a prepared reference, which the path may end at. */
-  public prepare(steps: LoweredExpression, span: SourceSpan): LoweredExpression {
+  /** `path`, the steps before a key that runs instructions, as a prepared reference, which the test may leave there. */
+  public prepare(path: LoweredExpression, span: SourceSpan): LoweredExpression {
     const compiler = this.#compiler;
-    if (!mayFindNothing(steps.plan)) return compiler.prepareReferenceExpression(steps, span);
-    const temporaryId = (this.#value ??= compiler.allocateTemporary());
-    const prepared = compiler.prepareReferenceExpression(steps, span, temporaryId);
-    const at = planSpan(span);
+    if (!mayFindNothing(path.plan)) return compiler.prepareReferenceExpression(path, span);
+    if (this.#answer === null) {
+      const nothing = answerForNothing(this.#type, this.#test.negated);
+      this.#answer = { temporaryId: compiler.allocateTemporary(), nothing };
+    }
+    const { temporaryId, nothing } = this.#answer;
+    const prepared = compiler.prepareReferenceExpression(path, span, this.#answer);
+    const answer: ExpressionPlan = { kind: "temporary", temporaryId, span: planSpan(span) };
     const instruction: JumpIfFalseInstruction = {
       kind: "jumpIfFalse",
-      condition: {
-        kind: "binary",
-        operator: "!=",
-        left: { kind: "temporary", temporaryId, span: at },
-        right: { kind: "literal", value: null, span: at },
-        span: at,
-      },
+      condition: nothing
+        ? { kind: "unary", operator: "not", operand: answer, span: planSpan(span) }
+        : answer,
       target: -1,
-      span: planSpan(this.#span),
+      span: planSpan(this.#test.span),
     };
     this.#jumps.push({ at: compiler.instructions.length, instruction });
     compiler.instructions.push(instruction);
     return prepared;
   }
 
-  /** The value of `path`, all its steps, which ends the jumps. */
-  public finish(path: LoweredExpression): LoweredExpression {
-    const value = testedPathPlan(path.plan);
-    if (this.#value === null) return { plan: value, temporaryIds: path.temporaryIds };
-    const temporaryId = this.#value;
+  /** The test of `value`, its whole path, which ends the jumps. */
+  public finish(value: LoweredExpression): LoweredExpression {
+    const plan = typeTestPlan(this.#test, value.plan, this.#type);
+    if (this.#answer === null) return { plan, temporaryIds: value.temporaryIds };
+    const { temporaryId } = this.#answer;
     const { instructions } = this.#compiler;
-    const span = planSpan(this.#span);
-    instructions.push({ kind: "storeTemporary", temporaryId, value, expectBoolean: false, span });
+    const span = planSpan(this.#test.span);
+    instructions.push({
+      kind: "storeTemporary",
+      temporaryId,
+      value: plan,
+      expectBoolean: false,
+      span,
+    });
     for (const { at, instruction } of this.#jumps)
       instructions[at] = { ...instruction, target: instructions.length };
     return {
       plan: { kind: "temporary", temporaryId, span },
-      temporaryIds: [...path.temporaryIds, temporaryId],
+      temporaryIds: [...value.temporaryIds, temporaryId],
     };
   }
 }
 
-/** `expression`, the value of `is` or of a `switch`, or a side of `==` or `!=`, as its tested path's value (V30 §13). */
-export function* lowerTestedTask(
+export function* lowerTypeTestTask(
   compiler: InstructionCompiler,
-  expression: Expression,
+  test: TypeTestExpression,
 ): CompileTask<LoweredExpression> {
-  const path = new TestedPath(compiler, expression.span);
-  return path.finish(yield* compileChild(compiler.lowerExpressionTask(expression, path)));
+  const path = new TestedPath(compiler, test);
+  return path.finish(yield* compileChild(compiler.lowerExpressionTask(test.value, path)));
 }

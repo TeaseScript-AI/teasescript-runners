@@ -120,7 +120,6 @@ function collectCurrentValueTemporaries(plan: InstructionPlan): ReadonlySet<numb
       case "unit":
       case "angleUnit":
       case "typeTest":
-      case "testedPath":
       case "range":
       case "storageLoad":
       case "tagQuery":
@@ -175,7 +174,6 @@ function scanPreparation(root: ExpressionPlan): PreparationScan {
       case "unit":
       case "angleUnit":
       case "typeTest":
-      case "testedPath":
       case "binary":
       case "range":
       case "storageLoad":

@@ -159,7 +159,7 @@ export function statementStartMessage(tokens: readonly Token[], at: number): str
 /**
  * What to write for `*=`, `/=`, `%=` and `**=`, whose first sign stands before `at`, after a name at the start of the
  * file or after a line break or a `{`, also inside an open list, where the advice is refused. Any other target may choose
- * anew when it is written twice, as `players.random()` does: `null`.
+ * anew when it is written twice, as `players.random` does: `null`.
  */
 export function otherAssignmentMessage(tokens: readonly Token[], at: number): string | null {
   const before = tokens[at - 3]?.kind;

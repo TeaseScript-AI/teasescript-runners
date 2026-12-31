@@ -524,7 +524,6 @@ class SpeakerFlow {
         case "unit":
         case "angleUnit":
         case "typeTest":
-        case "testedPath":
         case "range":
         case "storageLoad":
         case "tagQuery":

@@ -9,7 +9,7 @@ const test = skipping(baseTest, import.meta.url);
 
 /** A script whose `lead` may be either of two speakers, neither of which has a property. */
 const drawn =
-  "speaker anna { }\nspeaker vera { }\nlet cast = [anna, vera]\nlet lead = cast.random()\n";
+  "speaker anna { }\nspeaker vera { }\nlet cast = [anna, vera]\nlet lead = cast.random\n";
 
 /** The messages with `code` that a script gets. */
 function messages(source: string, code: string): string[] {

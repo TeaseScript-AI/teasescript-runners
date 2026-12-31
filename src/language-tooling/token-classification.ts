@@ -89,7 +89,6 @@ function tokenClass(
       return isCommand(token.lexeme) ? "command" : "name";
     }
     case TokenKind.NumberLiteral:
-    case TokenKind.HeaderVersion:
       return "number";
     case TokenKind.StringStart:
     case TokenKind.StringText:

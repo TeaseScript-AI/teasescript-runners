@@ -348,7 +348,7 @@ function passOf(
 
 /**
  * long-comment -- the runtime reads a property receiver and an element receiver apart, and a dict's list is a copy: why these stores are collected
- * The stores whose receivers select a `first`, `last` or `random()` above the stored place (`a.first.n = 2`), by their
+ * The stores whose receivers select a `first`, `last` or `random` above the stored place (`box.first.n = 2`), by their
  * places (ADR 0021 §1.1, §1.4). The runtime reads such a receiver as an object's own property or as a list's or a set's
  * element, so these stores' targets follow what admission admits there (`storeTargets`). So do the stores into or below
  * a list a `values` or `keys` gives (`d.values.add(x)`, `d.values[0].add(x)`), and the removals from it
@@ -380,7 +380,7 @@ function selectingStores(program: CoreProgram): SelectingStore[] {
       continue;
     }
     if (c.kind !== "store") continue;
-    // (a `first` or `last` that is the stored place's own step names a property, ADR 0021 §1.4)
+    // (a `first`, `last` or `random` that is the stored place's own step names a property, ADR 0021 §1.4)
     const own = program.projOf.get(c.into);
     let at = own === undefined ? undefined : (program.occurrenceOf.get(own.owner) ?? own.owner);
     let selects = false;
@@ -795,11 +795,6 @@ export interface Answers {
    * selection charged as a shared build, to the analysis's total and to no demand.
    */
   keptName(base: string): string;
-  /**
-   * The same for the name in an example that a message teaches with, at no cost to the analysis: its words never decide
-   * whether a script is too costly (`docs/DIAGNOSTICS.md`, #8079). No fix's kept variable has its `base`.
-   */
-  exampleName(base: string): string;
   /**
    * Counts `units` of a message's work over the source (`MessageSource.landing` and `owner`) as a shared build,
    * to the analysis's total and to no demand.
@@ -1606,10 +1601,6 @@ class CoreAnswers implements Answers {
       names.set(base, name);
     }
     return name;
-  }
-
-  public exampleName(base: string): string {
-    return this.#program.work.apart(() => this.keptName(base));
   }
 
   public messageWork(units: number): void {
