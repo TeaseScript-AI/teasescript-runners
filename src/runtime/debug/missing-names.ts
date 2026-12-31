@@ -1,4 +1,4 @@
-import { nearestName } from "../../nearest-name.js";
+import { type KnownName, nearestName } from "../../nearest-name.js";
 import type { PlanSourceLocation } from "../../plan/model.js";
 import type { NamesThere } from "../values/access-rules.js";
 import { messageText } from "../values/text-length.js";
@@ -15,6 +15,12 @@ export interface MissingName {
   /** Whether `near` differs from `name` only in its spaces. */
   readonly onlySpaces: boolean;
 }
+
+/**
+ * For the names kept of each play, those of the list that it last asked about, prepared: a script may ask for many new
+ * names of one long list, such as the photos a player has seen.
+ */
+const lastAsked = new WeakMap<ReadonlyMap<string, MissingName>, KnownName[]>();
 
 /** How many characters before the first difference two long names that begin alike are shown from. */
 const LEAD = 20;
@@ -46,7 +52,9 @@ export function keepMissingName(
 ): void {
   const read = `${span.so}-${span.eo} ${path}`;
   if (kept.has(read)) return;
-  const near = (there && nearestName(name, there.keys())) ?? null;
+  let prepared = lastAsked.get(kept);
+  if (prepared === undefined) lastAsked.set(kept, (prepared = []));
+  const near = (there && nearestName(name, there.keys(), undefined, prepared)) ?? null;
   const names = near === null ? { name: messageText(name), near } : shown(name, near);
   kept.set(
     read,

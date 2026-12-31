@@ -86,6 +86,9 @@ const FORMS: readonly (readonly [
   ['say "${game["mood"] is string}", instant', null],
   ['say "${load("size", default: 1)}", instant', null],
   ['say "${[1][later("four").length] is integer}", instant', null],
+  // (another name now has the place of the one that was like it)
+  ['game.remove("mood")', null],
+  ['say "${game.contains("moood")}", instant', ["moood", null]],
 ];
 
 test("in Debug each form that goes on at a missing name tells its line, the name and the name like it", async () => {
