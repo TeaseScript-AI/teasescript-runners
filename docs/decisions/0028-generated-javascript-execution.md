@@ -41,7 +41,8 @@ Equality of the complete state, whole sessions and the entire accepted language 
    - What is needed before the start stands in one small manifest, which can be extended later. `published.json` goes.
    - Each file has a name a person can read, with a short hash.
    - Debug runs on a table and a module of its own, of the same kind as a release's, with the source in a separate
-     file, so that the plan leaves the browser and the runtime entirely (owner, 2026-12-29). Not built yet: #6047.
+     file, so that the plan leaves the browser and the runtime entirely (owner, 2026-12-29). The files are not built
+     yet: #6047.
    - The Worker loads the module as it did: its text is fetched and imported from a `blob:` address, and the frame's
      content policy stays (the coordinator's decision under #6047, 2026-12-30). Before the import its SHA-256 is checked
      against the one the publication pins (owner, 2026-12-29); that check comes with the manifest.

@@ -445,8 +445,9 @@ say "${rope.name} is at level ${rope.level}."
 - **Gives:** a fixed list of entries, with data at each where wanted. A variable holds which entry it is, or `null` for
   none yet; its data can be read. `toObject()` and `toDict()` give data of your own that you can change, `toList()` and
   `toSet()` the entries. `"${entry}"` is the entry's name.
+  `exercise.next` and `.previous` are the entry after and before it, and `null` past the end.
 - **Fails:** changing the data of an entry itself.
-- **Status:** Not built: #7581 · [ADR 0041](decisions/0041-enums.md)
+- **Status:** Not built: #9514 · [ADR 0041](decisions/0041-enums.md)
 
 ```tease
 enum Exercise {
@@ -472,7 +473,9 @@ say "${exercise.text}: level ${mine[exercise].level}"
 - **Gives:** `goto` continues at the top of the file; `call` returns after its `end`; a glob picks one file at random.
 - **Fails:** a missing target; `goto` to a file of declarations only; a label after the path; `call` of the running
   file.
-- **Status:** Implemented · [§29](specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)
+- **Status:** Implemented. Not built: a target that is not there yet, or that has nothing to play, warns, on strict too,
+  and the play stops there with a message (#9564) ·
+  [§29](specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)
 
 ```tease
 // main.tease
@@ -489,8 +492,8 @@ end
 - **Gives:** `end` returns to the calling file; `exit` ends the session from anywhere.
 - **Fails:** code that can run past a file's end; no reachable `exit`; `end` without a caller.
 - **Status:** Implemented. Not built: after a call that always ends the session, no `exit` or `end` is needed (#7927); a
-  missing ending, or no reachable `exit`, warns, and is an error on strict; the play stops with a message where a file
-  ends without its ending, and an endless loop goes on (#9418) ·
+  missing ending, or no reachable `exit`, warns, on strict too; the play stops with a message where a file ends without
+  its ending, and an endless loop goes on (#9418) ·
   [§30](specifications/accepted-syntaxes-v30.md#30-script-endings)
 
 ```tease
@@ -749,8 +752,8 @@ let picked = askBooleans "Which?", texts: ["Crop", "Cane"], prefill: [true, fals
   answers by itself.
 - **Fails:** no buttons (today); nested lists; `choose` (now `askChoice`).
 - **Status:** Partly built: `askChoice(…)` with parentheses, `message:`, the yes/no buttons and `disabled:` are not
-  built (#1111), nor is a thing of a class as a `value` ([ADR
-  0038](decisions/0038-how-a-class-is-written-and-extended.md)) ·
+  built (#1111), nor is an entry of an enum or a thing of a class as a `value` ([ADR
+  0018](decisions/0018-first-standard-library-poc-contract.md#askchoice)) ·
   [§19](specifications/accepted-syntaxes-v30.md#19-choices),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
@@ -782,7 +785,8 @@ onTimeout: "submit"`
 - **Gives:** the answers as a new object (or dict); with `cancel:` or `onTimeout: "cancel"` the result is optional and
   `null` when cancelled.
 - **Fails:** invalid fields or options.
-- **Status:** Partly built: `message:` and `disabled:` on a field or option are not built (#1111) ·
+- **Status:** Partly built. Not built: `message:`, `disabled:` on a field or option, and options with values of
+  different kinds or `null` (#1111); a list to choose from at a field with more than two options (#9554) ·
   [forms](specifications/accepted-syntaxes-v30.md#forms),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
@@ -1538,6 +1542,24 @@ delete "progress"
 ```tease
 let score = load("score", default: 0)
 let nickname: string? = load("nickname", default: null)
+```
+
+### `lastVersion` (not built)
+
+**Syntax:** `version: 2.0.0` in the header of `main.tease` · `lastVersion < "2.0.0"` · `save "2.0.0" as "lastVersion"`
+
+- **Gives:** the version of the Tease that the player's save is up to date with, the same for the whole session; for a
+  new player the current one. The `save` says that an update is done, from the next session on. In a script without such
+  a line, the first `save` does it.
+- **Fails:** a copy, as in `let from = lastVersion`; a version above the Tease's own; no `version:` in the header.
+- **Status:** Not built: #9524 · [ADR 0043](decisions/0043-the-version-of-a-tease-and-old-saves.md)
+
+```tease
+if lastVersion < "2.0.0" {
+    let bonus = askBoolean "Do you want five points to start with?"
+    if bonus { save 5 as "points" } else { save 0 as "points" }
+    save "2.0.0" as "lastVersion"
+}
 ```
 
 ### JSON and Base64

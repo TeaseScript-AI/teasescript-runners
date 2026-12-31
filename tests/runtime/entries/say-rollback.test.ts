@@ -187,11 +187,8 @@ async function failedStates(source: string) {
   // EVIDENCE: invariant: the module `generateJavaScript` writes exports its program function as its default.
   const module = (await import(
     `data:text/javascript;base64,${Buffer.from(generated.module).toString("base64")}`
-  )) as { default: Parameters<typeof loadBuild>[2] };
-  const session = createFreshGeneratedSession(
-    loadBuild(plan, generated.table, module.default),
-    options,
-  );
+  )) as { default: Parameters<typeof loadBuild>[1] };
+  const session = createFreshGeneratedSession(loadBuild(generated.table, module.default), options);
   session.run();
   const view = session.inspectState();
   const speakers = (

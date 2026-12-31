@@ -26,9 +26,8 @@ instruction plan; `compileSource(...)` does the same for a single source as `mai
 returns no plan when parser, finite-literal, semantic, lowering, or compiled-plan validation errors remain. In
 particular, non-finite numeric literals are reported as exact-span `TSC001`, while recognized native host-stack
 exhaustion is reported across the complete source as `TSC007`. The latter contains an environment-specific failure; it
-does not establish a TeaseScript nesting limit. A returned plan is already fully validated and deeply immutable, so
-runtime entry points can reuse that identity; `validateInstructionPlan(...)` remains the explicit boundary for other
-plan data.
+does not establish a TeaseScript nesting limit. A returned plan is already fully validated and deeply immutable;
+`validateInstructionPlan(...)` remains the explicit boundary for other plan data.
 
 The lower-level `lex(...)` and `parse(...)` functions expose frontend results without promising that the source is compilable. Callers must not substitute parsing alone for the `compileSource(...)` validation boundary.
 
@@ -49,7 +48,7 @@ source
     -> compileSource
     -> compiled instruction plan
     -> generateJavaScript: the generated module and its table
-    -> loadBuild(plan, table, program): the build
+    -> loadBuild(table, program): the build
     -> createFreshGeneratedSession or restoreGeneratedSession
     -> the session's run, observeTime, completeAction, and the other host operations
 ```
@@ -585,7 +584,7 @@ while the same id with other contents is `identityConflict`; then the port's epo
 (`superseded`), what it depends on is compared, the files it names selected, its rows written, and its receipt
 recorded. The parent claims a new epoch for the player's Tease, one for both rooms, before it frames the Playroom, so a
 write of an earlier tab's port, however late it arrives, changes nothing. Before the transaction the parent reads a
-keep's save with the Playroom's own save reader against its build data, the plan and table alone: its envelope, code
+keep's save with the Playroom's own save reader against its build's table alone: its envelope, code
 identity and checksum (`wrongBuild`, or `malformed`, as is a save text with a lone surrogate, which the Playroom's
 writer escapes), and
 checks that the new events are interpreter events in increasing sequence below the save's next one; a saved value
@@ -761,7 +760,9 @@ and `false` takes that tab's offer to move the Tease away, whatever either tab's
 ## Stability and future contracts
 
 Things are stored by a lasting ID, with the name as an alias that can change: a fundamental rule for the whole platform,
-not built ([ADR 0040](decisions/0040-lasting-ids-under-names.md)).
+not built ([ADR 0040](decisions/0040-lasting-ids-under-names.md)). A player's save also knows which version of the Tease
+it is up to date with, and before an update a snapshot is kept, neither of them built
+([ADR 0043](decisions/0043-the-version-of-a-tease-and-old-saves.md)).
 
 The current TypeScript exports and internal instruction-plan, runtime-snapshot, and checkpoint formats are POC implementation surfaces. The current numeric revisions are documented in [`runtime/FORMATS.md`](runtime/FORMATS.md#format-evolution). Their current use does not establish permanent third-party API stability, a production wire-format guarantee, or a final Laravel/Playroom protocol.
 

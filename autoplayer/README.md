@@ -139,6 +139,17 @@ node autoplayer/equal-plays.ts converted-SET --owner NAME --base COMMIT --steps 
 - **What it tries before it knows a script** stands in `tries.ts`, one row for each: texts to type, ways to fill a form, and
   pauses of 10 seconds and 2 minutes. Each choice falls by chance; a form with two or more is also filled with every one the
   first, and every one the second where there is one.
+- **It guesses a row of answers** (`rows.ts`), such as the cells of a grid that a script asks for one by one. Where it
+  chooses freely and the session has a recent cell, it tries with a chance of 50 % to go on: after A1 with A2 or B1, and
+  after A1 and A2 with A3. At the last sign it gives any answer. Not where the cells stand in a list, come as numbers or
+  are asked in two questions.
+  - **What it goes by:** the signs that a script looked up and found, by question and by length of the answer. An answer
+    needs two signs at least. For the inferred position of each, one call must have found two different signs in the same
+    text of three or more letters or digits that rise, such as `"ABCDEFG"`, each the one typed there, in capitals or not.
+  - **When it guesses wrong:** a script's own signs that vary can match. `"aeiou"` can pass for a row. Looking up only the
+    first or the last sign of `AA` can teach both positions. The same answer at two questions can teach the later one.
+  - **What that costs:** answers. A guess is an answer like any other: only a fault that play meets, or a session that the
+    script stretches beyond a day, is a find.
 - **It pauses before an answer.** Where it chooses freely at a question, 7 in a hundred of what it does is a pause of a time
   that the script was seen to compare or keeps of a press, and 1 in a hundred one of those two. Before it knows any such time,
   the 7 go to those two.
@@ -245,8 +256,10 @@ found. A `missed` line is a comparison only ever seen with one result, with how 
 
 A finding's way is shortened, then played again both through `playOn` and through the ordinary operations, but for a
 `slow` or a `long` one, which takes too long for the second; `NOT REPLAYED` marks a finding that did not return by the
-same way, or of whose way not every answer is known. **A way is what its last play did,** and each world writes its own as
-it plays (`World.way`, `acts.ts`):
+same way, or of whose way not every answer is known. All finds of a play get 90 seconds of processor time for this
+together; what the script computes at that moment still runs to its next stop. `CUT SHORT` says that this stopped a
+replay, beside how many finds read `NOT REPLAYED`, for whatever reason; what reads `GONE` may then still show by another
+way. **A way is what its last play did,** and each world writes its own as it plays (`World.way`, `acts.ts`):
 
 - the option, button or field by its text, and which one of those that say the same;
 - which line made a permanent button, and what its block says where another line reads the same;

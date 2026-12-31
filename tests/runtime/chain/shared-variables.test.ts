@@ -141,7 +141,7 @@ interface State {
 /** The session of fixture `name` loaded fresh, run and observed at each of `steps` (a time) in turn. */
 async function at(name: string, steps: readonly number[], runLast = true) {
   const fixture = await waitingFixture(name);
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   const session = createFreshGeneratedSession(build, FRESH);
   session.run();
   steps.forEach((step, index) => {
@@ -190,10 +190,7 @@ test("after N rounds' blocks have run, a save keeps only the creator's record, w
     const fixture = await generatedFixture(
       compileValidPlan(source.replace("1..=10", `1..=${rounds}`)),
     );
-    const session = createFreshGeneratedSession(
-      loadBuild(fixture.plan, fixture.table, fixture.program),
-      FRESH,
-    );
+    const session = createFreshGeneratedSession(loadBuild(fixture.table, fixture.program), FRESH);
     const said: string[] = [];
     for (let stops = 0; !said.some((text) => text.startsWith("total")); stops += 1) {
       assert.ok(stops <= 2 * rounds + 2, "the rounds end");
@@ -253,10 +250,7 @@ test("startTimer refuses one scope's variables given in two records, and two sco
         }),
       );
     };
-    const session = createFreshGeneratedSession(
-      loadBuild(fixture.plan, fixture.table, program),
-      FRESH,
-    );
+    const session = createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH);
     assert.throws(() => session.run(), message);
     assert.ok(changed, name);
   };

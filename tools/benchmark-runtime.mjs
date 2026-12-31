@@ -32,6 +32,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { buildOf } from "./generated-comparison/load-build.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 export const benchmarkDirectory = path.join(root, "benchmarks", "runtime");
@@ -472,7 +473,7 @@ export async function loadRuntime(dist) {
       const module = await import(
         `data:text/javascript;charset=utf-8,${encodeURIComponent(`${program.module}\n// runtime ${tag}\n`)}`
       );
-      return builds.loadBuild(plan, JSON.parse(JSON.stringify(program.table)), module.default);
+      return buildOf(builds.loadBuild, plan, program, module.default);
     },
     fresh: (build, options) => sessions.createFreshGeneratedSession(build, options),
     restore: (build, save) => sessions.restoreGeneratedSession(build, save),

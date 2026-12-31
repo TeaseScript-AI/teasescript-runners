@@ -25,10 +25,7 @@ const FRESH = { seed: 7 };
 
 /** A fresh session of `fixture`. */
 function fresh(fixture: WaitingFixture): GeneratedRuntimeSession {
-  return createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, fixture.program),
-    FRESH,
-  );
+  return createFreshGeneratedSession(loadBuild(fixture.table, fixture.program), FRESH);
 }
 
 /** Runs `session` to its next stop, observing the deadline of a delay it waits on first; its events. */
@@ -91,11 +88,9 @@ for (const [name, what] of [
 test("a computed goto that faults leaves nothing, so the timer it would stop still runs", async () => {
   // `main.tease`'s host argument to `script(...)` warns, V30 §§13, 29: the reference's check runs as the call does
   const fixture = await waitingFixture("timer-goto-fault", ["TSV078"]);
-  const session = createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, fixture.program),
-    FRESH,
-    { hostThing: () => "missing.tease" },
-  );
+  const session = createFreshGeneratedSession(loadBuild(fixture.table, fixture.program), FRESH, {
+    hostThing: () => "missing.tease",
+  });
   session.run();
   session.observeTime(1000);
   session.run();
