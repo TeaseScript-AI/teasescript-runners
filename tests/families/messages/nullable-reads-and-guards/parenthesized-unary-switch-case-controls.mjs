@@ -22,7 +22,7 @@ const generated = (() => {
       `let needle = 4\nlet sample: integer | boolean | null = load("review.refused", default: null)\nswitch sample { case ${literal} { say sample } default { say 0 } }\nexit\n`,
     ]);
   const prefix =
-    'let takeAlternate = askBoolean "take alternate?"\nlet payload: integer | string | boolean | null = 7\n';
+    'let takeAlternate = askChoice "take alternate?"\nlet payload: integer | string | boolean | null = 7\n';
   for (const [name, expression] of [
     ["parenthesized-left", "(null) otherwise null"],
     ["string-right", 'null otherwise "cobalt"'],
@@ -85,5 +85,5 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [["node <root>/u1.mjs", "R/astra-m4-s10p2a-review/commands.txt:22"]],
   sources: 44,
-  sha256: "ba1099068177a78592a056d9bc390d2334c46608de2fde9f2a7bfa1a1f22f358",
+  sha256: "fe75cd8ada6a0135a598a117c33ba34a5fda630e6a325b8649fbf0146a923848",
 };

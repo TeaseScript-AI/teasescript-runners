@@ -32,7 +32,7 @@ const selected = (optionIndex: number) => ({ kind: "selectedOption", optionIndex
 const submitted = (submittedText: string) => ({ kind: "submittedText", submittedText });
 test("a 0 choice answers 0, live and after a restore", async () => {
   // A choice whose option is 0 answers 0, not -0, by its index or by its text, also replayed after a restore.
-  const zero = await generated('let result = askChoice 0: "Zero"\nexit');
+  const zero = await generated('let result = askChoice 0: ["Zero"]\nexit');
   for (const payload of [selected(0), submitted("Zero")]) {
     const label = JSON.stringify(payload);
     const session = fresh(zero);

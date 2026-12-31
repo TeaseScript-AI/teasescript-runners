@@ -83,8 +83,8 @@ function asksWithQuestion(mode: string): readonly string[] {
       `${command} as mistress ${before}"Question?"`,
       `${command} ${beforeParentheses}("Question?", hint: "Help")`,
     ]),
-    `askBoolean ${before}"Question?", yesText: "Sure"`,
-    `askBoolean ${beforeParentheses}(message: "Question?")`,
+    `askChoice ${before}"Question?"`,
+    `askChoice ${beforeParentheses}(message: "Question?")`,
     `askForm ${before}"Question?", fields: { level: 5 }`,
     `askForm ${beforeParentheses}(fields: { level: 5 }, message: "Question?")`,
     `askBooleans ${before}"Question?", texts: ["A"], prefill: [true]`,
@@ -160,8 +160,8 @@ test("an ask without a question says nothing and opens its input, in every kind 
   for (const ask of [
     // `command()` and `command hint: "Help"` are checked to say nothing by the basic-ask test above.
     ...ASKS.map(([command]) => command),
-    "askBoolean",
-    'askBoolean(yesText: "Sure")',
+    "askChoice",
+    'askChoice(true: "Sure", false: "No")',
     'askChoice "A", "B"',
     "askForm fields: { level: 5 }",
     'askBooleans texts: ["A"], prefill: [true]',

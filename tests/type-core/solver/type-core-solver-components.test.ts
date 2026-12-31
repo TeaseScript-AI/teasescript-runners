@@ -105,12 +105,12 @@ const METHOD_CYCLES: readonly (readonly [string, string, string])[] = [
   // (a list's `difference`, a method whose result is the runtime's)
   [
     "a self-update",
-    'let s = [1]\nif askBoolean "f" { s = s.difference([2]) }\nlet n: integer = s.difference([3])\nexit',
+    'let s = [1]\nif askChoice "f" { s = s.difference([2]) }\nlet n: integer = s.difference([3])\nexit',
     "s.difference([3])",
   ],
   [
     "a record's field updated from itself",
-    'let r = {s: [1]}\nif askBoolean "f" { r.s = r.s.difference([2]) }\nlet n: integer = r.s.difference([3])\nexit',
+    'let r = {s: [1]}\nif askChoice "f" { r.s = r.s.difference([2]) }\nlet n: integer = r.s.difference([3])\nexit',
     "r.s.difference([3])",
   ],
   [

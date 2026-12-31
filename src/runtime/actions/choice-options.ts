@@ -1,16 +1,11 @@
 import {
-  buttonBackgroundMessage,
   CHOICE_ELEMENT_RULE,
   CHOICE_OPTION_RULE,
-  CHOICE_TEXT_MESSAGE,
   CHOICE_VALUE_RULE,
-  CHOICE_VALUES_MESSAGE,
-  choicePropertyMessage,
   EMPTY_CHOICE_MESSAGE,
-  isChoiceObjectProperty,
+  ONLY_OPTION_RULE,
   TOO_MANY_CHOICES_MESSAGE,
 } from "../../choice-rules.js";
-import { normalizeColor } from "../../color.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "../../interaction-limits.js";
 import type {
   InteractionChoiceOption,
@@ -21,13 +16,14 @@ import type {
 import type { SourceSpan as RichSourceSpan } from "../../source.js";
 import type { TemporalContext } from "../../temporal.js";
 import { fault } from "../errors.js";
+import { serializableEquals } from "../values/serializable-values.js";
 import { describeShownValue } from "../values/value-types.js";
-import { getSerializableProperty, serializableEquals } from "../values/serializable-values.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
 import { isList, isObject, isSet } from "../../values/value-predicates.js";
 import { unreturnableChoiceMessage } from "../../choice-values.js";
 import { VALUE_KINDS, valueKindOf } from "../../values/value-kinds.js";
-import { fieldText, isVisibleScalar, visibleText } from "../values/value-text.js";
+import { isVisibleScalar } from "../values/value-text.js";
+import { buttonFace, buttonValues } from "./buttons.js";
 
 type SourceSpan = RichSourceSpan | PlanSourceLocation;
 
@@ -35,7 +31,7 @@ type SourceSpan = RichSourceSpan | PlanSourceLocation;
  * The buttons of a prepared `askChoice`, in order: one for each value or choice object, and one for each element of a
  * list option or member of a set option, in insertion order. `options` holds what each authored option evaluated to,
  * and `values` the value written before its `:` (or `null`); every button of a list or set option returns that written
- * value.
+ * value. An only option must be a list or set.
  */
 export function expandChoiceOptions(
   options: readonly SerializableRuntimeValue[],
@@ -44,6 +40,9 @@ export function expandChoiceOptions(
   span: SourceSpan,
 ): readonly InteractionChoiceOption[] {
   const buttons: InteractionChoiceOption[] = [];
+  const [only, second] = options;
+  if (only !== undefined && second === undefined && !isList(only) && !isSet(only))
+    throw fault("TSR052", `${ONLY_OPTION_RULE}, but this is ${describeShownValue(only)}.`, span);
   const add = (option: SerializableRuntimeValue, value: PreparedInteractionChoiceValue | null) => {
     if (buttons.length === MAX_INTERACTION_OPTION_ENTRIES)
       throw fault("TSR052", TOO_MANY_CHOICES_MESSAGE, span);
@@ -84,25 +83,14 @@ function choiceButton(
   context: TemporalContext,
   span: SourceSpan,
 ): InteractionChoiceOption {
-  if (!isObject(option)) {
-    if (!isVisibleScalar(option)) throw fault("TSR052", `${CHOICE_OPTION_RULE}.`, span);
-    return { text: visibleText(option, span, context), value: value ?? choiceValue(option, span) };
-  }
-  const extra = option.properties.find((property) => !isChoiceObjectProperty(property.name));
-  if (extra !== undefined) throw fault("TSR052", choicePropertyMessage(extra.name), span);
-  const textValue = getSerializableProperty(option, "text");
-  if (textValue === undefined) throw fault("TSR052", CHOICE_TEXT_MESSAGE, span);
-  const text = fieldText(textValue, span, context);
-  const ownValue = getSerializableProperty(option, "value");
-  if (ownValue !== undefined && value !== null) throw fault("TSR052", CHOICE_VALUES_MESSAGE, span);
-  if (ownValue !== undefined && !isVisibleScalar(ownValue))
+  if (!isObject(option) && !isVisibleScalar(option))
+    throw fault("TSR052", `${CHOICE_OPTION_RULE}.`, span);
+  const parts = buttonValues("askChoice", option, undefined, span, { labelled: value !== null });
+  const face = buttonFace(parts, span, context);
+  if (parts.value !== undefined && !isVisibleScalar(parts.value))
     throw fault("TSR052", `${CHOICE_VALUE_RULE}.`, span);
-  const background = getSerializableProperty(option, "background");
-  return {
-    text,
-    value: value ?? choiceValue(ownValue === undefined ? textValue : ownValue, span),
-    ...(background === undefined ? {} : { background: backgroundColor(background, span) }),
-  };
+  const own = parts.value === undefined ? parts.text : parts.value;
+  return { ...face, value: value ?? choiceValue(own, span) };
 }
 
 /**
@@ -119,12 +107,4 @@ function choiceValue(value: SerializableRuntimeValue, span: SourceSpan): Interac
   return (
     typeof value === "object" && value !== null ? { ...value } : value
   ) as InteractionChoiceValue;
-}
-
-/** A button's background: `value` as an opaque color, else `TSR052`. */
-export function backgroundColor(value: SerializableRuntimeValue, span: SourceSpan): string {
-  const normalized = normalizeColor(value);
-  if (normalized === null)
-    throw fault("TSR052", buttonBackgroundMessage(describeShownValue(value)), span);
-  return normalized;
 }

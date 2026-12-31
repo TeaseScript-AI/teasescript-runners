@@ -228,7 +228,7 @@ test("preserves a compiler-generated target at the root's closing end", () => {
   const compiled = plan(
     [
       'function hidden { say "hidden" }',
-      'let leave = askBoolean "Leave?"',
+      'let leave = askChoice "Leave?"',
       "if leave { exit } else { exit }",
     ].join("\n"),
   );

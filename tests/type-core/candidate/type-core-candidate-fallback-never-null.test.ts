@@ -47,7 +47,7 @@ const ROWS: readonly Row[] = [
   // (a loop whose left is a copy of the fallback's own result)
   [
     "a fallback whose left reads its own result",
-    'let v = 1\nif hostValue == 1 {\n  v = null\n}\nif v != null {\n  while askBoolean "More?" {\n    let w = v\n    v = w otherwise null\n  }\n}',
+    'let v = 1\nif hostValue == 1 {\n  v = null\n}\nif v != null {\n  while askChoice "More?" {\n    let w = v\n    v = w otherwise null\n  }\n}',
     [],
   ],
 ];

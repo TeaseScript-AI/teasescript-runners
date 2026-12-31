@@ -1203,6 +1203,7 @@ export class Parser {
     call: CallExpression,
     names: readonly string[],
     code: (typeof parserDiagnosticCode)[keyof typeof parserDiagnosticCode],
+    absent: (name: string) => string | undefined = () => undefined,
   ): { value: Expression | null; options: ReadonlyMap<string, Expression> } | null {
     let value: Expression | null = null;
     const options = new Map<string, Expression>();
@@ -1228,7 +1229,7 @@ export class Parser {
         this.shared.unknownNames.add(argument.name.span.start.offset);
         this.reportSpan(
           code,
-          `Unknown ${command.lexeme} option '${name}'. Use ${names.map((known) => `'${known}:'`).join(" or ")}.`,
+          `Unknown ${command.lexeme} option '${name}'. ${absent(name) ?? `Use ${names.map((known) => `'${known}:'`).join(" or ")}.`}`,
           argument.name.span,
         );
         valid = false;
@@ -1389,7 +1390,7 @@ export class Parser {
             : (statementStartMessage(this.tokens, start) ?? UNKNOWN_STATEMENT),
           expression.span,
         );
-        // `yes` in `[askBoolean "Ready?",` with `yes:` below it, whose name the line above has reported.
+        // `yes` in `[askForm "Ready?",` with `yes:` below it, whose name the line above has reported.
         if (this.shared.unknownNames.has(expression.span.start.offset))
           this.shared.followUps.add(this.diagnostics.at(-1)!);
         this.synchronizeStatement();
@@ -1418,7 +1419,7 @@ export class Parser {
 
   /**
    * The expression before the block of `if`, `while`, `repeat`, `for`, or `switch`, where the block's `{` ends a compact
-   * interaction, so `if askBoolean { ... }` asks without a question.
+   * interaction, so `if askChoice { ... }` asks without a question.
    */
   public parseBlockHead(): Expression | null {
     const enclosing = this.blockEndsCompactInteraction;
