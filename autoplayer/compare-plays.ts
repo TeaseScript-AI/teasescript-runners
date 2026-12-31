@@ -1,8 +1,8 @@
 // long-comment -- an invariant: what each figure counts, and when two may be compared
 // The owner's four figures of a watch, or of a change that should make the autoplayer faster, through the job queue:
 //   node autoplayer/compare-plays.ts SET --owner NAME (--watch NAME | --base COMMIT) [--head COMMIT]
-//     [--hard | --only HASH,...] [--seeds 1,2] [--seconds 30] [--rounds 1] [--size | --read] [--passive]
-//     [--right ID,...] [--wrong ID,...]
+//     [--hard | --only HASH,...] [--seconds 30] [--rounds 1] [--size | --read] [--passive] [--right ID,...]
+//     [--wrong ID,...]
 // The head is a pushed commit, this checkout's if none is named. With --watch, the base is the head without that watch.
 // --passive: the jobs wait their turn in the queue, for a run over a whole set that others should not wait for.
 // A unit is one package with one seed: the base, the head and the base again, side by side on one worker, each for a
@@ -10,11 +10,8 @@
 //
 // 1. Slower: the processor time of the head over the mean of the base's two plays, up to the last step that all three
 //    came to. Each package counts once, however long it plays; one that plays under MIN_SECONDS is not timed. Where the
-//    two sides play differently, it compares different work. A play notes its time only now and then, and one step can
-//    take seconds: `secondsOf` says how a play without a note at that step is timed.
+//    two sides play differently, it compares different work.
 // 2. Reach: the share of the reachable code that ran within the asked seconds of processor time, as each side played.
-//    It also counts code that stands only behind a crash no session got past, which `Report.percent` leaves out: else a
-//    side that finds one more crash would seem to reach more.
 //    What a side would lose by being slower is not estimated from figure 1.
 // 3. Found: a fault counts once for a package. The head's plays stand against the base's first ones, one a unit. A
 //    place that held several kinds is one too, but not where it only takes what comes from outside: those are counted
@@ -25,16 +22,8 @@
 // performance.now(), by which a watch or the shortening of a find keeps to a time limit, gives the time of the play's own
 // thread and not the time that passes. So a watch can look more or less often than in a play outside this tool.
 //
-// Beside figures 1 to 3 stands their noise: the same figure for the base again against the base, with the same seeds.
-// That is one sample and no bound: where a difference is not well above it, add rounds or say that none was seen.
-// It hides the luck of the seed: a change that makes GOD play otherwise at all gives each package another draw, which
-// can reach ten points more or less without being better or worse. So two more lines hold each package against that
-// luck, and the table marks what lies beyond it, each seed counted once, over all its rounds:
-// - Reach: every seed of the head reached more than all the base's seeds did, or every one less.
-// - Time: every seed was slower, or every one faster, and by more than the base differed from itself with any.
-// Each line says how many packages luck alone would mark so; more seeds make that less, and more rounds do not. A
-// package without a mark can still have lost something: less than its seeds differ, or with some seeds only.
-// Seeds that made you choose a package show that choice again: hold it against luck with other seeds.
+// Beside figures 1 to 3 stands their noise: the same figure for the base again against the base. That is one sample
+// and no bound: where a difference is not well above it, add rounds or say that none was seen.
 // Two runs may be compared where set, packages, seeds, seconds and measured units are the same, and then only by the
 // differences: the seconds and the reach of a play hang on the worker. Seconds matter to a watch too, since one that
 // looks ever less often costs a short play more. `finds.md` names the measured units of each package.
@@ -70,14 +59,11 @@ const { nameOf, unitsOf } = (await import(timed!)) as typeof import("./timed-uni
 const JOB_SECONDS = 180;
 /** For the base's two plays together, over all units of a package. */
 const MIN_SECONDS = 2;
-/** Two plays that both took less say nothing of their pace. */
-const PACE_SECONDS = 1;
 /** How many packages the list tells one by one. */
 const TOLD = 12;
 
 export interface Asked {
   readonly packages: number;
-  readonly seeds: readonly number[];
   readonly seconds: number;
   readonly rounds: number;
   /** What the two sides are, in words. */
@@ -106,39 +92,20 @@ function at(part: number, numbers: readonly number[]): number {
   return below + (place % 1) * (above - below);
 }
 
+/** Between two marks a play is taken as even. */
+function secondsAt({ curve }: Play, step: number): number {
+  const next = curve.findIndex((mark) => mark.step >= step);
+  const to = curve.at(next)!;
+  const from = curve[next - 1] ?? to;
+  const part = to.step === from.step ? 1 : (step - from.step) / (to.step - from.step);
+  return from.seconds + part * (to.seconds - from.seconds);
+}
+
 const coveredAt = ({ curve }: Play, seconds: number): number =>
   curve.findLast((mark) => mark.seconds <= seconds)?.covered ?? 0;
 
-const SIDES = ["base", "head", "again"] as const;
-
-/**
- * The time of each play up to the last step that all three came to. One that went on may have no note there, and then
- * only the notes before and after that step bound its time. Within those it gets the pace that it had, beside the play
- * that stopped there, up to the last step at which all three noted their time.
- */
-function secondsOf(plays: Complete["plays"]): Record<Side, number> {
-  const curves = SIDES.map((side) => plays[side].curve);
-  const last = Math.min(...curves.map((curve) => curve.at(-1)!.step));
-  const noted = curves.map((curve) => new Set(curve.map(({ step }) => step)));
-  const shared = Math.max(...noted[0]!.intersection(noted[1]!).intersection(noted[2]!));
-  const times = curves.map((curve) => {
-    const index = curve.findLastIndex(({ step }) => step <= last);
-    const before = curve[index]!;
-    return {
-      least: before.seconds,
-      most: before.step === last ? before.seconds : curve[index + 1]!.seconds,
-      shared: curve.findLast(({ step }) => step === shared)!.seconds,
-      isLast: index === curve.length - 1,
-    };
-  });
-  const stopped = times.find(({ isLast }) => isLast)!;
-  const isPaced = times.every((time) => time.shared >= PACE_SECONDS);
-  const [base, head, again] = times.map(({ least, most, shared: before }) => {
-    const pace = isPaced ? before / stopped.shared : 1;
-    return Math.min(most, Math.max(least, stopped.least * pace));
-  });
-  return { base: base!, head: head!, again: again! };
-}
+const lastStep = (plays: Complete["plays"]): number =>
+  Math.min(...Object.values(plays).map(({ curve }) => curve.at(-1)!.step));
 
 interface Row {
   readonly hash: string;
@@ -146,70 +113,28 @@ interface Row {
   readonly head: number | null;
   readonly again: number | null;
   readonly percent: Readonly<Record<Side, number>>;
-  /** The least and the most that a seed of the base reached. */
-  readonly spread: readonly [number, number];
-  readonly seeds: number;
-  /** Whether luck of the seed is no likely reason for the difference; the head of this file says how that is told. */
-  readonly beyond: Readonly<Record<"time" | "reach", boolean>>;
   /** The seed and the round of each unit. */
   readonly units: readonly string[];
 }
 
-/** The time of the head over the base's, and of the base again; `both` is that of the base's two plays, in seconds. */
-function ratiosOf(units: readonly Complete[]): Record<"both" | "head" | "again", number> {
-  const seconds = units.map(({ plays }) => secondsOf(plays));
-  const [base, head, again] = SIDES.map((side) => sum(seconds.map((each) => each[side])));
-  const both = base! + again!;
-  return { both, head: (2 * head!) / both, again: again! / base! };
+/** The time of the head over the base's, and of the base again; `null` where the plays are too short. */
+function ratiosOf(units: readonly Complete[]): Record<"head" | "again", number> | null {
+  const seconds = (side: Side): number =>
+    sum(units.map(({ plays }) => secondsAt(plays[side], lastStep(plays))));
+  const [base, again] = [seconds("base"), seconds("again")];
+  if (base + again < MIN_SECONDS) return null;
+  return { head: (2 * seconds("head")) / (base + again), again: again / base };
 }
 
-/** Whether all of `ours` lie above all of `theirs`, or all below. */
-const areApart = (ours: readonly number[], theirs: readonly number[]): boolean =>
-  Math.min(...ours) > Math.max(...theirs) || Math.max(...ours) < Math.min(...theirs);
-
-/**
- * How often luck alone sets so many seeds apart. Of reach, all orders of the two sides' seeds are as likely. Of time, a
- * seed is as likely slower as faster where the sides play differently; where they play alike it is less.
- */
-const LUCK = {
-  reach: (seeds: number): number =>
-    Array.from({ length: seeds }, (_, index) => (index + 1) / (seeds + index + 1)).reduce(
-      (a, b) => a * b,
-      2,
-    ),
-  time: (seeds: number): number => 2 ** (1 - seeds),
-};
-
 function rowOf(hash: string, units: readonly Complete[], limit: number): Row {
-  const percentOf = (some: readonly Complete[], side: Side): number =>
+  const percent = (side: Side): number =>
     mean(
-      some.map(({ plays: { [side]: play } }) => (100 * coveredAt(play, limit)) / play.reachable),
+      units.map(({ plays: { [side]: play } }) => (100 * coveredAt(play, limit)) / play.reachable),
     );
-  const percent = (side: Side): number => percentOf(units, side);
-  const seeds = [...Map.groupBy(units, ({ seed }) => seed).values()];
-  const reached = seeds.map((some) => mean([percentOf(some, "base"), percentOf(some, "again")]));
-  const times = seeds.map(ratiosOf);
-  const ratios = ratiosOf(units);
-  const isTimed = ratios.both >= MIN_SECONDS;
   return {
     hash,
-    head: isTimed ? ratios.head : null,
-    again: isTimed ? ratios.again : null,
+    ...(ratiosOf(units) ?? { head: null, again: null }),
     percent: { base: percent("base"), head: percent("head"), again: percent("again") },
-    spread: [Math.min(...reached), Math.max(...reached)],
-    seeds: seeds.length,
-    beyond: {
-      time:
-        isTimed &&
-        areApart(
-          times.map(({ head }) => head),
-          [1, ...times.map(({ again }) => again)],
-        ),
-      reach: areApart(
-        seeds.map((some) => percentOf(some, "head")),
-        reached,
-      ),
-    },
     units: units.map(({ seed, round }) => `${seed}.${round}`).sort(),
   };
 }
@@ -252,74 +177,32 @@ function costOf(rows: readonly Row[], side: "head" | "again"): Record<"time" | "
   };
 }
 
-/** How the packages stand beside the luck of the seed, in time and in reach, the worst first. */
-function luckOf(rows: readonly Row[]): Record<"time" | "reach", string[]> {
-  const several = rows.filter(({ seeds }) => seeds > 1);
-  const told = (figure: "time" | "reach", some: readonly Row[], of: (row: Row) => string) => {
-    const marked = some.filter(({ beyond }) => beyond[figure]);
-    const names = marked.slice(0, TOLD).map((row) => `\`${row.hash}\` ${of(row)}`);
-    if (marked.length > TOLD)
-      names.push(`and ${marked.length - TOLD} more, marked in the table of \`finds.md\``);
-    const byLuck = sum(some.map(({ seeds }) => LUCK[figure](seeds))).toFixed(1);
-    return { marked: [`${marked.length} of ${some.length} packages`, ...names].join(", "), byLuck };
-  };
-  if (several.length === 0) {
-    const none = "- Luck of the seed: one seed says nothing of it; name more with `--seeds`.";
-    return { time: [none], reach: [none] };
-  }
-  const more = ({ percent }: Row): number => percent.head - percent.base;
-  const time = told(
-    "time",
-    several.filter(({ head }) => head !== null).toSorted((a, b) => b.head! - a.head!),
-    ({ head }) => slower(head),
-  );
-  const reach = told(
-    "reach",
-    several.toSorted((a, b) => more(a) - more(b)),
-    (row) => signed(more(row), 2),
-  );
-  const spreads = several.map(({ hash, spread: [least, most] }) => ({ hash, wide: most - least }));
-  const widest = spreads.toSorted((a, b) => b.wide - a.wide)[0]!;
-  const wides = spreads.map(({ wide }) => wide);
-  return {
-    time: [
-      `- Beyond the luck of the seed, slower with every seed or faster with every seed: ${time.marked}. Where the sides play differently, luck alone does that to up to ${time.byLuck} of them.`,
-    ],
-    reach: [
-      `- Luck of the seed, the base's seeds against each other: ${at(0.5, wides).toFixed(2)} points apart in the middle package, at most ${widest.wide.toFixed(2)} (\`${widest.hash}\`), more than a point in ${wides.filter((wide) => wide > 1).length} of ${several.length} packages.`,
-      `- Beyond that luck, every seed of the head above or below all of the base's: ${reach.marked}. Luck alone does that to about ${reach.byLuck} of them.`,
-    ],
-  };
-}
-
 function tableOf(rows: readonly Row[]): string[] {
-  const line = ({ hash, head, again, percent, spread, beyond, units }: Row): string => {
-    const marks = (["time", "reach"] as const).filter((figure) => beyond[figure]);
-    return `| \`${hash}\` | ${slower(head)} (${slower(again)}) | ${percent.base.toFixed(1)}, ${percent.head.toFixed(1)}, ${percent.again.toFixed(1)} | ${spread.map((each) => each.toFixed(1)).join(" to ")} | ${marks.join(", ")} | ${units.join(", ")} |`;
+  const line = ({ hash, head, again, percent, units }: Row): string => {
+    return `| \`${hash}\` | ${slower(head)} (${slower(again)}) | ${percent.base.toFixed(1)}, ${percent.head.toFixed(1)}, ${percent.again.toFixed(1)} | ${units.join(", ")} |`;
   };
   return [
-    "| Package | Time (noise) | Percent reached: base, head, base again | The base's seeds | Beyond luck | Units: seed.round |",
-    "| --- | --- | --- | --- | --- | --- |",
+    "| Package | Time (noise) | Percent reached: base, head, base again | Units: seed.round |",
+    "| --- | --- | --- | --- |",
     ...rows.toSorted((a, b) => (b.head ?? 0) - (a.head ?? 0)).map(line),
   ];
 }
 
 /** `full` adds what holds names and text of the Teases. */
 function tell(
-  { id, hash, kind, code, at: place, replayed, after, message, way }: Find,
+  { id, hash, kind, code, at: place, replayed, message, way }: Find,
   full: boolean,
 ): string[] {
   const where = place === null ? "" : ` at ${full ? place : `line ${place.split(":").at(-1)}`}`;
   return [
-    `- ${id}: \`${hash}\` ${kind} ${code}${where}, ${way.length} inputs${replayed ? "" : ", NOT REPLAYED"}${after === undefined ? "" : ", only after GOD put in another value from outside"}`,
+    `- ${id}: \`${hash}\` ${kind} ${code}${where}, ${way.length} inputs${replayed ? "" : ", NOT REPLAYED"}`,
     ...(full ? [`  - ${message}`, `  - way: ${way.join(" > ") || "start"}`] : []),
-    ...(full && after !== undefined ? [`  - after ${after}`] : []),
   ];
 }
 
 /** What was asked for, and how many of the plays completed or were left out. */
 function playsOf(units: readonly Unit[], asked: Asked): string[] {
-  const { seeds, seconds, rounds } = asked;
+  const { seconds, rounds } = asked;
   const outcomes = units.flatMap(({ hash, plays }) =>
     Object.entries(plays).map(([side, play]) => ({ hash, side, play })),
   );
@@ -330,7 +213,7 @@ function playsOf(units: readonly Unit[], asked: Asked): string[] {
         .map(({ hash }) => hash),
     ),
   ];
-  const expected = asked.packages * seeds.length * rounds * 3;
+  const expected = asked.packages * SEEDS.length * rounds * 3;
   const completed = outcomes.filter(({ play }) => typeof play !== "string").length;
   const refused = outcomes.filter(({ play }) => play === "refused" || play === "unplayed").length;
   const complete = units.filter(isComplete);
@@ -338,7 +221,7 @@ function playsOf(units: readonly Unit[], asked: Asked): string[] {
     some.map((hash) => `\`${hash}\``).join(", ") || "none";
   return [
     `Base: ${asked.base}. Head: ${asked.head}.`,
-    `${asked.packages} packages, seeds ${seeds.join(", ")}, at most ${seconds} seconds of processor time a play, ${rounds} rounds of base, head and base again. Compare with a run of the same set, packages, seeds, seconds and measured units only, and then the differences and not the seconds or the percent of a play.`,
+    `${asked.packages} packages, seeds ${SEEDS.join(" and ")}, at most ${seconds} seconds of processor time a play, ${rounds} rounds of base, head and base again. Compare with a run of the same set, packages, seeds, seconds and measured units only, and then the differences and not the seconds or the percent of a play.`,
     `**${completed} of ${expected} plays completed;** ${refused} not played, since the package does not compile on one side or both. The figures are from the ${complete.length} units, of ${expected / 3}, whose three plays all completed; the table names them.`,
     ...(["base", "head"] as const).flatMap((side) => {
       const some = hashes("unplayed", side);
@@ -346,6 +229,8 @@ function playsOf(units: readonly Unit[], asked: Asked): string[] {
     }),
   ];
 }
+
+const SIDES = ["base", "head", "again"] as const;
 
 /** The finds that no play of the base gave. */
 function gainedIn(units: readonly Complete[]): Find[] {
@@ -374,7 +259,6 @@ export function figuresOf(units: readonly Unit[], asked: Asked, full = false): s
     rowOf(hash, some, seconds),
   );
   const [head, noise] = [costOf(rows, "head"), costOf(rows, "again")];
-  const luck = luckOf(rows);
   const percent = (side: Side): string => mean(rows.map((row) => row.percent[side])).toFixed(2);
   const [base, found, again] = SIDES.map((side) => findsOf(complete, side));
   const without = (some: Map<string, Find>, ...others: Map<string, Find>[]): Find[] =>
@@ -386,10 +270,8 @@ export function figuresOf(units: readonly Unit[], asked: Asked, full = false): s
     "",
     `**1. How much slower,** in processor time for the same steps: ${head.time}.`,
     `- Noise, the base against itself: ${noise.time}.`,
-    ...luck.time,
-    `**2. How much it reaches in the same time:** ${percent("head")} % of the reachable code, the base ${percent("base")} %: ${head.reach}. This also counts code that stands only behind a crash no session got past, which the percentage of a report leaves out since #9339. A default that no call leaves out does not count as reachable since then, so a side from before it counts a little more.`,
+    `**2. How much it reaches in the same time:** ${percent("head")} % of the reachable code, the base ${percent("base")} %: ${head.reach}.`,
     `- Noise, the base against itself: ${noise.reach}.`,
-    ...luck.reach,
     `**3. What it found:** ${found!.size} faults, ${without(found!, base!).length} of them not among the ${base!.size} of the base's first plays; it missed ${without(base!, found!).length} of those.`,
     `- Noise, the base against itself: ${again!.size} faults, ${without(again!, base!).length} of them not among those, and ${without(base!, again!).length} missed.`,
     `- No play of the base gave ${gained.length} of the head's, and both gave ${lost.length} that the head did not.`,
@@ -453,14 +335,6 @@ export function tellWhatCame(run: Run | null, came: Came<Unit>, asked: Asked, si
   tellRun(run, figures!, files, isWhole && problem === null);
 }
 
-/** The seeds as they were named; a play takes 0 for 1 (`Search`). */
-export function seedsOf(text: string): number[] {
-  const seeds = [...new Set(listed(text).map(Number))].sort((a, b) => a - b);
-  if (seeds.length === 0 || seeds.some((seed) => !Number.isInteger(seed) || seed < 1))
-    throw new Error("--seeds takes whole numbers from 1, as 3,4,5.");
-  return seeds;
-}
-
 function command(): void {
   const { values, positionals } = parseArgs({
     options: {
@@ -470,7 +344,6 @@ function command(): void {
       head: { type: "string", default: "HEAD" },
       hard: { type: "boolean", default: false },
       only: { type: "string" },
-      seeds: { type: "string", default: SEEDS.join() },
       seconds: { type: "string", default: "30" },
       rounds: { type: "string", default: "1" },
       size: { type: "boolean", default: false },
@@ -496,7 +369,6 @@ function command(): void {
   const perJob = Math.floor(JOB_SECONDS / (3 * seconds));
   if (!(seconds > 0) || perJob < 1 || !Number.isInteger(rounds) || rounds < 1)
     throw new Error(`--seconds is at most ${JOB_SECONDS / 3}, and --rounds a whole number from 1.`);
-  const seeds = seedsOf(values.seeds);
   const head = commitOf(values.head);
   const base = values.base === undefined ? head : commitOf(values.base);
   const marks = ["grep", "-q", "const MARKS = ", head, "--", "autoplayer/search.ts"];
@@ -504,7 +376,7 @@ function command(): void {
     if (spawnSync("git", marks.with(3, commit)).status !== 0)
       throw new Error(`${commit} marks no steps to be timed by (#9158): merge main into it first.`);
   const { packages, hashes, folder } = chosenFrom(set, values);
-  const units = unitsOf(hashes, seeds, rounds);
+  const units = unitsOf(hashes, SEEDS, rounds);
   const jobs = Math.ceil(units.length / perJob);
   const size = `${hashes.length} packages of ${set}: ${units.length * 3} plays, at most ${Math.ceil((units.length * 3 * seconds) / 60)} minutes of play in ${jobs} jobs.`;
   if (values.size) {
@@ -512,17 +384,16 @@ function command(): void {
     return;
   }
   const commits = { base, head, tool: commitOf("HEAD") };
-  const all = { set, base, head, hashes, watch, seeds, seconds, rounds };
+  const all = { set, commits, hashes, watch, seconds, rounds };
   const question = questionOf(folder, owner, "compare-plays", all);
-  const run = values.read ? lastRun(question, commits.tool) : newRun(question, commits.tool);
+  const run = values.read ? lastRun(question) : newRun(question);
   if (run !== null && !values.read) {
     layOut(folder, hashes, { plays: packages });
-    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/compare-plays-job.js" ${folder}/set/plays "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${watch ?? "-"} ${seeds.join()} ${seconds} ${rounds} ${perJob} {i}`;
+    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/compare-plays-job.js" ${folder}/set/plays "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${watch ?? "-"} ${seconds} ${rounds} ${perJob} {i}`;
     waitFor(submit(run, commits, join(folder, "set"), jobs, play), values.passive);
   }
   const asked: Asked = {
     packages: hashes.length,
-    seeds,
     seconds,
     rounds,
     base: watch === null ? `${set} on ${base}` : `${set} on ${head} without the watch \`${watch}\``,
