@@ -305,40 +305,6 @@ This compact syntax supersedes the V30 split between `{...}` choice bodies with 
 a question, default yes/no buttons and greyed-out buttons, and replaces `askBoolean`; `askChoices` replaces
 `askBooleans` ([V30 §20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)).
 
-**Amendment (owner, 30 December 2026), accepted and not yet implemented.** Dutch in quotation marks is the owner's own
-wording (speech to text); *(Told)* marks what their assistant told them.
-
-- **`askChoices` is to be built now** (#1111): "Ik wil dat ask choices ook gebouwd gaat worden. Dat staat al maanden
-  stil." ("I want ask choices to be built too. It has stood still for months.")
-- **All buttons keep the same features** (#1111). They see the advantage of one place that has every feature, "dus dat
-  de features niet uit elkaar gaan lopen" ("so that the features do not drift apart"), and *(Told)* it was passed on as
-  their wish. They did drift apart before, as with a background colour that some had and others had not; `showButton`
-  and `showPermanentButton` are easily forgotten there, and count too. Whether one ask should carry the others
-  underneath they left as a question. *(Told)* How it is made inside is for the agents to decide, and a creator keeps
-  three names, `askChoice`, `askChoices` and `askForm`, since they work differently.
-- **What a creator puts in a choice comes back,** at `askChoice`, `askChoices` and `askForm`, also an entry of an enum
-  ([ADR 0041](0041-enums.md)) or a thing of a class ([ADR 0038](0038-how-a-class-is-written-and-extended.md)): "Ja, bij
-  die alle drie wil ik dat wel kunnen doen, ja." ("Yes, I do want to be able to do that at all three, yes.") Not built:
-  #1111, with #9514 and #9459.
-- **A field of `askForm` with options may give values of different kinds, and `null`,** as `askChoice` does (#1111): "In
-  ieder geval ook verschillende waarden." ("In any case different values too.") On `null` they thought aloud first, and
-  agreed on a condition: an ordinary choice forces the player to choose, "want anders moet je weer voor 0 gaan checken"
-  ("for otherwise you have to check for `null` again"; "0" is how speech to text writes `null`). *(Told)* So `null`
-  comes only where the creator put it in an option, such as "You decide". It replaces "whose values are not `null` and
-  share one type" in V30 §20.
-- **A form's field with more than two options opens a list that is attached to the field** (#9554). They chose it from
-  three that they could try, the form as it is, this list, and a row above the form: "Ik vind list attached to the field
-  ook het mooist." ("I too find list attached to the field the nicest.") With ten options, pressing on to the right one
-  is tiresome.
-  - Pressing an option sets it and closes the list. The list does not cover the field's own button, and another press on
-    that button takes the next option, so that a shortcut pressed a few times gets there too. That is how they described
-    it themselves. *(Told)* That a second press does not close the list, and that a long one covers part of the form,
-    were put to them with the prototype; they said nothing on either.
-  - With two options one press stays enough: a list is pointless there.
-  - A number, a name or a day stays as it is: press the field, and type in the composer. That may still change later.
-  - A key for each option, where there are fewer than ten, was a thought of theirs.
-- **`message:` keeps its name:** a creator can also tell the player to choose, and does not always ask.
-
 ### Authored button backgrounds
 
 Owner-approved extension (2026-09-21): each choice may use `{ text: expression, background: colour }` instead of

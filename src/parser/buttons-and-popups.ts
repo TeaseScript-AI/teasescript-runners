@@ -1,5 +1,6 @@
 import { parseChild, type ParseTask } from "../parse-continuation.js";
 import type {
+  Block,
   CallArgument,
   Expression,
   Identifier,
@@ -35,8 +36,17 @@ export const EXPORT_TEXT_OPTIONS: readonly string[] = ["title", "fileName"];
 export const IMPORT_TEXT_OPTIONS: readonly string[] = ["title", "prefill"];
 
 /** The named options of `showPermanentButton` after its text (V30 §28). */
-export const PERMANENT_BUTTON_OPTIONS = ["persist", "priorityInterrupt"] as const;
-type PermanentButtonOption = (typeof PERMANENT_BUTTON_OPTIONS)[number];
+export const PERMANENT_BUTTON_OPTIONS: readonly string[] = ["persist"];
+
+/** Expressions that end at their own last token, so a following `, name:` cannot belong to them. */
+const SELF_DELIMITED_EXPRESSIONS: ReadonlySet<Expression["kind"]> = new Set([
+  "stringLiteral",
+  "identifier",
+  "parenthesizedExpression",
+  "propertyAccessExpression",
+  "indexExpression",
+  "callExpression",
+]);
 
 export function* parseShowPopupStatement(parser: Parser): ParseTask<ShowPopupStatement | null> {
   const parts = yield* parseChild(parseShowPopupParts(parser));
@@ -419,8 +429,8 @@ function* parseBoundedButton(
 }
 
 /**
- * `showPermanentButton <text>[, persist: true|false][, priorityInterrupt: true|false] { ... }`: the text and its options
- * are followed by the required block with the click action.
+ * `showPermanentButton <text>[, persist: true|false] { ... }`: the text and its options are followed by the required
+ * block with the click action.
  */
 export function* parseShowPermanentButtonParts(
   parser: Parser,
@@ -439,8 +449,10 @@ export function* parseShowPermanentButtonParts(
   }
   const enclosing = parser.blockEndsCompactInteraction;
   parser.blockEndsCompactInteraction = true;
+  const textStart = parser.current;
   const mark = parser.mark();
   const text = yield* parseChild(parser.parseOr());
+  const textEnd = parser.current;
   const options =
     text === null ? null : yield* parseChild(parsePermanentButtonOptions(parser, around));
   parser.blockEndsCompactInteraction = enclosing;
@@ -469,11 +481,18 @@ export function* parseShowPermanentButtonParts(
     parser.synchronizeStatement();
     return null;
   }
-  const handler = yield* parseChild(parser.parseBlock());
+  const handler = yield* parseChild(
+    parser.asStatements(
+      parser.parseOnce(
+        "permanentButtonBlock",
+        parsePermanentButtonBlock(parser, text, textStart, textEnd),
+      ),
+    ),
+  );
   if (handler === null || options === null) return null;
   return {
     text,
-    ...options,
+    persist: options.persist,
     handler,
     commandSpan: copySpan(command.span),
     span: spanFrom(command.span, handler.span),
@@ -484,10 +503,10 @@ export function* parseShowPermanentButtonParts(
 function* parsePermanentButtonOptions(
   parser: Parser,
   around: number | undefined,
-): ParseTask<Record<PermanentButtonOption, boolean> | null> {
-  const options = { persist: false, priorityInterrupt: false };
-  const given = new Set<string>();
+): ParseTask<{ persist: boolean } | null> {
+  let persist = false;
   let valid = true;
+  const seen = new Set<string>();
   for (
     let offset = parser.offsetAfterComma();
     offset !== null &&
@@ -495,9 +514,8 @@ function* parsePermanentButtonOptions(
     parser.peek(offset + 1).kind === TokenKind.Colon;
     offset = parser.offsetAfterComma()
   ) {
-    const { lexeme } = parser.peek(offset);
-    const option = PERMANENT_BUTTON_OPTIONS.find((each) => each === lexeme);
-    if (option !== undefined) adviseBoundedSay(parser, around);
+    if (PERMANENT_BUTTON_OPTIONS.includes(parser.peek(offset).lexeme))
+      adviseBoundedSay(parser, around);
     for (let skipped = 0; skipped < offset; skipped += 1) parser.advance();
     const name = parser.advance();
     parser.advance();
@@ -513,31 +531,58 @@ function* parsePermanentButtonOptions(
         `Expected true or false after '${name.lexeme}:'.`,
       );
       valid = false;
-    } else if (given.has(name.lexeme)) {
+    } else if (seen.has(name.lexeme)) {
       parser.reportSpan(
         parserDiagnosticCode.invalidMediaForm,
         `Duplicate showPermanentButton option '${name.lexeme}'.`,
         name.span,
       );
       valid = false;
-    } else if (option === undefined) {
+    } else if (!PERMANENT_BUTTON_OPTIONS.includes(name.lexeme)) {
       parser.reportSpan(
         parserDiagnosticCode.invalidMediaForm,
-        `Unknown showPermanentButton option '${name.lexeme}'. Use ${PERMANENT_BUTTON_OPTIONS.join(" or ")}.`,
+        `Unknown showPermanentButton option '${name.lexeme}'. The only option is 'persist'.`,
         name.span,
       );
       valid = false;
     } else if (value.kind !== "booleanLiteral") {
       parser.reportSpan(
         parserDiagnosticCode.invalidMediaForm,
-        `showPermanentButton option '${option}' must be the literal true or false.`,
+        "showPermanentButton option 'persist' must be the literal true or false.",
         value.span,
       );
       valid = false;
     } else {
-      options[option] = value.value;
+      persist = value.value;
     }
-    given.add(name.lexeme);
+    seen.add(name.lexeme);
   }
-  return valid ? options : null;
+  return valid ? { persist } : null;
+}
+
+/**
+ * A first line `persist: ...` is reported with the command that replaces it; `text` is the button text, written by the
+ * tokens from `textStart` to `textEnd`.
+ */
+function* parsePermanentButtonBlock(
+  parser: Parser,
+  text: Expression,
+  textStart: number,
+  textEnd: number,
+): ParseTask<Block | null> {
+  const leftBrace = parser.advance();
+  parser.skipNewlines();
+  if (parser.checkIdentifier("persist") && parser.peek(1).kind === TokenKind.Colon) {
+    let written = parser.sourceText(textStart, textEnd);
+    // Text such as a compact `askChoice` would take the option as its own, so it is grouped.
+    if (!SELF_DELIMITED_EXPRESSIONS.has(text.kind)) written = `(${written})`;
+    parser.reportToken(
+      parserDiagnosticCode.invalidMediaForm,
+      `Write 'persist:' on the command instead of in the block: 'showPermanentButton ${written}, persist: true {'.`,
+      parser.peek(),
+    );
+    parser.synchronizeStatement(true);
+    parser.skipNewlines();
+  }
+  return yield* parseChild(parser.finishBraceBlock(leftBrace));
 }

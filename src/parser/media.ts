@@ -33,15 +33,7 @@ import { requireExactDuration } from "./units.js";
 import { parseTaggedQuery } from "./tag-queries.js";
 
 /** The named arguments of the named form of `playAudio` and `playVideo`, which needs `file:` (V30 §22). */
-export const MEDIA_ARGUMENTS = [
-  "file",
-  "async",
-  "repeat",
-  "startAt",
-  "endAt",
-  "volume",
-  "priorityInterrupt",
-] as const;
+export const MEDIA_ARGUMENTS = ["file", "async", "repeat", "startAt", "endAt", "volume"] as const;
 
 const EXAMPLE_FILE = { audio: "sounds/bell.mp3", video: "videos/intro.mp4" } as const;
 
@@ -212,7 +204,6 @@ export function* parseMediaParts(parser: Parser): ParseTask<MediaParts | null> {
     startAt: null,
     endAt: null,
     volume: null,
-    priorityInterrupt: false,
     handlers,
     commandSpan: copySpan(command.span),
     span: spanFrom(command.span, handlers === null ? file.span : mediaHandlersSpan(handlers)),
@@ -254,7 +245,7 @@ function* parseNamedMedia(
   parser.shared.partGroups.set(opener, "media");
   const values: Partial<Record<(typeof MEDIA_ARGUMENTS)[number], Expression>> = {};
   let repeat: MediaRepeat | null = null;
-  const flags = { async: false, priorityInterrupt: false };
+  let async = false;
   let valid = true;
   parser.skipNewlines();
   while (!parser.check(TokenKind.RightParenthesis) && !parser.check(TokenKind.EndOfFile)) {
@@ -299,16 +290,16 @@ function* parseNamedMedia(
         if (argument === "startAt" || argument === "endAt")
           requireExactDuration(parser, value, "A media position");
       }
-      if (argument === "async" || argument === "priorityInterrupt") {
+      if (name.name === "async") {
         if (value.kind !== "booleanLiteral") {
           parser.reportSpan(
             parserDiagnosticCode.invalidMediaForm,
-            `${command.lexeme} argument '${argument}' must be the literal true or false.`,
+            `${command.lexeme} argument 'async' must be the literal true or false.`,
             value.span,
           );
           valid = false;
         } else {
-          flags[argument] = value.value;
+          async = value.value;
         }
       }
       if (name.name === "repeat") {
@@ -362,13 +353,12 @@ function* parseNamedMedia(
   return {
     media,
     form: "named",
-    async: flags.async,
+    async,
     file,
     repeat,
     startAt: values.startAt ?? null,
     endAt: values.endAt ?? null,
     volume: values.volume ?? null,
-    priorityInterrupt: flags.priorityInterrupt,
     handlers,
     commandSpan: copySpan(command.span),
     span: spanFrom(command.span, handlers === null ? right.span : mediaHandlersSpan(handlers)),

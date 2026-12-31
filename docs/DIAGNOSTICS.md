@@ -478,8 +478,7 @@ quotes a straight one before a comma or a closing bracket ends the text, and bet
 
 ## File header (TSH)
 
-The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)); the name pass,
-which knows the file's path, judges the version in it.
+The parser reads a file's header ([V30 file header](specifications/accepted-syntaxes-v30.md#file-header)).
 
 | Code | Title | Severity | Owner |
 | --- | --- | --- | --- |
@@ -499,9 +498,6 @@ which knows the file's path, judges the version in it.
 | `TSH014` | Repeated keyword | warning | parser |
 | `TSH015` | Expected the end of the line | error | parser |
 | `TSH016` | Expected a value | error | parser |
-| `TSH017` | Invalid version | error | name pass |
-| `TSH018` | Version outside `main.tease` | error | name pass |
-| `TSH019` | Tag with the name of a header field | warning | parser |
 
 ## Names, types, and values (TSV)
 
@@ -553,8 +549,8 @@ which knows the file's path, judges the version in it.
 | `TSV049` | `case` that can never match | error | type checker |
 | `TSV050` | Known values without a finite result | error | type checker |
 | `TSV051` | Invalid label | error | name pass |
-| `TSV052` | File end without `exit` or `end` | warning | plan analysis |
-| `TSV053` | Script that never reaches `exit` | warning | plan analysis |
+| `TSV052` | File end without `exit` or `end` | error | plan analysis |
+| `TSV053` | Script that never reaches `exit` | error | plan analysis |
 | `TSV054` | Variable that a `goto` may leave without a value | error | name pass |
 | `TSV055` | Invalid start value | error | name pass, type checker |
 | `TSV056` | Global function that uses names of its file | error | name pass |
@@ -569,7 +565,7 @@ which knows the file's path, judges the version in it.
 | `TSV066` | `exit` that never runs | warning | plan analysis |
 | `TSV067` | Change of a copy that no variable holds | error | type checker |
 | `TSV068` | Invalid timer display | error | type checker |
-| `TSV069` | Blocking media handle, `finish` twice, or `priorityInterrupt: true` without a block | error | name pass |
+| `TSV069` | Blocking media handle, or `finish` twice | error | name pass |
 | `TSV070` | `end` with no call to return to | error | plan analysis |
 | `TSV071` | `end` that may have no call to return to | warning | plan analysis |
 | `TSV072` | `call` of the running file | error | plan analysis |
@@ -579,8 +575,6 @@ which knows the file's path, judges the version in it.
 | `TSV076` | Script too large to check completely before it plays, now `TSC012` | warning or info | type checker |
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
-| `TSV081` | Name that no line of the script fills in | warning or info | type checker |
-| `TSV087` | Storage key that the language keeps | error | name pass |
 
 ## Tags (TST)
 

@@ -586,7 +586,7 @@ left out, and a source whose prediction leaves its answer open is listed under `
 
 The #5714 builder (Opus) edited 6 records of `cells.jsonl` by script (`edit-cells.py` in #5714's evidence folder,
 ruling 76803 on #5714), which the route reaches once it takes labels, gotos, ends and file calls. Each of the first five
-jumped back without a way out, so no `exit` was reachable, a compile error then (TSV053, V30 §30); its last
+jumped back without a way out, so no `exit` was reachable, which V30 §30 makes a compile error (TSV053); its last
 unconditional `goto` now stands in an `if` on an `askBoolean`, after every expected site, whose offsets and expected
 answers are unchanged:
 

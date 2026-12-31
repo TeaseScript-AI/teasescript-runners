@@ -20,7 +20,6 @@ src/compiler.ts
 src/compiler/compile-program.ts
 src/compiler/errors.ts
 src/compiler/javascript/structure-depth.ts
-src/compiler/lowering/ask-question.ts
 src/compiler/lowering/asks.ts
 src/compiler/lowering/background.ts
 src/compiler/lowering/calls.ts
@@ -169,7 +168,6 @@ src/reachability.ts
 src/regex-case-pairs.ts
 src/regex-engine.ts
 src/regex.ts
-src/release.ts
 src/runtime/errors.ts
 src/runtime/native/values/codec.ts
 src/runtime/native/values/equality.ts
@@ -200,11 +198,9 @@ src/semantic.ts
 src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
 src/semantic/expressions.ts
-src/semantic/header-version.ts
 src/semantic/initialization.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts
-src/semantic/owned-storage-key.ts
 src/semantic/project-names.ts
 src/semantic/scope.ts
 src/semantic/start-values.ts
@@ -300,7 +296,6 @@ src/type-inference/core/check-result/form-starts.ts
 src/type-inference/core/check-result/function-places.ts
 src/type-inference/core/check-result/given-fields.ts
 src/type-inference/core/check-result/handle-values.ts
-src/type-inference/core/check-result/held-names.ts
 src/type-inference/core/check-result/insertions.ts
 src/type-inference/core/check-result/invocation-checks.ts
 src/type-inference/core/check-result/kept-checks.ts
@@ -540,7 +535,6 @@ src/type-inference/form-dicts.ts
 src/type-inference/graph.ts
 src/type-inference/index.ts
 src/type-inference/message-speaker.ts
-src/type-inference/missing-names.ts
 src/type-inference/narrowing-shapes.ts
 src/type-inference/syntax-evidence.ts
 src/type-plans.ts

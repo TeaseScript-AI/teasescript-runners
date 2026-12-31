@@ -252,17 +252,6 @@ for (const [source, code, subject] of [
   ['timer(label: "x")', "TSP034", 'timer(label: "x")'],
   ["timer 10 s { exit }", "TSV033", "{ exit }"],
   ["timer(duration: 1 s, repeat: true)", "TSV033", "timer(duration: 1 s, repeat: true)"],
-  [
-    "timer(duration: 1 s, priorityInterrupt: true)",
-    "TSV033",
-    "timer(duration: 1 s, priorityInterrupt: true)",
-  ],
-  [
-    "timer(duration: 1 s, async: true, priorityInterrupt: true)",
-    "TSV033",
-    "timer(duration: 1 s, async: true, priorityInterrupt: true)",
-  ],
-  ["timer(duration: 1 s, async: true, priorityInterrupt: 1 < 2) { exit }", "TSP034", "1 < 2"],
   ["let t = timer 10 s", "TSV033", "timer 10 s"],
   ['timer(duration: 1 s, display: "loud")', "TSV068", '"loud"'],
   ["timer 10 s ms", "TSP033", "ms"],
