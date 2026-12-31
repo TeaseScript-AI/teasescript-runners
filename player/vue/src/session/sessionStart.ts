@@ -1,7 +1,6 @@
 import type { StartOptions } from "../../../engine-bridge/ops/session.js";
 import type { PlayerBridge } from "../../../runtime/player-bridge.js";
 import type { ReleaseName } from "../../../../playground/package-catalog.js";
-import type { StorageKeyPlan } from "../../../../src/plan/model.js";
 
 /*
  * A Start's own type, apart from the composable: it imports no component, so the test loaders, which the TypeScript
@@ -41,8 +40,6 @@ export interface PlayerSessionStart {
    * unknown. The activation's gate reads it (`activate`).
    */
   readonly camera?: boolean;
-  /** The plan's storage keys that have a lasting ID (`PlanMetadata.keys`); absent, they are unknown. */
-  readonly keys?: readonly StorageKeyPlan[];
   /** Begins a Start's choice of the script latest at its click or button (#6334); absent, a Start plays this plan. */
   readonly fresh?: () => StartChoice;
   /** Prepared without adoption. Only the publication's 404 means gone. */

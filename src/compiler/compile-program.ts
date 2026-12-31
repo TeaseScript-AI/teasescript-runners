@@ -13,13 +13,11 @@ import {
   type InstructionPlan,
   type PlanFile,
   type PlanImage,
-  type PlanMissing,
   type PlanRelease,
   type PlanTag,
   type TypeCheckPlan,
   type PreparedFormShape,
   type StorageTypePlan,
-  type StorageKeyPlan,
 } from "../plan/model.js";
 import { freezeInstructionPlan } from "../plan/freeze.js";
 import { MAIN_FILE_PATH } from "../project-paths.js";
@@ -49,8 +47,6 @@ export interface StableProjectFile {
   readonly program: Program;
   /** The files each glob target may pick, from semantic validation. */
   readonly picks?: ReadonlyMap<FileTarget, readonly string[]>;
-  /** The targets that the project does not have yet, from semantic validation. */
-  readonly missing?: ReadonlyMap<FileTarget, PlanMissing>;
   /** The variables each timer, media, or button block shares with the code that created it. */
   readonly captures?: ReadonlyMap<Block, readonly string[]>;
   /** The tags of the file's header, in name order; `null` for a file of declarations only. */
@@ -81,7 +77,6 @@ export function compileStableProject(
   storageTypes: readonly StorageTypePlan[] = [],
   trace: LoweringTrace | null = null,
   coreChecks: CoreRuntimeChecks | null = null,
-  keys: readonly StorageKeyPlan[] = [],
 ): InstructionPlan {
   const instructions: Instruction[] = [];
   const functions: CompiledFunctionDefinition[] = [];
@@ -95,10 +90,7 @@ export function compileStableProject(
   const globalIds = new Map<string, number>();
   const files: PlanFile[] = [];
   const destinations: PendingDestination[] = [];
-  for (const [
-    fileIndex,
-    { path, program, picks, missing, captures, tags },
-  ] of projectFiles.entries()) {
+  for (const [fileIndex, { path, program, picks, captures, tags }] of projectFiles.entries()) {
     const declarations = program.statements.filter(
       (statement): statement is FunctionDeclaration => statement.kind === "functionDeclaration",
     );
@@ -114,7 +106,6 @@ export function compileStableProject(
       formShapes,
       trace,
       coreChecks ?? NO_CORE_CHECKS,
-      missing,
     );
     const startInstruction = instructions.length;
     if (fileIndex === 0)
@@ -194,7 +185,6 @@ export function compileStableProject(
     functions,
     instructions,
     storageTypes: storageTypes.map((entry) => ({ key: entry.key, type: entry.type })),
-    keys,
   });
 }
 

@@ -1,4 +1,4 @@
-import type { InteractionAccessibleName, StorageKeyPlan } from "../../src/plan/model.js";
+import type { InteractionAccessibleName } from "../../src/plan/model.js";
 import { IMAGE_SKIP_TEXT } from "../../src/image-input.js";
 import { PLAYER } from "../../src/speaker-terms.js";
 import { DEFAULT_TEMPORAL_CONTEXT, type TemporalContext } from "../../src/temporal.js";
@@ -112,8 +112,6 @@ export interface PlayerSession extends PlayerSessionView {
   readonly missingNames: readonly MissingName[];
   /** The key Debug's rewind history names this session's event log by. */
   readonly historyKey: string;
-  /** The storage keys of its release that have a lasting ID (`storageSlots`). */
-  readonly keys: readonly StorageKeyPlan[];
   /**
    * What all publications of the session share (its store): while any of them is reachable, the host keeps the
    * session; once none is, the bridge releases it there.
@@ -956,6 +954,7 @@ export function playerRuntimeForm(session: PlayerSessionView): PlayerFormPresent
         pressed: false,
         state: value === null ? null : formValueText(value, presentation),
         states: Object.freeze([]),
+        shown: null,
         optional: field.optional,
         editing,
         ...(field.background === undefined ? {} : { authoredFill: field.background }),
@@ -974,6 +973,7 @@ export function playerRuntimeForm(session: PlayerSessionView): PlayerFormPresent
       pressed: value === true,
       state: option?.text ?? null,
       states: Object.freeze(field.options?.map((candidate) => candidate.text) ?? []),
+      shown: typeof value === "number" ? value : null,
       optional: false,
       editing: false,
       ...(authoredFill === undefined ? {} : { authoredFill }),

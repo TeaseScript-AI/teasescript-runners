@@ -115,9 +115,8 @@ export function useStorageRoute({
   const operationStorage = (owner: PersistenceOwnership): ScriptStorageProvider => ({
     scope: normalStorage!.scope,
     load: () => routed((route) => route.forOperation(owner).load()),
-    write: (key, value, others) =>
-      routed((route) => reported(route, route.forOperation(owner).write(key, value, others))),
-    move: (moves) => routed((route) => reported(route, route.forOperation(owner).move(moves))),
+    write: (key, value) =>
+      routed((route) => reported(route, route.forOperation(owner).write(key, value))),
     replace: (entries) =>
       routed((route) => reported(route, route.forOperation(owner).replace(entries))),
     clear: () => routed((route) => reported(route, route.forOperation(owner).clear())),
@@ -132,9 +131,7 @@ export function useStorageRoute({
   const storageProvider: ScriptStorageProvider | undefined = normalStorage && {
     scope: normalStorage.scope,
     load: () => routed((route) => route.provider.load()),
-    write: (key, value, others) =>
-      routed((route) => reported(route, route.provider.write(key, value, others))),
-    move: (moves) => routed((route) => reported(route, route.provider.move(moves))),
+    write: (key, value) => routed((route) => reported(route, route.provider.write(key, value))),
     replace: (entries) => routed((route) => reported(route, route.provider.replace(entries))),
     clear: () => routed((route) => reported(route, route.provider.clear())),
   };

@@ -53,7 +53,7 @@ function answer(runner: GeneratedPlayerRunner, option: number): readonly unknown
 async function runs() {
   const build = generatedBuildOf(SCRIPT);
   const held = await heldBuildOf(build);
-  const authority = buildAuthority(build, async () => null);
+  const authority = buildAuthority(build.named.code);
   const run = (option: number): readonly Point[] => {
     const runner = held.fresh({});
     const events = runner.run().events.map((event) => JSON.stringify(event));
@@ -86,7 +86,6 @@ function tabOf(data: PlayerData, authority: Awaited<ReturnType<typeof runs>>["au
   const keep = async (payload: Omit<Payload<"keep">, "operationId">) => {
     const operationId = `op-${(next += 1)}-${lifetime.id}`;
     const candidate = keepCandidate({ ...payload, operationId }, authority);
-    await candidate.checked;
     return () =>
       data.keep(SCOPE, lifetime, operationId, authority.identity, candidate).then((receipt) => {
         base = receipt.keptRevision;
@@ -199,13 +198,7 @@ test("every write of the retired epoch is fenced and changes nothing, one prepar
           SCOPE,
           old,
           "value",
-          valueCandidate({
-            operationId: "value",
-            key: "k",
-            value: '{"v":1,"value":1}',
-            others: [],
-            files: [],
-          }),
+          valueCandidate({ operationId: "value", key: "k", value: '{"v":1,"value":1}', files: [] }),
         ),
     ],
     [

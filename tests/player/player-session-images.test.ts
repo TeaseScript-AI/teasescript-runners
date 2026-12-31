@@ -196,7 +196,6 @@ test("a chosen image is session media: kept durably only when saved, and release
       entries.clear();
       for (const { key, value } of next) entries.set(key, value);
     },
-    move: async () => {},
     clear: async () => entries.clear(),
   };
   const repository = new FakeMediaRepository();

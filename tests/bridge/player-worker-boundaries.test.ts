@@ -327,7 +327,7 @@ RERUN.rows(
   async (context, topology, end) => {
     const calls = stubBrowser(context);
     const at = keptBrowser();
-    await at.provider.write("seen", "before", []);
+    await at.provider.write("seen", "before");
     const extra = {
       wallClockMs: Date.UTC(2026, 10, 11, 9, 30),
       playerProfile: DEMO_PLAYER_PROFILE,
@@ -512,7 +512,6 @@ function keptBrowser() {
       else entries.set(key, value);
     },
     replace: async (next) => replace(next),
-    move: async () => {},
     clear: async () => entries.clear(),
   };
   const kept = memoryKeptSessionStore();
@@ -618,7 +617,7 @@ RERUN.rows(
     const write = elsewhere.provider.write;
     elsewhere.provider.write = async (key, value) => {
       writes.push(key);
-      return write(key, value, []);
+      return write(key, value);
     };
     const second = await page(context, topology, elsewhere, SAVED_KEPT);
     await importAndContinue(second.host, transfer);

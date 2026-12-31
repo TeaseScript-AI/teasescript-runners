@@ -158,7 +158,6 @@ class MemoryProvider implements ScriptStorageProvider {
     this.entries.clear();
     for (const { key, value } of entries) this.entries.set(key, value);
   }
-  async move() {}
   async clear() {
     await this.replace([]);
   }
@@ -251,7 +250,7 @@ test("export lists every script this browser keeps, the shown one through its ow
   await other(OTHER).replace([{ key: "level", value: 2 }]);
   savedData.rememberName(OTHER, "The Other Script");
   // A script whose saved data was cleared has nothing to export.
-  await other(NEW).write("gone", 1, []);
+  await other(NEW).write("gone", 1);
   await other(NEW).clear();
   const listed = await host.savedScripts();
   assert.deepEqual(

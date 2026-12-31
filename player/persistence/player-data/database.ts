@@ -1,7 +1,6 @@
 import type { HistoryMarks } from "../../debug/debug-history-marks.js";
-import type { PlayerEvent } from "../../runtime/runtime-adapter.js";
 import type { RecordingLink } from "../debug-recording/recording-link.js";
-import { endsSession } from "../kept-sessions.js";
+import { endsSession, sessionEvents, storedObject } from "../kept-sessions.js";
 import type { KeptSelection, MediaRecord, Receipt, ReceiptKind } from "./contract.js";
 import {
   digestOf,
@@ -11,7 +10,6 @@ import {
   type ValueCandidate,
 } from "./candidate.js";
 import type { Backend, Key, Tx } from "./backend.js";
-import type { StorageMove } from "../../../src/storage-slots.js";
 
 /*
  * The parent's player data (docs/DATA-AND-API.md "The parent's port"): per player, Tease and room, the kept session,
@@ -463,11 +461,12 @@ export class PlayerData {
 
   /**
    * The export's catalogue at one commit (design round 2 on #5800): each Tease of `shown`'s player in its room with a
-   * head, with its values and the files `named` gives, and `shown`, head or none, with its kept session too.
+   * head, with its values and the files `named` gives for what is read of it, and `shown`, head or none, with its kept
+   * session too.
    */
   exportCatalogue(
     shown: Scope,
-    named: (read: Pick<ScopeCut, "session" | "values">) => ReadonlySet<string>,
+    named: (read: Omit<ScopeCut, "files">) => ReadonlySet<string>,
   ): Promise<ExportCatalogue> {
     return this.#backend.run([...CUT_STORES, "owners"], "readonly", async (tx) => {
       const stamp = await stampOf(tx, shown);
@@ -696,8 +695,8 @@ export class PlayerData {
   }
 
   /**
-   * Writes or deletes one saved value and takes the other rows of its key away; the files the frame staged for it must
-   * be stored, and they and the other stored files it names are selected (`selectNamed`).
+   * Writes or deletes one saved value; the files the frame staged for it must be stored, and they and the other stored
+   * files it names are selected (`selectNamed`).
    */
   writeValue(
     scope: Scope,
@@ -717,37 +716,6 @@ export class PlayerData {
         const key = [...prefix(scope), write.key];
         if (write.value === null) await tx.delete("values", key);
         else await tx.put("values", key, write.value);
-        for (const other of write.others) await tx.delete("values", [...prefix(scope), other]);
-        head.savedRevision += 1;
-      },
-    );
-  }
-
-  /** Does `moves` in order (`ScriptStorageProvider.move`); the files that the values name stay as they are. */
-  moveValues(
-    scope: Scope,
-    lifetime: Lifetime,
-    operationId: string,
-    moves: readonly StorageMove[],
-  ): Promise<Receipt> {
-    return this.#mutate(
-      scope,
-      lifetime,
-      "values.move",
-      operationId,
-      digestOf(["values.move", moves.map(({ from, to }) => [from, to])]),
-      async (tx, head) => {
-        const key = prefix(scope);
-        // (all rows at once: one after the other, each round trip would keep the session's first save waiting)
-        const texts = await Promise.all(moves.map(({ from }) => tx.get("values", [...key, from])));
-        await Promise.all(
-          moves.flatMap(({ from, to }, at) => {
-            const text = texts[at];
-            return text === undefined
-              ? []
-              : [tx.put("values", [...key, to], text), tx.delete("values", [...key, from])];
-          }),
-        );
         head.savedRevision += 1;
       },
     );
@@ -871,7 +839,7 @@ const CUT_STORES = ["heads", "sessions", "events", "values", "files", "bytes"] a
 async function cutOf(
   tx: Tx<Rows>,
   scope: Scope,
-  named: ((read: Pick<ScopeCut, "session" | "values">) => ReadonlySet<string>) | undefined,
+  named: ((read: Omit<ScopeCut, "files">) => ReadonlySet<string>) | undefined,
   withSession: boolean,
 ): Promise<ScopeCut> {
   const key = prefix(scope);
@@ -894,12 +862,13 @@ async function cutOf(
           marks: session.marks,
           recording: session.recording,
         };
+  const read = { keptRevision, savedRevision, session: selection, values };
   const rows: (readonly [Key, FileRow])[] =
     named === undefined
       ? await tx.entries("files", [...key, ""], [...key, []])
       : (
           await Promise.all(
-            [...named({ session: selection, values })].map(async (reference) => {
+            [...named(read)].map(async (reference) => {
               const rowKey = [...key, reference];
               const row = await tx.get("files", rowKey);
               return row === undefined ? null : ([rowKey, row] as const);
@@ -913,7 +882,7 @@ async function cutOf(
     if (bytes === undefined) throw new Error("A stored file has no bytes.");
     files.push({ ...row.record, data: new Blob([bytes], { type: row.record.mimeType }) });
   }
-  return { keptRevision, savedRevision, session: selection, values, files };
+  return { ...read, files };
 }
 
 /** `shown`'s catalogue stamp in `tx` (`CatalogueStamp`). */
@@ -931,13 +900,14 @@ async function stampOf(tx: Tx<Rows>, shown: Scope): Promise<CatalogueStamp> {
 /**
  * Whether `session` has ended, read from its last retained event alone: the engine publishes an ending event last
  * (`haltSession`, `failSession` in `src/runtime/operations/session-end.ts`), and an import with one anywhere in its list
- * is refused before it reaches the database (`reviewedSession` in `parent-transfers.ts`).
+ * is refused before it reaches the database (`reviewedSession` in `parent-transfers.ts`). One the Playroom does not read
+ * ends nothing here: the room refuses its session at Continue.
  */
 async function endedByEvents(tx: Tx<Rows>, key: Key, session: SessionRow): Promise<boolean> {
   if (session.eventCount === 0) return false;
   const last = await tx.get("events", [...key, session.eventCount - 1]);
-  // EVIDENCE: validation: a retained event's text is one a keep's check admitted as an interpreter event (`sessionEvents`).
-  return last !== undefined && endsSession(JSON.parse(last) as PlayerEvent);
+  const events = last === undefined ? null : sessionEvents([storedObject(last)]);
+  return events !== null && events.some(endsSession);
 }
 
 /**

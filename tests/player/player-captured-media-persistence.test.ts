@@ -55,7 +55,6 @@ class FakeProvider implements ScriptStorageProvider {
     this.entries.clear();
     for (const { key, value } of entries) this.entries.set(key, value);
   }
-  async move() {}
   async clear() {
     this.log.push("clear");
     this.entries.clear();
@@ -119,13 +118,13 @@ test("a save stores its photo durably before the value is persisted", async () =
     persistedBefore.push(repository.size);
     await write(key, value);
   };
-  await storage.write("album", { kind: "list", items: [photo] }, []);
+  await storage.write("album", { kind: "list", items: [photo] });
   assert.deepEqual(persistedBefore, [1]);
   assert.deepEqual(provider.entries.get("album"), { kind: "list", items: [photo] });
 
   // A photo saved as a dict value is stored durably too.
   const inDict = media.add("image", png("in a dict")).reference;
-  await storage.write("named", { kind: "dict", entries: [{ key: "shot", value: inDict }] }, []);
+  await storage.write("named", { kind: "dict", entries: [{ key: "shot", value: inDict }] });
   assert.deepEqual(persistedBefore, [1, 2]);
 });
 
@@ -142,7 +141,7 @@ test("a store works without crypto.randomUUID, which plain-HTTP pages lack", asy
       photo,
       /^captured-media:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:1$/u,
     );
-    await withCapturedMedia(new FakeProvider(), media).write("photo", photo, []);
+    await withCapturedMedia(new FakeProvider(), media).write("photo", photo);
     assert.equal(repository.size, 1);
   } finally {
     if (original) Object.defineProperty(crypto, "randomUUID", original);
@@ -158,16 +157,16 @@ test("a save whose photo cannot be stored is not persisted and keeps the previou
   const storage = withCapturedMedia(provider, media);
   const photo = media.add("image", png("photo")).reference;
   repository.failWrites = true;
-  await assert.rejects(storage.write("photo", photo, []), CapturedMediaNotStoredError);
+  await assert.rejects(storage.write("photo", photo), CapturedMediaNotStoredError);
   assert.equal(provider.entries.get("photo"), "previous");
   // The photo stays usable this session, and a later save can try again.
   assert.equal(media.resolve(photo, "image").state, "ready");
   repository.failWrites = false;
-  await storage.write("photo", photo, []);
+  await storage.write("photo", photo);
   assert.equal(provider.entries.get("photo"), photo);
   // Values without captured media never need durable media storage.
   const unstored = withCapturedMedia(provider, new CapturedMediaStore(null, urls, "package"));
-  await unstored.write("score", 3, []);
+  await unstored.write("score", 3);
   assert.equal(provider.entries.get("score"), 3);
 });
 
@@ -177,7 +176,7 @@ test("storage operations run in issue order, so a clear is never refilled by an 
   const provider = new FakeProvider();
   const storage = withCapturedMedia(provider, media);
   const photo = media.add("image", png("photo")).reference;
-  const saving = storage.write("photo", photo, []);
+  const saving = storage.write("photo", photo);
   const clearing = storage.clear();
   await Promise.all([saving, clearing]);
   assert.deepEqual(provider.log, ["write photo", "clear"]);
@@ -191,12 +190,12 @@ test("a sweep runs only when no Playroom is live, against a fresh read of the sa
   const storage = withCapturedMedia(provider, earlier);
   const kept = earlier.add("image", png("kept")).reference;
   const dropped = earlier.add("image", png("dropped")).reference;
-  await storage.write("a", kept, []);
-  await storage.write("b", { kind: "object", properties: [{ name: "shot", value: dropped }] }, []);
+  await storage.write("a", kept);
+  await storage.write("b", { kind: "object", properties: [{ name: "shot", value: dropped }] });
   // Overwriting one of two references keeps the photo; removing the last one makes it unreachable.
-  await storage.write("c", kept, []);
-  await storage.write("a", null, []);
-  await storage.write("b", null, []);
+  await storage.write("c", kept);
+  await storage.write("a", null);
+  await storage.write("b", null);
   earlier.close();
   const later = new CapturedMediaStore(repository, urls, "package");
   assert.equal(await sweepCapturedMedia(provider, later, busy), false);
@@ -220,8 +219,8 @@ test("a sweep keeps the stored photos a session kept for a reload uses, and defe
   const storage = withCapturedMedia(provider, earlier);
   // Saved, then no longer referenced by any saved value, while the kept session still shows it.
   const shown = earlier.add("image", png("shown")).reference;
-  await storage.write("photo", shown, []);
-  await storage.write("photo", null, []);
+  await storage.write("photo", shown);
+  await storage.write("photo", null);
   earlier.close();
   const later = new CapturedMediaStore(repository, urls, "package");
   await assert.rejects(
@@ -253,7 +252,7 @@ async function runWithCamera(
   for (;;) {
     const action = session.state.foregroundAction;
     if (action?.kind === "storageWrite") {
-      const stored = await storage.write(action.key, action.value, []).then(
+      const stored = await storage.write(action.key, action.value).then(
         () => true,
         () => false,
       );
@@ -347,14 +346,14 @@ test("a Playroom prepares persistence by sweeping, then holding the live lock, b
   provider.entries.set("visits", 1);
   assert.deepEqual(await storage.load(), [{ key: "visits", value: 1 }]);
   // Unmounting finishes an issued save before the live lock is released.
-  const saving = storage.write("photo", media.add("image", png("photo")).reference, []);
+  const saving = storage.write("photo", media.add("image", png("photo")).reference);
   const closing = storage.close();
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(order, ["sweep", "live lock"]);
   releaseWrite();
   await Promise.all([saving, closing]);
   assert.deepEqual(order, ["sweep", "live lock", "persisted", "released"]);
-  await assert.rejects(storage.write("late", 1, []));
+  await assert.rejects(storage.write("late", 1));
 });
 
 test("without the live lock where locks exist, saved photos are not made durable", async () => {
@@ -367,7 +366,7 @@ test("without the live lock where locks exist, saved photos are not made durable
   };
   const storage = capturedMediaStorage(provider, media, failing);
   const photo = media.add("image", png("photo")).reference;
-  await assert.rejects(storage.write("photo", photo, []), CapturedMediaNotStoredError);
+  await assert.rejects(storage.write("photo", photo), CapturedMediaNotStoredError);
   assert.equal(repository.size, 0);
   assert.equal(provider.entries.size, 0);
 });
@@ -505,7 +504,7 @@ test("flushing waits for issued storage work and keeps storage open", async () =
     await new Promise<void>((resolve) => (releaseWrite = resolve));
     await write(key, value);
   };
-  const saving = storage.write("answer", 42, []);
+  const saving = storage.write("answer", 42);
   let flushed = false;
   const flushing = storage.flush().then(() => (flushed = true));
   await new Promise((resolve) => setImmediate(resolve));

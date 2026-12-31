@@ -1,7 +1,6 @@
 import type { RuntimeScriptStorageEntrySnapshot } from "../../src/index.js";
 import type { PlayerEvent } from "../runtime/runtime-adapter.js";
 import { interpreterEventProblem } from "../../src/runtime/event-validation.js";
-import { movedEntries } from "../../src/storage-slots.js";
 import {
   admitScriptStorageEntries,
   validateScriptStorageEntries,
@@ -415,6 +414,17 @@ export function endsSession(event: PlayerEvent): boolean {
   return event.kind === "exit" || event.kind === "runtimeFailure";
 }
 
+/** A stored `text` parsed as a JSON object, or `text` itself where it is none: the reader that takes it refuses it. */
+export function storedObject(text: string): object | string {
+  try {
+    const value: unknown = JSON.parse(text);
+    return typeof value === "object" && value !== null ? value : text;
+  } catch (error) {
+    if (error instanceof SyntaxError) return text;
+    throw error;
+  }
+}
+
 // A reference as `CapturedMediaStore` hands it out (`captured-media.ts`), anywhere in JSON text.
 const REFERENCES_IN_TEXT =
   /captured-media:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:[1-9][0-9]{0,15}/gu;
@@ -742,8 +752,7 @@ function importGuardedStorage(
   return {
     scope: provider.scope,
     load: () => provider.load(),
-    write: (key, value, others) => provider.write(key, value, others),
-    move: (moves) => provider.move(moves),
+    write: (key, value) => provider.write(key, value),
     replace: (entries) => imports.replaceValues(provider.scope, entries),
     clear: () => imports.replaceValues(provider.scope, []),
   };
@@ -808,14 +817,12 @@ function writtenEntries(
   entries: readonly RuntimeScriptStorageEntrySnapshot[],
   key: string,
   value: RuntimeScriptStorageEntrySnapshot["value"] | null,
-  others: readonly string[],
 ): RuntimeScriptStorageEntrySnapshot[] {
-  const gone = new Set([key, ...others]);
-  const rest = entries.filter((entry) => !gone.has(entry.key));
-  if (value === null) return rest;
+  const others = entries.filter((entry) => entry.key !== key);
+  if (value === null) return others;
   const entry = { key, value };
   checkedEntries([entry]);
-  return [...rest, entry];
+  return [...others, entry];
 }
 
 /** Stored values when they are valid script storage; they come from storage, so they are checked on every read. */
@@ -1088,9 +1095,7 @@ export function memoryKeptRoomStore(): KeptRoomStore {
     values: (scope) => ({
       scope,
       load: async () => room(scope),
-      write: async (key, value, others) =>
-        void rooms.set(scope, writtenEntries(room(scope), key, value, others)),
-      move: async (moves) => void rooms.set(scope, [...movedEntries(room(scope), moves)]),
+      write: async (key, value) => void rooms.set(scope, writtenEntries(room(scope), key, value)),
       replace: async (entries) => {
         checkedEntries(entries);
         room(scope);
@@ -1762,9 +1767,7 @@ function indexedDbRoomStore(database: IDBDatabase): KeptRoomStore {
             },
           ),
         ),
-      write: (key, value, others) =>
-        changeValues(scope, (values) => writtenEntries(values, key, value, others)),
-      move: (moves) => changeValues(scope, (values) => [...movedEntries(values, moves)]),
+      write: (key, value) => changeValues(scope, (values) => writtenEntries(values, key, value)),
       replace: (entries) => {
         checkedEntries(entries);
         return changeValues(scope, () => [...entries]);

@@ -108,9 +108,7 @@ test("three dots are told as what they are read as, and never to be rounded", ()
 test("the warning takes no code from another message's advice", () => {
   const messages = read("let r = 0..0\nr = 5").map(([, , message]) => message!);
   assert.ok(
-    messages.some((message) =>
-      message.endsWith("put the type before '=' in the declaration, as in ': range | integer'."),
-    ),
+    messages.some((message) => message.endsWith("declare it as 'let r: range | integer = 0..0'.")),
     messages.join("\n"),
   );
 });

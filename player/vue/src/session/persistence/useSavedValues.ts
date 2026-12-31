@@ -25,7 +25,6 @@ import {
 import { RETIRED, type InputSectionHost } from "../runtime-input";
 import { validateScriptStorageEntries } from "../../../../../src/runtime/host-data/script-storage.js";
 import { serializableEquals } from "../../../../../src/runtime/values/serializable-values.js";
-import { movedEntries, storageSlots, type StorageSlots } from "../../../../../src/storage-slots.js";
 import type {
   RuntimeScriptStorageEntrySnapshot,
   SerializableRuntimeValue,
@@ -71,8 +70,6 @@ interface SavedValuesHost {
   readonly activation: () => Readonly<Ref<{ readonly kind: "start" | "continue" } | null>>;
   /** Whether a Start or Continue is beginning, read when used. */
   readonly beginning: () => Readonly<Ref<boolean>>;
-  /** Where the shown session's release, or that of the Start offered, has each saved value, read when used. */
-  readonly slots: () => StorageSlots | null;
 }
 
 export function useSavedValues({
@@ -90,7 +87,6 @@ export function useSavedValues({
   inspecting,
   activation,
   beginning,
-  slots,
 }: SavedValuesHost) {
   // This module owns the saved data's revision: it moves once for each change the route reports landed on the route
   // shown (`whenLanded`), whether or not the work that issued it still owns the page, and once for each fresh read
@@ -107,13 +103,8 @@ export function useSavedValues({
   const scriptStorage: ScriptStorageProvider | undefined = storageProvider && {
     scope: storageProvider.scope,
     load: () => storageProvider.load(),
-    write: (key, value, others) =>
-      whenStored(storageProvider.write(key, value, others), () => noteStored(key, value, others)),
-    move: (moves) =>
-      whenStored(storageProvider.move(moves), () => {
-        if (storedEntries.value !== null)
-          storedEntries.value = movedEntries(storedEntries.value, moves);
-      }),
+    write: (key, value) =>
+      whenStored(storageProvider.write(key, value), () => noteStored(key, value)),
     replace: (entries) =>
       whenStored(storageProvider.replace(entries), () => {
         if (storedEntries.value !== null) storedEntries.value = [...entries];
@@ -214,11 +205,11 @@ export function useSavedValues({
   // script. A write the script issues while an edit is being stored settles as usual first.
   let editChain: Promise<unknown>;
   /** Puts a stored value into `storedEntries`, as the provider now holds it; see `scriptStorage`. */
-  function noteStored(key: string, value: SerializableRuntimeValue, others: readonly string[]) {
+  function noteStored(key: string, value: SerializableRuntimeValue) {
     const entries = storedEntries.value;
     if (entries === null) return;
-    const rest = entries.filter((entry) => entry.key !== key && !others.includes(entry.key));
-    storedEntries.value = value === null ? rest : [...rest, { key, value }];
+    const others = entries.filter((entry) => entry.key !== key);
+    storedEntries.value = value === null ? others : [...others, { key, value }];
   }
   // When and how often Debug changed the shown session's saved values, as its marks say (the host counts each edit it
   // applied).
@@ -236,15 +227,6 @@ export function useSavedValues({
   // Edits that wait for the session's write to settle; each published session or new run wakes them to look again.
   const writeSettledWaiters = new Set<() => void>();
 
-  /**
-   * The saved values as stored now, read freshly through the provider in issue order and made whole as a session reads
-   * them (#4130), each under the key that the shown release has it under: what the next Start reads.
-   */
-  async function readSavedData(): Promise<readonly RuntimeScriptStorageEntrySnapshot[]> {
-    if (!scriptStorage) throw new Error("This script keeps no saved data.");
-    const entries = admittedStorageEntries(await scriptStorage.load());
-    return movedEntries(entries, slots()?.moves(entries.map(({ key }) => key)) ?? []);
-  }
   /**
    * Changes one saved value for Debug: `value: null` deletes the key. `expected` is the value the editor started from,
    * `undefined` for a new key; a saved value that changed meanwhile is reported, not overwritten. The edit is stored
@@ -298,7 +280,7 @@ export function useSavedValues({
     }
     let current: readonly RuntimeScriptStorageEntrySnapshot[];
     try {
-      current = await readSavedData();
+      current = admittedStorageEntries(await scriptStorage.load());
     } catch {
       return failed("This browser's saved data can't be read.");
     }
@@ -313,7 +295,7 @@ export function useSavedValues({
     scriptWritesStored.add(stored);
     try {
       try {
-        await scriptStorage.write(key, value, slots()?.otherRows(key) ?? []);
+        await scriptStorage.write(key, value);
       } catch {
         return failed("The change could not be saved in this browser. Nothing changed.");
       }
@@ -424,16 +406,6 @@ export function useSavedValues({
     };
   }
   const editsInFlight = ref(0);
-  /**
-   * Moves the stored values that stand elsewhere than in the slots of a session about to show, so that a later release
-   * finds them under another name (V30 §14). Nothing waits for it: a save takes the other rows of its key away itself,
-   * and what a refused move leaves moves at the next Start.
-   */
-  function placeValues({ keys }: PlayerSession): void {
-    if (!scriptStorage || storedEntries.value === null) return;
-    const moves = storageSlots(keys).moves(storedEntries.value.map(({ key }) => key));
-    if (moves.length > 0) void scriptStorage.move(moves);
-  }
 
   return {
     scriptStorage,
@@ -445,11 +417,9 @@ export function useSavedValues({
     scriptStorageOptions,
     clearing,
     importing,
-    placeValues,
     debugEdits,
     liveSession,
     scriptSaving,
-    readSavedData,
     editSavedData,
     canClearScriptStorage,
     clearScriptStorage,
@@ -471,8 +441,7 @@ export function useSavedValues({
           const flight = `${sessionGeneration}:${write.actionId}`;
           if (writesInFlight.has(flight)) return;
           writesInFlight.add(flight);
-          const others = storageSlots(current.keys).otherRows(write.key);
-          void scriptStorage.write(write.key, write.value, others).then(
+          void scriptStorage.write(write.key, write.value).then(
             () => yieldThenReport(true),
             () => yieldThenReport(false),
           );

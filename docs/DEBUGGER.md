@@ -210,9 +210,6 @@ host persists script storage. Where it runs, [Rewind](#rewind) runs while both s
   dict's members, 20 at a time, as one flat outline. Text stays text: when it has the exact shape of a photo
   reference, a thumbnail beside it shows the photo this browser saved under it, read only once it is in view, or says
   No saved photo. Each such reference also appears once under Photo references with the keys whose values contain it.
-  A key with a lasting ID (V30 §14) shows once, by the name it has in the script now and with the value the next Start
-  loads, and Add a value takes that name. A key that ends like one with an ID, but with no ID of the script, shows as it
-  is stored, with "No lasting ID of this Tease matches this key."
   The tab reads the saved values freshly when it opens, after this Playroom saved, cleared, or imported them, after
   another tab of this browser changed this script's values, and on Refresh. The running session keeps the copy it
   loaded at Start, apart from its own edits:

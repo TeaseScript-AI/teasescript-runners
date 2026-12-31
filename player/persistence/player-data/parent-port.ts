@@ -28,7 +28,6 @@ import {
   digestOf,
   keepCandidate,
   Refused,
-  type SaveAdmission,
   stageCandidate,
   valueCandidate,
 } from "./candidate.js";
@@ -56,7 +55,7 @@ import { randomUuid } from "../../media/captured-media.js";
 interface Bound {
   readonly scope: Scope;
   readonly lifetime: Lifetime;
-  readonly build: BuildAuthority & SaveAdmission;
+  readonly build: BuildAuthority;
   readonly data: PlayerData;
   readonly admit: () => void;
   readonly page: ParentPage;
@@ -129,8 +128,8 @@ const NO_PAGE: ParentPage = {
 };
 
 /**
- * A write as it arrived: its claims, what its transaction needs prepared (a stage's bytes, a keep's save check, which
- * may read the debug table), the transaction, and what ends with its answer.
+ * A write as it arrived: its claims, what its transaction needs prepared (a stage's bytes), the transaction, and what
+ * ends with its answer.
  */
 interface Prepared {
   readonly claims: Claims;
@@ -156,7 +155,7 @@ const WRITES: { readonly [M in Mutation]: (bound: Bound, payload: Payload<M>) =>
         session: true,
         selects: [...candidate.required, ...candidate.named],
       }),
-      ready: candidate.checked,
+      ready: Promise.resolve(),
       async write() {
         const expected = admitted(bound, payload.kind);
         // An append names the revision it follows, which must be the one the lifetime owns.
@@ -191,7 +190,6 @@ const WRITES: { readonly [M in Mutation]: (bound: Bound, payload: Payload<M>) =>
     const candidate = valueCandidate(payload);
     return {
       claims: claims(payload.operationId, {
-        // (a room writes a key under its slot alone, so `others` are no other write's)
         valueKey: payload.key,
         selects: [...candidate.required, ...candidate.named],
       }),
@@ -199,11 +197,6 @@ const WRITES: { readonly [M in Mutation]: (bound: Bound, payload: Payload<M>) =>
       write: () => data.writeValue(scope, lifetime, payload.operationId, candidate),
     };
   },
-  "values.move": ({ scope, lifetime, data }, { operationId, moves }) => ({
-    claims: claims(operationId, { values: true }),
-    ready: Promise.resolve(),
-    write: () => data.moveValues(scope, lifetime, operationId, moves),
-  }),
   "media.stage": ({ scope, lifetime, data }, payload) => {
     const candidate = stageCandidate(payload);
     // Awaited by the transaction's caller; one refused before it is not.
@@ -289,7 +282,7 @@ export async function clearConfirmed(
   data: PlayerData,
   scope: Scope,
   lifetime: Lifetime,
-  build: BuildAuthority & SaveAdmission,
+  build: BuildAuthority,
   operationId: string,
   digest: string,
   review: ClearReviewed,
@@ -310,16 +303,18 @@ export async function clearConfirmed(
 
 /**
  * Clear's review of `scope` (78852 on #5800): its revisions, and whether the Playroom offers Continue for the session
- * selected now, as it decides it on `build`: one of this build, not ended by its events, whose save `build` admits as
- * a restore and whose session did not end there.
+ * selected now, as it decides it on `build` (`keptOffer`).
  */
 export async function clearReview(
   data: PlayerData,
   scope: Scope,
-  build: BuildAuthority & SaveAdmission,
+  build: BuildAuthority,
 ): Promise<ClearReviewed> {
   const { reviewed, session } = await data.selectedForClear(scope);
-  return { ...reviewed, continueOffered: await continuable(build, session) };
+  return {
+    ...reviewed,
+    continueOffered: continuable(build, scope.room, reviewed.keptRevision, session),
+  };
 }
 
 export interface FramePort {
@@ -394,7 +389,7 @@ export function admitFrame(
   frameOrigin: string,
   scope: Scope,
   epoch: number,
-  build: BuildAuthority & SaveAdmission,
+  build: BuildAuthority,
   data: PlayerData,
   lifetime: FrameLifetime,
   page: ParentPage = NO_PAGE,
@@ -711,7 +706,6 @@ const MUTATIONS: ReadonlySet<Operation> = new Set<Mutation>([
   "keep",
   "session.discard",
   "values.write",
-  "values.move",
   "media.stage",
   "media.release",
   "saved.clear",

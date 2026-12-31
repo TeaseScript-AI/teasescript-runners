@@ -238,7 +238,7 @@ async function browser() {
     session: async (scope) => holds.room.pass(await innerRooms.session(scope)),
   };
   const provider = (scope: string) => createLocalScriptStorage(storage, scope);
-  for (const scope of [SHOWN, OTHER, NEW]) await provider(scope).write("score", 1, []);
+  for (const scope of [SHOWN, OTHER, NEW]) await provider(scope).write("score", 1);
   const savedData = browserSavedData(storage, repository, kept, idle);
   return {
     storage,
@@ -472,7 +472,7 @@ test("a kept-session read answered after a session import leaves the imported se
   stubBrowser(context);
   // The exported session read score 5; this browser's own kept session read score 1.
   const elsewhere = await browser();
-  await elsewhere.provider(SHOWN).write("score", 5, []);
+  await elsewhere.provider(SHOWN).write("score", 5);
   await keepAtFirst(context, elsewhere);
   const exporting = page(context, elsewhere);
   await exporting.host.loadScriptStorage();
