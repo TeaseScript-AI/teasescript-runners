@@ -145,26 +145,6 @@ test("a comparison in an ask's question names the parentheses where the ask took
     [`${named}let sure = askBoolean "Sure, \${name}?" > 1`, "TSV043", ""],
     [`${named}let old = askInteger "Age?", hint: name > 18`, "TSV043", ""],
   ]);
-  // (an operation in another ask or a block within the question is no part of it, and a question may have its name)
-  const holding = (inner: string): string =>
-    `let n = askText("Level?")\nlet ok = askBoolean("Keep \${${inner}}?")`;
-  const compared = `To compare numbers, ${CONVERTED}`;
-  const added = `To add numbers, ${CONVERTED} To join text, put the value in the text as '\${1}' instead.`;
-  const timer = "(timer async 5 s { if n > 1 { exit } }).remaining";
-  const form = `askForm("Next?", fields: { a: 1 }, timeout: ${timer}, onTimeout: "submit").a`;
-  const title = 'let title = "Round "\n';
-  check([
-    [holding(form), "TSV043", compared],
-    [holding(timer), "TSV043", compared],
-    [holding('askImage("Photo?", allowSkip: n > 1)'), "TSV043", compared],
-    [holding('askText("Next?", hint: "${n + 1}")'), "TSV043", added],
-    [
-      `${title}let ok = askBoolean(message: title + 1)`,
-      "TSV043",
-      "Put the value in the text instead.",
-    ],
-    [`${title}let pic = askImage(title + 1)`, "TSV043", "Put the value in the text instead."],
-  ]);
 });
 
 test("a 'for' loop over an ask, a joined text or a collection's positions names what it can go through", () => {

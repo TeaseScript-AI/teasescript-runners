@@ -1,8 +1,7 @@
-import type { Expression, InteractionExpression, Program } from "../../../ast.js";
+import type { BinaryExpression, InteractionExpression, Program } from "../../../ast.js";
 import { expressionParts } from "../../../expression-children.js";
 import { someNode } from "../../../project-globals.js";
 import type { SourceSpan } from "../../../source.js";
-import { questionOperations } from "./operand-roles.js";
 
 // An ask without parentheses takes the rest of its expression (V30 §20), so what its author meant to do with the answer
 // became a part of the ask.
@@ -62,13 +61,22 @@ const siteKey = ({ start, end }: SourceSpan): string => `${start.offset}:${end.o
 export function programAsks(program: Program): ProgramAsks {
   const found = new Map<string, CompactAsk>();
   const places = new Map<string, AskPlace>();
+  // (an ask in another's question, whose own question was read with that one)
+  const nested = new Set<object>();
   someNode(program, (node) => {
-    // EVIDENCE: invariant: a parser-owned node is read here only by the kind of an ask, which names its interface.
-    const ask = node as Expression;
-    for (const { span } of questionOperations(ask)) places.set(siteKey(span), "inside");
-    // (an `askImage(...)` has its parentheses)
-    if (ask.kind !== "interactionExpression") return false;
+    if (node.kind !== "interactionExpression") return false;
+    // EVIDENCE: invariant: a parser-owned node whose kind is `interactionExpression` is one.
+    const ask = node as InteractionExpression;
     const { question } = ask;
+    if (question !== null && !nested.has(ask))
+      someNode(question, (part) => {
+        if (part.kind === "interactionExpression") nested.add(part);
+        if (part.kind === "binaryExpression") {
+          // EVIDENCE: invariant: a parser-owned node whose kind is `binaryExpression` is one.
+          places.set(siteKey((part as BinaryExpression).span), "inside");
+        }
+        return false;
+      });
     const parts = expressionParts(ask);
     let end = (ask.speaker?.span ?? ask.commandSpan).end.offset;
     for (const part of parts) end = Math.max(end, part.span.end.offset);
