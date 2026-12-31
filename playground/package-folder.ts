@@ -1,4 +1,4 @@
-import { lstat, readdir, readFile, stat } from "node:fs/promises";
+import { lstat, open, readdir, readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import type { ProjectSourceFile } from "../src/compiler.js";
 import type { ProjectImageFile } from "../src/image-catalog.js";
@@ -49,6 +49,9 @@ const UTF8 = new TextDecoder("utf-8", { fatal: true });
 
 /** How many files a scan reads at a time: each one under way holds its bytes and a file handle. */
 const READ_TOGETHER = 16;
+
+/** How much of an image is read first: in most photos the image data begins before it ends. */
+const IMAGE_START_BYTES = 4 * 1024;
 
 /** What a scan found in one file: what the catalog lists of it, or why it cannot be read. */
 type Found =
@@ -140,10 +143,10 @@ export class PackageFolder {
     try {
       result =
         tagsFile === sidecar
-          ? await this.#read(sidecar, readXmpPacketKeywords)
+          ? await this.#read(sidecar, async (file) => readXmpPacketKeywords(await readFile(file)))
           : extension === ".svg"
             ? SIDECAR_ONLY
-            : await this.#read(path, readImageXmpKeywords);
+            : await this.#read(path, imageKeywords);
     } catch (error) {
       // An image whose sidecar cannot be opened still loads, without tags.
       return tagsFile === sidecar
@@ -164,7 +167,7 @@ export class PackageFolder {
 
   async #read(
     path: string,
-    reader: (bytes: Uint8Array) => XmpKeywordsResult,
+    reader: (file: string, size: number) => Promise<XmpKeywordsResult>,
   ): Promise<XmpKeywordsResult> {
     const file = join(this.root, path);
     const information = await stat(file);
@@ -174,9 +177,30 @@ export class PackageFolder {
     const version = `${information.ino}:${information.size}:${information.mtimeMs}:${information.ctimeMs}:${information.mode}`;
     const cached = this.#cache.get(path);
     if (cached?.version === version) return cached.result;
-    const result = reader(await readFile(file));
+    const result = await reader(file, information.size);
     this.#cache.set(path, { version, result });
     return result;
+  }
+}
+
+/**
+ * The keywords embedded in an image, from its start alone where the answer is there. The reader walks an image from its
+ * start and calls one that ends after its signature (12 bytes at most) but too early `invalid`, so any other answer is
+ * that of the whole image. `size` only says which starts to try: the file may have been replaced since.
+ */
+async function imageKeywords(path: string, size: number): Promise<XmpKeywordsResult> {
+  const file = await open(path);
+  try {
+    for (let length = IMAGE_START_BYTES; length < size; length *= 8) {
+      const start = Buffer.allocUnsafe(length);
+      const { bytesRead } = await file.read(start, 0, length, 0);
+      if (bytesRead < length) break;
+      const result = readImageXmpKeywords(start);
+      if (result.kind !== "invalid") return result;
+    }
+    return readImageXmpKeywords(await file.readFile());
+  } finally {
+    await file.close();
   }
 }
 
