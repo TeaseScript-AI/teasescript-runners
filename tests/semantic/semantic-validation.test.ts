@@ -354,11 +354,7 @@ test("a protected name where a declaration's name belongs gives its diagnostic w
       assert.deepEqual(result.diagnostics.map(located), expected, source);
       // It is a problem of the names, which leaves the syntax whole, and the name check alone reports it too.
       assert.deepEqual(result.parserDiagnostics, [], source);
-      assert.deepEqual(
-        validateSemantics(parse(source).program).diagnostics.map(located),
-        expected,
-        source,
-      );
+      assert.deepEqual(validateSemantics(parse(source)).diagnostics.map(located), expected, source);
     }
   }
   // A declared speaker `player` has a text of its own, through both.
@@ -372,7 +368,7 @@ test("a protected name where a declaration's name belongs gives its diagnostic w
     ],
   ];
   assert.deepEqual(compileSource(player).diagnostics.map(located), playerText);
-  assert.deepEqual(validateSemantics(parse(player).program).diagnostics.map(located), playerText);
+  assert.deepEqual(validateSemantics(parse(player)).diagnostics.map(located), playerText);
   // A later use that cannot be parsed does not hide it.
   assert.deepEqual(
     compileSource('let timer = 5\nsay "${timer}"\nexit').diagnostics.map(({ code, span }) => [

@@ -37,3 +37,39 @@ test("plan validation takes a release of a version above 0 and a boolean, or nul
     );
   }
 });
+
+test("plan validation takes lastVersion beside a version, or a case's subject before one, and no other comparison", () => {
+  const { plan } = compileSource(
+    '---\nversion: 2\n---\nswitch lastVersion {\n  case "1.5" { say "Hi" }\n}\nexit\n',
+  );
+  const { condition } = plan!.instructions.find((one) => one.kind === "jumpIfFalse")!;
+  const written = JSON.stringify(plan);
+  assert.ok(condition.kind === "binary" && condition.right.kind === "literal");
+  const { left: subject, right: version, span } = condition;
+  const read = { kind: "sessionValue", name: "lastVersion", span };
+  const readInBrackets = { kind: "group", expression: read, span };
+  const old = { ...version, value: "old" };
+  const oldInBrackets = { kind: "group", expression: old, span };
+  const debugMode = { ...read, name: "debugMode" };
+  for (const [valid, left, operator, right, versions] of [
+    [true, subject, "==", version, true],
+    [true, read, "<", version, true],
+    [true, version, ">=", readInBrackets, true],
+    [false, subject, "<", version, true],
+    [false, version, "==", subject, true],
+    [false, read, "<", oldInBrackets, true],
+    [false, read, "<", debugMode, true],
+    [false, read, "<", read, true],
+    [false, version, "<", version, true],
+    [false, read, "+", version, true],
+    [false, read, "<", version, false],
+    [false, version, "<", readInBrackets, undefined],
+    [true, read, "+", version, undefined],
+    [true, version, "<", old, undefined],
+    [false, { ...read, name: "lastSave" }, "+", version, undefined],
+  ] as const) {
+    const comparison = JSON.stringify({ kind: "binary", operator, left, right, versions, span });
+    const text: string = written.replace(JSON.stringify(condition), () => comparison);
+    assert.equal(validateInstructionPlan(JSON.parse(text)).valid, valid, comparison);
+  }
+});

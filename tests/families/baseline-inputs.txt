@@ -203,6 +203,7 @@ src/semantic/diagnostics.ts
 src/semantic/expressions.ts
 src/semantic/header-version.ts
 src/semantic/initialization.ts
+src/semantic/last-version.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts
 src/semantic/owned-storage-key.ts

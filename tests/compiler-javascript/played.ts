@@ -428,6 +428,7 @@ const STATE: Fields = {
   rng: "expire",
   chatPacingSettings: "expire",
   maxCallDepth: "expire",
+  lastVersion: "expire",
   format: "expire",
   version: "expire",
   nextActionId: "expire",

@@ -1169,6 +1169,7 @@
 {"files":[{"path":"main.tease","source":"global a = { b: [10, 20, 30] }\nfunction rhs {\n  a.b = [100, 200, 300]\n  wait 1 s\n  return 5\n}\na.b[1] -= rhs()\nsay a.b, instant\nexit"}],"options":{"globals":["h","g"]}}
 {"files":[{"path":"main.tease","source":"say toNumber(h, default: g), instant\nexit"}],"options":{"globals":["h","g"],"builtins":["hostThing","hostOther"]}}
 {"files":[{"path":"main.tease","source":"say 1 calendar month is integer, instant\nexit"}],"options":{}}
+{"files":[{"path":"main.tease","source":"---\nversion: 2.0.0\n---\nif \"1.5\" > lastVersion {\n  say \"${lastVersion}\", instant\n}\nswitch lastVersion {\n  case \"1.0\", \"2\" { say lastVersion, instant }\n}\nexit"}],"options":{}}
 {"files":[{"path":"main.tease","source":"let n = 0\nrepeat 3 {\n  n = n + 1\n  let y = n * 2\n  say y, instant\n}\nexit"}],"options":{"globals":["h","g"]}}
 {"files":[{"path":"main.tease","source":"let x = [[[1]], [[2], [3]]]\nx[0][x.removeFirst().length][0] += 5\nsay toJson(x, files: false), instant\nexit"}],"options":{"globals":[]}}
 {"files":[{"path":"main.tease","source":"let c = 0\nfunction step {\n  wait 1 s\n  c = c + 1\n  return c\n}\nfunction f(x = step(), y = step()) {\n  return x * 10 + y\n}\nsay f(), instant\nsay f(y: 9), instant\nsay f(5, 6), instant\nexit"}],"options":{"globals":["h"]}}

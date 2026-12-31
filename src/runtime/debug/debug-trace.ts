@@ -1748,8 +1748,8 @@ function argumentKey(callFrameId: number, parameter: string): string {
 
 /**
  * Runtime state that values are read from besides variables: a speaker's properties, a timer, media, or permanent
- * button, the camera view, the catalog of tagged photos, `debugMode`, and each field of the player profile, by its
- * name.
+ * button, the camera view, the catalog of tagged photos, `debugMode`, `lastVersion`, and each field of the player
+ * profile, by its name.
  */
 export function stateKey(
   kind:
@@ -1761,6 +1761,7 @@ export function stateKey(
     | "camera"
     | "photos"
     | "debugMode"
+    | "lastVersion"
     | "playerProfile",
   id: number | string = 0,
 ): string {

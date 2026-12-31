@@ -39,6 +39,10 @@ export const semanticCode = {
   invalidVersion: "TSH017",
   misplacedVersion: "TSH018",
   ownedStorageKey: "TSV087",
+  misplacedLastVersion: "TSV090",
+  comparedVersion: "TSV091",
+  missingVersion: "TSV092",
+  overlappingCase: "TSV048",
   unreadableFile: "TSC011",
 } as const satisfies Record<string, NamePassCode>;
 

@@ -2,6 +2,7 @@ import type { ResumePlace } from "../../plan/instruction-places.js";
 // The generator's output is calls to the runtime library's entries, so their interface is imported, types only, and
 // `entryCode` checks a call against it, within the bound its comment states.
 import type { GeneratedLibrary } from "../../runtime/entries/library.js";
+import type { SessionValueName } from "../../language-facts.js";
 import type { EventHolds } from "../../runtime/debug/event-holds.js";
 import type { StatementStops } from "../../runtime/debug/statement-stops.js";
 import type { PlaceId } from "./model.js";
@@ -107,11 +108,10 @@ const ENTRIES = [
   "copy",
   "release",
   "scope",
-  "debugMode",
 ] as const satisfies readonly (keyof GeneratedLibrary)[];
 
 /** An entry called as `rt.<entry>(K, P, values…)`. */
-export type Entry = Exclude<(typeof ENTRIES)[number], "copy" | "release" | "scope" | "debugMode">;
+export type Entry = Exclude<(typeof ENTRIES)[number], "copy" | "release" | "scope">;
 
 /** Entry `N`'s constant, as its own first parameter declares it. */
 export type Constant<N extends Entry> = Parameters<GeneratedLibrary[N]>[0];
@@ -180,9 +180,9 @@ export function scopeCode(): string {
   return "rt.scope()";
 }
 
-/** `rt.debugMode()`, a read of the session's flag, also without a constant and a place. */
-export function debugModeCode(): string {
-  return "rt.debugMode()";
+/** `rt.debugMode()`, a read of a value the session holds, by the entry of its name; also without a constant and a place. */
+export function sessionValueCode(name: SessionValueName & keyof GeneratedLibrary): string {
+  return `rt.${name}()`;
 }
 
 /**

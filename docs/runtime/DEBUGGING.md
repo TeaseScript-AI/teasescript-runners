@@ -117,7 +117,8 @@ not language; without it every draw is natural and costs one more check.
 ## Debug mode
 
 The protected `debugMode` ([V30 §38](../specifications/accepted-syntaxes-v30.md#debug-mode)) lowers to the plan leaf
-`{ kind: "debugMode" }`, which reads the snapshot's `debugMode` boolean at evaluation, never a compile-time constant.
+`{ kind: "sessionValue", name: "debugMode" }`, which reads the snapshot's `debugMode` boolean at evaluation, never a
+compile-time constant.
 `FreshRuntimeOptions.debugMode` gives it at Start (default `false`); a session's `setDebugMode(enabled)`, a host
 input like a storage edit, changes it between operations. It executes no instruction, emits no event,
 and changes nothing else; setting the value it has changes nothing. A value that is not a boolean is refused

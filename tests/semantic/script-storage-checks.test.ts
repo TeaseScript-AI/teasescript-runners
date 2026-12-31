@@ -511,6 +511,12 @@ test("a member named load or default does not start a nested string in interpola
 test("the key 'lastVersion', written in quotes, is the language's in a save, a load and a delete", () => {
   for (const [line, ...codes] of [
     ['say load(("lastVersion"), default: "1")', "TSV087"],
+    // What such a load would give needs no advice about its default.
+    [
+      'let one = load("lastVersion")\nlet two = load("lastVersion", default: null)',
+      "TSV087",
+      "TSV087",
+    ],
     ['delete "lastVersion"', "TSV087"],
     // The problems of the values beside it are told in the same compile.
     ['save "2.0.0" as "lastVersion"\nsave 1 as 2', "TSV087", "TSV038"],

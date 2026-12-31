@@ -18,7 +18,7 @@ The source-oriented layer includes:
 
 - `lex(...)`;
 - `parse(...)`;
-- `validateSemantics(...)`;
+- `validateSemantics(...)`, of a parsed source with its header;
 - `compileProject(...)` and `compileSource(...)`.
 
 `compileProject(...)` is the normal combined route from the `.tease` files of a package to diagnostics and one compiled

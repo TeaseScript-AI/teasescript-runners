@@ -509,7 +509,7 @@ class SpeakerFlow {
         case "duration":
         case "calendarDuration":
         case "identifier":
-        case "debugMode":
+        case "sessionValue":
         case "playerProfileField":
         case "preparedReference":
         case "list":

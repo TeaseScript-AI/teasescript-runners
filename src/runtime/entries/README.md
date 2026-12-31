@@ -8,8 +8,8 @@ statement that the generator (`src/compiler/javascript/`) emits it: what it admi
 (`src/compiler/javascript/README.md`). What a media, camera view or message handle's method or store does in each state
 is [Handle methods and writes by state](../expression-rules/README.md#handle-methods-and-writes-by-state).
 
-- `library.ts`: `SessionState`, what a session gives the library, `EXIT`, `exit`, `end`, `debugMode` (the session's
-  flag, without a constant and a place), the library made of the
+- `library.ts`: `SessionState`, what a session gives the library, `EXIT`, `exit`, `end`, `debugMode` and `lastVersion`
+  (values the session holds, without a constant and a place), the library made of the
   families below (`RuntimeLibrary`, its `exit` too), and `GeneratedLibrary`, the type of the library a session that
   waits gives its program (`../chain/`). `checkSayStaging`
   (`tests/helpers/generated-play/session-state-contract.ts`) checks rollback and commit for the states a factory

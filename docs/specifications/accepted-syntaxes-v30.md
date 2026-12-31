@@ -4940,18 +4940,17 @@ Rules:
   media. A photo from `takePhoto()` or an image from `askImage(...)` is kept by the Playroom while saved storage
   references it (§33).
 - Storage keys are plain strings.
-- The key `"lastVersion"` is the language's, for the version of a player's save (owner decision, 2026-12-30, #9524).
-  Until that is built, a `save`, `load` or `delete` that names it in quotes is a compile error (`TSV087`).
+- The key `"lastVersion"` is the language's, for the version of a player's save (owner decision, 2026-12-30, #9524). A
+  `load` or `delete` that names it in quotes is a compile error (`TSV087`), and so is a `save` until #9524 builds it.
 - What is stored is found by a lasting ID, with its name as an alias, so that a rename loses nothing, when #9512 and
   #9513 build [ADR 0040](../decisions/0040-lasting-ids-under-names.md) (owner decision, 2026-12-30): a key written as
   text, a file, a function, a class and the fields it keeps, a speaker, and a variable that saves itself. For a key
   worked out in play it is not decided.
 - In a class, not built (#9459), a key such as `"total"` belongs to each thing of the class by itself
   ([ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 5; owner decision, 2026-12-30).
-- `lastVersion`, not built (#9524), is the version of the Tease that the player's save is up to date with, for code that
-  puts an older save right, as in `if lastVersion < "2.0.0" { … }`. `save "2.0.0" as "lastVersion"` says that such an
-  update is done, and it cannot be copied into a variable
-  ([ADR 0043](../decisions/0043-the-version-of-a-tease-and-old-saves.md); owner decisions, 2026-12-30).
+- `lastVersion` is the version of the Tease that the player's save is up to date with
+  ([§41](#the-version-of-a-players-save)). `save "2.0.0" as "lastVersion"`, not built (#9524), says that an update is
+  done ([ADR 0043](../decisions/0043-the-version-of-a-tease-and-old-saves.md); owner decisions, 2026-12-30).
 - A key that the compiler can see is not a string, also inside parentheses, is a compile error (`TSV038`). Other keys
   are checked at runtime and raise `TSR054` if non-string. For `load`, the diagnostic explains:
   `Storage key must be a string. To compare the loaded value, write 'let value: string? = load("k", default: null)', then 'value == null'.`
@@ -7142,6 +7141,7 @@ mod
 clamp
 pi
 debugMode
+lastVersion
 sum
 average
 median
@@ -7474,8 +7474,7 @@ exit
 - `version` is the Tease's own version, which its creator types (owner decision, 2026-12-30, #9524): whole numbers with a
   dot between them, without quotes. It has any number of parts and is above 0. Two versions are compared part by part
   from the left, each part as a whole number, and a part that is not there counts as 0: `10.0.0` comes after `2.0.0`,
-  and `2` is the same version as `2.0.0`. Only `main.tease` gives it; in another file it is an error. Not built: what a
-  script does with it, `lastVersion` (#9524).
+  and `2` is the same version as `2.0.0`. Only `main.tease` gives it; in another file it is an error.
 - `tags` lists the file's tags for selection, separated by commas: a plain tag in quotes, `"chastity"`, or a tag with a
   number without quotes, `punishment: 4` (not `"punishment: 4"`). Behind `tags:` or a comma, a name with a number is a
   tag also on a line of its own; where a field has that name, as in `version: 4`, warning `TSH019` says so.
@@ -7483,6 +7482,37 @@ exit
   and they never affect selection. Surrounding spaces are removed. An empty keyword is error `TSH013`; a keyword listed
   more than once counts once, with warning `TSH014`.
 - The header is metadata, not YAML: indentation has no meaning, and it runs no code and reads no variables.
+
+### The version of a player's save
+
+**Status:** Accepted ([ADR 0043](../decisions/0043-the-version-of-a-tease-and-old-saves.md), owner decisions,
+2026-12-30)
+
+`lastVersion` is the version of the Tease that the player's save is up to date with, for code that puts an older save
+right:
+
+```text
+if lastVersion < "2.0.0" {
+    say "You can earn points now."
+    save 5 as "points"
+}
+```
+
+- It is a protected name, which a script only reads, in any file. It keeps its value for the whole session, also after a
+  `save`. A new player has the Tease's own version; a player whose save no version is known of has `0`, which comes
+  before every version.
+- It stands in four places:
+  - in a comparison (`==`, `!=`, `<`, `<=`, `>`, `>=`), on either side, with a version written in quotes on the other;
+  - as the subject of a `switch` ([§32](#32-switch-statements)) whose case values are such versions;
+  - in a `${...}`;
+  - as what a `say` says.
+- Each comparison, a `case` too, compares two versions as [the header](#file-header) says, and not two texts:
+  `lastVersion == "2.0"` is true at `2.0.0`, and `"9.0.0"` comes before `"10.0.0"`.
+- Compile errors:
+  - `lastVersion` anywhere else, such as in `let from = lastVersion`, where a copy would compare as text (`TSV090`);
+  - a value beside it, or a case value, that is no version in quotes, or one above the Tease's own `version` (`TSV091`);
+  - two case values that are the same version, such as `"2"` and `"2.0"` (`TSV048`);
+  - `lastVersion` in a Tease without a `version`, told once (`TSV092`).
 
 ### Tags
 

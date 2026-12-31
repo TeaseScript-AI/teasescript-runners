@@ -225,13 +225,25 @@ export const LIST_FUNCTIONS = Object.freeze([
 
 export type ListFunctionName = (typeof LIST_FUNCTIONS)[number];
 
+/**
+ * The protected values that the session holds, each with its kind: `debugMode`, the session's Debug state, which only the
+ * host changes (V30 §38), and `lastVersion`, the version of the player's save, which is a text only at the places the
+ * name pass admits (V30 §41). The runtime library has an entry of each name.
+ */
+const SESSION_VALUES = [
+  ["debugMode", "boolean"],
+  ["lastVersion", "string"],
+] as const satisfies readonly (readonly [string, ValueKind])[];
+
+export type SessionValueName = (typeof SESSION_VALUES)[number][0];
+
 const TEASESCRIPT_PROTECTED_ENGINE_NAMES = Object.freeze([
   "player",
   ...RANDOM_FUNCTIONS,
   ...NUMERIC_FUNCTIONS,
   ...LIST_FUNCTIONS,
   "pi",
-  "debugMode",
+  ...SESSION_VALUES.map(([name]) => name),
   ...CONVERSION_FUNCTIONS,
   "fileFromBase64",
   "fileToBase64",
@@ -331,10 +343,14 @@ export const TEASESCRIPT_PROTECTED_TYPE_NAMES: readonly string[] = Object.freeze
 ]);
 
 /**
- * The protected values whose read the collector types from this table by name, each with its kind (V30 §38):
- * `debugMode`, the session's Debug state, which only the host changes. (`pi` is a number literal, `player` a speaker.)
+ * The kind of each protected value that is read by name, for the collector (V30 §38, §41). (`pi` is a number literal,
+ * `player` a speaker.)
  */
-export const BUILT_IN_VALUES: ReadonlyMap<string, ValueKind> = new Map([["debugMode", "boolean"]]);
+export const BUILT_IN_VALUES: ReadonlyMap<string, ValueKind> = new Map(SESSION_VALUES);
+
+export function isSessionValue(name: unknown): name is SessionValueName {
+  return typeof name === "string" && BUILT_IN_VALUES.has(name);
+}
 
 export const CORE_RUNTIME_BUILTINS = Object.freeze([
   ...RANDOM_FUNCTIONS,

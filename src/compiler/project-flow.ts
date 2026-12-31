@@ -83,7 +83,7 @@ export function referencedFiles(
           case "duration":
           case "calendarDuration":
           case "identifier":
-          case "debugMode":
+          case "sessionValue":
           case "playerProfileField":
           case "temporary":
           case "preparedReference":
