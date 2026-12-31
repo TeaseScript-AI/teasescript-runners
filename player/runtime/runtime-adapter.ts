@@ -829,12 +829,14 @@ function afterDraft(
 /**
  * Advances a form field one step: a toggle switches, a cycle shows its next option, wrapping around, and a typed field
  * opens in the composer. Each edit names what it selects, so a repeated report changes nothing more. `draft` is the
- * composer's text, which the field being edited takes first.
+ * composer's text, which the field being edited takes first. With `option`, the field shows that option instead of its
+ * next one; the engine refuses an index the field does not have.
  */
 export function stepPlayerRuntimeFormField(
   session: PlayerRuntimeSession,
   fieldId: string,
   draft?: string,
+  option: number | null = null,
 ): FormControlResult | null {
   return afterDraft(session, draft, (current) => {
     const action = activeInteraction(current.state);
@@ -843,6 +845,12 @@ export function stepPlayerRuntimeFormField(
     const field = action.ui.fields[index];
     const value = action.form.values[index];
     if (field === undefined) return null;
+    if (option !== null)
+      return updatePlayerRuntimeInteraction(current, action, {
+        kind: "select",
+        fieldId,
+        optionIndex: option,
+      });
     if (field.kind !== "boolean" && field.kind !== "cycle")
       return updatePlayerRuntimeInteraction(current, action, { kind: "edit", fieldId });
     let optionIndex: number;

@@ -354,7 +354,15 @@ a form written with `cancel:` follow them, without a count of the answers: each 
 scroll region of its own: the conversation scrolls it, however long (#6991). A toggle is a Playroom action button with
 toggle semantics (`aria-pressed`), its label behind a check or cross mark that alone shows whether it is on; like any
 action button, it looks pressed in only while held (Owner decision on #512, 2026-10-09). With authored options it shows
-`label: option` instead of the mark. A cycle shows `label: option` with a cycle mark, and a press shows the next option.
+`label: option` instead of the mark. A cycle shows `label: option`. With two options it has a cycle mark, and a press
+shows the other. With more, the first press opens the list of them out of the button, in the button's own material,
+ticks the option shown and changes no answer; the list leaves the button free, and with it open a press shows the next
+option and moves the tick. Choosing an option sets it and closes the list; a press outside, Escape or Tab closes it and
+keeps the answer. The list covers part of the form and moves nothing (Owner decision, 2026-12-30; #9554). It stands
+above its button, below where there is no room, more than five options in two columns, read down and then across; one
+longer than the screen scrolls, its ticked option in view and a shadow at each edge that has more options beyond it.
+With the list open, the arrow keys, Home and End move over the options, Enter and Space choose one, or on the button
+take the next, and with fewer than ten options each has its digit, shown to a keyboard player.
 A toggle or cycle keeps the width of the widest it can show, so a press moves no button (Owner decision, 2026-10-07;
 #6991). The shown option's authored colour wins over the field's; the submit button takes its own. A typed field shows
 `label: value`, or `Set…` (`Not set` when optional) without one; activating it opens it in the composer, which takes the
@@ -362,8 +370,9 @@ field's name, its `hint:` as the input hint (`label…` by default), and the num
 of its kind, with the field's text selected so typing replaces it and Enter keeps it. The edited field stays pressed in
 and is marked current. Enter commits it, the field read-only but not greyed until the form took it, and returns focus to
 the field's button; a refused answer keeps the text with the composer notice. While a field is edited, **Back** (and
-Escape in the input) closes it and drops the text, and **Clear** leaves an optional field without a value; selecting
-another field or submitting first commits the text. A press made before the form answered the one before it still means
+Escape in the input) closes it and drops the text, and **Clear** leaves an optional field without a value; pressing
+another field, also to open its list, or submitting first commits the text; the button pressed keeps the focus, and a
+refused text opens no list. A press made before the form answered the one before it still means
 the field the composer shows: its text never reaches another field, and Enter, Back or Clear then does nothing where that
 field is no longer open (#8157). Every control keeps the action button geometry above, also among 43
 toggles on a phone. An edit is never greyed, goes in the order made, keeps focus on its control, and adds nothing to the
@@ -372,8 +381,8 @@ transcript; submitting adds the player's answer listing every field
 instead of the `›` response marker; screen readers read its plain text. Each cycle line names the option the cycle
 showed, also where several of its options share a value, and a date or time keeps the presentation it was sent in, also
 after a Continue in another language. Exact unambiguous text of one field label or of the submit or cancel button
-activates it from the composer, as for `askChoice`. A form with a time limit closes at it without a transcript line, as
-a `showButton` timeout does.
+activates it from the composer, as for `askChoice`; a cycle's label takes its next option and opens no list. A form with
+a time limit closes at it without a transcript line, as a `showButton` timeout does.
 
 This is distinct from a skippable `say` pacing gate: when no foreground interactive control owns the input, a primary
 click/tap on a message, its speaker avatar, or Playroom background/unused space, or Space with the empty focused composer
