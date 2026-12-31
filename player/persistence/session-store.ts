@@ -48,7 +48,6 @@ export class SessionStore {
   readonly #planToken: string;
   readonly #liveEventSequence: number;
   readonly #historyKey: string;
-  readonly #keys: PlayerSession["keys"];
   readonly #events: PlayerEvent[] = [];
   readonly #entries: PlayerTranscriptEntryPresentation[] = [];
   readonly #rows = new Map<number, number>();
@@ -72,7 +71,6 @@ export class SessionStore {
     this.#planToken = introduction.planToken;
     this.#liveEventSequence = introduction.liveEventSequence;
     this.#historyKey = introduction.historyKey;
-    this.#keys = introduction.keys;
     this.#session = this.#append(introduction, receipt);
   }
 
@@ -167,7 +165,6 @@ export class SessionStore {
       history: view.history,
       missingNames: this.#missingNames,
       historyKey: this.#historyKey,
-      keys: this.#keys,
       liveEventSequence: this.#liveEventSequence,
       events: this.#events,
       transcriptEntries: this.#entries,

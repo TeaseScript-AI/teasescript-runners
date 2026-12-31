@@ -14,7 +14,6 @@ import type {
   LockCall,
   PartCheckPlan,
   PlanSourceLocation,
-  StorageKeyPlan,
   TypeCheckPlan,
   TypePlan,
 } from "./model.js";
@@ -93,28 +92,7 @@ const PART_CHECKS = planPart<readonly PartCheckPlan[]>("partChecks", (owner, err
 export const PLACE = numberOf("place");
 
 /** Beside a name, the ID its source gives it there. */
-const ITS_LASTING_ID = such(text, isLastingId, "must be a lasting ID");
-const LASTING_ID = optional(ITS_LASTING_ID);
-
-/** `InstructionPlan.keys`, as the plan and the table have it. */
-export const STORAGE_KEYS: Part<readonly StorageKeyPlan[]> = such(
-  ordered(
-    list(
-      record({
-        name: such(text, (name) => name !== "", "must have a sign"),
-        lastingId: ITS_LASTING_ID,
-        family: optional(exactly(true)),
-      }),
-    ),
-    (key, before) =>
-      before.name === key.name
-        ? key.family === true && before.family === undefined
-        : before.name < key.name,
-    "must follow the one before it in name order, a whole key before a family",
-  ),
-  (keys) => new Set(keys.map(({ lastingId }) => lastingId)).size === keys.length,
-  "must give each key a lasting ID of its own",
-);
+const LASTING_ID = optional(such(text, isLastingId, "must be a lasting ID"));
 
 /** The checks a stored value has to pass, as the instruction that stores it says. */
 const CHECKS = record({ typeCheck: nullable(TYPE_CHECK), partChecks: nullable(PART_CHECKS) });
@@ -370,7 +348,6 @@ export const TABLE_FACTS = record({
     (type, before) => before.key < type.key,
     "must follow the one before it in key order",
   ),
-  keys: STORAGE_KEYS,
   /** `ResumeLayout.boundaries`. */
   boundaries: ascending(INSTRUCTION),
   /** `ResumeRows.untaken`. */
@@ -382,13 +359,22 @@ export const TABLE_FACTS = record({
 /** What a generated table holds of its plan. */
 export interface TableFacts extends ValueOf<typeof TABLE_FACTS> {}
 
+/** Whether a name of `facts` has a lasting ID. */
+export function holdsLastingIds({ files, variables }: TableFacts): boolean {
+  type File = TableFacts["files"][number];
+  const has = (
+    row: TableFacts["variables"][number] | File["sites"][number] | File["functions"][number],
+  ) => "lastingId" in row;
+  return (
+    variables.some(has) ||
+    files.some(({ sites, functions }) => sites.some(has) || functions.some(has))
+  );
+}
+
 export type SlotRow = ValueOf<typeof SLOTS>[number];
 
 /** What a play reads of its plan: what the table holds, in the plan's one numbering, and what follows from it. */
-export interface ProgramFacts extends Pick<
-  TableFacts,
-  "images" | "release" | "storageTypes" | "keys"
-> {
+export interface ProgramFacts extends Pick<TableFacts, "images" | "release" | "storageTypes"> {
   /** All of `main.tease`, for what belongs to no instruction. */
   readonly mainSpan: PlanSourceLocation;
   /** The names of the globals and speakers a start declares, in order, which no global of the host may have. */

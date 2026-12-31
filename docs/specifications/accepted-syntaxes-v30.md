@@ -2483,43 +2483,9 @@ praise()
   script runs, and a name without one is as good.
 - TeaseScript's tools are to give the IDs, so a creator never types one.
 
-**A storage key** ([§25](#25-persistent-storage-and-keys)) has its ID in the text of its `load`, and the player's value is
-kept under that ID:
-
-```text
-let score = load("points~k3x9m", default: 0)
-save score + 1 as "points"
-
-for name in ["Ann", "Jo"] {
-    let dish = load("dish~m4q8t.${name}", default: 0)
-}
-```
-
-- **Where:** at the end of a key without `${`. In a key with `${`, behind a name before the first one: the ID is then of
-  every key that starts with that fixed part, here `dish.`. At every `load` of the key; a `load` without the ID that
-  another has is a warning. A key that nothing loads has it at its `save`. An ID at a `delete`, at a `save` whose key is
-  loaded, or elsewhere in a key is a compile error, as are two IDs for one key.
-- **Every use finds the value,** by the text in play: a `save`, `load` or `delete` of `"points"`, also with a key worked
-  out in play. A key with an ID of its own goes before the keys of a fixed part, and a longer fixed part before a shorter
-  one.
-- **A text in play that ends on the ID of a storage key in the script** stops the play (`TSR089`), unless it is a key with an ID itself, as
-  a key of a fixed part that ends so.
-- **When a release first gives a key its ID,** or gives one key of a fixed part its own, a Start moves the value from
-  under the name, or from under the ID of that fixed part, to the new ID, over what stands there. The session is then
-  kept with one value for the key, so only a release without the new ID can have written elsewhere since.
-- **What is still lost:**
-  - The value of a player who never played that release, once the key gets another name.
-  - What a page of the release before saves while it is still open beside the new one, where the key gets another name
-    before the next Start; and a value it deletes comes back.
-  - A release without the ID, published again later, does not find what is kept under it.
-  - Two values for one key: when fixed parts that overlap, such as `a.` and `a.b.`, got their IDs in releases that did
-    not know each other's, and a later one has both, a Start can keep the older value. When a fixed part gets the name
-    of another, two values that were separate become one key's. The value under the shorter fixed part wins then.
-- **An error about the ID of a key** asks what had it in the version before, since a script shows only where it is today.
-  An ID that a creator gives another key by hand, at a right place, goes unnoticed: that key then has the value.
-- Other signs behind a `~`, as in `"a~b"`, are signs of the key.
-
-Not built (#9512): what a save of the session does with the IDs of names.
+Not built (#9513, #9512): an ID in the text of a storage key ([§25](#25-persistent-storage-and-keys)), where
+`"points~k3x9m"` is still a key of its own, and what a save does with an ID. Until it does, the compiler carries the IDs
+to the generated code, and the Playroom refuses to play a script that has one.
 
 ### Variables in timer, media, and button blocks
 
@@ -5021,11 +4987,13 @@ delete "player.name"
 
 Deleting an absent key is a no-op.
 
-A `save` or `delete` counts at once: a later `load` in the session sees the change, and the script waits for nothing. A
-host that persists storage keeps the stored values and the player's place in the game in one write, at the moments it
-keeps the session and at its end: both are new, or, where the write fails, both stay as they were, and the script goes on
-([ADR 0032](../decisions/0032-speakers-as-objects.md) decision 9). Without persistent storage, such as in tests or a
-development preview, the values end with the session.
+A write is atomic. Without persistent storage, such as in tests or a development preview, storage is session-local:
+a later `load` in the session sees the saved value at once. When the host persists storage, `save` and `delete` wait
+until the host acknowledges the write, and only a successful write changes what later `load` calls see. A failed write
+keeps the previous value, or leaves the key absent, reports developer warning `TSW014`, and the script continues. A
+timer or media block due while a write waits runs after the write settles, at its own due time.
+[ADR 0032](../decisions/0032-speakers-as-objects.md) decision 9 replaces this for `save` when #7203 builds it: a change
+counts at once in the script, and stored values and the player's place in the game are kept in one write.
 
 Rules:
 
@@ -5054,7 +5022,7 @@ Rules:
 - What is stored is found by a lasting ID, with its name as an alias, so that a rename loses nothing, when #9512 and
   #9513 build [ADR 0040](../decisions/0040-lasting-ids-under-names.md) (owner decision, 2026-12-30): a key written as
   text, a file, a function, a class and the fields it keeps, a speaker, and a variable that saves itself. For a key
-  worked out in play it is not decided. Built for a key written as text ([§14](#lasting-ids)).
+  worked out in play it is not decided.
 - In a class, not built (#9459), a key such as `"total"` belongs to each thing of the class by itself
   ([ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 5; owner decision, 2026-12-30).
 - `lastVersion`, not built (#9524), is the version of the Tease that the player's save is up to date with, for code that

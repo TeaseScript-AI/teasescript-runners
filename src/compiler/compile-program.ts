@@ -19,7 +19,6 @@ import {
   type TypeCheckPlan,
   type PreparedFormShape,
   type StorageTypePlan,
-  type StorageKeyPlan,
 } from "../plan/model.js";
 import { freezeInstructionPlan } from "../plan/freeze.js";
 import { MAIN_FILE_PATH } from "../project-paths.js";
@@ -81,7 +80,6 @@ export function compileStableProject(
   storageTypes: readonly StorageTypePlan[] = [],
   trace: LoweringTrace | null = null,
   coreChecks: CoreRuntimeChecks | null = null,
-  keys: readonly StorageKeyPlan[] = [],
 ): InstructionPlan {
   const instructions: Instruction[] = [];
   const functions: CompiledFunctionDefinition[] = [];
@@ -194,7 +192,6 @@ export function compileStableProject(
     functions,
     instructions,
     storageTypes: storageTypes.map((entry) => ({ key: entry.key, type: entry.type })),
-    keys,
   });
 }
 
