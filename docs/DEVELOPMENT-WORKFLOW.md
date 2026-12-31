@@ -808,7 +808,8 @@ branch is `integration/<owner>-<N>`: `<owner>` the lane's coordinator (`o2`, `o4
 request number of the list's top change. Before the approval, `check` on a list whose changes name no approval yet
 prints the checklist's mechanical items and names what it leaves to whoever lands.
 `assemble` builds the integration pull request from the approved heads, refusing a head no approval names and two
-changes that touch one path unless the later one's head descends from the earlier one's (a stack); `drop` removes a
+changes that touch one path unless the later one's head descends from the earlier one's (a stack) or Git joins them in
+a list that `check` judges as joined (`LINE_LISTS` in `tools/issues/stacks.mjs`); `drop` removes a
 change whose commit fails; `land` merges it with a merge commit, closes each included pull request with "Landed in #M as
 <commit>", and cleans up what it can prove landed: the landed branches deleted on the forge (each deletion logged),
 `in progress` off the closed issues, and the landed `main`'s baseline adopted when the landing moves its baseline key;
@@ -817,7 +818,7 @@ it names what it leaves, always the worktrees on a landed branch, which are thei
 branches, for the landing builder to remove when no other builder works there. `cleanup` runs that part again;
 `tools/issues/land-chain.mjs` runs assemble to land as one background command, limited as
 [Pull requests and rebases](#pull-requests-and-rebases) says.
-Changes that share a path are built and replayed as a stack; `assemble --dry-run` before a batch's replay shows a
+Changes that share another path are built and replayed as a stack; `assemble --dry-run` before a batch's replay shows a
 refusal while it is cheap, which of those changes conflict, and an order to stack them in with the fewest conflicts.
 After a red CI run, the builder reports it and its repair to the coordinator, whose approval must name the repaired
 head, and then runs `land-chain` again with the same list: `assemble` rebuilds the branch under the same pull request,

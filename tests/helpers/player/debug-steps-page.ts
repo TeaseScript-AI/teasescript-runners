@@ -25,6 +25,7 @@ import { compileProject } from "../../../src/compiler.js";
 import type { SerializableRuntimeValue } from "../../../src/index.js";
 import { loadPlayerModule } from "../player-modules.js";
 import type { PlanStart } from "../prepared-plan.js";
+import type { PublishedBuild } from "../../../player/publication/manifest.js";
 import { buildId, buildOfPlan } from "./generated-builds.js";
 import { importStorage } from "./import-storage.js";
 import { inProcessBackend, inProcessLoss, loadTopology } from "./worker-topology.js";
@@ -86,7 +87,7 @@ interface StepsHost {
   loadScriptStorage(): Promise<void>;
   prepareGeneratedPackage(
     id: string,
-    plan: string,
+    named: PublishedBuild,
   ): Promise<{ readonly result: { readonly kind: string; readonly plan?: string } }>;
   prepareScript(plan: string, create: PlanStart): Promise<void>;
   prepare(create: PlanStart): void;
@@ -448,7 +449,7 @@ export async function page(
   shown.active.value = active;
   // Prepared as the page prepares a package, which a replacement connection prepares again.
   const id = buildId(release);
-  const prepared = await player.prepareGeneratedPackage(id, id);
+  const prepared = await player.prepareGeneratedPackage(id, release.named);
   assert.equal(prepared.result.kind, "prepared");
   const plan = prepared.result.plan!;
   await player.loadScriptStorage();

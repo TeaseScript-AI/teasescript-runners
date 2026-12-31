@@ -1,6 +1,5 @@
-import type { CallExpression, Expression, Identifier, InteractionExpression } from "./ast.js";
+import type { Expression, InteractionExpression, Program } from "./ast.js";
 import { conversionWaitsForFiles, isConversion } from "./conversions.js";
-import { namedAskArguments } from "./expression-children.js";
 
 /**
  * Whether an expression is the accepted `takePhoto()` call. It looks like an ordinary call, but it waits for the
@@ -14,39 +13,16 @@ export function isTakePhotoCall(expression: Expression): boolean {
   );
 }
 
-type AskImageCall = CallExpression & {
-  readonly callee: Identifier & { readonly name: "askImage" };
-};
-
 /**
  * Whether an expression is the accepted `askImage(...)` call (V30 §20). Like `takePhoto()` it looks like an ordinary
  * call, but it waits for the player's image and therefore lowers to an interaction.
  */
-export function isAskImageCall(expression: Expression): expression is AskImageCall {
+export function isAskImageCall(expression: Expression): boolean {
   return (
     expression.kind === "callExpression" &&
     expression.callee.kind === "identifier" &&
     expression.callee.name === "askImage"
   );
-}
-
-/** Whether an expression is an ask, `askImage(...)` among them (V30 §20). */
-export function isAsk(expression: Expression): expression is InteractionExpression | AskImageCall {
-  return expression.kind === "interactionExpression" || isAskImageCall(expression);
-}
-
-/**
- * The question of an ask that `isAsk` tells, as `message`, and what the tree keeps as its named arguments; an ask's
- * `hint` or `prefill` that has a field of its own is not among them.
- */
-export function askArguments(
-  ask: InteractionExpression | CallExpression,
-): readonly { readonly name: string; readonly value: Expression }[] {
-  if (ask.kind === "interactionExpression") return namedAskArguments(ask);
-  return ask.arguments.map((argument) => ({
-    name: argument.kind === "namedArgument" ? argument.name.name : "message",
-    value: argument.value,
-  }));
 }
 
 /**
@@ -100,4 +76,25 @@ export function directPasswordField(expression: Expression): InteractionExpressi
   let node = expression;
   while (node.kind === "parenthesizedExpression") node = node.expression;
   return node.kind === "interactionExpression" && node.interactionKind === "password" ? node : null;
+}
+
+/** Whether any of the programs holds a `takePhoto` call with arguments, which joins the image catalog (ADR 0023). */
+export function capturesTaggedPhotos(programs: readonly Program[]): boolean {
+  const work: unknown[] = [...programs];
+  while (work.length > 0) {
+    const value = work.pop();
+    if (value === null || typeof value !== "object") continue;
+    if (Array.isArray(value)) {
+      for (const item of value) work.push(item);
+      continue;
+    }
+    // Spans and positions, the only AST objects without a kind, hold no calls.
+    if (!("kind" in value)) continue;
+    // EVIDENCE: invariant: an object of the parser's tree with a `kind` is a statement, an expression or their part.
+    const node = value as Expression;
+    if (node.kind === "callExpression" && isTakePhotoCall(node) && node.arguments.length > 0)
+      return true;
+    for (const nested of Object.values(value)) work.push(nested);
+  }
+  return false;
 }

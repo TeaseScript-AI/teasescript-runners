@@ -65,8 +65,9 @@ writes code.
 - Before the first queue job, run `node tools/check-changed.mjs --quick`: it runs the fast checks CI runs on your
   changed files and the tool tests that load a tool you changed, and names the slow rest with their commands. Its last
   line names, after `STILL NEEDED`, those your change calls for, such as the held tests it frees: run them before READY
-  with the one command it prints above (`--quick --needed`, which queues them all and waits), since what nobody runs
-  fails first in the landing's CI run. On the LXC it runs its light checks here, and queues
+  with the one command it prints above (`--quick --needed`, which queues them all, with `--quick` itself where it has
+  not passed on these files, and waits), since what nobody runs fails first in the landing's CI run. On the LXC
+  `--quick` runs its light checks here, and queues
   nothing where one fails; else it hands itself to `focused-run`, which runs it on the queue, but for a change of
   documents alone, whose document checks it runs here (its header); the browser smoke runs there only as queue jobs, the
   whole of it with `node tools/player-smoke/queue-smoke.mjs`, and scenarios of your own in Chromium, Firefox and WebKit,
@@ -132,7 +133,10 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
   a change moves where a block may start or Debug stops, with each message's time with `--message-times` where it
   matters when a line is said, not with a harness or hooks of your own; a commit
   that lacks today's probe (a prototype, a build begun before the probe changed) with main's probe and `--tree`, whose
-  queue job `tools/probe.mjs`' header gives, not with the probe's files laid over that commit; compare the
+  queue job `tools/probe.mjs`' header gives, not with the probe's files laid over that commit; show whether a session
+  kept before a change goes on after it with `node tools/probe.mjs --play --saves-from FIRST_TREE <cases.txt>`, which
+  saves each case at its waits on one commit and goes on with another's engine, in the release and the Debug build
+  (`tools/probe/play.mjs`' header gives its queue job), not with a script of your own; compare the
   base's output with the head's with `node tools/probe.mjs --compare-route BASE HEAD`, that the head keeps each plan
   the base makes with `--compare-route --plans-kept BASE HEAD` (a moved refusal does not fail it), the warnings the
   head adds or drops where both plan, by code, place and first words, with `--compare-route --warnings BASE HEAD`

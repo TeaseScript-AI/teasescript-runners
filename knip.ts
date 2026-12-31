@@ -9,6 +9,7 @@ export default {
     "src/index.ts",
     "src/playback.ts",
     "playground/browser.ts",
+    "playground/launch.ts",
     "playground/server.ts",
     "player/engine-bridge/engine.worker.ts",
     "player/vue/index.html",

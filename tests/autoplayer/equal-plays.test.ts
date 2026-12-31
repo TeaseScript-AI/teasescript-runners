@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 
+import { runNode } from "../../autoplayer/both-sets.js";
 import { type Pair, playPair } from "../../autoplayer/equal-plays-job.js";
 import { areEqual, equalityOf, judged } from "../../autoplayer/equal-plays.js";
 
@@ -78,6 +79,14 @@ test("finds two plays of one autoplayer equal, and names the fields and the plac
     told([equal], [planted, third], true),
     /result 1, `findings\[0\]\.message`: "The story's own words\." → "Other words\."\n(?: .*\n)+ {2}- result 2, `findings\[0\]`: \{.*\} → undefined\n/u,
   );
+});
+
+test("ends a play for the time it computes, and not for the time it waits", () => {
+  const [waits, computes] = ["setTimeout(() => {}, 1500)", "for (;;);"].map((script) =>
+    runNode(["--eval", script], 1),
+  );
+  assert.deepEqual([waits!.status, waits!.signal], [0, null]);
+  assert.equal(computes!.status, null);
 });
 
 test("counts a play only where it ended well, and each pair once", () => {

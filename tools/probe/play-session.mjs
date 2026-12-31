@@ -16,11 +16,8 @@ const anyMedia = { capturedMedia: { holds: () => true } };
 const limitScript = new Script("operate()");
 const limitContext = createContext({ operate: null });
 
-/**
- * `(build, one, builtins, restoring) => { lines, end, stored }` over the build at `dist`, `restoring` saving and
- * restoring the session at every wait; `{ limited }` beside the lines so far where the play is too much work.
- */
-export async function playerOf(dist) {
+/** What a play takes of the built engine at `dist`. */
+export async function engineOf(dist) {
   const { captureTemporalContext, DEFAULT_TEMPORAL_CONTEXT, runtimeTimedWork } = await builtModule(
     dist,
     "index.js",
@@ -30,6 +27,23 @@ export async function playerOf(dist) {
     "runtime/chain/session.js",
   );
   const { routeComposerText } = await builtModule(dist, "interaction-completion.js");
+  return {
+    captureTemporalContext,
+    DEFAULT_TEMPORAL_CONTEXT,
+    runtimeTimedWork,
+    createFreshGeneratedSession,
+    restoreGeneratedSession,
+    routeComposerText,
+  };
+}
+
+/**
+ * `(build, one, builtins, restores, later) => { lines, end, stored }` over the engine `own`: `restores()`, asked at each
+ * wait, says whether the session is saved there and restored by `later`, an engine and its build, or left out by its
+ * own; `{ limited }` beside the lines so far where the play is too much work.
+ */
+export function playerOf(own) {
+  const { captureTemporalContext, DEFAULT_TEMPORAL_CONTEXT, createFreshGeneratedSession } = own;
 
   const freshFor = (one) => {
     const fresh = { baseDelayMs: 0, delayPerWordMs: 0, delayPerCharacterMs: 0 };
@@ -46,8 +60,9 @@ export async function playerOf(dist) {
     return fresh;
   };
 
-  return function play(build, one, builtins, restoring) {
+  return function play(build, one, builtins, restores, later = { engine: own, build }) {
     let session = createFreshGeneratedSession(build, freshFor(one), builtins);
+    let engine = own;
     const answers = [...(one.answers ?? [])];
     const lines = [];
     const take = ({ events }) =>
@@ -64,9 +79,14 @@ export async function playerOf(dist) {
       if (shown !== stage) lines.push(`stage: ${shown}`);
       stage = shown;
       if (view.status !== "waiting") return view.status;
-      if (restoring) {
+      if (restores()) {
         try {
-          session = restoreGeneratedSession(build, session.exportSave(), builtins);
+          session = later.engine.restoreGeneratedSession(
+            later.build,
+            session.exportSave(),
+            builtins,
+          );
+          engine = later.engine;
           view = session.view();
         } catch (error) {
           if (error?.name !== "SaveNotAdmitted") throw error;
@@ -115,7 +135,7 @@ export async function playerOf(dist) {
       if (answers.length === 0)
         return `waiting for the player (${action.interactionKind ?? action.kind}), no answer left`;
       const answer = answers.shift();
-      const refusal = reply(session, action, answer, take, routeComposerText);
+      const refusal = reply(session, action, answer, take, engine.routeComposerText);
       if (refusal !== null) lines.push(`answer ${JSON.stringify(answer)} refused: ${refusal}`);
       return undefined;
     };
@@ -124,7 +144,7 @@ export async function playerOf(dist) {
     const passTime = (view, playing) => {
       const now = view.currentSessionTimeMs;
       let to = until ?? Infinity;
-      for (const { deadlineMs } of runtimeTimedWork(view))
+      for (const { deadlineMs } of engine.runtimeTimedWork(view))
         to = Math.min(to, Math.max(deadlineMs, now));
       if (playing.length > 0) to = Math.min(to, now + mediaStepMs);
       for (const { reportedProgressMs, terminalProgressMs } of playing) {
@@ -173,6 +193,14 @@ export async function playerOf(dist) {
     const storage = session.inspectState().state.scriptStorage;
     return { lines, end, stored: storage.length === 0 ? "" : JSON.stringify(storage) };
   };
+}
+
+/** The first line, counted from 1, at which the play `other` differs from `one`, past the lines for its end or what it
+ * stored; null where the two are equal. */
+export function partsAt(one, other) {
+  const most = Math.max(one.lines.length, other.lines.length);
+  for (let at = 0; at < most; at += 1) if (one.lines[at] !== other.lines[at]) return at + 1;
+  return one.end === other.end && one.stored === other.stored ? null : most + 1;
 }
 
 function limited(operate) {

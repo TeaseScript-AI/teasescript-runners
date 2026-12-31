@@ -450,8 +450,8 @@ parent page reads it on load and again at a failed opening's Try again; the pare
 the parent does not answer. The parent page is the Tease's hallway (`ui/playroom-ui/START-RESUME-AND-END-A-SESSION.md`
 "The hallway"), which frames a room only once the player chose Start, Continue or Restart session there, or Debug on in
 the Playroom; the title
-and author it shows, and the errors that keep the Tease from starting, come from the host (on the playground,
-`/dev-package/<id>/hallway.json`, read from what the published script reads). A hosted Playroom's Settings offer the
+and author it shows, and the errors that keep the Tease from starting, come from the host (on the playground, the
+package's [manifest](runtime/FORMATS.md#a-published-tease)). A hosted Playroom's Settings offer the
 saved data's Export and Import; the hosted normal room's Clear is the hallway's, under its Saved data (92775 on #5853).
 The parent shows Export and Import on its own page, above the frame, and asks the Debug room's Clear as well; in the
 Debug room Export and Import take the Playroom's saved data, and an import there leaves the Debug session playing.
