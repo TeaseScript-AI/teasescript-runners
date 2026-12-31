@@ -62,17 +62,14 @@ import { campaignCoverage, jobsOf, lastLine, lines, ranOut, resultsOf } from "./
 
 const COMPILE = fileURLToPath(new URL("apart-compile.mjs", import.meta.url));
 const PLACES = fileURLToPath(new URL("places-apart.mjs", import.meta.url));
-/**
- * The sources a job aims at; the most jobs, since a job can wait an hour for its place; and the sources of one process.
- * In one job 194 sources took 119 s at 40 a process and 725 s at one, most of it loading two compilers (#9638).
- */
-const [PER_JOB, MOST_JOBS, AT_ONCE] = [100, 16, 40];
+/** The sources of one job, and the most jobs: 20 took 41 s, and a job can wait an hour for its place (2026-12-24). */
+const [PER_JOB, MOST_JOBS] = [100, 16];
 /** The wait's bound, which leaves time to say its end before a background command's 55-minute timeout stops it. */
 const WAIT = "50m";
 /** What the set records where no answer differs (`setDifference`). */
 const WORK_ALONE = new Set(["work", "questions"]);
 
-/** The heap in MB each process gets, the replay's (`copies` at 6144, `submit.mjs`), and its job's memory. */
+/** The heap in MB a source's process gets, the replay's (`copies` at 6144, `submit.mjs`), and its job's memory. */
 const ROOM = { copies: [6144, "7G"], other: [2048, "3G"] };
 
 /** Their stack in KB: about what a Worker has, in which the set's replay compiles; Node's main thread has a quarter. */
@@ -228,7 +225,7 @@ export function queued(
   owner,
   commits,
   sources,
-  { dry, for: who, perJob = PER_JOB, atOnce = AT_ONCE },
+  { dry, for: who, perJob = PER_JOB, atOnce = 1 },
 ) {
   return inTemporaryFolder((folder) => {
     const file = path.join(folder, "sources.jsonl");
