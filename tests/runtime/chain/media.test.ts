@@ -309,10 +309,7 @@ test("a play's constant that does not fit its code is a defect at its entry: a p
           );
         },
       });
-    const running = createFreshGeneratedSession(
-      loadBuild(fixture.plan, fixture.table, program),
-      FRESH,
-    );
+    const running = createFreshGeneratedSession(loadBuild(fixture.table, program), FRESH);
     assert.throws(() => running.run(), message, label);
   }
 });

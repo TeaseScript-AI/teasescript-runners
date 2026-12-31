@@ -32,7 +32,7 @@ Standard UI, and custom UI inside a sandboxed cross-origin iframe with an origin
 ([Security](docs/SECURITY.md#playroom-isolation-and-external-data)). Main-site cookies remain host-only and unavailable
 to the Playroom. The parent, Playroom, server, and future integrations exchange
 only selected validated typed plain data. Inside the Playroom boundary the engine runs in a dedicated module Worker that
-owns every plan and session; the page holds published views and host resources
+owns every build and session; the page holds published views and host resources
 ([Runtime](docs/runtime/HOST-INTEGRATION.md#playroom-execution-adapter)).
 
 Package code may use HTML, CSS, canvas, DOM APIs, and optional Shadow DOM only inside that Playroom boundary. It cannot

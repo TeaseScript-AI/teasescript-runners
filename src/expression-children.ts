@@ -37,43 +37,30 @@ export function namedAskArguments(
   ];
 }
 
-/** A part of an ask: its one operand, or as `options` those of all buttons of an `askChoice`, which stand together. */
-export interface AskPart {
-  readonly name: string;
-  readonly operands: readonly Expression[];
-}
-
 /**
- * The parts of an ask in evaluation order: the options of its question's mode as `presentation`, and then each part as
- * written, the question as `message`.
+ * The operands of an ask in evaluation order: the options of its question's mode, then the question, then `hint:` and
+ * `prefill:` in the order they are written, or every named argument of an ask that keeps them. For `askChoice`, the
+ * `prefill:` that follows its options.
  */
-export function askParts(expression: InteractionExpression): readonly AskPart[] {
-  const part = (name: string, operand: Expression | null): readonly AskPart[] =>
-    operand === null ? [] : [{ name, operands: [operand] }];
-  const { presentation, question, hint, prefill, options } = expression;
-  const mode = part("presentation", presentation);
+export function askOperands(expression: InteractionExpression): readonly Expression[] {
+  const presentation = expression.presentation === null ? [] : [expression.presentation];
   if (hasNamedAskArguments(expression))
-    return [
-      ...mode,
-      ...namedAskArguments(expression).flatMap(({ name, value }) => part(name, value)),
-    ];
-  const written = [
-    ...part("message", question),
-    ...(options.length === 0
-      ? []
-      : [{ name: "options", operands: options.map((option) => option.expression) }]),
-    ...part("hint", hint),
-    ...part("prefill", prefill),
-  ];
+    return [...presentation, ...namedAskArguments(expression).map((argument) => argument.value)];
+  const named = [expression.hint, expression.prefill].filter(
+    (operand): operand is Expression => operand !== null,
+  );
+  if (named.length === 2 && named[1]!.span.start.offset < named[0]!.span.start.offset)
+    named.reverse();
   return [
-    ...mode,
-    ...written.sort((a, b) => a.operands[0]!.span.start.offset - b.operands[0]!.span.start.offset),
+    ...presentation,
+    ...(expression.question === null ? [] : [expression.question]),
+    ...named,
   ];
 }
 
-/** Every operand of an ask in evaluation order. */
-export function askOperands(expression: InteractionExpression): readonly Expression[] {
-  return askParts(expression).flatMap((part) => part.operands);
+/** Every operand of an ask in evaluation order: the options of `askChoice` as written, then {@link askOperands}. */
+export function askParts(expression: InteractionExpression): readonly Expression[] {
+  return [...expression.options.map((option) => option.expression), ...askOperands(expression)];
 }
 
 /**
@@ -354,7 +341,7 @@ export function statementExpressions(statement: Statement): readonly Expression[
 
 /** The direct subexpressions of an expression, including interaction operands. */
 export function expressionParts(expression: Expression): readonly Expression[] {
-  if (expression.kind === "interactionExpression") return askOperands(expression);
+  if (expression.kind === "interactionExpression") return askParts(expression);
   if (expression.kind === "showButtonExpression") return showButtonOperands(expression);
   if (expression.kind === "sayExpression") return sayOperands(expression);
   return expressionChildren(expression);

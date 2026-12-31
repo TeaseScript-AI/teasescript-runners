@@ -25,11 +25,12 @@ import { decodeMessage } from "../../player/engine-bridge/transport.js";
 import { type BridgeOps, startBridgeHost } from "../../player/engine-bridge/worker-host.js";
 import { loadWorkerPart } from "../../player/engine-bridge/worker-part.js";
 import { compilePlayerProject } from "../../player/runtime/compile-project.js";
-import { listRandomSites, validateInstructionPlan } from "../../src/index.js";
+import { listRandomSites } from "../../src/index.js";
 import { clockTicket } from "../helpers/clock-ticket.js";
 import { untypedClient } from "../helpers/bridge/untyped.js";
 import type { UntypedClient } from "../helpers/bridge/untyped.js";
 import { buildId, buildsOf, generatedBuildOf } from "../helpers/player/generated-builds.js";
+import { factsOf } from "../helpers/plan-facts.js";
 
 /*
  * The engine bridge over a real worker thread (a separate realm; messages are structured clones): the Worker's
@@ -88,9 +89,6 @@ function prepared(reply: BridgeResult): PrepareResult {
   return reply.result as PrepareResult;
 }
 
-const prepare = async (client: UntypedClient, args: unknown) =>
-  prepared(await client.request("prepare", args));
-
 const SOURCE = [
   "---",
   'title: "Bridge"',
@@ -134,12 +132,11 @@ test("prepare holds a package's build in the Worker and returns its token and me
       assert.equal(result.plan, "p1");
       // A package's title and author are its published script's, which the page reads (`player-published-script`).
       assert.equal(result.identity, null);
-      assert.deepEqual(result.metadata.files, ["main.tease"]);
       assert.deepEqual(result.metadata.stageImages, ["a.png"]);
-      // The main realm's own reading of the same plan, which the Worker reports instead of sending the plan.
+      // The main realm's own reading of the same Tease, which the Worker reports instead of sending its facts.
       assert.deepEqual(
         result.metadata.randomSites,
-        listRandomSites(compilePlayerProject(SOURCE).plan!),
+        listRandomSites(factsOf(compilePlayerProject(SOURCE).plan!)),
       );
       assert.deepEqual(
         [result.metadata.locks, result.metadata.encrypts, result.metadata.camera],
@@ -155,30 +152,6 @@ test("prepare holds a package's build in the Worker and returns its token and me
         assert.ok(!keys(reply).has(key), key);
     },
     [SOURCE_BUILD, PHOTO_BUILD, VIEW_BUILD],
-  );
-});
-
-test("prepare loads a build's plan through the owned loader, with the complete diagnostics of an invalid plan", async () => {
-  const plan = compilePlayerProject(SOURCE).plan!;
-  const broken = JSON.stringify({ ...plan, version: -1, extra: true });
-  // Builds whose plan is invalid, or no JSON: the host reads the plan before the build's table and module.
-  const invalidBuild = { ...SOURCE_BUILD, plan: broken };
-  const unreadableBuild = { ...SOURCE_BUILD, plan: "{" };
-  await withClient(
-    PLAYER_WORKER,
-    async (client) => {
-      // EVIDENCE: fixture: prepare's result is a PrepareResult (player-ops.ts).
-      const invalid = await prepare(client, packageOf(invalidBuild));
-      assert.deepEqual(invalid, {
-        kind: "invalid",
-        errors: validateInstructionPlan(JSON.parse(broken)).errors,
-      });
-      // EVIDENCE: fixture: prepare's result is a PrepareResult (player-ops.ts).
-      const unreadable = await prepare(client, packageOf(unreadableBuild));
-      assert.equal(unreadable.kind, "unreadable");
-      assert.equal((await client.request("teardown", null)).result, null);
-    },
-    [invalidBuild, unreadableBuild],
   );
 });
 
@@ -861,7 +834,7 @@ function hostChild(before: readonly string[], after: readonly string[]): string 
   return child.stdout;
 }
 
-test("the browser Worker's host loads no compiler or language-tooling module until a source is prepared", () => {
+test("the browser Worker's host loads no plan loader, compiler or language-tooling module until a source is prepared", () => {
   const written = hostChild(
     [
       'import { registerHooks } from "node:module";',
@@ -872,11 +845,10 @@ test("the browser Worker's host loads no compiler or language-tooling module unt
   );
   // EVIDENCE: fixture: the child script writes the JSON of a list of URLs.
   const loaded = JSON.parse(written) as string[];
-  assert.ok(loaded.some((module) => module.endsWith("/dist/src/plan/load.js")));
-  // The adapter runs the sessions there, on the playback entry: no compiler comes with it.
+  // The adapter runs the sessions there, on the playback entry: neither a plan's loader nor the compiler comes with it.
   assert.ok(loaded.some((module) => module.endsWith("/dist/player/runtime/runtime-adapter.js")));
   const authoring =
-    /\/dist\/src\/(index|compiler|parser|lexer|semantic|type-checker|language-tooling|source-debug-sidecar|static-types)(\.js$|\/)|\/dist\/src\/(type-inference|editor)\/|\/dist\/player\/runtime\/(compile-project|script-identity)\.js$/;
+    /\/dist\/src\/(index|compiler|parser|lexer|semantic|type-checker|language-tooling|source-debug-sidecar|static-types)(\.js$|\/)|\/dist\/src\/plan\/(load|validation)\.js$|\/dist\/src\/(type-inference|editor)\/|\/dist\/player\/runtime\/(compile-project|script-identity)\.js$/;
   assert.deepEqual(
     loaded.filter((module) => authoring.test(module)),
     [],

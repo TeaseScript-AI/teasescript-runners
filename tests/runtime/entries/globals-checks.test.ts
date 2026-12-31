@@ -10,7 +10,7 @@ import type {
   TypeCheckPlan,
 } from "../../../src/plan/model.js";
 import { validateInstructionPlan } from "../../../src/plan/validation.js";
-import { validatedPlanSha256 } from "../../../src/runtime/debug/source-sidecar.js";
+import { validatedPlanSha256 } from "../../../src/plan/plan-hash.js";
 import { RuntimeFault } from "../../../src/runtime/errors.js";
 import { fromCanonical, toCanonical } from "../../../src/runtime/native/values/codec.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";

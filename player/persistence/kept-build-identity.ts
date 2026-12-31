@@ -28,10 +28,10 @@ export function keptBuildIdentityText(identity: KeptBuildIdentity): string {
   return `{"plan":"${plan}",${revision}"generator":${generator},"runtimeAbi":${runtimeAbi}}`;
 }
 
-/** The identity text a kept session of `build` holds: its code's identity and its plan's revision. */
-export function keptIdentityOf(build: Pick<PlayerBuild, "code" | "plan">): string {
-  const { plan, generator, runtimeAbi } = build.code;
-  return keptBuildIdentityText({ plan, planVersion: build.plan.version, generator, runtimeAbi });
+/** The identity text a kept session of a build holds: its code's identity and its plan's revision. */
+export function keptIdentityOf({ code, planVersion }: Pick<PlayerBuild, "code" | "planVersion">) {
+  const { plan, generator, runtimeAbi } = code;
+  return keptBuildIdentityText({ plan, planVersion, generator, runtimeAbi });
 }
 
 /** The longest identity text: a longer one, such as a plan's JSON, is not parsed. */

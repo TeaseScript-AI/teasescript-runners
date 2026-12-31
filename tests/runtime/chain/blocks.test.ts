@@ -36,7 +36,7 @@ function fresh(
   change: (parts: ReturnType<ProgramFunction<GeneratedLibrary>>) => typeof parts = (parts) => parts,
 ): GeneratedRuntimeSession {
   return createFreshGeneratedSession(
-    loadBuild(fixture.plan, fixture.table, (rt: GeneratedLibrary) => change(fixture.program(rt))),
+    loadBuild(fixture.table, (rt: GeneratedLibrary) => change(fixture.program(rt))),
     options,
   );
 }
@@ -228,10 +228,7 @@ test("the block plays reach the states their fixtures are written for", async ()
   ]);
   const saved = reparked.exportSave();
   assert.equal(
-    restoreGeneratedSession(
-      loadBuild(repark.plan, repark.table, repark.program),
-      saved,
-    ).exportSave(),
+    restoreGeneratedSession(loadBuild(repark.table, repark.program), saved).exportSave(),
     saved,
   );
   assert.deepEqual(said(playOut(fresh(await waitingFixture("block-dispatch")))), [
@@ -316,7 +313,7 @@ test("a settled timer's record stays while its block is queued or runs, though n
 
 test("a creator a queued block holds in a left activation is read back", async () => {
   const fixture = await waitingFixture("block-left-creator");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   const session = fresh(fixture);
   session.run();
   // At 150 ms, before it runs, the kept timer's queued block alone holds the room's left activation.
@@ -413,7 +410,7 @@ test("a block's region returns rt.VOID; a value is a defect", async () => {
 
 test("rt.due answers whether a queued block may start, only at a boundary", async () => {
   const fixture = await waitingFixture("block-dispatch");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   const { state, globals, speakers } = freshGeneratedState(build, FRESH);
   const rt = awaitEntries(
     generatedSessionState(build, state, globals, speakers, ...withHooks(build, speakers)),
@@ -437,7 +434,7 @@ test("rt.due answers whether a queued block may start, only at a boundary", asyn
 
 test("a release answers whether a queued block may start once the answer is no longer held", async () => {
   const fixture = await waitingFixture("ask");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   const { state, globals, speakers } = freshGeneratedState(build, FRESH);
   const rt = interactionEntries(
     generatedSessionState(build, state, globals, speakers, ...withHooks(build, speakers)),
@@ -462,7 +459,7 @@ test("a release answers whether a queued block may start once the answer is no l
 });
 test("a save holds a running block, its parked action and the queue", async () => {
   const fixture = await waitingFixture("block-parks");
-  const build = loadBuild(fixture.plan, fixture.table, fixture.program);
+  const build = loadBuild(fixture.table, fixture.program);
   const session = fresh(fixture);
   session.run();
   session.observeTime(3000);

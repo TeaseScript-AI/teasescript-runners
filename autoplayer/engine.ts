@@ -149,7 +149,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   if (loaded.kind !== "valid") throw new Error("The cached plan does not load.");
   const { plan } = loaded;
   let program: ProgramFunction<GeneratedLibrary> | null = null;
-  const build = loadBuild<GeneratedLibrary>(plan, table, (rt) => {
+  const build = loadBuild<GeneratedLibrary>(table, (rt) => {
     if (program === null) throw new Error("The generated module was not imported.");
     return program(rt);
   });

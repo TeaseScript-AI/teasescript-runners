@@ -133,7 +133,7 @@ test("no false refusal: at every stop of every play on generated code, its save 
     const { plan, build } = await generatedBuild(files);
     const waits = planWaits(plan);
     const rows = resumeRows(plan, waits);
-    const entered = enteredPlaces(planLayout(plan, waits));
+    const entered = enteredPlaces(planLayout(plan, waits), rows);
     // The ask in a loop's condition, whose first choice asks again, is played for its first rounds.
     const looping = Object.values(files)[0]!.startsWith("while askBoolean");
     const result = playStops(
@@ -381,7 +381,7 @@ test("a frame is entered at its region's start, entries, labels, awaits and comp
     "side.tease": 'say "Here.", instant\nend',
   });
   const waits = planWaits(plan);
-  const entered = enteredPlaces(planLayout(plan, waits));
+  const entered = enteredPlaces(planLayout(plan, waits), resumeRows(plan, waits));
   const [main, side] = plan.files;
   const definition = plan.functions[0]!;
   const at = (kind: Instruction["kind"], from = 0): number =>
@@ -418,7 +418,7 @@ test("a second label is entered at a place of its own", () => {
       'global g = 1\nlabel top\nsay "Go.", instant\nlabel next\nsay "Next.", instant\nexit',
   });
   const waits = planWaits(plan);
-  const entered = enteredPlaces(planLayout(plan, waits));
+  const entered = enteredPlaces(planLayout(plan, waits), resumeRows(plan, waits));
   const [main] = plan.files;
   // The startup's `global` puts the start before the entry, which the first label shares; the second has a place of its
   // own.

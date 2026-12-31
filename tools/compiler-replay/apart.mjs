@@ -24,8 +24,6 @@
 // the base alone, `+` on the head alone, and so a check; any other place as `<path>: <base> | <head>`. What it cannot
 // show it says, and counts against the exit status: a source whose runs come out alike now (`ALIKE`), one that shows
 // other parts than the replay recorded (`NOT SHOWN`), and one whose oracle left nodes unanswered (`NOT COMPARED WHOLE`).
-// Of packages that differ in the replay's evidence, it says how many and names the step that shows them
-// (`apart-packages`), but where `--part` or `--sources` is given.
 // A part of the replay that did not run whole is named; the sources of its standing shards are read. The sources that
 // the replay itself did not compare are no differing ones: it counts them by why, and names those that threw on one tree
 // alone, as a throw can be what changed.
@@ -57,10 +55,9 @@ import {
   usage,
 } from "./common.mjs";
 import { kindName, kindsOf, linesNoticed } from "./noticed.mjs";
-import { campaignCoverage, jobsOf, lastLine, lines, ranOut, resultsOf } from "./results.mjs";
+import { campaignCoverage, jobsOf, lines, ranOut, resultsOf } from "./results.mjs";
 
 const COMPILE = fileURLToPath(new URL("apart-compile.mjs", import.meta.url));
-const PLACES = fileURLToPath(new URL("places-apart.mjs", import.meta.url));
 /** The sources of one job, and the most jobs: 20 took 41 s, and a job can wait an hour for its place (2026-12-24). */
 const [PER_JOB, MOST_JOBS] = [100, 16];
 /** The wait's bound, which leaves time to say its end before a background command's 55-minute timeout stops it. */
@@ -77,7 +74,7 @@ const STACK = 3900;
 const NAMED = 12;
 
 /** The runs that stand for a source's, each with the `modes` it stands for: the first of each check and its hashes. */
-export function standing(runs) {
+function standing(runs) {
   const by = new Map();
   for (const { hashes, ...run } of runs) {
     const key = JSON.stringify([run.check, hashes]);
@@ -200,8 +197,6 @@ function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
     file,
     "--in",
     COMPILE,
-    "--in",
-    PLACES,
     "--mem",
     memory,
     "--timeout",
@@ -215,8 +210,7 @@ function submissions(campaign, owner, commits, sources, file, perJob, atOnce) {
 }
 
 /** The file of `sources` that the jobs read: a line for each. */
-export const linesFile = (sources) =>
-  sources.map((source) => `${JSON.stringify(source)}\n`).join("");
+const linesFile = (sources) => sources.map((source) => `${JSON.stringify(source)}\n`).join("");
 
 /** Queues `sources` in `campaign` (`submissions`), for `who`: the jobs' ids, or null where `dry` only prints them. */
 export function queued(
@@ -433,24 +427,6 @@ function changesStep(
   return rows.every(sure) && !open ? 0 : 1;
 }
 
-/** That packages differ in the evidence of the replay `prefix`, which this step does not read, with what shows them. */
-function packagesNote(prefix, owner, { results }) {
-  for (const campaign of [prefix, `${prefix}-evidence`]) {
-    const shards = jobsOf(resultsOf(prefix, { owner, results }), `${campaign}-packages`);
-    const differing = shards
-      .filter(({ record }) => ranOut(record, [0, 1]))
-      .reduce(
-        (sum, { out }) => sum + (lastLine(path.join(out, "packages.log"))?.differing ?? 0),
-        0,
-      );
-    if (differing > 0)
-      return [
-        `packages: ${differing} differ, not shown here: node tools/compiler-replay.mjs apart-packages ${campaign} --owner ${owner}${results === undefined ? "" : ` --results ${quoted(results)}`}`,
-      ];
-  }
-  return [];
-}
-
 export async function apart({ positional: [prefix], options }) {
   const { owner, part, class: wanted, place, sources: file, kind } = options;
   if (
@@ -465,7 +441,6 @@ export async function apart({ positional: [prefix], options }) {
   const campaign = campaignCoverage(prefix, resultsOf(prefix, options), options.replace);
   const sources = await sourcesOf(campaign, options);
   const { chosen, notes, open, whole } = sources;
-  if ((part ?? file) === undefined) notes.push(...packagesNote(prefix, owner, options));
   // (what was asked by name and is not there is no agreement, as `sources` says it)
   const [how, named] =
     file !== undefined ? ["in", file] : place !== undefined ? ["at", place] : ["of class", wanted];
@@ -499,7 +474,7 @@ export async function apart({ positional: [prefix], options }) {
     throw new Usage(`apart: ${prefix}-plan's record names no base and head`);
   if (options["by-change"])
     return changesStep(prefix, owner, commits, sources, { options, again, json, print });
-  ids ??= queued(`apart-${prefix}`, owner, commits, chosen, { dry: options.dry });
+  ids ??= queued(`apart-${prefix}`, owner, commits, chosen, options);
   if (ids === null) return 0;
   if (options.jobs === undefined) raiseReading(prefix, owner, ids);
   const made = rowsOf(`apart-${prefix}`, owner, ids, chosen, {

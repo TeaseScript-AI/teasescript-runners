@@ -1,8 +1,7 @@
 import { RANDOM_DRAW_KINDS, type SemanticRandomDrawKind } from "../language-facts.js";
-import { instructionDraws } from "./instruction-draws.js";
-import { type InstructionPlan, isDeclaration, type PlanSourceLocation } from "./model.js";
+import type { PlanSourceLocation } from "./model.js";
 
-/** A place in the plan where a random draw can happen. */
+/** A place in a script where a random draw can happen. */
 export interface RandomSite {
   /** `path:line:column`, counted from 1. */
   readonly id: string;
@@ -66,18 +65,4 @@ export function randomSites(
 /** The site of a draw at a zero-based line and column of the file at `path`. */
 export function siteId(path: string, line: number, column: number): string {
   return `${path}:${line + 1}:${column + 1}`;
-}
-
-/** Where a random draw can happen in `plan`, a compiled or loaded plan it trusts, in file and source order. */
-export function listRandomSites(plan: InstructionPlan): readonly RandomSite[] {
-  const { files, instructions } = plan;
-  let file = 0;
-  return randomSites(
-    files.map(({ path }) => path),
-    instructions.flatMap((instruction, at) => {
-      while (at >= files[file]!.endInstruction) file += 1;
-      const source = isDeclaration(instruction) ? instruction.file : file;
-      return instructionDraws(instruction).map((draw) => ({ path: files[source]!.path, ...draw }));
-    }),
-  );
 }

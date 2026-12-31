@@ -3,9 +3,9 @@ import {
   instructionOfPlace,
   type ResumePlace,
 } from "../../plan/instruction-places.js";
-import type { InstructionPlan, PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
+import type { PlanSourceLocation, TypeCheckPlan } from "../../plan/model.js";
 import type { Variable } from "../../plan/names.js";
-import { GENERATED_TABLE_VERSION, type GeneratedTable } from "../../plan/generated-table.js";
+import { GENERATED_TABLE_VERSION } from "../../plan/generated-table.js";
 import type { ProgramCall, ProgramFacts, ProgramPlace } from "../../plan/program-facts.js";
 import { readGeneratedTable } from "../../plan/read-program-facts.js";
 import { type PlanRegion, regionNumber, type ResumeRows } from "../../plan/resume-rows.js";
@@ -14,7 +14,6 @@ import type { RegionSlotFacts, VariableSlot } from "../../plan/table-slots.js";
 import { positiveSafeInteger } from "../../session-formats.js";
 import type { SourceSpan } from "../../source.js";
 import { isRecord } from "../../values/records.js";
-import { validatedPlanSha256 } from "../debug/source-sidecar.js";
 import type { Call, Void } from "../entries/await.js";
 import type { Yield } from "../entries/yield.js";
 import { RUNTIME_ABI } from "../entries/abi.js";
@@ -121,8 +120,10 @@ export interface BuildOptions {
 
 export interface GeneratedBuild<Library> {
   readonly facts: ProgramFacts;
-  /** The code a save of this build names: the plan's hash, and the table's generator and interface level. */
+  /** The code a save of this build names, as its table does: its plan's hash, its generator and its interface level. */
   readonly code: SaveCodeIdentity;
+  /** The revision of the plan's format that it was generated from. */
+  readonly planVersion: number;
   readonly program: ProgramFunction<Library>;
   /** Whether its sessions hold `rt.unadmitted`: only for a table that says `unadmitted: "stop"`, which a test asked for. */
   readonly unadmitted: boolean;
@@ -243,7 +244,6 @@ export function regionFacts(
 
 /** `loadBuild` of the generated table that `text` is as JSON: what it parses, nobody else holds. */
 export function loadBuildText<Library>(
-  plan: InstructionPlan,
   text: string,
   program: ProgramFunction<Library>,
   options: BuildOptions = {},
@@ -254,23 +254,22 @@ export function loadBuildText<Library>(
   } catch {
     throw new TypeError("A generated table is JSON.");
   }
-  return loadBuild(plan, table, program, options);
+  return loadBuild(table, program, options);
 }
 
 /**
- * A build of `program` and `given`, its table's JSON, which it takes over; `plan` only says whether the table is of it.
- * The table's form is checked here, before `program` is called, and nowhere else: by `readGeneratedTable`, and the rows
- * of `debug` against its result, by `debugMarks` and `debugEvents`. What that leaves out: `src/plan/README.md`.
+ * A build of `program` and `given`, its table's JSON, which it takes over. A play checks the table's form here alone,
+ * before `program` is called: by `readGeneratedTable`, and the rows of `debug` against its result, by `debugMarks` and
+ * `debugEvents`. What that leaves out: `src/plan/README.md`.
  */
 export function loadBuild<Library>(
-  plan: InstructionPlan,
   given: unknown,
   program: ProgramFunction<Library>,
   options: BuildOptions = {},
 ): GeneratedBuild<Library> {
   refuseOtherInterface(given);
   const { table, facts, debug: debugRows, temporaries } = readGeneratedTable(given);
-  const code = codeOf(plan, table);
+  const { planSha256, planVersion, generator, runtimeAbi } = table;
   const unadmitted = table.unadmitted !== undefined;
   if (unadmitted && options.unadmitted !== "stop")
     throw new GeneratedBuildRefused(
@@ -281,7 +280,8 @@ export function loadBuild<Library>(
   const { rows, places, functions } = facts;
   return {
     facts,
-    code,
+    code: { plan: `sha256:${planSha256}`, generator, runtimeAbi },
+    planVersion,
     // The load reads nothing of the module but the program function it is given.
     program,
     unadmitted,
@@ -331,15 +331,6 @@ function refuseOtherInterface(table: unknown): void {
       "engine interface",
       `The generated table is of version ${version}; this runtime reads version ${GENERATED_TABLE_VERSION}.`,
     );
-}
-
-/** The code a save of `table`'s build names; refuses a table that is not of `plan`. */
-function codeOf(plan: InstructionPlan, table: GeneratedTable): SaveCodeIdentity {
-  const { generator, runtimeAbi } = table;
-  const planHash = validatedPlanSha256(plan);
-  if (table.planSha256 !== planHash)
-    throw new TypeError("The generated table belongs to another plan.");
-  return { plan: `sha256:${planHash}`, generator, runtimeAbi };
 }
 
 /** The places a frame waits at for a host's answer, by how it goes on there. */
