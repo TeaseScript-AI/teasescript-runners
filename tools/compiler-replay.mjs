@@ -34,7 +34,7 @@
 //   node tools/compiler-replay.mjs evidence <base> <head> --owner <owner> [--areas set|""] [--packages <folder>]...
 //     [--two-trees] [--no-checks] [--priority <level>] …
 //     (the set and the packages read the base from an earlier run's results where they fit, but with --two-trees, #7779)
-//     (--packages current: the current set of the converted Teases, tools/compiler-replay/current-set.mjs)
+//     (the converted Teases to give --packages: ~/work/importer-corpus/README.md names the current set's folder first)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs evidence main 9f3c2e1 --owner o4-i4321 --campaign i4321-evidence --dry
 //   node tools/compiler-replay.mjs evidence-report <prefix> --owner <owner> [--json <file>] [--by-change [--jobs <id,id,…>] [--dry]]
 //     reads a campaign `evidence` queued: also which errors and warnings of the packages are new, gone or reworded, by
@@ -80,7 +80,7 @@
 //     (a builder's too, before the approval: LIST's changes may have no "approval" yet, Q-790;
 //     where the batch changes tests/families/, it submits from a checkout of the batch it makes; it prints the
 //     sx-job wait, bound at 55m, to start again in a new background command on NOT ENDED; it can take over ten minutes
-//     itself: run it as a background command too; --packages current: the current set of the converted Teases)
+//     itself: run it as a background command too)
 //     e.g. CASES_JSON=/path/to/corpus-cases.json node tools/compiler-replay.mjs landing-submit /path/to/list.json --owner o4-227 --out ~/work/evidence/o4-227/landing --remote forgejo --dry
 //   node tools/compiler-replay.mjs landing-read <folder> [--ledger '#N'=<owner>/<prefix>|<collect.json>]...
 //     [--packages-ledger '#N'=<owner>/<prefix>|<evidence-report.json>]... [--notes '#N'=<markdown ledger>]...

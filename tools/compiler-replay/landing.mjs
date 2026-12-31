@@ -19,9 +19,7 @@
 // `tests/families/daily-runs.json` names; the daily full run on main runs the rest, `docs/testing/`; `--github`: the
 // areas on GitHub's runners where `sx-fill` takes them, which it prints) under the prefix and, with `--packages`,
 // `evidence <main> <batch> --areas ""` under
-// `<prefix>-evidence`, every job of both at the queue's level landing (#7818), as `--dry` shows (`printDry`). Its first
-// line, before it builds the batch, names those folders and says whether the current set of the converted Teases is
-// among them (`current-set.mjs`, #9671); a folder that is missing or holds no package is refused there (2). A step
+// `<prefix>-evidence`, every job of both at the queue's level landing (#7818), as `--dry` shows (`printDry`). A step
 // that fails while `sx-job status` lists no job of `<prefix>-*`
 // records nothing: the branch it created is deleted again (logged as `landing-cleanup` logs), so the prefix can be
 // submitted again; one that fails with a job queued, or the queue unread, stays recorded. The last line names what was
@@ -39,10 +37,7 @@
 // replay's earlier reading moved to a folder of its prefix there; its second line names a
 // capped replay's cap, the shards it ran none of and how many runs the daily comparison on main owes it (`cappedText`),
 // then a line for each of those runs' rows, by generator, size and check (`dailyLines`, #7282), and a line where a
-// change raises the plan's version, which no comparison counts (`planVersionText`, #8593). Then stand the submission's
-// line of its package folders, dated, with the current set where that is another one now (`packagesSaid`), and how many
-// packages gave no plan on both trees, by why (`planless`): a set gone blind shows there and in no difference (#9671).
-// A change given a
+// change raises the plan's version, which no comparison counts (`planVersionText`, #8593). A change given a
 // `--ledger` of `<owner>/<prefix>` and no `--packages-ledger` has its packages read from that prefix too (#5291);
 // one given a `--packages-ledger` of `<owner>/<prefix>` and no `--ledger` has its set read from that prefix as a ledger
 // for the set alone, as the `evidence` command queues both there (#7801): only where that run's evidence report finds
@@ -102,8 +97,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { DRY_COUNTS, ENDED, ROOT, Usage, casesFile, usage } from "./common.mjs";
 import { cappedText, dailyLines } from "./collect.mjs";
-import { currentSet, packageFolders, packagesLine, packagesSaid } from "./current-set.mjs";
-import { PACKAGES_LACK, foldedModes, planless } from "./evidence-report.mjs";
+import { PACKAGES_LACK, foldedModes } from "./evidence-report.mjs";
 import { manifestPath } from "./evidence-inputs.mjs";
 import { jobsOf, resultsOf } from "./results.mjs";
 import { familiesDiffer } from "./submit.mjs";
@@ -307,10 +301,6 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
     throw new Usage(
       `${file} records list ${record.list} under owner ${record.owner}: use another --out`,
     );
-  const packages = packageFolders("landing-submit", options.packages, ctx.env);
-  const said = packagesLine(packages, ctx.env);
-  const { folder: current = null } = currentSet(ctx.env);
-  ctx.out.write(`${said}\n`);
 
   const assembled = node(ctx, INTEGRATION, ["assemble", list, "--local", "--remote", remote]);
   const built = /^([0-9a-f]{40}) on main ([0-9a-f]{40}),/u.exec(assembled.stdout ?? "");
@@ -397,8 +387,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
     batch,
     prefix,
     level,
-    evidence: packages.length === 0 ? null : `${prefix}-evidence`,
-    packages: { folders: packages, said, current },
+    evidence: options.packages === undefined ? null : `${prefix}-evidence`,
     branch: `replay/${prefix}`,
     cases,
     digest,
@@ -458,7 +447,7 @@ export function landingSubmit({ positional: [list], options }, ctx = context()) 
               "--two-trees",
               "--priority",
               level,
-              ...packages.flatMap((folder) => ["--packages", folder]),
+              ...options.packages.flatMap((folder) => ["--packages", folder]),
             ],
           ],
         ]),
@@ -769,7 +758,6 @@ export async function landingRead({ positional: [folder], options }, given = con
     meant: Object.values(batch.areas ?? {}).some((counts) => counts.unparsed > 0)
       ? await meantUnparsed(ROOT)
       : new Set(),
-    folders: replay.packages && packagesSaid(replay.packages, ctx.env),
   });
   if (other !== undefined) reading.lines.splice(1, 0, other);
   writeFileSync(path.join(folder, "reading.json"), `${JSON.stringify(reading, null, 1)}\n`);
@@ -990,8 +978,7 @@ const some = (names) =>
 
 /**
  * The reading of a batch's reports against the changes' own: `{ lines, remainder, … }`, `remainder` the count of the
- * remainder's items (`landing-read`'s header); `meant` the sources named meant not to parse, by `key`; `folders` the
- * line of the package folders (`packagesSaid`), or none for a replay recorded before #9671.
+ * remainder's items (`landing-read`'s header); `meant` the sources named meant not to parse, by `key`.
  */
 export function readOut({
   replay,
@@ -1008,7 +995,6 @@ export function readOut({
   sources,
   unread = { set: [], packages: [] },
   meant = new Set(),
-  folders,
 }) {
   const cannot = [];
   const notes = [];
@@ -1218,9 +1204,6 @@ export function readOut({
               : `${items.length === 0 ? "none found" : "none found where it could be read"} in ${read.join(", ")}` +
                 (evidence === null ? "; no packages were read" : "")),
         ];
-  const compiles = evidence?.parts?.packages?.compiles ?? {};
-  const compiled = Object.keys(compiles).length;
-  const blind = planless(compiles).map(([kind, labels]) => `${labels.length} ${kind}`);
   const lines = [
     `Landing replay ${replay.prefix}: batch ${replay.batch} on main ${replay.main}` +
       ["set", "packages"]
@@ -1229,14 +1212,7 @@ export function readOut({
         .join(""),
     ...(batch.capped == null ? [] : [cappedText(batch.capped), ...dailyLines(batch.capped)]),
     ...(batch.planVersion == null ? [] : [batch.planVersion]),
-    ...(folders === undefined ? [] : [folders]),
-    ...(compiled === 0
-      ? []
-      : [
-          `packages without a plan on both trees in at least one mode: ${blind.join(", ") || "none"}, ` +
-            `of ${compiled} (one can count under two reasons)`,
-        ]),
-    ...(evidence === null || evidence.parts?.packages?.uncompiled === 0 ? [] : [PACKAGES_LACK]),
+    ...(evidence === null ? [] : [PACKAGES_LACK]),
     "",
     "Remainder:",
     ...(items.length === 0 ? ["none"] : items.map((text) => `- ${text}`)),

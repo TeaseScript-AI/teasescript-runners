@@ -113,8 +113,6 @@ process.env.SX_FILL = "false";
 process.env.REPLAY_MAIN = "HEAD";
 // (nor any earlier run's results, which a replay looks for under the home: a test that wants some names its own)
 process.env.HOME = "/nonexistent";
-// (nor the converted Teases' current set)
-process.env.SX_ASK_SET = "/nonexistent/converted-set";
 export const tool = fileURLToPath(new URL("../compiler-replay.mjs", import.meta.url));
 
 /**

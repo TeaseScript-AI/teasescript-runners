@@ -600,19 +600,16 @@ function retargetedComments(path, comments, baseComments, hunks, renames, inBase
 }
 
 /**
- * The working tree's comments new or changed since `mergeBase`, HEAD's with `base` or the tree `base`: per touched
- * file, those on an added line (`edited`; by default not one whose words a base comment has) and those of a unit the
- * change touches (`touched`). `changed` maps each path to its added lines, `code` to its head and base text or `null`.
+ * The comments new or changed since `base`'s merge base with HEAD, in the working tree: per touched
+ * file, those on an added line (`edited`; by default not one whose words a base comment has) and
+ * those of a unit the change touches (`touched`). `changed` maps each path to its added lines,
+ * `code` to its head and base text or `null`.
  */
 export function changedComments(root, base, { includeBaseMatches = false } = {}) {
-  const object = (type) =>
-    git(root, ["rev-parse", "--verify", "--quiet", `${base}^{${type}}`], [1])?.trim();
-  const isTree = object("commit") === undefined;
-  const mergeBase = isTree ? object("tree") : git(root, ["merge-base", "HEAD", base], [1])?.trim();
-  if (mergeBase === undefined)
-    throw new CannotRun(
-      isTree ? `${base} is no commit and no tree` : `HEAD and ${base} have no merge base`,
-    );
+  if (git(root, ["rev-parse", "--verify", "--quiet", `${base}^{commit}`], [1]) === null)
+    throw new CannotRun(`${base} is no commit`);
+  const mergeBase = git(root, ["merge-base", "HEAD", base], [1])?.trim();
+  if (mergeBase === undefined) throw new CannotRun(`HEAD and ${base} have no merge base`);
   const changed = changes(root, mergeBase);
   const renames = documentRenames(root, mergeBase);
   const inBaseTree = renames.size === 0 ? null : baseEntryKind(root, mergeBase);

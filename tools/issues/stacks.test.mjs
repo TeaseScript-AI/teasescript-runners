@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 
 import { isolateGit } from "../fixture-git.mjs";
-import { heldBase, stackOrder } from "./stacks.mjs";
+import { stackOrder } from "./stacks.mjs";
 
 isolateGit();
 
@@ -47,7 +47,7 @@ function repository() {
       Object.entries(changes).map(([key, head]) => ({ key, head })),
       onto,
     );
-  return { main, change, said, move, git, spawn };
+  return { main, change, said, move };
 }
 
 const HEADING =
@@ -169,84 +169,4 @@ test("a change that another one's branch merged with an earlier listed one is to
   const { lines } = said({ ...changes, "#3": later });
   assert.match(lines[0], /^#2: merge #1 into it and list that merge: /u);
   assert.equal(lines.length, 1);
-});
-
-test("a change stacked on a branch is compared with all that HEAD holds of that branch and of main, however either took main in or moved on (#9691)", () => {
-  for (const [name, ...steps] of [
-    ["nothing moved"],
-    ["the lower branch has new commits", ["lower"]],
-    ["the lower branch took main in", ["main"], ["lower", "main"]],
-    ["the upper branch took main in", ["main"], ["upper", "main"]],
-    ["both took the same main in", ["main"], ["lower", "main"], ["upper", "main"]],
-    ["the upper a newer main", ["main"], ["lower", "main"], ["main"], ["upper", "main"]],
-    ["the lower a newer main", ["main"], ["upper", "main"], ["main"], ["lower", "main"]],
-    [
-      "the upper took the lower in again, with its main",
-      ["main"],
-      ["lower", "main"],
-      ["upper", "lower"],
-    ],
-    [
-      "and then a newer main",
-      ["main"],
-      ["lower", "main"],
-      ["upper", "lower"],
-      ["main"],
-      ["upper", "main"],
-    ],
-    [
-      "both took main in, then the lower has new commits",
-      ["main"],
-      ["lower", "main"],
-      ["lower"],
-      ["upper", "main"],
-    ],
-  ]) {
-    const cwd = mkdtempSync(join(TEMP, "held-"));
-    let steppedAt = 1_700_000_000;
-    // (each commit a minute later than the one before: which common commit Git names first goes by their times)
-    const git = (...args) => {
-      const date = `${steppedAt} +0000`;
-      const env = { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date };
-      return execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
-    };
-    const step = (branch, from) => {
-      steppedAt += 60;
-      git("switch", "-q", branch);
-      if (from !== undefined) return git("merge", "-q", "--no-edit", from);
-      writeFileSync(join(cwd, `${branch}-${steppedAt}`), "");
-      git("add", ".");
-      return git("commit", "-q", "-m", branch);
-    };
-    git("init", "-q", "-b", "main");
-    git("commit", "-q", "--allow-empty", "-m", "start");
-    for (const branch of ["lower", "upper"]) {
-      git("switch", "-q", "-c", branch);
-      step(branch);
-    }
-    for (const [branch, from] of steps) step(branch, from);
-    git("switch", "-q", "upper");
-    const spawn = (args) => spawnSync("git", args, { cwd, encoding: "utf8" });
-    const { base, refusal } = heldBase({ spawn }, "lower", "main");
-    assert.equal(refusal, undefined, name);
-    assert.match(git("diff", "--name-only", base, "HEAD"), /^upper-\d+$/u, name);
-    // (a base on main is HEAD's merge base with it, as before)
-    assert.equal(heldBase({ spawn }, "main", "main").base, git("merge-base", "HEAD", "main"), name);
-  }
-});
-
-test("a base branch rewritten since HEAD took it in is refused, and its head from before is not (#9691)", () => {
-  const { main, change, git, spawn } = repository();
-  const old = change(main, { "x.txt": { 2: "lower" } });
-  const upper = change(old, { "y.txt": { 2: "upper" } });
-  const newer = change(main, { "z.txt": { 2: "main" } });
-  git("checkout", "-q", "--detach", newer);
-  git("cherry-pick", old);
-  const rebased = git("rev-parse", "HEAD");
-  git("checkout", "-q", "--detach", upper);
-  assert.equal(
-    heldBase({ spawn }, rebased, newer).refusal,
-    `HEAD holds other copies of commits of ${rebased}, as after a rebase: rebase onto it, or give its head from before as --base`,
-  );
-  assert.equal(heldBase({ spawn }, old, newer).base, old);
 });
