@@ -186,7 +186,9 @@ check     before the approval, writing nothing; a change may list no "approval" 
           the pattern scan (generated files by name, debug code and secrets on added lines, a secret by kind only),
           the baseline inputs it changes (listed at main or at its head; an added or deleted one named so), the files
           it grows over 2,000 lines, the lines of the accepted record that the change takes out and that commit would
-          keep, as its pages merge by union (one fails the item, #8712), whether that commit keeps main's baseline key
+          keep, as its pages merge by union (one fails the item, #8712), the items of its reading list that lack the
+          builder's or the reviewer's answer (one fails the item, which prints them ready to fill in; none is asked of
+          a pull request opened before the list, #9676), whether that commit keeps main's baseline key
           (tools/same-code.mjs --baseline
           from main's tip; a key that moves fails the item, naming its files, unless they differ in spacing and plain
           comments only, which needs no replay, or a landing replay LIST names as "replayed" stands for that commit or
@@ -1993,6 +1995,14 @@ async function check(ctx, list, changes) {
     const tip = built.commits[index - 1]?.sha ?? main;
     const from = below === undefined ? base : stackBase(ctx, tip, change.head, below).base;
     const same = sameNumbers(ctx, { from, head: change.head, tip, tree: commit.sha }, []);
+    const { answersOf } = await import("../reading-list.mjs");
+    const { head, pull: number } = change;
+    const reading = await answersOf({ ...ctx, base: from, head, number }).catch((error) => {
+      if (!(error instanceof ForgeError)) throw error;
+      return { lines: [`reading list: not read: ${error.message}`], missing: 1 };
+    });
+    failed ||= reading.missing > 0;
+    for (const line of reading.lines) out(`  ${line}`);
     if (same.length > 0) {
       const [{ path, text }] = same;
       const other = ctx.git([

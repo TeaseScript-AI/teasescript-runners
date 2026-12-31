@@ -2344,6 +2344,75 @@ test("check holds a stacked change's Rounds line to its own files, from the chan
   assert.doesNotMatch(result.stdout, /^refused: /mu);
 });
 
+test("check refuses a change while the builder or the reviewer has not answered an item of its reading list, its own alone where it is stacked, and asks none opened before the list (#9676)", async () => {
+  const repo = setup({ start: { "tools/c.mjs": "" } });
+  const grown = (name) => `export function ${name}(a) {\n${"  if (a) a();\n".repeat(21)}}\n`;
+  const NEW = 1_000_000;
+  const heads = [
+    [103, "tools/c", "move/b", { "tools/c.mjs": grown("below") }],
+    [NEW, "tools/d", "tools/c", { "tools/d.mjs": grown("above") }],
+  ].map(([number, branch, on, files]) => {
+    git(repo.work, "switch", "-q", "-c", branch, on);
+    for (const [path, text] of Object.entries(files)) writeFileSync(join(repo.work, path), text);
+    git(repo.work, "add", "-A");
+    git(repo.work, "commit", "-q", "-m", branch);
+    const sha = git(repo.work, "rev-parse", "HEAD");
+    git(repo.work, "push", "-q", "origin", branch, `${sha}:refs/pull/${number}/head`);
+    const approval = `http://forge.test/owner/repo/pulls/${number}#issuecomment-${number + 400}`;
+    repo.list.changes.push({ pull: number, head: sha, approval });
+    repo.forge.pulls.push({
+      number,
+      title: branch,
+      body: "## Verification\n\nRounds: 1\n",
+      base: { ref: on },
+      head: { ref: branch, sha },
+      merge_base: repo.started,
+      labels: [],
+    });
+    repo.forge.comments.push({ id: number + 400, on: number, body: `Approved at ${sha}` });
+    return sha;
+  });
+  repo.reorder();
+  const check = async (...bodies) => {
+    const comments = bodies.map((body, at) => ({ id: 2 * NEW + at, on: NEW, body }));
+    const forge = fakeForge({ ...repo.forge, comments: [...repo.forge.comments, ...comments] });
+    const { status, stdout } = await integration(repo, forge, ["check", "LIST"]);
+    assert.ok(
+      blockOf(stdout, "#103").includes("\n  reading list: 1 item, not asked: opened before it\n"),
+      stdout,
+    );
+    return { status, said: blockOf(stdout, `#${NEW}`) };
+  };
+  const asked = (by) =>
+    `  Reading list ${short(heads[1])} on ${short(heads[0])}: 1 item, answered by the ${by}\n` +
+    "  1. above (tools/d.mjs:1): 22 branches, new or under another name\n     -> \n";
+
+  const none = await check();
+  assert.equal(none.status, 2);
+  assert.match(
+    none.said,
+    /^ {2}refused: reading list: 1 item, 1 without the builder's answer, 1 without the reviewer's answer\. /mu,
+  );
+  assert.ok(none.said.includes(asked("builder") + asked("reviewer")), none.said);
+  // (as the refusal prints it, its indent included)
+  const answer = (by) => asked(by).replace("-> ", "-> stays: one flat list");
+  const one = await check(answer("builder"));
+  assert.equal(one.status, 2);
+  assert.ok(!one.said.includes(asked("builder")) && one.said.includes(asked("reviewer")), one.said);
+  const both = await check(answer("builder"), answer("reviewer"));
+  assert.equal(both.status, 0, both.said);
+  assert.match(both.said, /^ {2}reading list: 1 item, answered by the builder and the reviewer$/mu);
+  // (a read that fails fails the item, and the rest of the report still comes)
+  const forge = fakeForge(repo.forge);
+  const fetch = (url, ...rest) =>
+    String(url).includes(`/issues/${NEW}/comments`)
+      ? Promise.resolve(new Response("{}", { status: 404 }))
+      : forge.fetch(url, ...rest);
+  const unread = await integration(repo, { ...forge, fetch }, ["check", "LIST"]);
+  assert.equal(unread.status, 2);
+  assert.match(blockOf(unread.stdout, `#${NEW}`), /^ {2}reading list: not read: [^]*^ {2}body: /mu);
+});
+
 test("check says when a head has no run of its pull request, or only a draft's, also for a change that does not merge", async () => {
   const repo = setup({ second: "a.txt", inputs: ["a.txt"] });
   const runs = [

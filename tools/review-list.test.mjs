@@ -92,6 +92,30 @@ test("the lists name a change's new comment, its added, changed and removed test
   assert.deepEqual(exports, ["src/a.ts added"]);
 });
 
+test("the command ends with the reading list, ready to answer, and with how, where the change has an item", (t) => {
+  const root = mkdtempSync(join(tmpdir(), "review-list-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  git(root, "init", "-q", "-b", "main");
+  write(root, { "tools/a.mjs": "" });
+  git(root, "add", ".");
+  git(root, "commit", "-q", "-m", "base");
+  const at = git(root, "rev-parse", "HEAD").slice(0, 10);
+  const script = fileURLToPath(new URL("review-list.mjs", import.meta.url));
+  // (from a folder of the checkout as well as its top)
+  const listed = () => {
+    const args = [script, "--base", "HEAD"];
+    const cwd = join(root, "tools");
+    const out = execFileSync(process.execPath, args, { cwd, encoding: "utf8" });
+    return out.slice(out.indexOf("\nReading list ") + 1);
+  };
+  assert.equal(listed(), `Reading list ${at} on ${at}: 0 items\n`);
+  write(root, { "tools/a.mjs": `function f(a) {\n${"  if (a) a();\n".repeat(19)}}\n` });
+  const items =
+    `Reading list ${at} on ${at}: 1 item, answered by <the builder | the reviewer>\n` +
+    "1. f (tools/a.mjs:1): 20 branches, new or under another name\n   -> \n\nWrite behind each arrow stays, simpler, test, gone or noted, ";
+  assert.equal(listed().slice(0, items.length), items);
+});
+
 test("the other comments of a unit the change touches are listed apart from those on changed lines", (t) => {
   const root = mkdtempSync(join(tmpdir(), "review-list-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -147,7 +171,10 @@ test("a base branch that is not on main lists the stacked change alone and says 
     const { stdout, stderr } = run(base);
     const first = `review-list: the working tree against ${base} (${from})\n`;
     assert.equal(stdout.slice(0, first.length), first, stderr);
-    assert.match(stdout, /\n## New exports: 1\n1\. src\/upper\.ts upper\n$/u);
+    assert.match(
+      stdout,
+      /\n## New exports: 1\n1\. src\/upper\.ts upper\n\nReading list \w+ on \w+: 0 items\n$/u,
+    );
   };
   listed("lower", `what HEAD holds of it and of origin/main: ${lower} and ${main}`);
   const tree = git(root, "merge-tree", "--write-tree", "lower", "main").trim();
@@ -324,6 +351,8 @@ test("from a checkout without packages, the touched units compare against the fa
   });
   for (const path of [
     "review-list.mjs",
+    "reading-list.mjs",
+    "issues/forge.mjs",
     "issues/stacks.mjs",
     "oxlint",
     "repository-checks",
