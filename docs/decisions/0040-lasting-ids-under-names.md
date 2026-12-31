@@ -3,8 +3,7 @@
 **Status:** Accepted; not built
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant: the rule (about 14:17Z and
 14:23Z; comment **198880** on #9457), and that it is built now and broadly (about 18:44Z; comment **199642** on #9512),
-and that it is a fundamental rule for the whole platform (about 18:54Z and 19:00Z), and how a tag is chosen, made and
-renamed (19:55Z to 20:06Z). Dutch in quotation marks is their
+and that it is a fundamental rule for the whole platform (about 18:54Z and 19:00Z). Dutch in quotation marks is their
 own wording (speech to text); the English after it is this record's rendering. *(Told)* marks what their assistant told
 or showed them, and *(Record)* what this record adds.
 
@@ -44,9 +43,6 @@ Everything a save refers to, since only a save outlives the script:
   onderliggend nodig heeft" ("I do not think that every variable necessarily needs an ID underneath"). *(Told)* A
   variable in which a thing of a class is made does have one, since that is how the thing is found again ([ADR
   0038](0038-how-a-class-is-written-and-extended.md), decision 5).
-- **What was saved before there were IDs** stays the player's. *(Told)* They keep their points, since the name is an
-  alias and did not change. *(Record)* Such a value is found by its name once, and by its ID from then on (comment
-  200674 on #9518).
 - **A key written as text,** as in `save score as "points"`, has one too: it was their own example of a name with an ID
   behind it. *(Told)* That can be, since such a key stands literally in the script.
 - **A class:** renamed, all that is kept under it moves along, they said themselves.
@@ -86,12 +82,6 @@ we decide to rename something, or to correct a forgotten capital, the ID stays a
 - **Tags, in the same way as in a save:** the tag's name, the `~`, and a code of a few signs, so that no two clash. When
   a tag is renamed on the platform and a script does not go along, the script still knows by the ID that it is the same
   tag.
-- **A tag is chosen from a list and not written,** and a new one gets its ID at the moment it is made ([ADR
-  0023](0023-tags-for-scripts-and-images.md) §2). Its name changes in one place, on the platform: "En de naam van een
-  tag verandert alleen op het platform, dat vind ik een goed idee. We hebben één centrale plek waar we dat beheren."
-  ("And the name of a tag changes only on the platform, I think that is a good idea. We have one central place where we
-  manage that.") After a rename the editor shows the new name, which it finds by the ID. Asked whether there is one list
-  of tags for everybody, and none that belong to one creator, they found that logical.
 - **Several spellings of one tag can get the same ID,** and so be brought together: one with a space and one with a
   hyphen, for instance. Different tags could be brought together so later too, an idea that seems useful to them.
 - **Things a player has,** such as the toys that they will be able to name in their account. A script can then say which
@@ -110,14 +100,11 @@ but with the files and so on too.") The IDs are to work broadly, also for tags a
 
 ## Not decided
 
-- **Where the ID of a picture's tag stands.** *(Record)* Today such a tag is an open keyword in the file, which other
-  programs read and write too ([ADR 0023](0023-tags-for-scripts-and-images.md)), so a keyword from a photo program comes
-  in without an ID and from no list. The owner was not shown this with their choice of one list.
-- *(Record)* **How a tag's ID differs from the others.** With one list of tags for everybody, one ID has to be the same
-  in every Tease. The owner was told before that an ID need only be unique within a Tease, and that a script copied into
-  another Tease gets new ones; for a tag neither can hold. A tag's name may hold no space and no `~` today.
-- **Two tags that turn out to be one, and tags under a parent tag:** later, and perhaps on the platform and not in the
-  tag.
+- **Where a tag's ID stands and who gives it.** *(Record)* Today a tag is any word an author writes, and at a picture an
+  open keyword in the file that other programs read and write too ([ADR 0023](0023-tags-for-scripts-and-images.md)). The
+  owner speaks of tags that the platform names, so one ID has to be the same in every Tease. They were told before that
+  an ID need only be unique within a Tease, and that a script copied into another Tease gets new ones; for a tag neither
+  can hold. A tag's name may hold no space and no `~` today.
 - **What becomes of the rules that rest on a name.** *(Record)* Another Tease reads saved data by its key ([ADR
   0031](0031-data-across-teases-and-players.md), decision 2); a name that is saved automatically has one place that
   writes it, and a speaker's field is stored as `"vera.points"` (ADR 0032, decision 8).

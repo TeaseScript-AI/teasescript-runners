@@ -62,8 +62,6 @@ export class TestedSteps {
   readonly #known: (expression: Expression) => KnownValue | undefined;
   /** The expression whose value a read of a variable gets, where one store or first value answers it. */
   readonly #producerOf: (read: Identifier) => Expression | undefined;
-  /** What a caller of the ways knows of a step beyond this (`AddedWays.found`). */
-  readonly #added: ((step: IndexExpression) => Presence | undefined) | undefined;
   /** The expression that gives each expression its value (`#source`). */
   readonly #sources = new Map<Expression, Expression>();
   /** What each read of a changed variable holds (`#changed`). */
@@ -78,13 +76,11 @@ export class TestedSteps {
     index: SliceIndex,
     known: (expression: Expression) => KnownValue | undefined,
     producerOf: (read: Identifier) => Expression | undefined,
-    added?: (step: IndexExpression) => Presence | undefined,
   ) {
     this.#answers = answers;
     this.#index = index;
     this.#known = known;
     this.#producerOf = producerOf;
-    this.#added = added;
   }
 
   /**
@@ -116,8 +112,6 @@ export class TestedSteps {
 
   *#step(step: Step): CompileTask<Presence> {
     if (step.kind === "indexExpression") {
-      const added = this.#added?.(step);
-      if (added !== undefined) return added;
       const held = yield* compileChild(this.#held(step.object));
       if (held === null) return "either";
       return this.#keyPresence(held, this.#known(yield* compileChild(this.#source(step.index))));
@@ -233,8 +227,21 @@ export class TestedSteps {
   #partsOf(literal: DictLiteral | ObjectLiteral): Parts {
     let found = this.#parts.get(literal);
     if (found === undefined) {
-      found = partsOf(literal, this.#known, () => this.#charge());
-      this.#parts.set(literal, found);
+      const parts = new Map<string, Expression>();
+      let open = false;
+      if (literal.kind === "objectLiteral")
+        for (const property of literal.properties) {
+          this.#charge();
+          parts.set(property.name.name, property.value);
+        }
+      else
+        for (const entry of literal.entries) {
+          this.#charge();
+          const key = this.#known(entry.key);
+          if (typeof key === "string") parts.set(key, entry.value);
+          else open = true;
+        }
+      this.#parts.set(literal, (found = { parts, open }));
     }
     return found;
   }
@@ -342,29 +349,6 @@ export class TestedSteps {
   #charge(): void {
     this.#answers.work.charge("indexSteps");
   }
-}
-
-/** What `literal` writes by its keys; `charge` counts each entry. */
-export function partsOf(
-  literal: DictLiteral | ObjectLiteral,
-  known: (expression: Expression) => KnownValue | undefined,
-  charge: () => void,
-): Parts {
-  const parts = new Map<string, Expression>();
-  let open = false;
-  if (literal.kind === "objectLiteral")
-    for (const property of literal.properties) {
-      charge();
-      parts.set(property.name.name, property.value);
-    }
-  else
-    for (const entry of literal.entries) {
-      charge();
-      const key = known(entry.key);
-      if (typeof key === "string") parts.set(key, entry.value);
-      else open = true;
-    }
-  return { parts, open };
 }
 
 /** How many elements a list has, or how many a set's literal writes, of which it keeps one at least. */
