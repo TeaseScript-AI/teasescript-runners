@@ -389,7 +389,7 @@ async function heldContinue(
 /** I: a session import committing in the normal room, its commit's reply held. */
 async function heldImport(context: TestContext, repositories: Stores = stores()) {
   // The script keeps a value and a session of its own, which an import that does not take effect leaves as they are.
-  await repositories.scriptStorage.write("earlier", 1);
+  await repositories.scriptStorage.write("earlier", 1, []);
   await repositories.keptSessions.publish(SCOPE, {
     planJson: '{"earlier":"plan"}',
     snapshotJson: '{"earlier":"state"}',

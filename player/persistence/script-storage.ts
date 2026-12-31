@@ -7,6 +7,7 @@ import {
   validateScriptStorageEntries,
 } from "../../src/runtime/host-data/script-storage.js";
 import { serializeValidatedRuntimeJson } from "../../src/canonical-json.js";
+import type { StorageMove } from "../../src/storage-slots.js";
 import { captureExternalData } from "../../src/external-data-capture.js";
 
 /**
@@ -24,8 +25,18 @@ export interface ScriptStorageProvider {
    * references, treats an unreadable item's value, and its media, as gone.
    */
   load(): Promise<readonly RuntimeScriptStorageEntrySnapshot[]>;
-  /** Resolves once the write is persisted; a `null` value removes the key, like `save null`. Rejects otherwise. */
-  write(key: string, value: SerializableRuntimeValue): Promise<void>;
+  /**
+   * Resolves once the write is persisted and the values under `others` are gone; a `null` value removes the key, like
+   * `save null`. Rejects otherwise. `others` are the other rows of the same key (`StorageSlots.otherRows`). In one write
+   * where the store has one. Where it has not, the value goes in first and `others` go after it, in order.
+   */
+  write(key: string, value: SerializableRuntimeValue, others: readonly string[]): Promise<void>;
+  /**
+   * Does `moves` in order, of which no `to` is a `from`: puts each value under its other key, over what stands there; a
+   * move whose value is gone does nothing. In one write where the store has one. Where it has not, each move is done or
+   * not, so that after a cut or a rejection each value stands under a key of its move.
+   */
+  move(moves: readonly StorageMove[]): Promise<void>;
   /**
    * Replaces every value of the scope with `entries` at once: a later `load` returns exactly them, or, when this
    * rejects, the previous values. Rejects with a `TypeError` when `entries` are not valid script storage.
@@ -72,12 +83,27 @@ export function createLocalScriptStorage(
       }
       return entries;
     },
-    write: async (key, value) => {
+    // Browser storage keeps each item in a call of its own, and a page can stop between two of them. So a write, and
+    // each move below, sets the new item before it removes an old one.
+    write: async (key, value, others) => {
       const store = usable(storage);
-      const name = itemName(scope, head(store, scope), key);
+      const generation = head(store, scope);
+      const name = itemName(scope, generation, key);
       // A quota or denial error rejects, so the runtime keeps the previous value.
       if (value === null) store.removeItem(name);
       else store.setItem(name, payload(value));
+      for (const other of others) store.removeItem(itemName(scope, generation, other));
+    },
+    move: async (moves) => {
+      const store = usable(storage);
+      const generation = head(store, scope);
+      for (const { from, to } of moves) {
+        const old = itemName(scope, generation, from);
+        const item = store.getItem(old);
+        if (item === null) continue;
+        store.setItem(itemName(scope, generation, to), item);
+        store.removeItem(old);
+      }
     },
     replace: async (entries) =>
       replaceAt(usable(storage), scope, randomGeneration(), entries, false),

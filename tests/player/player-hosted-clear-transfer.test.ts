@@ -102,6 +102,7 @@ async function keptWithPhoto(data: PlayerData, at: Scope, script = SCRIPT) {
   await data.writeValue(at, LIFE, "value", {
     key: "photo",
     value: valueOf(PHOTO),
+    others: [],
     required: [PHOTO],
     named: [],
     digest: digestOf(["values.write", "photo", PHOTO]),
@@ -216,6 +217,7 @@ test("Clear's eligibility is judged as Continue is, again at its commit: refused
   await data.writeValue(scope("a"), LIFE, "v2", {
     key: "n",
     value: valueOf(1),
+    others: [],
     required: [],
     named: [],
     digest: digestOf(["values.write", "n", 1]),
@@ -256,6 +258,7 @@ test("Clear confirmed on the parent's page marks the deletion it owes until the 
     over.writeValue(scope("a"), LIFE, "value", {
       key: "n",
       value: valueOf(1),
+      others: [],
       required: [],
       named: [],
       digest: digestOf(["values.write", "n", 1]),

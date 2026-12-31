@@ -167,6 +167,7 @@ export function memoryStorage() {
       entries.clear();
       for (const entry of replacement) entries.set(entry.key, entry.value);
     },
+    move: async () => {},
     clear: async () => entries.clear(),
   };
   return {

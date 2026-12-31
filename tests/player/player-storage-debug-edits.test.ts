@@ -248,7 +248,7 @@ test("a write the script issues while an edit is stored settles first: another k
       let queue = Promise.resolve();
       const ordered: ScriptStorageProvider = {
         ...storage.provider,
-        write: (key, value) => (queue = queue.then(() => storage.provider.write(key, value))),
+        write: (key, value) => (queue = queue.then(() => storage.provider.write(key, value, []))),
       };
       const { host } = createHost(subtest, ordered);
       await start(
@@ -307,7 +307,7 @@ test("a new run releases an edit that waits for the old run's write, also while 
   let queue = Promise.resolve();
   const ordered: ScriptStorageProvider = {
     ...storage.provider,
-    write: (key, value) => (queue = queue.then(() => storage.provider.write(key, value))),
+    write: (key, value) => (queue = queue.then(() => storage.provider.write(key, value, []))),
   };
   const { host } = createHost(context, ordered);
   await start(

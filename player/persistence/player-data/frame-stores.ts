@@ -171,15 +171,19 @@ export function hostedStores(
     async load() {
       return storedEntries((await port.read("values.read", {})).entries);
     },
-    async write(key, value) {
+    async write(key, value, others) {
       const carriedFiles =
         value === null ? [] : carried(() => new Set(capturedMediaReferences(value)));
       await mutate("values.write", {
         key,
         value: value === null ? null : serializeValidatedRuntimeJson({ v: 1, value }),
         files: carriedFiles,
+        others,
       });
       selected(carriedFiles);
+    },
+    async move(moves) {
+      await mutate("values.move", { moves });
     },
     async replace(_entries: readonly RuntimeScriptStorageEntrySnapshot[]) {
       throw new HostedOperationUnavailable("Replacing every saved value is the parent's.");

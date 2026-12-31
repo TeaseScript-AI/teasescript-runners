@@ -601,6 +601,7 @@ function provider(settle: (key: string) => Promise<void> = async () => {}) {
       stored.set(key, value);
     },
     replace: async () => {},
+    move: async () => {},
     clear: async () => {},
   };
   return { storage, writes, stored };

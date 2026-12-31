@@ -44,10 +44,7 @@ import {
 } from "../../../persistence/kept-sessions.js";
 import type { SavedDataHost } from "../../../persistence/saved-data.js";
 import { playerBuildIdentity } from "../../../build-identity.js";
-import {
-  admittedStorageEntries,
-  type ScriptStorageProvider,
-} from "../../../persistence/script-storage.js";
+import { type ScriptStorageProvider } from "../../../persistence/script-storage.js";
 import { type PlayerDiagnostic } from "../../../media/session-camera.js";
 import {
   PlayerNotices,
@@ -89,6 +86,7 @@ import {
 import { debugModeTransition, runPastStop } from "./debugModeTransition.js";
 import { useSavedValues } from "./persistence/useSavedValues.js";
 import { useLossRecovery } from "./activation/useLossRecovery.js";
+import { storageSlots } from "../../../../src/storage-slots.js";
 import type { RecoveryWorker } from "../../../debug/recovery-worker/recovery-client.js";
 
 export interface PlayerSessionOptions {
@@ -529,6 +527,11 @@ export function usePlayerSession(options: PlayerSessionOptions) {
   const { storageProvider, operationStorage, operationReplacement, whenLanded } =
     route.handOverValues();
   // The script's saved values: read, written, edited and cleared (`session/persistence/useSavedValues.ts`).
+  /** Where the shown session's release has each saved value, or that of the Start offered; `null` before one is. */
+  const shownSlots = computed(() => {
+    const keys = session.value?.keys ?? lastStart.value?.keys;
+    return keys === undefined ? null : storageSlots(keys);
+  });
   const savedValues = useSavedValues({
     values: { storageProvider, whenLanded },
     capturedMedia,
@@ -549,6 +552,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     inspecting: () => inspecting,
     activation: () => activation,
     beginning: () => beginning,
+    slots: () => shownSlots.value,
   });
   const {
     scriptStorage,
@@ -564,6 +568,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     liveSession,
     scriptSaving,
     editSavedData,
+    readSavedData,
     canClearScriptStorage,
     clearScriptStorage,
     holdImporting,
@@ -1158,6 +1163,7 @@ export function usePlayerSession(options: PlayerSessionOptions) {
   ) {
     const previous = session.value;
     const paused = rewindView !== undefined;
+    if (!paused) savedValues.placeValues(next);
     // A failed write concerns the run it happened in.
     notices.dismiss(playerNoticeKeys.storageWriteFailed);
     media.forgetReportedMedia();
@@ -1634,16 +1640,13 @@ export function usePlayerSession(options: PlayerSessionOptions) {
     clearScriptStorage: () =>
       askedByParent() ? heldForParent(clearScriptStorage, false) : clearScriptStorage(),
     /**
-     * The saved values as stored now, read freshly through the provider in issue order and made whole as a session reads
-     * them (#4130), for Debug's Storage tab; rejects when storage cannot be read. `savedDataRevision` changes when this
-     * Playroom changed them.
+     * The saved values for Debug's Storage tab; rejects when storage cannot be read. `savedDataRevision` changes when
+     * this Playroom changed them.
      */
-    readSavedData: () =>
-      scriptStorage
-        ? scriptStorage.load().then(admittedStorageEntries)
-        : Promise.reject(new Error("This script keeps no saved data.")),
+    readSavedData,
     savedDataRevision: computed(() => savedDataRevision.value),
     editSavedData,
+    storageSlots: shownSlots,
     /** Whether Debug can change saved values now, and whether a running session takes the change too. */
     savedDataEditing: computed(() => ({
       available:

@@ -468,7 +468,7 @@ export const FOREIGN_FORMS: ReadonlyMap<string, ForeignForm> = new Map([
     },
     null,
   ),
-  foreignForm("??", "otherwise", 'let name = nickname otherwise "pet"'),
+  foreignForm("??", "otherwise", 'say nickname otherwise "pet"'),
   foreignForm("===", "==", 'if a == b { say "same" }'),
   foreignForm("!==", "!=", 'if a != b { say "different" }'),
   foreignForm("~=", "!=", 'if a != b { say "different" }'),
@@ -509,7 +509,9 @@ export const FOREIGN_FORMS: ReadonlyMap<string, ForeignForm> = new Map([
     'for i in 0..5 { say "${i}" }',
     { name: "call" },
   ),
-  foreignForm("var", "let", "let count = 1", { statement: "let" }),
+  foreignForm("var", { words: "TeaseScript writes 'let' instead of 'var'." }, null, {
+    statement: "let",
+  }),
   ...["elif", "elsif", "elseif"].map((word) =>
     foreignForm(word, "else if", 'if a { say "a" } else if b { say "b" }', {
       statement: "else if",
@@ -523,9 +525,16 @@ export const FOREIGN_FORMS: ReadonlyMap<string, ForeignForm> = new Map([
     'say "Hello"',
     { statement: "say", name: "call" },
   ),
-  ...NULL_WORDS.map((word) => foreignForm(word, "null", "let answer = null", { name: true })),
-  foreignForm("True", "true", "let done = true", { name: true }),
-  foreignForm("False", "false", "let done = false", { name: true }),
+  // Without an example: an assignment to show the word in would take the place of a name with its lasting ID.
+  ...[
+    ...NULL_WORDS.map((word) => [word, "null"] as const),
+    ["True", "true"] as const,
+    ["False", "false"] as const,
+  ].map(([word, own]) =>
+    foreignForm(word, { words: `TeaseScript writes '${own}' instead of '${word}'.` }, null, {
+      name: true,
+    }),
+  ),
 ]);
 
 /** The invisible characters that a creator most often pastes along, by the name that a message gives them. */

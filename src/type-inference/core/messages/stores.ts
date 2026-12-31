@@ -261,54 +261,47 @@ export function typeAt(type: string, diagnosed: Diagnosed): string | null {
 }
 
 /**
- * How a fix declares a store's root (`subject` in its sentence, `named` in its words) with the type `type`: the whole
- * declaration as the source writes it where `codeAt` proves it there (#1268), a statement or a parameter whose text is
- * clear of the other diagnostics; else in words. `null` where the type is no form (`typeAt`) or the root no declaration.
+ * How a fix declares a store's root (`subject` in its sentence) with the type `type`. Of a variable it shows the type
+ * alone, never the declaration: its name may have a lasting ID behind it, which a line to copy would drop. A parameter
+ * stands as the source writes it where `codeAt` proves it there (#1268), else in words. `null` where the type is no form
+ * (`typeAt`) or the root no declaration.
  */
 export function declaration(
   root: StoreRoot | null,
   type: string,
   source: MessageSource,
   diagnosed: Diagnosed,
-  subject = "it",
-  named = subject,
+  subject: string | null = null,
 ): string | null {
   const written = typeAt(type, diagnosed);
   if (root === null || root.kind === "result" || root.kind === "speaker" || written === null)
     return null;
-  const parameter = root.kind === "parameter";
-  const code = declarationCode(root, written, source, diagnosed);
+  if (root.kind !== "parameter")
+    return `put the type ${subject === null ? "" : `of ${subject} `}before '=' in the declaration, as in ': ${written}'`;
+  const code = parameterCode(root, written, source, diagnosed);
   return code === null
-    ? `declare ${parameter ? `the parameter '${root.name}'` : named} with the type '${written}'`
-    : `declare ${parameter ? "the parameter" : subject} as '${code}'`;
+    ? `declare the parameter '${root.name}' with the type '${written}'`
+    : `declare the parameter as '${code}'`;
 }
 
-/** How the author declares a root variable: `let`, `const`, `global` or `global const`. */
-export function declaredBy(root: StoreRoot, source: MessageSource): string {
-  const text = root.site === null ? "" : source.text(root.site);
-  return /^(?:let|const|global(?:\s+const)?)(?=\s)/u.exec(text)?.[0] ?? root.kind;
-}
-
-/** `declaration`'s code: the root's declaration as the source writes it, with the written type `written`, or `null`. */
-function declarationCode(
+/** The parameter `root` as the source writes it, with the written type `written`, or `null`. */
+function parameterCode(
   root: StoreRoot,
   written: string,
   source: MessageSource,
   diagnosed: Diagnosed,
 ): string | null {
   if (root.site === null) return null;
-  const parameter = root.kind === "parameter";
-  // (its text up to the name, the type, and its text from the `=` on, which no written type holds: a global's
-  // `default:` stays with it)
+  // (its name, the type, and its text from the `=` on, which no written type holds)
   const text = source.text(root.site);
   const start = text.indexOf("=");
-  const declared = `${parameter ? "" : `${declaredBy(root, source)} `}${root.name}: ${written}`;
+  const declared = `${root.name}: ${written}`;
   return codeAt(
     {
       code: start === -1 ? declared : `${declared} ${text.slice(start)}`,
       takes: [],
       diagnosed,
-      // (it restates the author's own declaration, its start value as written, and adds no read)
+      // (it restates the author's own parameter, its default as written, and adds no read)
       reads: "none",
       holds: [root.site],
       rulesOut: null,
@@ -316,7 +309,7 @@ function declarationCode(
       elements: [],
       writes: false,
     },
-    parameter ? "parameter" : "statement",
+    "parameter",
   );
 }
 
@@ -351,7 +344,7 @@ export function storeFix(
   const place = known(rule.type).filter((kind) => kind !== "null");
   const conversion = conversionFix(rule, place, values, text, at, source, diagnosed, whole);
   if (conversion !== "")
-    return whole ? conversion : conversion + unionBesideText(rule, place, values, source);
+    return whole ? conversion : conversion + unionBesideText(rule, place, values);
   const nullOnly = values.length > 0 && values.every((kind) => kind === "null");
   const both = typeText([...rule.type, ...kinds]);
   const collection = elementOf(rule);
@@ -492,21 +485,17 @@ function unionBesideText(
   rule: StoreRule,
   place: readonly Known[],
   values: readonly Known[],
-  source: MessageSource,
 ): string {
   const { root, steps, type } = rule;
   if (place[0] !== "string" || steps.length > 0 || values.includes("number")) return "";
   if (root?.kind !== "let" && root?.kind !== "parameter") return "";
   const both = typeText([...type, ...values]);
   if (both === null) return "";
-  const example = `${source.exampleName("answer")}: ${both}`;
   const how =
     root.kind === "parameter"
-      ? "A parameter can hold several types. List all the types it can get from calls and assignments, " +
-        `as in '${example}'.`
-      : "To keep different types in one variable, list them where you declare it, " +
-        `as in 'let ${example} = "yes"'.`;
-  return ` ${how} If a use needs just one type, keep the other values in a separate variable.`;
+      ? "A parameter can hold several types. List all the types it can get from calls and assignments"
+      : "To keep different types in one variable, list them before '=' in its declaration";
+  return ` ${how}, as in ': ${both}'. If a use needs just one type, keep the other values in a separate variable.`;
 }
 
 /** The text a text literal without `${...}` holds, its code on one line, else `null`. */

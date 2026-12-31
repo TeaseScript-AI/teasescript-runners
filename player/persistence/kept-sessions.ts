@@ -1,6 +1,7 @@
 import type { RuntimeScriptStorageEntrySnapshot } from "../../src/index.js";
 import type { PlayerEvent } from "../runtime/runtime-adapter.js";
 import { interpreterEventProblem } from "../../src/runtime/event-validation.js";
+import { movedEntries } from "../../src/storage-slots.js";
 import {
   admitScriptStorageEntries,
   validateScriptStorageEntries,
@@ -741,7 +742,8 @@ function importGuardedStorage(
   return {
     scope: provider.scope,
     load: () => provider.load(),
-    write: (key, value) => provider.write(key, value),
+    write: (key, value, others) => provider.write(key, value, others),
+    move: (moves) => provider.move(moves),
     replace: (entries) => imports.replaceValues(provider.scope, entries),
     clear: () => imports.replaceValues(provider.scope, []),
   };
@@ -806,12 +808,14 @@ function writtenEntries(
   entries: readonly RuntimeScriptStorageEntrySnapshot[],
   key: string,
   value: RuntimeScriptStorageEntrySnapshot["value"] | null,
+  others: readonly string[],
 ): RuntimeScriptStorageEntrySnapshot[] {
-  const others = entries.filter((entry) => entry.key !== key);
-  if (value === null) return others;
+  const gone = new Set([key, ...others]);
+  const rest = entries.filter((entry) => !gone.has(entry.key));
+  if (value === null) return rest;
   const entry = { key, value };
   checkedEntries([entry]);
-  return [...others, entry];
+  return [...rest, entry];
 }
 
 /** Stored values when they are valid script storage; they come from storage, so they are checked on every read. */
@@ -1084,7 +1088,9 @@ export function memoryKeptRoomStore(): KeptRoomStore {
     values: (scope) => ({
       scope,
       load: async () => room(scope),
-      write: async (key, value) => void rooms.set(scope, writtenEntries(room(scope), key, value)),
+      write: async (key, value, others) =>
+        void rooms.set(scope, writtenEntries(room(scope), key, value, others)),
+      move: async (moves) => void rooms.set(scope, [...movedEntries(room(scope), moves)]),
       replace: async (entries) => {
         checkedEntries(entries);
         room(scope);
@@ -1756,7 +1762,9 @@ function indexedDbRoomStore(database: IDBDatabase): KeptRoomStore {
             },
           ),
         ),
-      write: (key, value) => changeValues(scope, (values) => writtenEntries(values, key, value)),
+      write: (key, value, others) =>
+        changeValues(scope, (values) => writtenEntries(values, key, value, others)),
+      move: (moves) => changeValues(scope, (values) => [...movedEntries(values, moves)]),
       replace: (entries) => {
         checkedEntries(entries);
         return changeValues(scope, () => [...entries]);

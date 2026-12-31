@@ -2456,6 +2456,63 @@ if secondCondition {
 }
 ```
 
+### Lasting IDs
+
+A name can have a lasting ID behind it where it is made: `~` and five signs. A save is to find a thing by its ID, so that
+a creator can rename the thing and no player loses anything (owner decisions 61 and 70 of 2026-12-30, #9513).
+
+```text
+global level~w5n3c = 1
+let score~k3x9m = 0
+function praise~a7k2p {
+    say "You have ${score} points."
+}
+
+score += level
+praise()
+```
+
+- **Where:** behind the name of a function, a speaker, a global, and a variable or constant at the top level of a file.
+  Everywhere else, as at a use, a local variable, a parameter or a label, it is a compile error that says to leave it out.
+- **Form:** five signs, each a digit or a small letter other than `i`, `l`, `o` and `u`, right behind the `~`, which stands
+  right behind the name. Other signs there, also a sign that no name has, as in `score~k3x!m`, are a compile error that
+  says to put the original ID back.
+- **One thing, one ID:** the same ID on two things of a package is a compile error.
+- **The name is the part before the `~`.** The script uses that name, and messages show it. An ID changes nothing in how a
+  script runs, and a name without one is as good.
+- TeaseScript's tools are to give the IDs, so a creator never types one.
+
+**A storage key** ([§25](#25-persistent-storage-and-keys)) has its ID in the text of its `load`, and the player's value is
+kept under that ID:
+
+```text
+let score = load("points~k3x9m", default: 0)
+save score + 1 as "points"
+
+for name in ["Ann", "Jo"] {
+    let dish = load("dish~m4q8t.${name}", default: 0)
+}
+```
+
+- **Where:** at the end of a key without `${`. In a key with `${`, behind a name before the first one: the ID is then of
+  every key that starts with that fixed part, here `dish.`. At every `load` of the key; a `load` without the ID that
+  another has is a warning. A key that nothing loads has it at its `save`. An ID at a `delete`, at a `save` whose key is
+  loaded, or elsewhere in a key is a compile error, as are two IDs for one key.
+- **Every use finds the value,** by the text in play: a `save`, `load` or `delete` of `"points"`, also with a key worked
+  out in play. A key with an ID of its own goes before the keys of a fixed part, and a longer fixed part before a shorter
+  one.
+- **A text in play that ends on an ID of the script** stops the play (`TSR089`), unless it is a key with an ID itself, as
+  a key of a fixed part that ends so.
+- **When a release first gives a key its ID,** each Start and Continue moves what stands under the name to the ID, over
+  what stands there. A `save` or `delete` of the key takes what stands under the name away, so only a release without the
+  ID can have written it since.
+- **What is still lost:** the value of a player who never played that release, once the key gets another name. A value
+  that a kept session of the release before deletes afterwards comes back. And a release without the ID, published again
+  later, does not find what is kept under it.
+- Other signs behind a `~`, as in `"a~b"`, are signs of the key.
+
+Not built (#9512): what a save of the session does with the IDs of names.
+
 ### Variables in timer, media, and button blocks
 
 **Status:** Accepted (Owner decision on #627, 2026-10-05; [ADR 0024](../decisions/0024-shared-block-variables.md))
@@ -4944,7 +5001,7 @@ Rules:
 - What is stored is found by a lasting ID, with its name as an alias, so that a rename loses nothing, when #9512 and
   #9513 build [ADR 0040](../decisions/0040-lasting-ids-under-names.md) (owner decision, 2026-12-30): a key written as
   text, a file, a function, a class and the fields it keeps, a speaker, and a variable that saves itself. For a key
-  worked out in play it is not decided.
+  worked out in play it is not decided. Built for a key written as text ([§14](#lasting-ids)).
 - In a class, not built (#9459), a key such as `"total"` belongs to each thing of the class by itself
   ([ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 5; owner decision, 2026-12-30).
 - `lastVersion`, not built (#9524), is the version of the Tease that the player's save is up to date with, for code that
@@ -7335,7 +7392,7 @@ written, so no other error follows from it. `!=` stays the comparison, and `?` a
 TeaseScript writes 'and' with a space on each side instead of '&&': if a and b { say "both" }
 TeaseScript writes 'or' with a space on each side instead of '||': if a or b { say "one or both" }
 TeaseScript writes 'not' with a space on each side instead of '!': if not a { say "not a" }
-TeaseScript writes 'otherwise' with a space on each side instead of '??': let name = nickname otherwise "pet"
+TeaseScript writes 'otherwise' with a space on each side instead of '??': say nickname otherwise "pet"
 ```
 
 ### Reserved generic media controls

@@ -116,6 +116,7 @@ function savedData(
     replace: async (next: readonly RuntimeScriptStorageEntrySnapshot[]) => {
       provider.entries = [...next];
     },
+    move: async () => {},
     clear: async () => {
       provider.entries = [];
     },
