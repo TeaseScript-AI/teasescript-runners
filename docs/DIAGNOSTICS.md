@@ -527,7 +527,7 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV024` | Missing argument | error | name pass |
 | `TSV025` | Default that uses a later parameter | error | name pass |
 | `TSV026` | Assignment to a function | error | name pass |
-| `TSV028` | Function, built-in or enum used as a value | error | name pass |
+| `TSV028` | Function or built-in used as a value | error | name pass |
 | `TSV029` | Invalid choice | error | type checker |
 | `TSV032` | Blocking command in a parameter default | error | name pass |
 | `TSV033` | Invalid timer or handler return | error | name pass |
@@ -575,8 +575,6 @@ The parser reads a file's header ([V30 file header](specifications/accepted-synt
 | `TSV076` | Script too large to check completely before it plays, now `TSC012` | warning or info | type checker |
 | `TSV077` | Right side of `and` or `or` that the player sees or answers | warning | compiler |
 | `TSV078` | Value the compiler cannot check here yet, checked when the script runs | warning | type checker |
-| `TSV085` | Entry or data that an enum does not have | error | name pass |
-| `TSV086` | Enum data that is not fixed | error | name pass |
 
 ## Tags (TST)
 
@@ -628,7 +626,7 @@ list index that is not a whole number. Two problems need a code each.
   - type checker: a write into a constant's data (`constantWriteMessage`), and a warning where the value may be a speaker or a handle instead (`constantWriteWarning`)
   - runtime: the same rule with the same text for a write of which only the run tells what it reaches
 - `TSV007`
-  - name pass: a property name that a speaker declaration or an object literal gives twice, or an entry that an enum does (`duplicateEntryMessage`)
+  - name pass: a property name that a speaker declaration or an object literal gives twice (`duplicateEntryMessage`)
   - type checker: the same rule with the same text for a key whose text a dict literal writes twice; a key from a variable is not compared
 - `TSV020`
   - name pass: calls of the script's functions and of the commands it knows by name, such as `load` without `default:`, `askImage`, `showPopup`, `exportText`, and `takePhoto`, with the messages of `argument-rules.ts`
