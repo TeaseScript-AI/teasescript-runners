@@ -209,7 +209,7 @@ because the creator then probably expects the new speaker. Its text (143835, the
 > `speak as anna { … }` to let Anna speak here.
 
 There is no warning where nothing in the block speaks after it, as in
-`if askChoice("Shall Anna take over?") { speaker = anna }` at the end of a block (143835).
+`if askBoolean("Shall Anna take over?") { speaker = anna }` at the end of a block (143835).
 
 This differs from the proposal's section 2 D in two points: a change of the default speaker inside a block is not
 refused (143835), and a function defined elsewhere speaks as the speaker of the block it is called from (143802).

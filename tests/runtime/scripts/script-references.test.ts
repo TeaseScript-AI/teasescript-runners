@@ -169,7 +169,7 @@ test("a computed target that names no file, or a file that runs nothing, fails w
   const others = { ...HALL, "helpers.tease": 'function greet { say "hi" }' };
   const failure = (main: string): string[] => said(project(main, others), { ending: "failed" });
   assert.deepEqual(failure('let room = "cellar"\ngoto script("rooms/${room}.tease")'), [
-    "failure TSR073: Here comes 'rooms/cellar.tease'. It is not written yet.",
+    `failure TSR069: This goto names the file 'rooms/cellar.tease', but the project has no such file. Paths start at the package root, such as "rooms/hall.tease".`,
   ]);
   // A path computed otherwise may name any file, so the goto warns that it may name a file that runs nothing.
   assert.deepEqual(
@@ -177,7 +177,9 @@ test("a computed target that names no file, or a file that runs nothing, fails w
       ending: "failed",
       warnings: ["TSV074"],
     }),
-    ["failure TSR073: Here comes 'helpers.tease'. It has nothing to play yet."],
+    [
+      "failure TSR069: 'helpers.tease' holds declarations only and runs nothing, so going there would end nowhere. Use its global functions, speakers, and globals in any file without going there.",
+    ],
   );
   // Calling such a file runs nothing and returns at once. The compiler cannot tell which file the path names, so the
   // call warns that it may start the running file.
@@ -227,7 +229,7 @@ test("a goto to a reference that can name a file of declarations only warns, or 
   ]);
   assert.deepEqual(
     said(project(`${rooms}goto (rooms[0])`, others), { ending: "failed", warnings: ["TSV074"] }),
-    ["failure TSR073: Here comes 'helpers.tease'. It has nothing to play yet."],
+    [`failure TSR069: ${runsNothing}`],
   );
   assert.deepEqual(said(project(`${rooms}goto (rooms[1])`, others), { warnings: ["TSV074"] }), [
     "hall",
@@ -322,7 +324,7 @@ test("a script(...) with literal text is checked like a file target, and a compu
   assert.deepEqual(check('let next = askChoice script("rooms/hall.tease"), "stay"\nexit'), [
     ["TSV029", noReturn],
   ]);
-  assert.deepEqual(check('let next = askChoice [{ text: script("rooms/hall.tease") }]\nexit'), [
+  assert.deepEqual(check('let next = askChoice { text: script("rooms/hall.tease") }\nexit'), [
     ["TSV029", noReturn],
   ]);
   assert.deepEqual(
@@ -417,14 +419,6 @@ test("plan validation checks the expression of a computed target", () => {
   assert.deepEqual(errors({ value: transfer.destination.value, file: 0 }), [
     `$.instructions[${at}].destination Transfer destination is malformed.`,
   ]);
-  for (const missing of [
-    { what: "scene", name: "a.tease" },
-    { what: "file", name: "" },
-    { what: "file" },
-  ])
-    assert.deepEqual(errors({ missing }), [
-      `$.instructions[${at}].destination Transfer destination is malformed.`,
-    ]);
   assert.ok(
     errors({
       value: { kind: "temporary", temporaryId: plan.temporaryCount + 1, span: transfer.span },

@@ -570,10 +570,6 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     3,
     "values: a tested read, what a step of its path reads from or by, and the list or dict a store changes",
   ],
-  "core/check-result/written-buttons.ts": [
-    4,
-    "values: a button written as an object, and a form's fields, a field and its options written in place",
-  ],
   "core/check-result/ways.ts": [
     8,
     "values: the read a way's test or a `switch` reads and its producer, a condition and a comparison's operands as `conditionShape` reads them, a case value and a signed one's operand, a `repeat` count's parts",
@@ -671,7 +667,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     4,
     "values: a test's subject, a `switch`'s subject (also once for its `if` chain's tests); a condition's own parentheses",
   ],
-  "core/narrowing/routes.ts": [2, "a value: its producer; a test: the variable it names"],
+  "core/narrowing/routes.ts": [1, "a value: its producer"],
   "core/program-syntax.ts": [
     4,
     "a call's callee: a grouped method's call read as its ungrouped twin (`ungroupedCall`, r4-519); a kind: parentheses change nothing themselves (`acts`); a value: a method's receiver (`partsChange`)",
@@ -695,7 +691,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   // (a choice's labelled and plain list elements are unwrapped in one helper, `elementOperands`)
   "core/slice-syntax/operand-rules.ts": [
     18,
-    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`computedPrefill`, `computedImportPrefill`, `emptyLiteral`), `askForm`'s fields, descriptors and options written in place (`writtenFields`, `formStarts`, `formFieldOperands`, `optionParts`) and a field's `optional:` written `true` or `false`, and the command operand table's forms: a choice object's or a choice collection's literals (`choiceOperands`, `elementOperands`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a command's button written as an object (`commandButton`), a source written `false` (`writtenFalse`), a conversion's `default:` written `null`, through an identity call too (`writtenNull`); an add's receiver's root through each step (`addRoot`), a name for `addCall` and one no name holds for `temporaryAdd`",
+    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`computedPrefill`, `computedImportPrefill`, `emptyLiteral`), `askForm`'s fields, descriptors and options written in place (`writtenFields`, `formStarts`, `formFieldOperands`, `optionParts`) and a field's `optional:` written `true` or `false`, and the command operand table's forms: a choice object's or a choice collection's literals (`choiceObjectShape`, `choiceOperands`, `elementOperands`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a source written `false` (`writtenFalse`), a conversion's `default:` written `null`, through an identity call too (`writtenNull`); an add's receiver's root through each step (`addRoot`), a name for `addCall` and one no name holds for `temporaryAdd`",
   ],
   "core/slice-syntax/positions.ts": [
     1,

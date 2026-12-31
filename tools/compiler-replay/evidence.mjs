@@ -14,9 +14,8 @@
 // job alone runs); with each `--packages` folder,
 // every package below it, analysed and compiled as a creator compiles, through every gate of the route
 // (`tests/families/packages.mjs`, `<prefix>-packages`, the folders as `--data`, each package bounded by `--timeout`
-// seconds and `--memory` MB); the converted Teases are such a folder, `--packages current` the current set of them, and
-// the line it prints before it queues anything says whether that is among those given (`current-set.mjs`, #9671); and
-// one checkout of the head
+// seconds and `--memory` MB); the converted Teases are such a folder, whose current one `~/work/importer-corpus/README.md`
+// names in its first lines; and one checkout of the head
 // (`<prefix>-checks`) that records the checkout it runs in and the base it runs against, then runs `check-changed` and
 // `pin-suites --run` against the base, then the `--tests` files, each a compiled test file `dist/….js` (a `.ts` path or
 // any other is refused, a `.ts` one naming its `dist/` file); a failing step skips none after it. With `--no-checks`
@@ -57,13 +56,17 @@ import {
   quoted,
 } from "./common.mjs";
 import { manifestPath } from "./evidence-inputs.mjs";
-import { packageFolders, packagesLine } from "./current-set.mjs";
 import { messagesCommand } from "./package-changes.mjs";
 import { baseRecords, queueBatch, recordsLine, staleList, withRecord } from "./base-records.mjs";
 import { areasAt, levelOf, planSubmission, resultEnding, shardOf, submissions } from "./submit.mjs";
 
 const DEFAULTS = { packageShards: 16, timeout: 3600, memory: 6500 };
 const PLAN_ID = "<plan id>";
+/** The packages' folders, with how many packages a whole owed list holds of how many it lists (`listed`), or "none". */
+const packagesText = (folders, listed) =>
+  folders.length === 0
+    ? "none"
+    : `${folders.join(", ")}${listed === undefined || listed === null ? "" : ` (owed ${listed.owed} of ${listed.listed} listed)`}`;
 /** The held modes a package owes (`HELD_MODES`' names); the set's come from the head's tree, in its owed list. */
 const HELD_NAMES = ["forward", "reversed", "forward, unshared", "reversed, unshared"];
 /**
@@ -136,7 +139,9 @@ export function evidence({ positional: [base, head], options }) {
       "evidence",
       `--areas ${areas.join(",")}: the evidence command reads the set and the packages; read the areas with collect`,
     );
-  const folders = packageFolders("evidence", options.packages);
+  const folders = [options.packages ?? []].flat().map((folder) => path.resolve(folder));
+  for (const folder of folders)
+    if (!existsSync(folder)) throw usage("evidence", `--packages ${folder}: no such folder`);
   const packageShards = Number(options["package-shards"] ?? DEFAULTS.packageShards);
   const timeout = Number(options.timeout ?? DEFAULTS.timeout);
   const memory = Number(options.memory ?? DEFAULTS.memory);
@@ -257,22 +262,13 @@ export function evidence({ positional: [base, head], options }) {
         "; exit $first",
     );
   if (checked) jobs.push(checksJob());
-  process.stdout.write(
-    `set: ${asked.includes("set") ? "yes" : "no"}; areas: none (read them with collect)\n`,
-  );
-  // (before the packages' digests, which take minutes)
-  const owed = folders.length === 0 ? null : packagesOwed(folders, packageShards);
-  const listed = owed?.[0].owed;
-  const counted =
-    owed === null ? "" : ` (owed ${listed.sources.length} of ${listed.listed} listed)`;
-  process.stdout.write(`${packagesLine(folders, process.env, counted)}\n`);
   const manifest = {
     prefix,
     base: baseSha,
     head: headSha,
     set: asked.includes("set"),
     packages: folders,
-    owed,
+    owed: folders.length === 0 ? null : packagesOwed(folders, packageShards),
     packageShards,
     bound: { timeout, memory },
     tests,
@@ -289,6 +285,13 @@ export function evidence({ positional: [base, head], options }) {
       ),
     },
   };
+  process.stdout.write(
+    `set: ${manifest.set ? "yes" : "no"}; areas: none (read them with collect)\n`,
+  );
+  const listed = manifest.owed?.[0].owed;
+  process.stdout.write(
+    `packages: ${packagesText(folders, listed && { owed: listed.sources.length, listed: listed.listed })}\n`,
+  );
   process.stdout.write(`jobs: ${jobs.length}${plan === null ? "" : ", after the plan job"}\n`);
   // (each job's script before `withRecord`: a job of the same script and trees asks the same)
   const scripts = jobs.map((args) => args.at(-1));

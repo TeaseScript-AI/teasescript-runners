@@ -1,5 +1,4 @@
 import type {
-  EnumDeclaration,
   ForStatement,
   FunctionDeclaration,
   FunctionParameter,
@@ -10,12 +9,11 @@ import { NameIndex } from "../nearest-name.js";
 import type { SourceSpan } from "../source.js";
 
 /** `global` is a name the host configures; a `global` declared in a script is a project `variable`. */
-export type BindingKind = "variable" | "speaker" | "global" | "function" | "enum";
+export type BindingKind = "variable" | "speaker" | "global" | "function";
 
 export interface Binding {
   readonly kind: BindingKind;
   readonly declaration?: FunctionDeclaration;
-  readonly enum?: EnumDeclaration;
   /** Where the project declares a global, a speaker, or a global function, which every file sees. */
   readonly project?: ProjectDeclaration;
   site?: VariableSite;

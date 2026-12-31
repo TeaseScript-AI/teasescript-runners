@@ -19,12 +19,12 @@ import { isAskImageCall, isTakePhotoCall } from "../capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "../compile-continuation.js";
 import { isConversion } from "../conversions.js";
 import {
-  askParts,
+  askOperands,
   expressionChildren,
   handlerBlocks,
   mediaOperands,
+  namedAskArguments,
   sayOperands,
-  permanentButtonOperands,
   showButtonOptions,
   statementExpressions,
   staticText,
@@ -1261,14 +1261,12 @@ class Collector {
       case "showCameraExpression":
         return this.#operation({ family: "camera", name: "showCamera" }, null, [], [], expression);
       case "showPermanentButtonExpression": {
-        const operands: PlaceId[] = [];
-        for (const operand of permanentButtonOperands(expression))
-          operands.push(yield* compileChild(this.#expression(operand, scope)));
+        const text = yield* compileChild(this.#expression(expression.text, scope));
         this.#pendHandlers(expression, scope);
         return this.#operation(
           { family: "showButton", name: "showPermanentButton" },
           null,
-          operands,
+          [text],
           [],
           expression,
         );
@@ -1530,16 +1528,35 @@ class Collector {
   }
 
   *#interaction(expression: InteractionExpression, scope: Scope): CompileTask<PlaceId> {
-    // (the buttons of `askChoice` by position, each the value of its expression: a label written before `:` is
-    // evidence, not source; every other part by its name)
+    // The options of the question's mode are evaluated first, as for `say`; then the options of `askChoice`, each
+    // the value of its expression (a label written before `:` is evidence, not source); then the other operands.
     const named: NamedPlace[] = [];
+    if (expression.presentation !== null)
+      named.push({
+        name: "presentation",
+        value: yield* compileChild(this.#expression(expression.presentation, scope)),
+      });
     const options: PlaceId[] = [];
-    for (const { name, operands } of askParts(expression))
-      for (const operand of operands) {
-        const value = yield* compileChild(this.#expression(operand, scope));
-        if (name === "options") options.push(value);
-        else named.push({ name, value });
-      }
+    for (const option of expression.options)
+      options.push(yield* compileChild(this.#expression(option.expression, scope)));
+    for (const operand of askOperands(expression)) {
+      if (operand === expression.presentation) continue;
+      const argument = namedAskArguments(expression).find(
+        (candidate) => candidate.value === operand,
+      );
+      named.push({
+        name:
+          argument?.name ??
+          (operand === expression.question
+            ? "message"
+            : operand === expression.hint
+              ? "hint"
+              : operand === expression.prefill
+                ? "prefill"
+                : "operand"),
+        value: yield* compileChild(this.#expression(operand, scope)),
+      });
+    }
     return this.#operation(
       { family: "interaction", name: expression.interactionKind },
       null,

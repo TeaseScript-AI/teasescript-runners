@@ -159,7 +159,7 @@ interface Action {
     readonly buttonText?: unknown;
     readonly title?: unknown;
     readonly message?: unknown;
-    readonly text?: unknown;
+    readonly buttonLabel?: unknown;
     readonly hint?: unknown;
     readonly options?: readonly { readonly text?: unknown; readonly value?: unknown }[];
     readonly fields?: readonly {
@@ -182,8 +182,6 @@ interface Template {
   readonly operation: (operand: string) => string;
   readonly lines?: (operation: string) => readonly string[];
   readonly site?: Site;
-  /** the operand may be a button object (V30 §21), so one without a `text` fails as a button, not as a shown text */
-  readonly button?: true;
   readonly request?: {
     readonly kind: string;
     readonly shows?: (action: Action, text: string) => boolean;
@@ -268,18 +266,7 @@ const TEMPLATES: Readonly<Record<string, Template>> = {
     request: { kind: "import", shows: (action, text) => action.ui?.title === text },
   },
   "showPermanentButtonStatement:text": {
-    button: true,
     operation: (x) => `showPermanentButton ${x} {\n  say "b"\n}`,
-    lines: alone,
-    site: "statement",
-    request: {
-      kind: "permanentButton",
-      shows: (action, text) => action.button?.text === text,
-      waits: false,
-    },
-  },
-  "showPermanentButtonStatement:caption": {
-    operation: (x) => `showPermanentButton { text: ${x} } {\n  say "b"\n}`,
     lines: alone,
     site: "statement",
     request: {
@@ -289,17 +276,7 @@ const TEMPLATES: Readonly<Record<string, Template>> = {
     },
   },
   "showPermanentButtonExpression:text": {
-    button: true,
     operation: (x) => `showPermanentButton ${x} {\n  say "b"\n}`,
-    lines: bound("b"),
-    request: {
-      kind: "permanentButton",
-      shows: (action, text) => action.button?.text === text,
-      waits: false,
-    },
-  },
-  "showPermanentButtonExpression:caption": {
-    operation: (x) => `showPermanentButton { text: ${x} } {\n  say "b"\n}`,
     lines: bound("b"),
     request: {
       kind: "permanentButton",
@@ -314,28 +291,15 @@ const TEMPLATES: Readonly<Record<string, Template>> = {
     request: { kind: "timer", shows: (action, text) => action.timer?.label === text, waits: false },
   },
   "showButtonStatement:label": {
-    button: true,
     operation: (x) => `showButton ${x}`,
     lines: alone,
     site: "statement",
-    request: { kind: "button", shows: (action, text) => action.ui?.text === text },
-  },
-  "showButtonStatement:caption": {
-    operation: (x) => `showButton { text: ${x} }`,
-    lines: alone,
-    site: "statement",
-    request: { kind: "button", shows: (action, text) => action.ui?.text === text },
+    request: { kind: "button", shows: (action, text) => action.ui?.buttonLabel === text },
   },
   "showButtonExpression:label": {
-    button: true,
     operation: (x) => `showButton ${x}`,
     lines: bound("b"),
-    request: { kind: "button", shows: (action, text) => action.ui?.text === text },
-  },
-  "showButtonExpression:caption": {
-    operation: (x) => `showButton { text: ${x} }`,
-    lines: bound("b"),
-    request: { kind: "button", shows: (action, text) => action.ui?.text === text },
+    request: { kind: "button", shows: (action, text) => action.ui?.buttonLabel === text },
   },
   "timerStatement:label": {
     operation: (x) => `timer(duration: 1 s, label: ${x})`,
@@ -380,11 +344,30 @@ const TEMPLATES: Readonly<Record<string, Template>> = {
     lines: bound("r"),
     request: { kind: "image", asked: true, shows: (action, text) => action.ui?.hint === text },
   },
-  "interactionExpression:askChoice.question": {
-    operation: (x) => `askChoice("A", "B", message: ${x})`,
+  "interactionExpression:askBoolean.question": {
+    operation: (x) => `askBoolean(${x})`,
     lines: bound("r"),
-    site: "read",
     request: { kind: "choice", says: asIs },
+  },
+  "interactionExpression:askBoolean.yesText": {
+    operation: (x) => `askBoolean("q", yesText: ${x})`,
+    lines: bound("r"),
+    request: {
+      kind: "choice",
+      asked: true,
+      shows: (action, text) =>
+        action.ui?.options?.find((option) => option.value === true)?.text === text,
+    },
+  },
+  "interactionExpression:askBoolean.noText": {
+    operation: (x) => `askBoolean("q", noText: ${x})`,
+    lines: bound("r"),
+    request: {
+      kind: "choice",
+      asked: true,
+      shows: (action, text) =>
+        action.ui?.options?.find((option) => option.value === false)?.text === text,
+    },
   },
   "interactionExpression:askForm.question": {
     operation: (x) => `askForm(${x}, ${FIELDS})`,
@@ -629,7 +612,7 @@ function stepAt(position: Position, value: Value, operand: string, fallback?: st
     return position.id === "stringLiteral:interpolation"
       ? { fault: "TSV042", at: written(position, operand, "read").at }
       : {
-          fault: template.button === true && value.k === "object" ? "TSR052" : "TSR021",
+          fault: "TSR021",
           at: written(position, operand, site).at,
           said: template.request?.asked === true ? ["q"] : [],
         };
@@ -1268,7 +1251,7 @@ function divisionCase(
     return {
       ...base,
       answer: {
-        erred: /^ask(Text|Number|Integer|Choice)\.prefill$/.test(position.slot)
+        erred: /^ask(Text|Number|Integer|Boolean)\.prefill$/.test(position.slot)
           ? "TSV039"
           : "TSV043",
         at: operand,

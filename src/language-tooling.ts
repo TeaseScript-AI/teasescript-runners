@@ -71,7 +71,6 @@ import {
   sayOperands,
   mediaHandlerBlocks,
   mediaOperands,
-  permanentButtonOperands,
   showButtonOptions,
   timerOperands,
 } from "./expression-children.js";
@@ -81,7 +80,7 @@ import { parserDiagnosticCode } from "./parser/diagnostic-codes.js";
 import type { ProjectImageFile } from "./image-catalog.js";
 import { lex, type LexResult } from "./lexer.js";
 import { MESSAGE_PRESENTATION_OPTIONS } from "./message-presentation.js";
-import { parse, type CommandComma, type ParseResult, type StatementRange } from "./parser.js";
+import { parse, type ParseResult, type StatementRange } from "./parser.js";
 import { askOptionNames, requiredAskOptionNames } from "./ask-options.js";
 import {
   EXPORT_TEXT_OPTIONS,
@@ -190,6 +189,8 @@ const OPTION_VALUES: Readonly<Record<string, string>> = {
   background: "colour",
   timeout: "duration",
   message: "question",
+  yesText: "text",
+  noText: "text",
   outro: "text",
   texts: "list",
   fields: "object",
@@ -243,6 +244,7 @@ const VALUE_COMPLETIONS: Readonly<
   askTime: "Compact time input expression",
   askDateTime: "Compact date and time input expression",
   askPassword: "Compact password input expression",
+  askBoolean: "Compact yes-or-no expression",
   askForm: "Compact form expression",
   askBooleans: "Compact expression of several yes-or-no choices",
   askChoice: "Compact choice expression",
@@ -301,9 +303,15 @@ const HELP: Readonly<Record<CompactCommand, LanguageContextHelp>> = Object.freez
     "Waits for a password in a masked field and returns the SHA-256 of what was typed, as hashText gives it, never the text itself. Written directly as 'password:' of an encrypt or decrypt call, the typed text locks or opens instead and never becomes a value.",
     ASK_HEAD,
   ),
+  askBoolean: help(
+    "askBoolean",
+    "Waits for one of two buttons and returns true for the yesText button, by default Yes, or false for the noText button, by default No. The question may also be written as message. An optional prefill of true or false preselects that button, which the player still has to choose.",
+    ASK_HEAD,
+    "boolean",
+  ),
   askForm: help(
     "askForm",
-    "Asks for several values at once and returns them when the player submits. The fields option is an object or a dict of fields, each a starting value or a descriptor. The submit and cancel options give the texts of their buttons, and with cancel the form returns null when cancelled. An optional outro is said after the descriptions of the fields, and timeout with onTimeout gives the form a time limit. The question may also be written as message.",
+    "Asks for several values at once and returns them when the player submits. The fields option is an object or a dict of fields, each a starting value or a descriptor. The submit and cancel options give the texts of their buttons, and with cancel the form returns null when cancelled. An optional outro is said after the descriptions of the fields, and timeout with onTimeout gives the form a time limit.",
     ASK_HEAD,
   ),
   askBooleans: help(
@@ -314,8 +322,8 @@ const HELP: Readonly<Record<CompactCommand, LanguageContextHelp>> = Object.freez
   ),
   askChoice: help(
     "askChoice",
-    "Waits for one choice and returns the selected button's value. With only a question, as askChoice \"Ready?\", the buttons are Yes and No, which return true and false. Else each option is a button: the value written before ':' is its value, or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. The asking speaker says the optional message in the chat before the buttons open; it may also stand before the options. An optional prefill after the options preselects the button that returns its value.",
-    "[as speaker] [bubble(options)|prose(options)] [question | list | [value:] option, [value:] option, ...]",
+    "Waits for one choice and returns the selected button's value: the value written before ':', or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. An optional prefill after the options preselects the button that returns its value.",
+    "[as speaker] [value:] option, [value:] option, ...",
     "value",
   ),
   say: Object.freeze({
@@ -391,7 +399,7 @@ const COMMAND_HELP: Readonly<Record<OtherCommand, CommandHelp>> = Object.freeze(
   ),
   showPermanentButton: commandHelp(
     "showPermanentButton",
-    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked, and background colours it. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit. With priorityInterrupt: true its block also interrupts a running block that lacks it.",
+    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit. With priorityInterrupt: true its block also interrupts a running block that lacks it.",
     `showPermanentButton text${optionalOptions(PERMANENT_BUTTON_OPTIONS)} { ... }`,
     ["text", ...PERMANENT_BUTTON_OPTIONS],
   ),
@@ -470,10 +478,7 @@ export function languageCompletions(
 ): readonly LanguageCompletionItem[] {
   const offset = position.offset;
   if (offset < 0 || offset > document.text.length) return Object.freeze([]);
-  const parsed = parseDocument(document.text);
-  const comma = commandCommaAt(parsed, offset);
-  if (comma === "unread" || comma?.value === null) return Object.freeze([]);
-  const tokens = tokensWithin(document.text, parsed, 0, offset).filter(
+  const tokens = tokensWithin(document.text, parseDocument(document.text), 0, offset).filter(
     (token) => token.kind !== TokenKind.EndOfFile,
   );
   const significant = tokens.filter((token) => token.kind !== TokenKind.Newline);
@@ -481,7 +486,7 @@ export function languageCompletions(
   const lineTokens = tokensAfterLastNewline(tokens);
   const items: LanguageCompletionItem[] = [];
 
-  const statementStart = comma === null && (lineTokens.length === 0 || isStatementBoundary(last));
+  const statementStart = lineTokens.length === 0 || isStatementBoundary(last);
   if (statementStart) {
     for (const [word, facts] of Object.entries(RESERVED_WORDS))
       if (facts.completion !== null) items.push(command(word, facts.completion));
@@ -489,7 +494,7 @@ export function languageCompletions(
       items.push(command(name, detail));
   }
 
-  if (comma !== null || isExpressionCompletionContext(last, lineTokens)) {
+  if (isExpressionCompletionContext(last, lineTokens)) {
     for (const [name, detail] of Object.entries(VALUE_COMPLETIONS))
       items.push(
         // `importText` has only the call form (V30 §31).
@@ -507,10 +512,7 @@ export function languageCompletions(
     );
   }
 
-  const compact =
-    comma === null
-      ? (askImageContext(document.text, tokens) ?? compactCommandContext(lineTokens))
-      : null;
+  const compact = askImageContext(document.text, tokens) ?? compactCommandContext(lineTokens);
   if (compact !== null) {
     if (compact.stage === "afterCommand") {
       items.push(keyword("as", "Optional speaker clause"));
@@ -588,21 +590,16 @@ export function languageSignatureHelp(
   if (located === null) return null;
   const help = HELP[located.command];
   const parameters = signatureParameters(located.command);
-  // Behind a comma of a command that takes nothing more, no parameter is left to help with.
-  if (located.next?.length === 0) return null;
   return Object.freeze({
     label: help.syntax,
     documentation: help.summary,
-    activeParameter:
-      located.next !== undefined
-        ? parameters.indexOf(located.next[0]!)
-        : activeParameterFor(
-            document.text,
-            located.command,
-            located.range.start.offset,
-            position.offset,
-            parseDocument(document.text),
-          ),
+    activeParameter: activeParameterFor(
+      document.text,
+      located.command,
+      located.range.start.offset,
+      position.offset,
+      parseDocument(document.text),
+    ),
     parameters,
   });
 }
@@ -707,32 +704,11 @@ function compactCommandContext(
   return null;
 }
 
-/**
- * The comma between the parts of a compact command whose place behind it holds `offset` (see `ParseResult.commas`);
- * `"unread"` where a choice failed before it, so that no help there is sure to be right.
- */
-function commandCommaAt(
-  parsed: ParseResult,
-  offset: number,
-): (CommandComma & { readonly command: CompactCommand }) | "unread" | null {
-  for (const comma of parsed.commas.values()) {
-    if (comma.start >= offset || offset > comma.end) continue;
-    if (comma.kind === "unread") return "unread";
-    const { command } = comma;
-    if (isCompactCommand(command)) return { ...comma, command };
-  }
-  return null;
-}
-
 function tokenToCompactCommand(token: Token): CompactCommand | null {
   if (token.kind === TokenKind.KeywordSay) return "say";
-  return token.kind === TokenKind.Identifier && isCompactCommand(token.lexeme)
-    ? token.lexeme
-    : null;
-}
-
-function isCompactCommand(name: string): name is CompactCommand {
-  return name === "say" || name === "showButton" || isCurrentAsk(name);
+  if (token.kind !== TokenKind.Identifier) return null;
+  if (token.lexeme === "showButton" || isCurrentAsk(token.lexeme)) return token.lexeme;
+  return null;
 }
 
 /** Whether `name` is an ask under its current name. */
@@ -742,11 +718,9 @@ function isCurrentAsk(name: string): name is Ask {
 
 /** The ask of an interaction kind. */
 function askCommand(kind: InteractionExpression["interactionKind"]): Ask {
-  // (`boolean`, the default yes/no buttons, is an `askChoice` too)
-  const own = kind === "boolean" ? "choice" : kind;
   // EVIDENCE: invariant: `COMMANDS` holds an ask under its current name for every interaction kind, which a test checks.
   return Object.keys(COMMANDS).find(
-    (name) => isCurrentAsk(name) && COMMANDS[name].interaction === own,
+    (name) => isCurrentAsk(name) && COMMANDS[name].interaction === kind,
   ) as Ask;
 }
 
@@ -832,18 +806,8 @@ function locateHelp(
   readonly range: LanguageRange;
   readonly call: ContractCall | null;
   readonly command: CommandCall | null;
-  readonly compact: CompactLocation | null;
+  readonly compact: ReturnType<typeof locateCompactCommand>;
 } | null {
-  const comma = commandCommaAt(parseDocument(document.text), offset);
-  if (comma === "unread") return null;
-  if (comma !== null)
-    return {
-      help: HELP[comma.command],
-      range: comma.range,
-      call: null,
-      command: null,
-      compact: comma,
-    };
   const compact = locateCompactCommand(document, offset);
   const tokens = statementTokens(document, offset);
   const call = tokens === null ? null : locateContractCall(tokens, offset);
@@ -1330,14 +1294,10 @@ function callParameters(
   };
 }
 
-/** A compact command at a position, and behind one of its commas what it still takes there. */
-interface CompactLocation {
-  readonly command: CompactCommand;
-  readonly range: LanguageRange;
-  readonly next?: readonly string[];
-}
-
-function locateCompactCommand(document: LanguageDocument, offset: number): CompactLocation | null {
+function locateCompactCommand(
+  document: LanguageDocument,
+  offset: number,
+): { command: CompactCommand; range: LanguageRange } | null {
   const parsed = parseDocument(document.text);
   let best: { command: CompactCommand; range: LanguageRange } | null = null;
   visitProgram(parsed.program, {
@@ -1362,7 +1322,7 @@ function locateCompactCommand(document: LanguageDocument, offset: number): Compa
     },
   });
   // Only the reading with ended texts ends a text that has no closing quote.
-  if (best !== null && parsed.ownTokens === null) return best;
+  if (best !== null && parsed.endedTexts === null) return best;
   const tokens = lexDocument(document.text, parsed).tokens;
   // Where a text is still open at the cursor, as in `say "${askText("Q", hint: `, the program may hold only its start.
   const textIsOpen = tokens.some(
@@ -1496,7 +1456,7 @@ function askArgumentsOpener(
   tokens: readonly Token[],
   after: number,
 ): number {
-  if (command === "say") return -1;
+  if (command === "say" || command === "askChoice") return -1;
   let opener =
     tokens[after]?.kind === TokenKind.KeywordAs && tokens[after + 1]?.kind === TokenKind.Identifier
       ? after + 2
@@ -1646,9 +1606,9 @@ function activeParameterFor(
   )
     return 0;
   if (command !== "say") {
-    // The last named option before the cursor is the active parameter, or, behind a later comma that has a record, the
-    // first of what may follow it. A delimiter that closes one opened before the command ends the command, so later
-    // options belong to the enclosing construct. The `)` of an ask's own parentheses ends the ask.
+    // The last named option before the cursor is the active parameter. A delimiter that closes one opened before the
+    // command ends the command, so later options belong to the enclosing construct. The `)` of an ask's own
+    // parentheses ends the ask.
     const argumentsStart = askArgumentsOpener(command, tail, 0) + 1;
     let active = 1;
     let depth = 0;
@@ -1662,9 +1622,6 @@ function activeParameterFor(
         // In the parentheses of a button, a second value without a name is the timeout (V30 §21).
         if (command === "showButton" && argumentsStart > 0 && active === 1)
           active = namedOptionParameter(command, "timeout") ?? active;
-        const comma = parsed.commas.get(start + token.span.start.offset);
-        if (comma?.kind === "comma" && comma.range.start.offset === start && comma.next.length > 0)
-          active = signatureParameters(command).indexOf(comma.next[0]!);
       } else if (
         depth === 0 &&
         token.kind === TokenKind.Identifier &&
@@ -1878,8 +1835,7 @@ function visitTimer(timer: TimerParts, children: VisitItem[]): void {
 }
 
 function visitPermanentButton(button: ShowPermanentButtonParts, children: VisitItem[]): void {
-  for (const operand of permanentButtonOperands(button))
-    children.push({ kind: "expression", node: operand });
+  children.push({ kind: "expression", node: button.text });
   for (const child of button.handler.statements) children.push({ kind: "statement", node: child });
 }
 
@@ -1930,7 +1886,7 @@ export function regexStartsWithin(
  * for the last document, since a text with a parse of its own may be a session's.
  */
 export function lexDocument(text: string, parsed: ParseResult): LexResult {
-  if (parsed.ownTokens !== null) return parsed.ownTokens;
+  if (parsed.endedTexts !== null) return parsed.endedTexts;
   if (lastReading?.parsed !== parsed) return lex(text, parsed.regexStarts);
   return (lastReading.lexed ??= lex(text, parsed.regexStarts));
 }
@@ -1946,7 +1902,7 @@ function tokensWithin(
   start: number,
   end: number,
 ): readonly Token[] {
-  if (parsed.ownTokens === null)
+  if (parsed.endedTexts === null)
     return lex(text.slice(start, end), regexStartsWithin(parsed.regexStarts, start, end)).tokens;
   const tokens: Token[] = [];
   const add = (token: Token, by: number) => {
@@ -1957,7 +1913,7 @@ function tokensWithin(
     );
     tokens.push({ ...token, span });
   };
-  for (const token of parsed.ownTokens.tokens) {
+  for (const token of parsed.endedTexts.tokens) {
     const { offset } = token.span.start;
     if (offset < start) continue;
     if (offset >= end) break;

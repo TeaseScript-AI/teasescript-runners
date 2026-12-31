@@ -1,6 +1,5 @@
 import type {
   CallExpression,
-  DeclaredName,
   DurationLiteral,
   Expression,
   TagQueryExpression,
@@ -120,11 +119,6 @@ export function withPartChecks(partChecks: readonly PartCheckPlan[] | undefined)
 
 export function withTypeCheck(typeCheck: TypeCheckPlan | undefined): { typeCheck?: TypeCheckPlan } {
   return typeCheck === undefined ? {} : { typeCheck };
-}
-
-/** The `lastingId` of what `name` declares: the signs its source gives it. */
-export function withLastingId({ lastingId }: DeclaredName): { lastingId?: string } {
-  return lastingId === undefined ? {} : { lastingId: lastingId.id };
 }
 
 /** The `placeType` of a place its author wrote `annotation` for: none without one. */

@@ -1242,26 +1242,6 @@ test("--needed queues each check --quick names as still needed and --quick itsel
   assert.match(stdout, new RegExp(`; STILL NEEDED for this change, .*${PLAYER_PREVIEW}`, "u"));
 });
 
-test("--needed queues nothing and names the pin-suite mapper when that fails (#9683)", (t) => {
-  const { directory } = repository({
-    core: "added",
-    passing: true,
-    mapper: 'console.error("no merge-base"); process.exitCode = 2;\n',
-  });
-  t.after(() => rmSync(directory, { recursive: true, force: true }));
-  // (pushed, so that nothing else keeps the queue from being asked)
-  runSync("git", ["update-ref", "refs/remotes/origin/feature", "HEAD"], { cwd: directory });
-  const { status, stdout, stderr, asked } = withQueue(directory)({}, "--needed");
-  assert.equal(status, 2, stdout + stderr);
-  assert.match(
-    stdout,
-    /^FAIL pin suites \(could not run: exit 2\)\n(?: {2}.*\n)* {2}no merge-base$/mu,
-  );
-  assert.match(stderr, /nothing queued: pin suites failed \(above\)$/mu);
-  assert.match(stdout, /, failed: pin suites/u);
-  assert.deepEqual(asked, [""]);
-});
-
 test("--needed counts --quick as passed only where the whole of it passed on the same files and base, and else runs it (#9597)", (t) => {
   const { directory } = repository({ passing: true, toolTests: true, changed: "tools/x.mjs" });
   t.after(() => rmSync(directory, { recursive: true, force: true }));

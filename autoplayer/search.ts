@@ -778,7 +778,7 @@ export class Search implements Watch {
         answer("import nothing", { kind: "cancel" });
         break;
       default: {
-        const name = `press ${JSON.stringify(ui.kind === "button" ? ui.text : ui.buttonText)}`;
+        const name = `press ${JSON.stringify(ui.kind === "button" ? ui.buttonLabel : ui.buttonText)}`;
         answer(name, { kind: "activate" });
         // The script keeps how long the press took.
         if (action.expectedResult === "duration") this.#gaps.add(5_000).add(90_000);

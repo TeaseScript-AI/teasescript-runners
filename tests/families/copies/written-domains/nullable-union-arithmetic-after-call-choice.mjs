@@ -1,7 +1,7 @@
 // 1 fixed fixture delta source input.
 export const cases = (() => {
   const source =
-    'let choice: integer | string | null = null\nif askChoice "Continue?" { choice = "later" }\nsay choice + 2\nexit\n';
+    'let choice: integer | string | null = null\nif askBoolean "Continue?" { choice = "later" }\nsay choice + 2\nexit\n';
   return [["source", source]];
 })();
 export const checks = ["publication"];
@@ -13,5 +13,5 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [["node fixture-delta.mjs <root>", "R/astra-m4-s8d-review-r3.md:67"]],
   sources: 1,
-  sha256: "f99537cc46dd0b6a7f16e0d41b81c7ae4bb30b12201e8cd8de4e6aae8e493b47",
+  sha256: "cacea70695054375ebcba8a01a336345080d8b07ab8e9b2ea23fcc39765527e0",
 };

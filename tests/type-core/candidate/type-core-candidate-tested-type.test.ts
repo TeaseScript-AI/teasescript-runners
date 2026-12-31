@@ -255,7 +255,7 @@ test("a test of an identity call's result checks no path: it narrows, proves and
     [
       // (a logical inside a walked tree's span is not walked again, so `i < 3` guards nothing there: #6751, #6762)
       "an ordered test inside the call in an ask's prefill within an outer and",
-      `${id}let i = 2\nif askChoice("Proceed?", prefill: id(i < 3 and i)) and true { say 2 }\nexit\n`,
+      `${id}let i = 2\nif askBoolean("Proceed?", prefill: id(i < 3 and i)) and true { say 2 }\nexit\n`,
       ["TSV043 line 3"],
     ],
   ];

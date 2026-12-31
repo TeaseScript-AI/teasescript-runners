@@ -60,7 +60,7 @@ const ORDER_WITNESSES: readonly Program[] = [
     one(
       `elements ${first} and ${second} added under a condition`,
       [
-        'let flag = askChoice "go"',
+        'let flag = askBoolean "go"',
         "let xs = []",
         "if flag {",
         `  xs.add(${first})`,

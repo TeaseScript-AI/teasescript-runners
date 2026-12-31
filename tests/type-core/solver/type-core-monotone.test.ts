@@ -184,7 +184,7 @@ const SETTLING: readonly (readonly [string, string])[] = [
   ["a compound update", passThrough("0", "n += randomInteger(0..4) + 1")],
   [
     "the update in a loop",
-    passThrough("0", 'while askChoice("again?") {\n  n = n + 1 + randomInteger(0..3)\n}'),
+    passThrough("0", 'while askBoolean("again?") {\n  n = n + 1 + randomInteger(0..3)\n}'),
   ],
   ["the loader's ring", loaderRing()],
 ];

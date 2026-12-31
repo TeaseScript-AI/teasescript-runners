@@ -172,13 +172,13 @@ test("a global that cannot start with its value is told what its start value mus
   const suits =
     "Give 'g' a start value that suits every place that reads it before its new value comes.";
   const later =
-    "it with that value, as in '= 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
+    "it with that value, as in 'global score = 0', and assign the new value on a later line, as in 'score = points'. A value that is chosen once needs a line that runs once. Null suits only where the type allows it and those places handle null.";
   for (const [source, way] of [
     [
       "let v = 1\nglobal g = v",
-      "Do that with 'default:', as in '= points, default: 0', or declare",
+      "Do that with 'default:', as in 'global score = points, default: 0', or declare",
     ],
-    ['global g = askChoice "Ready?"', "Declare"],
+    ['global g = askBoolean "Ready?"', "Declare"],
     ["function f { return 1 }\nglobal g = f()", "Declare"],
   ] as const) {
     const [message, ...rest] = messages(`${source}\nexit`, "TSV055");
@@ -191,7 +191,7 @@ test("a global that cannot start with its value is told what its start value mus
     'global team = ["guest"]\nteam = names',
   ])
     compiles(
-      `if askChoice "Add a name?" {\nlet names = ["Ana"]\n${lines}\n}\nglobal opening = team[0]\nsay opening\nexit`,
+      `if askBoolean "Add a name?" {\nlet names = ["Ana"]\n${lines}\n}\nglobal opening = team[0]\nsay opening\nexit`,
     );
 });
 
@@ -273,8 +273,8 @@ test("a loaded collection whose later lines decide its elements is told the type
     ],
   ] as const) {
     const followed = source.replace(plain, typed);
-    const type = /bag(: .+) =$/u.exec(typed)![1]!;
-    const fix = ` Put the type of 'bag' before '=' in the declaration, as in '${type}': a value of another type then gives the default.`;
+    const [line] = followed.split("\n");
+    const fix = ` Declare 'bag' as '${line!}': a value of another type then gives the default.`;
     const warnings = loadedWarnings(source);
     assert.equal(warnings.length, 1, source);
     assert.ok(warnings[0]!.endsWith(fix), `${source}: ${warnings[0]!}`);
@@ -302,7 +302,7 @@ test("a loaded collection keeps the check of its elements where a type on its va
   ]) {
     const warnings = loadedWarnings(source).join("\n");
     assert.match(warnings, /heck that every element of /u, source);
-    assert.doesNotMatch(warnings, /before '='/u, source);
+    assert.doesNotMatch(warnings, /Declare '/u, source);
   }
 });
 
@@ -319,6 +319,6 @@ test("a loop of label and goto is told to leave with goto or exit, not with brea
   assert.deepEqual(messages(loop(""), "TSV058"), [
     "If this loop starts, it has no way to stop. To leave the loop, add a condition with a 'goto' to a label outside it. To finish the session, add a condition with 'exit'.",
   ]);
-  compiles(loop('if askChoice "Stop?" { goto done }\n'));
-  assert.deepEqual(messages(loop('if askChoice "Stop?" { exit }\n'), "TSV058"), []);
+  compiles(loop('if askBoolean "Stop?" { goto done }\n'));
+  assert.deepEqual(messages(loop('if askBoolean "Stop?" { exit }\n'), "TSV058"), []);
 });
