@@ -1,8 +1,7 @@
 # ADR 0023: Tags for scripts and images (file headers, tagged selection, and XMP image tags)
 
 **Status:** Accepted
-**Decision source:** Owner decisions in issue #572 (2026-10-04); a tag is chosen and not written, and
-photos that creators share (§2 and §6; owner, 2026-12-30)
+**Decision source:** Owner decisions in issue #572 (2026-10-04)
 
 ## Context
 
@@ -44,20 +43,6 @@ exit
    numeric comparisons false.
 3. A tag gets a lasting ID behind its name, so that it can be renamed and nothing breaks, and several spellings can be
    one tag (owner, 2026-12-30; [ADR 0040](0040-lasting-ids-under-names.md), which says what is open). Not built.
-4. **A creator does not write a tag, but chooses it in the Writer's Den** (owner, 2026-12-30):
-   "Een creator kiest de tekst uit een menuutje en de GUI zet de tekst neer." (A creator chooses the text from a little
-   menu, and the GUI puts the text there.)
-   - The owner makes a list of tags beforehand. A creator can make a new one in the Den, "En dan krijgt die tag
-     automatisch een ID" (and then that tag gets an ID by itself).
-   - The first line in the editor is where the code begins. The Den shows the metadata somewhere else, and a creator
-     sees them at the top of the file only in an export.
-   - So it is after `tagged` in the code, as they were told and found a smart idea: you choose from the same list and
-     see the name alone, with the ID behind it.
-   - The `tease` program adds a tag too, with a command.
-   - Whoever edits the file by hand can break things ([ADR 0039](0039-what-we-guarantee.md)).
-
-   Not built. The Writer's Den is a prototype on which the owner still has to give feedback, and there it is to be
-   worked in.
 
 ### 3. Selection
 
@@ -74,9 +59,6 @@ call tagged "chastity", from: "modules/*.tease"
    expression, so `"punishment" > minimum` reads the script variable `minimum`.
 3. Selection draws from the session random generator, and catalogs are checkpointed, so restoring never draws again. An
    account or local image catalog is frozen per session.
-4. A `goto tagged` or `call tagged` that no file can match is a scene that is not there yet: a warning, and the play
-   stops there, when #9564 builds [ADR 0022](0022-multi-file-scripts.md) §4.5. It then replaces the compile error of §4
-   for these two.
 
 ### 4. Lists for counting and custom logic
 
@@ -102,26 +84,6 @@ let photos = findImages(where: "bedroom" and "punishment")
    later.
 5. Private photos stay on the player's device unless the player consents to upload. A script can tag a photo when it is
    taken: `let photo = takePhoto(tags: ["bedroom", "punishment: ${level}"])`.
-
-### 6. Photos that creators share: the owner's direction, not worked out
-
-The owner told their assistant what they want (2026-12-30, 20:06Z to 20:23Z). No issue builds it.
-
-1. A photo is stored once, in one central place on the server. Each Tease has a virtual folder that points to its
-   photos, so one photo can be in ten Teases.
-2. A query looks in the Tease's own photos as a rule, so that a room stays the same room. A script can also ask for a
-   photo by a general tag from all that creators share, as for a room that surprises. Whoever has tagged a photo has
-   done it for the other creators too, so that nobody does that work twice.
-3. The newest list of shared photos is fetched from the server when the player opens the Tease. That it changes is
-   right. They were told, and agreed, that a photo once chosen stays chosen: a player who goes on with Continue sees the
-   same one.
-4. An `otherwise` with a photo of one's own is practical, and no warning asks for it: "Maar ik zou er geen waarschuwing
-   voor geven." (But I would give no warning for it.) While writing, the creator sees in the Writer's Den how many
-   photos fit.
-5. Reporting a wrong tag comes later.
-
-Not decided: how a script asks for the shared photos, and which tags belong to the photo and which to a Tease's folder,
-since today they stand in the photo itself (§5.1).
 
 ## Consequences
 

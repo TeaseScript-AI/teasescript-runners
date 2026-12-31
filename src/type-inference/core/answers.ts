@@ -796,11 +796,6 @@ export interface Answers {
    */
   keptName(base: string): string;
   /**
-   * The same for the name in an example that a message teaches with, at no cost to the analysis: its words never decide
-   * whether a script is too costly (`docs/DIAGNOSTICS.md`, #8079). No fix's kept variable has its `base`.
-   */
-  exampleName(base: string): string;
-  /**
    * Counts `units` of a message's work over the source (`MessageSource.landing` and `owner`) as a shared build,
    * to the analysis's total and to no demand.
    */
@@ -1606,10 +1601,6 @@ class CoreAnswers implements Answers {
       names.set(base, name);
     }
     return name;
-  }
-
-  public exampleName(base: string): string {
-    return this.#program.work.apart(() => this.keptName(base));
   }
 
   public messageWork(units: number): void {

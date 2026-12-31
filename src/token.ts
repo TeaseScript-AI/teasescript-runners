@@ -1,4 +1,3 @@
-import type { WrittenLastingId } from "./lasting-id.js";
 import { createSourceSpan, type SourceSpan } from "./source.js";
 
 export const TokenKind = {
@@ -86,11 +85,8 @@ type TokenWithValueKind =
 type TokenWithoutValueKind = Exclude<TokenKind, TokenWithValueKind>;
 
 interface TokenBase {
-  /** For a word with a lasting ID behind it, as `score~k3x9m`, the word alone; the span is of both. */
   readonly lexeme: string;
   readonly span: SourceSpan;
-  /** What stands behind a word and its `~`. */
-  readonly lastingId?: WrittenLastingId;
 }
 
 interface TokenWithValue extends TokenBase {
@@ -106,19 +102,10 @@ export type Token = TokenWithValue | TokenWithoutValue;
 
 export function createToken(token: Token): Token {
   const span = createSourceSpan(token.span.start, token.span.end);
-  // (`lastingIdOf` does this too, but the Playroom's page loads this module and is to load no more for it)
-  const { lastingId } = token;
-  const id = lastingId === undefined ? {} : { lastingId };
 
   if ("value" in token) {
-    return Object.freeze({
-      kind: token.kind,
-      lexeme: token.lexeme,
-      value: token.value,
-      span,
-      ...id,
-    });
+    return Object.freeze({ kind: token.kind, lexeme: token.lexeme, value: token.value, span });
   }
 
-  return Object.freeze({ kind: token.kind, lexeme: token.lexeme, span, ...id });
+  return Object.freeze({ kind: token.kind, lexeme: token.lexeme, span });
 }
