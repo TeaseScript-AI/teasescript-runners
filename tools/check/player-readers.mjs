@@ -46,7 +46,7 @@ const SITES = [
     "playground/package-catalog.ts",
     false,
     "a package's URL in the browser",
-    ["new URL(path, globalThis.location.href)"],
+    ["new URL(developmentPackageUrl(id, route), globalThis.location.href)"],
   ],
   [
     "playground/package-folder.ts",

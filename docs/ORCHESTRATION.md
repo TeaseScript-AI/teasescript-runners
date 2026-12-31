@@ -310,8 +310,8 @@ request's body names the file and what changes, and that coordinator corrects it
 - **The runtime and Playroom coordinator's:** `src/runtime/`, `player/`, `tests/player/`, `tests/bridge/`,
   `tests/runtime/`, `tests/helpers/generated-play/`, `tools/generated-comparison/`, `docs/` as a tree (except
   `docs/specifications/` and `docs/LINTING.md`), and the runtime's and the Playroom's own test tools
-  (`tools/player-gate/`, `tools/player-smoke/`, `tools/player-*.mjs`, `tools/deep-save-route/`,
-  `tools/benchmark-runtime.mjs`,
+  (`tools/player-gate/`, `tools/player-smoke/`, `tools/player-*.mjs`, `tools/generated-build/`,
+  `tools/deep-save-route/`, `tools/benchmark-runtime.mjs`,
   `tools/session-work-census.mjs`, `tools/activation-work-checks.mjs`). Also
   `tests/generated-play/`, `tests/playground/`, `playground/`, `examples/`, `benchmarks/`, and the top-level
   grouping of `tests/` and `src/` (see the folder-move refinement). Also the importer from SexScript to TeaseScript

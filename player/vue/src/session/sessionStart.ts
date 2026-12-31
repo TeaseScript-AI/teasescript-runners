@@ -9,17 +9,14 @@ import type { ReleaseName } from "../../../../playground/package-catalog.js";
 
 /**
  * A Start's choice of the script that is latest at its press (#6334), begun at the press: preparing it gives that
- * script's Start with who gives the text of its files, or `null` where the prepared one is the latest or the click
+ * script's Start with the text of its files by path, or `null` where the prepared one is the latest or the click
  * lost ownership. The activation calls `adoptChoice` to take the chosen release.
  */
 export type StartChoice = (owns: () => boolean) => Promise<PreparedRelease | null>;
 
-/** Asks a script's host for the source text of its file at `path`; `null` where it has none or gave no answer. */
-export type ScriptSource = (path: string) => Promise<string | null>;
-
 export interface PreparedRelease {
   readonly start: PlayerSessionStart;
-  readonly source: ScriptSource;
+  readonly sources: ReadonlyMap<string, string>;
   /** Adopts the host's release, title and recovery source together. */
   readonly remember: () => void;
 }

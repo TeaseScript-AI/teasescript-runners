@@ -2,8 +2,9 @@
 
 **Status:** Accepted; not built
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant: the word (about 17:15Z), an
-entry as text (18:28Z), and the form as a whole in seven points (18:54Z). Dutch in quotation marks
-is their own wording (speech to text, which writes "inum" for enum); the English after it is this record's rendering.
+entry as text (18:28Z), the form as a whole in seven points (18:54Z), an entry as a choice (19:43Z), and `.next`
+(23:51Z). Dutch in quotation marks is their own wording (speech to text, which writes "inum" for enum and "0" for
+`null`); the English after it is this record's rendering.
 *(Told)* marks what their assistant told them with the points, *(Assistant)* its reading of their words, and *(Record)*
 what this record adds.
 
@@ -74,20 +75,32 @@ Of the seven points below they said "ja die zeven punten kloppen" ("yes, those s
 shapen werken natuurlijk en in de andere unions" ("perhaps it should also work in shapes, of course, and in the other
 unions"). *(Assistant)* So an enum goes wherever a type goes, in a `shape` and in a union too.
 
+**`exercise.next` gives the entry that comes after, and `null` after the last one.** "Dit is toch al bekend wat hij dan
+geeft, die laatste, dat is nog 0. Dat is toch al besproken. Met otherwise ga je weer terug. Kun je nooit ongemerkt
+rondgaan." ("It is already known what it gives then, the last one, that is `null`. We have discussed that already. With
+otherwise you go back again. You can never go round unnoticed.")
+
+- *(Told)* So the script says what happens at the end: `exercise.next otherwise Exercise.squats` begins again,
+  `exercise.next otherwise exercise` stays at the last, and `if exercise.next is null { … }` does something else.
+  Whoever forgets it hears from the compiler that `null` can come.
+- *(Told)* `.previous` does the same before the first entry.
+- *(Told)* Neither has parentheses, since each only reads ([ADR 0042](0042-parentheses.md)).
+- *(Told)* The first and the last entry are `Exercise.toList().first` and `Exercise.toList().last`, by the rules there
+  are.
+
+**An entry can be a button,** and comes back as the entry, at `askChoice`, `askChoices` and `askForm` ([ADR
+0018](0018-first-standard-library-poc-contract.md#askchoice)).
+
 **An entry whose name in the script changes** is found again in a save by its lasting ID
 ([ADR 0040](0040-lasting-ids-under-names.md)).
 
+**What a new version of a Tease does with the other data of a save,** such as a level that begins higher, the creator
+writes by hand, with `lastVersion` ([ADR 0043](0043-the-version-of-a-tease-and-old-saves.md)).
+
 ## Not decided
 
-- **`.next` and `.previous`.** The owner wants to keep `.next` and would not give it up for another form; how it works
-  is not settled. They first thought that it needs parentheses too, since it does something. *(Told)* It would only read
-  which entry comes after, without changing anything, so it has none. What it gives at the last one: in October they
-  leaned to `null`.
+- **Whether `Exercise.first` and `Exercise.last` come beside `Exercise.toList().first` and `.last`.** The owner asked
+  for something like it, and has not answered yet. *(Told)* Their assistant advises against it: behind `Exercise.` stand
+  the names that the creator chooses, and an ordinary `enum Place { first, second, third }` would then not be possible.
 - *(Told)* Named to them as still open, or shown in passing: a warning for a `switch` that leaves an entry out; what
   stands on the buttons that an enum makes; how an enum is used in all files (`global enum`).
-- **What a new version of a Tease does with the other data of a save,** such as a level that begins higher, or a
-  corrected text. Taking what the script wrote from the save, and the rest from the new enum, was explained to the
-  owner, and they do not want it: "dit is nou precies die magie die één keer voor verwarring gaat veroorzaken" ("this is
-  exactly the magic that will cause confusion some day"). They lean to the creator doing it by hand: at the first start
-  after an update the script looks whether the version of the save is older, loads the data, sets them as wanted and
-  saves them again. "Dan heeft hij alles handmatig gefixt." ("Then they have fixed everything by hand.")

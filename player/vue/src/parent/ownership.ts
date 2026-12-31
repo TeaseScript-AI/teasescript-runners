@@ -26,8 +26,6 @@ export interface Play {
    * Frames the room of the player's `choice` under `epoch`, welcomed only while `live()`; `events` report its lifetime.
    */
   mount(epoch: number, choice: Choice, live: () => boolean, events: FrameEvents): Mounted;
-  /** The room could not go on with `choice`'s session: the hallway shown next offers Start, with why. */
-  refused(choice: Choice): void;
   /** The kept revision of the Tease's `room` now (`PlayerData.revisions`). */
   keptRevision(room: Room): Promise<number>;
   /**
@@ -95,7 +93,7 @@ export interface TabHost {
 }
 
 interface FrameEvents {
-  /** How the room prepared the player's choice (`FRAME_PREPARED`). */
+  /** The room prepared the player's choice: `ready`, or it `changed`, or it `failed` (`FRAME_PREPARED`). */
   prepared(outcome: RoomPrepared): void;
   /**
    * The frame's lifetime is ending by itself, as a navigation or a removal of the frame ends it, or it was never
@@ -673,8 +671,7 @@ export function teaseTabs(
               publish(holder, { kind: "playing" });
               return mounted?.begin();
             }
-            if (outcome === "refused") play.refused(holder.choice);
-            holder.finish(outcome === "failed" ? { kind: "failed" } : { kind: "hallway" });
+            holder.finish(outcome === "changed" ? { kind: "hallway" } : { kind: "failed" });
           },
           retiring() {
             // A frame whose lifetime ends plays no more: the tab waits until the writes it submitted settled (`lost`).

@@ -78,6 +78,7 @@ import {
   referencedFiles,
   computedTargets,
   fileCalls,
+  calledFiles,
 } from "./compiler/project-flow.js";
 
 export interface CompileOptions extends SemanticValidationOptions {
@@ -662,6 +663,7 @@ function checkProject(
           ways: types.ways,
           names,
           known: types.known,
+          untoldWays: types.untoldWays,
         };
   } catch (error) {
     if (error instanceof TypeAnalysisRefused) {
@@ -763,15 +765,19 @@ function checkFlow(
 ): { readonly plan: InstructionPlan | null; readonly unused: ReadonlySet<UnreadablePackageFile> } {
   try {
     const planFlow = new PlanControlFlow(plan);
+    const programs = files.map((file) => file.result.program);
     const ways = new DeadWays(planFlow, trace.origins, checked.ways);
-    const reachability = new Reachability(
-      files.map((file) => file.result.program),
-      planFlow,
-      trace,
-      ways,
-    );
+    const reachability = new Reachability(programs, planFlow, trace, ways);
+    const { untoldWays } = checked;
+    const untold =
+      untoldWays &&
+      new Reachability(
+        programs,
+        planFlow,
+        trace,
+        new DeadWays(planFlow, trace.origins, untoldWays),
+      );
     const statementFlow = reachability.statementFlow();
-    const endings = reachability.endingDiagnostics();
     // Where computed targets may lead, found once for the checks that need it.
     let referenced: readonly number[] | null | undefined;
     const references = () =>
@@ -780,11 +786,11 @@ function checkFlow(
         : referenced;
     let found: ReadonlyMap<number, ComputedTarget> | undefined;
     const targets = () => (found ??= computedTargets(plan, trace, checked, references));
+    const started = fileCalls(plan, trace, checked, targets);
+    const called = calledFiles(started, files.length);
+    const endings = reachability.endingWarnings(called);
     const returns = reachability.pendingCallDiagnostics(targets);
-    const calls = reachability.runningFileDiagnostics(
-      fileCalls(plan, trace, checked, targets),
-      targets,
-    );
+    const calls = reachability.runningFileDiagnostics(started, targets);
     const gotos = reachability.computedGotoDiagnostics(targets);
     const transfers = files.map((_, index) => [
       ...returns[index]!,
@@ -795,24 +801,24 @@ function checkFlow(
       // The initialization check at labels decides itself which functions and blocks run, by the calls and creations
       // in statements that can run (ADR 0022 §3.4).
       ...checked.names[index]!.checkInitialization(statementFlow),
-      ...endings[index]!,
       ...transfers[index]!.filter((diagnostic) => diagnostic.severity === DiagnosticSeverity.Error),
     ]);
+    // An error may be why no way reaches an `exit`.
     if (
       !errors.some((diagnostics) => diagnostics.length > 0) &&
       !reachability.reachesExit(targets)
     ) {
       const main = files[0]!.result.program;
-      errors[0]!.push(
+      endings[0]!.push(
         createDiagnostic(
-          DiagnosticSeverity.Error,
+          DiagnosticSeverity.Warning,
           "TSV053",
-          "The script never reaches exit, so the session has no end. Add exit where the session should finish.",
+          "The Tease never reaches an 'exit', so its story has no end. Write 'exit' where the story should finish.",
           main.statements.at(-1)?.span ?? main.span,
         ),
       );
     }
-    const unstarted = reachability.unstartedFileWarnings(targets, unreadable.length > 0);
+    const unstarted = reachability.unstartedFileWarnings(targets, unreadable.length > 0, untold);
     const unused = unusedUnreadable(
       unreadable,
       // The files that a computed target which can run may start, `null` for any.
@@ -830,9 +836,10 @@ function checkFlow(
         ),
       ),
       (file) => unstarted.files[file]!.length === 0,
+      untold,
     );
-    // In source order, a warning before an error at the same place, as the loop that never ends comes before the
-    // missing exit that it causes.
+    // In source order, and at the same place the loop that never ends before the missing exit that it causes, and a
+    // warning before an error.
     files.forEach((file, index) =>
       addSemanticDiagnostics(
         file,
@@ -842,6 +849,7 @@ function checkFlow(
           ...transfers[index]!.filter(
             (diagnostic) => diagnostic.severity === DiagnosticSeverity.Warning,
           ),
+          ...endings[index]!,
           ...errors[index]!,
         ].sort((left, right) => left.span.start.offset - right.span.start.offset),
       ),

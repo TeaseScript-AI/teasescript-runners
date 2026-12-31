@@ -147,7 +147,7 @@ const STEP_REFERENCE = new RegExp(
  * The runtime and Playroom side's folders and files (`docs/ORCHESTRATION.md`; of `tests/helpers/`, its folders).
  */
 const RUNTIME_SIDE =
-  /^(?:(?:src\/runtime|player|playground|examples|benchmarks|tests\/(?:player|bridge|runtime|generated-play|playground|helpers\/(?:player|bridge|generated-play))|tools\/(?:player-gate|player-smoke|generated-comparison|deep-save-route))\/|tools\/(?:player-[^/]*|benchmark-runtime|session-work-census|activation-work-checks|debug-export)\.mjs$)/u;
+  /^(?:(?:src\/runtime|player|playground|examples|benchmarks|tests\/(?:player|bridge|runtime|generated-play|playground|helpers\/(?:player|bridge|generated-play))|tools\/(?:player-gate|player-smoke|generated-build|generated-comparison|deep-save-route))\/|tools\/(?:player-[^/]*|benchmark-runtime|session-work-census|activation-work-checks|debug-export)\.mjs$)/u;
 /** The plan references blanked in `fileName`'s printed text before its glossary labels are read. */
 const glossaryMaskIn = (fileName) =>
   RUNTIME_SIDE.test(fileName) ? STEP_REFERENCE : PLAN_REFERENCE;

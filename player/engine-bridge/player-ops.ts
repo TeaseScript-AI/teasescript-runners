@@ -1,7 +1,9 @@
+import { isSha256Hex } from "../../src/playback.js";
 import type { PlayerScriptDiagnostic } from "../runtime/runtime-adapter.js";
 import type { GeneratedRecording } from "../debug/generated-recording.js";
 import type { HeldBuild } from "../runtime/generated-runner.js";
 import { GeneratedSessionRefused } from "../runtime/generated-session-refused.js";
+import type { PlayNeeds } from "../runtime/play-needs.js";
 import type { ScriptIdentity } from "../runtime/script-identity.js";
 import { planMetadata, type PlanMetadata } from "./plan-facts.js";
 import { absentOr, exactly, isRecord } from "./argument-checks.js";
@@ -21,9 +23,8 @@ import { statementStepOps } from "./ops/statement-steps.js";
 import { ExportObservation } from "./recording/export-observation.js";
 import type { BridgeOp, BridgeOps, HostSessions, LoadNotes } from "./worker-host.js";
 import { loadWorkerPart } from "./worker-part.js";
-import { type ArtifactReference, artifactReference } from "./artifact-reference.js";
-import { isOtherInterface } from "./build-data.js";
-import { type PublishedBuild, publishedBuildOf } from "../publication/manifest.js";
+import { ArtifactReference } from "./artifact-reference.js";
+import { isOtherInterface, OtherPlan } from "./build-data.js";
 import type { DebugLoadNote } from "./protocol.js";
 
 // These live in their leaves (`plan-facts.ts`, `connection-state.ts`); new imports, especially from `ops/`, take
@@ -62,11 +63,8 @@ export type PrepareSource =
   | {
       readonly kind: "package";
       readonly id: string;
-      /**
-       * The build as the manifest that the page read names it, so that both play one publication; without it the host
-       * reads the package's manifest itself.
-       */
-      readonly named?: PublishedBuild;
+      /** The hash of the plan whose title and files the page loaded, which the build's plan must have (#3155). */
+      readonly plan?: string;
       /** The kept identity of the build a hosted frame's parent bound (`keptIdentityOf`), which the build's must be. */
       readonly build?: string;
     };
@@ -83,11 +81,12 @@ export const isDevelopmentScenario = (name: string): name is DevelopmentScenario
   DEVELOPMENT_SCENARIOS.some((scenario) => scenario === name);
 
 /**
- * A development package's generated build as its host loads it: how its manifest names it, with its generated table as
- * JSON and its module's text (`build-source.ts`), which a session of generated code runs.
+ * A development package's generated build as its host loads it: its generated table as JSON and its module's text
+ * (`build-source.ts`), which a session of generated code runs, and what the Playroom needs to know before that.
  */
 export interface PackageBuild {
-  readonly named: PublishedBuild;
+  /** `null` where the answer has none in today's form: an older build, as its table says, or a malformed answer. */
+  readonly needs: PlayNeeds | null;
   readonly table: string;
   readonly module: string;
   /** With its debug form, the source debug sidecar made with its plan, which Debug's draw code reads; or none. */
@@ -160,8 +159,8 @@ class DebugLoads implements LoadNotes {
 }
 
 /**
- * What `prepare`'s check admits: a package's id, with its build as a manifest names it and a bound build's identity or
- * none, or a development scenario's name.
+ * What `prepare`'s check admits: a package's id, with the hash of its plan and a bound build's identity or none, or a
+ * development scenario's name.
  */
 interface PrepareArguments {
   readonly source: PrepareSource;
@@ -172,9 +171,9 @@ function isPrepareArguments(args: unknown): args is PrepareArguments {
   const source = args.source;
   if (source.kind === "package")
     return (
-      exactly(source, ["kind", "id"], ["named", "build"]) &&
+      exactly(source, ["kind", "id"], ["plan", "build"]) &&
       typeof source.id === "string" &&
-      absentOr(source, "named", (named) => publishedBuildOf(named) !== null) &&
+      absentOr(source, "plan", isSha256Hex) &&
       absentOr(source, "build", (build) => typeof build === "string")
     );
   return (
@@ -213,14 +212,13 @@ export interface PlayerOpsContext {
   readonly delivery: DeliveryOwner;
   /**
    * Loads the generated build of the development package `id` for `prepare`: in a browser, from the development server's
-   * files for that package on the page's own origin (`engine-host.ts`), so that only the development address plays
+   * endpoint for that package on the page's own origin (`engine-host.ts`), so that only the development address plays
    * generated code; in a test, what the test gave its host. A host given none loads none. With `"debug"`, its debug
-   * form (#3027), or why it has none. `named` is the build a manifest already read names.
+   * form (#3027), or why it has none.
    */
   readonly packageBuild: (
     id: string,
-    form?: "release" | "debug",
-    named?: PublishedBuild,
+    form?: "debug",
   ) => Promise<PackageBuild | DebugFormUnavailable>;
   readonly plans: OwnedMap<string, HeldPlan>;
   /**
@@ -335,15 +333,16 @@ export function playerBridgeOps(context: PlayerOpsContext = playerOpsContext()) 
     metadata: planMetadata(build),
   });
   /**
-   * The result of package `id`'s generated build, which the host loads itself (`packageBuild`), as `named` where the
-   * page read its manifest: its table checked, then its module imported, before it is held.
+   * The result of package `id`'s generated build, which the host loads itself (`packageBuild`): its table checked, then
+   * its module imported, before it is held. A build of another plan than `expected` would play other files than the
+   * page shows: they changed since, or a tool wrote the bundle for others.
    */
   const loadPackage = async (
     id: string,
-    named: PublishedBuild | undefined,
+    expected: string | undefined,
     bound: string | undefined,
   ): Promise<PrepareResult> => {
-    const source = await context.packageBuild(id, "release", named);
+    const source = await context.packageBuild(id);
     if ("kind" in source) throw new Error(source.reason);
     const { loadBuildSource } = await loadWorkerPart(
       "build-source",
@@ -352,11 +351,20 @@ export function playerBridgeOps(context: PlayerOpsContext = playerOpsContext()) 
     );
     let build: HeldBuild;
     try {
-      build = await loadBuildSource(source);
+      build = await loadBuildSource(
+        source,
+        "release",
+        expected === undefined ? null : `sha256:${expected}`,
+      );
     } catch (error) {
       // A build of another engine interface or table version, as an older release's after a Playroom update (#6334), is
       // refused for good: its page may open another release instead.
       if (isOtherInterface(error)) return { kind: "incompatible", message: error.message };
+      if (error instanceof OtherPlan)
+        throw new Error(
+          `The server's generated build of package '${id}' is of other files than this page loaded.`,
+          { cause: error },
+        );
       throw error;
     }
     // A hosted frame plays the build its parent bound, its generator and engine interface too, or opens no Tease: the
@@ -365,7 +373,7 @@ export function playerBridgeOps(context: PlayerOpsContext = playerOpsContext()) 
       throw new Error(
         `The server's generated build of package '${id}' is not the one the parent page bound.`,
       );
-    return prepared(build, id, artifactReference({ kind: "package", id }, "release", source));
+    return prepared(build, id, new ArtifactReference({ kind: "package", id }, "release", source));
   };
   /**
    * The result of the development scenario `name`: its source compiled, its module generated and loaded through the
@@ -389,7 +397,7 @@ export function playerBridgeOps(context: PlayerOpsContext = playerOpsContext()) 
       run: (args) => {
         const { source } = args;
         if (source.kind === "package")
-          return loadPackage(source.id, source.named, source.build).then((result) => ({ result }));
+          return loadPackage(source.id, source.plan, source.build).then((result) => ({ result }));
         return loadScenario(source.name).then((result) => ({ result }));
       },
     } satisfies BridgeOp<PrepareArguments, PrepareResult, "none">,

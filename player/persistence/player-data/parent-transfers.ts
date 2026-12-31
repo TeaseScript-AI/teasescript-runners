@@ -5,15 +5,7 @@ import { capturedMediaReferences } from "../../media/captured-media-persistence.
 import type { ImageDecoder } from "../../media/image-file.js";
 import type { PlayerEvent } from "../../runtime/runtime-adapter.js";
 import { capturedMediaReferencesIn, endsSession } from "../kept-sessions.js";
-import { readGeneratedSave } from "../../../src/generated-route.js";
 import {
-  loadBuildData,
-  type PlayerBuild,
-  UNCALLED_PROGRAM,
-} from "../../engine-bridge/build-data.js";
-import { type KeptBuildIdentity, keptIdentityOf } from "../kept-build-identity.js";
-import {
-  DebugUnavailable,
   readPlayerTransferFile,
   readPlayerTransferText,
   restoreRefusal,
@@ -50,7 +42,7 @@ import {
   Refused,
   stageCandidate,
   type BuildAuthority,
-  type OpenedSave,
+  type SaveAdmission,
   type StageCandidate,
 } from "./candidate.js";
 import type { MediaRecord, Receipt } from "./contract.js";
@@ -85,15 +77,8 @@ export interface TransferHost {
   readonly scope: Scope;
   /** The title the frame shows for it, or `null`. */
   readonly title: string | null;
-  readonly build: BuildAuthority;
-  /**
-   * That build's generated table in `form`, as the host serves it now, with the code its manifest names; `null` where
-   * the host has no such form. Loaded for the review of an imported session alone, whose save must decode before it
-   * replaces the one that is kept (201281 on #6047).
-   */
-  readonly tableOf: (
-    form: "release" | "debug",
-  ) => Promise<{ readonly code: KeptBuildIdentity; readonly table: string } | null>;
+  /** The bound build: a keep's reader for the import's candidate, and a restore's admission of its save. */
+  readonly build: BuildAuthority & SaveAdmission;
   readonly data: PlayerData;
   readonly decodeImage: ImageDecoder;
   /**
@@ -157,7 +142,7 @@ export function parentTransfers(host: TransferHost) {
    * The export's view at one commit (`PlayerData.exportCatalogue`, design round 2 on #5800): each Tease of the player
    * with saved values, the shown one first, and the shown Tease's kept session, the last point the Playroom kept. That
    * is offered unless `refused` (the frame's lasting reason) or Continue would not go on with it on the bound build:
-   * absent, ended, or of a save the build does not open (`none`; `continuable`).
+   * absent, ended, or of a save the build does not admit (`none`; `continuable`).
    */
   async function exportView(refused: string | null, none: string): Promise<ExportView> {
     const { stamp, cuts } = await data.exportCatalogue(scope, ({ session, values }) => {
@@ -178,13 +163,10 @@ export function parentTransfers(host: TransferHost) {
     const kept = shown?.session ?? null;
     const offered =
       refused === null &&
-      shown !== undefined &&
-      continuable(
+      (await continuable(
         host.build,
-        scope.room,
-        shown.keptRevision,
         kept && { ...kept, ended: kept.events.map(keptEvent).some(endsSession) },
-      );
+      ));
     const view: ExportView = {
       scripts,
       session: {
@@ -460,6 +442,7 @@ export function parentTransfers(host: TransferHost) {
       files.push(candidate);
     }
     let keep;
+    let ended = false;
     try {
       keep = keepCandidate(
         {
@@ -477,21 +460,20 @@ export function parentTransfers(host: TransferHost) {
         },
         host.build,
       );
+      await keep.checked;
+      // The save admitted as a restore admits it, these exact bytes, which the confirmed import installs (78816), from
+      // the keep's read of it.
+      const admitted = await host.build.admitSave(keep.opened);
+      if ("refusal" in admitted) throw new Refused(admitted.refusal, admitted.error);
+      ended = admitted.ended;
     } catch (error) {
       // The save reader's refusal, classified as the direct Playroom classifies it; events that do not read have none.
       if (error instanceof Refused && error.cause !== undefined)
         throw restoreRefusal(error.cause, checkpointJson);
       throw playerRefusal(error, "session");
     }
-    if (keep.opened.ended)
+    if (ended)
       throw new StorageTransferError("This session has ended, so there is nothing to continue.");
-    const build = await readerOf(keep.opened, checkpointJson);
-    try {
-      // Decoded as a restore decodes it, these exact bytes, which the confirmed import installs (78816).
-      readGeneratedSave(build, keep.opened);
-    } catch (error) {
-      throw restoreRefusal(error, checkpointJson);
-    }
     const values = valueRows(transfer.entries);
     const made: SessionReview = {
       transfer: read,
@@ -509,32 +491,6 @@ export function parentTransfers(host: TransferHost) {
       },
     });
     return made;
-  }
-
-  /**
-   * The bound build in the form that reads the save `text`, one at a debug stop by the debug form, from the host's table
-   * with no program. Throws what the player reads where the host does not give it now.
-   */
-  async function readerOf({ atDebugStop }: OpenedSave, text: string): Promise<PlayerBuild> {
-    const form = atDebugStop ? "debug" : "release";
-    try {
-      const found = await host.tableOf(form);
-      if (found === null) throw new Error("The host has no such form of this package.");
-      const build = loadBuildData(found.table, form, found.code, UNCALLED_PROGRAM);
-      if (keptIdentityOf(build) !== host.build.identity)
-        throw new Error("The host's table is of another build.");
-      return build;
-    } catch (error) {
-      if (atDebugStop)
-        throw restoreRefusal(
-          new DebugUnavailable("The debug form did not load.", { cause: error }),
-          text,
-        );
-      throw new StorageTransferError(
-        "A session can't be imported right now. Try again in a moment.",
-        { cause: error },
-      );
-    }
   }
 
   /** Imports a reviewed session as one transaction; the frame then opens on it. */
