@@ -18,9 +18,10 @@ import {
 } from "../../helpers/type-core-oracles.js";
 import { SWEEP } from "../../helpers/sweep.js";
 
-/** A name of each spelling class: a selection, a dict's list, a declared member, a length, an internal step. */
+/** A name of each spelling class: a selection that holds a position, one that draws, a dict's list, a declared member, a length, an internal step. */
 const NAMES: readonly (readonly [spelling: string, name: string])[] = [
   ["selection", "first"],
+  ["drawing selection", "random"],
   ["dict list", "values"],
   ["declared member", "year"],
   ["length", "length"],
@@ -205,7 +206,7 @@ function refusal(error: unknown): string {
  * V30 §§12, 13, ADR 0021 rules 1.3, 1.4, 5.4 (r4-483): a local object literal's field of any name owes what a plain
  * name of its length owes, at the core and, unless the base dispatch refuses it, played (each spelling in one context, by
  * turns); another receiver or an unadmitted use keeps the base dispatch for the request (#5346). Each combination, but
- * 19 costly ones only under `SWEEP`.
+ * 23 costly ones only under `SWEEP`.
  */
 test("an object's own field named like a member or an internal step owes what a plain name owes, and another receiver keeps the base dispatch (#3979, #2009)", (t) => {
   const wrong: string[] = [];
@@ -223,7 +224,7 @@ test("an object's own field named like a member or an internal step owes what a 
           named.forEach((text, index) => {
             const where = `${spelling} | ${kind} | ${CONTEXTS[index]![0]} | ${order} | ${sibling}`;
             // (an object that holds itself, invalidated, takes some 20 s a cell, a thousand times any other, #7071: one
-            // of its 20 cells, which cost alike, and all of them under `SWEEP`)
+            // of its 24 cells, which cost alike, and all of them under `SWEEP`)
             const costly = kind === "cyclic object" && CONTEXTS[index]![0] === "invalidation";
             if (costly && !SWEEP && (turn !== 0 || at !== 0 || sibling !== "loop")) {
               left.add(where);
@@ -274,7 +275,7 @@ test("an object's own field named like a member or an internal step owes what a 
     ),
   );
   assert.deepEqual(missing, []);
-  assert.equal(left.size, SWEEP ? 0 : 19);
+  assert.equal(left.size, SWEEP ? 0 : 23);
 });
 
 /**

@@ -1,13 +1,12 @@
-import { computed, type Ref, shallowRef, watch } from "vue";
+import { computed, shallowRef, watch } from "vue";
 import { markLine, type CodeLine } from "../../../debug/draw-code.js";
 import type { BridgeClient } from "../../../engine-bridge/client.js";
 import type { RuntimeFailureSnapshot } from "../../../../src/index.js";
-import type { StopFacts } from "./useLeftFault.js";
 
 /** What the stop dialog has of the line a session stopped at. */
 export interface StoppedLineHost {
   failure(): RuntimeFailureSnapshot | null;
-  /** The source text of the failing file, or `null` while it is not there (`useFailingSource`). */
+  /** The source text of the failing file, or `null` when the host did not supply it. */
   source(): string | null;
   /** Whether the failing expression is marked: a script error's is, a fault of ours blames no code. */
   marked(): boolean;
@@ -15,37 +14,6 @@ export interface StoppedLineHost {
   engine(): BridgeClient | null;
   /** Whether the line shows, which is when its colours are asked for. */
   shown(): boolean;
-}
-
-/**
- * The text of the file that `facts` failed in, asked for as the dialog opens (`facts` is then not `null`), or `null`. One
- * that comes while the details are open shows the next time they are opened: its line would move the dialog's buttons
- * under a press.
- */
-export function useFailingSource(
-  facts: () => StopFacts | null,
-  detailsOpen: Readonly<Ref<boolean>>,
-): Readonly<Ref<string | null>> {
-  let arrived: string | null = null;
-  const source = shallowRef<string | null>(null);
-  watch(
-    facts,
-    (failed, _, onCleanup) => {
-      if (failed === null) return;
-      let current = true;
-      onCleanup(() => (current = false));
-      arrived = null;
-      source.value = null;
-      void failed.source().then((text) => {
-        if (!current) return;
-        arrived = text;
-        if (!detailsOpen.value) source.value = text;
-      });
-    },
-    { immediate: true },
-  );
-  watch(detailsOpen, () => (source.value = arrived), { flush: "sync" });
-  return source;
 }
 
 /**

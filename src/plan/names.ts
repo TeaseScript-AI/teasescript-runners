@@ -390,7 +390,6 @@ function namesRead(instruction: Instruction): readonly string[] {
       case "unit":
       case "angleUnit":
       case "typeTest":
-      case "testedPath":
       case "binary":
       case "range":
       case "storageLoad":

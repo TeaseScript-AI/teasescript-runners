@@ -89,32 +89,3 @@ test("probe --play answers a script as a player does, and gives each case's mess
   ]);
   assert.match(endless.limited, /more than 4 s|too busy/);
 });
-
-test("probe --play --saves-from goes on with a build's saves by an engine of that same build, live and in Debug, to the same end", (t) => {
-  const folder = mkdtempSync(join(tmpdir(), "probe-saves-from-"));
-  t.after(() => rmSync(folder, { recursive: true, force: true }));
-  const file = join(folder, "cases.txt");
-  writeFileSync(file, CASES);
-  const root = fileURLToPath(new URL("../../..", import.meta.url));
-  const only = "timer runs while the player waits,media ends before a later timer";
-  const args = ["--play", "--saves-from", root, "--json", "--only", only, file];
-  const ran = spawnSync(process.execPath, [probe, ...args], { encoding: "utf8", timeout: 60_000 });
-  assert.equal(ran.status, 0, ran.stderr);
-  const builds = ran.stdout
-    .trim()
-    .split("\n")
-    .flatMap((line) => JSON.parse(line).builds);
-  assert.deepEqual(
-    builds.map(({ form, end }) => `${form} ${end}`),
-    [
-      "release halted at 3000 ms",
-      "debug halted at 3000 ms",
-      "release halted at 1500 ms",
-      "debug halted at 1500 ms",
-    ],
-  );
-  for (const { waits, saves } of builds) {
-    assert.ok(waits > 0);
-    assert.deepEqual(saves, [{ from: 1, to: waits, answer: "same" }]);
-  }
-});

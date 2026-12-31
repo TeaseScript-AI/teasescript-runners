@@ -342,7 +342,7 @@ test("only integers convert implicitly: division gives a number, and durations n
   ]);
   assert.deepEqual(
     mismatches("let title: string = 5\nexit")[0]?.[1],
-    "'title' is declared as text (string), so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'. To keep different types in one variable, list them where you declare it, as in 'let answer: string | integer = \"yes\"'. If a use needs just one type, keep the other values in a separate variable.",
+    "'title' is declared as text (string), so it cannot take a whole number (integer). To show '5' as text, write '\"${5}\"'. To allow both, declare 'title' as 'let title: string | integer = 5'.",
   );
   assert.deepEqual(
     mismatches('let joined = "Score: " + 5\nexit')[0]?.[1],

@@ -14,11 +14,9 @@ import {
   kindOfFault,
   proofOf,
   WATCH_EVIDENCE,
-  WATCH_OF,
 } from "./earlier.js";
 import { scriptsOf, SEEDS, textOf } from "./new-teases.js";
-import { type NeverThere, neverThere } from "./names-watch.js";
-import { type KindPlace, percentWithAll, type Report } from "./report.js";
+import type { KindPlace, Report } from "./report.js";
 import { publish } from "./runs.js";
 
 /**
@@ -29,13 +27,8 @@ import { publish } from "./runs.js";
 export type Older =
   "same" | "like" | "gone" | "unsure" | "unclear" | "unseen" | "refused" | "failed" | "none";
 
-interface Find extends Pick<
-  Found,
-  "kind" | "code" | "at" | "message" | "way" | "replayed" | "changed"
-> {
+interface Find extends Pick<Found, "kind" | "code" | "at" | "message" | "way" | "replayed"> {
   readonly calledAt: string | null;
-  /** `faultOf`. */
-  readonly fault: string;
   readonly seeds: readonly number[];
   readonly older: Older;
   /** How long the session took, for a long one, and the older set's longest. */
@@ -54,34 +47,22 @@ export interface Played {
   /** The first compile error. */
   readonly refusal: Refusal | null;
   readonly older: "played" | "refused" | "none" | "failed";
-  /** `Report.percent` of the seed that reached most. */
+  /** The better seed's share of the reachable code. */
   readonly percent: number;
   readonly olderPercent: number | null;
-  /** The same by `percentWithAll`, which the reports from before #9339 have too. */
-  readonly withAll: number;
-  readonly olderWithAll: number | null;
   /** The lines that no seed reached. */
   readonly unreached: readonly string[];
   readonly finds: readonly Find[];
   /** The watches that were on, for each seed. */
   readonly watches: readonly Pick<
     Report["watches"][number],
-    "name" | "waits" | "places" | "looks" | "lost" | "expressions" | "defaultedJson"
+    "name" | "waits" | "places" | "looks" | "lost"
   >[];
   /** The places that held several kinds, of all seeds together. */
   readonly kinds: readonly KindsPlayed[];
-  /** The names that a seed asked for and that none held. */
-  readonly names: readonly NamePlayed[];
-  /** How many more a seed asked for, where another held more names than it kept, so that it may have held them. */
-  readonly namesUnsure: number;
 }
 
 export interface KindsPlayed extends KindPlace {
-  readonly seeds: readonly number[];
-  readonly older: Older;
-}
-
-interface NamePlayed extends Pick<NeverThere, "holder" | "name" | "at" | "near"> {
   readonly seeds: readonly number[];
   readonly older: Older;
 }
@@ -106,8 +87,8 @@ export const commandOf = (
   given: readonly string[],
 ): string[] => [join(checkout, "dist/autoplayer/play.js"), "--out", out, ...given, path];
 
-/** The most time that a play may take, in seconds. */
-export const PLAY_SECONDS = 240;
+/** The longest a play may last, in milliseconds. */
+export const PLAY_MS = 240_000;
 
 /** How the play of `path` into `out` ended, and what it printed. */
 export interface Ended {
@@ -139,18 +120,13 @@ export function outcomeOf(
   return null;
 }
 
-/**
- * Runs Node with `command`, and ends it where it took more processor time than `seconds`. What it waits for a processor
- * on a full machine does not count, so that a slow package fails there no sooner.
- */
-export const runNode = (command: readonly string[], seconds = PLAY_SECONDS): Ended =>
-  spawnSync("prlimit", [`--cpu=${seconds}`, process.execPath, ...command], {
+function play(checkout: string, path: string, out: string, given: readonly string[]): Outcome {
+  const ended = spawnSync(process.execPath, commandOf(checkout, path, out, given), {
     encoding: "utf8",
+    timeout: PLAY_MS,
     maxBuffer: 2 ** 28,
   });
-
-function play(checkout: string, path: string, out: string, given: readonly string[]): Outcome {
-  return outcomeOf(path, out, runNode(commandOf(checkout, path, out, given)));
+  return outcomeOf(path, out, ended);
 }
 
 const lengthOf = ({ kind, message }: Found): string | null =>
@@ -170,8 +146,8 @@ const noReport = (older: Outcome | undefined): Older | null =>
 /** Whether `older`, a play of the older set that began with the finds of the new one, shows `found`. */
 export function inOlder(found: Found, older: Outcome | undefined): Older {
   if (!isReport(older)) return noReport(older)!;
-  // An autoplayer without this watch, or with it off, does not see what that finds.
-  if (isWatched(found.kind) && !hasWatch(older, WATCH_OF[found.kind])) return "unclear";
+  // An autoplayer without this watch, or with it off, does not see what a save loses.
+  if (found.kind === "save" && !hasWatch(older, "save")) return "unclear";
   // Only of this very find, by a way that it played as it was, does the older set say anything.
   const isAble = isWatched(found.kind)
     ? older.watchEvidence === WATCH_EVIDENCE
@@ -211,18 +187,16 @@ function findsIn(reports: readonly Seeded[], older: Outcome | undefined): Find[]
       finds.set(faultOf(found), { found: isKept ? known.found : found, seeds });
     }
   const there = isReport(older) ? older.findings.map(lengthOf).find(Boolean) : null;
-  return [...finds].map(([fault, { found, seeds }]) => {
-    const { kind, code, at, calledAt = null, message, way, replayed, changed } = found;
+  return [...finds.values()].map(({ found, seeds }) => {
+    const { kind, code, at, calledAt = null, message, way, replayed } = found;
     return {
       kind,
       code,
       at,
       calledAt,
-      fault,
       message,
       way,
       replayed,
-      ...(changed && { changed }),
       length: lengthOf(found),
       // What the older set says is of the way that is told, not of another seed's.
       older: inOlder(found, older),
@@ -246,37 +220,6 @@ function kindsIn(reports: readonly Seeded[], older: Outcome | undefined): KindsP
       kinds.set(found.id, { ...all, seeds, older: kindsInOlder(all, older) });
     }
   return [...kinds.values()];
-}
-
-/** The names that no seed held; `older` says whether they were asked for and never there in the older set too. */
-function namesIn(
-  reports: readonly Seeded[],
-  older: Outcome | undefined,
-): Pick<Played, "names" | "namesUnsure"> {
-  const runs = reports.flatMap(({ seed, report: { names } }) => (names ? [{ seed, names }] : []));
-  const { never, unsure } = neverThere(runs.map(({ names }) => names));
-  return {
-    names: never.map(({ holder, name, at, near, by }) => ({
-      holder,
-      name,
-      at,
-      near,
-      seeds: by.map((run) => runs[run]!.seed),
-      older: nameInOlder(holder, name, older),
-    })),
-    namesUnsure: unsure,
-  };
-}
-
-function nameInOlder(
-  holder: NamePlayed["holder"],
-  name: string,
-  older: Outcome | undefined,
-): Older {
-  if (!isReport(older)) return noReport(older)!;
-  if (older.names === undefined) return "unclear";
-  const isThere = older.names.never.some((each) => each.holder === holder && each.name === name);
-  return isThere ? "same" : "unseen";
 }
 
 export function playPackage(
@@ -320,14 +263,10 @@ export function playPackage(
             : "refused",
     percent: 0,
     olderPercent: isReport(older) ? older.percent : null,
-    withAll: 0,
-    olderWithAll: isReport(older) ? percentWithAll(older) : null,
     unreached: [],
     finds: [],
     watches: [],
     kinds: [],
-    names: [],
-    namesUnsure: 0,
   });
   if (has && !all && textOf(now) === textOf(before)) {
     const compile = (side: "new" | "old"): Outcome =>
@@ -361,19 +300,15 @@ export function playPackage(
   if (refusal !== null) return { ...told("refused", older), refusal };
   if (reports.length === 0) return told("failed", older);
   const [first, ...others] = reports.map(({ report }) => report);
-  const reachedOf = ({ instructions }: Report): number => instructions.reached;
-  const best = others.reduce((a, b) => (reachedOf(b) > reachedOf(a) ? b : a), first!);
   return {
     ...told("played", older),
-    percent: best.percent,
-    withAll: percentWithAll(best),
+    percent: Math.max(...reports.map(({ report }) => report.percent)),
     unreached: first!.unreached.filter((line) =>
       others.every(({ unreached }) => unreached.includes(line)),
     ),
     finds: findsIn(reports, older),
     watches: reports.flatMap(({ report }) => watchesOf(report)),
     kinds: kindsIn(reports, older),
-    ...namesIn(reports, older),
   };
 }
 

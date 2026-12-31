@@ -61,7 +61,9 @@ async function host(source: string, change?: (module: string) => string): Promis
   const bridge = new PlayerBridge(
     await connectBridge(nodeWorkerPort(PLAYER_WORKER, BUILD, { [id]: { release, debug } }), BUILD),
   );
-  const reply = await bridge.client.request("prepare", { source: { kind: "package", id } });
+  const reply = await bridge.client.request("prepare", {
+    source: { kind: "package", id, plan: id },
+  });
   assert.ok(reply.result.kind === "prepared");
   return {
     bridge,

@@ -106,7 +106,7 @@ const ROOT_FOLDS = [2, 3, 4].flatMap((depth) =>
 );
 // an object's selection at each path, the projected field after or before the noise
 const OBJECT_SELECTIONS = ["", "p", "p.q"].flatMap((path) =>
-  ["[0]", ".first", ".last"].flatMap((selection) =>
+  ["[0]", ".first", ".random"].flatMap((selection) =>
     [false, true].map((last) => {
       const noise = `noise:read({noise:0,p:{q:{}}}${selection})`;
       const fields = last ? `p:{q:{}},${noise}` : `${noise},p:{q:{}}`;
@@ -824,5 +824,5 @@ export const recorded = {
     ],
   ],
   sources: 198,
-  sha256: "94ff5b3ca44991b7b486fa605de323c6ae92f11265ca3463f256a1e83106a1ad",
+  sha256: "2b4205e83ba592fbae7fb82acf9a3872942bcbd05c7823bf9c2f06f05e727b21",
 };

@@ -179,7 +179,6 @@ function planFacts(analyses: PlanAnalyses, given: GivenNumbers): Omit<ProgramFac
     mainSpan: mainSourceSpan(plan),
     startup: startupDeclarations(instructions).map(({ name }) => name),
     images: plan.images,
-    release: plan.release,
     storageTypes: plan.storageTypes,
     files,
     functions,

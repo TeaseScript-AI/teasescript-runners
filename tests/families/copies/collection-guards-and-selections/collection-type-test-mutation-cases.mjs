@@ -7,7 +7,7 @@ export const cases = (() => {
   ];
   const L = (...lines) => lines.join("\n");
   const cases = [];
-  const sel = ["xs[0]", "xs.first", "xs.last", "xs.random()"];
+  const sel = ["xs[0]", "xs.first", "xs.last", "xs.random"];
   for (const r of sel)
     cases.push([
       `collection test: ${r}`,
@@ -44,7 +44,7 @@ export const cases = (() => {
     "whole store [null]": "xs = [null]",
   };
   for (const [what, stmt] of Object.entries(between))
-    for (const r of ["xs[0]", "xs.first", "xs.random()"])
+    for (const r of ["xs[0]", "xs.first", "xs.random"])
       cases.push([
         `${what} between: ${r}`,
         L(
@@ -53,7 +53,7 @@ export const cases = (() => {
           `if xs is integer[] { ${stmt}\nlet sink: integer = ${r} }`,
         ),
       ]);
-  for (const r of ["xs[0]", "xs.first", "xs.last", "xs.random()"]) {
+  for (const r of ["xs[0]", "xs.first", "xs.last", "xs.random"]) {
     cases.push([
       `may be empty: ${r}`,
       L(
@@ -82,10 +82,10 @@ export const cases = (() => {
     "rows[0].first",
     "rows[row].last",
     "rows[row + 1].first",
-    "rows[row + 1].random()",
+    "rows[row + 1].random",
     "rows.first[0]",
     "rows.first.last",
-    "rows.random().first",
+    "rows.random.first",
   ])
     cases.push([
       `root test of rows: ${r}`,
@@ -94,7 +94,7 @@ export const cases = (() => {
   for (const r of [
     "rows[0][0]",
     "rows[0].first",
-    "rows[0].random()",
+    "rows[0].random",
     "rows[1].first",
     "rows[row].first",
     "rows.first.first",
@@ -109,7 +109,7 @@ export const cases = (() => {
     ["xs.first", "xs[0]"],
     ["xs[0]", "xs.first"],
     ["xs.last", "xs.last"],
-    ["xs.random()", "xs.random()"],
+    ["xs.random", "xs.random"],
   ])
     cases.push([
       `test of ${t} != null: ${r}`,
@@ -231,5 +231,5 @@ export const recorded = {
     ],
   ],
   sources: 78,
-  sha256: "b26fd48fa5f37e69c8a23efa5629bef5e518a6ee612956b7f5ebeb0b76549d56",
+  sha256: "5d5dcccc3807f3b4e26fbfc4d71a4d306d6a683d487d52c5540411c5d8fadaa0",
 };

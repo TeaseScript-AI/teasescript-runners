@@ -79,6 +79,8 @@ export interface MessageSource {
   readonly ask: (site: SourceSite) => CompactAsk | null;
   /** What the operation at `site` is to the ask it stands in; `null` for one that advice on its operands may follow. */
   readonly inAsk: (site: SourceSite) => AskPlace | null;
+  /** Whether the file's code around a variable or a parameter named `name` takes a written union there (`NameUses`). */
+  readonly takesUnion: (name: string, file: number) => boolean;
   /** Whether a load of the project with another default than null may declare the type of the key `key` (`NameUses`). */
   readonly declaredKey: (key: string) => boolean;
   /**
@@ -111,8 +113,6 @@ export interface MessageSource {
    * declaration of the name anywhere would spell it, so it duplicates no visible name wherever the fix is pasted.
    */
   readonly freeName: (base: string) => string;
-  /** The same for the name in an example, whose choice costs the analysis nothing (`Answers.exampleName`). */
-  readonly exampleName: (base: string) => string;
   /** Charges `units` of a message's own work where the analysis counts it (`Answers.messageWork`), else nowhere. */
   readonly charge: (units: number) => void;
 }
@@ -627,7 +627,7 @@ function descend(
       at = within([at.left, at.right]);
     else {
       // (a collection's `union` holds its receiver's and its argument's elements as its own, no step more: r4-479;
-      // a list or set literal's selected element, `[a, b].random()`, `set [a].random()` or `[a, b][0]`, is the place,
+      // a list or set literal's selected element, `[a, b].random`, `set [a, b].random` or `[a, b][0]`, is the place,
       // no step more)
       const united = unionOperands(at);
       const literal = united === null ? selectedFrom(at, charge) : null;
@@ -679,7 +679,7 @@ function argumentAt(
 }
 
 /**
- * The list or set literal a selection of one element reads (`random()`, `first`, `last`; a list's index, as a set has
+ * The list or set literal a selection of one element reads (`.random`, `.first`, `.last`; a list's index, as a set has
  * none, V30), through parentheses.
  */
 function selectedFrom(expression: Expression, charge: Charge): ListLiteral | SetLiteral | null {

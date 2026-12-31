@@ -566,7 +566,7 @@ const READS: Readonly<Record<string, string>> = {
   index: "let y = d.values[0]\ny = X\n",
   first: "let y = d.values.first\ny = X\n",
   last: "let y = d.values.last\ny = X\n",
-  random: "let y = d.values.random()\ny = X\n",
+  random: "let y = d.values.random\ny = X\n",
   loop: "for v in d.values {\n    let w = v\n    w = X\n}\n",
   take: "let ys = d.values.take(1)\nys.add(X)\n",
   toSet: "let s = d.values.toSet()\ns.add(X)\n",
@@ -614,7 +614,7 @@ test("a read through a dict's `.values` is decided by the dict's written element
 
 /**
  * The checks an answer owes besides `item`'s own, which reads the host value, and the emptiness check a list's `.first`,
- * `.last` or `.random()` owes whatever its elements.
+ * `.last` or `.random` owes whatever its elements.
  */
 function beyondItem({ checks }: Answer): readonly string[] {
   return checks.filter((check) => !check.startsWith("item ") && !check.endsWith(" [list]"));

@@ -7,10 +7,10 @@ export const cases = [
     ...deep("let v = hostValue\nsay v", ".first"),
   ]),
   ["original-5", 'let x = "hi"\nsay x.size\nlet d: duration = 3\nsay [1].join\nexit'],
-  ["original-6", "let n = [2, null].random()\nlet d: duration = 2 * (n + 1)\nsay d\nexit"],
+  ["original-6", "let n = [2, null].random\nlet d: duration = 2 * (n + 1)\nsay d\nexit"],
   ["original-7", "let seed = {n: 2}\nlet state = seed\nstate = hostValue\nrepeat state.n {}\nexit"],
   ...named(8, deep("let conversion: duration = 3\nlet v = [1]\nlet n: integer = v", "[0]")),
-  ["original-10", "let n = [2, null].random()\nlet d: duration = 2 * (3 + (n * 4))\nsay d\nexit"],
+  ["original-10", "let n = [2, null].random\nlet d: duration = 2 * (3 + (n * 4))\nsay d\nexit"],
   ["original-11", 'let x = "hello"\nsay x.size\nlet d: duration = 3\nsay [1].join\nexit'],
 ];
 
@@ -30,5 +30,5 @@ export const recorded = {
     ["extra.mjs depth", "R/astra-m4-i1241-review-r4/COMMANDS:17"],
   ],
   sources: 11,
-  sha256: "5d99cfc86ed8608c574aa84cb376a6c3d5d9185aa67f9f14adec4aa04ad5a68b",
+  sha256: "72cdd5dd7549ba594e140ccbec9035b2be1f0c29afa185724d097814edde8f5d",
 };

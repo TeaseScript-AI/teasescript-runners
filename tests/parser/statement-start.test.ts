@@ -187,7 +187,7 @@ test("a first word or sign that may be another slip keeps the general answer", (
     // An operator inside a line.
     ["if true { + 2 }", /^Only function or method calls/],
     // What is chosen anew each time cannot be written twice.
-    ["players.random().score *= 3", /^Expected an expression after/],
+    ["players.random.score *= 3", /^Expected an expression after/],
     ["scores[pick()] *= 3", /^Expected an expression after/],
     ["let double = score *= 2", /^Expected an expression after/],
     // A property that has the name of a command.
