@@ -96,31 +96,6 @@ function slipsAllowed(name: string): number {
 }
 
 /**
- * Whether `name`, which may be right, looks like a slip for `other`: they differ in capitals or signs alone, or in one
- * word that is near by itself, since a long name would buy slips for a short word, as in `game.max_time` and
- * `game.min_time`. `nearestName` asks which name was meant by one that is wrong already.
- */
-export function looksMisspelled(name: string, other: string): boolean {
-  const [words, others] = [wordsOf(name), wordsOf(other)];
-  if (words.join("") === others.join("")) return true;
-  if (words.length !== others.length) return false;
-  const differing = words.flatMap((word, at) => (word === others[at] ? [] : [at]));
-  if (differing.length !== 1) return false;
-  const [word, meant] = [words[differing[0]!]!, others[differing[0]!]!];
-  const most = Math.min(slipsAllowed(word), slipsAllowed(meant));
-  return typingSlips(word, meant, most) <= most;
-}
-
-/** The words of a name in small letters: its parts between signs, and from each capital after a small letter. */
-function wordsOf(name: string): string[] {
-  return name
-    .replace(/(\p{Ll})(?=\p{Lu})/gu, "$1 ")
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word !== "");
-}
-
-/**
  * Whether two names stand for two things of a series: they differ in a number, or only in one letter that stands alone,
  * as `roomA` and `roomB`, or `teamAScore` and `teamBScore`.
  */

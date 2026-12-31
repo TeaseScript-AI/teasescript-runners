@@ -1,6 +1,7 @@
 import type { Program, Statement } from "./ast.js";
 import type { LoweringTrace } from "./compiler/compile-program.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
+import { unwrap } from "./expression-children.js";
 import type { FlowEdge, PlanControlFlow } from "./plan/control-flow.js";
 import { solveBackward, solveForward } from "./plan/dataflow.js";
 import { callsFunction, hasRole } from "./plan/instruction-roles.js";
@@ -11,6 +12,7 @@ import type {
   TransferInstruction,
 } from "./plan/model.js";
 import { planLocationToSourceSpan } from "./plan/source-location.js";
+import { runsOnItsOwn } from "./project-globals.js";
 import { declarationsOnlyMessage, type UnreadablePackageFile } from "./project-paths.js";
 import { runsNothing } from "./runtime/scopes/activation-validation.js";
 import type { FileCallTarget } from "./semantic.js";
@@ -105,8 +107,6 @@ export class Reachability {
   readonly #localBefore: Int32Array;
   /** The functions that may return to their caller (see {@link #returningFunctions}), found once. */
   #returning: ReadonlySet<number> | undefined;
-  /** For each instruction, 1 at the closing `end` of a file that runs something (see {@link #ways}). */
-  readonly #runsOut: Uint8Array;
   /** The ways of the computed targets, and where blocks stay, found once for the targets the checks share. */
   #transfers:
     | {
@@ -128,10 +128,6 @@ export class Reachability {
     const plan = flow.plan;
     this.plan = plan;
     this.#flow = flow;
-    this.#runsOut = new Uint8Array(plan.instructions.length);
-    plan.files.forEach((file, index) => {
-      if (!runsNothing(plan, index)) this.#runsOut[file.rootEndInstruction - 1] = 1;
-    });
     // A file starts at its top, so a label is reached only by the code before it or a goto (V30 §26, §29).
     const starts: number[] = [];
     for (const file of plan.files) starts.push(file.startInstruction, file.entryInstruction);
@@ -175,11 +171,9 @@ export class Reachability {
 
   /**
    * The ways on from the instruction at `index` that can run (`DeadWays.successors`), also those that leave the plan's
-   * code (`node: null`). A play that runs past the end of a file stops there, called or not (V30 §30), so the closing
-   * `end` of a file that runs something is an `exit` to every check here.
+   * code (`node: null`).
    */
   #ways(index: number): { readonly node: number | null; readonly edge: FlowEdge["kind"] }[] {
-    if (this.#runsOut[index] === 1) return [{ node: null, edge: "exit" }];
     return this.ways
       .successors(index)
       .map(({ edge, target }) => ({ node: target, edge: edge.kind }));
@@ -224,24 +218,29 @@ export class Reachability {
   }
 
   /**
-   * The files whose code can run on past their end, where a play stops (TSV052, V30 §30). A call counts as returning,
-   * also of a function that always ends the session (ADR 0022 §4.3), and a block as one that may never run, so the
-   * warning may stand where no play comes. It mentions `end` only for the files of `called`, which a call may start.
+   * A top-level way that runs past the end of a file is an error (TSV052). By the explicit-ending rule (ADR 0022 §4.3,
+   * V30 §30), a call counts as returning, also of a function that always ends the session, so the ending after it is
+   * still written out. A file of declarations only runs nothing on its own, so it has no way to its end.
    */
-  public endingWarnings(called: ReadonlySet<number>): Diagnostic[][] {
-    return this.plan.files.map(({ rootEndInstruction }, file) => {
-      const closing = rootEndInstruction - 1;
-      if (this.#runsOut[closing] === 0 || this.#reached[closing] === 0) return [];
-      // The statement that the ending belongs below, by the place the lowering gave the closing `end`.
-      const { so } = this.plan.instructions[closing]!.span;
-      const last = this.programs[file]!.statements.find(({ span }) => span.end.offset === so)!;
+  public endingDiagnostics(): Diagnostic[][] {
+    return this.plan.files.map((file, index) => {
+      const program = this.programs[index]!;
+      if (
+        this.#reached[file.rootEndInstruction - 1] === 0 ||
+        !program.statements.some(runsOnItsOwn)
+      )
+        return [];
+      const last = program.statements
+        .filter((statement) => statement.kind !== "functionDeclaration")
+        .at(-1)!;
+      const call = last.kind === "expressionStatement" ? unwrap(last.expression) : null;
       return [
         createDiagnostic(
-          DiagnosticSeverity.Warning,
+          DiagnosticSeverity.Error,
           "TSV052",
-          `If the story gets here, it stops, because nothing follows. Write 'exit' to finish the session${
-            called.has(file) ? ", or 'end' to go back to the file that called this one" : ""
-          }.`,
+          call?.kind === "callExpression" && call.callee.kind === "identifier"
+            ? `This path reaches the end of the file after ${call.callee.name}(). Even if ${call.callee.name} ends the session, add exit (or end) here so the ending is explicit.`
+            : "The script can run past the end of this file. Add exit where the session should finish, or end to return to the file that called this one.",
           last.span,
         ),
       ];
@@ -258,8 +257,8 @@ export class Reachability {
    * with none waiting but neither holds, because code before it may leave first, it is a warning (TSV071), and so it is
    * where only a way the compiler cannot follow leads there with none waiting: a computed target whose files `targets`
    * does not decide (see {@link #computedWays}), and a timer, media, or button block that may run while none waits (see
-   * {@link #blockRuns}). The runtime checks the `end` then (TSR066). The `end` that closes a file's top level is no
-   * `end` here but where the file runs nothing, which a `goto` cannot start.
+   * {@link #blockRuns}). The runtime checks the `end` then (TSR066). The `end` that closes a file's top level is the
+   * ending check's (TSV052).
    */
   public pendingCallDiagnostics(
     targets: () => ReadonlyMap<number, ComputedTarget>,
@@ -324,11 +323,8 @@ export class Reachability {
    * a button's once pressed, which the player can only while code waits, and a timer whose length is written out and
    * more than zero and whose handle the script does not keep, once that time has passed, which it only does while code
    * waits; any other timer, and a media block, may be due at any boundary (`CreatedBlocks.startAnywhere`). While a block
-   * runs, others of its level wait for it, so a block also starts where one that may start anywhere returns to, and
-   * where one that may leave the code it interrupts (see {@link #blockFrames}) leaves to. One of the higher level may
-   * start over a basic one, in the file where that started or in one that it called. Not followed (#9387): a block of
-   * a file that waits to run while a file it called runs, and starts after the `call` once another block ended the
-   * called file. While a called file runs, a call waits. A block
+   * runs, others wait for it, so a block also starts where one that may start anywhere returns to, and where one that may
+   * leave the code it interrupts (see {@link #blockFrames}) leaves to. While a called file runs, a call waits. A block
    * starts only while it stays, on the ways from its creation that {@link #staying} follows. Its `end` ends the file
    * running where it starts, so it has a call to return to when one waits at every such place and no other block that may
    * leave stays there, nor another copy of it (see {@link #single}); and so it has when it belongs to a file entry that a
@@ -623,7 +619,7 @@ export class Reachability {
   }
 
   #goesBy(index: number, ...edges: readonly FlowEdge["kind"][]): boolean {
-    return this.#ways(index).some(({ edge }) => edges.includes(edge));
+    return this.#flow.successors(index).some(({ edge }) => edges.includes(edge.kind));
   }
 
   #transferAt(index: number): TransferInstruction | undefined {
@@ -1033,25 +1029,15 @@ export class Reachability {
 
   /**
    * What a session, which starts at the top of `main.tease`, reaches: the instructions, then the hubs of `ways`. A
-   * statement that ADR 0021 rule 1.11 says cannot run leads nowhere, nor does an instruction of `stops`. Without
-   * `entersCalls`, a file call leads only to what follows it.
+   * statement that ADR 0021 rule 1.11 says cannot run leads nowhere, nor does an instruction of `stops`.
    * {@link #reached} starts at every file's top.
    */
-  #session(
-    ways: ComputedWays,
-    stops: Iterable<number> = [],
-    entersCalls = true,
-  ): readonly (true | null)[] {
+  #session(ways: ComputedWays, stops: Iterable<number> = []): readonly (true | null)[] {
     const parked = new Set([...this.parkedStarts(), ...stops]);
     return solveForward<true, string>(
       {
         nodeCount: this.plan.instructions.length + ways.hubs.length,
-        successors: (node) =>
-          parked.has(node)
-            ? []
-            : this.#computedSuccessors(ways, node).filter(
-                ({ edge }) => entersCalls || edge === "resume" || !this.#calls(node),
-              ),
+        successors: (node) => (parked.has(node) ? [] : this.#computedSuccessors(ways, node)),
         join: () => true,
         equals: () => true,
         transfer: () => true,
@@ -1498,12 +1484,11 @@ export class Reachability {
    * The code of a file that no `goto` or `call` which can run from `main.tease` starts never runs (TSV065, #595), on
    * its first statement that runs where it stands; a file of declarations only gets none. A file the host could not
    * load is not in the plan: `referencesRun` tells whether a computed target other than a tagged pick or a `script(...)`
-   * of a path written out can run, which may start it. A file that starts in `untold` gets none (see {@link warnings}).
+   * of a path written out can run, which may start it.
    */
   public unstartedFileWarnings(
     targets: () => ReadonlyMap<number, ComputedTarget>,
     unreadable: boolean,
-    untold: Reachability | null = null,
   ): { readonly files: Diagnostic[][]; readonly referencesRun: boolean } {
     const diagnostics = this.plan.files.map((): Diagnostic[] => []);
     if (this.plan.files.length < 2 && !unreadable)
@@ -1512,10 +1497,8 @@ export class Reachability {
     const computed = targets();
     const ways = this.#waysOf(computed);
     const states = this.#session(ways);
-    const untoldStates = untold && untold.#session(untold.#waysOf(computed));
     this.plan.files.forEach((file, index) => {
       if (states[file.entryInstruction] !== null || runsNothing(this.plan, index)) return;
-      if (untoldStates !== null && untoldStates[file.entryInstruction] !== null) return;
       // A start value stands in its file but runs at the start of the session, with those of `main.tease`.
       const first = this.programs[index]!.statements.find((statement) => {
         const range = this.trace.statements.get(statement);
@@ -1545,10 +1528,9 @@ export class Reachability {
   }
 
   /**
-   * Whether a session can reach an `exit` (TSV053 where none can, ADR 0022 §4.1), or, without entering a file call, the
-   * end of a file that lacks its ending: TSV052 there already tells of the `exit` that is missing. A call that cannot
-   * run, as in an operand that a comparison skips, leads nowhere here. {@link unstartedFileWarnings} follows it, so that
-   * it takes no file that the host could not load for unused.
+   * Whether a session can reach an `exit`, which the project needs (TSV053, ADR 0022 §4.1). A call that cannot run, as in
+   * an operand that a comparison skips, leads nowhere here. {@link unstartedFileWarnings} follows it, so that it takes no
+   * file that the host could not load for unused.
    */
   public reachesExit(targets: () => ReadonlyMap<number, ComputedTarget>): boolean {
     const calls = new Set<number>();
@@ -1559,8 +1541,7 @@ export class Reachability {
       )
         calls.add(index);
     });
-    const ways = this.#waysOf(targets());
-    const session = this.#session(ways, calls);
+    const session = this.#session(this.#waysOf(targets()), calls);
     for (const [statement, { start }] of this.trace.statements)
       if (
         statement.kind === "exitStatement" &&
@@ -1568,29 +1549,34 @@ export class Reachability {
         !this.ways.cannotRun(this.#flow.fileOf(start), statement.span)
       )
         return true;
-    const uncalled = this.#session(ways, calls, false);
-    return this.#runsOut.some((runsOut, index) => runsOut === 1 && uncalled[index] === true);
+    return false;
   }
 
   /**
-   * Each file's warnings, in source order: loops with no way out (TSV058), and the first of each run of statements that
-   * never run (TSV065, TSV066). Another warning may say why already: `constantTests` holds where the TSV046 stand,
-   * `started` whether the file lacks its own ({@link unstartedFileWarnings}), and code that may run in `untold`, the
-   * project where no test that a TSV081 tells of has a known answer, gets no TSV065.
+   * The warnings of each file, in source order: the loops with no way out (TSV058), and each run of statements that
+   * never run, on its first statement (TSV065, or TSV066 for an `exit`). `constantTests` holds where each file's TSV046
+   * warnings stand, which may already report why a branch never runs, and `started` whether something starts the
+   * file, which otherwise has a warning that its top level never runs (see {@link unstartedFileWarnings}).
    */
   public warnings(
     constantTests: readonly (readonly SourceSpan[])[],
     started: (file: number) => boolean,
-    untold: Reachability | null = null,
   ): Diagnostic[][] {
     const { diagnostics, closed } = closedLoops(
       this.programs,
       (statement) => this.#runs(statement),
       this.ways,
     );
+    // (a statement rule 1.11's list says cannot run never runs for this warning, also where the plan's ways reach it)
+    const runs =
+      (file: number) =>
+      (statement: Statement): boolean | null => {
+        const own = this.#runs(statement);
+        return own === true && this.ways.cannotRun(file, statement.span) ? false : own;
+      };
     this.programs.forEach((program, file) =>
       new UnreachableCode(
-        (statement) => this.#everRuns(file, statement),
+        runs(file),
         (statements) => this.#regionRuns(statements),
         closed,
         [...(constantTests[file] ?? [])].sort(
@@ -1598,18 +1584,11 @@ export class Reachability {
         ),
         started(file),
         diagnostics[file]!,
-        (statement) => untold !== null && untold.#everRuns(file, statement) !== false,
       ).report(program),
     );
     for (const list of diagnostics)
       list.sort((left, right) => left.span.start.offset - right.span.start.offset);
     return diagnostics;
-  }
-
-  /** `#runs`, and never where rule 1.11's list says that the statement cannot run, also where the plan's ways reach it. */
-  #everRuns(file: number, statement: Statement): boolean | null {
-    const own = this.#runs(statement);
-    return own === true && this.ways.cannotRun(file, statement.span) ? false : own;
   }
 
   /**
@@ -1860,9 +1839,9 @@ function withoutCall(state: CallsWaiting): boolean {
 
 /**
  * How the code from an instruction on can stop running (see `Reachability.#endings`): at an `end`, the instruction
- * `end`, or `SEVERAL` for more than one, `null` for none; by leaving the code that runs, `leaves`, through an `exit`, the
- * end of a file without its own ending, a computed target, or a file call that may not come back; and by returning from
- * its function, `returns`. Code that never stops, as a loop with no way out, has no ending.
+ * `end`, or `SEVERAL` for more than one, `null` for none; by leaving the code that runs, `leaves`, through an `exit`, a
+ * computed target, or a file call that may not come back; and by returning from its function, `returns`. Code that
+ * never stops, as a loop with no way out, has no ending.
  */
 interface Ending {
   readonly end: number | null;

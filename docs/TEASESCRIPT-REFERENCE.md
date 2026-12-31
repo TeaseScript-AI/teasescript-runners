@@ -56,7 +56,7 @@ block, as a timer of 0 seconds does; never between two other lines.
 
 ## A first script
 
-A Tease starts at its main script, `main.tease`, and ends at `exit`. Try it in the
+A Tease starts at its main script, `main.tease`, and must reach `exit`. Try it in the
 [playground](../README.md#standalone-development-playground).
 
 ```tease
@@ -445,9 +445,8 @@ say "${rope.name} is at level ${rope.level}."
 - **Gives:** a fixed list of entries, with data at each where wanted. A variable holds which entry it is, or `null` for
   none yet; its data can be read. `toObject()` and `toDict()` give data of your own that you can change, `toList()` and
   `toSet()` the entries. `"${entry}"` is the entry's name.
-  `exercise.next` and `.previous` are the entry after and before it, and `null` past the end.
 - **Fails:** changing the data of an entry itself.
-- **Status:** Not built: #9514 · [ADR 0041](decisions/0041-enums.md)
+- **Status:** Not built: #7581 · [ADR 0041](decisions/0041-enums.md)
 
 ```tease
 enum Exercise {
@@ -473,9 +472,7 @@ say "${exercise.text}: level ${mine[exercise].level}"
 - **Gives:** `goto` continues at the top of the file; `call` returns after its `end`; a glob picks one file at random.
 - **Fails:** a missing target; `goto` to a file of declarations only; a label after the path; `call` of the running
   file.
-- **Status:** Implemented. Not built: a target that is not there yet, or that has nothing to play, warns, on strict too,
-  and the play stops there with a message (#9564) ·
-  [§29](specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)
+- **Status:** Implemented · [§29](specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)
 
 ```tease
 // main.tease
@@ -490,10 +487,10 @@ end
 ### Endings: `end`, `exit`
 
 - **Gives:** `end` returns to the calling file; `exit` ends the session from anywhere.
-- **Warns:** code that can run past a file's end; no reachable `exit`; on strict too. Such a Tease plays: it stops with a
-  message at that file's end, also where a `call` waits, and an endless loop goes on.
-- **Fails:** `end` without a caller.
-- **Status:** Implemented. Not built: after a call that always ends the session, no `exit` or `end` is needed (#7927) ·
+- **Fails:** code that can run past a file's end; no reachable `exit`; `end` without a caller.
+- **Status:** Implemented. Not built: after a call that always ends the session, no `exit` or `end` is needed (#7927); a
+  missing ending, or no reachable `exit`, warns, and is an error on strict; the play stops with a message where a file
+  ends without its ending, and an endless loop goes on (#9418) ·
   [§30](specifications/accepted-syntaxes-v30.md#30-script-endings)
 
 ```tease
@@ -752,8 +749,8 @@ let picked = askBooleans "Which?", texts: ["Crop", "Cane"], prefill: [true, fals
   answers by itself.
 - **Fails:** no buttons (today); nested lists; `choose` (now `askChoice`).
 - **Status:** Partly built: `askChoice(…)` with parentheses, `message:`, the yes/no buttons and `disabled:` are not
-  built (#1111), nor is an entry of an enum or a thing of a class as a `value` ([ADR
-  0018](decisions/0018-first-standard-library-poc-contract.md#askchoice)) ·
+  built (#1111), nor is a thing of a class as a `value` ([ADR
+  0038](decisions/0038-how-a-class-is-written-and-extended.md)) ·
   [§19](specifications/accepted-syntaxes-v30.md#19-choices),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
@@ -785,8 +782,7 @@ onTimeout: "submit"`
 - **Gives:** the answers as a new object (or dict); with `cancel:` or `onTimeout: "cancel"` the result is optional and
   `null` when cancelled.
 - **Fails:** invalid fields or options.
-- **Status:** Partly built. Not built: `message:`, `disabled:` on a field or option, and options with values of
-  different kinds or `null` (#1111); a list to choose from at a field with more than two options (#9554) ·
+- **Status:** Partly built: `message:` and `disabled:` on a field or option are not built (#1111) ·
   [forms](specifications/accepted-syntaxes-v30.md#forms),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
@@ -824,13 +820,11 @@ let waited = showButton "Continue", timeout: 30 s
 
 ### Permanent buttons
 
-**Syntax:** `showPermanentButton "Text" { }` · `…, persist: true, priorityInterrupt: true { }` ·
-`let button = showPermanentButton …` · `button.remove()`
+**Syntax:** `showPermanentButton "Text" { }` · `…, persist: true { }` · `let button = showPermanentButton …` ·
+`button.remove()`
 
-- **Takes:** `persist:` and `priorityInterrupt:` must be the literal `true` or `false`.
 - **Gives:** a button that stays; a click interrupts at the next safe point, runs the block, then resumes. Without
   `persist: true`, a `goto` (also to a local label) or `end` removes it; a `call` keeps it. `exit` removes all.
-  With `priorityInterrupt: true` the block also interrupts the block of a timer, button, sound or video that lacks it.
 - **Fails:** no block; `removePermanentButton` (now `button.remove()`).
 - **Status:** Partly built: `disabled:` is not built (#1111) ·
   [§28](specifications/accepted-syntaxes-v30.md#28-permanent-buttons),
@@ -890,17 +884,16 @@ wait (1..3) s
 ### Timers: `timer`
 
 **Syntax:** `timer D` · `timer async hidden D "label" { }` (`visible`, `mystery`, `hidden`) ·
-`timer(duration: D, async: true, display: t, label: t, repeat: true, persist: true, priorityInterrupt: true) { }` ·
-handle `.pause()` `.resume()` `.stop()` `.remaining` `.elapsed` `.display` `.label` `.state` `.repeatDuration`
+`timer(duration: D, async: true, display: t, label: t, repeat: true, persist: true) { }` · handle `.pause()`
+`.resume()` `.stop()` `.remaining` `.elapsed` `.display` `.label` `.state` `.repeatDuration`
 
-- **Takes:** `async:`, `repeat:`, `persist:` and `priorityInterrupt:` must be the literal `true` or `false`.
+- **Takes:** `async:`, `repeat:` and `persist:` must be the literal `true` or `false`.
 - **Gives:** a blocking countdown, or with `async` a handle while the script goes on; the block runs at expiry, each
   round with `repeat`. Without `persist`, a `goto` (also to a local label) or `end` cancels it; a `call` keeps it.
   On the handle, `remaining`, `display` and `repeatDuration` can be set.
-  Blocks wait for each other, but one with `priorityInterrupt: true` interrupts one without it.
-- **Fails:** an expiry block, `repeat: true`, `persist: true` or `priorityInterrupt: true` without `async: true`;
-  `priorityInterrupt: true` without a block.
-- **Status:** Implemented · [§27](specifications/accepted-syntaxes-v30.md#named-form),
+- **Fails:** an expiry block, `repeat: true` or `persist: true` without `async: true`.
+- **Status:** Implemented. Not built: `priorityInterrupt: true`, also at a permanent button, audio and video, with which
+  the block interrupts one without it (#8508) · [§27](specifications/accepted-syntaxes-v30.md#named-form),
   [handles](specifications/accepted-syntaxes-v30.md#handles)
 
 ```tease
@@ -911,9 +904,8 @@ beat.remaining += 1 s
 
 ### Timer, media and button blocks
 
-A block runs at a safe point and to its end; then the interrupted work resumes with its remaining time. Blocks wait for
-each other, but one with `priorityInterrupt: true` interrupts one without it. A block shares the variables visible where
-it was created: changes are seen both ways.
+A block runs at a safe point and to its end; then the interrupted work resumes with its remaining time. Blocks never
+interrupt each other. A block shares the variables visible where it was created: changes are seen both ways.
 A block of a file's top-level `let t = timer async ...` can read the shared variable `t`: the variable, not a handle of
 its own, so after `t` is assigned another timer the block reads that one. In a function or under an `if`, `t` is not
 visible in its own block.
@@ -1381,8 +1373,6 @@ say names.union(["Di"]).toList()
 - **Gives:** a table in insertion order. `remove` returns the value; loops visit a snapshot. Equal computed keys
   known only at runtime keep the later value.
 - **Fails:** two identical literal keys; non-text keys; reading or removing a missing key.
-- **Warns:** where no line adds the key to the variable's dict: `TSV043` at reading or removing it, `TSV081` at `is`,
-  `contains` and `get`.
 - **Status:** Implemented; as for lists, the `get` default does not decide the value type. Not built: a text written as
   a key always quoted, a bare name read as an expression (#4762); `get` on unknown data from outside, as for lists,
   and a warning instead of an error for two identical literal keys (#7927) ·
@@ -1433,14 +1423,13 @@ hideImage
 ### `playAudio`, `playVideo`
 
 **Syntax:** `playAudio "file"` · `playAudio async repeat "file"` · `playAudio(file: f, async: true, repeat: 3 times,
-startAt: D, endAt: D, volume: v, priorityInterrupt: true) { }`, the same for `playVideo`
+startAt: D, endAt: D, volume: v) { }`, the same for `playVideo`
 
-- **Takes:** `async:` and `priorityInterrupt:` must be the literal `true` or `false`; `repeat:` is `true` or `false`, a
-  count (`3 times`) or a duration.
+- **Takes:** `async:` must be the literal `true` or `false`; `repeat:` is `true` or `false`, a count (`3 times`) or a
+  duration.
 - **Gives:** waits for the end; with `async`, gives a [media handle](#media-handles-stopaudio) once the file has
   loaded, while playback continues. A file that fails to load or to play warns and the script goes on.
-  With `priorityInterrupt: true` all its blocks also interrupt a block that lacks it.
-- **Fails:** invalid ranges or volume (0–1); endless repeat without `async`; `priorityInterrupt: true` without a block.
+- **Fails:** invalid ranges or volume (0–1); endless repeat without `async`.
 - **Status:** Partly built: video does not play in the Playroom yet (#7580) ·
   [audio and video](specifications/accepted-syntaxes-v30.md#audio-and-video)
 
@@ -1540,8 +1529,6 @@ delete "progress"
   (one changed, chosen or returned by a function), a property missing from a stored element stays missing; one of the
   wrong type is still repaired (#6033).
 - **Fails:** no default; `default: null` on a literal key without a declared type.
-- **Warns:** `TSV081` for a name that no line saves, beside one that looks like it, that a line saves with a value that
-  is surely not `null`, and that no line loads. Where that one is loaded too, it is a hint in the editor.
 - **Status:** Implemented. Not built: with a computed key too, the default says what comes, and a stored value of the
   wrong type takes it (#7927); `default: null` without a written type gives what was saved, to be tested with `is`
   (#7927); of a list, set or dict that is wrong only in part, only that part is lost or replaced, while a written type
@@ -1551,24 +1538,6 @@ delete "progress"
 ```tease
 let score = load("score", default: 0)
 let nickname: string? = load("nickname", default: null)
-```
-
-### `lastVersion` (not built)
-
-**Syntax:** `version: 2.0.0` in the header of `main.tease` · `lastVersion < "2.0.0"` · `save "2.0.0" as "lastVersion"`
-
-- **Gives:** the version of the Tease that the player's save is up to date with, the same for the whole session; for a
-  new player the current one. The `save` says that an update is done, from the next session on. In a script without such
-  a line, the first `save` does it.
-- **Fails:** a copy, as in `let from = lastVersion`; a version above the Tease's own; no `version:` in the header.
-- **Status:** Not built: #9524 · [ADR 0043](decisions/0043-the-version-of-a-tease-and-old-saves.md)
-
-```tease
-if lastVersion < "2.0.0" {
-    let bonus = askBoolean "Do you want five points to start with?"
-    if bonus { save 5 as "points" } else { save 0 as "points" }
-    save "2.0.0" as "lastVersion"
-}
 ```
 
 ### JSON and Base64
