@@ -200,7 +200,6 @@ src/semantic/call-arguments.ts
 src/semantic/diagnostics.ts
 src/semantic/expressions.ts
 src/semantic/initialization.ts
-src/semantic/missing-scenes.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts
 src/semantic/project-names.ts

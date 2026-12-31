@@ -318,7 +318,7 @@ test("a function is no target of a call or goto", () => {
   );
 });
 
-test("a goto or call of a file that is not there yet warns, and a goto to one of declarations only is an error", () => {
+test("a goto or call names a file that exists", () => {
   const codes = (main: string, others: Record<string, string> = {}): [string, string][] =>
     compileProject(project(main, others)).diagnostics.map((diagnostic) => [
       diagnostic.code,
@@ -329,17 +329,15 @@ test("a goto or call of a file that is not there yet warns, and a goto to one of
     "helpers.tease": 'function greet { say "hi" }',
   };
   assert.deepEqual(codes('goto "rooms/yard.tease"', others), [
-    ["TSV082", "There is no scene 'rooms/yard.tease' yet. If the story gets here, it stops."],
     [
-      "TSV065",
-      "The code of 'rooms/hall.tease' never runs, because no 'goto' or 'call' that can run starts the file. Remove the file, or start the file with a 'goto' or 'call'.",
+      "TSV057",
+      "The project has no file 'rooms/yard.tease'. Paths start at the package root, such as \"rooms/hall.tease\".",
     ],
   ]);
   assert.deepEqual(codes('call "rooms/main.tease"\nexit', others), [
-    ["TSV082", "There is no scene 'rooms/main.tease' yet. If the story gets here, it stops."],
     [
-      "TSV065",
-      "The code of 'rooms/hall.tease' never runs, because no 'goto' or 'call' that can run starts the file. Remove the file, or start the file with a 'goto' or 'call'.",
+      "TSV057",
+      "The project has no file 'rooms/main.tease'. Paths start at the package root, such as \"rooms/hall.tease\".",
     ],
   ]);
   assert.deepEqual(codes('goto "helpers.tease"', others), [

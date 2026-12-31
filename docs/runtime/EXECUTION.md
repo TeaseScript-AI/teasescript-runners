@@ -113,12 +113,10 @@ activation's root is `frames[0]`.
   `TSR069`. A glob destination (`{ pick: [...] }`) draws one of its files from the session random generator each time
   it runs. A goto leaves the functions, blocks, loops, and temporaries above its activation's root; when that activation
   is lower on the stack, the file calls above it go too.
-- A destination that is not there yet (`{ missing: { what, name } }`) stops the play at the `goto` or `call` with
-  `TSR073`, before anything is left or entered (V30 §29).
 - A computed destination (`{ value }`) evaluates to a script reference (`{ kind: "script", path }`) each time it runs,
   and is resolved by path against the plan's files. A value that is not a reference fails with `TSR058`; a missing
   file, or a `goto` to a file whose root region holds nothing after its entry but its closing `end`, fails with
-  `TSR073`.
+  `TSR069`.
 - Reading or assigning a top-level variable of the file whose `let` has not run in the activation fails with `TSR070`.
 - A function runs in its caller's activation; an expiry, cue, finish or button block runs in the activation of the code
   that started its timer, played its media or showed its button, which the session keeps beside its state with the

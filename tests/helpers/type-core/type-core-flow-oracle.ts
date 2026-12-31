@@ -200,7 +200,6 @@ function planReturns(lowered: Lowered): {
     const instruction = plan.instructions[index]!;
     if (instruction.kind !== "transfer") return [];
     const destination = instruction.destination;
-    if ("missing" in destination) return [];
     return "value" in destination
       ? plan.files.map((_, file) => file)
       : ("pick" in destination ? destination.pick : [destination]).map((option) => option.file);
@@ -413,13 +412,10 @@ function successorsGiven(
         const files =
           "value" in destination
             ? plan.files.map((_, file) => file)
-            : "missing" in destination
-              ? null
-              : ("pick" in destination ? destination.pick : [destination]).map(
-                  (option) => option.file,
-                );
-        // (the checks read a call of a missing scene as one that comes back)
-        if (files !== null && !files.some((file) => returns.files.has(file))) continue;
+            : ("pick" in destination ? destination.pick : [destination]).map(
+                (option) => option.file,
+              );
+        if (!files.some((file) => returns.files.has(file))) continue;
       }
       out.push(target);
     }
