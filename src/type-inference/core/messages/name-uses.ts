@@ -12,11 +12,11 @@ import type {
   SaveStatement,
   SayExpression,
   SayStatement,
-  StringInterpolation,
   TypeTestExpression,
 } from "../../../ast.js";
 import { unwrap } from "../../../expression-children.js";
 import { someNode } from "../../../project-globals.js";
+import { valueReads } from "./operand-roles.js";
 import { textOf } from "./stores.js";
 
 // What the rest of the code does with a name or a storage key, which decides whether a written type compiles. The
@@ -27,8 +27,8 @@ import { textOf } from "./stores.js";
 export interface NameUses {
   /**
    * The names with a mention that may refuse a written union (TSC014), or with a load in a value, whose key would then
-   * be declared with the union. Every mention is one, but a store with `=`, a shown value, a side of `==` or `!=` and a
-   * type test.
+   * be declared with the union. Every read (`valueReads`) is one, but a shown value, a side of `==` or `!=` and a type
+   * test.
    */
   readonly refusing: ReadonlySet<string>;
   /** The keys, written as text, of the loads with another default than null: each may declare its key's type. */
@@ -51,13 +51,11 @@ type Visited =
   | ForStatement
   | FunctionParameter
   | GlobalStatement
-  | Identifier
   | LetStatement
   | LoadExpression
   | SaveStatement
   | SayExpression
   | SayStatement
-  | StringInterpolation
   | TypeTestExpression;
 
 export function nameUses(program: Program): NameUses {
@@ -81,12 +79,12 @@ export function nameUses(program: Program): NameUses {
     if (!staysCollection(value, name)) open.add(name);
   };
   const stored = (target: Expression, value: Expression): void => {
-    taken.add(target);
     if (target.kind !== "identifier") return;
     given(target.name, value);
     stores.push({ name: target.name, start: value.span.start.offset, end: value.span.end.offset });
   };
   someNode(program, (each) => {
+    for (const { at, shown } of valueReads(each)) if (!shown) mentions.push(at);
     // EVIDENCE: invariant: a parser-owned node of one of these kinds is its interface; another kind meets no case.
     const node = each as Visited;
     switch (node.kind) {
@@ -101,7 +99,6 @@ export function nameUses(program: Program): NameUses {
         break;
       case "functionParameter":
         count(declared, node.name.name);
-        taken.add(node.name);
         break;
       case "forStatement":
         count(declared, node.variable.name);
@@ -122,9 +119,6 @@ export function nameUses(program: Program): NameUses {
       case "sayExpression":
         taken.add(node.value);
         break;
-      case "stringInterpolation":
-        taken.add(node.expression);
-        break;
       case "typeTestExpression":
         taken.add(node.value);
         break;
@@ -138,9 +132,6 @@ export function nameUses(program: Program): NameUses {
         if (key !== null && !defaultsToNull(node)) keys.add(key);
         break;
       }
-      case "identifier":
-        mentions.push(node);
-        break;
     }
     return false;
   });
