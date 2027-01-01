@@ -69,6 +69,12 @@
 //   every reader charges). #7383 (readings 135024, 135033); its readers
 //   take what they need through `Answers` (`src/type-inference/core/README.md` "Query owners": the check result "owns
 //   no analysis state").
+// - B9, the new type checker in `src/type-inference/checker/` and the rest of `src/` stand apart until it takes over:
+//   it imports nothing of `src/type-inference/core/`, and no other file of `src/` imports it, so that no compile asks
+//   it and its last piece deletes the old one. ADR 0033, with 190117, 190201 and 190243 on #7927.
+// - B10, inside that folder a file imports only files that stand before it in `CHECKER_FILES`, those of `PLAN_LOOK` only
+//   each other, as they look again at what the others decided, and only those of `CHECKER_READS_SCRIPT` read the syntax:
+//   what a form means is said once, in the graph. ADR 0033, decision 11, with 190117 and 190201 on #7927.
 // An area's admitted set is closed: anything it imports that is not one of the repository's files and not an admitted
 // package is refused, Node's built-ins and an import dependency-cruiser cannot resolve included. Each admitted package
 // names its reason; a package that belongs is one more line there, and adding a dependency needs `AGENTS.md`'s
@@ -195,6 +201,76 @@ export const READER_MODULES = {
   "identity-view.ts": "H: stateless rules",
 };
 
+const CHECKER = "src/type-inference/checker/";
+/** B10's files of the new type checker: each imports only those before it. */
+export const CHECKER_FILES = [
+  "values",
+  "circles",
+  "fitting",
+  "graph",
+  "forms",
+  "making",
+  "operators",
+  "literals",
+  "expressions",
+  "lines",
+  "facts",
+  "showing",
+  "held",
+  "takers",
+  "times",
+  "choices",
+  "cases",
+  "givers",
+  "needs",
+  "asking",
+  "frames",
+  "kinds",
+  "tools",
+  "endings",
+  "moments",
+  "exits",
+  "starts",
+  "record",
+  "runs",
+  "types",
+  "tables",
+  "here",
+  "returns",
+  "offers",
+  "order",
+  "choosing",
+  "naming",
+  "blocks",
+  "stands",
+  "coming-back",
+  "deciding",
+  "placing",
+  "rounds",
+  "steps",
+  "calling",
+  "walk",
+  "pass",
+  "turning",
+  "tracing",
+  "disputes",
+  "settling",
+  "solving",
+  "findings",
+  "judge",
+  "blame",
+  "messages",
+  "plan-reading",
+  "plan-check",
+  "bodies",
+  "index",
+];
+/** B10's files that look at the finished plan. */
+const PLAN_LOOK = ["plan-reading", "plan-check"];
+/** B10's files that read the script's syntax: what makes the graph, and what hands the plan and the compile the source's nodes. */
+const CHECKER_READS_SCRIPT = ["graph", "making", "expressions", "lines", "bodies", "index"];
+const checkerFiles = (names) => `^${CHECKER}(?:${names.map(escape).join("|")})\\.ts$`;
+
 /** The boundaries as dependency-cruiser rules, each with the words its message quotes. */
 const BOUNDARIES = {
   B1: {
@@ -262,6 +338,39 @@ const BOUNDARIES = {
             .map((module) => (module.endsWith("/") ? `${escape(module)}.+` : escape(module)))
             .join("|")})$`,
         },
+      },
+    ],
+  },
+  B9: {
+    rule: "the new type checker (`src/type-inference/checker/`) imports nothing of `src/type-inference/core/`, and no other file of `src/` imports it",
+    source: "ADR 0033, #7927 (190117, 190201, 190243)",
+    forbidden: [
+      { from: { path: `^${CHECKER}` }, to: { path: `^${CORE}` } },
+      { from: { path: "^src/", pathNot: `^${CHECKER}` }, to: { path: `^${CHECKER}` } },
+    ],
+  },
+  B10: {
+    rule: "a file of the new type checker imports only files before it in `CHECKER_FILES`, one of `PLAN_LOOK` only those of it, and only those of `CHECKER_READS_SCRIPT` read `src/ast.ts`",
+    source: "ADR 0033, decision 11, #7927 (190117, 190201)",
+    forbidden: [
+      ...CHECKER_FILES.map((name, at) => {
+        const all = CHECKER_FILES.slice(0, at);
+        const before = PLAN_LOOK.includes(name)
+          ? all.filter((each) => PLAN_LOOK.includes(each))
+          : all;
+        const to = { path: `^${CHECKER}` };
+        return {
+          from: { path: checkerFiles([name]) },
+          to: before.length === 0 ? to : { ...to, pathNot: checkerFiles(before) },
+        };
+      }),
+      {
+        from: { path: `^${CHECKER}`, pathNot: checkerFiles(CHECKER_FILES) },
+        to: { path: `^${CHECKER}` },
+      },
+      {
+        from: { path: `^${CHECKER}`, pathNot: checkerFiles(CHECKER_READS_SCRIPT) },
+        to: { path: "^src/ast\\.ts$" },
       },
     ],
   },

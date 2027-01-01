@@ -268,11 +268,17 @@ test("both runs name with its command each suite they leave that the change can 
     .filter((name) => /^type-core(?:-production)?\//u.test(name))
     .map((name) => `dist/tests/${name}`);
   const plays = "not run the recorded plays ";
+  const checker = "not run the new type checker's suite ";
+  const checkerTests = ["dist/tests/type-core-production/checker/checker.test.js"];
   const playTests = ["bridge/folder", "runtime/chain/own", "runtime/chain/shares"].map(
     (name) => `dist/tests/${name}.test.js`,
   );
   const sources = {
     [core]: coreTests.map((file) => [file.slice("dist/".length).replace(/js$/u, "ts"), "\n"]),
+    [checker]: [
+      ["tests/type-core-production/checker/checker.test.ts", "\n"],
+      ["tests/type-core-production/other.test.ts", "\n"],
+    ],
     [plays]: [
       ["tests/bridge/folder.test.ts", "\n"],
       ["tests/bridge/expected/folder/one.json", "{}\n"],
@@ -286,6 +292,7 @@ test("both runs name with its command each suite they leave that the change can 
   };
   for (const [changed, runner, named] of [
     ["src/type-inference/core/answers.ts", false, [held, core]],
+    ["src/type-inference/checker/values.ts", false, [held, checker]],
     ["src/parser.ts", false, [held]],
     ["src/plan/waits.ts", false, [held, plays]],
     ["src/runtime/chain/blocks.ts", false, [held, plays]],
@@ -322,9 +329,12 @@ test("both runs name with its command each suite they leave that the change can 
         );
         const lines = stdout.split("\n").filter((line) => line.startsWith("not run "));
         assert.deepEqual(
-          lines.filter((line) => /held|type core's suite|recorded plays/u.test(line)),
+          lines.filter((line) =>
+            /held|type core's suite|type checker's suite|recorded plays/u.test(line),
+          ),
           named.map((line) => {
             if (line === core) return core + longTestList(directory, "type-core", coreTests);
+            if (line === checker) return `${checker}(1 files): ${command(...checkerTests)}`;
             return line === plays ? `${plays}(3 files): ${command(...playTests)}` : line;
           }),
           `${at}: ${stdout}${stderr}`,
