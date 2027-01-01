@@ -1,4 +1,5 @@
 import type { Expression, InteractionExpression } from "../../../ast.js";
+import { ASK_NAMES } from "../../../ask-options.js";
 import { conversionTo } from "../../../conversions.js";
 import { VALUE_KINDS } from "../../../values/value-kinds.js";
 import type { ItemTag } from "../items.js";
@@ -36,26 +37,25 @@ interface FromText {
 
 const NUMBER: FromText = {
   kind: "number",
-  asks: "askInteger or askNumber",
+  asks: `${ASK_NAMES.integer} or ${ASK_NAMES.number}`,
   example: "'toNumber(text, default: 0)', or with toInteger for a whole number",
 };
 
 function temporal(
   kind: Exclude<FromText["kind"], "number">,
-  asks: string | null,
   text: string,
 ): FromText & { readonly written: string } {
   const written = `${conversionTo(kind)!}("${text}")`;
   const example = `'${conversionTo(kind)!}(text, default: ${written})'`;
-  return { kind, asks, example, written };
+  return { kind, asks: kind === "absoluteDateTime" ? null : ASK_NAMES[kind], example, written };
 }
 
 /** With how a value of it is written. */
 const TEMPORAL: Partial<Record<ItemTag, FromText & { readonly written: string }>> = {
-  date: temporal("date", "askDate", "2026-12-31"),
-  time: temporal("time", "askTime", "18:30"),
-  datetime: temporal("datetime", "askDateTime", "2026-12-31T18:30"),
-  absoluteDateTime: temporal("absoluteDateTime", null, "2026-12-31T18:30:00Z"),
+  date: temporal("date", "2026-12-31"),
+  time: temporal("time", "18:30"),
+  datetime: temporal("datetime", "2026-12-31T18:30"),
+  absoluteDateTime: temporal("absoluteDateTime", "2026-12-31T18:30:00Z"),
 };
 
 /** The units a number beside a value of the type lacks, as `unitFix` says it for a duration. */
@@ -74,22 +74,21 @@ const WRITTEN_NUMBERS: ReadonlySet<Expression["kind"]> = new Set([
 ]);
 
 /** The asks whose answer is always text; a password's is a hash, which no conversion reads (V30 §20). */
-const TEXT_ASKS: Partial<Record<InteractionExpression["interactionKind"], string>> = {
-  text: "askText",
-  password: "askPassword",
-};
+const TEXT_ASKS: ReadonlySet<InteractionExpression["interactionKind"]> = new Set([
+  "text",
+  "password",
+]);
 
 /** How the text `code` becomes a value of the type `to` names, to `use` it; empty for a text to add written in place. */
 function fromText(code: string, to: FromText, use: "add" | "compare"): string {
   let expression = parsedExpression(code)?.expression;
   while (expression?.kind === "parenthesizedExpression") expression = expression.expression;
   const asked = expression?.kind === "interactionExpression" ? expression : null;
-  const ask = asked === null ? undefined : TEXT_ASKS[asked.interactionKind];
   const { description, plural } = VALUE_KINDS[to.kind];
-  if (ask !== undefined && to.asks !== null) {
+  if (asked !== null && TEXT_ASKS.has(asked.interactionKind) && to.asks !== null) {
     const prefill =
-      asked!.prefill === null ? "" : ", with a prefill that the new ask accepts as an answer";
-    return `The answer of ${ask} is text. To ${use} ${plural}, ask with ${to.asks} instead${prefill}.`;
+      asked.prefill === null ? "" : ", with a prefill that the new ask accepts as an answer";
+    return `The answer of ${ASK_NAMES[asked.interactionKind]} is text. To ${use} ${plural}, ask with ${to.asks} instead${prefill}.`;
   }
   const read = expression !== undefined && READS.has(expression.kind);
   if (use === "add" && asked === null && !read) return "";

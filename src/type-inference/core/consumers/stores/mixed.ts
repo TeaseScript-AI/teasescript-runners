@@ -2,7 +2,8 @@ import type { PlaceId, SourceSite } from "../../../graph.js";
 import { Admission } from "../../admission.js";
 import { joinParts, joinSteps, keepText, keptArray } from "../../budget.js";
 import type { Consumers } from "../../consumers.js";
-import { termAt, writtenOf } from "../../contract.js";
+import { choiceAskOf, termAt, writtenOf } from "../../contract.js";
+import { ASK_NAMES, type ChoiceAsk } from "../../../../ask-options.js";
 import { kindsInOrder, type ItemTag } from "../../items.js";
 import { propertyStep, type ValueConstraint } from "../../program.js";
 import type { DiagnosticRule } from "../../result.js";
@@ -12,8 +13,8 @@ import type { Landing, LandingQuestion } from "../model.js";
 import { copiesOnly, firstDirect, valueReach } from "./reach.js";
 import { placeText, storeRoot, storeSteps } from "../reports/warnings.js";
 
-// Values of more than one type (ADR 0021 1.3): a literal's elements where it lands, a join's (#1272), and an
-// `askChoice`'s answer where its type would be inferred (V30 §19, #1352).
+// Values of more than one type (ADR 0021 1.3): a literal's elements where it lands, a join's (#1272), and a choice
+// ask's answer where its type would be inferred (V30 §19, #1352).
 
 /**
  * The landings' memos: where each literal lands (`landingOf`), `null` where nothing stores it; the landings' ids, in
@@ -362,20 +363,25 @@ function holdsMixed(walk: Consumers, site: SourceSite): boolean {
 }
 
 /** What a mixed answer's first store into a place whose type would be inferred says (`mixedChoice`). */
-type Stored = Omit<Extract<DiagnosticRule, { rule: "mixed-choice" }>, "rule">;
+type Stored = Omit<Extract<DiagnosticRule, { rule: "mixed-choice" }>, "rule" | "command">;
+
+/** Where the buttons' values stand in a choice ask's answer: the answer itself, or an element of `askChoices`' list. */
+type ButtonValues = "answer" | "element";
+const pathOf = (values: ButtonValues): readonly string[] => (values === "element" ? [values] : []);
 
 /** Per pass, each value's first such store, its own or one a value it passes on reaches (`passedOperands`), once. */
-const REACHED = new WeakMap<Consumers, Map<PlaceId, Stored | null>>();
+const REACHED: Readonly<Record<ButtonValues, WeakMap<Consumers, Map<PlaceId, Stored | null>>>> = {
+  answer: new WeakMap(),
+  element: new WeakMap(),
+};
 
 /**
- * The first store of `value` itself (a store, an argument, a return, an add, or a literal holding it where the literal
- * lands, `landingOf`) into a place with no written type there whose type would be a union: its admitted type (the
- * decision, else every type stored there; `unknown` below an unrestricted written part, the place's own or a copy's)
- * holds more than one type and comes from no copy of a written type; a place another store decides as one type keeps
- * that store's check. An argument's call alone types its parameter (V30 §11): its own value's known types
- * decide it, whatever another call passes. The union to declare is every type the place takes, this value's among them.
+ * The first store of `value` itself, or of a literal where it lands, into a place with no written type there whose
+ * admitted type holds more than one type and comes from no copy of a written one; a place another store decides as one
+ * type keeps that store's check. An argument's call alone types its parameter (V30 §11). The union to declare is every
+ * type the place takes; of a list of buttons' `values`, its elements'.
  */
-function storedUnion(walk: Consumers, value: PlaceId): Stored | null {
+function storedUnion(walk: Consumers, value: PlaceId, values: ButtonValues): Stored | null {
   const { program, definitions } = walk.pass;
   const { admission } = walk;
   const stores = definitions.byValue.get(value) ?? [];
@@ -395,10 +401,11 @@ function storedUnion(walk: Consumers, value: PlaceId): Stored | null {
         cell.kind === "property" ? propertyStep(cell.name) : "element",
       ]);
     }
+    path = joinSteps(path, pathOf(values));
     const written = writtenOf(program.place(place).kind);
     if (written !== null && termAt(written, path) !== null) continue;
     const admitted = admission.admitted(place, path);
-    const own = answerRead(walk, value).kinds;
+    const own = answerRead(walk, value, pathOf(values)).kinds;
     const argument = d.how === "argument";
     if (argument ? oneType(own) : admission.inheritsWritten(place, path) || oneType(admitted))
       continue;
@@ -422,10 +429,10 @@ function storedUnion(walk: Consumers, value: PlaceId): Stored | null {
  * own stores first, then each value it reaches in order: each value once per pass (`REACHED`), however many choices
  * reach it, in an explicit post-order, so a chain of `otherwise`s costs its length (#1660).
  */
-function reachedUnion(walk: Consumers, start: PlaceId): Stored | null {
+function reachedUnion(walk: Consumers, start: PlaceId, values: ButtonValues): Stored | null {
   const { program } = walk.pass;
-  let memo = REACHED.get(walk);
-  if (memo === undefined) REACHED.set(walk, (memo = new Map()));
+  let memo = REACHED[values].get(walk);
+  if (memo === undefined) REACHED[values].set(walk, (memo = new Map()));
   const known = memo.get(start);
   if (known !== undefined) return known;
   const next = new Map<PlaceId, PlaceId[]>();
@@ -438,9 +445,11 @@ function reachedUnion(walk: Consumers, start: PlaceId): Stored | null {
     if (expanded) {
       // (what a warning keeping this value declares, from a settled read alone: its known types where more than one,
       // none for one; a stopped read proves neither, whatever it holds)
-      const read = answerRead(walk, value);
-      recordAnswer(walk, value, read.stopped ? "stopped" : oneType(read.kinds) ? [] : read.kinds);
-      let found = storedUnion(walk, value);
+      if (values === "answer") {
+        const read = answerRead(walk, value);
+        recordAnswer(walk, value, read.stopped ? "stopped" : oneType(read.kinds) ? [] : read.kinds);
+      }
+      let found = storedUnion(walk, value, values);
       for (const to of next.get(value)!) found ??= memo.get(to) ?? null;
       memo.set(value, found);
       continue;
@@ -462,26 +471,29 @@ function reachedUnion(walk: Consumers, start: PlaceId): Stored | null {
 }
 
 /**
- * V30 §13, §19 (#1352): an `askChoice` whose buttons return more than one type (its known types, `answerRead`, of more than one: V30 §19,
- * whole numbers with numbers one type, `null` beside a type optional, an unknown button adding none) is an error at the
- * choice where its answer, as it stands or through what passes it on unchanged (`passedOperands`), lands in a place
- * whose type would be their union (`storedUnion`), at its first such store (`reachedUnion`); once per choice.
+ * V30 §13, §19 (#1352): a choice ask whose buttons return more than one type (whole numbers with numbers are one,
+ * `null` beside a type is optional, an unknown button adds none) is one error at the choice, where its answer, as it
+ * stands or passed on unchanged (`passedOperands`), lands first in a place whose type would be their union.
  */
 function mixedChoice(
   walk: Consumers,
   c: Extract<ValueConstraint, { readonly kind: "operation" }>,
+  ask: ChoiceAsk,
 ): void {
   // (the choice's answer: one known type from a settled read, nothing to record; more than one, the error where it
   // lands, proved whether its read settled or stopped, since a stop only hides types. A stopped read of one known type
   // proves neither: it records what it reaches, each value's own read settled or stopped, and makes no error, #1660)
-  const read = answerRead(walk, c.result);
+  const values = ask === "choices" ? "element" : "answer";
+  const read = answerRead(walk, c.result, pathOf(values));
   if (oneType(read.kinds) && !read.stopped) return;
-  const stored = reachedUnion(walk, c.result);
+  const stored = reachedUnion(walk, c.result, values);
   if (oneType(read.kinds)) return;
   const answer = read.kinds;
   // (a list or set option whose elements mix is that literal's error already; what the answer reaches is recorded)
-  if (stored !== null && !holdsMixed(walk, c.site))
-    error(walk, "written-target", c.site, { rule: "mixed-choice", ...stored }, answer);
+  if (stored !== null && !holdsMixed(walk, c.site)) {
+    const command = ASK_NAMES[ask];
+    error(walk, "written-target", c.site, { rule: "mixed-choice", command, ...stored }, answer);
+  }
 }
 
 /**
@@ -491,13 +503,14 @@ export function mixedChoices(walk: Consumers): void {
   const { program } = walk.pass;
   const choices = program.constraints.filter(
     (c): c is Extract<ValueConstraint, { readonly kind: "operation" }> =>
-      c.kind === "operation" && c.evidence?.kind === "choice",
+      c.kind === "operation" && choiceAskOf(c) !== null,
   );
   for (const c of walk.order(choices)) {
     const node = program.exprAt(c.site);
-    if (node === null) continue;
+    const ask = choiceAskOf(c);
+    if (node === null || ask === null) continue;
     walk.reading = node;
-    mixedChoice(walk, c);
+    mixedChoice(walk, c, ask);
   }
   walk.reading = null;
 }
