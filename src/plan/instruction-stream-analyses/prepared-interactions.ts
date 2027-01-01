@@ -1,4 +1,4 @@
-import { askOptionNames, requestKey, requiredAskOptionNames } from "../../ask-options.js";
+import { FORM_OPTIONS, isChoiceAsk, requiredAskOptionNames } from "../../ask-options.js";
 import { IMAGE_REQUEST_OPTIONS } from "../../image-input.js";
 import { type PlanValidationError, isRecord, planError } from "../validation-support.js";
 import type { InstructionSummary } from "./instruction-summary.js";
@@ -8,15 +8,10 @@ interface RequestKeys {
   readonly required: readonly string[];
 }
 
-function askRequestKeys(kind: "form" | "booleans"): RequestKeys {
-  return {
-    admitted: new Set(["message", ...askOptionNames(kind)].map((name) => requestKey(kind, name))),
-    required: requiredAskOptionNames(kind).map((name) => requestKey(kind, name)),
-  };
-}
-
-const FORM_REQUEST = askRequestKeys("form");
-const BOOLEANS_REQUEST = askRequestKeys("booleans");
+const FORM_REQUEST: RequestKeys = {
+  admitted: new Set(FORM_OPTIONS),
+  required: requiredAskOptionNames("form"),
+};
 const IMAGE_REQUEST: RequestKeys = {
   admitted: new Set(["message", ...IMAGE_REQUEST_OPTIONS]),
   required: [],
@@ -33,8 +28,8 @@ const PLAIN_STORE_FIELDS: ReadonlySet<string> = new Set([
 
 /**
  * A prepared interaction's speaker, request and options temporaries each have one producer (`summary.producers`) of
- * the kind lowering writes: a `prepareInteractionSpeaker`; for a form, Boolean list or image request, a plain store of
- * an object of its keys; for a choice, a plain store of a list of one element per value. Order is not read here.
+ * the kind lowering writes: a `prepareInteractionSpeaker`; for a form or image request, a plain store of an object of
+ * its keys; for a choice ask, a plain store of a list of one element per value. Order is not read here.
  */
 export function validateCanonicalPreparedInteractions(
   instructions: readonly unknown[],
@@ -87,7 +82,7 @@ export function validateCanonicalPreparedInteractions(
       );
     const ui = instruction.preparedUi;
     if (!isRecord(ui)) return;
-    if (ui.kind === "choice") {
+    if (typeof ui.kind === "string" && isChoiceAsk(ui.kind)) {
       const options = storedValue(ui.optionsTemporary, "list");
       if (
         options === null ||
@@ -104,14 +99,7 @@ export function validateCanonicalPreparedInteractions(
         );
       return;
     }
-    const keys =
-      ui.kind === "image"
-        ? IMAGE_REQUEST
-        : ui.kind !== "form"
-          ? null
-          : isRecord(ui.shape) && ui.shape.kind === "booleanList"
-            ? BOOLEANS_REQUEST
-            : FORM_REQUEST;
+    const keys = ui.kind === "image" ? IMAGE_REQUEST : ui.kind === "form" ? FORM_REQUEST : null;
     if (keys === null) return;
     const request = storedValue(ui.requestTemporary, "object");
     // More properties than admitted keys repeat or add one; the bound keeps each consumer's read small.

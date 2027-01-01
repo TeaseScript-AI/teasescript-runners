@@ -7,7 +7,7 @@ import { MAX_TEXT_LENGTH } from "../values/text-length.js";
 // the validation that restoring a checkpoint runs (`checkpoint.ts`).
 
 export const CHECKPOINT_FORMAT = "teasescript-checkpoint";
-export const CHECKPOINT_VERSION = 152; // #9731
+export const CHECKPOINT_VERSION = 153; // #1111
 
 export interface CheckpointErrorInfo {
   readonly code: OwnedDiagnosticCode<"checkpoint">;

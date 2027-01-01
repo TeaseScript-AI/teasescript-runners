@@ -1,5 +1,6 @@
 import type { Expression, LetStatement, Statement } from "../../../ast.js";
 import { dictMethod, dictProperty, onlyReadsDict } from "../../../dict-operations.js";
+import { isChoiceAsk } from "../../../ask-options.js";
 import { expressionParts, statementExpressions } from "../../../expression-children.js";
 import { listMethod, onlyReadsList } from "../../../list-methods.js";
 import type { TypeCheckPlan, TypePlan } from "../../../plan/model.js";
@@ -328,12 +329,12 @@ export function literalCellRule(
     }
     return wider ? "wider" : unproved ? "unproved" : "proved";
   };
-  /** Whether a literal is an `askChoice` option, whose elements are each a button's part (V30 §19). */
+  /** Whether a literal is a choice ask's option, whose elements are each a button's part (V30 §19). */
   const choiceOption = (literal: Expression): boolean => {
     const up = above(literal)?.parent;
     return (
       up?.kind === "interactionExpression" &&
-      up.interactionKind === "choice" &&
+      isChoiceAsk(up.interactionKind) &&
       up.options.some((option) => unwrap(option.expression) === literal)
     );
   };

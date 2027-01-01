@@ -12,7 +12,6 @@ import {
   conversionCategory,
   measuresLength,
   dictList,
-  interactionCategory,
   kindElement,
 } from "../method-categories.js";
 import { projectionKind, type ProjectionKind, type ValueConstraint } from "../program.js";
@@ -48,6 +47,7 @@ import {
   type Rest,
   type Steps,
 } from "./key-ids.js";
+import { choiceAskOf } from "./choices.js";
 import { contractOfOp } from "./operations.js";
 import { projected } from "./positions.js";
 import { defaultOf, literalNull, parsesDefault, termAt, typeKinds, writtenOf } from "./terms.js";
@@ -252,12 +252,7 @@ export function valueRoute(program: CorePass["program"], value: PlaceId): ValueR
   if (program.hasOf.has(value) || program.cellOwner.has(value)) return "literal";
   const operation = program.opOf.get(value);
   if (operation === undefined) return "opaque";
-  if (
-    operation.kind === "operation" &&
-    operation.contract.family === "interaction" &&
-    interactionCategory(operation.contract.name)?.kind === "options"
-  )
-    return "choice";
+  if (choiceAskOf(operation) === "options") return "choice";
   return operation.kind === "fallback" || operation.kind === "get" ? "composite" : "operation";
 }
 
@@ -485,11 +480,11 @@ function* valueAt(
     }
     if (route === "opaque") return [unknownItem(REASON.opaque)];
     const operation = program.opOf.get(value)!;
-    // a choice's, a fallback's or a `get`'s answer at a path once per value and path, whatever asks. A fallback's or a
+    // a choice ask's, a fallback's or a `get`'s answer at a path once per value and path, whatever asks. A fallback's or a
     // `get`'s, as its root's: each composes its operands' answers at that path, so a chain of them read below its root
     // by k consumers (a fallback's check descending into a nullable collection's element) walks each link once, never
     // the chain before it again per reader of that path
-    if (route === "choice" || route === "composite") {
+    if (route === "composite" || choiceAskOf(operation) !== null) {
       const site = program.ownPlaces[value]?.site ?? operation.site;
       const slot = joinParts("cop", value, restPart(rest));
       flow?.include(slot, "operation");

@@ -62,12 +62,12 @@ export type Gives =
   | { readonly kind: "parse" }
   /** A built-in with one result, or the `default:` it has. */
   | { readonly kind: "builtin"; readonly result: ValueKind }
-  /** `askBooleans`. */
-  | { readonly kind: "toggles" }
   /** `askForm`. */
   | { readonly kind: "form" }
   /** `askChoice`: one of its options' values. */
   | { readonly kind: "options" }
+  /** `askChoices`: a new list of its options' values. */
+  | { readonly kind: "choices" }
   /** A method: by its receiver's kind (`methodCategory`, `declaredMethod`). */
   | { readonly kind: "method"; readonly call: MethodConstraint };
 
@@ -156,9 +156,9 @@ function interactionGives(c: OperationConstraint): Gives {
       return c.evidence?.kind === "image" && !c.evidence.skippable ? value("string") : TEXT_OR_NULL;
     case "import":
       return TEXT_OR_NULL;
-    case "toggles":
     case "form":
     case "options":
+    case "choices":
       return interaction;
     default:
       return interaction satisfies never;

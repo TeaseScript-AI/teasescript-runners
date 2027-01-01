@@ -1,9 +1,9 @@
 import type { PlaceId } from "../graph.js";
-import { choiceLabels, defaultOf, REFERENCE } from "./contract.js";
+import { choiceAskOf, choiceLabels, defaultOf, REFERENCE } from "./contract.js";
 import { keptSteps } from "./budget.js";
 import { SELECTED_TEXT, SELECTED_VALUE } from "./definitions.js";
 import type { ItemTag } from "./items.js";
-import { interactionCategory, methodCategory } from "./method-categories.js";
+import { methodCategory } from "./method-categories.js";
 import { givesOf } from "./operation-rows/gives.js";
 import { joinOperands } from "./program.js";
 import type { AnalysisInput } from "./region/input.js";
@@ -187,14 +187,15 @@ export function operandsOf(program: AnalysisInput, value: PlaceId): readonly Ope
     // (`weightedOrLineNames`)
     case "weighted or line":
       return [];
-    // values made anew, a form's scalars and defaults that are scalars, and what only the runtime knows
+    // values made anew, a list of them among these, a form's scalars and defaults that are scalars, and what only the
+    // runtime knows
     case "value":
     case "handle":
     case "list":
     case "rows":
     case "conversion":
     case "builtin":
-    case "toggles":
+    case "choices":
     case "form":
     case "outside":
     case "open":
@@ -244,16 +245,6 @@ export function* keepsOwnRead(
     c.contract.family === "method" &&
     c.receiver !== null &&
     (yield* reference(c.receiver))
-  );
-}
-
-/** Whether a value is an `askChoice`'s answer. */
-function isChoice(program: AnalysisInput, value: PlaceId): boolean {
-  const c = program.opOf.get(value);
-  return (
-    c?.kind === "operation" &&
-    c.contract.family === "interaction" &&
-    interactionCategory(c.contract.name)?.kind === "options"
   );
 }
 
@@ -341,7 +332,7 @@ export function* carriedByRead<S extends Strip<S>>(
   let strip = asked;
   for (;;) {
     if (yield* keepsOwnRead(program, value, (receiver) => dispatch.reference(receiver))) return [];
-    if (!isChoice(program, value)) break;
+    if (choiceAskOf(program.opOf.get(value)) !== "options") break;
     // a choice's answer is a scalar button (V30 §19, TSV029), so an outer choice's rows reach it once: its
     // `#value` row as the button itself, its `#text` row the same button again, its element rows nothing
     const selection = (step: string | undefined): boolean =>
