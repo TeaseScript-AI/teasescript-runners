@@ -423,7 +423,6 @@ const SITES = [
     "src/ modules",
     ["new URL(`../../${file}`, import.meta.url)"],
   ],
-  ["tests/language-tooling/ask-names.test.ts", false, "src/", ['globSync("src/**/*.ts")']],
   [
     "tests/language-tooling/deep-literal-scale.test.ts",
     false,
