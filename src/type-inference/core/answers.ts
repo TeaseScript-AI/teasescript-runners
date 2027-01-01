@@ -1914,7 +1914,8 @@ class CoreAnswers implements Answers {
   }
 
   public fieldDecision(read: FieldRead, written: FormFieldSyntax | null): FieldDecision {
-    const step = fieldDecision(read, written).next();
+    const stored = this.#pass.contract.choiceKeysStored();
+    const step = fieldDecision(read, written, stored).next();
     if (step.done !== true)
       throw new Error("a form's decision waited on a demand after the analysis");
     return step.value;

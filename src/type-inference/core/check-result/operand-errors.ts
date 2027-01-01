@@ -53,6 +53,7 @@ import {
   type OperandRule,
 } from "../slice-syntax/operand-rules.js";
 import { diagnosticSites } from "./diagnostic-sites.js";
+import { dictOptionErrors } from "./form-starts.js";
 import { operandNodes } from "./operand-nodes.js";
 import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
 import { type SettledButtons, writtenButtonErrors } from "./written-buttons.js";
@@ -125,14 +126,11 @@ export function operandErrors(
   for (const node of operandNodes(index)) {
     const rules = operandRules(node.kind);
     if (rules === undefined) continue;
-    for (const { message, operand, site } of writtenButtonErrors(
-      answers,
-      index,
-      node,
-      values,
-      returnsNone,
-      buttons,
-    ))
+    const form = node.kind === "interactionExpression" && node.interactionKind === "form";
+    for (const { message, operand, site } of [
+      ...writtenButtonErrors(answers, index, node, values, returnsNone, buttons),
+      ...(form ? dictOptionErrors(answers, index, node) : []),
+    ])
       errors.set(operand, [{ code: "TSV029", message, site }]);
     let fields: ReadonlyMap<Expression, string> | null = null;
     for (const [position, operand] of positionsOf(node)) {

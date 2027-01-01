@@ -46,6 +46,7 @@ import {
   nestedCell,
   selectionOf,
 } from "./cell.js";
+import { isFormOptions } from "./form-options.js";
 import {
   expectStructures,
   fieldsOf,
@@ -179,9 +180,9 @@ function touchElements(
 
 /**
  * ADR 0021 1.3: a literal's elements, and the properties its objects share, have one type at each path of their known
- * structure, the one all fit (`fitOf`, #2289; an element of no definite kind there by `decidedKinds`, r4-485), unless
- * the literal lands directly in a written place; each element misfitting the earliest's type is an error at its
- * innermost offending expression and is rejected (`Admission.reject`), so later uses see the earliest's type.
+ * structure, the one all fit (`fitOf`; an element of no definite kind by `decidedKinds`, r4-485), unless the literal
+ * lands directly in a written place or is a form field's options (`isFormOptions`); each misfitting the earliest's type
+ * is an error at its innermost offending expression and is rejected (`Admission.reject`), so later uses see that type.
  */
 export function literalElements(
   admission: Admission,
@@ -221,14 +222,18 @@ export function literalElements(
     const own = d.value === undefined ? [] : (program.hasOf.get(d.value) ?? []);
     return !(own.length === 1 && own[0]!.type.kind === "atom" && own[0]!.type.name === "null");
   };
-  // (a literal of two elements or more that may give a concrete kind, landing in no written type: its elements are
-  // compared; with one at most, no pair of them can be mixed, at its root or below it, #1857)
+  // (a literal of two elements or more that may give a concrete kind, landing in no written type and no form field's
+  // options: its elements are compared; with one at most, no pair of them can be mixed, at its root or below it, #1857)
   const compared = (cell: PlaceId, list: readonly Definition[]): boolean => {
     const owner = program.cellOwner.get(cell);
     if (owner === undefined || (owner.kind !== "cell" && !entries.has(cell))) return false;
     let concrete = 0;
     for (const d of list) if (contributes(d) && ++concrete === 2) break;
-    return concrete >= 2 && contract.landsIn(owner.owner, []) === null;
+    return (
+      concrete >= 2 &&
+      contract.landsIn(owner.owner, []) === null &&
+      !isFormOptions(admission, owner.owner)
+    );
   };
   // (an enum's entries as well, whose data is written out: no copy or call brings a kind into it)
   const entries = entriesOfEnums(admission);

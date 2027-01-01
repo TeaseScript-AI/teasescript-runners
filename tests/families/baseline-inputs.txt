@@ -277,6 +277,7 @@ src/type-inference/core/admission/links.ts
 src/type-inference/core/admission/literals/cell.ts
 src/type-inference/core/admission/literals/decided-kinds.ts
 src/type-inference/core/admission/literals/elements.ts
+src/type-inference/core/admission/literals/form-options.ts
 src/type-inference/core/admission/literals/join.ts
 src/type-inference/core/admission/literals/mixed-sentence.ts
 src/type-inference/core/admission/literals/reserve.ts
