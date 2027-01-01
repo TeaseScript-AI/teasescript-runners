@@ -87,7 +87,7 @@ import { marksAt } from "./marks.js";
 import type { PrefixEntry } from "./model.js";
 import { positionable, positioned, positionOf } from "./positions.js";
 import { summaryCount, summaryItems } from "./prefix-index/summaries.js";
-import { termAt, typeAtPath, typeKinds, writtenOf } from "./terms.js";
+import { landedKeys, termAt, typeAtPath, typeKinds, writtenOf } from "./terms.js";
 import { members } from "./value-kinds.js";
 import { Retained, retainedModule } from "../retained/retained.js";
 import { CUT } from "../indexes/nesting.js";
@@ -683,10 +683,14 @@ export function* contractRead(
   const key = canonicalKey(contract, asked);
   const { program } = contract.pass;
   // #1668: a reader's word on the contract, no contract slot's answer
-  const items = given ?? (yield* contract.contractOf(key));
-  const kinds = withoutEmpty(items);
   const walk = keyWalk(contract, key);
   const { place, path } = walk;
+  const items = landedKeys(
+    given ?? (yield* contract.contractOf(key)),
+    program.place(place).kind,
+    () => path,
+  );
+  const kinds = withoutEmpty(items);
   // (one kind, or one family with or without a `null`, which stays possible: A8, as `alternatives` merges them)
   const known = kinds.length === 1 ? kinds : oneFamily(kinds);
   // definite only for those kinds, not unknown, from no guarded source, where the root's declaration dominates it.

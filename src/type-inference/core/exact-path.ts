@@ -32,7 +32,7 @@ import {
   type Writer,
 } from "./items.js";
 import { dictList } from "./method-categories.js";
-import { termAt, writtenOf } from "./contract/terms.js";
+import { landedKeys, termAt, writtenOf } from "./contract/terms.js";
 import { familyOf, type ValueKind } from "../../values/value-kinds.js";
 import {
   joinParts,
@@ -1221,14 +1221,17 @@ export class ExactPath {
   /**
    * `#defVal`, where D lands in a place of a written type at its path (a `let`, a parameter, a result, a written
    * collection's element): a `null` there is the place's own (V30 §12, §18), so the mark of a literal default's `null`
-   * beside no known kind (`Item.word`, #5910) and its eligibility (`Item.eligible`, #6001) end at that store.
+   * beside no known kind (`Item.word`, #5910) and its eligibility (`Item.eligible`, #6001) end at that store. The mark of
+   * a dict's key (`Item.dictKey`) ends where D lands in any place.
    */
   *#writtenTakes(d: Definition, rest: readonly string[]): Work<readonly Item[]> {
     const items = yield* this.#defVal(d, rest);
-    if (!items.some(unknownNull)) return items;
-    const written = writtenOf(this.pass.program.place(d.place).kind);
-    if (written === null || termAt(written, joinSteps(d.path, rest)) === null) return items;
-    return items.map(ordinaryNull);
+    if (!items.some((item) => unknownNull(item) || item.dictKey === true)) return items;
+    const { kind } = this.pass.program.place(d.place);
+    const landed = landedKeys(items, kind, () => joinSteps(d.path, rest));
+    const type = writtenOf(kind);
+    const written = type !== null && termAt(type, joinSteps(d.path, rest)) !== null;
+    return written ? landed.map(ordinaryNull) : landed;
   }
 
   *#defVal(d: Definition, rest: readonly string[]): Work<readonly Item[]> {

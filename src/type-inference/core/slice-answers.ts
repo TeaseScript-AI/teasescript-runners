@@ -64,7 +64,7 @@ import {
   writtenNullDefault,
 } from "./check-result/conversion-operands.js";
 import { choiceErrorsAt } from "./check-result/written-buttons.js";
-import { collectionLiteralOf } from "./slice-syntax/button-operands.js";
+import { writtenButtonsOf } from "./slice-syntax/button-operands.js";
 import {
   operandRules,
   type OperandRule,
@@ -902,7 +902,7 @@ function joinedObjects(
 /**
  * The first option or element of a choice that is a computed choice object, or a computed list or set of them, whose
  * `text` holds only known kinds the button cannot show (`shows`), none of them `null`; one written in place is a
- * position of the table (`askChoice.text`).
+ * position of the table (`askChoice.text`), and a dict's entries are `ButtonJudge`'s.
  */
 function unshownChoiceText(
   answers: Answers,
@@ -936,12 +936,13 @@ function unshownChoiceText(
   for (const option of ask.options) {
     const written = unwrap(option.expression);
     if (written.kind === "objectLiteral" || buttons.operands.has(option.expression)) continue;
-    const literal = collectionLiteralOf(written);
-    if (literal === null) {
+    const collection = writtenButtonsOf(option);
+    if (collection?.literal.kind === "dictLiteral") continue;
+    if (collection === null) {
       if (computed(option.expression, false)) return option.expression;
       continue;
     }
-    for (const element of literal.elements)
+    for (const element of collection.given)
       if (unwrap(element).kind !== "objectLiteral" && computed(element, true)) return element;
   }
   return null;

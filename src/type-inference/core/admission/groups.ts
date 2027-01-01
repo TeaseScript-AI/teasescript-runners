@@ -14,6 +14,7 @@ import {
   splitPath,
 } from "../budget.js";
 import { writtenOf } from "../contract.js";
+import { answeredAsk } from "../contract/choices.js";
 import {
   canonicalKey,
   type CanonicalKey,
@@ -124,6 +125,12 @@ export function groups(admission: Admission): readonly DecidedAt[] {
     }
   for (const [, binding] of program.occurrenceOf) tracked.add(keptKeyAt(contract, binding, []));
   const reaching = stores(admission);
+  // (the buttons' values of an `askChoices` have one type, V30 §20, read or not)
+  for (const d of reaching)
+    if (answeredAsk(program, d.value!) === "choices") {
+      const added = d.kind === "add" && d.how !== "elements" ? ["element"] : [];
+      tracked.add(keptKeyAt(contract, d.place, joinSteps(d.path, added, ["element"])));
+    }
   const storeCounts = new Map<Key, number>();
   for (const d of reaching)
     for (const key of [d.key, ...keptPrefixes(admission.work, d.key)]) {

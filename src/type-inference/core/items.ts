@@ -194,6 +194,12 @@ export interface Item {
    */
   readonly domainOnly?: true;
   /**
+   * Text that only the key of a dict that may be empty gives a choice ask's answer (V30 §19, §20): beside the kind of
+   * the other buttons no proof of two types, but a value that the store where it lands checks, which ends the mark
+   * (`landedKeys`). A merge keeps it only where both items hold it.
+   */
+  readonly dictKey?: true;
+  /**
    * The written type the item was made from, as its kinds in their written order (`Spelling`): a list of a value's
    * kinds keeps that order where it alone covers the list (`inItsOrder`, #1398).
    */
@@ -571,6 +577,7 @@ function mergePair(first: Item, other: Item, { ingress, speakers, work }: ItemSc
   const declared = first.declared === true && other.declared === true;
   const keptType = first.keptType === true && other.keptType === true;
   const domainOnly = first.domainOnly === true && other.domainOnly === true;
+  const dictKey = first.dictKey === true && other.dictKey === true;
   const declaredList = first.declaredList === other.declaredList ? first.declaredList : undefined;
   const named =
     first.speakers === undefined || other.speakers === undefined
@@ -597,6 +604,7 @@ function mergePair(first: Item, other: Item, { ingress, speakers, work }: ItemSc
     ...(declared ? { declared: true } : {}),
     ...(keptType ? { keptType: true } : {}),
     ...(domainOnly ? { domainOnly: true } : {}),
+    ...(dictKey ? { dictKey: true } : {}),
     ...(declaredList === undefined ? {} : { declaredList }),
     ...(named === undefined ? {} : { speakers: named }),
   };
@@ -800,7 +808,7 @@ export function itemsSignature(items: readonly Item[], scope: ItemScope): string
         item.writer === null ? "" : writerKey(item.writer),
         item.context ?? "",
         item.word ?? "",
-        `${item.guarded === true ? "g" : ""}${item.proved === true ? "p" : ""}${item.called === true ? "c" : ""}${item.untypedParameter === true ? "u" : ""}${item.loose === true ? "l" : ""}${item.extOnly === true ? "e" : ""}${item.fromExternal === true ? "x" : ""}${item.openPart === true ? "o" : ""}${item.declared === true ? "d" : ""}${item.keptType === true ? "k" : ""}${item.domainOnly === true ? "D" : ""}${item.eligible === true ? "n" : ""}`,
+        `${item.guarded === true ? "g" : ""}${item.proved === true ? "p" : ""}${item.called === true ? "c" : ""}${item.untypedParameter === true ? "u" : ""}${item.loose === true ? "l" : ""}${item.extOnly === true ? "e" : ""}${item.fromExternal === true ? "x" : ""}${item.openPart === true ? "o" : ""}${item.declared === true ? "d" : ""}${item.keptType === true ? "k" : ""}${item.domainOnly === true ? "D" : ""}${item.dictKey === true ? "K" : ""}${item.eligible === true ? "n" : ""}`,
         item.fan ?? "",
         item.declaredList ?? "",
         spellingIdentity(item.spelling),
