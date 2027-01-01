@@ -921,33 +921,6 @@ test("askForm's answer: a text field read into an integer place below a test of 
   answers(shared, { plan: false, diagnostics });
 });
 
-// V30 §20: a start decides its field's kind, so an answer that is calculated and stored back into the start settles on
-// the start's own kind (#9781); what never settles on one keeps the run's check.
-test("askForm's answer calculated and stored back into its field's start plans, as the field's kind shows", () => {
-  const settings = (start: string, field: string, store: string): string =>
-    `global level = ${start}\nfunction ask {\n  let r = askForm "Level", fields: ${field}\n  level = ${store}\n}\nask()\nexit\n`;
-  const object = "{ n: { value: level } }";
-  for (const source of [
-    settings("20", object, "max(5, r.n)"),
-    settings('load("level", default: 3)', object, "clamp(r.n + 1, 1, 5)"),
-    settings("null", object, "r.n + 1"),
-    settings("null", 'dict { "m": { value: 10 }, "n": { value: level } }', 'r["m"] + 1'),
-  ])
-    answers(source, { plan: true, diagnostics: [] });
-  const text = settings('"a"', object, "r.n + 1");
-  answers(text, { plan: false, diagnostics: sitedIn(text, "error TSV043 level = «r.n + 1»") });
-});
-
-test("askForm's answer in functions that call each other without end keeps its check: their start never gets a kind", () => {
-  const source =
-    'function one(x) {\n  let r = askForm "T", fields: { n: { value: x } }\n  let m: integer = r.n\n  two(r.n)\n}\nfunction two(y) { one(y) }\none("a")\nexit\n';
-  answers(
-    source,
-    { plan: true, diagnostics: sitedIn(source, "warning TSV041 integer = «r.n»") },
-    (plan) => assert.equal(checksOf(plan).length, 1),
-  );
-});
-
 // V30 §15: a store or read is a compile error where every receiver it can reach lacks the property; below a test of
 // the answer the route warns and the run checks it.
 test("askForm's answer below a test of it: a store or read of a property no field gives is V30's TSV043 error", () => {

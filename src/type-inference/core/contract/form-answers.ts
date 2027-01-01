@@ -1,13 +1,13 @@
 import type { FormNumericKind } from "../../../plan/model.js";
 import { VALUE_KINDS, type ValueKind } from "../../../values/value-kinds.js";
 import type { FormFieldEvidence, FormFieldSyntax, PlaceId, SyntaxEvidence } from "../../graph.js";
-import { joinParts, joinSteps } from "../budget.js";
+import { joinSteps } from "../budget.js";
 import type { Contract } from "../contract.js";
 import { isMissing, makeItem, REASON, type Item, type ItemTag } from "../items.js";
 import { formFieldKind } from "../method-categories.js";
 import { propertyStep } from "../program.js";
 import { Retained, retainedModule } from "../retained/retained.js";
-import type { Decision, Work } from "../solver.js";
+import type { Work } from "../solver.js";
 import { unknownItem } from "./kinds.js";
 
 // An `askForm` field's decision (V30 §20; #5778's design round, 77802 on #5696): one decision, from the type of what
@@ -34,45 +34,6 @@ function contractRead(contract: Contract, value: PlaceId): FieldRead {
   // #1668: a form's read: its includer records `opaque`
   return (path) =>
     path.length === 0 ? contract.contractOfValue(value) : contract.contractOfValueAt(value, path);
-}
-
-/** What `objectFieldRead` gives for a descriptor's start with no kind yet, told from a settled read by identity. */
-const UNREAD: readonly Item[] = Object.freeze([]);
-
-/** A descriptor's start on its completed kinds: with none, as in a function that never returns, it is absent. */
-const START: Decision = {
-  choose: (input) => (input.length === 0 ? "absent" : "own"),
-  answer: (choice, input) => (choice === "absent" ? [unknownItem(REASON.missing)] : input),
-};
-
-/** The kinds of a descriptor's `value:`, its settled lack of any decided (`START`): a demand once per field's value. */
-export function* startKinds(contract: Contract, value: PlaceId): Work<readonly Item[]> {
-  const site = contract.pass.program.ownPlaces[value]?.site ?? null;
-  // #1668: a form's read: its includer records `opaque`
-  return yield {
-    key: joinParts("fs", value),
-    kind: "contract",
-    file: site?.file ?? -1,
-    offset: site?.start ?? -1,
-    // #1668: a form's read: its includer records `opaque`
-    make: () => contract.contractOfValueAt(value, ["value"]),
-    decision: START,
-  };
-}
-
-/**
- * `contractRead` for an object's field, whose descriptor's start may wait for its first kind: it may be the answer's
- * own (#9781). A dict's entries do not wait: their answers are joined, and waiting for one loses plans (#8101).
- */
-function objectFieldRead(contract: Contract, value: PlaceId): FieldRead {
-  const read = contractRead(contract, value);
-  return function* (path) {
-    // #1668: a form's read: its includer records `opaque`
-    if (path.length !== 1 || path[0] !== "value") return yield* read(path);
-    // #1668: a form's read: its includer records `opaque`
-    const start = yield* startKinds(contract, value);
-    return start.length === 0 ? UNREAD : start;
-  };
 }
 
 /**
@@ -286,7 +247,7 @@ function* descriptorShown(read: FieldRead, written: boolean | null): Work<Shown>
       : start.some((item) => item.tag === "boolean" || open(item))
         ? { ...NOTHING, fromValues: true }
         : yield* cycleShown(read, ["options"]);
-  if (always(options, "list") || (start !== UNREAD && !maybe(start))) return joined([own, cycle]);
+  if (always(options, "list") || !maybe(start)) return joined([own, cycle]);
   return joined([own, cycle, yield* shownOf(start, read, false, written)]);
 }
 
@@ -391,7 +352,7 @@ export function* formAnswerItems(
   }
   const field = steps.get(rest.at(0)!);
   if (field === undefined) return [unknownItem(REASON.missing)];
-  return answerItems(yield* fieldDecision(objectFieldRead(contract, field.value), field));
+  return answerItems(yield* fieldDecision(contractRead(contract, field.value), field));
 }
 
 function answerItems(decision: FieldDecision): Item[] {

@@ -90,13 +90,12 @@ contributes nothing. The core takes the name pass's picks as input and makes no 
 
 **A decision inside a component is made once, on its completed solve.**
 
-**Rule.** Every decision the solver makes inside a component is made once, on the component's completed open solve, and
-held for the second solve. This covers a `load` or `fromJson` default's kinds (F18, F19), a computed key's and an
-expected type's default, a receiver's reference test (F19a), and whether the start in the descriptor of an `askForm`
-field is absent, where `fields:` is an object written in place (#9781). The answer then does not depend on where the
-component was entered. Where a receiver's kinds come only around its own cycle (`g` returns `{custom: narrator}`, and
-`f` reads `g(…).custom` through the cycle), the access is opaque by F19a. That is a warning with its runtime
-obligations, never a budget error and never silent.
+**Rule.** Every decision the solver makes inside a component is made once, on the component's completed open solve,
+and held for the second solve. This covers a `load` or `fromJson` default's kinds (F18, F19), a computed key's and an
+expected type's default, and a receiver's reference test (F19a). The answer then does not depend on where the component
+was entered. Where a receiver's kinds come only around its own cycle (`g` returns `{custom: narrator}`, and `f` reads
+`g(…).custom` through the cycle), the access is opaque by F19a. That is a warning with its runtime obligations, never a
+budget error and never silent.
 
 **Reason.** Deciding per entry made the answer depend on the order the solver met the component. Treating a
 self-dependent receiver as a budget failure gave a false error on a 30-node program.
