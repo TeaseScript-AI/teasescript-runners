@@ -755,6 +755,21 @@ let count = askInteger("How many?", prefill: 3) + 1
 let start = askTime as mistress "When?", prefill: toTime("20:00")
 ```
 
+### `askBooleans`
+
+**Syntax:** `askBooleans "question", texts: list, prefill: list, cancel: t`
+
+- **Gives:** a `boolean[]`, or with `cancel:` a `boolean[]?`.
+- **Fails:** lists of different lengths; `hint:` or `timeout:`.
+- **Status:** Implemented · [§20](specifications/accepted-syntaxes-v30.md#multiple-boolean-choices). `askChoices`
+  replaces it
+  ([questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)); the
+  build of #1111 removes it.
+
+```tease
+let picked = askBooleans "Which?", texts: ["Crop", "Cane"], prefill: [true, false]
+```
+
 ### `askChoice`
 
 **Syntax:** `askChoice "yes/no question"` · `askChoice option, option, …, message: "question", prefill: value` ·
@@ -783,24 +798,17 @@ let rounds = askChoice 5, 10, 15, message: "How many rounds?", prefill: 10
 let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { text: "Corner" }]
 ```
 
-### `askChoices`
+### `askChoices` (not built)
 
-**Syntax:** `askChoices option, option, …, message: "question", prefill: list` · `askChoices(…)` ·
-`askChoices as speaker prose …`
+**Syntax:** `askChoices` with options; its accepted rules are in V30's
+[questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
-- **Takes:** the option forms of `askChoice`, each button a toggle; an optional `message:`, before or after them, asks
-  the question; `prefill:` is a list of the values to check at the start, or `null` for none.
-- **Gives:** the list of the checked buttons' values, in the buttons' order, after Continue; an empty list when none is
-  checked. Mixed types need a list declared with a union.
-- **Fails:** no buttons; one option that is no list or set (one button is `askChoices ["Rope"]`); a `prefill:` other
-  than a list or `null`.
-- **Status:** Partly built: `disabled:`, a list of values, and a dict as buttons are not built (#1111) ·
-  [several answers](specifications/accepted-syntaxes-v30.md#several-answers-askchoices)
-
-```tease
-let toys = askChoices rope: "Rope", cane: "Cane", message: "Which toys?", prefill: ["rope"]
-if toys.contains("cane") { say "Get the cane." }
-```
+- **Takes:** the option forms of `askChoice`; an optional `message:`, before or after them, asks the question;
+  `prefill:` and `disabled:` are lists of values.
+- **Gives:** the list of checked values, after Continue.
+- **Fails:** no options.
+- **Status:** Not built: #1111 ·
+  [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 
 ### `askForm`
 

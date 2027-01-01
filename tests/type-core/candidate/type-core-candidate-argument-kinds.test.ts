@@ -10,19 +10,20 @@ import { candidate, insideSlice } from "../../helpers/type-core/type-core-candid
 
 /** The host value is the written one as the run holds it. */
 const CASES: readonly (readonly [string, string, SerializableRuntimeValue])[] = [
+  ['let r = askBooleans(message: _, texts: ["A"], prefill: [true])', "7", 7],
   ['let r = askForm("Q", fields: { n: { type: "text" } }, outro: _)', "7", 7],
   ['let r = askForm("Q", fields: { n: { type: "text" } }, submit: _)', "12", 12],
   [
-    'let r = askForm("Q", fields: { n: { type: "text" } }, cancel: _)',
+    'let r = askBooleans("Q", texts: ["A"], prefill: [true], cancel: _)',
     "{ text: 12 }",
     { kind: "object", properties: [{ name: "text", value: 12 }] },
   ],
-  ['let r = askChoices("A", "B", prefill: _)', "7", 7],
+  ['let r = askBooleans("Q", texts: _, prefill: [true])', "[1]", { kind: "list", items: [1] }],
   ["let r = findImages(any: _)", "set[1]", { kind: "set", items: [1] }],
   ["let r = findImages(none: _)", "[1]", { kind: "list", items: [1] }],
 ];
 
-test("a written value of a kind an argument does not take is TSV043 at it, with the sentence its run check gives (V30 §20, §41, #5749)", () => {
+test("a written value of a kind an argument does not take is TSV043 at it, with the sentence its run check gives (V30 §20, §41, #5749; askBooleans' message has none, #6308)", () => {
   for (const [use, written, host] of CASES) {
     const source = `${use.replace("_", written)}\nexit\n`;
     const result = insideSlice(() => candidate(source));
@@ -33,6 +34,8 @@ test("a written value of a kind an argument does not take is TSV043 at it, with 
       [`TSV043@${at}:${at + written.length}`],
       source,
     );
+    // (`askBooleans`' message has no run check, #6308: its sentence is the compile's alone)
+    if (use.includes("message:")) continue;
     const hosted = insideSlice(() => candidate(`${use.replace("_", "hostValue")}\nexit\n`));
     const { events } = firstStop(hosted!.plan!, { globals: { hostValue: host } });
     const failure = events.find((event) => event.kind === "runtimeFailure");

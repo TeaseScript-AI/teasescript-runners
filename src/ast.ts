@@ -664,8 +664,9 @@ export interface ReturnStatement {
 
 export interface ExpressionStatement {
   readonly kind: "expressionStatement";
-  /** A call, or `findImages(…)`, which reads like one. */
-  readonly expression: CallExpression | PropertyAccessExpression | TagQueryExpression;
+  /** A call, or `findImages(…)` or `askBooleans`, which read like one. */
+  readonly expression:
+    CallExpression | PropertyAccessExpression | TagQueryExpression | InteractionExpression;
   readonly span: SourceSpan;
 }
 
@@ -714,7 +715,7 @@ export interface TypeTestExpression {
 
 export interface InteractionExpression {
   readonly kind: "interactionExpression";
-  /** `boolean` is an `askChoice` without options, which shows the default yes/no buttons; `choices` is `askChoices`. */
+  /** `boolean` is an `askChoice` without options, which shows the default yes/no buttons; `booleans` is `askBooleans`. */
   readonly interactionKind:
     | "text"
     | "number"
@@ -725,8 +726,8 @@ export interface InteractionExpression {
     | "password"
     | "boolean"
     | "choice"
-    | "choices"
-    | "form";
+    | "form"
+    | "booleans";
   readonly commandSpan: SourceSpan;
   readonly asSpan: SourceSpan | null;
   readonly speaker: Identifier | null;
@@ -736,30 +737,30 @@ export interface InteractionExpression {
    */
   readonly presentation: ObjectLiteral | null;
   /**
-   * The question, said in the chat by its speaker before the field or the buttons open: a choice ask's from `message:`,
+   * The question, said in the chat by its speaker before the field or the buttons open: `askChoice`'s from `message:`,
    * another ask's written first, without a name.
    */
   readonly question: Expression | null;
   /** The `hint:` text shown in the field only; its position against `prefill:` gives their evaluation order. */
   readonly hint: Expression | null;
-  /**
-   * The `prefill:` answer that a basic ask's field starts with, the value of `askChoice`'s preselected button, or the
-   * list of values whose buttons `askChoices` checks at the start.
-   */
+  /** The `prefill:` answer that a basic ask's field starts with, or the value of `askChoice`'s preselected button. */
   readonly prefill: Expression | null;
   readonly options: readonly InteractionChoiceOption[];
-  /** The named arguments of `askForm`, such as `fields:`, in written order; empty for other asks. */
+  /**
+   * The named arguments of `askForm` and `askBooleans`, such as `fields:` and `texts:`, in written order; empty for
+   * other asks.
+   */
   readonly formArguments: readonly FormArgument[];
   readonly span: SourceSpan;
 }
 
-/** One named argument of `askForm`, such as `fields: { ... }`. */
+/** One named argument of `askForm` or `askBooleans`, such as `fields: { ... }`. */
 export interface FormArgument {
   readonly name: Identifier;
   readonly value: Expression;
 }
 
-/** One option of a choice ask: an optional authored value before `:`, then its expression. */
+/** One compact `askChoice` option: an optional authored value before `:`, then its expression. */
 export interface InteractionChoiceOption {
   readonly kind: "interactionChoiceOption";
   readonly value: Identifier | NumberLiteral | BooleanLiteral | null;
