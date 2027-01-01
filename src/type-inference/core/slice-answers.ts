@@ -50,7 +50,7 @@ import type { CoreDiagnostic } from "./result.js";
 import { oneType } from "./consumers/kinds.js";
 import { makeItem, REASON, type Item, type ItemTag, unknownNull, withoutMissing } from "./items.js";
 import { type RunCheck, runCheckedWarning } from "./messages/run-checked.js";
-import { declaredProperty } from "./method-categories.js";
+import { declaredProperty, selectsElement } from "./method-categories.js";
 import { tagBits } from "./narrowing/kind-bits.js";
 import { propertyStep, siteKey } from "./program.js";
 import { givesDefault, operandErrors } from "./check-result/operand-errors.js";
@@ -213,10 +213,10 @@ const partsFixLost = (tag: string, name: string): boolean =>
   tag === "calendarDuration" && isTextMember(name);
 
 /** Whether `expression` reads through an index, a key or a list's selection (`first`, `last`, `random()`). */
-function throughProjection(answers: Answers, expression: Expression): boolean {
+function throughProjection(expression: Expression): boolean {
   let read = unwrap(expression);
   while (read.kind === "propertyAccessExpression") {
-    if (answers.accessStep(read).op === "selection") return true;
+    if (selectsElement(read.property.name)) return true;
     read = unwrap(read.object);
   }
   return read.kind === "indexExpression";
@@ -329,13 +329,13 @@ export function* outsideAnswers(
   const projectionTested =
     index.expressions.some(
       (expression) =>
-        expression.kind === "typeTestExpression" && throughProjection(answers, expression.value),
+        expression.kind === "typeTestExpression" && throughProjection(expression.value),
     ) ||
     index.statements.some(
       (statement) =>
         statement.kind === "switchStatement" &&
         statement.cases.some((test) => test.typeTest !== null) &&
-        throughProjection(answers, statement.subject),
+        throughProjection(statement.subject),
     );
   const provedTime = (expression: Expression): boolean =>
     (answers.at(nodeOf(answers, index, expression))?.items ?? []).some(
@@ -373,7 +373,7 @@ export function* outsideAnswers(
       yield memberRead;
     // (a selection no run reaches never runs and has no element to check: #6048)
     else if (
-      answers.accessStep(read).op === "selection" &&
+      selectsElement(member) &&
       kindsAt(read).every((tag) => tag === "empty") &&
       !admitted(read) &&
       answers.program().live(nodeOf(answers, index, read))

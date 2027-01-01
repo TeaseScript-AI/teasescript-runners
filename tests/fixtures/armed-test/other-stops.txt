@@ -514,6 +514,9 @@ if a[k] is string {
 }
 exit
 === 8087 wrong 1
+@@ expect read 4 got (#8087)
+@@ expect store 4 (#8087)
+@@ expect read 5 got (#8087)
 @@ globals {"hostValue": {"kind": "object", "properties": [{"name": "first", "value": 3}]}, "hostOther": "text"}
 let o = hostValue
 if o.first is integer {
@@ -523,6 +526,9 @@ if o.first is integer {
 }
 exit
 === 8087 wrong 2
+@@ expect read 4 got (#8087)
+@@ expect store 4 (#8087)
+@@ expect read 5 got (#8087)
 @@ globals {"hostValue": {"kind": "object", "properties": [{"name": "last", "value": 3}]}}
 let o = hostValue
 if o.last is integer {
@@ -532,6 +538,10 @@ if o.last is integer {
 }
 exit
 === 8087 wrong 3
+@@ expect read 4 n (#8087)
+@@ expect store 4 (#8087)
+@@ expect read 5 n (#8087)
+@@ expect untold 5 (#8087)
 @@ globals {"hostValue": {"kind": "object", "properties": [{"name": "last", "value": 3}]}}
 let o = hostValue
 if o.last is integer {

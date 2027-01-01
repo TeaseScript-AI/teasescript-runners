@@ -28,6 +28,7 @@ import { locationOf, pathKey, peel, removes, stablePath, type StablePath } from 
 import { countIn, type TreeBlock, type TreeStatement } from "./statement-tree.js";
 import { LoopExits } from "./loop-exits.js";
 import { storesNonNull } from "./loop-exit-admission.js";
+import { selectsElement } from "../method-categories.js";
 import type { Place } from "./route-tests.js";
 import type { Candidate, Candidates, Layer } from "./route-candidates.js";
 import {
@@ -1406,7 +1407,8 @@ export class NarrowingRoutes extends RouteEntries {
         steps: mapped(work, "indexSteps", path, (step) => ({
           kind: "property",
           name: propertyName(step),
-          selects: false,
+          // (a key's step by its spelling: the base dispatch of a key's suffix)
+          selects: selectsElement(propertyName(step)),
         })),
       },
       work,

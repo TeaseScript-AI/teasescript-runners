@@ -437,7 +437,7 @@ export function* prefixWork(contract: Contract, prefix: CanonicalKey): IdentityW
       if (!lists.kept(d)) continue;
       f.w = definitions.writerOf(d);
       f.d = d;
-      if (d.kind === "const" || d.kind === "possible") {
+      if (d.kind === "const") {
         f.other = true;
         yield* adding(contract, f, { unk: REASON.opaque });
         continue;

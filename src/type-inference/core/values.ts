@@ -213,12 +213,11 @@ function passesPath(step: ResolvedStep): boolean {
 }
 
 /**
- * A narrowing definition's items' demand key (`Values.narrowingValue`), or with `own` those of an object's own field
- * there, the location it tests in it: an operand may hold several.
+ * A narrowing definition's items' demand key (`Values.narrowingValue`), the location it tests in it: an operand may hold
+ * several.
  */
-export function narrowingKey(g: Narrowing, own = false): string {
-  const kind = own ? "gvo" : "gv";
-  return joinParts(kind, g.node.id, g.input.id, g.form.kind, g.elements, g.location);
+export function narrowingKey(g: Narrowing): string {
+  return joinParts("gv", g.node.id, g.input.id, g.form.kind, g.elements, g.location);
 }
 
 /**
@@ -835,7 +834,7 @@ export class Values {
     let byKey = this.#narrowingsBelow.get(value);
     const known = byKey?.get(key);
     if (known !== undefined) return known;
-    // (a member's name below the read is its receiver's property where the pass's receivers own it there, r4-581)
+    // (a member's name below the read is its receiver's property where the pass's table owns it there, #3979)
     const above = path.length - rest.length;
     const g = guards.narrowing.nearestAt(program.nameNode(value)!, rest, (index) =>
       program.ownsAt(binding, path, above + index),
@@ -1138,15 +1137,15 @@ export class Values {
   }
 
   /**
-   * A read under its narrowing definition G (`g`), and whether G holds (`held`): then G's items or, where a definition
-   * reaches the read, its value; else the read without G, marked as under a test (`keyItems`). The read, G's items and
-   * `NarrowingEvents.holds` are always asked, so what it reads never depends on their answers; with G's kinds still
-   * being solved, no store preserves.
+   * A read that takes its narrowing definition G (`g`): where G holds, G's items under the read's own word, or, where
+   * the exact path's definition D reaches the read, D's value (after G's entry: a preserving store there, the read's
+   * nearest candidate) or D's value filtered by G's form (before it); where G fails, the read without G, marked as a
+   * read under a test of its key is (`keyItems`). A demand per read. The read, G's items and whether G holds
+   * (`NarrowingEvents.holds`) are always asked, so what it reads never depends on what they answer. G's kinds never
+   * wait on the read's own component (`narrowingValue`); were they still being solved, whether G holds would be asked
+   * with no preserving store, the conservative answer.
    */
-  *#narrowedRead(
-    narrowed: NarrowedRead,
-    node: FlowNode | null,
-  ): Work<{ readonly items: readonly Item[]; readonly held: boolean }> {
+  *#narrowedRead(narrowed: NarrowedRead, node: FlowNode | null): Work<readonly Item[]> {
     const { program, contract, guards, solver } = this.pass;
     const { g, root, key } = narrowed;
     const at = narrowed.node ?? node;
@@ -1157,14 +1156,10 @@ export class Values {
         ? null
         : withoutEmpty(items).map((item) => item.tag);
     const fails = yield* guards.narrowings(this.pass).events.holds(g, narrowed.read, kinds);
-    const entered = (answer: readonly Item[]) => ({
-      items: contract.entered(root, answer),
-      held: fails === null,
-    });
     // (a definition after G's entry that reaches the read answers it, whether G holds or a later event failed it: the
     // nearest candidate, #1073)
     if (read.def !== null && program.dom.dominates(g.node, read.def.node))
-      return entered(read.items);
+      return contract.entered(root, read.items);
     // (a check on every route that the compiler cannot keep names what dropped it, the failing event's word, V30 §13)
     if (fails !== null) {
       const worded = read.items.map((item): Item =>
@@ -1177,12 +1172,16 @@ export class Values {
               ...(kinds !== null && !kinds.includes(item.tag) ? { tested: true as const } : {}),
             },
       );
-      return entered(read.guardable && guards.narrowed(key, at!) ? marked(worded) : worded);
+      return contract.entered(
+        root,
+        read.guardable && guards.narrowed(key, at!) ? marked(worded) : worded,
+      );
     }
     // (an exact definition before G's entry is the value G tested, under the tests around G's operand, filtered by G's
     // form)
     if (read.def !== null)
-      return entered(
+      return contract.entered(
+        root,
         narrowedItems(
           g.form,
           yield* this.#underPrior(g, read),
@@ -1195,9 +1194,11 @@ export class Values {
     // several is data from outside the script beside a store, and that data, which may itself be empty, is the cause)
     const worded = read.items.filter((item) => item.tag !== "empty" && item.context !== null);
     const word = worded[0]?.context ?? null;
-    if (word === null || worded.some((item) => item.context !== word)) return entered(items);
+    if (word === null || worded.some((item) => item.context !== word))
+      return contract.entered(root, items);
     // (the word through r4-457's one helper, as everywhere: nothing else makes G's items carry the read's reasons)
-    return entered(
+    return contract.entered(
+      root,
       items.map((item): Item =>
         item.tag === "empty" ? item : { ...item, context: reasonsWord(item.reasons, word) },
       ),
@@ -1205,27 +1206,27 @@ export class Values {
   }
 
   /**
-   * A narrowing definition G's items: its key read at its input, under no other narrowing, filtered by its form; with
-   * `own`, an object's own field there, which the key reads as an element (r4-581). A definition inside a loop around
-   * the test is read as the contract: its value may read the loop's own narrowings, and G's kinds must not wait on the
-   * component they decide.
+   * A narrowing definition G's items: its key read at its input (the exact path's definition value at the test, else
+   * the contract; unmarked, no other narrowing), filtered by its form; a definition inside a
+   * loop around the test is read as the contract, since its value may read the loop's own narrowings (through a store
+   * of the loop, by copies), so G's kinds never wait on the component they decide, and a read the definition still
+   * reaches filters its value itself (`#narrowedRead`).
    */
-  public *narrowingValue(g: Narrowing, own = false): Work<readonly Item[]> {
+  public *narrowingValue(g: Narrowing): Work<readonly Item[]> {
     return yield {
-      key: narrowingKey(g, own),
+      key: narrowingKey(g),
       kind: "value",
       file: g.input.file,
       offset: g.input.span?.start.offset ?? -1,
-      make: () => this.#narrowingMade(g, own),
+      make: () => this.#narrowingMade(g),
     };
   }
 
   /** The demand of `narrowingValue`. */
-  *#narrowingMade(g: Narrowing, own: boolean): Work<readonly Item[]> {
+  *#narrowingMade(g: Narrowing): Work<readonly Item[]> {
     const { program, contract, exact } = this.pass;
     // (the contract chosen before any definition's value is asked: asking it would make G wait on it)
     const loopDefinition =
-      !own &&
       g.input.loops.length > 0 &&
       !program.isHost(keyPlace(g.key)) &&
       !(yield* contract.refReceiver(g.key)) &&
@@ -1237,12 +1238,10 @@ export class Values {
         program.scope,
         this.#testSpelling(g.form),
       );
-    const read = own
-      ? { items: [OPAQUE_MEMBER], def: null }
-      : yield* this.#keyRead(contract.canonicalKey(g.key), g.input, false);
+    const read = yield* this.#keyRead(contract.canonicalKey(g.key), g.input, false);
     return narrowedItems(
       g.form,
-      yield* this.#underPrior(g, read, own),
+      yield* this.#underPrior(g, read),
       program.scope,
       this.#testSpelling(g.form),
     );
@@ -1256,7 +1255,6 @@ export class Values {
   *#underPrior(
     g: Narrowing,
     read: { readonly items: readonly Item[]; readonly def: Definition | null },
-    own = false,
   ): Work<readonly Item[]> {
     const { program, guards, solver } = this.pass;
     // (only a type test proves a kind: where none names the path's root, the read stands as it is, but for a negative
@@ -1269,9 +1267,9 @@ export class Values {
     const prior = guards.narrowing.nearest(g.location, g.input);
     if (prior === null || prior === g) return read.items;
     if (read.def !== null && program.dom.dominates(prior.node, read.def.node)) return read.items;
-    const items = yield* this.narrowingValue(prior, own);
+    const items = yield* this.narrowingValue(prior);
     const kinds =
-      solver.answer(narrowingKey(prior, own)) === undefined
+      solver.answer(narrowingKey(prior)) === undefined
         ? null
         : withoutEmpty(items).map((item) => item.tag);
     return (yield* guards.narrowings(this.pass).events.holds(prior, g.input, kinds)) === null
@@ -1938,15 +1936,14 @@ export class Values {
   }
 
   /**
-   * Items read at a chain's innermost link, with each selection's owner's own selection (`own`) beside them, innermost
-   * first, each owner read whole at its link's node (its own demand where it is a selection). `held` counts the read
-   * levels of the links below the first still held: each is left before the link above it is folded.
+   * Items read at a chain's innermost link, with each selection's owner's own selection beside them, innermost first,
+   * each owner read whole at its link's node (its own demand where it is a selection). `held` counts the read levels of
+   * the links below the first still held: each is left before the link above it is folded.
    */
   *#ownSelections(
     inner: readonly Item[],
     links: readonly ChainLink[],
     held: { levels: number },
-    own?: readonly Item[],
   ): Work<readonly Item[]> {
     let items = inner;
     for (let index = links.length - 1; index >= 0; index -= 1) {
@@ -1957,15 +1954,15 @@ export class Values {
       const link = links[index]!;
       if (!link.selects) continue;
       const owners = withoutEmpty(yield* this.valueItems(link.owner, link.node, []));
-      items = withOwnSelection(items, owners, this.pass, own);
+      items = withOwnSelection(items, owners, this.pass);
     }
     return items;
   }
 
   /**
    * A narrowed read's value (#1073): its narrowing's read of the whole path, rebuilt as the ordinary route nests its
-   * links (`#ownSelections`): each owner that may be an object keeps its own selection, and where the narrowing holds it
-   * holds of that field as of an element (r4-581).
+   * links (`#ownSelections`), so where the narrowing holds and where it fails each owner that may be an object keeps its
+   * own selection.
    */
   *#narrowedChain(
     value: PlaceId,
@@ -1974,13 +1971,8 @@ export class Values {
   ): Work<readonly Item[]> {
     const { links } = this.#chainLinks(value, node, null);
     // (a loop's narrowing may answer from its key's contract, `#narrowingMade`, which no key read marked)
-    const { items, held } = yield* this.#narrowedRead(narrowed, node);
-    const own =
-      held && links.some((link) => link.selects)
-        ? yield* this.narrowingValue(narrowed.g, true)
-        : undefined;
-    const read = this.#parameterMarked(narrowed.key, items);
-    return yield* this.#ownSelections(read, links, { levels: 0 }, own);
+    const items = this.#parameterMarked(narrowed.key, yield* this.#narrowedRead(narrowed, node));
+    return yield* this.#ownSelections(items, links, { levels: 0 });
   }
 
   /**

@@ -33,7 +33,7 @@ export const FROZEN_IN_CI: ReadonlyMap<string, string> = new Map<string, string>
   ],
   [
     "type-core-plus-index.test",
-    "13 first: array PlusIndex.bindingsHolding[] (indexes/plus-index.ts), set DefinitionIndex.unstored (answers.ts) and 11 more",
+    "13 first: array PlusIndex.bindingsHolding[] (indexes/plus-index.ts), map DefinitionIndex.storeTargets (answers.ts) and 11 more",
   ],
   [
     "type-core-contributions.test",

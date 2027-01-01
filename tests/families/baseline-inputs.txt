@@ -487,6 +487,7 @@ src/type-inference/core/messages/transfers.ts
 src/type-inference/core/messages/warnings.ts
 src/type-inference/core/messages/words.ts
 src/type-inference/core/method-categories.ts
+src/type-inference/core/named-forms.ts
 src/type-inference/core/narrowing/events.ts
 src/type-inference/core/narrowing/kind-bits.ts
 src/type-inference/core/narrowing/laminar.ts
