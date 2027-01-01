@@ -189,6 +189,7 @@ test("a list in a text field is a compile error when the compiler can see it", (
 
 test("a text field rejects other values it cannot show when the compiler can see them", () => {
   const cases = [
+    ["showButton { bad: 1 }\nexit", "A button label cannot be an object.", "{ bad: 1 }"],
     ["showButton 1..2\nexit", "A button label cannot be a range.", "1..2"],
     [
       "let answer = askText set[1]\nexit",

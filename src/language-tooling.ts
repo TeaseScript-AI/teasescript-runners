@@ -71,7 +71,6 @@ import {
   sayOperands,
   mediaHandlerBlocks,
   mediaOperands,
-  permanentButtonOperands,
   showButtonOptions,
   timerOperands,
 } from "./expression-children.js";
@@ -391,7 +390,7 @@ const COMMAND_HELP: Readonly<Record<OtherCommand, CommandHelp>> = Object.freeze(
   ),
   showPermanentButton: commandHelp(
     "showPermanentButton",
-    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked, and background colours it. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit. With priorityInterrupt: true its block also interrupts a running block that lacks it.",
+    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit. With priorityInterrupt: true its block also interrupts a running block that lacks it.",
     `showPermanentButton text${optionalOptions(PERMANENT_BUTTON_OPTIONS)} { ... }`,
     ["text", ...PERMANENT_BUTTON_OPTIONS],
   ),
@@ -1878,8 +1877,7 @@ function visitTimer(timer: TimerParts, children: VisitItem[]): void {
 }
 
 function visitPermanentButton(button: ShowPermanentButtonParts, children: VisitItem[]): void {
-  for (const operand of permanentButtonOperands(button))
-    children.push({ kind: "expression", node: operand });
+  children.push({ kind: "expression", node: button.text });
   for (const child of button.handler.statements) children.push({ kind: "statement", node: child });
 }
 

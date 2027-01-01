@@ -61,9 +61,6 @@ export const ASK_OPERANDS: Readonly<Record<string, readonly string[]>> = {
   "askForm.optionText": [
     'let r = askForm("q", fields: { n: { type: "boolean", options: [{ value: false, text: hostValue }, { value: true, text: "b" }] } })',
   ],
-  "askForm.optionBackground": [
-    'let r = askForm("q", fields: { n: { type: "boolean", options: [{ value: false, text: "a", background: hostValue }, { value: true, text: "b" }] } })',
-  ],
   "askForm.optionValue": [
     'let r = askForm("q", fields: { n: { type: "boolean", options: [{ value: hostValue, text: "a" }, { value: true, text: "b" }] } })',
   ],

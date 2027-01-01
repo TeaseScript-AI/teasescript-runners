@@ -40,7 +40,6 @@ import {
   expressionTypes,
   knownNumber,
   knownText,
-  programValues,
   writtenValues,
 } from "./check-result/check-result.js";
 import { nullUseReads } from "./check-result/null-reads.js";
@@ -51,7 +50,7 @@ import type { CoreDiagnostic } from "./result.js";
 import { oneType } from "./consumers/kinds.js";
 import { makeItem, REASON, type Item, type ItemTag, unknownNull, withoutMissing } from "./items.js";
 import { type RunCheck, runCheckedWarning } from "./messages/run-checked.js";
-import { declaredProperty } from "./method-categories.js";
+import { declaredProperty, selectsElement } from "./method-categories.js";
 import { tagBits } from "./narrowing/kind-bits.js";
 import { propertyStep, siteKey } from "./program.js";
 import { givesDefault, operandErrors } from "./check-result/operand-errors.js";
@@ -62,8 +61,6 @@ import {
   failsOnText,
   writtenNullDefault,
 } from "./check-result/conversion-operands.js";
-import { choiceErrorsAt } from "./check-result/written-buttons.js";
-import { collectionLiteralOf } from "./slice-syntax/button-operands.js";
 import {
   operandRules,
   type OperandRule,
@@ -72,6 +69,7 @@ import {
   type OpenForm,
   positionsOf,
   type OperandCheck,
+  collectionLiteralOf,
   runCheckedPosition,
   submitsByItself,
   unwrapped,
@@ -215,10 +213,10 @@ const partsFixLost = (tag: string, name: string): boolean =>
   tag === "calendarDuration" && isTextMember(name);
 
 /** Whether `expression` reads through an index, a key or a list's selection (`first`, `last`, `random()`). */
-function throughProjection(answers: Answers, expression: Expression): boolean {
+function throughProjection(expression: Expression): boolean {
   let read = unwrap(expression);
   while (read.kind === "propertyAccessExpression") {
-    if (answers.accessStep(read).op === "selection") return true;
+    if (selectsElement(read.property.name)) return true;
     read = unwrap(read.object);
   }
   return read.kind === "indexExpression";
@@ -331,13 +329,13 @@ export function* outsideAnswers(
   const projectionTested =
     index.expressions.some(
       (expression) =>
-        expression.kind === "typeTestExpression" && throughProjection(answers, expression.value),
+        expression.kind === "typeTestExpression" && throughProjection(expression.value),
     ) ||
     index.statements.some(
       (statement) =>
         statement.kind === "switchStatement" &&
         statement.cases.some((test) => test.typeTest !== null) &&
-        throughProjection(answers, statement.subject),
+        throughProjection(statement.subject),
     );
   const provedTime = (expression: Expression): boolean =>
     (answers.at(nodeOf(answers, index, expression))?.items ?? []).some(
@@ -375,7 +373,7 @@ export function* outsideAnswers(
       yield memberRead;
     // (a selection no run reaches never runs and has no element to check: #6048)
     else if (
-      answers.accessStep(read).op === "selection" &&
+      selectsElement(member) &&
       kindsAt(read).every((tag) => tag === "empty") &&
       !admitted(read) &&
       answers.program().live(nodeOf(answers, index, read))
@@ -905,7 +903,6 @@ function unshownChoiceText(
   ask: InteractionExpression,
   shows: readonly ItemTag[],
 ): Expression | null {
-  const { buttons } = erredOperands(answers, index);
   const unshown = (node: Expression, path: readonly string[]): boolean => {
     const tags = answers
       .valueAt(nodeOf(answers, index, node), path)
@@ -930,7 +927,7 @@ function unshownChoiceText(
   };
   for (const option of ask.options) {
     const written = unwrap(option.expression);
-    if (written.kind === "objectLiteral" || buttons.operands.has(option.expression)) continue;
+    if (written.kind === "objectLiteral") continue;
     const literal = collectionLiteralOf(written);
     if (literal === null) {
       if (computed(option.expression, false)) return option.expression;
@@ -942,21 +939,11 @@ function unshownChoiceText(
   return null;
 }
 
-/** The operands' own errors (`operandErrors`), as the screens read them. */
-const erredOperands = (answers: Answers, index: SliceIndex): ReturnType<typeof operandErrors> =>
-  operandErrors(
-    answers,
-    index,
-    () => expressionTypes(answers, index),
-    writtenValues,
-    () => programValues(answers, index),
-  );
-
 /**
  * Each operand of `node` (`positionsOf`), in source order, that its rule does not admit, or no rule (`outside` `null`), or
  * that is admitted but may hold outside data (`fromOutside`'s check). One the route plans past may stand before one it
- * refuses (#5691), the construct's first refused part. Left out: an operand with an error (`operandErrors`, a wrong
- * button's every one, `buttonErred`, `nullOperands`) and `base64LetDefault`'s default.
+ * refuses (#5691), the construct's first refused part. Left out: an operand with an error (`operandErrors`,
+ * `buttonErred`, `nullOperands`) and `base64LetDefault`'s default.
  */
 function* runCheckedOperands(
   answers: Answers,
@@ -969,11 +956,15 @@ function* runCheckedOperands(
 > {
   const rules = operandRules(node.kind);
   if (rules === undefined) return;
-  const { errors, buttons } = erredOperands(answers, index);
+  const errors = operandErrors(
+    answers,
+    index,
+    () => expressionTypes(answers, index),
+    writtenValues,
+  );
   for (const [position, operand] of positionsOf(node)) {
     const rule = rules[position];
-    if (buttons.operands.has(operand) || errors.has(operand)) continue;
-    if (base64LetDefault(answers, index, node, position, operand)) continue;
+    if (errors.has(operand) || base64LetDefault(answers, index, node, position, operand)) continue;
     if (buttonErred(answers, index, position, operand)) continue;
     // (an only option that may give no buttons, which nothing shows: the ask checks it as it opens)
     if (rule !== undefined && soleOption(answers, index, operand, rule)?.answer === "unsure") {
@@ -1019,10 +1010,8 @@ export function nullOperands(answers: Answers, index: SliceIndex): NullOperands 
   const found = new Map<Expression, "error" | "warning" | RunCheck>();
   const made: CoreDiagnostic[] = [];
   const sites = diagnosticSites(answers);
-  const { buttons } = erredOperands(answers, index);
   for (const node of operandNodes(index))
     for (const [position, operand] of positionsOf(node)) {
-      if (buttons.operands.has(operand)) continue;
       const held = onlyNull(answers, index, node, position, operand);
       if (held === null) continue;
       const standing = sites.at(index.site(unwrap(operand)));
@@ -1279,7 +1268,18 @@ function buttonErred(
   position: string,
   operand: Expression,
 ): boolean {
-  return position.startsWith("askChoice.") && choiceErrorsAt(answers, index, operand).length > 0;
+  return (
+    position.startsWith("askChoice.") &&
+    diagnosticSites(answers)
+      .at(index.site(unwrap(operand)))
+      .some(
+        (found) =>
+          found.class === "compile-error" &&
+          found.kind === "operator" &&
+          found.rule.rule === "choice" &&
+          found.requiredCheck === undefined,
+      )
+  );
 }
 
 /**
@@ -1478,8 +1478,7 @@ function domainAt(
 
 /**
  * The kinds a row's lift leaves to the run: `domainAt`'s, but a whole number alone at `round`'s `decimals:` (V30 §12),
- * whose run cannot tell another call's `number` from an `integer`; its row admits a `number` its own use judges; and
- * an object too at a command's button (`buttonObject`), whose parts the run checks.
+ * whose run cannot tell another call's `number` from an `integer`; its row admits a `number` its own use judges.
  */
 function liftedDomain(
   answers: Answers,
@@ -1488,9 +1487,9 @@ function liftedDomain(
   position: string,
   rule: OperandRule,
 ): readonly ItemTag[] {
-  if (position === "round.decimals") return ["integer"];
-  const takes = domainAt(answers, index, node, position, rule);
-  return rule.buttonObject === true ? [...takes, "object"] : takes;
+  return position === "round.decimals"
+    ? ["integer"]
+    : domainAt(answers, index, node, position, rule);
 }
 
 /**

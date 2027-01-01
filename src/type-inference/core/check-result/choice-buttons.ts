@@ -4,7 +4,7 @@ import { MAX_INTERACTION_OPTION_ENTRIES } from "../../../interaction-limits.js";
 import type { Answers } from "../answers.js";
 import type { ItemTag } from "../items.js";
 import type { StaticDiagnostic } from "../result.js";
-import { collectionLiteralOf } from "../slice-syntax/button-operands.js";
+import { collectionLiteralOf } from "../slice-syntax/operand-rules.js";
 import { nodeOf, type SliceIndex } from "./slice-index.js";
 
 /**

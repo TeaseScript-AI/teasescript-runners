@@ -91,24 +91,24 @@ test("a long copied key's store check charges its positions' work, in every mode
   });
   assert.deepEqual(measured, [
     [
-      [8364, 56],
-      [7450, 56],
-      [8364, 56],
-      [7450, 56],
+      [8355, 56],
+      [7441, 56],
+      [8355, 56],
+      [7441, 56],
     ],
     [
       // (this family and the next: one unit for #4262's copy rule; three for the receiver's admitted type, and the
       // analysis three or four for its warning's words, #5710)
-      [9310, 50],
-      [8396, 50],
-      [9309, 50],
-      [8395, 50],
+      [9300, 50],
+      [8386, 50],
+      [9299, 50],
+      [8385, 50],
     ],
     [
-      [10828, 63],
-      [9735, 63],
-      [10829, 63],
-      [9734, 63],
+      [10817, 63],
+      [9724, 63],
+      [10818, 63],
+      [9723, 63],
     ],
   ]);
 });

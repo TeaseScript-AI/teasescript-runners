@@ -126,9 +126,8 @@ test("a form that cannot open says what was written and what fits there", async 
       "askForm field 'n': options: is for a toggle or a cycle, not an integer field.",
     ],
     [
-      "{ on: false }, submit: go",
-      "askForm submit: A button object can only have 'text' and 'background', but this one has 'colour'. Did you mean 'background'?",
-      'let go = { text: "Go", colour: "red" }',
+      '{ on: false }, submit: { text: "Go", colour: "red" }',
+      "askForm submit: takes text or a button object { text, background? }, which has no property 'colour'.",
     ],
   ] as const)
     assert.equal(await stopped(form, prefix), message, form);
@@ -136,10 +135,10 @@ test("a form that cannot open says what was written and what fits there", async 
 
 test("a wrong button of askBooleans is named as askBooleans' own", async () => {
   const { session } = await started(
-    'let back = { text: "Back", background: "blu" }\nlet a = askBooleans "Which?", texts: ["A"], prefill: [false], cancel: back\nexit',
+    'let a = askBooleans "Which?", texts: ["A"], prefill: [false], cancel: { text: "Back", background: "blu" }\nexit',
   );
   assert.equal(
     session.view().failure?.message,
-    'askBooleans cancel: A button background must be an opaque CSS colour, such as "#336699", but this is text (string) "blu".',
+    'askBooleans cancel: background must be an opaque CSS colour, such as "#336699", but this is text (string) "blu".',
   );
 });

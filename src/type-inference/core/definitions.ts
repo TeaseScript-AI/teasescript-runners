@@ -207,27 +207,6 @@ export class KeyTrie {
     return found;
   }
 
-  /**
-   * The keys of the set one step aside from a place's path: per step the other one `aside` names there, if any. One walk
-   * down the path as far as the trie holds it, and no text for a key the set lacks.
-   */
-  public beside(
-    place: PlaceId,
-    steps: readonly string[],
-    aside: readonly (string | null)[],
-  ): Key[] {
-    let node = this.#rooted().get(place);
-    const found: Key[] = [];
-    for (let depth = 0; depth < steps.length && node !== undefined; depth += 1) {
-      this.work.charge(this.counter);
-      const other = aside[depth] ?? null;
-      const key = other === null ? null : (node.children.get(other)?.key ?? null);
-      if (key !== null) found.push(key);
-      node = node.children.get(steps[depth]!);
-    }
-    return found;
-  }
-
   /** Whether a key of the set stands above `key`. */
   public any(key: Key): boolean {
     return this.above(key, false).length > 0;
@@ -357,12 +336,12 @@ export function keptPrefixes(work: WorkLedger, key: Key): Key[] {
 }
 
 /**
- * What a definition does to its key: a whole store (an argument, a default and a return too); an `add` or `addAll`; a
- * `clear`; a removal, which leaves every element possible (`weaken`); a change that may stand there instead (`possible`,
- * `#possible`); or a fixed value (`const`: a parameter's fully written type, which answers its reads instead of its
- * arguments, `answeredTransfer`; a function's `null` where its body ends; a dict loop's text key).
+ * What a definition does to its key: a whole store (a declaration, an assignment, a loop variable's binding, a
+ * parameter's argument or default, a return); an `add` or `addAll`; a `clear`; a removal, which leaves every element
+ * possible (`weaken`); or a fixed value (`const`: a parameter's fully written type, which answers its reads instead of
+ * its arguments and default, `answeredTransfer`; a function's `null` where its body ends; a dict loop's text key).
  */
-export type DefinitionKind = "whole" | "add" | "clear" | "weaken" | "possible" | "const";
+export type DefinitionKind = "whole" | "add" | "clear" | "weaken" | "const";
 
 export interface Definition {
   /** Its index in the order definitions were made, for memo keys. */
@@ -590,8 +569,6 @@ export class DefinitionIndex {
   >("DefinitionIndex.candidates");
   /** The stores and adds into places; and the returns, arguments and parameter defaults (`transferDefs`). */
   readonly storeDefs: Definition[] = [];
-  /** The `possible` definitions beside them, which no statement's check reads for its destination. */
-  readonly #possibleDefs = Retained.array<Definition>("DefinitionIndex.#possibleDefs");
   /**
    * The stores into or below a property of a play's own handle in its blocks (V30 §22): that name's place holds its
    * kind by itself, so no reader of `storeDefs` may take them for what a variable is given.
@@ -667,8 +644,15 @@ export class DefinitionIndex {
 
   public constructor(
     readonly program: AnalysisInput,
-    /** The stores into or below a dict's `values` or `keys`, and the removals from it: no definition is made (#2378). */
-    readonly unstored: ReadonlySet<PlaceId> = Retained.set("DefinitionIndex.unstored"),
+    /**
+     * The selecting stores' targets by their place: where `first`, `last` or `random()` stands above the stored place,
+     * an object's own property or an element (#1275); `null` for a store into or below a dict's `values` or `keys`, or
+     * a removal from it, which makes no definition (#2378).
+     */
+    readonly storeTargets: ReadonlyMap<
+      PlaceId,
+      ReturnType<AnalysisInput["targetRoot"]> | null
+    > = Retained.map("DefinitionIndex.storeTargets"),
   ) {
     const work = program.work;
     this.stored = new KeyTrie(
@@ -731,7 +715,7 @@ export class DefinitionIndex {
         }
     const ordinary = this.#ordinaryCallables();
     this.ordinary = ordinary;
-    for (const d of [...this.storeDefs, ...this.#possibleDefs]) {
+    for (const d of this.storeDefs) {
       work.charge("ownerSteps", d.path.length + 1);
       const owner = program.callableAt(d.node);
       if (
@@ -885,9 +869,10 @@ export class DefinitionIndex {
 
   #store(constraint: Extract<AnalysisInput["constraints"][number], { kind: "store" }>): void {
     const program = this.program;
+    const known = this.storeTargets.get(constraint.into);
     // (#2378: a store into or below a dict's `values` or `keys`, a list nothing holds, goes into nothing: no definition)
-    if (this.unstored.has(constraint.into)) return;
-    const target = program.targetRoot(constraint.into, true);
+    if (known === null) return;
+    const target = known ?? program.targetRoot(constraint.into, true);
     const projection = program.projOf.get(constraint.into);
     const add =
       ["element", "elements", "entry"].includes(constraint.how) &&
@@ -954,7 +939,6 @@ export class DefinitionIndex {
     )
       this.declOf.set(target.root, d);
     this.storeDefs.push(d);
-    this.#possible(d, constraint.into);
     this.#candidate(
       d,
       add ? keptKey(this.program.work, target.root, target.path) : key,
@@ -1060,7 +1044,7 @@ export class DefinitionIndex {
 
   #removal(receiver: PlaceId, name: string, effect: "clears" | "removes", site: SourceSite): void {
     // (#2378: a removal from a dict's `values` or `keys`, a list nothing holds, changes nothing: no definition)
-    if (this.unstored.has(receiver)) return;
+    if (this.storeTargets.get(receiver) === null) return;
     const program = this.program;
     const target = program.targetRoot(program.occurrenceOf.get(receiver) ?? receiver);
     const node = program.effectNode(site);
@@ -1083,46 +1067,6 @@ export class DefinitionIndex {
         prep: this.#receiverNode(receiver),
       }),
     );
-  }
-
-  /**
-   * Where a step above the last of a store's destination `into` is `first` or `last`, the store stands at the element,
-   * and the object's own field of the name may be what changed (r4-581): per such step a definition of that field, down
-   * to the next such step, that says only that.
-   */
-  #possible(d: Definition, into: PlaceId): void {
-    const { program } = this;
-    let at = into;
-    let depth = d.kind === "add" ? d.path.length : d.path.length - 1;
-    let end = d.path.length;
-    for (let projection = program.projOf.get(at); projection !== undefined;) {
-      program.work.charge("indexSteps");
-      const { op, stored, draws } = projection.step;
-      if (op === "selection" && !draws && at !== into) {
-        const path = keptSlice(program.work, d.path, 0, end);
-        path[depth] = stored;
-        const { place, node, how, site } = d;
-        const key = keptKey(program.work, place, path);
-        this.#possibleDefs.push(
-          this.#add({
-            kind: "possible",
-            weak: true,
-            key,
-            place,
-            path,
-            node,
-            how,
-            site,
-            recv: null,
-            prep: null,
-          }),
-        );
-        end = depth;
-      }
-      depth -= 1;
-      at = program.occurrenceOf.get(projection.owner) ?? projection.owner;
-      projection = program.projOf.get(at);
-    }
   }
 
   /**

@@ -520,18 +520,13 @@ export const VALUE_CLASS_SITES: readonly WorkFamily[] = [
     name: "I1203-written-loads",
     measures:
       "#1203: k loads into a written `object[]` (defaults of their own fields, and a number that does not fit) and k into a written `integer[]`, a record added to the first, a field of each list's first element read k times",
-    // 111,109 / 222,670 units at k = 64, 128 (2.0040, reversed the same); before #1203, with choice objects that had no
-    // text, 145,078 / 388,810 (2.70), and 2.43 while a load landing in a written type was read at every field, before
-    // #1208 lifted that exclusion
+    // 97,092 / 194,520 units at k = 64, 128 (2.0217; reversed 2.0216; `main` 145,078 / 388,810, 2.70; 2.43 while a load
+    // landing in a written type was read at every field, before #1208 lifted that exclusion)
     program: (k) => {
       const defaults = (i: number): string =>
-        [
-          `{a${i}: 1}`,
-          `{f0: {a${i}: 1}}`,
-          '(askChoice [{text: "a", value: {a: 1}}, {text: "b", value: {b: 2}}])',
-          `{a${i}: 1}`,
-          "0",
-        ][i % 5]!;
+        [`{a${i}: 1}`, `{f0: {a${i}: 1}}`, "(askChoice [{a: 1}, {b: 2}])", `{a${i}: 1}`, "0"][
+          i % 5
+        ]!;
       return main(
         lines(
           'let key = "k"',

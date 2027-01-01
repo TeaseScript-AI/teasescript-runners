@@ -9,7 +9,6 @@ src/ast.ts
 src/authored-presentation.ts
 src/block-runs.ts
 src/builtin-call-checks.ts
-src/button-features.ts
 src/capture-call.ts
 src/changed-copy-messages.ts
 src/choice-rules.ts
@@ -361,7 +360,6 @@ src/type-inference/core/check-result/tested-steps.ts
 src/type-inference/core/check-result/transfers.ts
 src/type-inference/core/check-result/waived-paths.ts
 src/type-inference/core/check-result/ways.ts
-src/type-inference/core/check-result/written-buttons.ts
 src/type-inference/core/check-result/written-literal-lets.ts
 src/type-inference/core/checks/interactions.ts
 src/type-inference/core/constant-at.ts
@@ -489,6 +487,7 @@ src/type-inference/core/messages/transfers.ts
 src/type-inference/core/messages/warnings.ts
 src/type-inference/core/messages/words.ts
 src/type-inference/core/method-categories.ts
+src/type-inference/core/named-forms.ts
 src/type-inference/core/narrowing/events.ts
 src/type-inference/core/narrowing/kind-bits.ts
 src/type-inference/core/narrowing/laminar.ts
@@ -533,7 +532,6 @@ src/type-inference/core/sharing.ts
 src/type-inference/core/slice-answers.ts
 src/type-inference/core/slice-builtins.ts
 src/type-inference/core/slice-syntax.ts
-src/type-inference/core/slice-syntax/button-operands.ts
 src/type-inference/core/slice-syntax/handle-positions.ts
 src/type-inference/core/slice-syntax/list-call.ts
 src/type-inference/core/slice-syntax/operand-rules.ts

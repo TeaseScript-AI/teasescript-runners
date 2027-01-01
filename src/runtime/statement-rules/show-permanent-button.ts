@@ -17,7 +17,6 @@ import {
 } from "../background/permanent-buttons.js";
 
 import { copySpan } from "../../plan/source-location.js";
-import type { ButtonFace } from "../../plan/model.js";
 
 /** A button's `actionRequested`, which every session's event list takes. */
 export interface ButtonRequestedEvent<A extends PermanentButtonAction> {
@@ -38,7 +37,7 @@ export interface ButtonCreation<A extends PermanentButtonAction> {
 }
 
 /**
- * The request of a shown button from its made `face`, for any session: the action numbers (`TSR051` at `span`), the
+ * The request of a shown button from its checked `text`, for any session: the action numbers (`TSR051` at `span`), the
  * button numbers (`TSR101`) and the room for its request, its removal and the other active actions' completions
  * (`TSR051` at `span`); then who shows it, the background work and its `actionRequested` event. `parked` is the
  * actions the running blocks interrupted, whose completion events stay reserved. It returns the action.
@@ -48,9 +47,7 @@ export function buttonRequest<
 >(
   snapshot: S,
   creation: ButtonCreation<ButtonActionIn<S>>,
-  operands: Pick<PermanentButtonCore, "persist" | "handlerFunctionId"> & {
-    readonly face: ButtonFace;
-  },
+  operands: Pick<PermanentButtonCore, "text" | "persist" | "handlerFunctionId">,
   owningInstruction: number,
   span: SourceSpan,
   events: { push(event: ButtonRequestedEvent<ButtonActionIn<S>>): void },
@@ -82,7 +79,7 @@ export function buttonRequest<
     requestEventSequence: sequence,
     button: {
       buttonId,
-      ...operands.face,
+      text: operands.text,
       persist: operands.persist,
       handlerFunctionId: operands.handlerFunctionId,
       ...creator,

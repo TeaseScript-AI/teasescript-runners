@@ -211,7 +211,7 @@ export function coreCheckResult(
       : startValueRefusal(
           answers,
           index,
-          erredOperands(answers, index).errors,
+          operandErrors(answers, index, () => expressionTypes(answers, index), writtenValues),
           (global) =>
             (
               checks.get(global) ??
@@ -755,11 +755,6 @@ export function convertedText(
   return typeof known === "string" ? known : undefined;
 }
 
-/** Makes the fold of what the program knows (`knownAsToday`), variables that keep their first value included. */
-export function programValues(answers: Answers, index: SliceIndex): WrittenValue {
-  return knownAsToday(answers, index).known;
-}
-
 /** Makes the fold of what is written alone, which `argument-values.ts` then asks for each expression. */
 export function writtenValues(): WrittenValue {
   const values = new KnownValues(undefined, undefined, undefined, readsJson);
@@ -826,7 +821,7 @@ function knownValuesOf(
 }
 
 /**
- * Each read's admitted kinds, the known values' only question that charges the analysis (#7643): asked of the
+ * Each read's admitted kinds, the known values' only question that charges the analysis (r4-483, clause 3): asked of the
  * analysis until `settle` stores every read's, before the candidate route publishes its answer, and drops the
  * answers; from then on a known value's callbacks reach the stored kinds, initializers (`initializerOf`) and expected
  * types (`lookup`), each made where no other closure's variables are, so the published known values hold no ledger.
@@ -886,7 +881,7 @@ function readKindsOf(answers: Answers): ReadKinds {
 
 /**
  * Settles the analysis's `ReadKinds`, before the candidate route publishes its answer, so that the compiler's later
- * known values ask it nothing; a work refusal here refuses the script (#7643).
+ * known values ask it nothing; a work refusal here refuses the script (r4-483, clause 3; #7643).
  */
 export function settleKnownReads(answers: Answers, index: SliceIndex): void {
   readKindsOf(answers).settle(index);
@@ -968,16 +963,6 @@ function admitsKnown(kinds: readonly string[], value: KnownValue): boolean {
   return true;
 }
 
-/** The operands' own errors (`operandErrors`), as the result and the plan's checks read them. */
-const erredOperands = (answers: Answers, index: SliceIndex): ReturnType<typeof operandErrors> =>
-  operandErrors(
-    answers,
-    index,
-    () => expressionTypes(answers, index),
-    writtenValues,
-    () => programValues(answers, index),
-  );
-
 /**
  * The core's result with the checks that owe the runtime nothing (`StaticDiagnostic`, #1072):
  * the one list of diagnostics its record (`coreRecord`) and the compiler's diagnostics are both made from.
@@ -1039,11 +1024,8 @@ function checkedOf(
       ...durations,
     ].map((d) => at(d.site)),
   );
-  // (a wrong button has one error, which stands for what the analysis says of the value it returns)
-  const { replaced } = erredOperands(answers, index).buttons;
   const analysed = answers.diagnostics.filter(
     (d) =>
-      !replaced.has(d) &&
       !(d.class === "warning-runtime-check" && d.kind === "operator" && decided.has(at(d.site))) &&
       !(d.class === "compile-error" && argued.has(at(d.site))),
   );
@@ -1203,7 +1185,12 @@ function staticDiagnostics(
     for (const found of knownTextArguments(answers, index, call, known, diagnosed))
       report(found.at, { rule: "text-argument", message: found.message });
   }
-  for (const [operand, errors] of erredOperands(answers, index).errors)
+  for (const [operand, errors] of operandErrors(
+    answers,
+    index,
+    () => expressionTypes(answers, index),
+    writtenValues,
+  ))
     for (const { site, code, message } of errors)
       report(operand, { rule: "operand", code, message }, site);
   for (const { at, key } of duplicateDictKeys(index)) report(at, { rule: "dict-key", key });
