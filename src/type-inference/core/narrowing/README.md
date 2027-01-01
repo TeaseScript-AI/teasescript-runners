@@ -21,6 +21,12 @@ r4-473): its false edge by the condition's falsity, each `break` by a fitting st
 (`loop-exit-admission.ts`), solved forward with `src/plan/dataflow.ts`, an inner `while` once per name as its effect on
 each proof bit.
 
+An event of a definition is a store to a key it depends on, or a call that may run one: the tested path's key with the
+keys below it, its prefixes' own, each index or key variable's, and, where a step is named `first` or `last` and reads an
+element, that of an object's own field of the name, whose value the same read may give (r4-581, `#fields`). A change of a
+collection the path reads an element of is one too. Another narrowing never is, nor, where the kinds asked are known, a
+store to the tested path that keeps them (r4-129).
+
 A join's proof (`NarrowingProofs`, `proofs.ts`) is a definition at a join of what each live way's parts allow, with the
 proof around it, held where each part holds on its way (`NarrowingEvents.holds`). `kind-bits.ts` gives a proof's kinds
 as bits. No read's answer takes it: only the proof query does (#4440). A `while`'s falsity is a definition at its way
@@ -35,7 +41,7 @@ comparison's and `switch` subject's root. No production reader asks it yet.
 
 Entry points: `GuardIndex.narrowing` and `GuardIndex.narrowings` (`../indexes/guards.ts`) make the index and the pass's
 queries; `../values.ts` reads `narrowedItems`. The proof query (`provedAllowed`,
-`proof-query.ts`) reads `NarrowingProofs` and `selectionStoreKeys`, and the binding a read's chain takes its narrowing by
+`proof-query.ts`) reads `NarrowingProofs` and the binding a read's chain takes its narrowing by
 (`Values.stableBinding`). `provedFits` (`../consumers/reports/proved.ts`) asks it, and after the analysis a
 conversion's operand (`Answers.provedAllowed`, `../check-result/conversion-operands.ts`). Where no part of a read's
 proof holds, `provedThrough` asks `NarrowingEvents.reachingStore` for the whole store of its location

@@ -306,20 +306,17 @@ export class Contract {
     "Contract.#askers",
   );
   /**
-   * #1599: per place, how many of the decisions that can stop it have not ended (admission's groups by their root,
-   * `openDecisions`, `decided`); a place absent from it no decision stops, so nothing asked of it is kept. `null` while
-   * every place may still stop: before the groups are known, and in a pass whose targets decide receivers (#1275,
-   * `targetsDecide`) until those have run (`closeDecisions`). With it, in a record (#1072): `#stopped`'s count of
-   * stopped paths (`stoppedCount`), and `deciding`, whether a decision of the pass can still stop: else nothing a stop
-   * forgets by is kept (`#close`).
+   * #1599: per place, how many decisions that can stop it have not ended; nothing asked of a place absent from it is
+   * kept. `null` while every place may still stop: before the groups are known and while `receiversDecide` holds. Beside
+   * it (#1072) `#stopped`'s count of paths, and whether a decision can still stop (`deciding`), else nothing is kept.
    */
   readonly #stops = Retained.record<{
     open: Map<PlaceId, number> | null;
     stoppedCount: number;
     deciding: boolean;
   }>("Contract.stops", { open: null, stoppedCount: 0, deciding: true });
-  /** The pass's targets decide the receivers of its selecting stores (#1275, `analyseCore`): any place may stop there. */
-  targetsDecide = false;
+  /** The pass decides receivers before its walk (`analyseCore`): any place may stop there. */
+  receiversDecide = false;
   /**
    * The demands of the property and index reads' occurrence answers and of the positions (`positions.ts`) made since the
    * last stop (`contractOfValue`, `stop`).
@@ -429,7 +426,7 @@ export class Contract {
    * a stop forgets by until its last group's decision ends (`decided`), and what was asked of any other is dropped.
    */
   public openDecisions(groups: readonly { readonly root: PlaceId }[]): void {
-    if (!this.#stops.deciding || this.targetsDecide || everyRecordKept()) return;
+    if (!this.#stops.deciding || this.receiversDecide || everyRecordKept()) return;
     const open = Retained.map<PlaceId, number>("Contract.#stops.open");
     for (const { root } of groups) open.set(root, (open.get(root) ?? 0) + 1);
     amend(this);
@@ -456,7 +453,7 @@ export class Contract {
   }
 
   /**
-   * No decision of the pass stops from now on: where its targets decide receivers once they have (`Consumers.check`),
+   * No decision of the pass stops from now on: where it decides receivers first, once it has (`Consumers.check`),
    * and after a stop (`Consumers.finish`); elsewhere already when its last group's decision ended (`decided`).
    */
   public closeDecisions(): void {

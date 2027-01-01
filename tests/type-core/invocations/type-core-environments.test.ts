@@ -295,7 +295,7 @@ function indexedPrograms(t: TestContext): Set<CoreProgram> {
   return programs;
 }
 
-test("when only the base screen uses environments, both dispatches retry with their combined work apart", (t) => {
+test("when only the analysis with an object's own field uses environments, both analyses run again without them, the work before apart", (t) => {
   const programs = indexedPrograms(t);
   const files = main(
     `let z = {length: 9}\nsay z.length\n${CARRY}say carry(3)\nlet u: integer | string = 3\nlet x = u\nsay x\nexit\n`,
@@ -303,11 +303,12 @@ test("when only the base screen uses environments, both dispatches retry with th
   for (const mode of MODES) {
     programs.clear();
     inMode(mode, () => publishedRoute(files, ["hostValue"]));
-    const [owned, screen, ...retries] = programs;
-    assert.ok(owned && screen);
-    assert.equal(owned.work.charged("environments"), false);
-    assert.equal(screen.work.charged("environments"), true);
-    const previous = owned.work.whole + screen.work.whole;
+    const [ended, asked, ...retries] = programs;
+    assert.ok(ended && asked);
+    assert.equal(ended.work.charged("environments"), false);
+    assert.equal(asked.work.charged("environments"), true);
+    assert.equal(asked.work.apartCounts().get("ownershipAttempt"), ended.work.whole);
+    const previous = asked.work.whole;
     assert.deepEqual(
       retries.map(({ environments, work }) => [
         environments,
@@ -344,7 +345,7 @@ test("the analysis that types a default's open field `null` has an allowance of 
   }
 });
 
-test("a retry after an outside copy counts each dispatch once, including both base screens (#6463)", (t) => {
+test("a retry after an outside copy counts each analysis once, those that ended for an object's own field included (#6463)", (t) => {
   const programs = indexedPrograms(t);
   const files = main(
     "let o = {v: 0}\nfunction put(w: object) {\n  o = w\n}\nput(hostValue)\n" +
@@ -358,6 +359,7 @@ test("a retry after an outside copy counts each dispatch once, including both ba
       (w) =>
         w.whole -
         (w.apartCounts().get("environmentAttempt") ?? 0) -
+        (w.apartCounts().get("ownershipAttempt") ?? 0) -
         (w.apartCounts().get("earlierAnalyses") ?? 0),
     );
     const first = own.slice(0, 4).reduce((a, b) => a + b, 0);
@@ -369,7 +371,7 @@ test("a retry after an outside copy counts each dispatch once, including both ba
           (w) =>
             w.apartCounts().get("earlierAnalyses") ?? w.apartCounts().get("environmentAttempt"),
         ),
-      [first, undefined, prior, prior],
+      [first, first, prior, prior],
       JSON.stringify(mode),
     );
   }

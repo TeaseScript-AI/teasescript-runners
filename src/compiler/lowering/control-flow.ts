@@ -29,10 +29,8 @@ export function* compileIf(
   compiler.instructions.push(conditionalInstruction);
   compiler.originate(conditional, { kind: "if", statement });
   compiler.emitTemporaryCleanup(lowered.temporaryIds, statement.condition.span);
-  compiler.emitSideCheck(statement, "first", statement.condition.span);
   yield* compileChild(compileBlock(compiler, statement.thenBlock));
-  const { elseBlock } = statement;
-  if (elseBlock === null && !compiler.isClosed(statement, "second")) {
+  if (statement.elseBlock === null) {
     const falseCleanup = compiler.instructions.length;
     compiler.instructions[conditional] = { ...conditionalInstruction, target: falseCleanup };
     compiler.emitTemporaryCleanup(lowered.temporaryIds, statement.condition.span);
@@ -49,11 +47,10 @@ export function* compileIf(
   const falseCleanup = compiler.instructions.length;
   compiler.instructions[conditional] = { ...conditionalInstruction, target: falseCleanup };
   compiler.emitTemporaryCleanup(lowered.temporaryIds, statement.condition.span);
-  compiler.emitSideCheck(statement, "second", statement.condition.span);
-  if (elseBlock?.kind === "ifStatement") {
-    yield* compileChild(compiler.compileStatement(elseBlock));
-  } else if (elseBlock !== null) {
-    yield* compileChild(compileBlock(compiler, elseBlock));
+  if (statement.elseBlock.kind === "ifStatement") {
+    yield* compileChild(compiler.compileStatement(statement.elseBlock));
+  } else {
+    yield* compileChild(compileBlock(compiler, statement.elseBlock));
   }
   compiler.instructions[jump] = { ...jumpInstruction, target: compiler.instructions.length };
 }
@@ -193,7 +190,6 @@ export function* compileLoop(
   compiler.instructions.push(instruction);
   compiler.originate(start, { kind: "loop", statement });
   compiler.emitTemporaryCleanup(lowered.temporaryIds, expression.span);
-  compiler.emitSideCheck(statement, "first", span);
   const breaks: number[] = [];
   const context = { loopId, continueTarget: instruction.continueTarget, breaks };
   compiler.loops.push(context);
@@ -209,7 +205,6 @@ export function* compileLoop(
   const falseCleanup = compiler.instructions.length;
   compiler.instructions[start] = { ...instruction, target: falseCleanup };
   compiler.emitTemporaryCleanup(lowered.temporaryIds, expression.span);
-  compiler.emitSideCheck(statement, "second", span);
   const exit = compiler.instructions.length;
   for (const index of context.breaks) {
     // EVIDENCE: break indices are recorded only when emitting loopControl instructions above.

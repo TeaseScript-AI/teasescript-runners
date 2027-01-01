@@ -121,9 +121,6 @@ In the new checker of [ADR 0033](../decisions/0033-one-place-knows-what-a-value-
 
 - "Not worked out yet" is no answer, not even "not known": what is made of such a value waits too.
 - A check that the run has made counts as a test: after it, the value is known to fit.
-- To see why a place took its type, or where two orders of the work part, give `workedOut` a `Trace`
-  (`tests/type-core-production/checker/tracer.ts`). It records each pass, what each place was offered, every choice that
-  lasts and every fact that a limit forgot, and `firstDifference` names the first that differs between two of them.
 - A kind of call is what types the arguments have, whether they may be `null`, which are left out, and who the speaker
   is. What the script's own variables hold is no part of it (comments 190558 and 190792 on #7927).
 - The few places where V30 itself looks at the spelling, as with `2` and `2.0`, stand together in one table.

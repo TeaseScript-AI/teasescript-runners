@@ -27,12 +27,6 @@ directly.
 The core reads `collector.ts` (`collectGraph`, the constraint graph whose types are `graph.ts`'s), `syntax-evidence.ts`
 and `narrowing-shapes.ts`.
 
-`checker/` is the backend that is to take the core's place, piece by piece (`CHECKER_BACKEND`, ADR 0033, #7927; where to
-start is in [`checker/README.md`](checker/README.md)). No compile asks it: a test does, through
-`compileProjectWithBackend`. It imports nothing of `core/`, and no other file of `src/` imports it (B9 in
-`tools/repository-checks/imports.mjs`). Where it comes to a form that it does not take yet, it gives `TSC014` at that
-form.
-
 The core fills `storageTypes` (ADR 0021 rules 6.2 to 6.5): `storageKeyDiagnostics` (`core/check-result/storage.ts`) reads the
 literal-key index ([`core/storage/`](core/storage/README.md)), reports rule 6.2 and 6.3 errors, and gives each key the
 narrowest of its loads' readers (rule 6.5), else its declared type; `sessionDefaults` there reports a default that

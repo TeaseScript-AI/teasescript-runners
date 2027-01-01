@@ -176,6 +176,12 @@ test("work counted apart never stops the analysis, inside another apart callback
       ["stopAsks", 3],
     ],
   );
+  // (a question asked aside has the allowance once more, and stops the analysis past it)
+  work.aside(() => work.charge("checks", 10));
+  assert.throws(
+    () => work.aside(() => work.charge("checks", 11)),
+    (error: unknown) => error instanceof BudgetExhausted && error.limit === "work",
+  );
 });
 
 /**
