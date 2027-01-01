@@ -1050,7 +1050,11 @@ test("a choice's buttons, for an option of seven origins: none, or more than a c
 test("a labelled option's list elements and choice objects, and a computed choice object's text: today's compile error, the route's refusal at the operand", () => {
   // (a labelled button returns its label, so an element shows; a choice object's text shows, a computed one's too)
   for (const [source, code, operand] of [
+    ['let r = askChoice a: [{text: "t", value: 1}]', "TSV029", '{text: "t", value: 1}'],
+    ['let r = askChoice a: [{text: "t", n: 1}]', "TSV029", '{text: "t", n: 1}'],
+    ['let r = askChoice a: [{background: "red"}]', "TSV029", '{background: "red"}'],
     ["let r = askChoice a: [[1]]", "TSV029", "[1]"],
+    ['let r = askChoice a: [{text: "t", background: "nope"}]', "TSV029", '"nope"'],
     ["let r = askChoice a: [{text: [1]}]", "TSV040", "[1]"],
     ["let m: dict = hostValue\nlet r = askChoice a: [m]", "TSV029", "m"],
     ['let o = {text: [1]}\nlet r = askChoice a: o, "B"', "TSV040", "o"],
@@ -1084,16 +1088,10 @@ test("a button that never fits is an error at it; one that may not fit warns, pl
   error('let c = askChoice {text: "A", value: /x/}, "C"\nexit\n', "/x/");
   error('let names = ["a"]\nlet c = askChoice [names]\nexit\n', "[«names»]");
   error('let b = {text: "A", value: /x/}\nlet c = askChoice b, "C"\nexit\n', "askChoice «b»");
-  // (a button without its `text` is told as such, beside what is wrong inside its value)
-  const both = 'let c = askChoice {value: false and (1 + true)}, {text: "C", value: true}\nexit\n';
-  answers(both, {
-    plan: false,
-    diagnostics: sitedIn(
-      both,
-      "error TSV029 {value: false and (1 + true)}",
-      "warning TSV043 (1 + «true»)",
-    ),
-  });
+  // (an error inside a button is none of the button: this one has no `text` too, and the choice stops)
+  const inside =
+    'let c = askChoice {value: false and (1 + true)}, {text: "C", value: true}\nexit\n';
+  assert.ok("refused" in routed(inside).answer, inside);
 
   // `hostValue` 1 brings the misfit, 2 does not
   const swapped = (start: string, wrong: string, option = "b") =>

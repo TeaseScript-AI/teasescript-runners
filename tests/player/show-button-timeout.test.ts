@@ -455,7 +455,7 @@ test("plan validation rejects malformed button results", () => {
       {
         preparedUi: {
           ...instruction.preparedUi,
-          timeoutTemporary: instruction.preparedUi.textTemporary,
+          timeoutTemporary: instruction.preparedUi.buttonLabelTemporary,
         },
       },
     ],

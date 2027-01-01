@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 121; // #9731
+export const INSTRUCTION_PLAN_VERSION = 120; // #9630
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -569,14 +569,13 @@ export interface HideCameraInstruction extends InstructionBase {
 }
 
 /**
- * `showPermanentButton <text>[, background: colour] { ... }`: evaluates `text`, then `background`, and shows a button
- * whose click runs the parameterless `button` handler region `handlerFunctionId`. Its identifier goes to
- * `destinationTemporary` when the command is used as a value.
+ * `showPermanentButton <text> { ... }`: evaluates `text` and shows a button whose click runs the parameterless `button`
+ * handler region `handlerFunctionId`. Its identifier goes to `destinationTemporary` when the command is used as a
+ * value.
  */
 export interface ShowPermanentButtonInstruction extends InstructionBase {
   readonly kind: "showPermanentButton";
   readonly text: ExpressionPlan;
-  readonly background: ExpressionPlan | null;
   readonly persist: boolean;
   readonly handlerFunctionId: number;
   /** The locals the block shares with the code that shows the button (see {@link HandlerCaptures}). */
@@ -683,18 +682,15 @@ export type InteractionChoiceValue =
   | ({ readonly kind: "time" } & TimeFields)
   | ({ readonly kind: "datetime" } & DateTimeFields)
   | { readonly kind: "absoluteDateTime"; readonly epochMilliseconds: number };
-/** What a button of any command shows (V30 §19 to §21, §28): its text, and its opaque colour where the script gives one. */
-export interface ButtonFace {
+/** One button. `value` is what `askChoice` returns for it; `text` is what the button shows. */
+export interface InteractionChoiceOption {
   readonly text: string;
-  readonly background?: string;
-}
-/** A choice's button. `value` is what `askChoice` returns for it. */
-export interface InteractionChoiceOption extends ButtonFace {
   readonly value: InteractionChoiceValue;
+  readonly background?: string;
 }
 /** Every interaction names itself for assistive technology (`accessibleName`), beside its kind's fields. */
 export type InteractionUiPayload = { readonly accessibleName: InteractionAccessibleName } & (
-  | ({ readonly kind: "button" } & ButtonFace)
+  | { readonly kind: "button"; readonly buttonLabel: string; readonly background?: string }
   | {
       readonly kind: "text";
       readonly hint: string | null;
@@ -783,10 +779,12 @@ export type FormChoiceFieldKind = "boolean" | "cycle";
 export type FormScalarFieldKind = "integer" | "number" | "text" | InteractionTemporalKind;
 export type FormFieldKind = FormChoiceFieldKind | FormScalarFieldKind;
 
-/** The button a field stands on, which shows its label. */
-interface FormFieldBase extends ButtonFace {
+interface FormFieldBase {
   /** The property name or dict key that identifies the field; `askBooleans` numbers its fields `0`, `1`, ... */
   readonly id: string;
+  /** The label on the field's button. */
+  readonly text: string;
+  readonly background?: string;
 }
 
 /**
@@ -828,9 +826,9 @@ export interface FormUi {
   readonly shape: FormShape;
   readonly fields: readonly FormField[];
   readonly hint: string | null;
-  readonly submit: ButtonFace;
+  readonly submit: { readonly text: string; readonly background?: string };
   /** The button that cancels the whole form, which then returns `null`; `null` when the form must be submitted. */
-  readonly cancel: ButtonFace | null;
+  readonly cancel: { readonly text: string; readonly background?: string } | null;
   /**
    * The time limit: after `milliseconds` the form settles by itself, with its answers as they stand (`submit`) or with
    * `null` (`cancel`); `null` without a limit.
@@ -861,8 +859,7 @@ export type PreparedInteractionUiPayload = {
 } & (
   | {
       readonly kind: "button";
-      /** Holds the evaluated text or button object until the button appears, then its text. */
-      readonly textTemporary: number;
+      readonly buttonLabelTemporary: number;
       readonly backgroundTemporary?: number;
       /** Holds the evaluated timeout until the button appears; the action keeps it as `timeoutMs`. */
       readonly timeoutTemporary?: number;

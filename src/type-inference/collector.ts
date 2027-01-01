@@ -24,7 +24,6 @@ import {
   handlerBlocks,
   mediaOperands,
   sayOperands,
-  permanentButtonOperands,
   showButtonOptions,
   statementExpressions,
   staticText,
@@ -1261,14 +1260,12 @@ class Collector {
       case "showCameraExpression":
         return this.#operation({ family: "camera", name: "showCamera" }, null, [], [], expression);
       case "showPermanentButtonExpression": {
-        const operands: PlaceId[] = [];
-        for (const operand of permanentButtonOperands(expression))
-          operands.push(yield* compileChild(this.#expression(operand, scope)));
+        const text = yield* compileChild(this.#expression(expression.text, scope));
         this.#pendHandlers(expression, scope);
         return this.#operation(
           { family: "showButton", name: "showPermanentButton" },
           null,
-          operands,
+          [text],
           [],
           expression,
         );

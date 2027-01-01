@@ -1,4 +1,4 @@
-import type { ButtonFace, PlanSourceLocation } from "../../plan/model.js";
+import type { PlanSourceLocation } from "../../plan/model.js";
 import type { SourceSpan } from "../../source.js";
 import type {
   PermanentButtonActionOf,
@@ -21,8 +21,9 @@ import { copySpan } from "../../plan/source-location.js";
  * the shared interrupt queue, where it runs like a timer expiry block. While its click is admitted, or its block is
  * queued or running, the button is inactive.
  */
-export interface RuntimePermanentButtonSnapshot extends ButtonFace {
+export interface RuntimePermanentButtonSnapshot {
   readonly buttonId: number;
+  readonly text: string;
   readonly persist: boolean;
   readonly handlerFunctionId: number;
   /** The root of the activation that showed the button: a transfer that leaves it removes a non-persistent button. */
@@ -217,8 +218,9 @@ export function removePermanentButtons<S extends ButtonRemovalState>(
 }
 
 /** A shown permanent button as a Playroom presents it: in creation order, inactive while `busy`. */
-export interface PermanentButtonProjection extends ButtonFace {
+export interface PermanentButtonProjection {
   readonly buttonId: number;
+  readonly text: string;
   /** Its block is queued or running; a click is not accepted until it has finished. */
   readonly busy: boolean;
 }
@@ -234,7 +236,6 @@ export function projectPermanentButtons(
       Object.freeze({
         buttonId: button.buttonId,
         text: button.text,
-        ...(button.background === undefined ? {} : { background: button.background }),
         busy: busy.has(button.buttonId),
       }),
     ),

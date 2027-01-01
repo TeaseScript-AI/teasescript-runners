@@ -374,8 +374,6 @@ test("each askForm position's admitted kinds and its canonical operand agree", (
   assert.deepEqual(
     Object.keys(rules)
       .filter((position) => position.startsWith("askForm."))
-      // (a button's colour is judged by its value, not by its kind alone: `button-backgrounds.test.ts`)
-      .filter((position) => position !== "askForm.optionBackground")
       .sort(),
     FORM_KINDS_BY_POSITION.map(([position]) => `askForm.${position}`).sort(),
   );
@@ -395,7 +393,7 @@ test("each askForm position's admitted kinds and its canonical operand agree", (
       const source = `${prefix}${fixture.replace("@", value)}\nexit\n`;
       assert.deepEqual(
         formOutcome(source),
-        plans ? "plan" : notTakenAt(position, start, start + value.length, kind),
+        plans ? "plan" : notTakenAt(position, start, start + value.length),
         `${position} ${kind}: ${source}`,
       );
     }
@@ -426,23 +424,14 @@ function formMarker(position: string, variant = ""): string {
 
 /**
  * A value of a kind a position does not take, at `start`–`end`: the error of an argument whose kinds V30 names
- * (`ARGUMENT_KIND_RULES`, #5749) or of an option's value that no button returns (TSV029), else the refusal of an
- * operand the ask does not take.
+ * (`ARGUMENT_KIND_RULES`, #5749), else the refusal of an operand the ask does not take.
  */
 function notTakenAt(
   position: string,
   start: number,
   end: number,
-  kind: string,
 ): readonly [string, number, number, number] {
-  const returned: readonly string[] =
-    operandRules("interactionExpression")!["askChoice.value"]!.takes;
-  const answer = isArgumentKindPosition(`askForm.${position}`)
-    ? "TSV043"
-    : position === "optionValue" && !returned.includes(kind)
-      ? "TSV029"
-      : NOT_TAKEN;
-  return [answer, 0, start, end];
+  return [isArgumentKindPosition(`askForm.${position}`) ? "TSV043" : NOT_TAKEN, 0, start, end];
 }
 
 /** Expected occurrence and span come from the source fixture's marks. */
@@ -585,7 +574,7 @@ test("askForm checks every marked operand: a kind V30 names for it is an error, 
     const [position, start, end] = pairs[index]!;
     assert.deepEqual(
       formOutcome(source),
-      notTakenAt(position.replace("askForm.", ""), start, end, "list"),
+      notTakenAt(position.replace("askForm.", ""), start, end),
       `${position}: ${source}`,
     );
   }

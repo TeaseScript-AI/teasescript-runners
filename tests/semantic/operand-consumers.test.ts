@@ -91,7 +91,7 @@ test("a computed choice object's text that cannot be shown is an error", () => {
   // The object may lack any other property when the choice opens, which the runtime checks (ADR 0021 rule 1.8); a text
   // of a known type that cannot be shown fails whether it is there or missing.
   for (const source of SOURCES.slice(1).map((wrap) =>
-    wrap("{ text: [1], value: 1 }", 'let answer = askChoice @, { text: "Other", value: 2 }'),
+    wrap("{ text: [1], value: 1 }", "let answer = askChoice @"),
   )) {
     const found = errors(source);
     assert.ok(
@@ -116,7 +116,7 @@ test("a computed choice object's text that cannot be shown is an error", () => {
       [],
     ],
     [
-      'let option = { text: null }\nif false {\n    option.text = [1]\n}\nlet answer = askChoice option, "Other"\nsay "done"\nexit',
+      'let option = { text: null }\nif false {\n    option.text = [1]\n}\nlet answer = askChoice option\nsay "done"\nexit',
       ["TSV065"],
     ],
   ] as const)

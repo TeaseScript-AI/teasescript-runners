@@ -416,7 +416,7 @@ test("permanent buttons need a block, shown text, and their own identifier", () 
   assert.deepEqual(errorCodes(`${button}stop.stop()\nexit`), ["TSV043"]);
 });
 
-test("a permanent button's flags take literals, its options are no statements of its block, and one it does not have is told by name", () => {
+test("the options are literals of the command, and no statements of its block", () => {
   /** Each error as `code line:column message`; the trailing errors show that parsing recovered after the option. */
   const errors = (source: string): string[] =>
     compileSource(source)
@@ -445,23 +445,13 @@ test("a permanent button's flags take literals, its options are no statements of
     ],
     [
       "color: true",
-      "TSP035 0:28 Unknown showPermanentButton option 'color'. Its options are 'background:', 'persist:', 'priorityInterrupt:'.",
+      "TSP035 0:28 Unknown showPermanentButton option 'color'. Use persist or priorityInterrupt.",
     ],
     [
       "priorityInterrupt: yes",
       "TSP035 0:47 showPermanentButton option 'priorityInterrupt' must be the literal true or false.",
     ],
-    [
-      "timeout: 5 s",
-      "TSP035 0:28 Unknown showPermanentButton option 'timeout'. A permanent button has no timeout. To take it away yourself, keep its handle and call remove() on it.",
-    ],
-    // (a value would not help it)
-    [
-      "something:",
-      "TSP035 0:28 Unknown showPermanentButton option 'something'. Its options are 'background:', 'persist:', 'priorityInterrupt:'.",
-    ],
     ["persist:", "TSP012 0:37 Expected true or false after 'persist:'."],
-    ["background:", "TSP012 0:40 Expected a button background colour."],
   ];
   for (const [option, error] of cases) {
     assert.deepEqual(errors(`showPermanentButton "Stop", ${option} {\n${after}`), [

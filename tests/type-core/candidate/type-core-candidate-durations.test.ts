@@ -576,16 +576,18 @@ test("a length or a play's value read through fromJson is not known, so the run'
     }
 });
 
-test("a calendar duration and a range with a bound of another kind get no known-length error, and a function call's known length gets TSV011", () => {
-  // (the route refuses a calendar operand and the call, so the core's own analysis is what shows them; a
+test("a calendar duration, a range with a bound of another kind and a show button's option other than its timeout get no known-length error, and a function call's known length gets TSV011", () => {
+  // (the route refuses a calendar operand, a background and the call, so the core's own analysis is what shows them; a
   // text bound fails the run first; only `fromJson`'s result is withheld)
-  const source = script('wait (1 calendar month - 5 s)\nwait (-1.."x") s\nwait floor(-1.5) s');
+  const source = script(
+    'wait (1 calendar month - 5 s)\nwait (-1.."x") s\nshowButton "Go", background: -1 s\nwait floor(-1.5) s',
+  );
   for (const mode of MODES)
     assert.deepEqual(
       checkedByLine([{ path: "main.tease", source }], mode)!.errors.filter((error) =>
         /TSV01[01]$/u.test(error),
       ),
-      ["main.tease:3 TSV011"],
+      ["main.tease:4 TSV011"],
       JSON.stringify(mode),
     );
 });
