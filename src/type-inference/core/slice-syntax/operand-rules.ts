@@ -57,11 +57,11 @@ import type { KindedCall } from "../operator-table.js";
 import { propertyStep } from "../projection-steps.js";
 import {
   choiceButtons,
+  collectionLiteralOf,
   commandButton,
   fieldButton,
   fieldOptionButtons,
   pair,
-  writtenButtonsOf,
 } from "./button-operands.js";
 import { listCall } from "./list-call.js";
 import type { NodeOf, PositionKind } from "./positions.js";
@@ -250,7 +250,7 @@ const CHOICE_CHECK: OperandCheck = {
   file: "src/runtime/actions/choice-options.ts",
   function: "expandChoiceOptions",
 };
-/** A choice's rule; what a choice object written in place has wrong is `ButtonJudge`'s. */
+/** A choice's rule; what a choice object written in place has wrong is `writtenButtonErrors`'. */
 const choice = (takes: readonly ItemTag[]): OperandRule => ({
   takes,
   today: ["TSV029", "TSV040", "TSV042"],
@@ -474,7 +474,7 @@ const TRANSFER_TARGET: OperandRule = {
 /** A button that a command shows: its text, or a button object; the text of one written in place is its `caption`. */
 const BUTTON: OperandRule = { ...shown(SHOWN_TEXT), buttonObject: true };
 
-/** A button's colour, beside its text or in its object; one the source knows is `ButtonJudge`'s to judge. */
+/** A button's colour, beside its text or in its object; one the source knows is `writtenButtonErrors`' to judge. */
 const buttonBackground = (check: OperandCheck): OperandRule => ({
   takes: ["string", "null"],
   today: ["TSV029"],
@@ -730,8 +730,8 @@ export const OPERAND_POSITIONS = {
     "askForm.optionBackground": buttonBackground({ file: FORM, function: "materializeForm" }),
     "askChoice.question": shown(SHOWN_TEXT),
     // (a choice ask's buttons, V30 §19, §20)
-    "askChoice.option": choice([...CHOICE_VALUES, "object", "list", "set", "dict"]),
-    "askChoice.only": { ...choice(["list", "set", "dict"]), sole: true },
+    "askChoice.option": choice([...CHOICE_VALUES, "object", "list", "set"]),
+    "askChoice.only": { ...choice(["list", "set"]), sole: true },
     "askChoice.element": choice([...CHOICE_VALUES, "object"]),
     "askChoice.label": choice([...SHOWS, "object", "list", "set"]),
     "askChoice.labelledElement": choice([...SHOWS, "object"]),
@@ -1343,10 +1343,10 @@ function writtenFields(value: Expression): ObjectLiteral["properties"] {
 
 /**
  * A choice ask's option's operands: the only option, a labelled option and each of its list's elements, or an option,
- * or each button of a collection written as the option, each with its choice object's parts.
+ * or each element of a list written as the option, each with its choice object's parts.
  */
 function choiceOperands(option: InteractionExpression["options"][number], only: boolean) {
-  const labelledList = option.value !== null && writtenButtonsOf(option) !== null;
+  const labelledList = option.value !== null && collectionLiteralOf(option.expression) !== null;
   return [
     ...(labelledList ? [pair("askChoice.label", option.expression)] : []),
     ...choiceButtons(option, only).flatMap(({ operands }) => operands),

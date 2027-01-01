@@ -3,13 +3,12 @@ import { Admission } from "../../admission.js";
 import { joinParts, joinSteps, keepText, keptArray } from "../../budget.js";
 import type { Consumers } from "../../consumers.js";
 import { choiceAskOf, termAt, writtenOf } from "../../contract.js";
-import { passedOperands } from "../../contract/choices.js";
 import type { ChoiceAsk } from "../../../../ask-options.js";
 import { kindsInOrder, type ItemTag } from "../../items.js";
 import { propertyStep, type ValueConstraint } from "../../program.js";
 import type { DiagnosticRule } from "../../result.js";
 import { error } from "../reports/diagnostics.js";
-import { answerRead, oneType, recordAnswer } from "../kinds.js";
+import { answerRead, oneType, passedOperands, recordAnswer } from "../kinds.js";
 import type { Landing, LandingQuestion } from "../model.js";
 import { copiesOnly, firstDirect, valueReach } from "./reach.js";
 import { placeText, storeRoot, storeSteps } from "../reports/warnings.js";
@@ -406,16 +405,16 @@ function storedUnion(walk: Consumers, value: PlaceId, values: ButtonValues): Sto
     const written = writtenOf(program.place(place).kind);
     if (written !== null && termAt(written, path) !== null) continue;
     const admitted = admission.admitted(place, path);
-    const own = answerRead(walk, value, pathOf(values));
+    const own = answerRead(walk, value, pathOf(values)).kinds;
     const argument = d.how === "argument";
-    if (argument ? oneType(own.sure) : admission.inheritsWritten(place, path) || oneType(admitted))
+    if (argument ? oneType(own) : admission.inheritsWritten(place, path) || oneType(admitted))
       continue;
     const steps = storeSteps(walk, place, path);
     return {
       into: placeText(walk, place, path),
       root: storeRoot(walk, place),
       steps,
-      type: kindsInOrder(new Set([...admitted.filter((tag) => tag !== "unknown"), ...own.kinds])),
+      type: kindsInOrder(new Set([...admitted.filter((tag) => tag !== "unknown"), ...own])),
       // (a collection root that holds null beside its lists: an optional collection, V30 §13)
       ...(steps.length === 1 && admission.admitted(place, []).includes("null")
         ? { optional: true as const }

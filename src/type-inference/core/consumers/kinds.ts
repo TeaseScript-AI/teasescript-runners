@@ -15,6 +15,7 @@ import { family } from "../admission/kinds.js";
 import type { Consumers } from "../consumers.js";
 import { withoutEmpty } from "../exact-path.js";
 import { kindsInOrder, REASON, type Item, type ItemTag } from "../items.js";
+import type { ValueConstraint } from "../program.js";
 import { OPERATOR_ROWS } from "../operator-table.js";
 import type { RequiredKind } from "../result.js";
 
@@ -141,23 +142,32 @@ export function oneType(kinds: readonly ItemTag[]): boolean {
 
 /**
  * The known types of a value as its contract holds them, its `null` included, in their one order: the alternatives an
- * answer brings (#1352); an unknown beside them adds none and never stands for one type. `sure`: those but the text that
- * only the key of a dict that may be empty gives. With whether the read stopped at its demand allowance
- * (`unsettledItem`), where the known types prove nothing of the rest (#1660).
+ * answer brings (#1352); an unknown beside them adds none and never stands for one type. With whether the read stopped
+ * at its demand allowance (`unsettledItem`), where the known types prove nothing of the rest (#1660).
  */
 export function answerRead(
   walk: Consumers,
   value: PlaceId,
   path: readonly string[] = [],
-): { readonly kinds: ItemTag[]; readonly sure: ItemTag[]; readonly stopped: boolean } {
+): { readonly kinds: ItemTag[]; readonly stopped: boolean } {
   const items = withoutEmpty(walk.run(walk.pass.contract.contractOfValueAt(value, path)));
-  const known = items.filter((item) => item.tag === "null" || concrete(item));
-  const kindsOf = (of: readonly Item[]) => kindsInOrder(new Set(of.map((item) => item.tag)));
   return {
-    kinds: kindsOf(known),
-    sure: kindsOf(known.filter((item) => item.dictKey !== true)),
+    kinds: kindsInOrder(
+      new Set(
+        items.filter((item) => item.tag === "null" || concrete(item)).map((item) => item.tag),
+      ),
+    ),
     stopped: items.some(unsettledItem),
   };
+}
+
+/**
+ * The rule of where a mixed answer travels (#1352): the operands whose value an operation's result is, unchanged,
+ * where it takes them (V30 §18), both sides of an `otherwise` and a `get`'s default; none for any other value. An answer
+ * reaches its destination through these alone; a literal's cell reaches it where the literal lands (`landingOf`).
+ */
+export function passedOperands(c: ValueConstraint | undefined): readonly PlaceId[] {
+  return c?.kind === "fallback" ? [c.left, c.right] : c?.kind === "get" ? [c.fallback] : [];
 }
 
 /**
