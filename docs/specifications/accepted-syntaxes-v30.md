@@ -1861,8 +1861,12 @@ decision 7 has the run also check the types that the compiler has proved, when #
 Two exceptions, both owner decisions, prevent code that works today from breaking after an unrelated change: a value
 that may be `null` is checked before a use that fails on it, and a value the compiler knows to be a `number` is never
 used where a whole number is required, even if it would be whole when the script runs. Such a use without a check or a
-conversion is a compile error. A value of unknown type there gets the warning and is checked to be whole when the
-script runs; the runtime cannot tell a whole `number` from an `integer`, an accepted limit.
+conversion is a compile error. Every sentence of this specification that names this error, for a possible `null`, a
+written union without a test or a `number` where a whole number is required, holds with one reservation until #7927
+builds [ADR 0021](../decisions/0021-static-types.md) rule 1.10: at some places today's compiler gives the warning
+instead, and the value is checked when the script runs. That rule names such places. A value of unknown type where a
+whole number is required gets the warning and is checked to be whole when the script runs; the runtime cannot tell a
+whole `number` from an `integer`, an accepted limit.
 [ADR 0021](../decisions/0021-static-types.md) rule 1.10 ends both exceptions when #7927 builds it (owner decisions,
 2026-12-29). A value that may be `null`, used without a check, then gets a warning and is checked when the script runs,
 as does a written union used without a test, and as unknown data does already, but for the cases that

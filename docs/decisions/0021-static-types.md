@@ -508,8 +508,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    written in the option is checked as written.
 9. A value that may be `null`, used without a check where its non-null type is required, such as `n + 1` with
    `n: integer?`, gets a warning and is checked when the script runs; where it surely is `null`, it is a compile error
-   (owner, 2026-12-29; rule 1.10). Not built: #7927; until then both are a compile error, the owner's decision of
-   2026-10-04 on #504. The message names the check around the statement that uses it, as in
+   (owner, 2026-12-29; rule 1.10). Not built: #7927; until then, by the owner's decision of 2026-10-04 on #504, a value
+   that surely is `null` is a compile error, and one that may be is mostly a compile error too; rule 1.10 names places
+   that only warn. The message names the check around the statement that uses it, as in
    `if n != null { say n + 1 }`, or in words where that code is not proved (#1268). The check narrows the value
    (rule 5.1). Places and operands that accept `null` themselves still take it.
 
@@ -625,9 +626,12 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     'winner' here and the Tease stops."; it is silent after an ordinary test; and before publishing, the creator sees
     which warnings are still open.
 
-    Not built: #7927. Until then a possible `null` and a written union without a test are compile errors, and so, mostly,
-    is a `number` where a whole number is needed (rule 1.2); unknown data gets the warning already, but for the cases
-    that V30 §18 names; and of the small ones, V30 says at each place what holds today.
+    Not built: #7927. Until then a possible `null` and a written union without a test are mostly compile errors, and so
+    is a `number` where a whole number is needed (rule 1.2). Each gets the warning already at some places where the
+    compiler does not follow which value comes, such as a `null` that a function may return or a list may hold, a value
+    of a dict whose written type is a union, and a `number` from a list as a repeat count; so does a possible `null` at
+    a range's end, also a sure one, or as a `load`'s key. Unknown data gets the warning already, but for the cases that
+    V30 §18 names; and of the small ones, V30 says at each place what holds today.
 
     **Where the type is right and the value perhaps not,** as with an index, a key that a dict may lack, or a division
     by zero, the compiler speaks where it can show a play that stops there (owner, 2026-12-30; #7927, comment 196797).
@@ -1119,9 +1123,10 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    union rules are open (rule 3.6).
 5. An operation on a union is allowed when every member supports it with a compatible result. Otherwise it gets a
    warning and is checked when the script runs where the value may be of a member that does not, and is a compile error
-   where it surely is (owner, 2026-12-29; rule 1.10). Not built: #7927; until then both are a compile error. The message
-   names the test the author needs, for example for `say reward + 1`: `'reward' may be text (string) here. Check
-   'reward' first, as in 'if reward is integer { say reward + 1 }'.`
+   where it surely is (owner, 2026-12-29; rule 1.10). Not built: #7927; until then a value that surely is of such a
+   member is a compile error, and one that may be is mostly a compile error too; rule 1.10 names places that only warn.
+   The message names the test the author needs, for example for `say reward + 1`: `'reward' may be text (string) here.
+   Check 'reward' first, as in 'if reward is integer { say reward + 1 }'.`
 
 6. A shape writes an object's property names and their types in braces wherever a type stands, as in
    `{ text: string, points: integer }[]` for a list of shaped objects. It names each property once in any order, with
@@ -1385,7 +1390,7 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    as later (#9550, comment 200704). Not built: #9550; until then nothing of this changes.
 6. A use that needs a check is a compile error when the compiler proves it invalid. When some route to it has no check,
    it gets a warning and is checked when the script runs (owner, 2026-12-29; rule 1.10). Not built: #7927; until then
-   that is a compile error too.
+   that is mostly a compile error too (rule 1.10 names places that only warn).
    A check on every route that the compiler cannot keep, because of a computed index, a possible write by a timer,
    media, or button block or a function in between, gives a compiler warning at that use and a check there when the
    script runs (rule 1.10); this holds for plain variables too. A warning about a timer, media, or button block also
