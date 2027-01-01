@@ -14,7 +14,7 @@ import type {
   StringLiteral,
 } from "../../../ast.js";
 import { ARGUMENT_KIND_RULES } from "../../../argument-kind-rules.js";
-import { FORM_OPTIONS, isChoiceAsk } from "../../../ask-options.js";
+import { FORM_OPTIONS, isChoiceAsk, writtenButtonsOf } from "../../../ask-options.js";
 import { isAnyHandleMethod } from "../../../handle-members.js";
 import { isFormFieldKind } from "../../../form-fields.js";
 import { isTimerDisplay } from "../../../handle-rules.js";
@@ -57,7 +57,6 @@ import type { KindedCall } from "../operator-table.js";
 import { propertyStep } from "../projection-steps.js";
 import {
   choiceButtons,
-  collectionLiteralOf,
   commandButton,
   fieldButton,
   fieldOptionButtons,
@@ -730,8 +729,8 @@ export const OPERAND_POSITIONS = {
     "askForm.optionBackground": buttonBackground({ file: FORM, function: "materializeForm" }),
     "askChoice.question": shown(SHOWN_TEXT),
     // (a choice ask's buttons, V30 §19, §20)
-    "askChoice.option": choice([...CHOICE_VALUES, "object", "list", "set"]),
-    "askChoice.only": { ...choice(["list", "set"]), sole: true },
+    "askChoice.option": choice([...CHOICE_VALUES, "object", "list", "set", "dict"]),
+    "askChoice.only": { ...choice(["list", "set", "dict"]), sole: true },
     "askChoice.element": choice([...CHOICE_VALUES, "object"]),
     "askChoice.label": choice([...SHOWS, "object", "list", "set"]),
     "askChoice.labelledElement": choice([...SHOWS, "object"]),
@@ -1343,10 +1342,10 @@ function writtenFields(value: Expression): ObjectLiteral["properties"] {
 
 /**
  * A choice ask's option's operands: the only option, a labelled option and each of its list's elements, or an option,
- * or each element of a list written as the option, each with its choice object's parts.
+ * or each button written in the option, each with its choice object's parts.
  */
 function choiceOperands(option: InteractionExpression["options"][number], only: boolean) {
-  const labelledList = option.value !== null && collectionLiteralOf(option.expression) !== null;
+  const labelledList = option.value !== null && writtenButtonsOf(option) !== null;
   return [
     ...(labelledList ? [pair("askChoice.label", option.expression)] : []),
     ...choiceButtons(option, only).flatMap(({ operands }) => operands),

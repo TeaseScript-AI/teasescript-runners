@@ -1,7 +1,7 @@
 // The syntax evidence of an ask, built from the source alone.
 
 import type { CallExpression, DictLiteral, Expression, InteractionExpression } from "../ast.js";
-import { isChoiceAsk } from "../ask-options.js";
+import { isChoiceAsk, writtenButtonsOf } from "../ask-options.js";
 import { staticText, unwrap } from "../expression-children.js";
 import type {
   PlaceId,
@@ -56,6 +56,7 @@ export function interactionEvidence(
     ...(expression.question === null ? {} : { asked: true as const }),
     options: expression.options.map((option): ChoiceOptionEvidence => {
       const content = unwrap(option.expression);
+      const written = writtenButtonsOf(option);
       return {
         label:
           option.value === null
@@ -68,11 +69,8 @@ export function interactionEvidence(
                   ? "integer"
                   : "number",
         content:
-          content.kind === "listLiteral" || content.kind === "setLiteral"
-            ? {
-                kind: content.kind === "listLiteral" ? "list" : "set",
-                elements: content.elements.map(element),
-              }
+          written !== null
+            ? { kind: written.kind, elements: written.elements.map(element) }
             : content.kind === "objectLiteral"
               ? { kind: "object", object: choiceObject(content) }
               : { kind: "other" },

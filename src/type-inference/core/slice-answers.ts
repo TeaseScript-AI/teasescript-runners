@@ -16,7 +16,7 @@ import {
   testedPathSteps,
   unwrap,
 } from "../../expression-children.js";
-import { isChoiceAsk } from "../../ask-options.js";
+import { isChoiceAsk, writtenButtonsOf } from "../../ask-options.js";
 import { listProperty } from "../../list-methods.js";
 import { BUILT_IN_SPEAKER_PROPERTIES, SPEAKER_FIELD_DOMAINS } from "../../speaker-terms.js";
 import { TEMPORAL_KINDS } from "../../temporal-builtins.js";
@@ -64,7 +64,6 @@ import {
   writtenNullDefault,
 } from "./check-result/conversion-operands.js";
 import { choiceErrorsAt } from "./check-result/written-buttons.js";
-import { collectionLiteralOf } from "./slice-syntax/button-operands.js";
 import {
   operandRules,
   type OperandRule,
@@ -900,7 +899,7 @@ function joinedObjects(
 }
 
 /**
- * The first option or element of a choice that is a computed choice object, or a computed list or set of them, whose
+ * The first option or element of a choice that is a computed choice object, or a computed list, set or dict of them, whose
  * `text` holds only known kinds the button cannot show (`shows`), none of them `null`; one written in place is a
  * position of the table (`askChoice.text`).
  */
@@ -926,7 +925,7 @@ function unshownChoiceText(
     return (
       (tags.includes("object") && unshown(node, ["text"])) ||
       (!inLiteral &&
-        (tags.includes("list") || tags.includes("set")) &&
+        (tags.includes("list") || tags.includes("set") || tags.includes("dict")) &&
         answers
           .valueAt(nodeOf(answers, index, node), ["element"])
           .items.some((item) => item.tag === "object") &&
@@ -936,7 +935,7 @@ function unshownChoiceText(
   for (const option of ask.options) {
     const written = unwrap(option.expression);
     if (written.kind === "objectLiteral" || buttons.operands.has(option.expression)) continue;
-    const literal = collectionLiteralOf(written);
+    const literal = writtenButtonsOf(option);
     if (literal === null) {
       if (computed(option.expression, false)) return option.expression;
       continue;
