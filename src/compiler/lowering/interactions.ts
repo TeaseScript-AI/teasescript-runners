@@ -32,7 +32,7 @@ export function* lowerShowButtonTask(
   const staticLabel = staticVisibleText(parts.label);
   if (staticLabel !== undefined && parts.background === null && parts.timeout === null) {
     const speaker = parts.speaker?.name ?? null;
-    const ui = { kind: "button", text: staticLabel, accessibleName } as const;
+    const ui = { kind: "button", buttonLabel: staticLabel, accessibleName } as const;
     if (valueWanted) return emitResultInteraction(compiler, speaker, ui, parts.span);
     compiler.instructions.push({
       kind: "interaction",
@@ -68,7 +68,7 @@ export function* lowerShowButtonTask(
   const { background, timeout } = optionTemporaries;
   const preparedUi = {
     kind: "button",
-    textTemporary: label.temporaryId,
+    buttonLabelTemporary: label.temporaryId,
     ...(background === undefined ? {} : { backgroundTemporary: background }),
     ...(timeout === undefined ? {} : { timeoutTemporary: timeout }),
     accessibleName,

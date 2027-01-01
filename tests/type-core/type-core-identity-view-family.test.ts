@@ -269,7 +269,7 @@ const CONTEXTS: readonly string[] = [
   'let r = askText "q" + @, hint: @',
   "let r = askText(@, prefill: @)",
   'let c = askChoice "q" + @, @',
-  'let y = askChoice message: "q" + @, true: @, false: "n"',
+  'let y = askBoolean "q" + @, yesText: @',
   'showButton "b" + @',
   'let b = showButton "b" + @, timeout: @',
   "showPermanentButton @ {\n  let a = @\n}",

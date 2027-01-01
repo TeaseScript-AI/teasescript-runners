@@ -102,7 +102,7 @@ test("authored payloads evaluate once in source order before pending state", asy
 test("dynamic interaction UI converts scalars once and selects from a list only through interpolation", async () => {
   const number = await played("showButton 12.5\nexit");
   // EVIDENCE: invariant: a pending button's UI holds its shown label.
-  assert.equal((uiAt(number) as { text: string }).text, "12.5");
+  assert.equal((uiAt(number) as { buttonLabel: string }).buttonLabel, "12.5");
 
   // Each interpolated list draws once and shows the element its draw selects: from this seed, `xorshift32-v1` draws
   // pick the second element of `left`, then the first of `right`.
@@ -154,7 +154,7 @@ test("static compact interactions compile long mixed unary numeric labels withou
   assert.deepEqual(compileSource(source).diagnostics, []);
   const trace = await played(source);
   // EVIDENCE: invariant: a pending button's UI holds its shown label.
-  assert.equal((uiAt(trace) as { text: string }).text, "-1");
+  assert.equal((uiAt(trace) as { buttonLabel: string }).buttonLabel, "-1");
 });
 
 test("dynamic interaction UI commits prepared text and serialized RNG only after full validation", async () => {
@@ -259,7 +259,7 @@ test("an interpolated list selection is fixed before a restore and is never reev
   // The plain play and the one restored at the button each call the host once: the label and the generator are saved.
   assert.deepEqual(plays, [1, 1]);
   // EVIDENCE: invariant: a pending button's UI holds its shown label.
-  assert.ok(["left", "2"].includes((uiAt(trace, 0) as { text: string }).text));
+  assert.ok(["left", "2"].includes((uiAt(trace, 0) as { buttonLabel: string }).buttonLabel));
   assert.equal(trace.ending, "halted");
 });
 

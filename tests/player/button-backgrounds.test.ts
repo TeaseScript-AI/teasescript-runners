@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import baseTest from "node:test";
 import { compileSource } from "../../src/compiler.js";
 import {
-  BUTTON_TEXT_MESSAGE,
   buttonBackgroundMessage,
-  buttonPropertyMessage,
   CHOICE_TEXT_MESSAGE,
   choicePropertyMessage,
 } from "../../src/choice-rules.js";
@@ -19,10 +17,7 @@ import {
   selectPlayerRuntimeChoice,
   submitPlayerRuntimeComposer,
 } from "../../player/runtime/runtime-adapter.js";
-import {
-  playerRuntimeForeground,
-  playerRuntimePermanentButtons,
-} from "../../player/runtime/runtime-view.js";
+import { playerRuntimeForeground } from "../../player/runtime/runtime-view.js";
 import {
   buildOfPlan,
   generatedStart,
@@ -76,64 +71,6 @@ test("authored CSS backgrounds cross source, runtime, adapter and checkpoint for
     );
     assert.equal(activated.state.status, "halted");
   }
-});
-
-/** `button`, as written after either command, in a script of its own after `before`. */
-const commands = (button: string, before = ""): readonly string[] => [
-  `${before}showButton ${button}\nexit`,
-  `${before}showPermanentButton ${button} { say "Clicked." }\nwait 1 s\nexit`,
-];
-
-test("showButton and showPermanentButton take a text or a button object, whose own colour wins, also restored", async () => {
-  const held = 'let held = { text: "Stop", background: "gold" }\n';
-  const palette = '{ day: "gold", night: "navy" }.day';
-  const cases: readonly (readonly [readonly string[], label: string, colour: string | null])[] = [
-    // (`showButton`'s text and colour: the test above)
-    [commands('"Stop", background: "firebrick"').slice(1), "Stop", "firebrick"],
-    [commands('{ text: "Stop", background: "#336699" }'), "Stop", "#336699"],
-    [commands("{ text: 5 }"), "5", null],
-    [commands('held, background: "firebrick"', held), "Stop", "gold"],
-    [commands(`"Stop", background: ${palette}`), "Stop", "gold"],
-  ];
-  for (const [sources, label, colour] of cases)
-    for (const source of sources) {
-      const permanent = source.includes("showPermanentButton");
-      const { held: build, session } = await generatedStart(source);
-      const restored = restoredFrom(build, createPlayerRuntimeRestorePoint(session));
-      for (const shown of [session, restored]) {
-        const foreground = playerRuntimeForeground(shown);
-        assert.equal(foreground?.kind === "show-button", !permanent, source);
-        const face =
-          foreground?.kind === "show-button"
-            ? foreground
-            : playerRuntimePermanentButtons(shown.state)[0];
-        assert.deepEqual(
-          [face?.label, face?.authoredFill],
-          [label, colour === null ? undefined : normalizeColor(colour)],
-          source,
-        );
-      }
-    }
-});
-
-test("a button object that a variable brings warns, and stops the script in the words of the compile error", async () => {
-  for (const [button, message] of [
-    ['{ text: "Go", background: 5 }', buttonBackgroundMessage("5")],
-    ['{ text: "Go", value: 1 }', buttonPropertyMessage("value")],
-  ])
-    for (const source of commands("held", `let held = ${button}\n`)) {
-      assert.deepEqual(
-        compileSource(source).diagnostics.map(({ code, severity }) => [code, severity]),
-        [["TSV078", "warning"]],
-        source,
-      );
-      const { session } = await generatedStart(source);
-      assert.deepEqual(
-        [session.state.failure?.code, session.state.failure?.message],
-        ["TSR052", message],
-        source,
-      );
-    }
 });
 
 test("computed choice objects preserve source evaluation order, typed matching and captured colours", async () => {
@@ -190,7 +127,7 @@ test("invalid and transparent authored backgrounds fail statically or before pub
     );
     assert.ok(rule(diagnostics[0]!.message), `${source}: ${diagnostics[0]!.message}`);
   };
-  const background = buttonBackgroundMessage("").split(", but")[0]!;
+  const background = buttonBackgroundMessage(null).slice(0, -1);
   for (const colour of [
     "transparent",
     "#1234",
@@ -201,19 +138,14 @@ test("invalid and transparent authored backgrounds fail statically or before pub
     "rood",
   ]) {
     const literal = JSON.stringify(colour);
-    // (one colour for the permanent button: the check of the colour itself is shared)
-    const permanent = (source: string) => (colour === "rood" ? [source] : []);
     for (const source of [
       `showButton "Continue", background: ${literal}\nexit`,
-      ...permanent(`showPermanentButton { text: "Stop", background: ${literal} } { exit }\nexit`),
-      `let answer = askChoice [{ text: "Yes", background: ${literal} }]\nexit`,
+      `let answer = askChoice { text: "Yes", background: ${literal} }\nexit`,
     ])
       refused(source, (message) => message.startsWith(background));
-    const fill = `function fill { return ${literal} }\n`;
     for (const source of [
-      `${fill}showButton "Continue", background: fill()\nexit`,
-      ...permanent(`${fill}showPermanentButton "Stop", background: fill() { exit }\nexit`),
-      `${fill}let answer = askChoice [{ text: "Yes", background: fill() }]\nexit`,
+      `let fill = ${literal}\nshowButton "Continue", background: fill\nexit`,
+      `let fill = ${literal}\nlet answer = askChoice { text: "Yes", background: fill }\nexit`,
     ]) {
       const { held, session } = await generatedStart(source);
       assert.equal(session.state.status, "failed", source);
@@ -222,83 +154,10 @@ test("invalid and transparent authored backgrounds fail statically or before pub
     }
   }
   for (const [source, rule] of [
-    ['let answer = askChoice [{ background: "red" }]\nexit', CHOICE_TEXT_MESSAGE],
-    ['let answer = askChoice [{ text: "Yes", typo: "red" }]\nexit', choicePropertyMessage("typo")],
-    ['showButton { background: "red" }\nexit', BUTTON_TEXT_MESSAGE],
-    [
-      'showPermanentButton { text: "Stop", value: 1 } { exit }\nexit',
-      buttonPropertyMessage("value"),
-    ],
+    ['let answer = askChoice { background: "red" }\nexit', CHOICE_TEXT_MESSAGE],
+    ['let answer = askChoice { text: "Yes", typo: "red" }\nexit', choicePropertyMessage("typo")],
   ] as const)
     refused(source, (message) => message === rule);
-});
-
-test("a button that the source shows to be wrong is an error at the part to blame, in whichever ask or command", () => {
-  const clear = (shown: string) => buttonBackgroundMessage(`text (string) "${shown}"`);
-  const form = (fields: string, rest = "") => `let a = askForm("Q", fields: ${fields}${rest})`;
-  const lists = 'texts: ["A", "B"], prefill: [true, false]';
-  const cases: readonly (readonly [source: string, at: string, message: string])[] = [
-    // (each place whose buttons an ask gives; `showButton`, `showPermanentButton` and a list's choice: the test above)
-    [
-      'let a = askChoice one: { text: "Go", value: 1 }, two: "Other"',
-      "1",
-      "This choice option has two values, one before ':' and one in its value property. Keep one.",
-    ],
-    [
-      form("{ on: true }", ', submit: { text: "Go", value: 1 }'),
-      "1",
-      `askForm submit: ${buttonPropertyMessage("value")}`,
-    ],
-    [
-      form("{ on: true }", ', cancel: { text: "Back", background: "clear" }'),
-      '"clear"',
-      `askForm cancel: ${clear("clear")}`,
-    ],
-    [
-      `let a = askBooleans("Q", ${lists}, cancel: { background: "red" })`,
-      '{ background: "red" }',
-      `askBooleans cancel: ${BUTTON_TEXT_MESSAGE}`,
-    ],
-    [
-      form('{ level: [{ text: "Low", hint: 1 }, { text: "High" }] }'),
-      "1",
-      `askForm field 'level': ${choicePropertyMessage("hint")}`,
-    ],
-    [
-      form('dict{level: { options: [{ background: "red" }, { text: "High" }] }}'),
-      '{ background: "red" }',
-      `askForm field 'level': ${CHOICE_TEXT_MESSAGE}`,
-    ],
-    [
-      form('{ on: { value: true, background: "clear" } }'),
-      '"clear"',
-      `askForm field 'on': ${clear("clear")}`,
-    ],
-    // (a colour that the compiler works out)
-    [
-      form(
-        '{ on: { options: [{ value: true, text: "On" }, { value: false, text: "Off", background: "cl" + "ear" }] } }',
-      ),
-      '"cl" + "ear"',
-      `askForm field 'on': ${clear("clear")}`,
-    ],
-    ['showButton "Go", background: "cl" + "ear"', '"cl" + "ear"', clear("clear")],
-    ['const c = "clear"\nshowButton "Go", background: c', "c", clear("clear")],
-    // (one error for each button, its other property first and then its own colour)
-    ['showButton { text: "Go", background: "x", hint: 1 }', "1", buttonPropertyMessage("hint")],
-    ['showButton { text: "Go", background: "x" }, background: "y"', '"x"', clear("x")],
-    ['showButton { text: "Go", background: "red" }, background: "y"', '"y"', clear("y")],
-  ];
-  for (const [source, at, message] of cases)
-    assert.deepEqual(
-      compileSource(`${source}\nexit`).diagnostics.map((found) => [
-        found.code,
-        source.slice(found.span.start.offset, found.span.end.offset),
-        found.message,
-      ]),
-      [["TSV029", at, message]],
-      source,
-    );
 });
 
 test("plan validation rejects an invalid background temporary", () => {

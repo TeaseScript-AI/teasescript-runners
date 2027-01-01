@@ -5,7 +5,7 @@
 /** A value or a line: before the mistake, wrong, right, behind it. The last of each list is right. */
 const CONDITION = [
   ["(true", "]", ")", ""],
-  ['((askForm "Q?", ', "yes", "fields", ": { y: 1 }).y > 0)"],
+  ['(askBoolean "Q?", ', "yes", "yesText", ': "Y")'],
   ["(max(1, ", "", "0", ") > 0)"],
   ["(max(1, 2", "", ")", " > 0)"],
   ["true"],

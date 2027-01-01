@@ -669,7 +669,6 @@ export function validateInstruction(
         !hasExactKeys(value, [
           "kind",
           "text",
-          "background",
           "persist",
           "handlerFunctionId",
           "captures",
@@ -683,8 +682,6 @@ export function validateInstruction(
         );
       }
       validateExpression(value.text, `${path}.text`, errors, false, temporaryCount);
-      if (value.background !== null)
-        validateExpression(value.background, `${path}.background`, errors, false, temporaryCount);
       validateFunctionId(value.handlerFunctionId, `${path}.handlerFunctionId`, functionIds, errors);
       validateHandlerCaptures(value.captures, true, path, errors);
       if (value.destinationTemporary !== null) {

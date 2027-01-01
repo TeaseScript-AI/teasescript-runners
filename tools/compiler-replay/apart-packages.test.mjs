@@ -119,7 +119,8 @@ test("apart-packages makes each package that a replay's evidence has apart again
         encoding: "utf8",
         env: { ...env, ...more },
       });
-      assert.doesNotMatch(ran.stdout, PRIVATE);
+      // (this test's own folder, whose path can hold any digits: a queue job's number)
+      assert.doesNotMatch(ran.stdout.replaceAll(home, ""), PRIVATE);
       return ran;
     };
     const asked = ["--areas", "", "--no-checks", "--two-trees", "--package-shards", "1"];

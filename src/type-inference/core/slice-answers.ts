@@ -40,7 +40,6 @@ import {
   expressionTypes,
   knownNumber,
   knownText,
-  programValues,
   writtenValues,
 } from "./check-result/check-result.js";
 import { nullUseReads } from "./check-result/null-reads.js";
@@ -49,7 +48,7 @@ import { mayRunAt, nodeOf, SliceIndex, SLICE_DEPTH } from "./check-result/slice-
 import { closedType, pastValueDepth, VALUE_DEPTH } from "./contract-descriptors.js";
 import type { CoreDiagnostic } from "./result.js";
 import { oneType } from "./consumers/kinds.js";
-import { makeItem, REASON, type Item, type ItemTag, unknownNull, withoutMissing } from "./items.js";
+import { REASON, type Item, type ItemTag, unknownNull, withoutMissing } from "./items.js";
 import { type RunCheck, runCheckedWarning } from "./messages/run-checked.js";
 import { declaredProperty, selectsElement } from "./method-categories.js";
 import { tagBits } from "./narrowing/kind-bits.js";
@@ -962,18 +961,11 @@ function* runCheckedOperands(
     index,
     () => expressionTypes(answers, index),
     writtenValues,
-    () => programValues(answers, index),
   );
   for (const [position, operand] of positionsOf(node)) {
     const rule = rules[position];
     if (errors.has(operand) || base64LetDefault(answers, index, node, position, operand)) continue;
     if (buttonErred(answers, index, position, operand)) continue;
-    // (an only option that may give no buttons, which nothing shows: the ask checks it as it opens)
-    if (rule !== undefined && soleOption(answers, index, operand, rule)?.answer === "unsure") {
-      const outside = fromOutside(answers, index, node, position, operand, rule);
-      yield { operand, position, outside: outside ?? { check: "type", value: operand } };
-      continue;
-    }
     const answered = nulls.answers.get(operand);
     if (answered === "error") continue;
     if (answered !== undefined) {
@@ -981,9 +973,7 @@ function* runCheckedOperands(
       continue;
     }
     if (rule === undefined || !operandAdmitted(answers, index, node, position, operand, rule)) {
-      // (an only option that is not shown to give no buttons: the ask checks it as it opens)
-      const checked = rule?.sole === true && soleOption(answers, index, operand, rule) !== null;
-      yield { operand, position, outside: checked ? { check: "type", value: operand } : null };
+      yield { operand, position, outside: null };
       continue;
     }
     const outside = fromOutside(answers, index, node, position, operand, rule);
@@ -1091,15 +1081,13 @@ function onlyNull(
     return null;
   const takes = liftedDomain(answers, index, node, position, rule);
   const whole = takesWholeAlone(node, takes, rule.elements);
-  const left = soleOption(answers, index, operand, rule)?.bounds ?? null;
   if (
     takes.includes("null") ||
     operandAdmitted(answers, index, node, position, operand, rule) ||
-    (left === null && kindsFit(answers, index, operand, takes, whole))
+    kindsFit(answers, index, operand, takes, whole)
   )
     return null;
   const items =
-    left?.map((tag) => makeItem(tag, null, { cert: "pos" })) ??
     answers.writtenUnionAt(nodeOf(answers, index, operand)) ??
     judgedItems(answers, index, operand, []);
   const item = items.find(({ tag }) => tag === "null");
@@ -1107,30 +1095,9 @@ function onlyNull(
   return item === undefined ||
     fits.length === 0 ||
     misfits(fits, takes, whole).length > 0 ||
-    (left === null && !placeFits(answers, index, operand, [], takes, whole))
+    !placeFits(answers, index, operand, [], takes, whole)
     ? null
     : { item, fits, takes, rule };
-}
-
-/** The answer at the only option of an `askChoice`, whose rule says so (`OperandRule.sole`); else `null`. */
-function soleOption(
-  answers: Answers,
-  index: SliceIndex,
-  operand: Expression,
-  rule: OperandRule | undefined,
-): ReturnType<Answers["soleOption"]> {
-  return rule?.sole === true ? answers.soleOption(nodeOf(answers, index, operand)) : null;
-}
-
-/** Whether every kind the written type of an only option leaves it after the tests at its read fits its row. */
-function testsLeaveFits(
-  answers: Answers,
-  index: SliceIndex,
-  operand: Expression,
-  rule: OperandRule,
-): boolean {
-  const left = soleOption(answers, index, operand, rule)?.bounds ?? [];
-  return left.length > 0 && left.every((kind) => rule.takes.includes(kind));
 }
 
 /**
@@ -1184,7 +1151,6 @@ function fromOutside(
 ): RunCheck | null {
   if (
     writtenNull(rule, operand) ||
-    testsLeaveFits(answers, index, operand, rule) ||
     (node.kind === "callExpression" && givesDefault(node, position)) ||
     mayRunAt(answers, index, index.site(operand), operand) === false
   )
@@ -1480,8 +1446,7 @@ function domainAt(
 
 /**
  * The kinds a row's lift leaves to the run: `domainAt`'s, but a whole number alone at `round`'s `decimals:` (V30 §12),
- * whose run cannot tell another call's `number` from an `integer`; its row admits a `number` its own use judges; and
- * an object too at a command's button (`buttonObject`), whose parts the run checks.
+ * whose run cannot tell another call's `number` from an `integer`; its row admits a `number` its own use judges.
  */
 function liftedDomain(
   answers: Answers,
@@ -1490,9 +1455,9 @@ function liftedDomain(
   position: string,
   rule: OperandRule,
 ): readonly ItemTag[] {
-  if (position === "round.decimals") return ["integer"];
-  const takes = domainAt(answers, index, node, position, rule);
-  return rule.buttonObject === true ? [...takes, "object"] : takes;
+  return position === "round.decimals"
+    ? ["integer"]
+    : domainAt(answers, index, node, position, rule);
 }
 
 /**
@@ -1742,7 +1707,6 @@ function operandAdmitted(
 ): boolean {
   if (rule.form !== undefined && !rule.form(operand)) return false;
   if (writtenNull(rule, operand)) return true;
-  if (testsLeaveFits(answers, index, operand, rule)) return true;
   // (a form button's label: only one `labelProved` proves text, whatever the default rule would admit, #5749)
   if (rule.label !== undefined) return labelProved(answers, index, operand, rule.takes, rule.label);
   // (a conversion's value by the kinds that reach it, V30 §13: beside a `default:` proved of its row's kinds, one whose

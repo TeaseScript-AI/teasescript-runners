@@ -248,7 +248,7 @@ const CONSUMER_CASES: typeof CASES = [
   ["an argument", 'let raw = hostValue\nsay "abc".contains(raw.part)\nexit\n', ["raw", "raw.part"]],
   [
     "an operand that may be null",
-    'let maybe = "ok"\nif askChoice("Clear?") { maybe = null }\nlet box = {v: maybe}\nlet n = box.v + "x"\nexit\n',
+    'let maybe = "ok"\nif askBoolean("Clear?") { maybe = null }\nlet box = {v: maybe}\nlet n = box.v + "x"\nexit\n',
     ["box.v"],
   ],
   ["an element", "let xs = [hostValue]\nsay xs[0].v.w\nexit\n", ["xs.element", "xs.element.v"]],

@@ -74,6 +74,10 @@ test("a missing speaker after 'as' is TSP029 in every form", () => {
       source,
     );
   assert.deepEqual(diagnostics("speaker")[0]?.[0], "TSP003");
+  // The parser rejects a choice without options before the name pass runs.
+  assert.deepEqual(diagnostics("let pick = askChoice"), [
+    ["TSP030", "Expected at least one choice option."],
+  ]);
 });
 
 test("a name that a literal gives twice has one text in both passes", () => {
@@ -358,7 +362,7 @@ test("min or max of one value that is not a list fails at run time with the comp
 
 test("a speaker property that a read may miss has one text", () => {
   // Its block does not declare it, on a way that may run: the type checker.
-  assert.deepEqual(diagnostics('speaker anna { }\nif askChoice("Talk?") { say anna.mood }'), [
+  assert.deepEqual(diagnostics('speaker anna { }\nif askBoolean("Talk?") { say anna.mood }'), [
     [
       "TSV043",
       "Speaker 'anna' has no custom properties, so it has no 'mood'. Give 'mood' a start value in the 'global speaker anna' block.",
@@ -367,7 +371,7 @@ test("a speaker property that a read may miss has one text", () => {
   const copy =
     "'player' may not have property 'firstName' here. If it does not, the Tease stops with an error at this line. Copy the player profile before this line, as in 'player.copyFrom(playerProfile)' at the start of the script, or assign 'player.firstName' first.";
   assert.deepEqual(
-    diagnostics('if askChoice("Talk?") { player.firstName = "Sam" }\nsay player.firstName'),
+    diagnostics('if askBoolean("Talk?") { player.firstName = "Sam" }\nsay player.firstName'),
     [["TSV043", copy]],
   );
   // Given through a value that may be one of two, which no assignment before the line makes certain for each (#6576).
