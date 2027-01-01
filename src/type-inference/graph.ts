@@ -211,7 +211,7 @@ export interface ContractRef {
 }
 
 /**
- * What the source says about an ask beyond its operands' types, collected without reading any type: a choice ask's
+ * What the source says about an ask beyond its operands' types, collected without reading any type: an `askChoice`'s
  * labels before `:`, which its options return, and the places of a written list's, set's or choice object's buttons;
  * an `askForm`'s fields or dict entries written in place (`FormFieldEvidence`, else `null`) and whether it may be
  * cancelled, or a dict of toggles; whether an `askImage` may be skipped: its `allowSkip:` given and not `false` (V30 §20).
@@ -266,7 +266,7 @@ export interface ChoiceObjectEvidence {
   readonly text: PlaceId | null;
 }
 
-/** A choice ask's option: the kind of its written label, and what its expression is. */
+/** An `askChoice` option: the kind of its written label, and what its expression is. */
 export interface ChoiceOptionEvidence {
   /** The kind of the label written before `:`, which the button returns: a name is text, a literal keeps its kind. */
   readonly label: "string" | "integer" | "number" | "boolean" | null;

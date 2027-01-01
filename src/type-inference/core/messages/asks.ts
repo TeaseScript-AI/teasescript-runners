@@ -1,4 +1,3 @@
-import { ASK_NAMES } from "../../../language-facts.js";
 import type { BinaryExpression, Expression, InteractionExpression, Program } from "../../../ast.js";
 import { askArguments, isAsk } from "../../../capture-call.js";
 import { expressionParts } from "../../../expression-children.js";
@@ -41,17 +40,15 @@ export interface ProgramAsks {
  * they are not known here.
  */
 const COMPARED: Readonly<Partial<Record<AskKind, string>>> = {
-  text: `(${ASK_NAMES.text} "Name?") == "Ada"`,
-  password: `(${ASK_NAMES.password} "Code?") == hashText("rose")`,
-  number: `(${ASK_NAMES.number} "How many?") > 0`,
-  integer: `(${ASK_NAMES.integer} "How many?") > 0`,
+  text: `(askText "Name?") == "Ada"`,
+  password: `(askPassword "Code?") == hashText("rose")`,
+  number: `(askNumber "How many?") > 0`,
+  integer: `(askInteger "How many?") > 0`,
 };
 export const comparedAsk = (ask: CompactAsk): string | null => COMPARED[ask.kind] ?? null;
 /** The same for an ask that `operator` joins with another: only an answer of true or false can be joined as it is. */
 export const joinedAsks = (ask: CompactAsk, operator: string): string | null =>
-  ask.kind === "boolean"
-    ? `(${ASK_NAMES.boolean} "Ready?") ${operator} (${ASK_NAMES.boolean} "Sure?")`
-    : null;
+  ask.kind === "boolean" ? `(askChoice "Ready?") ${operator} (askChoice "Sure?")` : null;
 
 /** The operators whose result is true or false; any other, as in `"Hi " + name`, can make the question itself. */
 const CONDITIONS: ReadonlySet<string> = new Set(["==", "!=", "<", "<=", ">", ">=", "and", "or"]);
