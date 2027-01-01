@@ -148,8 +148,9 @@ export function oneType(kinds: readonly ItemTag[]): boolean {
 export function answerRead(
   walk: Consumers,
   value: PlaceId,
+  path: readonly string[] = [],
 ): { readonly kinds: ItemTag[]; readonly stopped: boolean } {
-  const items = withoutEmpty(walk.run(walk.pass.contract.contractOfValueAt(value, [])));
+  const items = withoutEmpty(walk.run(walk.pass.contract.contractOfValueAt(value, path)));
   return {
     kinds: kindsInOrder(
       new Set(

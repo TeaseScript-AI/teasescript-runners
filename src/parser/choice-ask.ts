@@ -1,5 +1,5 @@
 import type { Expression, InteractionChoiceOption } from "../ast.js";
-import { CHOICE_OPTIONS } from "../ask-options.js";
+import { CHOICE_OPTIONS, type ChoiceCommand } from "../ask-options.js";
 import { staticText, unwrap } from "../expression-children.js";
 import { KEYWORD_TOKENS, isIdentifierPart, isIdentifierStart } from "../language-facts.js";
 import { parseChild, type ParseTask } from "../parse-continuation.js";
@@ -8,20 +8,21 @@ import { TokenKind, type Token } from "../token.js";
 import { askOptionAt, mayNameEnclosingPart } from "./ask-surroundings.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { numberLiteral } from "./literals.js";
-import { CHOICE_OTHER_VALUE, CHOICE_VALUE_FIRST } from "./name-and-value.js";
+import { choiceOtherValue, choiceValueFirst } from "./name-and-value.js";
 import { adviseBoundedSay } from "./say.js";
 import type { Parser } from "./statement-parser.js";
 import { copySpan, isExpressionStart, isWord, spanFrom } from "./tokens.js";
 
-// What an `askChoice` reads after its speaker and its mode (V30 §19, §20): its buttons, and around them its question
-// and its `prefill:`.
+// What `askChoice` and `askChoices` read after their speaker and mode (V30 §19, §20): the buttons, and around them the
+// question and the `prefill:`.
 
-const PREFILL_LAST =
-  "askChoice takes one 'prefill:', after its options, as in 'askChoice 5, 10, prefill: 10'.";
-const ONE_MESSAGE = `askChoice takes one 'message:', before or after all its options, as in 'askChoice "Soft", "Hard", message: "How?"'.`;
+const prefillLast = (command: ChoiceCommand): string =>
+  `${command} takes one 'prefill:', after its options, as in '${command} 5, 10, prefill: ${command === "askChoice" ? "10" : "[10]"}'.`;
+const oneMessage = (command: ChoiceCommand): string =>
+  `${command} takes one 'message:', before or after all its options, as in '${command} "Soft", "Hard", message: "How?"'.`;
 
 type ChoiceName = (typeof CHOICE_OPTIONS)[number];
-/** What an `askChoice` is made of: its buttons, next to each other, and its two settings. */
+/** What a choice ask is made of: its buttons, next to each other, and its two settings. */
 type ChoicePart = "options" | ChoiceName;
 
 /**
@@ -42,7 +43,7 @@ interface ChoiceParts {
   readonly options: readonly InteractionChoiceOption[];
   readonly question: Expression | null;
   readonly prefill: Expression | null;
-  /** Whether the choice shows the default yes/no buttons, as it writes no option of its own. */
+  /** Whether the choice writes no button of its own: `askChoice` then shows the default yes/no buttons. */
   readonly yesNo: boolean;
   /** Where the last part read ends, or the `)`; `null` where nothing was read. */
   readonly end: SourceSpan | null;
@@ -50,61 +51,56 @@ interface ChoiceParts {
   readonly failed: boolean;
 }
 
+/** The choice ask that is read, its command the token at `commandIndex`. */
+interface ChoiceHead {
+  readonly command: ChoiceCommand;
+  readonly commandIndex: number;
+  /** With a mode, which shows the question. */
+  readonly needsQuestion: boolean;
+}
+
 /** The parts in the parentheses that open here: those of the compact form, which `)` ends. */
-export function* parseBoundedChoiceParts(
-  parser: Parser,
-  commandIndex: number,
-  needsQuestion: boolean,
-): ParseTask<ChoiceParts> {
+export function* parseBoundedChoiceParts(parser: Parser, head: ChoiceHead): ParseTask<ChoiceParts> {
   const opener = parser.current;
   parser.advance();
   parser.shared.partGroups.set(opener, "call");
   parser.skipNewlines();
-  const parts = yield* parseChild(readChoiceParts(parser, commandIndex, true, needsQuestion));
+  const parts = yield* parseChild(readChoiceParts(parser, head, true));
   parser.skipNewlines();
   if (parser.match(TokenKind.RightParenthesis))
     return { ...parts, end: copySpan(parser.previous().span) };
   parser.reportMissingCloser(
     parserDiagnosticCode.expectedDelimiter,
-    "Expected ')' after the options of askChoice.",
+    `Expected ')' after the options of ${head.command}.`,
     opener,
   );
   return parts;
 }
 
-/** The parts of a compact `askChoice`, whose command is the token at `commandIndex`. */
-export function parseChoiceParts(
-  parser: Parser,
-  commandIndex: number,
-  needsQuestion: boolean,
-): ParseTask<ChoiceParts> {
-  return readChoiceParts(parser, commandIndex, false, needsQuestion);
+/** The parts of a compact choice ask. */
+export function parseChoiceParts(parser: Parser, head: ChoiceHead): ParseTask<ChoiceParts> {
+  return readChoiceParts(parser, head, false);
 }
 
 /** How the choice that is read is written, for what an error says about it. */
-interface ChoiceForm {
-  readonly commandIndex: number;
+interface ChoiceForm extends ChoiceHead {
   /** In parentheses, which hold only parts of the choice. */
   readonly bounded: boolean;
-  /** With a mode, which shows the question. */
-  readonly needsQuestion: boolean;
   /** Whether a name after the first button may belong to what surrounds the ask. */
   readonly mayNameOther: () => boolean;
 }
 
 function* readChoiceParts(
   parser: Parser,
-  commandIndex: number,
+  head: ChoiceHead,
   bounded: boolean,
-  needsQuestion: boolean,
 ): ParseTask<ChoiceParts> {
   const options: InteractionChoiceOption[] = [];
   const form: ChoiceForm = {
-    commandIndex,
+    ...head,
     bounded,
-    needsQuestion,
     mayNameOther: () =>
-      options.length > 0 && !bounded && mayNameEnclosingPart(parser, commandIndex),
+      options.length > 0 && !bounded && mayNameEnclosingPart(parser, head.commandIndex),
   };
   const written: ChoicePart[] = [];
   const errors = parser.diagnostics.length;
@@ -134,7 +130,11 @@ function* readChoiceParts(
     const part = name ?? "options";
     if (name !== null && !nextChoiceParts(written).includes(name)) {
       failed = true;
-      parser.reportSpan(parserDiagnosticCode.unsupportedInteractionForm, NAME_RULES[name], start);
+      parser.reportSpan(
+        parserDiagnosticCode.unsupportedInteractionForm,
+        NAME_RULES[name](head.command),
+        start,
+      );
       parser.skipInteractionRest();
       break;
     }
@@ -155,7 +155,8 @@ function* readChoiceParts(
       );
     if (failed || separator.span === null) break;
   }
-  const lone = question === null && !failed ? loneText(options) : null;
+  const lone =
+    head.command === "askChoice" && question === null && !failed ? loneText(options) : null;
   if (failed || (options.length > 0 && lone === null))
     return { options, question, prefill, yesNo: false, end, failed };
   return { options: [], question: question ?? lone, prefill, yesNo: true, end, failed };
@@ -247,7 +248,7 @@ function readChoiceSeparator(
   button: Button | null,
   faulty: boolean,
 ): { readonly span: SourceSpan | null; readonly failed: boolean } {
-  const { commandIndex, bounded, mayNameOther } = form;
+  const { command, commandIndex, bounded } = form;
   const next = nextChoiceParts(written);
   // Inside delimiters the `,` may also start the next line.
   const offset = parser.offsetAfterComma();
@@ -257,14 +258,14 @@ function readChoiceSeparator(
     if (parser.check(TokenKind.KeywordAs))
       parser.reportSpan(
         parserDiagnosticCode.unsupportedInteractionForm,
-        LATE_SPEAKER,
+        lateSpeaker(command),
         parser.peek().span,
       );
     else
       parser.reportSpan(
         parserDiagnosticCode.expectedChoiceSeparator,
         button !== null
-          ? choiceSeparatorMessage(parser, button, mayNameOther)
+          ? choiceSeparatorMessage(parser, form, button)
           : `Expected ${next.length === 0 ? "" : "',' or "}the end of the statement after the ${written.at(-1) === "prefill" ? "prefill value" : "question"}.`,
         parser.peek().span,
       );
@@ -275,7 +276,7 @@ function readChoiceSeparator(
   if (faulty) parser.recordUnreadComma(comma);
   else {
     const value = next.includes("options") ? "options" : null;
-    parser.recordComma(commandIndex, { command: "askChoice", next, value });
+    parser.recordComma(commandIndex, { command, next, value });
   }
   if (next.includes("options") || askOptionAt(parser, offset, CHOICE_OPTIONS) !== null) {
     if (!bounded && atChoiceValue(parser, offset))
@@ -286,7 +287,7 @@ function readChoiceSeparator(
   const part = partAfter(parser, comma);
   const late = part !== null && parser.tokens[part]!.kind === TokenKind.KeywordAs;
   const { told, offer } = late
-    ? { told: LATE_SPEAKER, offer: null }
+    ? { told: lateSpeaker(command), offer: null }
     : faulty
       ? { told: UNFINISHED_PART, offer: null }
       : refusedPart(parser, form, comma, part, written, next);
@@ -305,7 +306,8 @@ function readChoiceSeparator(
   return { span: null, failed: true };
 }
 
-const LATE_SPEAKER = "The 'as speaker' clause must appear immediately after 'askChoice'.";
+const lateSpeaker = (command: ChoiceCommand): string =>
+  `The 'as speaker' clause must appear immediately after '${command}'.`;
 const OPTION_AFTER_COMMA = "Expected a choice option after ','.";
 /** What the errors at a `,` say where nobody knows what it belongs to. */
 export const UNFINISHED_PART = "Finish the part before this ',' first.";
@@ -339,21 +341,26 @@ export interface ChoiceAdvice {
  */
 function refusedPart(
   parser: Parser,
-  { bounded, commandIndex, needsQuestion }: ChoiceForm,
+  { command, bounded, commandIndex, needsQuestion }: ChoiceForm,
   comma: number,
   part: number | null,
   written: readonly ChoicePart[],
   [name]: readonly ChoicePart[],
 ): { readonly told: string; readonly offer: Omit<ChoiceAdvice, "choice"> | null } {
   if (part === null) {
-    // The buttons are one part, so another one stands right before the setting that follows them. One alone would take the
-    // place of the default yes/no buttons.
+    // The buttons are one part, so another one stands right before the setting that follows them. One alone would take
+    // the place of `askChoice`'s default yes/no buttons.
     const place = `before '${written[written.indexOf("options") + 1]}:'.`;
     const button = written.includes("options")
       ? `To add a button, write it ${place}`
-      : `For buttons of your own, write them ${place}`;
+      : command === "askChoice"
+        ? `For buttons of your own, write them ${place}`
+        : `Write its buttons ${place}`;
     if (name === undefined)
-      return { told: `Remove this ',': askChoice takes nothing more here. ${button}`, offer: null };
+      return {
+        told: `Remove this ',': ${command} takes nothing more here. ${button}`,
+        offer: null,
+      };
     if (needsQuestion && name === "message")
       return {
         told: `This mode needs a question. Put parentheses around the inner command before adding the question to the choice. ${button}`,
@@ -371,7 +378,7 @@ function refusedPart(
     const { lexeme } = parser.tokens[part]!;
     const around =
       !bounded && mayNameEnclosingPart(parser, commandIndex)
-        ? ` If '${lexeme}:' belongs to what stands around the askChoice, end the askChoice with parentheses, as in 'askChoice("Soft", "Hard")'.`
+        ? ` If '${lexeme}:' belongs to what stands around the ${command}, end the ${command} with parentheses, as in '${command}("Soft", "Hard")'.`
         : "";
     const button = `A button with the value '${lexeme}' stands beside the other buttons.`;
     if (name === undefined)
@@ -383,14 +390,14 @@ function refusedPart(
   }
   const told =
     written.at(-1) === "prefill"
-      ? (parser.numberWithComma(comma + 1, PREFILL_LAST) ?? PREFILL_LAST)
-      : ONE_MESSAGE;
+      ? (parser.numberWithComma(comma + 1, prefillLast(command)) ?? prefillLast(command))
+      : oneMessage(command);
   return { told, offer: null };
 }
 
-const NAME_RULES: Readonly<Record<ChoiceName, string>> = {
-  message: ONE_MESSAGE,
-  prefill: PREFILL_LAST,
+const NAME_RULES: Readonly<Record<ChoiceName, (command: ChoiceCommand) => string>> = {
+  message: oneMessage,
+  prefill: prefillLast,
 };
 
 /** Takes the `,` here, which inside delimiters may start the next line, and the line breaks after it. */
@@ -417,8 +424,8 @@ function atChoiceEnd(parser: Parser): boolean {
 }
 
 /**
- * Whether a first part starts here, a value or a name and its `:`. An `askChoice` without one asks yes or no, and what
- * follows belongs to the text around it, as in `if askChoice {`, `[askChoice, 5]` and `askChoice and ready`.
+ * Whether a first part starts here, a value or a name and its `:`. Without one the choice ends here, and what follows
+ * belongs to the text around it, as in `if askChoice {`, `[askChoice, 5]` and `askChoice and ready`.
  */
 function atFirstPart(parser: Parser): boolean {
   return (
@@ -459,8 +466,8 @@ function isRefusedChoiceValue(parser: Parser): boolean {
  */
 function choiceSeparatorMessage(
   parser: Parser,
+  { command, mayNameOther }: ChoiceForm,
   { value, expression }: Button,
-  mayNameOther: () => boolean,
 ): string {
   const afterNext = parser.peek(1).kind;
   if (
@@ -474,18 +481,22 @@ function choiceSeparatorMessage(
     return "Expected ',' or the end of the statement after a choice option.";
   // Before a `:` the option read as a button's text may be its value.
   return expression.kind === "stringLiteral"
-    ? quotedChoiceValueMessage(parser, expression)
-    : CHOICE_OTHER_VALUE;
+    ? quotedChoiceValueMessage(parser, command, expression)
+    : choiceOtherValue(command);
 }
 
 /** The error for a button's value in quotes: the name without them, or a button object where the text is no name. */
-function quotedChoiceValueMessage(parser: Parser, value: Expression): string {
+function quotedChoiceValueMessage(
+  parser: Parser,
+  command: ChoiceCommand,
+  value: Expression,
+): string {
   const text = staticText(value);
   const named = text !== undefined && isChoiceValueName(text);
   // Before a number, the text in quotes may be the button's, as in `askChoice "Slow": 1`. Before a variable it may be,
   // too, but that one in front of the `:` would give its name.
   if (parser.peek(parser.peek(1).kind === TokenKind.Minus ? 2 : 1).kind === TokenKind.NumberLiteral)
-    return `${CHOICE_VALUE_FIRST} If the text in quotes is the value, ${named ? `write '${text}:' without the quotes.` : "it stands after 'value:' in an object, with the button's text after 'text:'."}`;
+    return `${choiceValueFirst(command)} If the text in quotes is the value, ${named ? `write '${text}:' without the quotes.` : "it stands after 'value:' in an object, with the button's text after 'text:'."}`;
   if (named)
     return `A button's value stands before ':' without quotes. Write '${text}:' instead of '"${text}":'.`;
   const advice = buttonObjectAdvice(parser, 1, text);
