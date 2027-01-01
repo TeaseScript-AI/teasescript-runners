@@ -163,32 +163,6 @@ export function pathKey(path: StablePath, work: WorkLedger): Key {
 }
 
 /**
- * #4440: for each property step a path names as a selection (`first`, `last`), the key of a store to that
- * step as an object's own property (`targetRoot`'s stored place keeps the name), whose keys below cover the stores
- * under it: `pathKey` keys the step as an element, so no event of the path's key is such a store.
- */
-export function selectionStoreKeys(path: StablePath, work: WorkLedger): readonly Key[] {
-  work.charge("eventSteps");
-  const made: string[] = [];
-  const keys: Key[] = [];
-  let index = 0;
-  for (const _ of steps(work, "eventSteps", () => index < path.steps.length)) {
-    const step = path.steps[index]!;
-    const element = step.kind !== "property" || readsElement(step, work);
-    if (step.kind === "property" && element) {
-      const stored = copied(work, "eventSteps", made);
-      stored.push(step.name);
-      const key = keyOf(path.root, stored);
-      keepText(work, key.length);
-      keys.push(key);
-    }
-    made.push(element ? "element" : propertyStep(step.name));
-    index += 1;
-  }
-  return keys;
-}
-
-/**
  * An expression's stable path: a binding, or an own field of the one speaker its receiver may be, then properties, fixed
  * indexes or keys, and ones in plain variables; with `trailing`, element reads (a computed index, `random()`) where each
  * later step reads an element (`rows[i + 1][0]`), for an element scope (#1245). Else `null` (a call, a literal, a

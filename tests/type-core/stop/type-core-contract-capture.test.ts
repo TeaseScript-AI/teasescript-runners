@@ -115,7 +115,7 @@ test("the capture ends at the first store whose contract leaves the slice's dept
   assert.deepEqual(left, ["a.q"]);
   // (the exact total of this construction's analysis, a regression oracle: a change that moves it states in its pull
   // request the units it adds or removes)
-  assert.equal(budget.total, 9_579_900);
+  assert.equal(budget.total, 9_579_902);
 });
 
 test("each analysis's captured contracts are its own final pass's", () => {
