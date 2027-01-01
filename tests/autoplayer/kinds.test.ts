@@ -201,6 +201,19 @@ test("tells a place that takes what comes from outside from a fault, and names w
       'let data = fromJson("{\\"on\\": true}", default: dict{})\nlet n = 1\nif data["on"] == true { say "On" } else { n = 4242 }\nsay n\nexit',
       ["unsure n: number 2, string 3*", "outside data[]: boolean 1, number 1*, string 1*"],
     ],
+    // Or which of the script's own values a method gives. A default from there is one that it can give.
+    [
+      'let keys = fromJson("[\\"a\\", \\"b\\"]", default: [])\nlet data = fromJson("{\\"a\\": 1, \\"b\\": \\"saved\\"}", default: dict{})\nlet own: dict = dict{ a: 7, b: "x" }\nfor key in keys {\n  let n = own.get(key, default: null)\n  let other = own.get("c", default: data[key])\n  let m = own.remove(key)\n}\nexit',
+      [
+        "compiler own[]: number 3, string 3",
+        "compiler n: number 5, string 5",
+        "compiler m: number 7, string 7",
+        "outside keys[]: boolean 1*, number 1*, string 1",
+        "outside data[]: boolean 2*, number 2, string 2",
+        "outside key: boolean 4*, number 4*, string 4",
+        "outside other: boolean 6*, number 6, string 6",
+      ],
+    ],
     // Which part this is changes each time.
     [
       'let a = { n: 1, inner: { inner: { n: "deep" } } }\nrepeat 2 { a = a.inner }\nsay "done"\nexit',

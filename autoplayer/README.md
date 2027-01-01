@@ -258,6 +258,8 @@ What it does not see, and why:
   that goes on under another name. There is nothing to compare with; only the compiler knows what belongs there.
 - **What a function gives back and what goes into a save,** until a place takes it. That is not built yet. A value that
   no place ever keeps has only the run's own checks.
+- **Where a value came from that a dict's `remove` gave.** The watch can blame the compiler for one out of loaded data,
+  or out of a dict whose written type names several kinds (#9532).
 - **A store into what a call gives back,** as `pick().size = 1`, but for a speaker: the plan names no place there.
 - **A function's own variables more than 12 calls deep, or of a call or a block that 200 newer ones stand after.** A
   function that calls itself would have no end of them. The report counts these stores.
