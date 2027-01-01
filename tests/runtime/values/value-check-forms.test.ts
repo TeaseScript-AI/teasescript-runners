@@ -940,11 +940,11 @@ function lengthFamilies(): readonly Family[] {
         ["let a = askChoice [], set[]", "askChoice [], set[]", "refused"],
       ],
       "TSV029",
-      "A choice needs at least one button, but every list, set or dict given to it is empty.",
+      "A choice needs at least one button, but its option lists are empty.",
       [
         "let l = []\nlet a = askChoice l",
         "TSR052",
-        "A choice needs at least one button, but every list, set or dict given to it is empty.",
+        "A choice needs at least one button, but its option lists are empty.",
       ],
     ],
     [

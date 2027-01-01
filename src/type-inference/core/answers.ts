@@ -51,7 +51,6 @@ import {
   type FieldRead,
 } from "./contract/form-answers.js";
 import { presenceOf } from "./contract/objects.js";
-import { dictEntries, type DictEntries } from "./contract/dict-sizes.js";
 import { replayLayer } from "./contract/prefix-index/summaries.js";
 import { selectLanes } from "./contract/lanes.js";
 import {
@@ -761,8 +760,6 @@ export interface Answers {
    * value is known to have there (`properties` at that path).
    */
   valueAt(node: FlowNode, path: readonly string[]): ValueAnswer;
-  /** What the dict that an expression's value may be has where it is read: no entry, one at least, or perhaps one. */
-  dictEntries(node: FlowNode): DictEntries;
   /**
    * Whether an expression's value at a path below it may lack the property `step` (`presenceOf`): `absent` where an
    * object it holds there lacks it; `unresolved` where it cannot tell, also where the node has no value place.
@@ -2017,11 +2014,6 @@ class CoreAnswers implements Answers {
         ? this.#propertyNames({ value, path })
         : new Set(),
     };
-  }
-
-  public dictEntries(node: FlowNode): DictEntries {
-    const value = this.#valueOf(node);
-    return value === null ? "maybe" : dictEntries(this.#pass, value);
   }
 
   public presence(

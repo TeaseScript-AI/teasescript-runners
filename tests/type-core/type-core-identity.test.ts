@@ -571,8 +571,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: a tested read, what a step of its path reads from or by, and the list or dict a store changes",
   ],
   "core/check-result/written-buttons.ts": [
-    7,
-    "values: the place a wrong button's part is shown at, on the source (`#sourceOf`), what is written where a value comes from, a variable's start or store among it (`#producerOf`, `#storedIn`), a dict's key beside another read of its variable (`#entriesOf`), whether a button's object is written where it is given (`writes`), and the analysis's errors exactly at a button's operand (`choiceDiagnosticsAt`) and at a dict's key (`keyErred`)",
+    3,
+    "values: the place a wrong button's part is shown at, on the source (`problemOf`), and the analysis's errors exactly at a button's operand (`choiceErrorsAt`) and at a dict's key (`keyErred`)",
   ],
   "core/check-result/ways.ts": [
     8,
@@ -689,8 +689,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`askPrefillAdmitted`, `importPrefillAdmitted`), `askForm`'s fields and descriptors written in place (`formRefusal`, `descriptorShown`); a read of a root union the screen does not admit (`screenReads`); a `let`'s or a global's play (`ownNameStores`)",
   ],
   "core/slice-syntax/button-operands.ts": [
-    6,
-    "values: a button written as an object (`objectOf`), a choice's option written as a list, a set or a dict (`writtenButtonsOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none; `buttonsOf`, which leaves out its dict), a form field's options (`fieldOptionButtons`), a form's fields and a field written in place (`formButtons`, `fieldButtons`)",
+    5,
+    "values: a button written as an object (`objectOf`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a form field's options (`fieldOptionButtons`), a form's fields and a field written in place (`formButtons`, `fieldButtons`)",
   ],
   "core/slice-syntax/operand-rules.ts": [
     12,

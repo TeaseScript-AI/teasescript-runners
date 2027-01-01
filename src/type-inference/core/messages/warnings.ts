@@ -7,7 +7,6 @@ import type { SourceSite } from "../../graph.js";
 import { WRITABLE_JSON_FIX } from "../../../conversions.js";
 import { dictMethod } from "../../../dict-operations.js";
 import { handleMemberMessage } from "../../../handle-members.js";
-import { ASK_NAMES } from "../../../language-facts.js";
 import { listMethod } from "../../../list-methods.js";
 import { JOIN_FIX } from "../../../shown-text-rules.js";
 import {
@@ -78,7 +77,6 @@ import {
   joinFix,
   keyFix,
   memberFix,
-  mixedChoiceFix,
   roundFix,
   temporalFix,
 } from "./errors.js";
@@ -86,7 +84,7 @@ import {
 // A warning's first sentence and its fix.
 
 /** The consequence of a warning's check failing, after the warning's first sentence. */
-export const STOPS = "the Tease stops with an error at this line.";
+const STOPS = "the Tease stops with an error at this line.";
 
 /**
  * The warning of a store into a shared place whose value calls bring from outside data through a parameter without a
@@ -282,13 +280,8 @@ export function warningSentence(
         : `${operandRule(rule, text)}, but ${elementsSubject(rule)} may hold ${known(kinds).length > 0 ? plural(kinds) : "values of another type"} here. If it does, ${STOPS}${knownProperties(rule.field)}`;
     case "absent":
     case "mixed":
-      throw new Error(`The rule '${rule.rule}' gives errors only.`);
     case "mixed-choice":
-      return (
-        `A dict's button returns its key, which is ${described(kinds)}, but the other buttons of this ` +
-        `${ASK_NAMES[rule.ask]} return ${described(rule.besideKey ?? [])} and ${rule.into} holds one type. ` +
-        `If the dict has an entry and the player chooses its button, ${STOPS}`
-      );
+      throw new Error(`The rule '${rule.rule}' gives errors only.`);
     case "count":
     case "boolean":
     case "key":
@@ -888,7 +881,6 @@ export interface WarnedUse {
 /** A warning's fix sentence, `""` where it has none. */
 export function warningFix(warned: WarnedUse, source: MessageSource, diagnosed: Diagnosed): string {
   const { rule, text, kinds, site } = warned;
-  if (rule.rule === "mixed-choice") return mixedChoiceFix(rule, source, diagnosed).text;
   // (a copy of a union whose member the compiler cannot see: the fix declares the union, V30 §12)
   const union = rule.rule === "store" && rule.union !== undefined ? typeText(rule.union) : null;
   if (union !== null && rule.rule === "store" && rule.root?.kind === "let") {

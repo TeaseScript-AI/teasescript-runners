@@ -3,7 +3,7 @@ import { unwrap } from "../../../expression-children.js";
 import { SPEAKER_TEXT_PROPERTIES } from "../../../speaker-terms.js";
 import { VALUE_KIND_NAMES } from "../../../values/value-kinds.js";
 import type { PlaceId, PlaceKind, TypeTerm } from "../../graph.js";
-import type { Item, ItemTag } from "../items.js";
+import type { ItemTag } from "../items.js";
 import { onStack, WAITING } from "../explicit-stack.js";
 import { propertyStep, type ValueConstraint } from "../program.js";
 import type { AnalysisInput } from "../region/input.js";
@@ -190,29 +190,6 @@ export function writtenOf(kind: PlaceKind): TypeTerm | null {
     kind.kind === "speakerProperty"
     ? kind.written
     : null;
-}
-
-/**
- * What a place keeps at the path of a choice's answer whose text may be a dict's key (`Item.dictKey`): the other
- * buttons' kind alone, as the store's check stops at the key, but for a written type that takes text, and for a
- * parameter or result without one, which holds what each call gives it, unchecked.
- */
-export function landedKeys(
-  items: readonly Item[],
-  kind: PlaceKind,
-  path: () => StepRead,
-): readonly Item[] {
-  if (kind.kind === "value" || !items.some((item) => item.dictKey === true)) return items;
-  const written = writtenOf(kind);
-  const term = written === null ? null : termAt(written, path());
-  const taken =
-    term === null
-      ? written === null && (kind.kind === "parameter" || kind.kind === "result")
-      : typeKinds(term).some((tag) => tag === "string" || tag === "unknown");
-  const others = items.filter((item) => item.dictKey !== true);
-  return !taken && others.some(({ tag }) => !["empty", "unknown", "null"].includes(tag))
-    ? others
-    : items.map(({ dictKey: _landed, ...item }) => item);
 }
 
 /** Whether a place holds a speaker's name or title, whose setter takes only what `${...}` shows (V30 §16). */
