@@ -1,67 +1,20 @@
 import type { Expression, InteractionExpression } from "../../../ast.js";
-import { formFieldSubject, formOptionsMessage } from "../../../form-fields.js";
-import { VALUE_KINDS } from "../../../values/value-kinds.js";
-import type { FormFieldSyntax, SourceSite } from "../../graph.js";
-import type { Answers, FieldDecision } from "../answers.js";
+import type { Answers, FieldDecision, FieldRead } from "../answers.js";
 import { joinSteps } from "../budget.js";
 import { dictEntryNames, formFieldSyntax } from "../../syntax-evidence.js";
-import { writtenOptions } from "../slice-syntax/button-operands.js";
 import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
-import { entrySubject } from "./written-buttons.js";
 
 /**
  * An `askForm`'s field decisions after the analysis (`fieldDecision`, the answer's own, V30 §20): by field for an object
  * written in place, one for a dict's entries (a written dict's joined, `joinedDecision`); `unproved`, the first start or
- * descriptor that may be a number of no proved kind, which the ask's refusal holds (#5775): with its field's name or,
- * with none, a dict's `fields:` or any other form's.
+ * descriptor that may be a number of no proved kind with its field's name (or, with none, a dict's `fields:` or any
+ * other form's), which the ask's refusal holds (#5775).
  */
 interface FormDecisions {
   readonly shape: "object" | "dict" | "unknown";
-  readonly fields: readonly DecidedField[];
+  readonly fields: readonly { readonly name: string; readonly decision: FieldDecision }[];
   readonly dict: FieldDecision | null;
   readonly unproved: { readonly at: Expression; readonly name: string | null } | null;
-}
-
-interface DecidedField {
-  readonly at: Expression;
-  readonly name: string;
-  readonly decision: FieldDecision;
-}
-
-/** Each field's decision after the analysis, by what gives the field, or its dict's whole `fields:`. */
-const DECISIONS = new WeakMap<Answers, Map<Expression, FieldDecision>>();
-
-/** The decision of the field that `at` gives below `below`, written in place as `written` says; worked out once. */
-function decisionAt(
-  answers: Answers,
-  index: SliceIndex,
-  at: Expression,
-  below: readonly string[],
-  written: FormFieldSyntax | null,
-): FieldDecision {
-  let known = DECISIONS.get(answers);
-  if (known === undefined) DECISIONS.set(answers, (known = new Map()));
-  let decision = known.get(at);
-  if (decision === undefined) {
-    const node = nodeOf(answers, index, at);
-    decision = answers.fieldDecision(
-      function* (path) {
-        answers.messageWork(1);
-        return answers.valueContract(node, joinSteps(below, path));
-      },
-      written,
-      function* (path) {
-        answers.messageWork(1);
-        return answers.optionEdits(node, joinSteps(below, path));
-      },
-    );
-    known.set(at, decision);
-  }
-  return decision;
-}
-
-function fieldsOf(ask: InteractionExpression): Expression | undefined {
-  return ask.formArguments.find((argument) => argument.name.name === "fields")?.value;
 }
 
 export function formDecisions(
@@ -69,71 +22,52 @@ export function formDecisions(
   index: SliceIndex,
   ask: InteractionExpression,
 ): FormDecisions {
-  const fields = fieldsOf(ask);
-  const unknown = { shape: "unknown", fields: [], dict: null } as const;
-  if (fields === undefined) return { ...unknown, unproved: null };
-  const decide = (name: string, value: Expression): DecidedField => ({
-    name,
-    at: value,
-    decision: decisionAt(answers, index, value, [], formFieldSyntax(name, value)),
-  });
-  const firstUnproved = (decided: readonly DecidedField[]): DecidedField | null =>
-    decided.find(({ decision }) => decision.unproved) ?? null;
+  const fields = ask.formArguments.find((argument) => argument.name.name === "fields")?.value;
+  if (fields === undefined) return { shape: "unknown", fields: [], dict: null, unproved: null };
+  // (each read a step of the answers' work after the analysis, as a clear's, `messageWork`)
+  const read = (expression: Expression, below: readonly string[], path: readonly string[]) => {
+    answers.messageWork(1);
+    return answers.valueContract(nodeOf(answers, index, expression), joinSteps(below, path));
+  };
+  const reader = (expression: Expression, below: readonly string[]): FieldRead =>
+    function* (path) {
+      return read(expression, below, path);
+    };
   const written = unwrap(fields);
   if (written.kind === "objectLiteral") {
-    const decided = written.properties.map(({ name, value }) => decide(name.name, value));
-    return { shape: "object", fields: decided, dict: null, unproved: firstUnproved(decided) };
+    let unproved: FormDecisions["unproved"] = null;
+    const decided = written.properties.map((property) => {
+      const decision = answers.fieldDecision(
+        reader(property.value, []),
+        formFieldSyntax(property.name.name, property.value),
+      );
+      if (decision.unproved) unproved ??= { at: property.value, name: property.name.name };
+      return { name: property.name.name, decision };
+    });
+    return { shape: "object", fields: decided, dict: null, unproved };
   }
-  answers.messageWork(1);
-  const whole = answers.valueContract(nodeOf(answers, index, fields), []);
+  const whole = read(fields, [], []);
   if (whole.length > 0 && whole.every((item) => item.tag === "dict")) {
     const keys = written.kind === "dictLiteral" ? dictEntryNames(written) : null;
     if (written.kind === "dictLiteral" && keys !== null) {
-      const decided = written.entries.map(({ value }, at) => decide(keys[at]!, value));
-      const dict = answers.joinedDecision(decided.map(({ decision }) => decision));
-      return { shape: "dict", fields: [], dict, unproved: firstUnproved(decided) };
+      let unproved: FormDecisions["unproved"] = null;
+      const decisions = written.entries.map((entry, at) => {
+        const decision = answers.fieldDecision(
+          reader(entry.value, []),
+          formFieldSyntax(keys[at]!, entry.value),
+        );
+        if (decision.unproved) unproved ??= { at: entry.value, name: keys[at]! };
+        return decision;
+      });
+      return { shape: "dict", fields: [], dict: answers.joinedDecision(decisions), unproved };
     }
-    const dict = decisionAt(answers, index, fields, ["element"], null);
-    const unproved = dict.unproved ? { at: fields, name: null } : null;
-    return { shape: "dict", fields: [], dict, unproved };
+    const dict = answers.fieldDecision(reader(fields, ["element"]), null);
+    return {
+      shape: "dict",
+      fields: [],
+      dict,
+      unproved: dict.unproved ? { at: fields, name: null } : null,
+    };
   }
-  return { ...unknown, unproved: { at: fields, name: null } };
-}
-
-/**
- * The error of each field of a form whose options are a dict (`FieldDecision.dictOptions`, V30 §20), in the run's words:
- * at the options written in place, else at what holds them. Of a dict that is still as written (`survivingFields`), each
- * entry it surely has; of any other, the one of all its fields, which has no name.
- */
-export function dictOptionErrors(
-  answers: Answers,
-  index: SliceIndex,
-  ask: InteractionExpression,
-): readonly {
-  readonly message: string;
-  readonly operand: Expression;
-  readonly site: SourceSite;
-}[] {
-  const fields = fieldsOf(ask);
-  if (fields === undefined) return [];
-  const error = (subject: string, operand: Expression) => ({
-    message: `${subject}: ${formOptionsMessage(VALUE_KINDS.dict.description, true)}`,
-    operand,
-    site: index.site(answers.identity.sourceOf(operand)),
-  });
-  const decided = formDecisions(answers, index, ask);
-  if (decided.shape === "object")
-    return decided.fields
-      .filter(({ decision }) => decision.dictOptions)
-      .map(({ name, at }) => error(formFieldSubject(name), writtenOptions(at) ?? at));
-  const surviving = answers.survivingFields(nodeOf(answers, index, fields));
-  if (surviving === null)
-    return decided.dict?.dictOptions === true ? [error("a field of askForm", fields)] : [];
-  return surviving.flatMap((field) => {
-    const { value } = field.entry;
-    const subject = entrySubject(answers, index, field);
-    if (subject === null) return [];
-    if (!decisionAt(answers, index, value, [], field.written).dictOptions) return [];
-    return [error(subject, field.written === null ? fields : (writtenOptions(value) ?? value))];
-  });
+  return { shape: "unknown", fields: [], dict: null, unproved: { at: fields, name: null } };
 }

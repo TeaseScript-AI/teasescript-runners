@@ -1,12 +1,6 @@
 // The syntax evidence of an ask, built from the source alone.
 
-import type {
-  CallExpression,
-  DictEntry,
-  DictLiteral,
-  Expression,
-  InteractionExpression,
-} from "../ast.js";
+import type { CallExpression, DictLiteral, Expression, InteractionExpression } from "../ast.js";
 import { isChoiceAsk } from "../ask-options.js";
 import { staticText, unwrap } from "../expression-children.js";
 import type {
@@ -127,43 +121,6 @@ export function dictEntryNames(dict: DictLiteral): readonly string[] | null {
     keys.push(key);
   }
   return keys;
-}
-
-/** An entry of a dict literal that the dict may hold. */
-export interface LastingEntry {
-  readonly entry: DictEntry;
-  /** Its place among the literal's entries. */
-  readonly at: number;
-  /** Its key's text, `null` where it is not known. */
-  readonly text: string | null;
-  /** Whether no later key may be the same. */
-  readonly sure: boolean;
-}
-
-/**
- * The entries that a dict written in place may hold, in source order, by the texts of its keys (`null` where one is not
- * known): an entry goes where a later one has its key (V30 §40). The last one stays under any key.
- */
-export function lastingEntries(
-  { entries }: DictLiteral,
-  texts: readonly (string | null)[],
-): readonly LastingEntry[] {
-  const lasting: LastingEntry[] = [];
-  const later = new Set<string>();
-  let known = true;
-  for (let at = entries.length - 1; at >= 0; at -= 1) {
-    const text = texts[at]!;
-    if (text !== null && later.has(text)) continue;
-    lasting.push({
-      entry: entries[at]!,
-      at,
-      text,
-      sure: known && (text !== null || later.size === 0),
-    });
-    if (text === null) known = false;
-    else later.add(text);
-  }
-  return lasting.reverse();
 }
 
 /** Whether a form may answer `null` (V30 §20): `cancel:` written, or `onTimeout:` written other than as `"submit"`. */
