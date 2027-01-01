@@ -124,13 +124,14 @@ export function choiceButtons(option: InteractionExpression["options"][number], 
   });
 }
 
-/** The buttons of a form field's options written in place; only a toggle with its `type:` has positions for the parts. */
+/** The buttons of a form field's options written as a list; only a toggle with its `type:` has positions for the parts. */
 export function fieldOptionButtons(
   options: Expression,
   toggle: boolean,
   named = "",
 ): readonly WrittenButton<Pair<(typeof TOGGLE_PARTS)[keyof typeof TOGGLE_PARTS]>>[] {
-  return (collectionLiteralOf(options)?.elements ?? []).map((element) =>
+  const list = unwrap(options);
+  return (list.kind === "listLiteral" ? list.elements : []).map((element) =>
     button("askChoice", element, partsAt(toggle ? objectOf(element) : null, TOGGLE_PARTS), {
       named,
     }),
@@ -215,8 +216,6 @@ function formButtons(
 function fieldButtons({ subject, value }: WrittenField): readonly WrittenButton[] {
   const named = `${subject}: `;
   const field = unwrap(value);
-  // (a set is no field, as a list is)
-  if (field.kind === "setLiteral") return [];
   if (field.kind !== "objectLiteral") return fieldOptionButtons(field, false, named);
   const options = field.properties.find(({ name }) => name.name === "options");
   return [

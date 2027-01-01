@@ -483,8 +483,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: an `otherwise`'s two sides, the expression a node stands for, and a numeric default and its signs' operands, each read as the value it gives (`partsOf`, `expressionNode`, `writtenDefault`)",
   ],
   "core/check-result/form-starts.ts": [
-    2,
-    "values: an askForm's `fields:` as written (`formDecisions`) and a field's descriptor, whose options are shown at (`dictOptionErrors`)",
+    1,
+    "a value: an askForm's `fields:` as written (`formDecisions`)",
   ],
   "core/check-result/function-places.ts": [
     22,
@@ -689,8 +689,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`askPrefillAdmitted`, `importPrefillAdmitted`), `askForm`'s fields and descriptors written in place (`formRefusal`, `descriptorShown`); a read of a root union the screen does not admit (`screenReads`); a `let`'s or a global's play (`ownNameStores`)",
   ],
   "core/slice-syntax/button-operands.ts": [
-    4,
-    "values: a button written as an object (`objectOf`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `fieldOptionButtons`, `unshownChoiceText` and a choice of none), a form's fields and a field written in place (`formButtons`, `fieldButtons`)",
+    5,
+    "values: a button written as an object (`objectOf`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a form field's options (`fieldOptionButtons`), a form's fields and a field written in place (`formButtons`, `fieldButtons`)",
   ],
   "core/slice-syntax/operand-rules.ts": [
     12,
