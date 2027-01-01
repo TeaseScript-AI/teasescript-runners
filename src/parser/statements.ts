@@ -262,9 +262,7 @@ export function parseAssignmentOrExpressionStatement(
     !(
       expression.kind === "propertyAccessExpression" && isCalledProperty(expression.property.name)
     ) &&
-    !(expression.kind === "tagQueryExpression" && expression.select === "list") &&
-    // A statement may discard the answer of `askBooleans(...)`, as that of a call.
-    !(expression.kind === "interactionExpression" && expression.interactionKind === "booleans")
+    !(expression.kind === "tagQueryExpression" && expression.select === "list")
   ) {
     if (expression.kind === "identifier") {
       // The word alone, without a unit after it, is no statement: it is given back as the start of what follows.

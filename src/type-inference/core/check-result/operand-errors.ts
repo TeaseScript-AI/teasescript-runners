@@ -16,6 +16,7 @@ import { builtinCallProblems } from "../../../builtin-call-checks.js";
 import { CONVERSIONS, isConversion } from "../../../conversions.js";
 import { noPacingMessage } from "../../../delay-rules.js";
 import { handleMethod, isHandleKind, kindsWithMethod } from "../../../handle-members.js";
+import { isChoiceAsk } from "../../../ask-options.js";
 import { nullStartMessage, prefillProblem } from "../../../prefill-rules.js";
 import { listInTextMessage, unshownInTextMessage } from "../../../shown-text-rules.js";
 import {
@@ -71,18 +72,15 @@ interface OperandError {
 }
 
 /**
- * The asks' positions that give an error for a kind they do not take: `askBooleans`' and `askForm`'s rules and these
- * prefills. A start known to be `null` gives one at each position it leaves empty (`knownNull`).
+ * The asks' positions that give an error for a kind they do not take: `askForm`'s rules and these prefills. A start
+ * known to be `null` gives one at each position it leaves empty (`knownNull`).
  */
 const ASK_POSITIONS: ReadonlySet<string> = new Set([
   "askText.prefill",
   "askNumber.prefill",
   "askInteger.prefill",
   "askChoice.prefill",
-  "askBooleans.question",
-  "askBooleans.texts",
-  "askBooleans.prefill",
-  "askBooleans.cancel",
+  "askChoices.prefill",
   "askForm.outro",
   "askForm.submit",
   "askForm.cancel",
@@ -326,7 +324,7 @@ function nullStart(
   if (field !== null)
     return { code: "TSV039", message: nullStartMessage(field, operand, submitsByItself(node)) };
   const kind = node.kind === "interactionExpression" ? node.interactionKind : "import";
-  return kind === "choice" ? null : prefillProblem(kind, operand, NULL_TYPE, () => "");
+  return isChoiceAsk(kind) ? null : prefillProblem(kind, operand, NULL_TYPE, () => "");
 }
 
 /**
@@ -564,9 +562,9 @@ function described(
   }
   if (node.kind === "tagQueryExpression") return null;
   if (node.kind === "interactionExpression" || node.kind === "importTextExpression") {
-    // (the four prefills of `ASK_POSITIONS` and the import's, `askBooleans`' being argument kind positions)
+    // (the four prefills of `ASK_POSITIONS` and the import's, `askChoices`' being an argument kind position)
     const kind = node.kind === "importTextExpression" ? "import" : node.interactionKind;
-    if (kind === "choice") return null;
+    if (isChoiceAsk(kind)) return null;
     const problem = prefillProblem(kind, operand, type, () => widenedNote(answers, index, operand));
     return problem === null ? null : { code: problem.code, message: problem.message };
   }

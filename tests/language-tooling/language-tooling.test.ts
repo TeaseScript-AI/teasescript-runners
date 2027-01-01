@@ -83,6 +83,7 @@ test("completion exposes accepted compact commands and takePhoto", () => {
     "askTime",
     "askDateTime",
     "askChoice",
+    "askChoices",
     "showButton",
     "takePhoto",
     "showCamera",
@@ -818,6 +819,7 @@ test("formatter normalizes compact owned whitespace and is idempotent", () => {
     'showButton   as   mistress   "Continue"',
     'let answer = askText   as   mistress   "Type here"',
     'let result = askChoice   first :   "A"  ,\n   second  : "B"',
+    'let several = askChoices   first :   "A"  ,\n   "B", prefill: ["B"]',
     'say as mistress skippable   "Good",   instant',
     "exit",
   ].join("\n");
@@ -826,6 +828,7 @@ test("formatter normalizes compact owned whitespace and is idempotent", () => {
   assert.match(first.text, /showButton as mistress "Continue"/u);
   assert.match(first.text, /askText as mistress "Type here"/u);
   assert.match(first.text, /askChoice first: "A", second: "B"/u);
+  assert.match(first.text, /askChoices first: "A", "B", prefill: \["B"\]/u);
   assert.match(first.text, /"Good", instant/u);
   const second = formatLanguageDocument(createLanguageDocument(document.uri, first.text));
   assert.equal(second.text, first.text);
@@ -1179,6 +1182,8 @@ test("signature help ignores punctuation inside say strings and tracks grammar s
     "background",
   );
   assert.equal(activeSlot("askChoice as mistress "), "options");
+  assert.equal(activeSlot("askChoices as mistress "), "options");
+  assert.equal(activeSlot('askChoices "A", "B", prefill: '), "prefill");
   // A choice's options go on after its question, also in its own parentheses, whose `)` ends it.
   assert.equal(activeSlot("askChoice message: "), "message");
   assert.equal(activeSlot('say "Hi"\naskChoice message: "Q", "A'), "options");
