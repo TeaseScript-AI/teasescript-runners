@@ -431,8 +431,6 @@ export type DiagnosticRule =
        * other's (`kinds`); absent where both are `path`.
        */
       readonly shown?: MixedSteps;
-      /** The options of an `askForm` field written in place (V30 §20): the field itself, or its descriptor's `options:`. */
-      readonly options?: "field" | "descriptor";
     }
   /**
    * V30 §19: a choice ask (`ask`) whose buttons return values of more than one type (the diagnostic's kinds), stored in

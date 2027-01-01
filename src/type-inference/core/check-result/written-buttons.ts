@@ -1,8 +1,9 @@
 import type { DictLiteral, Expression, Statement } from "../../../ast.js";
 import { buttonProblem, CHOICE_VALUE_RULE } from "../../../choice-rules.js";
 import { staticText, unwrap } from "../../../expression-children.js";
-import { formFieldSubject, openFieldSubject } from "../../../form-fields.js";
+import { formFieldSubject, formOptionsMessage, openFieldSubject } from "../../../form-fields.js";
 import type { SourceSpan } from "../../../source.js";
+import { VALUE_KINDS } from "../../../values/value-kinds.js";
 import type { SourceSite } from "../../graph.js";
 import type { Answers } from "../answers.js";
 import type { CoreDiagnostic, DiagnosticRule } from "../result.js";
@@ -10,8 +11,10 @@ import {
   buttonsOf,
   type WrittenButton,
   type WrittenField,
+  writtenFormFields,
 } from "../slice-syntax/button-operands.js";
 import type { WrittenValue } from "./argument-values.js";
+import { operandKinds } from "./choice-buttons.js";
 import { diagnosticSites } from "./diagnostic-sites.js";
 import type { SliceIndex } from "./slice-index.js";
 
@@ -23,7 +26,7 @@ export interface SettledButtons {
   readonly replaced: Set<CoreDiagnostic>;
 }
 
-/** What is wrong with a button, by the run's sentence (`TSR052`): the operand it is about, and the place to show. */
+/** What is wrong with a button or its options, by the run's sentence (`TSR052`): the operand, and the place to show. */
 interface WrittenButtonError {
   readonly message: string;
   readonly operand: Expression;
@@ -65,6 +68,30 @@ export function writtenButtonErrors(
     errors.push({ message: `${named}${message}`, operand, site });
   }
   return errors;
+}
+
+/** The error of each `options:` of a form's field written in place that is a dict, which no field takes (V30 §20). */
+export function dictOptionErrors(
+  answers: Answers,
+  index: SliceIndex,
+  node: Statement | Expression,
+  known: WrittenValue,
+): readonly WrittenButtonError[] {
+  if (node.kind !== "interactionExpression" || node.interactionKind !== "form") return [];
+  const fields = node.formArguments.find(({ name }) => name.name === "fields")?.value;
+  if (fields === undefined) return [];
+  return writtenFormFields(fields, (dict) => lastingFields(answers, index, dict, known)).flatMap(
+    ({ subject, value }) => {
+      const field = unwrap(value);
+      if (field.kind !== "objectLiteral") return [];
+      const operand = field.properties.find(({ name }) => name.name === "options")?.value;
+      if (operand === undefined) return [];
+      const kinds = operandKinds(answers, index, operand);
+      if (kinds.length === 0 || kinds.some((kind) => kind !== "dict")) return [];
+      const message = `${subject}: ${formOptionsMessage(VALUE_KINDS.dict.description, true)}`;
+      return [{ message, operand, site: index.site(answers.identity.sourceOf(operand)) }];
+    },
+  );
 }
 
 /** All that is written of a button, its parts without a position among them. */

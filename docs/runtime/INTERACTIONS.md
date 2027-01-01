@@ -531,7 +531,7 @@ of the answer type its values give every field, or of the generic answer union w
 The action's UI is the definition: `shape`, `fields`, `hint`, `submit`, and `cancel` (a button, or `null` when the
 form must be submitted). A field has a unique `id` (the property name or dict key of an `askForm`), a `text` label, a `kind` (`boolean`, `cycle`,
 `integer`, `number`, `text`, `date`, `time`, or `datetime`), and an optional `background`. A toggle has `options`,
-`null` or one `false` and one `true` choice option; a cycle has non-null `options` of one type; a typed field has
+`null` or one `false` and one `true` choice option; a cycle has one or more choice `options`; a typed field has
 `optional`, `min`, `max` (numbers only), and `hint`. The action's `form` holds the answers: `values`, per field a
 toggle's boolean, a cycle's option index, or a typed value or `null`, and `editor`, the field being edited with its raw
 text, or `null`. Raw text such as `-` or `1e` is a valid draft, not an answer.

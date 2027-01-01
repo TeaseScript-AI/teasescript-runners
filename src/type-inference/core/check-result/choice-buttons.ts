@@ -90,7 +90,7 @@ function setButtons(answers: Answers, index: SliceIndex, set: SetLiteral): numbe
  * The kinds an operand may hold: the core's, with a read of a place whose type is written or decided holding that type's
  * kinds in place of its unknown.
  */
-function operandKinds(
+export function operandKinds(
   answers: Answers,
   index: SliceIndex,
   operand: Expression,

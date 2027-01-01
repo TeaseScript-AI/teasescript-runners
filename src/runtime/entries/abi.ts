@@ -3,7 +3,7 @@
  * alone with a change after which only new code can go wrong, on an engine from before: it calls an entry that engine
  * lacks, say, or gets a value there where an error is due. Other words for an error move neither level.
  */
-export const RUNTIME_ABI = 26; // #9772
+export const RUNTIME_ABI = 27; // #9790
 
 /**
  * The oldest level whose code this engine runs. With a change after which code from before can go wrong on this engine,

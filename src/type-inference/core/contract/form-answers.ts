@@ -87,11 +87,8 @@ export function* fieldDecision(
 ): Work<FieldDecision> {
   const optional = written?.optional ?? false;
   if (written?.typed === true) return decided(null, yield* typedAnswer(read, written), optional);
-  if (written?.options === true) {
-    // #1668: a form's read: its includer records `opaque`
-    const start = written.list ? [] : yield* read(["value"]);
-    return decided(null, yield* optionsAnswer(read, start, written), optional);
-  }
+  if (written?.options === true)
+    return decided(null, yield* optionsAnswer(read, written.list), optional);
   // #1668: a form's read: its includer records `opaque`
   return decision(yield* shownOf(yield* read([]), read, true, written === null ? null : optional));
 }
@@ -107,24 +104,20 @@ function* typedAnswer(
 }
 
 /**
- * A field with `options:`: a toggle where its start is a Boolean, a cycle of its options' kinds where it has none or one
- * of another kind; decided from values where it may be a Boolean or not.
+ * A field with `options:`, whether a toggle or a cycle: its options' kinds; where they are not known, a Boolean for a
+ * toggle, whose start is a Boolean.
  */
-function* optionsAnswer(
-  read: FieldRead,
-  start: readonly Item[],
-  written: FormFieldSyntax,
-): Work<readonly ValueKind[] | null> {
-  if (start.length > 0 && start.every((item) => item.tag === "boolean")) return ["boolean"];
-  if (start.some((item) => item.tag === "boolean" || open(item))) return null;
-  return yield* cycleAnswer(read, written.list ? [] : ["options"]);
+function* optionsAnswer(read: FieldRead, list: boolean): Work<readonly ValueKind[] | null> {
+  const answer = yield* cycleAnswer(read, list ? [] : ["options"]);
+  if (answer !== null || list) return answer;
+  // #1668: a form's read: its includer records `opaque`
+  return always(yield* read(["value"]), "boolean") ? ["boolean"] : null;
 }
 
 /**
- * The kinds of a cycle's options' values (V30 §19, §20), its options the list at `at`: an option's own, an object's
- * `value`, or its `text` where it may have none; `null` where one is not known or none is shown, and no kind while the
- * options read have none. An option that is `null` or of a kind no button returns stops the form as it opens and answers
- * nothing.
+ * The kinds of a cycle's options' values (V30 §19, §20), its options the list or set at `at`: an option's own, an
+ * object's `value`, or its `text` where it may have none; `null` where one is not known or none is shown, and no kind
+ * while the options read have none. An option of a kind no button returns stops the form as it opens and answers nothing.
  */
 function* cycleAnswer(read: FieldRead, at: readonly string[]): Work<readonly ValueKind[] | null> {
   const element = joinSteps(at, ["element"]);
@@ -142,7 +135,7 @@ function* cycleAnswer(read: FieldRead, at: readonly string[]): Work<readonly Val
   }
   if (held.some(open)) return null;
   const kinds = held.flatMap(({ tag }) =>
-    tag !== "unknown" && tag !== "empty" && tag !== "null" && VALUE_KINDS[tag].choice ? [tag] : [],
+    tag !== "unknown" && tag !== "empty" && VALUE_KINDS[tag].choice ? [tag] : [],
   );
   return held.length > 0 && kinds.length === 0 ? null : oneOfEach(kinds);
 }
@@ -165,7 +158,7 @@ function decided(
 ): FieldDecision {
   return {
     numeric,
-    answer: answer === null || !optional ? answer : [...answer, "null"],
+    answer: answer === null || !optional ? answer : oneOfEach([...answer, "null"]),
     unproved: false,
   };
 }
@@ -175,9 +168,9 @@ function open(item: Item): boolean {
   return item.tag === "unknown" && (item.reasons & ~REASON.missing) !== 0;
 }
 
-/** Whether every value at a path is of `tag`, none absent. */
-function always(items: readonly Item[], tag: string): boolean {
-  return items.length > 0 && items.every((item) => item.tag === tag);
+/** Whether every value at a path is of one of `tags`, none absent. */
+function always(items: readonly Item[], ...tags: readonly string[]): boolean {
+  return items.length > 0 && items.every((item) => tags.includes(item.tag));
 }
 
 /** Whether a property may be present: a kind at it, not only its absence. */
@@ -278,15 +271,11 @@ function* descriptorShown(read: FieldRead, written: boolean | null): Work<Shown>
   if (always(type, "string")) return own;
   // #1668: a form's read: its includer records `opaque`
   const start = yield* read(["value"]);
-  const toggle = start.length > 0 && start.every((item) => item.tag === "boolean");
-  const cycle: Shown = !maybe(options)
-    ? NOTHING
-    : toggle
-      ? { ...NOTHING, answers: ["boolean"] }
-      : start.some((item) => item.tag === "boolean" || open(item))
-        ? { ...NOTHING, fromValues: true }
-        : yield* cycleShown(read, ["options"]);
-  if (always(options, "list") || (start !== UNREAD && !maybe(start))) return joined([own, cycle]);
+  const shown = maybe(options) ? yield* cycleShown(read, ["options"]) : NOTHING;
+  const cycle: Shown =
+    shown.fromValues && always(start, "boolean") ? { ...NOTHING, answers: ["boolean"] } : shown;
+  if (always(options, "list", "set") || (start !== UNREAD && !maybe(start)))
+    return joined([own, cycle]);
   return joined([own, cycle, yield* shownOf(start, read, false, written)]);
 }
 

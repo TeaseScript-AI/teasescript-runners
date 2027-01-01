@@ -532,9 +532,12 @@ test("a form that cannot be built fails when it opens, with a message that names
       `askForm field 'level': its value is "Mid", which is not one of its options: "Low", "High".`,
     ],
     [
-      `{ level: mixed }`,
-      "askForm field 'level': the options of a cycle must all have the same type, but these hold text (string) and a whole number (integer).",
-      'let mixed: (string | integer)[] = ["Low", 2]\n',
+      `{ level: { options: set[] } }`,
+      "askForm field 'level': options: must be a list or a set with at least one option, not an empty set.",
+    ],
+    [
+      `{ share: { value: false, options: [{ text: "No", value: false }, { text: "Later", value: null }] } }`,
+      `askForm field 'share': a toggle's options are one with value: false and one with value: true. For a field that shows one of its options, write type: "cycle".`,
     ],
     [
       `{ on: { value: true, options: ["Yes", "No"] } }`,
