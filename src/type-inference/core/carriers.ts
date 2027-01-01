@@ -1,7 +1,5 @@
 import type { PlaceId } from "../graph.js";
-import { choiceAskOf, choiceLabels } from "./contract/choices.js";
-import { REFERENCE } from "./contract/kinds.js";
-import { defaultOf } from "./contract/terms.js";
+import { choiceAskOf, choiceLabels, defaultOf, REFERENCE } from "./contract.js";
 import { keptSteps } from "./budget.js";
 import { SELECTED_TEXT, SELECTED_VALUE } from "./definitions.js";
 import type { ItemTag } from "./items.js";

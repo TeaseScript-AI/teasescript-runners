@@ -143,7 +143,7 @@ function isChoiceDiagnostic(found: CoreDiagnostic): found is ChoiceDiagnostic {
  * The fields that a dict written in place is sure to give its form, in source order: an entry goes where a later one has
  * its key (V30 §40), and where a later key has no known text, as it may be the same. The last entry stays under any key.
  */
-export function lastingFields(
+function lastingFields(
   answers: Answers,
   index: SliceIndex,
   { entries }: DictLiteral,

@@ -159,8 +159,6 @@ export interface Item {
   /**
    * Read where a test of its path that removes its kind failed (N2's failing event, the test's kinds without it): a check
    * on every route that the compiler cannot keep, which warns, never the route rule's error (V30 §13).
-   * So too a kind that only a store into a choice object may bring its button (`returnedEdits`, V30 §19). A merge keeps
-   * it where both items hold it.
    */
   readonly tested?: true;
   /** The unknown operand, by `fanIdentity`, whose operator rows this item is one of. */
@@ -565,7 +563,6 @@ function mergePair(first: Item, other: Item, { ingress, speakers, work }: ItemSc
   const fan = first.fan !== undefined && first.fan === other.fan ? first.fan : undefined;
   const extOnly = first.extOnly === true && other.extOnly === true;
   const proved = first.proved === true && other.proved === true && marks.guarded !== true;
-  const tested = first.tested === true && other.tested === true;
   const open = (item: Item): boolean =>
     (item.reasons & REASON.opaque) === 0 || item.openPart === true;
   const openPart = first.tag === "unknown" && open(first) && open(other);
@@ -593,7 +590,6 @@ function mergePair(first: Item, other: Item, { ingress, speakers, work }: ItemSc
     ...(fan === undefined ? {} : { fan }),
     ...(extOnly ? { extOnly: true } : {}),
     ...(proved ? { proved: true } : {}),
-    ...(tested ? { tested: true } : {}),
     ...(openPart && ((first.reasons | other.reasons) & REASON.opaque) !== 0
       ? { openPart: true }
       : {}),

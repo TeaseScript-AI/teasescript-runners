@@ -277,7 +277,6 @@ src/type-inference/core/admission/links.ts
 src/type-inference/core/admission/literals/cell.ts
 src/type-inference/core/admission/literals/decided-kinds.ts
 src/type-inference/core/admission/literals/elements.ts
-src/type-inference/core/admission/literals/form-options.ts
 src/type-inference/core/admission/literals/join.ts
 src/type-inference/core/admission/literals/mixed-sentence.ts
 src/type-inference/core/admission/literals/reserve.ts
@@ -401,7 +400,6 @@ src/type-inference/core/contract/choices.ts
 src/type-inference/core/contract/class-groups.ts
 src/type-inference/core/contract/classes.ts
 src/type-inference/core/contract/contributions.ts
-src/type-inference/core/contract/edit-order.ts
 src/type-inference/core/contract/form-answers.ts
 src/type-inference/core/contract/frontier.ts
 src/type-inference/core/contract/frontier/nodes.ts
@@ -428,7 +426,6 @@ src/type-inference/core/contract/prefix-index/layers.ts
 src/type-inference/core/contract/prefix-index/stores.ts
 src/type-inference/core/contract/prefix-index/summaries.ts
 src/type-inference/core/contract/prefix-index/tries.ts
-src/type-inference/core/contract/returned-edits.ts
 src/type-inference/core/contract/selections.ts
 src/type-inference/core/contract/terms.ts
 src/type-inference/core/contract/value-kinds.ts

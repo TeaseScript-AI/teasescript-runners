@@ -2628,10 +2628,10 @@ both store `null` leave no value to start with either.
 
 **Source.** #6581, from the owner's decision on #4794 (2026-11-29; comment 140734), 2026-12-24.
 
-**Bounded by:** a toggle's start, which may not be `null`, and a cycle's, which may be where an option gives `null`; a
-blank text known only through a variable, which opens the field empty with no error (#7439); a `null` given through a
-call that returns its argument (`pass(null)`), which opens the field or prefill empty with no message; a descriptor in a
-dict or a variable, which the form checks as it opens.
+**Bounded by:** a toggle's or a cycle's start, which may not be `null`; a blank text known only through a variable,
+which opens the field empty with no error (#7439); a `null` given through a call that returns its argument
+(`pass(null)`), which opens the field or prefill empty with no message; a descriptor in a dict or a variable, which the
+form checks as it opens.
 
 ### r4-576
 

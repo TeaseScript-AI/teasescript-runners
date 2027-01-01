@@ -2,14 +2,13 @@ import { VALUE_KINDS, type ValueKind } from "../../../values/value-kinds.js";
 import type { ChoiceObjectEvidence, ChoiceOptionEvidence, PlaceId } from "../../graph.js";
 import { type ChoiceAsk, isChoiceAsk } from "../../../ask-options.js";
 import { joinSteps } from "../budget.js";
-import type { Contract } from "../contract.js";
 import { SELECTED_TEXT, SELECTED_VALUE } from "../definitions.js";
 import { withoutEmpty } from "../exact-path.js";
-import { differsIn, isMissing, makeItem, type Item } from "../items.js";
+import { differsIn, isMissing, makeItem, weaken, withoutMissing, type Item } from "../items.js";
 import { interactionCategory } from "../method-categories.js";
 import type { ValueConstraint } from "../program.js";
 import type { Work } from "../solver.js";
-import type { ChoiceGroup, ChoicePart } from "./model.js";
+import type { ChoiceGroup, ChoicePart, StoredChoiceKeys } from "./model.js";
 import { retainedModule } from "../retained/retained.js";
 
 // A choice ask's items: its options' labels and values as its answer reads them.
@@ -68,67 +67,16 @@ const LABELS = retainedModule<ValueConstraint, readonly (ValueKind | null | unde
 );
 
 /**
- * A button's value at `rest` below it, its option read by `read`: a choice value, a scalar (V30 §19, TSV029). A value of
- * another type is no answer, as the run stops at it (`choiceValues`' error or check), and nothing stands below a scalar
- * but an unknown's own parts, so no record a button holds is ever composed into the answer.
- */
-function* buttonValueAt(
-  read: (path: readonly string[]) => Work<readonly Item[]>,
-  path: readonly string[],
-  rest: readonly string[],
-): Work<Item[]> {
-  // #1668: a choice's reads: its includer records `opaque`
-  const value = withoutEmpty(yield* read(path));
-  if (rest.length === 0) return value.filter(returned);
-  if (!value.some((item) => item.tag === "unknown")) return [];
-  // #1668: a choice's reads: its includer records `opaque`
-  return withoutEmpty(yield* read(joinSteps(path, rest))).filter((item) => item.tag === "unknown");
-}
-
-/**
- * What a choice object returns that the options hold without writing it, read by `read`: per record alternative its
- * `value` or its `text`, and each other kind that a store into that property may have put there (`edited`).
- */
-export function* heldButton(
-  read: (path: readonly string[]) => Work<readonly Item[]>,
-  rest: readonly string[],
-  edited: () => Work<readonly Item[]>,
-): Work<Item[]> {
-  // #1668: a choice's reads: its includer records `opaque`
-  const value = yield* buttonValueAt(read, [SELECTED_VALUE], rest);
-  // #1668: a choice's reads: its includer records `opaque`
-  const written = [...value, ...(yield* buttonValueAt(read, [SELECTED_TEXT], rest))];
-  if (rest.length > 0) return written;
-  // #1668: a choice's reads: its includer records `opaque`
-  const added = yield* edited();
-  return [...written, ...added.filter(({ tag }) => !written.some((item) => item.tag === tag))];
-}
-
-/**
- * What a record that a variable holds returns where it is read at a known point (`read`): its `value` as its key gives it
- * there, or its `text` where it surely has none; `null` where it may have one or not.
- */
-function* recordButton(
-  read: (path: readonly string[]) => Work<readonly Item[]>,
-): Work<Item[] | null> {
-  // #1668: a choice's reads: its includer records `opaque`
-  const value = withoutEmpty(yield* read(["value"]));
-  if (!value.some(isMissing)) return value.filter(returned);
-  // #1668: a choice's reads: its includer records `opaque`
-  return value.every(isMissing) ? yield* buttonValueAt(read, ["text"], []) : null;
-}
-
-/**
  * A choice ask's answer at `rest` (V30 §19; an element's of `askChoices`): per option its label's kind, or its buttons'
  * values. Whether an object gives its `value` or its `text` is decided by the key's presence, never by what its value
- * resolves to (empty is unresolved, not absent). `exact`: `read` answers at the ask, not for every moment of the script.
+ * resolves to (empty is unresolved, not absent). A key some store goes below after its record is made (`stored`) is read
+ * by its key, as the literal's records no longer say what it holds.
  */
 export function* choiceItems(
   c: Extract<ValueConstraint, { readonly kind: "operation" }>,
   asked: readonly string[],
   read: (value: PlaceId, path: readonly string[], element?: true) => Work<readonly Item[]>,
-  contract: Pick<Contract, "returnedEdits" | "holdsEdited">,
-  exact: boolean,
+  stored: StoredChoiceKeys,
   options: readonly ChoiceGroup[],
   part: ChoicePart = {},
 ): Work<Item[]> {
@@ -139,26 +87,50 @@ export function* choiceItems(
   const out: Item[] = [];
   const evidence = "evidence" in c && c.evidence?.kind === "choice" ? c.evidence.options : [];
   const labels = choiceLabels(c);
-  const buttonValue = (place: PlaceId, path: readonly string[], element?: true): Work<Item[]> =>
+  // a button's value is a choice value, a scalar (V30 §19, TSV029): a value of another type is no answer,
+  // as the run stops at it (`choiceValues`' error or check), and nothing stands below a scalar but an unknown's own
+  // parts, so no record a button holds is ever composed into the answer
+  const buttonValue = function* (
+    place: PlaceId,
+    path: readonly string[],
+    element?: true,
+  ): Work<Item[]> {
     // #1668: a choice's reads: its includer records `opaque`
-    buttonValueAt((below) => read(place, below, element), path, rest);
-  const held = function* (option: PlaceId, at: readonly string[]): Work<void> {
-    if (exact && at.length === 0 && rest.length === 0 && contract.holdsEdited(option)) {
-      // #1668: a choice's reads: its includer records `opaque`
-      const own = yield* recordButton((path) => read(option, path));
-      if (own !== null) {
-        out.push(...own);
-        return;
-      }
-    }
+    const value = withoutEmpty(yield* read(place, path, element));
+    if (rest.length === 0) return value.filter(returned);
+    if (!value.some((item) => item.tag === "unknown")) return [];
     // #1668: a choice's reads: its includer records `opaque`
-    out.push(
-      ...(yield* heldButton(
-        (path) => read(option, joinSteps(at, path)),
-        rest,
-        () => contract.returnedEdits(option, at),
-      )),
+    return withoutEmpty(yield* read(place, joinSteps(path, rest), element)).filter(
+      (item) => item.tag === "unknown",
     );
+  };
+  // a choice object the options hold without writing it: per record alternative its `value` or its `text`; a key with a
+  // store below it by its key: the `value` as its key gives it, the `text` of every record where some lacks the `value`,
+  // possible where some has one
+  const held = function* (option: PlaceId, at: readonly string[]): Work<void> {
+    const value =
+      stored.value || stored.text
+        ? // #1668: a choice's reads: its includer records `opaque`
+          withoutEmpty(yield* read(option, joinSteps(at, ["value"])))
+        : [];
+    const lacking = value.some(isMissing);
+    const present = withoutMissing(value);
+    // #1668: a choice's reads: its includer records `opaque`
+    if (!stored.value) out.push(...(yield* buttonValue(option, joinSteps(at, [SELECTED_VALUE]))));
+    else if (present.length > 0 || !lacking)
+      out.push(
+        ...(rest.length === 0
+          ? present.filter(returned)
+          : // #1668: a choice's reads: its includer records `opaque`
+            yield* buttonValue(option, joinSteps(at, ["value"]))),
+      );
+    // #1668: a choice's reads: its includer records `opaque`
+    if (!stored.text) out.push(...(yield* buttonValue(option, joinSteps(at, [SELECTED_TEXT]))));
+    else if (lacking) {
+      // #1668: a choice's reads: its includer records `opaque`
+      const text = yield* buttonValue(option, joinSteps(at, ["text"]));
+      out.push(...(present.length > 0 ? weaken(text) : text));
+    }
   };
   // a written choice object's `value`, or its `text` without one; any other option or element by its value
   const button = function* (

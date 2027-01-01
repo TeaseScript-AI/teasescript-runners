@@ -322,8 +322,7 @@ wording (speech to text); *(Told)* marks what their assistant told them.
   ([ADR 0041](0041-enums.md)) or a thing of a class ([ADR 0038](0038-how-a-class-is-written-and-extended.md)): "Ja, bij
   die alle drie wil ik dat wel kunnen doen, ja." ("Yes, I do want to be able to do that at all three, yes.") Not built:
   #1111, with #9514 and #9459.
-- **A field of `askForm` with options may give values of different kinds, and `null`,** as `askChoice` does (#1111,
-  built): "In
+- **A field of `askForm` with options may give values of different kinds, and `null`,** as `askChoice` does (#1111): "In
   ieder geval ook verschillende waarden." ("In any case different values too.") On `null` they thought aloud first, and
   agreed on a condition: an ordinary choice forces the player to choose, "want anders moet je weer voor 0 gaan checken"
   ("for otherwise you have to check for `null` again"; "0" is how speech to text writes `null`). *(Told)* So `null`
