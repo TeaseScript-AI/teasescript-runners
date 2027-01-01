@@ -19,16 +19,6 @@ test("a value a call shows and its argument's rule refuses is one error, written
       'let p = askImage("Q", types: null otherwise ["jpg", "gif"])',
       'TSV043 null otherwise ["jpg", "gif"]',
     ],
-    // askBooleans' lengths, also of lists whose elements are not known
-    ['let s = [true]\nlet r = askBooleans("Q", texts: [], prefill: s)', "TSV043 texts: «[]»"],
-    [
-      'let t: string[] = []\nlet r = askBooleans("Q", texts: t, prefill: [])',
-      "TSV043 prefill: «[]»",
-    ],
-    [
-      'let n = askText("Q")\nlet r = askBooleans("Q", texts: [n, "b"], prefill: [true])',
-      "TSV043 [true]",
-    ],
     // a blank text prefill, but a literal one, which warns
     ['let r = importText(prefill: " " + " ")', 'TSV039 " " + " "'],
     ['let r = askText("Q", prefill: 1 + 2)', "TSV039 1 + 2"],

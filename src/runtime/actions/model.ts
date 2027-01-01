@@ -700,8 +700,9 @@ export interface RuntimeInteractionActionSettlementSnapshot {
   /** The UI the player answered, so the settlement validates against what was presented. */
   readonly ui: InteractionUiPayload;
   /**
-   * Only a form's: for each field, the position of the option a cycle showed, else `null`; `null` as a whole for a form
-   * that returned `null`. Options of one cycle may share a value, so the result alone cannot tell which one was shown.
+   * Only a form's: for each field, the position of the option a cycle showed, or `0` for a checked button of
+   * `askChoices`, else `null`; `null` as a whole for a form that returned `null`. Options may share a value, so the
+   * result alone cannot tell which one was shown or checked.
    */
   readonly shownOptions?: readonly (number | null)[] | null;
   /**

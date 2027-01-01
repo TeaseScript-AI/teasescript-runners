@@ -363,8 +363,8 @@ export function memberName(step: string): boolean {
 export type InteractionCategory =
   | { readonly kind: "asks"; readonly result: ValueKind }
   | { readonly kind: "options" }
-  /** `askBooleans` (V30 §20): one boolean per text, in a list never empty, or `null` where it has `cancel:`. */
-  | { readonly kind: "toggles" }
+  /** `askChoices` (V30 §20): a new list, possibly empty, of its options' values. */
+  | { readonly kind: "choices" }
   /** `askForm` (V30 §20): an object with a property per field, its answer. */
   | { readonly kind: "form" }
   /** `askImage` (V30 §20, §33): a picture's reference, or `null` where it may give none. */
@@ -386,9 +386,9 @@ const INTERACTIONS: Readonly<
   time: asks("time"),
   datetime: asks("datetime"),
   boolean: asks("boolean"),
-  booleans: { kind: "toggles" },
   form: { kind: "form" },
   choice: { kind: "options" },
+  choices: { kind: "choices" },
   askImage: { kind: "image" },
   importText: { kind: "import" },
 };
@@ -416,15 +416,6 @@ export function formFieldKind(
   type: string,
 ): (typeof FORM_FIELD_ANSWERS)[keyof typeof FORM_FIELD_ANSWERS] | undefined {
   return Object.entries(FORM_FIELD_ANSWERS).find(([name]) => name === type)?.[1];
-}
-
-/** The kinds of `askBooleans`' answer at a path below it: the list, `null` where it may be cancelled, each element's. */
-export function toggleKinds(
-  rest: { readonly length: number; at(index: number): string | undefined },
-  cancellable: boolean,
-): readonly ValueKind[] {
-  if (rest.length === 0) return cancellable ? ["list", "null"] : ["list"];
-  return rest.length === 1 && rest.at(0) === "element" ? ["boolean"] : [];
 }
 
 /** What a conversion gives: a value of its result kind (with its default or `null`), or parsed external data. */

@@ -16,6 +16,7 @@ import {
   testedPathSteps,
   unwrap,
 } from "../../expression-children.js";
+import { isChoiceAsk } from "../../ask-options.js";
 import { listProperty } from "../../list-methods.js";
 import { BUILT_IN_SPEAKER_PROPERTIES, SPEAKER_FIELD_DOMAINS } from "../../speaker-terms.js";
 import { TEMPORAL_KINDS } from "../../temporal-builtins.js";
@@ -158,7 +159,7 @@ const ROUTE_OPERAND_RULES: ReadonlySet<string> = new Set([
   "shown",
   "speakerField",
   "key",
-  "choice", // (what an `askChoice`'s buttons return, V30 §19, `choiceValues`)
+  "choice", // (what a choice ask's buttons return, V30 §19, `choiceValues`)
 ]);
 
 /** C11's refusal of a partly shown list at `${…}`, unshown kinds beside an open unknown included (#5107). */
@@ -607,16 +608,20 @@ export function* outsideAnswers(
       if (!isRunChecked(refused)) break;
     }
   }
-  // (after the values' own refusals) an `askChoice` whose buttons may return values of more than one type (V30 §19: whole
+  // (after the values' own refusals) a choice ask whose buttons may return values of more than one type (V30 §19: whole
   // numbers with numbers one type, `null` beside a type), unless its answer goes straight to a place or use of
   // `mixedAnswerTaken`'s closed list; a collection literal's cell, outside it, would take the answer unchecked (#6692)
   let subjects: ReadonlySet<Expression> | undefined;
   for (const ask of index.asks)
     if (
-      ask.interactionKind === "choice" &&
+      isChoiceAsk(ask.interactionKind) &&
       !oneType(
-        (answers.at(nodeOf(answers, index, ask))?.items ?? [])
-          .map((item) => item.tag)
+        answers
+          .valueAt(
+            nodeOf(answers, index, ask),
+            ask.interactionKind === "choices" ? ["element"] : [],
+          )
+          .items.map((item) => item.tag)
           .filter((tag) => tag !== "unknown" && tag !== "empty"),
       ) &&
       !mixedAnswerTaken(index, ask, (subjects ??= switchSubjects(index)))
@@ -681,7 +686,7 @@ export function* outsideAnswers(
               : `${decided.unproved.name === null ? "a form field's" : `form field \`${decided.unproved.name}\`'s`} start that may be a number of a kind the analysis does not prove`,
         };
     }
-    if (node.kind !== "interactionExpression" || node.interactionKind !== "choice") continue;
+    if (node.kind !== "interactionExpression" || !isChoiceAsk(node.interactionKind)) continue;
     // (a refusal that stands in for a compile error V30 asks for: #2720)
     const unshown = unshownChoiceText(answers, index, node, rules["askChoice.text"]!.takes);
     if (unshown !== null)
@@ -745,7 +750,7 @@ function switchSubjects(index: SliceIndex): ReadonlySet<Expression> {
 }
 
 /**
- * Whether an `askChoice`'s answer goes straight to one of a closed list (V30 §19, #6685): the value of a `let`, of a
+ * Whether a choice ask's answer goes straight to one of a closed list (V30 §19, #6685): the value of a `let`, of a
  * store with `=`, of a `return` or of an argument of a function the script declares, whose place the core's store
  * checks and mixed-choice error judge; or the value a `switch` tests, a side of `==` or `!=`, or a `${…}` part, which
  * take any value. Any other parent, parentheses included, keeps the refusal.

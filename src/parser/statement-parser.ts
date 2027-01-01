@@ -26,6 +26,7 @@ import {
   type StatementCommand,
   type ValueCommand,
 } from "../language-facts.js";
+import { isChoiceAsk } from "../ask-options.js";
 import { lastingIdOf } from "../lasting-id.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "../source.js";
 import { TokenKind, type Token } from "../token.js";
@@ -1348,7 +1349,7 @@ export class Parser {
     const { kind, lexeme } = this.advance();
     const lost = this.#lostChoice;
     if (kind === TokenKind.Identifier) {
-      if (commandFacts(lexeme)?.interaction === "choice" && !this.check(TokenKind.Colon))
+      if (isChoiceAsk(commandFacts(lexeme)?.interaction) && !this.check(TokenKind.Colon))
         this.#lostChoice = "anywhere";
     } else if (kind === TokenKind.Comma && lost !== undefined)
       if (lost === "anywhere" || lost === (this.shared.openers[at] ?? null))

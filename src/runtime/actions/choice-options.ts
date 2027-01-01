@@ -3,9 +3,10 @@ import {
   CHOICE_OPTION_RULE,
   CHOICE_VALUE_RULE,
   EMPTY_CHOICE_MESSAGE,
-  ONLY_OPTION_RULE,
+  onlyOptionRule,
   TOO_MANY_CHOICES_MESSAGE,
 } from "../../choice-rules.js";
+import type { ChoiceCommand } from "../../ask-options.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "../../interaction-limits.js";
 import type {
   InteractionChoiceOption,
@@ -16,7 +17,7 @@ import type {
 import type { SourceSpan as RichSourceSpan } from "../../source.js";
 import type { TemporalContext } from "../../temporal.js";
 import { fault } from "../errors.js";
-import { serializableEquals } from "../values/serializable-values.js";
+import { serializableEquals, valueKey } from "../values/serializable-values.js";
 import { describeShownValue } from "../values/value-types.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
 import { isList, isObject, isSet } from "../../values/value-predicates.js";
@@ -28,12 +29,13 @@ import { buttonFace, buttonValues } from "./buttons.js";
 type SourceSpan = RichSourceSpan | PlanSourceLocation;
 
 /**
- * The buttons of a prepared `askChoice`, in order: one for each value or choice object, and one for each element of a
+ * The buttons of a prepared choice ask, in order: one for each value or choice object, and one for each element of a
  * list option or member of a set option, in insertion order. `options` holds what each authored option evaluated to,
  * and `values` the value written before its `:` (or `null`); every button of a list or set option returns that written
  * value. An only option must be a list or set.
  */
 export function expandChoiceOptions(
+  command: ChoiceCommand,
   options: readonly SerializableRuntimeValue[],
   values: readonly (PreparedInteractionChoiceValue | null)[],
   context: TemporalContext,
@@ -42,7 +44,11 @@ export function expandChoiceOptions(
   const buttons: InteractionChoiceOption[] = [];
   const [only, second] = options;
   if (only !== undefined && second === undefined && !isList(only) && !isSet(only))
-    throw fault("TSR052", `${ONLY_OPTION_RULE}, but this is ${describeShownValue(only)}.`, span);
+    throw fault(
+      "TSR052",
+      `${onlyOptionRule(command)}, but this is ${describeShownValue(only)}.`,
+      span,
+    );
   const add = (option: SerializableRuntimeValue, value: PreparedInteractionChoiceValue | null) => {
     if (buttons.length === MAX_INTERACTION_OPTION_ENTRIES)
       throw fault("TSR052", TOO_MANY_CHOICES_MESSAGE, span);
@@ -75,6 +81,33 @@ export function preselectedChoice(
   if (prefill === null) return null;
   const index = options.findIndex((option) => serializableEquals(option.value, prefill));
   return index === -1 ? undefined : index;
+}
+
+/**
+ * The buttons that the `prefill:` of `askChoices` checks (V30 §20): for each value, the first button with it that is
+ * not checked yet. `unknown` holds the values that no button has.
+ */
+export function checkedChoices(
+  options: readonly InteractionChoiceOption[],
+  prefill: readonly SerializableRuntimeValue[],
+): { readonly checked: readonly boolean[]; readonly unknown: readonly SerializableRuntimeValue[] } {
+  const unchecked = new Map<string, number[]>();
+  // (from the last button, so that each `pop` gives the first one left)
+  for (let index = options.length - 1; index >= 0; index -= 1) {
+    const key = valueKey(options[index]!.value);
+    const same = unchecked.get(key);
+    if (same === undefined) unchecked.set(key, [index]);
+    else same.push(index);
+  }
+  const checked = options.map(() => false);
+  const unknown: SerializableRuntimeValue[] = [];
+  for (const value of prefill) {
+    const same = unchecked.get(valueKey(value));
+    const index = same?.pop();
+    if (index !== undefined) checked[index] = true;
+    else if (same === undefined) unknown.push(value);
+  }
+  return { checked, unknown };
 }
 
 function choiceButton(

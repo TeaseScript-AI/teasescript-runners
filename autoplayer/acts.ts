@@ -54,7 +54,7 @@ export interface Chosen {
   readonly of: number;
 }
 
-/** A field of a form. One of `askBooleans`, which only numbers its fields, has no `id` and is known by its text. */
+/** A field of a form. One of `askChoices`, which only numbers its buttons, has no `id` and is known by its text. */
 interface Field extends Chosen {
   readonly id?: string;
   readonly kind: FormField["kind"];
@@ -173,7 +173,7 @@ export const statesOf = (field: FormField): readonly Offered[] | null =>
 
 const fieldOf = ({ shape, fields }: FormUi, at: number): Field => {
   const { id, kind } = fields[at]!;
-  return { ...chosenOf(fields, at), ...(shape === "booleanList" ? {} : { id }), kind };
+  return { ...chosenOf(fields, at), ...(shape === "choices" ? {} : { id }), kind };
 };
 
 /** The edit that `update` makes in `ui`; the session has taken it. */

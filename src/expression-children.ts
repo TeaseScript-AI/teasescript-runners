@@ -14,14 +14,9 @@ import type {
   TimerParts,
 } from "./ast.js";
 
-/** Whether an ask keeps all its named arguments in written order: `askForm` and `askBooleans`. */
-function hasNamedAskArguments(expression: InteractionExpression): boolean {
-  return expression.interactionKind === "form" || expression.interactionKind === "booleans";
-}
-
 /**
- * The arguments of `askForm` or `askBooleans` in written order, by name: the question, which comes first,
- * as `message`, then the named arguments.
+ * The arguments of `askForm` in written order, by name: the question, which comes first, as `message`, then the named
+ * arguments.
  */
 export function namedAskArguments(
   expression: InteractionExpression,
@@ -35,7 +30,7 @@ export function namedAskArguments(
   ];
 }
 
-/** A part of an ask: its one operand, or as `options` those of all buttons of an `askChoice`, which stand together. */
+/** A part of an ask: its one operand, or as `options` those of all buttons of a choice ask, which stand together. */
 interface AskPart {
   readonly name: string;
   readonly operands: readonly Expression[];
@@ -50,7 +45,7 @@ export function askParts(expression: InteractionExpression): readonly AskPart[] 
     operand === null ? [] : [{ name, operands: [operand] }];
   const { presentation, question, hint, prefill, options } = expression;
   const mode = part("presentation", presentation);
-  if (hasNamedAskArguments(expression))
+  if (expression.interactionKind === "form")
     return [
       ...mode,
       ...namedAskArguments(expression).flatMap(({ name, value }) => part(name, value)),
