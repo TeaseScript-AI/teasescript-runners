@@ -87,11 +87,10 @@ test("general expression continuations parse valid and malformed nesting on a co
     }
     console.log('all expression families passed');
   `;
-  // (the limit only ends a child that hangs: its parses take 2 to 4 s, and have taken over 30 s on a busy worker)
   const child = spawnSync(
     process.execPath,
     ["--stack-size=256", "--input-type=module", "--eval", script],
-    { encoding: "utf8", timeout: 120_000, maxBuffer: 256 * 1024 },
+    { encoding: "utf8", timeout: 30_000, maxBuffer: 256 * 1024 },
   );
   assert.equal(child.error, undefined);
   assert.equal(child.status, 0, child.stderr);
