@@ -94,6 +94,7 @@ import { MEDIA_ARGUMENTS } from "./parser/media.js";
 import { TIMER_ARGUMENTS, TIMER_DISPLAYS } from "./parser/timers.js";
 import { compareProjectPaths, MAIN_FILE_PATH } from "./project-paths.js";
 import {
+  ASK_NAMES,
   COMMANDS,
   commandFacts,
   isAsk,
@@ -740,16 +741,6 @@ function isCurrentAsk(name: string): name is Ask {
   return isAsk(name) && commandFacts(name)?.renamed === undefined;
 }
 
-/** The ask of an interaction kind. */
-function askCommand(kind: InteractionExpression["interactionKind"]): Ask {
-  // (`boolean`, the default yes/no buttons, is an `askChoice` too)
-  const own = kind === "boolean" ? "choice" : kind;
-  // EVIDENCE: invariant: `COMMANDS` holds an ask under its current name for every interaction kind, which a test checks.
-  return Object.keys(COMMANDS).find(
-    (name) => isCurrentAsk(name) && COMMANDS[name].interaction === own,
-  ) as Ask;
-}
-
 const protectedNames: ReadonlySet<string> = new Set(TEASESCRIPT_PROTECTED_NAMES);
 
 /** Declared speaker names; a protected name such as `set` is an invalid declaration, not a suggestion. */
@@ -1347,7 +1338,7 @@ function locateCompactCommand(document: LanguageDocument, offset: number): Compa
     },
     interaction(node) {
       if (!containsOffset(node.span, offset)) return;
-      best = { command: askCommand(node.interactionKind), range: node.commandSpan };
+      best = { command: ASK_NAMES[node.interactionKind], range: node.commandSpan };
     },
     say(node) {
       if (!containsOffset(node.span, offset)) return;

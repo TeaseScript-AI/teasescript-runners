@@ -22,6 +22,7 @@ import {
   boundedInteractionUtf8ByteLength,
   MAX_INTERACTION_AGGREGATE_UTF8_BYTES,
 } from "../../interaction-limits.js";
+import { ASK_NAMES } from "../../language-facts.js";
 import { timeoutLengthMessage, timeoutSceneTimeMessage } from "../../delay-rules.js";
 import { fault, ownFault } from "../errors.js";
 import {
@@ -271,7 +272,7 @@ export function openPreparedInteraction(
     prepared.kind === "button" && prepared.timeoutTemporary !== undefined
       ? buttonTimeoutMs(read(prepared.timeoutTemporary), state, span)
       : materialized.ui.kind === "form" && materialized.ui.timeout !== null
-        ? reachableTimeoutMs("askForm", materialized.ui.timeout.milliseconds, state, span)
+        ? reachableTimeoutMs(ASK_NAMES.form, materialized.ui.timeout.milliseconds, state, span)
         : null;
   if (materialized.warning !== undefined) {
     assertEventSequenceCapacity(state, INTERACTION_EVENTS + 1, span);
@@ -616,12 +617,13 @@ function interactionPrefill(
   value: SerializableRuntimeValue,
   span: SourceSpan,
 ): string {
+  const asking = kind === "import" ? "importText" : ASK_NAMES[kind];
   if (kind === "integer") {
     // A non-whole prefill is an error, never rounded.
     if (typeof value !== "number" || !Number.isSafeInteger(value))
       throw fault(
         "TSR052",
-        `The prefill of askInteger must be ${wholeNumberRule(value)}, not ${describeShownValue(value)}. ${wholeNumberFix(value) ?? "Give a whole number, such as 10"}, or ask without 'prefill:'.`,
+        `The prefill of ${asking} must be ${wholeNumberRule(value)}, not ${describeShownValue(value)}. ${wholeNumberFix(value) ?? "Give a whole number, such as 10"}, or ask without 'prefill:'.`,
         span,
       );
     return numberAnswerText(value);
@@ -630,7 +632,7 @@ function interactionPrefill(
     if (typeof value !== "number" || !Number.isFinite(value))
       throw fault(
         "TSR052",
-        "The prefill of askNumber must be a finite number. Ask without 'prefill:' when there is no number to offer.",
+        `The prefill of ${asking} must be a finite number. Ask without 'prefill:' when there is no number to offer.`,
         span,
       );
     return numberAnswerText(value);
@@ -638,9 +640,7 @@ function interactionPrefill(
   if (typeof value !== "string")
     throw fault(
       "TSR052",
-      kind === "import"
-        ? "The prefill of importText must be text. Give a text as the prefill, or import without 'prefill:'."
-        : "The prefill of askText must be text. Give a text as the prefill, or ask without 'prefill:'.",
+      `The prefill of ${asking} must be text. Give a text as the prefill, or ${kind === "import" ? "import" : "ask"} without 'prefill:'.`,
       span,
     );
   return value;
@@ -659,15 +659,10 @@ function temporalPrefill(
         ? isTime(value) && value
         : isDateTime(value) && value;
   if (answer !== false) return temporalAnswerText(answer);
-  const [command, noun] =
-    kind === "date"
-      ? ["askDate", "a date"]
-      : kind === "time"
-        ? ["askTime", "a time"]
-        : ["askDateTime", "a date and time"];
+  const noun = kind === "date" ? "a date" : kind === "time" ? "a time" : "a date and time";
   throw fault(
     "TSR052",
-    `The prefill of ${command} must be ${noun}, not ${describeValue(value)}.${typeof value === "string" ? ` Convert the text with the ${conversionTo(kind)} function.` : ""}`,
+    `The prefill of ${ASK_NAMES[kind]} must be ${noun}, not ${describeValue(value)}.${typeof value === "string" ? ` Convert the text with the ${conversionTo(kind)} function.` : ""}`,
     span,
   );
 }

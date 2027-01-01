@@ -10,6 +10,7 @@ import type {
 import type { ButtonCommand } from "../../../button-features.js";
 import { unwrap } from "../../../expression-children.js";
 import { formFieldSubject } from "../../../form-fields.js";
+import { ASK_NAMES } from "../../../language-facts.js";
 
 /** An operand at one of the names `P`, as one tuple per name, so that each witnesses its own position (`read`). */
 type Pair<P extends string, E extends Expression | null = Expression> = P extends unknown
@@ -193,11 +194,12 @@ function formButtons(
 ): readonly WrittenButton[] {
   const { interactionKind } = ask;
   if (interactionKind !== "form" && interactionKind !== "booleans") return [];
-  const asks = interactionKind === "form" ? "askForm" : "askBooleans";
   return ask.formArguments.flatMap(({ name: { name }, value }): readonly WrittenButton[] => {
     // (the label's own position is the form's, by the argument's name)
     if (name === "submit" || name === "cancel")
-      return [button("askForm", value, [], { named: `${asks} ${name}: ` })];
+      return [
+        button(ASK_NAMES.form, value, [], { named: `${ASK_NAMES[interactionKind]} ${name}: ` }),
+      ];
     if (name !== "fields") return [];
     const written = unwrap(value);
     const fields =
