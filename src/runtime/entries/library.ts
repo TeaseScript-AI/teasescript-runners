@@ -118,8 +118,8 @@ export interface SessionState<S extends EntryState<S> = GeneratedState> {
   /** Throws, a defect of generated code, unless `resume` is `2i + 1` of `place`'s instruction `i`, an await of the plan. */
   ownAwait(place: PlaceId, resume: ResumePlace): void;
   /**
-   * Whether the instruction a place belongs to stages its message selectively (`sayStagesSelectively`), taken once per
-   * place when the build is loaded (`loadBuild`, `../chain/build.ts`). `undefined` where it stages none.
+   * Whether the plan's say a place belongs to stages selectively (`sayStagesSelectively`), taken once per place when
+   * the build is loaded (`loadBuild`, `../chain/build.ts`). `undefined` for a place of another instruction.
    */
   saySelective(place: PlaceId): boolean | undefined;
   /**

@@ -1,5 +1,4 @@
 import { openingInstructions } from "../../plan/generated-table.js";
-import { hasRole } from "../../plan/instruction-roles.js";
 import type { ProgramFacts, ProgramPlace } from "../../plan/program-facts.js";
 
 /** What the places of a program's table say of the steps of its paths: `readSteps` reads it. */
@@ -65,9 +64,7 @@ function readSteps({ files, places, sites }: StepFacts): PathSteps {
       if (next !== undefined && next.span.eo <= place.span.eo) receivers.set(place, next);
     });
     const site = sites[instruction]!;
-    // (read before `hasRole`, which leaves no type of a site whose kind has no fields)
-    const { span } = site;
-    if (hasRole(site, "reference")) prepared.set(spanKey(own[0]!.file, span), own[0]!);
+    if (site.kind === "prepareReference") prepared.set(spanKey(own[0]!.file, site.span), own[0]!);
   }
   return { receivers, prepared };
 }

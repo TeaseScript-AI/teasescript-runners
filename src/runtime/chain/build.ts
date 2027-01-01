@@ -134,7 +134,7 @@ export interface GeneratedBuild<Library> {
   readonly places: readonly ProgramPlace[];
   /** For each place, the span of its instruction. */
   readonly instructionSpans: readonly PlanSourceLocation[];
-  /** For each place, whether its instruction stages a message selectively (`sayStagesSelectively`); `undefined`: none. */
+  /** For each place, whether its instruction, a say, stages selectively (`sayStagesSelectively`); else `undefined`. */
   readonly saySelective: readonly (boolean | undefined)[];
   /** For each place, its instruction's region number (`frameRegion`). */
   readonly placeRegions: Int32Array;
@@ -294,7 +294,7 @@ export function loadBuild<Library>(
     instructionSpans: places.map((place) => facts.sites[place.instruction]!.span),
     saySelective: places.map((place) => {
       const site = facts.sites[place.instruction]!;
-      return "selective" in site ? site.selective : undefined;
+      return site.kind === "say" ? site.selective : undefined;
     }),
     paths: places.map((place) => facts.files[place.file]!.path),
     fixedPlaces: fixed.map(({ file, span }) => ({ span, path: facts.files[file]!.path })),
