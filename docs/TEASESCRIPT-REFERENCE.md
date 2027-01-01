@@ -808,13 +808,12 @@ if toys.contains("cane") { say "Get the cane." }
 onTimeout: "submit"`
 
 - **Takes:** an object or dict of start values or descriptors `{ value, text, type, options, optional, min, max, hint,
-  background, description }`: a `boolean` becomes a toggle, a list a cycle. `options` is a list or set of values or
-  `{ value, text, background }` objects, whose values may differ in type and be `null`. The question may also be
-  `message:`.
+  background, description }`: a `boolean` becomes a toggle, a list a cycle. The question may also be `message:`.
 - **Gives:** the answers as a new object (or dict); with `cancel:` or `onTimeout: "cancel"` the result is optional and
   `null` when cancelled.
 - **Fails:** invalid fields or options.
-- **Status:** Partly built. Not built: `disabled:` on a field or option (#1111) ·
+- **Status:** Partly built. Not built: `disabled:` on a field or option, and options with values of different kinds or
+  `null` (#1111) ·
   [forms](specifications/accepted-syntaxes-v30.md#forms),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
 

@@ -124,13 +124,14 @@ export function choiceButtons(option: InteractionExpression["options"][number], 
   });
 }
 
-/** The buttons of a form field's options written in place; only a toggle with its `type:` has positions for the parts. */
+/** The buttons of a form field's options written as a list; only a toggle with its `type:` has positions for the parts. */
 export function fieldOptionButtons(
   options: Expression,
   toggle: boolean,
   named = "",
 ): readonly WrittenButton<Pair<(typeof TOGGLE_PARTS)[keyof typeof TOGGLE_PARTS]>>[] {
-  return (collectionLiteralOf(options)?.elements ?? []).map((element) =>
+  const list = unwrap(options);
+  return (list.kind === "listLiteral" ? list.elements : []).map((element) =>
     button("askChoice", element, partsAt(toggle ? objectOf(element) : null, TOGGLE_PARTS), {
       named,
     }),
@@ -196,23 +197,19 @@ function formButtons(
     // (the label's own position is the form's, by the argument's name)
     if (name === "submit" || name === "cancel")
       return [button("askForm", value, [], { named: formButtonPrefix(name) })];
-    return name === "fields" ? writtenFormFields(value, fieldsOf).flatMap(fieldButtons) : [];
+    if (name !== "fields") return [];
+    const written = unwrap(value);
+    const fields =
+      written.kind === "objectLiteral"
+        ? written.properties.map((field) => ({
+            subject: formFieldSubject(field.name.name),
+            value: field.value,
+          }))
+        : written.kind === "dictLiteral"
+          ? fieldsOf(written)
+          : [];
+    return fields.flatMap(fieldButtons);
   });
-}
-
-/** The fields of a `fields:` written in place; `fieldsOf` says which entries of a dict are. */
-export function writtenFormFields(
-  value: Expression,
-  fieldsOf: (dict: DictLiteral) => readonly WrittenField[],
-): readonly WrittenField[] {
-  const written = unwrap(value);
-  if (written.kind === "dictLiteral") return fieldsOf(written);
-  return written.kind === "objectLiteral"
-    ? written.properties.map((field) => ({
-        subject: formFieldSubject(field.name.name),
-        value: field.value,
-      }))
-    : [];
 }
 
 /** A form field's buttons: its own, where a descriptor writes it, and those of its options. */

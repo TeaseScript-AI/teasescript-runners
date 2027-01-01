@@ -207,54 +207,6 @@ test("askForm says its question, then its descriptions and outro as prose, and r
   assert.equal(bindings.get("name"), "High");
 });
 
-test("a field's options of several types give the value of the option it shows, null included, also after a restore", async () => {
-  const plan = await compiled(
-    `let r = askForm "Set?", fields: {
-  days: { value: null, options: [{ text: "3 days", value: 3 }, { text: "All", value: "all" }, { text: "You decide", value: null }] },
-  color: { options: set["red", 2, "blue", "red"] }
-}\nexit`,
-  );
-  const { snapshot, ui } = opened(plan);
-  assert.deepEqual(
-    ui.fields.map((field) =>
-      field.kind === "cycle" ? field.options.map(({ text, value }) => [text, value]) : null,
-    ),
-    [
-      [
-        ["3 days", 3],
-        ["All", "all"],
-        ["You decide", null],
-      ],
-      [
-        ["red", "red"],
-        ["2", 2],
-        ["blue", "blue"],
-      ],
-    ],
-  );
-  const shows = (days: number | null, color: number) => {
-    const edited = days === null ? snapshot : select(plan, roundTrip(plan, snapshot), "days", days);
-    const restored = roundTrip(plan, select(plan, edited, "color", color));
-    const { events, finished } = submitted(plan, restored);
-    for (const event of events) assert.equal(interpreterEventProblem(event), null);
-    const answer = finished.snapshot.chain[0]!.bindings.find(({ name }) => name === "r")!.value;
-    const line = events.flatMap((event) => (event.kind === "playerTranscript" ? [event.text] : []));
-    return { answer, line };
-  };
-  const answered = (days: number | string | null, color: number | string) => ({
-    kind: "object",
-    properties: [
-      { name: "days", value: days },
-      { name: "color", value: color },
-    ],
-  });
-  assert.deepEqual(shows(null, 2), {
-    answer: answered(null, "blue"),
-    line: ["days: You decide, color: blue"],
-  });
-  assert.deepEqual(shows(1, 1), { answer: answered("all", 2), line: ["days: All, color: 2"] });
-});
-
 test("the compact and parenthesized forms mean the same, and evaluate their arguments once in written order", async () => {
   const source = (form: string) =>
     `${SPEAKER}let order: string[] = []\nfunction mark(name: string): string {\n  order.add(name)\n  return name\n}\nlet answers = ${form}\nexit`;

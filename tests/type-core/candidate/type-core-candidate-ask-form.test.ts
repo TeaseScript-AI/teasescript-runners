@@ -948,67 +948,6 @@ test("askForm's answer in functions that call each other without end keeps its c
   );
 });
 
-// V30 §20: the options of a field may give values of different types, and `null` where the creator put it in one.
-test("askForm's field answers with each type its options give, and with null only where one holds it", () => {
-  const days = '[{ text: "3 days", value: 3 }, { text: "You decide", value: null }]';
-  const form = (field: string): string => `let r = askForm "Q", fields: { n: ${field} }\n`;
-  const taken = (source: string): void =>
-    answers(`${source}exit\n`, { plan: true, diagnostics: [] });
-  for (const field of ['[5, "Ten"]', '{ options: [5, "Ten"] }', '{ options: set[5, "Ten"] }']) {
-    taken(`${form(field)}let n: integer | string = r.n\n`);
-    const narrow = `${form(field)}let n: integer = r.n\nexit\n`;
-    answers(
-      narrow,
-      { plan: true, diagnostics: sitedIn(narrow, "warning TSV041 integer = «r.n»") },
-      (plan) => assert.equal(checksOf(plan).length, 1),
-    );
-  }
-  taken(`${form('[{ text: "All", value: "all" }, { text: "None", value: 0 }]')}say r.n\n`);
-  taken(`${form('[{ text: 5, value: 1 }, { text: "Ten", value: 2 }]')}say r.n + 1\n`);
-  for (const field of [days, `{ options: ${days}, value: null }`]) {
-    taken(`${form(field)}if r.n == null { say "x" } else { say r.n + 1 }\n`);
-    const untested = `${form(field)}let n: integer = r.n\nexit\n`;
-    answers(untested, {
-      plan: false,
-      diagnostics: sitedIn(untested, "error TSV041 integer = «r.n»"),
-    });
-  }
-  taken(
-    'let r = askForm "Q", fields: dict { "n": { options: [5, "Ten"] } }\nlet n: integer | string = r["n"]\n',
-  );
-  // A descriptor held by a name, and an answer that goes back into the start: the options alone type the answer.
-  taken(
-    'let f = { value: hostValue, options: set["a", "b"] }\nlet r = askForm "Q", fields: { n: f }\nlet n: string = r.n\n',
-  );
-  taken(
-    'let s = { a: true }\nfor i in [1, 2] {\n  let r = askForm "Q", fields: { n: { value: s.a, options: [{ text: "a", value: true }, { text: "b", value: false }, { text: "c", value: null }] } }\n  s.a = r.n\n}\n',
-  );
-});
-
-test("a mixed list that is no field's options stays an error, and so does a dict as a field's options", () => {
-  const kept =
-    'let steps = [5, "Ten"]\nlet r = askForm "Q", fields: { n: { options: steps } }\nexit\n';
-  answers(kept, { plan: false, diagnostics: sitedIn(kept, 'error TSV044 [5, «"Ten"»]') });
-  const other = 'let form = { options: [5, "Ten"] }\nexit\n';
-  answers(other, { plan: false, diagnostics: sitedIn(other, 'error TSV044 [5, «"Ten"»]') });
-  const colour =
-    'let r = askForm "Q", fields: { n: { options: set[{ text: "A", background: "blurple" }, "B"] } }\nexit\n';
-  answers(colour, {
-    plan: false,
-    diagnostics: sitedIn(colour, 'error TSV029 background: «"blurple"»'),
-  });
-  for (const fields of [
-    '{ n: { options: dict { "a": "A" } } }',
-    'dict { "n": { options: dict { "a": "A" } } }',
-  ]) {
-    const dict = `let r = askForm "Q", fields: ${fields}\nexit\n`;
-    answers(dict, {
-      plan: false,
-      diagnostics: sitedIn(dict, 'error TSV029 options: «dict { "a": "A" }»'),
-    });
-  }
-});
-
 // V30 §15: a store or read is a compile error where every receiver it can reach lacks the property; below a test of
 // the answer the route warns and the run checks it.
 test("askForm's answer below a test of it: a store or read of a property no field gives is V30's TSV043 error", () => {

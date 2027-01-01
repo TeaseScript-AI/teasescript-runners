@@ -1347,8 +1347,7 @@ picks.add("three")    // compile error
   comes from a declared variable, so `[lives, 2.5]` and `[2.5, lives]` are both lists of numbers; `null` elements make
   the element type optional. Elements of different
   types are a compile error that names the union to declare ([§13](#union-types)), and the earliest element's type
-  counts for the later uses, as with a store of another type (below; owner decision, 2026-11-25). The options written in
-  a form's field may be of different types ([§20](#forms)).
+  counts for the later uses, as with a store of another type (below; owner decision, 2026-11-25).
 - A place without a written type takes its type from its declaration's start value when that value settles it, and
   otherwise from the earliest value stored into it in source order: the files in project order, `main.tease` first and
   then the others by path, each from top to bottom, wherever the store is, also in a function body or in a timer,
@@ -3838,12 +3837,13 @@ Rules:
 
 - A toggle shows its label with a check mark. With `options:` it shows the option of its state instead: choice objects,
   exactly one with `value: false` and one with `value: true`, in either order. `{ type: "boolean" }` starts `false`.
-- A cycle's `options:` are a list or a set of values or choice objects, as for `askChoice` ([§19](#19-choices)). Their
-  values may be of different types, and `null`; written in the form, they need no declared union (owner decision,
-  2026-12-30; [ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice)). With more than two
-  options, a press opens the list of them to choose from, and with the list open, each further press shows the next
-  option, wrapping from the last to the first (Owner decision, 2026-12-30; #9554); with two, a press shows the other.
-  `value:` starts at the first option equal to it, also `value: null`.
+- A cycle's `options:` are values or choice objects as for `askChoice` ([§19](#19-choices)), whose values are not `null`
+  and share one type. With more than two options, a press opens the list of them to choose from, and with the list open,
+  each further press shows the next option, wrapping from the last to the first (Owner decision, 2026-12-30; #9554);
+  with two, a press shows the other. `value:` starts at the first option equal to it.
+  One change is accepted and not yet built (owner decision, 2026-12-30;
+  [ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice)): the values may be of different kinds,
+  and `null` where the creator put it in an option, as at `askChoice` (#1111).
 - Every field may set `background:`; the `background:` of a toggle's or cycle's shown option wins. Author colours keep
   their contrast rule ([§37](#authored-colours)).
 - A typed field (`integer`, `number`, `text`, or a date or time) opens in the composer with its value, which Enter keeps
@@ -3875,13 +3875,7 @@ Rules:
 
 The result is a fresh object with a property per field, or for a dict of fields a dict with an entry per key, in field
 order. Its types follow the fields: `settings.enabled` is a `boolean`, `settings.impact` an `integer`, `details.impact`
-an `integer?`, and a cycle has the type of its options' values: their union where they differ, with `null` only where an
-option gives it, so that only such a field needs a test for `null`:
-
-```text
-let plan = askForm "Your task?", fields: { days: [{ text: "3 days", value: 3 }, { text: "You decide", value: null }] }
-if plan.days == null { say "I decide." } else { say "${plan.days} days." }
-```
+an `integer?`, and a cycle has the type of its options' values.
 
 A dict of fields builds a form from data. A key identifies a field and its answer; `text:` is only the label, so a
 translated label keeps its saved value:
