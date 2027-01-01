@@ -570,6 +570,10 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     3,
     "values: a tested read, what a step of its path reads from or by, and the list or dict a store changes",
   ],
+  "core/check-result/written-buttons.ts": [
+    3,
+    "values: the place a wrong button's part is shown at, on the source (`problemOf`), and the analysis's errors exactly at a button's operand (`choiceErrorsAt`) and at a dict's key (`keyErred`)",
+  ],
   "core/check-result/ways.ts": [
     8,
     "values: the read a way's test or a `switch` reads and its producer, a condition and a comparison's operands as `conditionShape` reads them, a case value and a signed one's operand, a `repeat` count's parts",
@@ -677,17 +681,20 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "a value: an expression's source type, a group's that of what it holds (`sourceTypes`)",
   ],
   "core/slice-answers.ts": [
-    26,
-    "values: a command operand or a unit's or an angle's amount, the host global itself (`operandAdmitted`), a checked operand's read (`transferRead`), an open operand's form (`openForm`), and a prefill's whole-number form (`wholeForm`); a choice's choice objects written in place (`unshownChoiceText`), on the source; a form button written in place for its `text:` (`buttonRefusal`); a join's scalar literal operands (`joins`); a type test's subject and its chain of objects (`throughProjection`); a clear's receiver and each step to its root (`heldByName`); the value stored into a message's text (`outsideAnswers`); a say's whole value (`selectionAdmitted`); a run-checked operand's warning site inside its parentheses (`checkedAt`, `outsideWarning`, and a number conversion's value its row admitted before the lift, `outsideAnswers`) and its list written in place, whose elements it judges (`kindsFit`, `fromOutside`); a choice's button, for an error exactly at it (`buttonErred`); the site of a run-checked operand only a possible `null` keeps out (`nullOperands`); a range's end, beside those the graph judges (`rowlessOperands`); `fromBase64`'s default and a `let`'s initializer, on the source (`base64LetDefault`); a `case` value that may be `null` (`neverMatching`)",
+    25,
+    "values: a command operand or a unit's or an angle's amount, the host global itself (`operandAdmitted`), a checked operand's read (`transferRead`), an open operand's form (`openForm`), and a prefill's whole-number form (`wholeForm`); a choice's choice objects written in place (`unshownChoiceText`), on the source; a form button written in place for its `text:` (`buttonRefusal`); a join's scalar literal operands (`joins`); a type test's subject and its chain of objects (`throughProjection`); a clear's receiver and each step to its root (`heldByName`); the value stored into a message's text (`outsideAnswers`); a say's whole value (`selectionAdmitted`); a run-checked operand's warning site inside its parentheses (`checkedAt`, `outsideWarning`, and a number conversion's value its row admitted before the lift, `outsideAnswers`) and its list written in place, whose elements it judges (`kindsFit`, `fromOutside`); the site of a run-checked operand only a possible `null` keeps out (`nullOperands`); a range's end, beside those the graph judges (`rowlessOperands`); `fromBase64`'s default and a `let`'s initializer, on the source (`base64LetDefault`); a `case` value that may be `null` (`neverMatching`)",
   ],
   "core/slice-syntax.ts": [
     6,
     "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`askPrefillAdmitted`, `importPrefillAdmitted`), `askForm`'s fields and descriptors written in place (`formRefusal`, `descriptorShown`); a read of a root union the screen does not admit (`screenReads`); a `let`'s or a global's play (`ownNameStores`)",
   ],
-  // (a choice's labelled and plain list elements are unwrapped in one helper, `elementOperands`)
+  "core/slice-syntax/button-operands.ts": [
+    5,
+    "values: a button written as an object (`objectOf`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a form field's options (`fieldOptionButtons`), a form's fields and a field written in place (`formButtons`, `fieldButtons`)",
+  ],
   "core/slice-syntax/operand-rules.ts": [
-    18,
-    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`computedPrefill`, `computedImportPrefill`, `emptyLiteral`), `askForm`'s fields, descriptors and options written in place (`writtenFields`, `formStarts`, `formFieldOperands`, `optionParts`) and a field's `optional:` written `true` or `false`, and the command operand table's forms: a choice object's or a choice collection's literals (`choiceObjectShape`, `choiceOperands`, `elementOperands`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a source written `false` (`writtenFalse`), a conversion's `default:` written `null`, through an identity call too (`writtenNull`); an add's receiver's root through each step (`addRoot`), a name for `addCall` and one no name holds for `temporaryAdd`",
+    12,
+    "values: the syntax check's literals, on the source, an ask's and an import's prefill among them (`computedPrefill`, `computedImportPrefill`, `emptyLiteral`), `askForm`'s fields and descriptors written in place (`writtenFields`, `formStarts`, `formFieldOperands`) and a field's `optional:` written `true` or `false`, and the command operand table's forms: a source written `false` (`writtenFalse`), a conversion's `default:` written `null`, through an identity call too (`writtenNull`); an add's receiver's root through each step (`addRoot`), a name for `addCall` and one no name holds for `temporaryAdd`",
   ],
   "core/slice-syntax/positions.ts": [
     1,

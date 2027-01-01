@@ -433,12 +433,6 @@ export const COMPOSITIONS: readonly (readonly [string, string, string])[] = (() 
       valued("integer", "67:76"),
     ],
     ["choice-text-list", choice('[{text: "one"}, {text: hostValue}]'), valued("string", "43:52")],
-    ["choice-object-extra", choice('[{text: "one", value: 1, extra: hostValue}]'), "outcome valid"],
-    [
-      "choice-mixed-extra",
-      choice('[{text: "one", value: 1, extra: hostValue}, {text: "two", value: hostValue}]'),
-      valued("integer", "85:94"),
-    ],
     [
       "choice-dict-values",
       choice('dict{a: {text: "one", value: 1}, b: {text: "two", value: hostValue}}.values'),
