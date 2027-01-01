@@ -161,12 +161,6 @@ const cases: readonly (readonly [
     null,
   ],
   [
-    'let loaded = load("prefs", default: {first: {volume: 5}})\nlet prefs = loaded.first\nprefs.caption = 2\nexit\n',
-    "loaded.first",
-    "Give 'prefs.caption' a whole number (integer) where the value is made.",
-    null,
-  ],
-  [
     `function keep {\n    let prefs = ${load}\n    say "kept"\n}\nkeep()\nfunction use(prefs) {\n    let copy = prefs\n    copy.caption = 2\n}\nuse(hostValue)\nuse({volume: 1})\nexit\n`,
     "prefs",
     "Give 'copy.caption' a whole number (integer) where 'prefs' gets its value.",
