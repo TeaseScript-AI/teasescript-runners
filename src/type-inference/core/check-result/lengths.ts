@@ -156,11 +156,9 @@ export function knownLengthProblems(
       const length = option.name === "timeout" ? exact(option.value) : undefined;
       if (length === undefined) continue;
       if (!isTimeoutLength(length.milliseconds))
-        found.push(
-          problem(option.value, "TSV011", timeoutLengthMessage("showButton", length.shown)),
-        );
+        found.push(problem(option.value, "TSV011", timeoutLengthMessage("button", length.shown)));
       else if (!reachesSceneTime(length.milliseconds))
-        found.push(problem(option.value, "TSV011", timeoutSceneTimeMessage("showButton")));
+        found.push(problem(option.value, "TSV011", timeoutSceneTimeMessage("button")));
     }
   }
   return found;

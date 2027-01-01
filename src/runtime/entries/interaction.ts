@@ -5,6 +5,7 @@ import type {
   InteractionUiPayload,
   PreparedInteractionUiPayload,
 } from "../../plan/model.js";
+import { openedInteractionKind } from "../../plan/model.js";
 import { awaitResumePlace } from "../../plan/resume-rows.js";
 import { copySpan } from "../../plan/source-location.js";
 import { preparedInteractionOperands } from "../../plan/temporary-uses.js";
@@ -172,8 +173,9 @@ export function interactionEntries(
       }),
     interaction: (constant, place, ...operands) =>
       atPlace(state, place, () => {
-        // Every UI is of its interaction's own kind.
-        const kind = "ui" in constant ? constant.ui.kind : constant.prepared.kind;
+        // Every UI is of the kind its interaction opens.
+        const kind =
+          "ui" in constant ? constant.ui.kind : openedInteractionKind(constant.prepared.kind);
         if (kind !== constant.interactionKind)
           throw new Error(`An interaction of kind ${constant.interactionKind} has a ${kind} UI.`);
         if ("ui" in constant) {

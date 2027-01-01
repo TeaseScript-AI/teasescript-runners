@@ -14,7 +14,7 @@ import type {
   StringLiteral,
 } from "../../../ast.js";
 import { ARGUMENT_KIND_RULES } from "../../../argument-kind-rules.js";
-import { FORM_OPTIONS } from "../../../ask-options.js";
+import { FORM_OPTIONS, isChoiceAsk } from "../../../ask-options.js";
 import { isAnyHandleMethod } from "../../../handle-members.js";
 import { isFormFieldKind } from "../../../form-fields.js";
 import { isTimerDisplay } from "../../../handle-rules.js";
@@ -33,7 +33,7 @@ import {
   type KindCheckedOption,
   kindCheckedOptionProblem,
 } from "../../../message-presentation.js";
-import { CONVERSION_FUNCTIONS } from "../../../language-facts.js";
+import { ASK_NAMES, CONVERSION_FUNCTIONS } from "../../../language-facts.js";
 import {
   isListFunction,
   isStatistic,
@@ -144,9 +144,9 @@ export interface OperandRule {
    */
   readonly open?: readonly OpenForm[];
   /**
-   * A form button's label (`askForm`'s `cancel:` and `submit:`, `askBooleans`' `cancel:`, V30 §20): admitted without
-   * TSV078 only as a value of `takes` whose objects' `text:` is of these kinds, by its place's contract
-   * (`slice-answers.ts`'s `labelProved`); `check` refuses any other label that is no text (#5749).
+   * A form button's label (`askForm`'s `cancel:` and `submit:`, V30 §20): admitted without TSV078 only as a value of
+   * `takes` whose objects' `text:` is of these kinds, by its place's contract (`slice-answers.ts`'s `labelProved`);
+   * `check` refuses any other label that is no text (#5749).
    */
   readonly label?: readonly ItemTag[];
   /**
@@ -680,21 +680,6 @@ export const OPERAND_POSITIONS = {
     "askDateTime.hint": shown(SHOWN_TEXT),
     "askPassword.question": shown(SHOWN_TEXT),
     "askPassword.hint": shown(SHOWN_TEXT),
-    // (`askBooleans`' message, its lists and its cancel button, V30 §20; the run shows any value a field shows as its
-    // message, which is held, #6308)
-    "askBooleans.question": argumentKinds("askBooleans.question", SHOWN_TEXT),
-    "askBooleans.texts": argumentKinds("askBooleans.texts", {
-      file: FORM,
-      function: "materializeForm",
-    }),
-    "askBooleans.prefill": argumentKinds("askBooleans.prefill", {
-      file: FORM,
-      function: "materializeForm",
-    }),
-    "askBooleans.cancel": argumentKinds("askBooleans.cancel", {
-      file: FORM,
-      function: "checkArgumentKind",
-    }),
     // (`askForm`'s question, help, outro and buttons, V30 §20; a descriptor written in place: its label, description and
     // a toggle's options' texts shown, a start under its written `type:` and a toggle's options' values of that kind,
     // which the form checks when it opens; every other field's answer and start by its decision, `fieldDecision`)
@@ -744,7 +729,7 @@ export const OPERAND_POSITIONS = {
     "askForm.optionValue": formStart(["boolean"]),
     "askForm.optionBackground": buttonBackground({ file: FORM, function: "materializeForm" }),
     "askChoice.question": shown(SHOWN_TEXT),
-    // (an `askChoice`'s buttons, V30 §19)
+    // (a choice ask's buttons, V30 §19, §20)
     "askChoice.option": choice([...CHOICE_VALUES, "object", "list", "set"]),
     "askChoice.only": { ...choice(["list", "set"]), sole: true },
     "askChoice.element": choice([...CHOICE_VALUES, "object"]),
@@ -756,6 +741,10 @@ export const OPERAND_POSITIONS = {
     "askChoice.returnedText": choice(CHOICE_VALUES),
     "askChoice.value": choice(CHOICE_VALUES),
     "askChoice.background": buttonBackground(CHOICE_CHECK),
+    "askChoices.prefill": argumentKinds("askChoices.prefill", {
+      file: INTERACTION,
+      function: "checkedValues",
+    }),
   },
   callExpression: CALL_OPERANDS,
   // (ADR 0021 rule 2.4: a value `${…}` shows; an unknown only of external origin, beside the runtime's refusal of a
@@ -865,15 +854,14 @@ const RUN_CHECKED_BUILTIN_ARGUMENTS: ReadonlySet<string> = new Set([
  */
 export function runCheckedPosition(kind: string, position: string): boolean {
   if (!isOperandRow(kind)) return false;
-  // (a field text: its row takes `SHOWS`, which `fieldText` shows, and it refuses every other kind; held at
-  // `askBooleans`' message, whose row takes text and whose run shows any of them, #6308)
+  // (a field text: its row takes `SHOWS`, which `fieldText` shows, and it refuses every other kind)
   const rules = operandRules(kind);
   if (
     rules !== undefined &&
     Object.hasOwn(rules, position) &&
     rules[position]!.check === SHOWN_TEXT
   )
-    return !TEXT_FIELDS.has(position);
+    return true;
   switch (kind) {
     case "callExpression": {
       const [name = "", parameter = ""] = position.split(".");
@@ -986,10 +974,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         "askPassword.question": SHOWN,
         "askPassword.hint": SHOWN,
         // (a form's argument whose row and run both read `ARGUMENT_KIND_RULES`, #5749)
-        "askBooleans.question": SHOWN,
-        "askBooleans.texts": true,
-        "askBooleans.prefill": true,
-        "askBooleans.cancel": true,
+        "askChoices.prefill": true,
         "askForm.question": SHOWN,
         "askForm.hint": SHOWN,
         "askForm.outro": true,
@@ -1052,24 +1037,6 @@ function decided<K extends OperandRow>(
 ): boolean {
   return Object.hasOwn(decisions, position) && decisions[position] === true;
 }
-
-/** A field text V30 asks for as text (§20) whose run shows any shown value, which `runCheckedPosition` holds (#6308). */
-const TEXT_FIELDS: ReadonlySet<string> = new Set(["askBooleans.question"]);
-
-/** An ask's name as a script writes it: `askText`, `askDateTime`. */
-export const ASK_NAMES = {
-  text: "askText",
-  number: "askNumber",
-  integer: "askInteger",
-  date: "askDate",
-  time: "askTime",
-  datetime: "askDateTime",
-  password: "askPassword",
-  boolean: "askChoice",
-  choice: "askChoice",
-  form: "askForm",
-  booleans: "askBooleans",
-} as const satisfies Readonly<Record<InteractionExpression["interactionKind"], string>>;
 
 /**
  * A statement's, an ask's or another expression's operands by the table's positions (`OPERAND_POSITIONS`), in source
@@ -1308,28 +1275,33 @@ function callOperands(call: CallExpression) {
   });
 }
 
-const askAt = <A extends string, P extends string>(
-  ask: A,
+const askAt = <A extends InteractionExpression["interactionKind"], P extends string>(
+  kind: A,
   position: P,
   operand: Expression | null,
-) => (operand === null ? [] : [pair(`${ask}.${position}`, operand)]);
+) => (operand === null ? [] : [pair(`${ASK_NAMES[kind]}.${position}`, operand)]);
 
 function askOperandsByPosition(ask: InteractionExpression) {
   const options = presentationOperands(ask.presentation);
   if (ask.interactionKind === "form") return [...options, ...formOperands(ask)];
-  if (ask.interactionKind === "choice" || ask.interactionKind === "boolean")
+  if (isChoiceAsk(ask.interactionKind) || ask.interactionKind === "boolean")
     return [
       ...options,
       ...askParts(ask).flatMap(({ name }) => [
-        ...(name === "message" ? askAt("askChoice", "question", ask.question) : []),
+        ...(name === "message" ? askAt("choice", "question", ask.question) : []),
         ...(name === "options"
           ? ask.options.flatMap((option) => choiceOperands(option, ask.options.length === 1))
           : []),
-        // (the prefill of the default yes/no buttons alone: with options it may be any value, V30 §19)
-        ...(name === "prefill" ? askAt("askChoice", "prefill", computedPrefill(ask)) : []),
+        // (the prefill of the default yes/no buttons, or of `askChoices`: `askChoice`'s with options may be any value,
+        // V30 §19)
+        ...(name !== "prefill"
+          ? []
+          : ask.interactionKind === "choices"
+            ? askAt("choices", "prefill", ask.prefill)
+            : askAt("choice", "prefill", computedPrefill(ask))),
       ]),
     ];
-  return [...options, ...otherAskOperands(ask, ASK_NAMES[ask.interactionKind])];
+  return [...options, ...otherAskOperands(ask, ask.interactionKind)];
 }
 
 /**
@@ -1338,16 +1310,16 @@ function askOperandsByPosition(ask: InteractionExpression) {
  */
 function formOperands(ask: InteractionExpression) {
   return [
-    ...askAt("askForm", "question", ask.question),
+    ...askAt("form", "question", ask.question),
     ...ask.formArguments.flatMap((argument) => {
       const name = argument.name.name;
       return [
         ...(name === "fields"
           ? fieldsOperands(argument.value)
           : name === "message"
-            ? askAt("askForm", "question", argument.value)
+            ? askAt("form", "question", argument.value)
             : isFormOption(name)
-              ? askAt("askForm", name, argument.value)
+              ? askAt("form", name, argument.value)
               : []),
       ];
     }),
@@ -1370,7 +1342,7 @@ function writtenFields(value: Expression): ObjectLiteral["properties"] {
 }
 
 /**
- * An `askChoice` option's operands: the only option, a labelled option and each of its list's elements, or an option,
+ * A choice ask's option's operands: the only option, a labelled option and each of its list's elements, or an option,
  * or each element of a list written as the option, each with its choice object's parts.
  */
 function choiceOperands(option: InteractionExpression["options"][number], only: boolean) {
@@ -1381,25 +1353,18 @@ function choiceOperands(option: InteractionExpression["options"][number], only: 
   ];
 }
 
-function otherAskOperands(ask: InteractionExpression, name: OtherAsk) {
-  const named = (argument: string) =>
-    ask.formArguments.find((given) => given.name.name === argument)?.value ?? null;
+function otherAskOperands(ask: InteractionExpression, kind: OtherAsk) {
   return [
-    ...askAt(name, "question", ask.question ?? named("message")),
-    ...(name === "askBooleans"
-      ? [
-          ...askAt(name, "texts", named("texts")),
-          ...askAt(name, "prefill", named("prefill")),
-          ...askAt(name, "cancel", named("cancel")),
-        ]
-      : [
-          ...askAt(name, "hint", ask.hint),
-          ...(name === "askPassword" ? [] : askAt(name, "prefill", computedPrefill(ask))),
-        ]),
+    ...askAt(kind, "question", ask.question),
+    ...askAt(kind, "hint", ask.hint),
+    ...(kind === "password" ? [] : askAt(kind, "prefill", computedPrefill(ask))),
   ].sort((a, b) => a[1].span.start.offset - b[1].span.start.offset);
 }
 
-type OtherAsk = Exclude<(typeof ASK_NAMES)[keyof typeof ASK_NAMES], "askForm" | "askChoice">;
+type OtherAsk = Exclude<
+  InteractionExpression["interactionKind"],
+  "form" | "choice" | "choices" | "boolean"
+>;
 
 export function unwrapped(expression: Expression): Expression {
   let current = expression;
@@ -1718,15 +1683,6 @@ export function lineSelectors(call: CallExpression): readonly Expression[] {
   return [y, x].filter((selector) => selector !== undefined);
 }
 
-/** An ask's `prefill:`, a basic ask's or a choice's own, or `askBooleans`' named argument. */
-export function askPrefill(ask: InteractionExpression): Expression | null {
-  return (
-    ask.prefill ??
-    ask.formArguments.find((argument) => argument.name.name === "prefill")?.value ??
-    null
-  );
-}
-
 /**
  * An ask's computed prefill (#3102): on an ask of `PREFILL_RULES`, a prefill that is no scalar literal as written, the
  * operand table's position; or `null`. Text with an interpolation is a scalar literal on `askText` where its literal parts
@@ -1734,7 +1690,7 @@ export function askPrefill(ask: InteractionExpression): Expression | null {
  * view, whose literal argument of an identity call holds no position, so no rule judges it there (today plans it).
  */
 export function computedPrefill(ask: InteractionExpression): Expression | null {
-  const written = askPrefill(ask);
+  const written = ask.prefill;
   return written === null || !Object.hasOwn(PREFILL_RULES, ask.interactionKind)
     ? null
     : computedOf(ask.interactionKind, written);
@@ -1791,7 +1747,7 @@ export function emptyLiteralPrefill(
   const written = !asks
     ? importPrefill(node)
     : Object.hasOwn(PREFILL_RULES, node.interactionKind)
-      ? askPrefill(node)
+      ? node.prefill
       : null;
   const empty = written === null ? null : emptyLiteral(written);
   return empty === null

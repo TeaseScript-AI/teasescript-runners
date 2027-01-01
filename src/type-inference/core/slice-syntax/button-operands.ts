@@ -8,6 +8,7 @@ import type {
   Statement,
 } from "../../../ast.js";
 import type { ButtonCommand } from "../../../button-features.js";
+import { formButtonPrefix, isChoiceAsk } from "../../../ask-options.js";
 import { unwrap } from "../../../expression-children.js";
 import { formFieldSubject } from "../../../form-fields.js";
 
@@ -94,7 +95,7 @@ export function commandButton<P extends "label" | "text">(
 }
 
 /**
- * The buttons of an `askChoice`'s option: itself, or each element of a list or set written as it. A choice object's
+ * The buttons of a choice ask's option: itself, or each element of a list or set written as it. A choice object's
  * text is returned where it has no `value` and the button does not return the value written before `:` (`labelled`).
  */
 export function choiceButtons(option: InteractionExpression["options"][number], sole: boolean) {
@@ -176,7 +177,7 @@ export function buttonsOf(
     case "showPermanentButtonExpression":
       return [commandButton("showPermanentButton", "text", node.text, node.background)];
     case "interactionExpression":
-      return node.interactionKind === "choice"
+      return isChoiceAsk(node.interactionKind)
         ? node.options.flatMap((option): readonly WrittenButton[] =>
             choiceButtons(option, node.options.length === 1),
           )
@@ -186,18 +187,16 @@ export function buttonsOf(
   }
 }
 
-/** The buttons of an `askForm` and the cancel button of an `askBooleans`. */
+/** The buttons of an `askForm`. */
 function formButtons(
   ask: InteractionExpression,
   fieldsOf: (dict: DictLiteral) => readonly WrittenField[],
 ): readonly WrittenButton[] {
-  const { interactionKind } = ask;
-  if (interactionKind !== "form" && interactionKind !== "booleans") return [];
-  const asks = interactionKind === "form" ? "askForm" : "askBooleans";
+  if (ask.interactionKind !== "form") return [];
   return ask.formArguments.flatMap(({ name: { name }, value }): readonly WrittenButton[] => {
     // (the label's own position is the form's, by the argument's name)
     if (name === "submit" || name === "cancel")
-      return [button("askForm", value, [], { named: `${asks} ${name}: ` })];
+      return [button("askForm", value, [], { named: formButtonPrefix(name) })];
     if (name !== "fields") return [];
     const written = unwrap(value);
     const fields =
