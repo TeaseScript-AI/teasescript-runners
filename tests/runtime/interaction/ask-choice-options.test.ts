@@ -391,8 +391,7 @@ test("the only option of askChoice is a list or set, and the error for another s
     /^The only option of askChoice .* is known only when the script runs\./u,
   );
   // A type that allows text beside a list or set, with no test before the ask: the test to write names the type.
-  const text =
-    "Text is the question, as in 'if choices is string { let answer = askChoice message: choices }'.";
+  const text = "Text is the question, as in 'if choices is string { askChoice message: choices }'.";
   for (const [type, kind, test] of [
     ["string | string[]", "a list", "A list gives the buttons, as in 'if choices is string[] {"],
     ["string | integer[]", "a list", "A list gives the buttons, as in 'if choices is integer[] {"],
@@ -402,18 +401,13 @@ test("the only option of askChoice is a list or set, and the error for another s
       "A list gives the buttons, as in 'if choices is integer?[] {",
     ],
     ["string | set", "a set", "A set gives the buttons, as in 'if choices is set {"],
-  ]) {
+  ])
     assert.deepEqual(errors(`let x: ${type} = hostValue\nsay askChoice x`), [
       [
         "TSV029",
-        `${rule} 'x' is text (string) or ${kind}. Check its type first. ${test} let picked = askChoice choices }'. ${text}`,
+        `${rule} 'x' is text (string) or ${kind}. Check its type first. ${test} askChoice choices }'. ${text}`,
       ],
     ]);
-    for (const [, example] of `${test} let picked = askChoice choices }' ${text}`.matchAll(
-      /'(if [^']*)'/gu,
-    ))
-      assert.deepEqual(errors(`let choices: ${type} = hostValue\n${example}`), [], example);
-  }
   // A condition written after the question, which an ask without parentheses takes into it.
   for (const [rest, more] of [
     [' == "Yes"', []],

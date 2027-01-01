@@ -1,8 +1,9 @@
 import { listMethod } from "../../../list-methods.js";
 import type { PlaceId, TypeTerm } from "../../graph.js";
 import { conversionKind, defaultOf, operatorOf, writtenOf } from "../contract.js";
+import { toggleItems } from "../contract/kinds.js";
 import type { Definition, DefinitionIndex } from "../definitions.js";
-import type { ItemTag } from "../items.js";
+import type { Item, ItemTag } from "../items.js";
 import {
   builtinResult,
   conversionCategory,
@@ -102,6 +103,10 @@ export class Expressions {
   /** A value of the kinds `tags`, a list among them, whose elements are of the kinds `element`. */
   #listing(tags: readonly ItemTag[], element: readonly ItemTag[]): Value {
     return this.values.of(this.#kinds(...tags).kinds, { element: this.#kinds(...element) });
+  }
+
+  #items(items: readonly Item[]): Value {
+    return this.#kinds(...items.map(({ tag }) => tag));
   }
 
   #literal(literal: PlaceId, here: Here): Value {
@@ -218,8 +223,10 @@ export class Expressions {
     const { contract, evidence } = c;
     const { values } = this;
     const asked = interactionCategory(contract.name);
-    if (asked?.kind === "choices")
-      return values.with(this.#kinds("list"), { element: values.unknown });
+    if (asked?.kind === "toggles")
+      return values.with(this.#items(toggleItems(c, [])), {
+        element: this.#items(toggleItems(c, ["element"])),
+      });
     if (asked?.kind !== "form") return this.#row(c);
     if (evidence?.kind !== "form" || evidence.fields === null) return values.unknown;
     let form = values.of(OBJECT, { parts: null });

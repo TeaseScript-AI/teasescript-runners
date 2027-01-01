@@ -755,10 +755,14 @@ const CHOICE_OBJECT_OPERANDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * The buttons of `askForm`, whose kinds `ARGUMENT_KIND_RULES` names, each with the host global there, which the form
- * checks as it opens (#5749).
+ * The arguments of `askBooleans` and `askForm` whose kinds `ARGUMENT_KIND_RULES` names: `askBooleans`' texts and cancel
+ * and `askForm`'s buttons, each with the host global there, which the form checks as it opens (#5749).
  */
 const FORM_ARGUMENT_OPERANDS: Readonly<Record<string, readonly string[]>> = {
+  "askBooleans.texts": ['let r = askBooleans("q", texts: hostValue, prefill: [true])'],
+  "askBooleans.cancel": [
+    'let r = askBooleans("q", texts: ["A"], prefill: [true], cancel: hostValue)',
+  ],
   "askForm.submit": ['let r = askForm("q", fields: { n: { type: "text" } }, submit: hostValue)'],
   "askForm.cancel": ['let r = askForm("q", fields: { n: { type: "text" } }, cancel: hostValue)'],
 };

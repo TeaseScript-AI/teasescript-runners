@@ -259,9 +259,15 @@ test("a field's start gives its kind, a number's by its type where it is evaluat
 });
 
 test("a form's button takes a label proved text with no warning; one the analysis gives as no text is an error wherever it is written; any other the form checks as it opens (V30 §20, #5749)", () => {
-  for (const button of ["cancel", "submit"]) {
+  for (const [ask, button] of [
+    ["askForm", "cancel"],
+    ["askForm", "submit"],
+    ["askBooleans", "cancel"],
+  ] as const) {
     const form = (lead: string, label: string) =>
-      `${lead}let a = askForm "q", fields: { ok: false }, ${button}: ${label}\nexit\n`;
+      ask === "askForm"
+        ? `${lead}let a = askForm "q", fields: { ok: false }, ${button}: ${label}\nexit\n`
+        : `${lead}let a = askBooleans "q", texts: ["A"], prefill: [true], cancel: ${label}\nexit\n`;
     for (const [lead, label] of [
       ["", '"Stop"'],
       ["", '{ text: "Stop", background: "red" }'],

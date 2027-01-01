@@ -31,12 +31,14 @@ type Form = {
 
 /**
  * The build of a script that asks `request`'s form, its named options written as an object, after `prefix`, and binds
- * the form's result to `result`.
+ * the form's result to `result`: an `askBooleans` request for one with `texts`, else an `askForm` request.
  */
 async function formPlan(request: string, prefix = ""): Promise<Form> {
-  const plan = compileValidPlan(
-    `${prefix}let result = askForm(${request.trim().slice(1, -1)})\nexit`,
-  );
+  const options = request.trim().slice(1, -1);
+  const ask = options.trimStart().startsWith("texts:")
+    ? `askBooleans(${options.replace("defaults:", "prefill:")})`
+    : `askForm(${options})`;
+  const plan = compileValidPlan(`${prefix}let result = ${ask}\nexit`);
   const build = await loadPlay(plan, generateJavaScript(plan));
   return {
     fresh: () => createFreshGeneratedSession(build, {}),
@@ -454,7 +456,13 @@ test("every interim edit, including a draft, survives a save and resumes as if u
   sameSave(finishedRestored.session, finishedDirect.session);
 });
 
-test("answers too long for one line are refused", async () => {
+test("a submitted form lists toggles that are off, and answers too long for one line are refused", async () => {
+  const listPlan = await formPlan(`{ texts: ["A", "B"], defaults: [false, false] }`);
+  const nothing = submit(listPlan, started(listPlan));
+  assert.deepEqual(
+    nothing.events.flatMap((event) => (event.kind === "playerTranscript" ? [event.text] : [])),
+    ["✗ A, ✗ B"],
+  );
   const notesPlan = await formPlan(
     `{ fields: { first: { type: "text", text: "First" }, second: { type: "text", text: "Second" } } }`,
   );
@@ -473,6 +481,7 @@ test("answers too long for one line are refused", async () => {
   sameSave(refused.session, drafted);
 });
 
+// A boolean list with repeated texts, one toggled, is asked from source in ask-form.test.ts ("askBooleans asks …").
 test("a dict form keeps its keys and order", async () => {
   const dictPlan = await formPlan(
     `{ fields: dict { "12": { value: 5, min: 1, max: 10, text: "Rope" }, "3": { value: 2, text: "Cuffs" } } }`,

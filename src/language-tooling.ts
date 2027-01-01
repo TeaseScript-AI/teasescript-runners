@@ -82,7 +82,7 @@ import type { ProjectImageFile } from "./image-catalog.js";
 import { lex, type LexResult } from "./lexer.js";
 import { MESSAGE_PRESENTATION_OPTIONS } from "./message-presentation.js";
 import { parse, type CommandComma, type ParseResult, type StatementRange } from "./parser.js";
-import { askOptionNames, isChoiceAsk, requiredAskOptionNames } from "./ask-options.js";
+import { askOptionNames, requiredAskOptionNames } from "./ask-options.js";
 import {
   EXPORT_TEXT_OPTIONS,
   IMPORT_TEXT_OPTIONS,
@@ -244,12 +244,11 @@ const VALUE_COMPLETIONS: Readonly<
   askDateTime: "Compact date and time input expression",
   askPassword: "Compact password input expression",
   askForm: "Compact form expression",
+  askBooleans: "Compact expression of several yes-or-no choices",
   askChoice: "Compact choice expression",
-  askChoices: "Compact expression of several choices at once",
 };
 
 const ASK_HEAD = "[as speaker] [bubble(options)|prose(options)] [question]";
-const CHOICE_BUTTONS = "[value:] option, [value:] option, ...";
 
 const BUBBLE_OPTIONS: readonly string[] = MESSAGE_PRESENTATION_OPTIONS.bubble;
 /** The options of the modes of a message, for the help of `say`. */
@@ -307,17 +306,17 @@ const HELP: Readonly<Record<CompactCommand, LanguageContextHelp>> = Object.freez
     "Asks for several values at once and returns them when the player submits. The fields option is an object or a dict of fields, each a starting value or a descriptor. The submit and cancel options give the texts of their buttons, and with cancel the form returns null when cancelled. An optional outro is said after the descriptions of the fields, and timeout with onTimeout gives the form a time limit. The question may also be written as message.",
     ASK_HEAD,
   ),
+  askBooleans: help(
+    "askBooleans",
+    "Shows one toggle per text and returns their states in the same order. The texts and prefill lists have the same length, and with cancel it returns null when cancelled. The question may also be written as message.",
+    ASK_HEAD,
+    "booleans",
+  ),
   askChoice: help(
     "askChoice",
     "Waits for one choice and returns the selected button's value. With only a question, as askChoice \"Ready?\", the buttons are Yes and No, which return true and false. Else each option is a button: the value written before ':' is its value, or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. The asking speaker says the optional message in the chat before the buttons open; it may also stand before the options. An optional prefill after the options preselects the button that returns its value.",
-    `[as speaker] [bubble(options)|prose(options)] [question | list | ${CHOICE_BUTTONS}]`,
+    "[as speaker] [bubble(options)|prose(options)] [question | list | [value:] option, [value:] option, ...]",
     "value",
-  ),
-  askChoices: help(
-    "askChoices",
-    'Lets the player check any number of buttons, or none, and returns the list of the checked buttons\' values when they press Continue. Its options are written as those of askChoice; one button stands in a list, as in askChoices ["Rope"]. The asking speaker says the optional message in the chat before the buttons open; it may also stand before the options. An optional prefill after the options is a list of the values whose buttons are checked at first.',
-    `[as speaker] [bubble(options)|prose(options)] list | ${CHOICE_BUTTONS}`,
-    "values",
   ),
   say: Object.freeze({
     command: "say" as const,
@@ -1608,11 +1607,7 @@ function help(
 function signatureParameters(command: CompactCommand): readonly string[] {
   if (command === "say") return Object.freeze(["speaker", "skip policy", "text", "pacing"]);
   const first =
-    command === "showButton"
-      ? "label"
-      : isChoiceAsk(COMMANDS[command].interaction)
-        ? "options"
-        : "question";
+    command === "showButton" ? "label" : command === "askChoice" ? "options" : "question";
   return Object.freeze(["speaker", first, ...namedOptions(command)]);
 }
 
