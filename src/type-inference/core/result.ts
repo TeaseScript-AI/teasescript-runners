@@ -315,11 +315,12 @@ export type DiagnosticRule =
   | { readonly rule: "json"; readonly holder: ItemTag | null; readonly nested: boolean }
   /**
    * TSV029 (V30 §19): what a button returns, a choice value (`value`), an option of a choice ask (`option`), its only
-   * option (`only`, V30 §20) or an element of a list or set option (`element`).
+   * option (`only`, V30 §20), an element of a list or set option (`element`), an entry of a dict option (`entry`) or a
+   * dict behind a value and its `:` (`labelled`).
    */
   | {
       readonly rule: "choice";
-      readonly part: "value" | "option" | "only" | "element";
+      readonly part: "value" | "option" | "only" | "element" | "entry" | "labelled";
       /** The ask of an only option. */
       readonly ask?: ChoiceAsk;
       /** The ask of an only option has a `message:`. */
@@ -447,6 +448,8 @@ export type DiagnosticRule =
       readonly steps: readonly StoreStep[];
       readonly type: readonly ItemTag[];
       readonly optional?: true;
+      /** In a warning: the other buttons' types, where a dict that may be empty gives the text, by its key. */
+      readonly besideKey?: readonly ItemTag[];
     };
 
 /**
@@ -559,6 +562,7 @@ type StaticWarningRule = Extract<
       | "unused-fallback"
       | "empty-prefill"
       | "empty-pick"
+      | "possible-button"
       | "checked-constant-write";
   }
 >;
@@ -620,6 +624,8 @@ export type StaticRule =
     }
   /** V30 §41: a `showImage tagged` no package image can match (`check-result/tag-picks.ts`). */
   | { readonly rule: "empty-pick" }
+  /** V30 §20, §40: what is wrong with a button of a dict that may not be there when the choice opens. */
+  | { readonly rule: "possible-button"; readonly message: string }
   /** V30 §40: a dict literal's key whose written text an earlier key of the literal also writes. */
   | { readonly rule: "dict-key"; readonly key: string }
   /** A conversion of known text it cannot convert, without a `default:` (V30 §13, #1105, #4749). */

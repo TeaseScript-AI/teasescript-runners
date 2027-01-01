@@ -44,6 +44,7 @@ import type { FlowNode } from "../flow-graph.js";
 import { marked } from "../indexes/guards.js";
 import {
   EMPTY,
+  landedKeys,
   makeItem,
   marksOf,
   mergeItems,
@@ -683,7 +684,7 @@ export function* contractRead(
   const key = canonicalKey(contract, asked);
   const { program } = contract.pass;
   // #1668: a reader's word on the contract, no contract slot's answer
-  const items = given ?? (yield* contract.contractOf(key));
+  const items = landedKeys(given ?? (yield* contract.contractOf(key)), false);
   const kinds = withoutEmpty(items);
   const walk = keyWalk(contract, key);
   const { place, path } = walk;

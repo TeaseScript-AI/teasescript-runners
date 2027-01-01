@@ -17,13 +17,14 @@ import { followsItsCall } from "../../unknown-returns.js";
 import { demandAllowanceFor, joinParts } from "../../budget.js";
 import type { Consumers } from "../../consumers.js";
 import { typeTags, writtenOf } from "../../contract.js";
+import { answeredAsk } from "../../contract/choices.js";
 import { termAt } from "../../contract/terms.js";
 import { stepIndex, stepsArray, stepsRest, type Steps } from "../../contract/key-ids.js";
 import { labelText } from "../../contract/labels.js";
 import { writtenInsertion, type Definition } from "../../definitions.js";
 import { withoutEmpty } from "../../exact-path.js";
 import { bodyGate, carriesPartChecks } from "../../invocations/gate.js";
-import { makeItem, type Item, type ItemTag, type Writer } from "../../items.js";
+import { kindsInOrder, makeItem, type Item, type ItemTag, type Writer } from "../../items.js";
 import { builtinResult } from "../../method-categories.js";
 import { siteKey } from "../../program.js";
 import { offendingKinds, type DiagnosticRule, type Obligation } from "../../result.js";
@@ -296,13 +297,37 @@ export function admittedStores(walk: Consumers): void {
         }
       continue;
     }
+    // the store that decides the type by the other buttons of a choice, whose text may be a dict's key (V30 §19)
+    const keyWarning = (d: Definition, item: Item, items: readonly Item[]): boolean => {
+      const ask = d.value === undefined ? null : answeredAsk(program, d.value);
+      if (item.dictKey !== true || d !== decider || ask === null) return false;
+      const { into, root: of, steps, type } = rule();
+      const union = kindsInOrder(new Set([...type, item.tag]));
+      const beside = { rule: "mixed-choice", ask, into, root: of, steps, type: union } as const;
+      storeWarning(
+        walk,
+        d.site,
+        label(),
+        item,
+        type,
+        { ...beside, besideKey: type },
+        items.filter(fitting),
+      );
+      return true;
+    };
+    const ownKey = (d: Definition): void => {
+      if (d.value === undefined || answeredAsk(program, d.value) === null) return;
+      const items = admission.valueAt(d, stepsRest([]));
+      for (const item of items)
+        if (!fitsAny(item) && item.tag !== "empty") keyWarning(d, item, items);
+    };
     // (#4440: whether the last visit's kinds were discharged, so its class's members are each visited)
     let discharged = false;
     const visit = (d: Definition, at: Steps): void => {
       discharged = false;
       // (#2289: a strict literal cell's undeclared host element leaves through its decider's own store, which is
       // checked)
-      if (d === decider && at.length === 0 && decision.deciderHost !== true) return;
+      if (d === decider && at.length === 0 && decision.deciderHost !== true) return ownKey(d);
       walk.reading = d.node;
       if (at.length === 0 || startsOwnField(walk, d)) {
         // (a kind possible only through external data is quiet only where it fits, `fitsStore`, #2727)
@@ -586,6 +611,7 @@ export function admittedStores(walk: Consumers): void {
         );
       const made: Obligation[] | undefined = waived ? [] : undefined;
       for (const { item } of offendingKinds(offending)) {
+        if (keyWarning(d, item, items)) continue;
         const target = rule();
         const part = outsidePart(item);
         const parts: Obligation[] | undefined = part ? [] : undefined;
@@ -692,7 +718,10 @@ export function admittedStores(walk: Consumers): void {
         [split, size],
       ] as const) {
         let proof = low;
-        if (proof < high && member(proof) === decider && at.length === 0) proof += 1;
+        if (proof < high && member(proof) === decider && at.length === 0) {
+          ownKey(member(proof));
+          proof += 1;
+        }
         if (proof >= high) continue;
         program.work.charge("quietProofs");
         const was = emitted();
