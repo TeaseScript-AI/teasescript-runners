@@ -38,6 +38,7 @@ import {
   mediaHandlerBlocks,
   mediaOperands,
   sayOperands,
+  permanentButtonOperands,
   showButtonOptions,
   staticText,
   tagQueryOperands,
@@ -680,12 +681,13 @@ export class SemanticValidator {
     if (timer.handler !== null) this.#pendHandler(timer.handler, "timer", null, scope);
   }
 
-  /** The button text is checked like any shown text; the click action runs later, like a timer expiry block. */
+  /** The click action runs later, like a timer expiry block. */
   *#validatePermanentButtonTask(
     button: ShowPermanentButtonParts,
     scope: SemanticScope,
   ): CompileTask<void> {
-    yield* compileChild(this.#validateExpressionTask(button.text, scope, null));
+    for (const operand of permanentButtonOperands(button))
+      yield* compileChild(this.#validateExpressionTask(operand, scope, null));
     this.#pendHandler(button.handler, "button", null, scope);
   }
 

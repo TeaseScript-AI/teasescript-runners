@@ -372,6 +372,11 @@ test("the only option of askChoice is a list or set, and the error for another s
     ['askChoice go: "Go"', `${rule} '"Go"' is text (string). ${alone}`],
     ['askChoice "Hi " + "Bo"', `${rule} '"Hi " + "Bo"' is text (string). ${alone}`],
     ["askChoice null", `${rule} 'null' is null. ${alone}`],
+    // (one error, whatever the button itself has wrong)
+    [
+      'askChoice { text: "Go", value: [1, 2], background: 5 }',
+      `${rule} '{ text: "Go", value: [1, 2], background: 5 }' is an object. ${alone}`,
+    ],
     ['askChoice "Go", message: "Ready?"', `${rule} '"Go"' is text (string). ${asked}`],
     ['askChoice true: "Sure", message: "Ready?"', `${rule} '"Sure"' is text (string). ${asked}`],
     [
@@ -661,7 +666,7 @@ test("choice options the compiler can see are checked when compiling", () => {
     [
       'let x = askChoice [{ text: "A", color: "red" }]',
       "TSV029",
-      "A choice object can only have 'value', 'text', and 'background', but this one has 'color'. Remove it.",
+      "A choice object can only have 'value', 'text', and 'background', but this one has 'color'. Did you mean 'background'?",
     ],
     [
       "let x = askChoice [{ value: 1 }]",

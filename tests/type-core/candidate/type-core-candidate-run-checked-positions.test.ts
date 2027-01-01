@@ -706,6 +706,12 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     ...fieldText("let b = showButton _", "showButton", () => []),
     unparenthesized: true,
   },
+  "showButtonStatement caption": fieldText("showButton { text: (_) }", "showButton", () => []),
+  "showButtonExpression caption": fieldText(
+    "let b = showButton { text: (_) }",
+    "showButton",
+    () => [],
+  ),
   "showPopupStatement message": fieldText("showPopup (_)", "showPopup", () => []),
   "showPopupStatement buttonText": fieldText(
     'showPopup("m", buttonText: (_))',
@@ -805,6 +811,12 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
   ),
   "showPermanentButtonExpression text": goesOn(
     fieldText('let b = showPermanentButton (_) {\n  say "x"\n}', "showPermanentButton"),
+  ),
+  "showPermanentButtonStatement caption": goesOn(
+    fieldText('showPermanentButton { text: (_) } {\n  say "x"\n}', "showPermanentButton"),
+  ),
+  "showPermanentButtonExpression caption": goesOn(
+    fieldText('let b = showPermanentButton { text: (_) } {\n  say "x"\n}', "showPermanentButton"),
   ),
   // (V30 §19: a choice's button shows its option, or its choice object's `text`, as `${…}` does; these options return
   // the value written before `:`; a list or a set option gives one button per element, of which none is a list or a
@@ -951,6 +963,20 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
   "showButtonExpression background": button('let b = showButton "Go", background: _', '"gold"', [
     ["red", []],
   ]),
+  "showPermanentButtonStatement background": goesOn({
+    ...button('showPermanentButton "Go", background: _ {\n  say "x"\n}', '"gold"', [
+      ["red", []],
+      ["nope", "TSR052"],
+    ]),
+    faultAt: "showPermanentButton",
+  }),
+  "showPermanentButtonExpression background": goesOn({
+    ...button('let b = showPermanentButton "Go", background: _ {\n  say "x"\n}', '"gold"', [
+      ["red", []],
+      ["nope", "TSR052"],
+    ]),
+    faultAt: "showPermanentButton",
+  }),
   // (V30 §21: a timeout is an exact duration greater than zero; any other value, a calendar one too, is an error)
   "showButtonStatement timeout": button('showButton "Go", timeout: _', "2 ms", [
     [wholeDuration(2), []],

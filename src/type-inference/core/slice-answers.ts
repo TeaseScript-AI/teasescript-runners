@@ -40,6 +40,7 @@ import {
   expressionTypes,
   knownNumber,
   knownText,
+  programValues,
   writtenValues,
 } from "./check-result/check-result.js";
 import { nullUseReads } from "./check-result/null-reads.js";
@@ -61,6 +62,8 @@ import {
   failsOnText,
   writtenNullDefault,
 } from "./check-result/conversion-operands.js";
+import { choiceErrorsAt } from "./check-result/written-buttons.js";
+import { collectionLiteralOf } from "./slice-syntax/button-operands.js";
 import {
   operandRules,
   type OperandRule,
@@ -69,7 +72,6 @@ import {
   type OpenForm,
   positionsOf,
   type OperandCheck,
-  collectionLiteralOf,
   runCheckedPosition,
   submitsByItself,
   unwrapped,
@@ -903,6 +905,7 @@ function unshownChoiceText(
   ask: InteractionExpression,
   shows: readonly ItemTag[],
 ): Expression | null {
+  const { buttons } = erredOperands(answers, index);
   const unshown = (node: Expression, path: readonly string[]): boolean => {
     const tags = answers
       .valueAt(nodeOf(answers, index, node), path)
@@ -927,7 +930,7 @@ function unshownChoiceText(
   };
   for (const option of ask.options) {
     const written = unwrap(option.expression);
-    if (written.kind === "objectLiteral") continue;
+    if (written.kind === "objectLiteral" || buttons.operands.has(option.expression)) continue;
     const literal = collectionLiteralOf(written);
     if (literal === null) {
       if (computed(option.expression, false)) return option.expression;
@@ -939,11 +942,21 @@ function unshownChoiceText(
   return null;
 }
 
+/** The operands' own errors (`operandErrors`), as the screens read them. */
+const erredOperands = (answers: Answers, index: SliceIndex): ReturnType<typeof operandErrors> =>
+  operandErrors(
+    answers,
+    index,
+    () => expressionTypes(answers, index),
+    writtenValues,
+    () => programValues(answers, index),
+  );
+
 /**
  * Each operand of `node` (`positionsOf`), in source order, that its rule does not admit, or no rule (`outside` `null`), or
  * that is admitted but may hold outside data (`fromOutside`'s check). One the route plans past may stand before one it
- * refuses (#5691), the construct's first refused part. Left out: an operand with an error (`operandErrors`,
- * `buttonErred`, `nullOperands`) and `base64LetDefault`'s default.
+ * refuses (#5691), the construct's first refused part. Left out: an operand with an error (`operandErrors`, a wrong
+ * button's every one, `buttonErred`, `nullOperands`) and `base64LetDefault`'s default.
  */
 function* runCheckedOperands(
   answers: Answers,
@@ -956,15 +969,11 @@ function* runCheckedOperands(
 > {
   const rules = operandRules(node.kind);
   if (rules === undefined) return;
-  const errors = operandErrors(
-    answers,
-    index,
-    () => expressionTypes(answers, index),
-    writtenValues,
-  );
+  const { errors, buttons } = erredOperands(answers, index);
   for (const [position, operand] of positionsOf(node)) {
     const rule = rules[position];
-    if (errors.has(operand) || base64LetDefault(answers, index, node, position, operand)) continue;
+    if (buttons.operands.has(operand) || errors.has(operand)) continue;
+    if (base64LetDefault(answers, index, node, position, operand)) continue;
     if (buttonErred(answers, index, position, operand)) continue;
     // (an only option that may give no buttons, which nothing shows: the ask checks it as it opens)
     if (rule !== undefined && soleOption(answers, index, operand, rule)?.answer === "unsure") {
@@ -1010,8 +1019,10 @@ export function nullOperands(answers: Answers, index: SliceIndex): NullOperands 
   const found = new Map<Expression, "error" | "warning" | RunCheck>();
   const made: CoreDiagnostic[] = [];
   const sites = diagnosticSites(answers);
+  const { buttons } = erredOperands(answers, index);
   for (const node of operandNodes(index))
     for (const [position, operand] of positionsOf(node)) {
+      if (buttons.operands.has(operand)) continue;
       const held = onlyNull(answers, index, node, position, operand);
       if (held === null) continue;
       const standing = sites.at(index.site(unwrap(operand)));
@@ -1268,18 +1279,7 @@ function buttonErred(
   position: string,
   operand: Expression,
 ): boolean {
-  return (
-    position.startsWith("askChoice.") &&
-    diagnosticSites(answers)
-      .at(index.site(unwrap(operand)))
-      .some(
-        (found) =>
-          found.class === "compile-error" &&
-          found.kind === "operator" &&
-          found.rule.rule === "choice" &&
-          found.requiredCheck === undefined,
-      )
-  );
+  return position.startsWith("askChoice.") && choiceErrorsAt(answers, index, operand).length > 0;
 }
 
 /**
@@ -1478,7 +1478,8 @@ function domainAt(
 
 /**
  * The kinds a row's lift leaves to the run: `domainAt`'s, but a whole number alone at `round`'s `decimals:` (V30 §12),
- * whose run cannot tell another call's `number` from an `integer`; its row admits a `number` its own use judges.
+ * whose run cannot tell another call's `number` from an `integer`; its row admits a `number` its own use judges; and
+ * an object too at a command's button (`buttonObject`), whose parts the run checks.
  */
 function liftedDomain(
   answers: Answers,
@@ -1487,9 +1488,9 @@ function liftedDomain(
   position: string,
   rule: OperandRule,
 ): readonly ItemTag[] {
-  return position === "round.decimals"
-    ? ["integer"]
-    : domainAt(answers, index, node, position, rule);
+  if (position === "round.decimals") return ["integer"];
+  const takes = domainAt(answers, index, node, position, rule);
+  return rule.buttonObject === true ? [...takes, "object"] : takes;
 }
 
 /**

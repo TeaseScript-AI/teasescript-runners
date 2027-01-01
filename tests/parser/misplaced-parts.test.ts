@@ -92,6 +92,10 @@ test("a part in the wrong place or form is one error that shows how such a state
       ['showButton("Bag"), permanent', "TSP002 1:18"],
     ],
     [
+      `A button written as in 'showButton "Continue"' takes only 'background:' and 'timeout:' after its text, as in 'showButton "Continue", timeout: 5 s'. A button that stays while the script goes on is written as in 'showPermanentButton "Stop", persist: true { exit }', with what a click does in its block.`,
+      ['showButton "Bag", persist: true', "TSP032 1:19"],
+    ],
+    [
       `To let the player choose between buttons, give a variable the answer, as in '= askChoice "Yes", "No"'. Another statement stands on a line of its own.`,
       ['showButton "Yes", showButton "No"', "TSP032 1:17"],
       ['showButton("Yes"), showButton("No")', "TSP002 1:18"],
@@ -114,7 +118,7 @@ test("a part in the wrong place or form is one error that shows how such a state
     ))
       examples.add(example!.replace(/^= /, "let answer = "));
   }
-  assert.equal(examples.size, 16);
+  assert.equal(examples.size, 17);
   for (const example of examples)
     assert.deepEqual(
       errors(`global speaker vera { firstName: "Vera" }\nlet score = 3\n${example}\nexit`),
