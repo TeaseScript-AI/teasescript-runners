@@ -3,6 +3,7 @@
  * read: the keywords, the protected names (V30 §38), the words the parser reads by name, and the units.
  */
 import type { InteractionExpression, TypeName } from "./ast.js";
+import { ASK_NAMES } from "./ask-options.js";
 import type { ListDrawKind } from "./list-methods.js";
 import { TokenKind, type Token } from "./token.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS, type ValueKind } from "./values/value-kinds.js";
@@ -251,6 +252,7 @@ const TEASESCRIPT_PROTECTED_ENGINE_NAMES = Object.freeze([
   "askText",
   "askNumber",
   "askChoice",
+  "askChoices",
   // The earlier name of `askChoice` stays reserved, so its use is a compile error that names the fix (#830).
   "choose",
   "showButton",
@@ -269,7 +271,6 @@ const TEASESCRIPT_PROTECTED_ENGINE_NAMES = Object.freeze([
   "importText",
   "notify",
   "askInteger",
-  "askBooleans",
   "askForm",
   "askDate",
   "askTime",
@@ -661,18 +662,18 @@ export const COMMANDS = Object.freeze({
     fileModifiers: ["async", "repeat"],
     callForm: "adjacent",
   },
-  askText: { value: true, interaction: "text" },
-  askNumber: { value: true, interaction: "number" },
-  askInteger: { value: true, interaction: "integer" },
-  askDate: { value: true, interaction: "date" },
-  askTime: { value: true, interaction: "time" },
-  askDateTime: { value: true, interaction: "datetime" },
-  askPassword: { value: true, interaction: "password" },
-  askForm: { value: true, interaction: "form" },
-  askBooleans: { value: true, interaction: "booleans" },
-  askChoice: { value: true, interaction: "choice" },
+  [ASK_NAMES.text]: { value: true, interaction: "text" },
+  [ASK_NAMES.number]: { value: true, interaction: "number" },
+  [ASK_NAMES.integer]: { value: true, interaction: "integer" },
+  [ASK_NAMES.date]: { value: true, interaction: "date" },
+  [ASK_NAMES.time]: { value: true, interaction: "time" },
+  [ASK_NAMES.datetime]: { value: true, interaction: "datetime" },
+  [ASK_NAMES.password]: { value: true, interaction: "password" },
+  [ASK_NAMES.form]: { value: true, interaction: "form" },
+  [ASK_NAMES.choice]: { value: true, interaction: "choice" },
+  [ASK_NAMES.choices]: { value: true, interaction: "choices" },
   // #830
-  choose: { value: true, interaction: "choice", renamed: "askChoice" },
+  choose: { value: true, interaction: "choice", renamed: ASK_NAMES.choice },
 } as const satisfies Readonly<Record<string, CommandFacts>>);
 
 export type CommandName = keyof typeof COMMANDS;

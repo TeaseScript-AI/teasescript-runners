@@ -11,7 +11,7 @@ import { provedAllowed, provedThrough } from "../narrowing/proof-query.js";
 import { OPERAND_POSITIONS } from "../slice-syntax/operand-rules.js";
 import { domainItems, quietKinds } from "./names.js";
 
-// The only option of an `askChoice` (V30 §20): one answer where it is read, for its check (`choiceValues`), the operand's
+// The only option of a choice ask (V30 §20): one answer where it is read, for its check (`choiceValues`), the operand's
 // gates and the refusal at a `return`. It says what the option may hold there, and whether the script's own code shows a
 // value without buttons to come there untested (`shown`). What a test or a lost value leaves over proves no fault: where
 // the script plans, the ask then checks its option as it opens (V30 §13).
@@ -31,7 +31,7 @@ const SCALARS: ReadonlySet<ContractFamily> = new Set([
   "range",
 ]);
 
-/** What the only option of an `askChoice` may be where it is read. */
+/** What the only option of a choice ask may be where it is read. */
 export interface SoleOption {
   /** What it is known to hold there: its domain's kinds that the tests at the read leave, `null` among them. */
   readonly items: readonly Item[];
@@ -55,7 +55,7 @@ export function soleOptionAt(walk: Consumers, value: PlaceId): SoleOption | null
   return answers.get(walk)?.get(value) ?? null;
 }
 
-/** The answer at `value`, the only option an `askChoice` at `node` reads, made once for a walk. */
+/** The answer at `value`, the only option a choice ask at `node` reads, made once for a walk. */
 export function soleOption(walk: Consumers, value: PlaceId, node: FlowNode): SoleOption {
   const known = soleOptionAt(walk, value);
   if (known !== null) return known;

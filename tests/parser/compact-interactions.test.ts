@@ -370,7 +370,7 @@ test("one comma too many after a choice inside a block leaves the statements bel
         "n += 2",
         'if true { say "done" }',
         'showButton "Next"',
-        'askBooleans "Pick", texts: ["a", "b"], prefill: [true, false]',
+        'let some = askChoices "a", "b"',
         "exit",
       ]) {
         const script = (comma: string) =>

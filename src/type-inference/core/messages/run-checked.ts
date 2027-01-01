@@ -2,7 +2,7 @@ import type { Expression } from "../../../ast.js";
 import { unwrap } from "../../../expression-children.js";
 import { expressionLabel } from "../../../operation-check-support.js";
 import type { SourceSpan } from "../../../source.js";
-import { ASK_NAMES } from "../slice-syntax/operand-rules.js";
+import { ASK_NAMES } from "../../../ask-options.js";
 import { WHEN_REACHED } from "./words.js";
 
 /**
@@ -91,14 +91,14 @@ function closedQuestion(value: Expression): string | null {
   }
   if (last.kind !== "interactionExpression") return null;
   const { interactionKind: kind, presentation, speaker } = last;
-  if (kind === "choice") return '(askChoice "...", "...")';
-  // (a `default:` after `askPassword` is the call's, and no conversion takes a form's answer)
-  if (kind === "password" || kind === "form" || kind === "booleans") return null;
+  if (kind === "choice") return `(${ASK_NAMES[kind]} "...", "...")`;
+  // (a `default:` after `askPassword` is the call's, and no conversion takes the answer of a form or `askChoices`)
+  if (kind === "password" || kind === "form" || kind === "choices") return null;
   const texts = last.formArguments.map((argument) => argument.value);
   const parts = [speaker, presentation, last.question, last.hint, last.prefill, ...texts];
   if (!parts.some((part) => endsAt(last, part))) return null;
   const plain = kind === "text" && presentation === null && speaker === null;
-  return plain ? 'askText("...")' : `(${ASK_NAMES[kind]} "...")`;
+  return plain ? `${ASK_NAMES[kind]}("...")` : `(${ASK_NAMES[kind]} "...")`;
 }
 
 /** Whether `whole` ends with `part`: past its last part, as in `askText("Age?")`, stand its own parentheses. */

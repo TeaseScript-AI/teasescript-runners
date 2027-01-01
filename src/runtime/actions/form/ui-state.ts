@@ -1,5 +1,5 @@
 import { isNormalizedColor } from "../../../color.js";
-import { isInteractionChoiceValue } from "../../../choice-values.js";
+import { cloneInteractionChoiceValue, isInteractionChoiceValue } from "../../../choice-values.js";
 import { isBlankTextAnswer } from "../../../interaction-answers.js";
 import {
   MAX_INTERACTION_OPTION_ENTRIES,
@@ -146,6 +146,7 @@ export function cloneFormUi(ui: FormUi, accessibleName: InteractionAccessibleNam
           ...base,
           kind: "boolean",
           options: field.options === null ? null : options(field.options),
+          ...(field.value === undefined ? {} : { value: cloneInteractionChoiceValue(field.value) }),
         };
       if (field.kind === "cycle")
         return { ...base, kind: "cycle", options: options(field.options) };
@@ -189,6 +190,8 @@ export function formUiTexts(ui: FormUi): string[] {
         if (typeof option.value === "string" && option.value !== option.text)
           texts.push(option.value);
       }
+      if (field.kind === "boolean" && typeof field.value === "string" && field.value !== field.text)
+        texts.push(field.value);
     } else if (field.hint !== null) texts.push(field.hint);
   }
   return texts;
@@ -223,6 +226,25 @@ function isFormAccessibleName(value: unknown): value is InteractionAccessibleNam
   );
 }
 
+/** The settings of every form that `askChoices` opens (V30 §20), which its script cannot change. */
+export const CHOICES_SETTINGS = {
+  hint: null,
+  submit: { text: "Continue" },
+  cancel: null,
+  timeout: null,
+} as const satisfies Partial<FormUi>;
+
+function hasChoicesSettings({ hint, submit, cancel, timeout }: Record<string, unknown>): boolean {
+  return (
+    hint === CHOICES_SETTINGS.hint &&
+    isPlainRecord(submit) &&
+    hasExactKeys(submit, ["text"]) &&
+    submit.text === CHOICES_SETTINGS.submit.text &&
+    cancel === CHOICES_SETTINGS.cancel &&
+    timeout === CHOICES_SETTINGS.timeout
+  );
+}
+
 /**
  * A form UI's shape, fields, hint, buttons and timeout, each text one `count` takes; of the accessible name, only that
  * the key is there, which `isFormUi` checks itself.
@@ -243,7 +265,7 @@ function validFormUi(
       "accessibleName",
     ]) ||
     !validTimeout(value.timeout) ||
-    (value.shape !== "object" && value.shape !== "dict" && value.shape !== "booleanList") ||
+    (value.shape !== "object" && value.shape !== "dict" && value.shape !== "choices") ||
     (value.hint !== null && !count(value.hint)) ||
     !validButton(value.submit, count) ||
     (value.cancel !== null && !validButton(value.cancel, count)) ||
@@ -253,6 +275,8 @@ function validFormUi(
   )
     return false;
   const ids = new Set<string>();
+  const choices = value.shape === "choices";
+  if (choices && !hasChoicesSettings(value)) return false;
   let entries = 0;
   return value.fields.every((field: unknown, index) => {
     if (isPlainRecord(field) && Array.isArray(field.options)) entries += field.options.length;
@@ -270,8 +294,11 @@ function validFormUi(
       return false;
     ids.add(field.id);
     const background = "background" in field ? ["background"] : [];
-    if (value.shape === "booleanList" && (field.kind !== "boolean" || field.id !== String(index)))
-      return false;
+    if (choices)
+      return (
+        hasExactKeys(field, ["id", "text", "kind", "options", "value", ...background]) &&
+        validChoiceToggle(field, index, count)
+      );
     if (field.kind === "boolean" || field.kind === "cycle") {
       if (!hasExactKeys(field, ["id", "text", "kind", "options", ...background])) return false;
       if (field.kind === "boolean" && field.options === null) return true;
@@ -334,6 +361,21 @@ function validButton(value: unknown, count: (text: unknown) => text is string): 
     hasExactKeys(value, ["text", ...("background" in value ? ["background"] : [])]) &&
     count(value.text) &&
     (!("background" in value) || isNormalizedColor(value.background))
+  );
+}
+
+/** Whether `field` is the toggle of the button at `index` of an `askChoices`, its value one a button can return. */
+function validChoiceToggle(
+  field: Record<string, unknown>,
+  index: number,
+  count: (text: unknown) => text is string,
+): boolean {
+  return (
+    field.kind === "boolean" &&
+    field.options === null &&
+    field.id === String(index) &&
+    isInteractionChoiceValue(field.value) &&
+    (typeof field.value !== "string" || field.value === field.text || count(field.value))
   );
 }
 

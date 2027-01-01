@@ -133,13 +133,3 @@ test("a form that cannot open says what was written and what fits there", async 
   ] as const)
     assert.equal(await stopped(form, prefix), message, form);
 });
-
-test("a wrong button of askBooleans is named as askBooleans' own", async () => {
-  const { session } = await started(
-    'let back = { text: "Back", background: "blu" }\nlet a = askBooleans "Which?", texts: ["A"], prefill: [false], cancel: back\nexit',
-  );
-  assert.equal(
-    session.view().failure?.message,
-    'askBooleans cancel: A button background must be an opaque CSS colour, such as "#336699", but this is text (string) "blu".',
-  );
-});

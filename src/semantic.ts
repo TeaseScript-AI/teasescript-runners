@@ -24,7 +24,7 @@ import type {
   TagQueryExpression,
   TimerParts,
 } from "./ast.js";
-import { choiceTookDefaultFix } from "./ask-options.js";
+import { ASK_NAMES, choiceTookDefaultFix, isChoiceAsk, type ChoiceAsk } from "./ask-options.js";
 import { isAskImageCall, isLockCall, isTakePhotoCall } from "./capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "./compile-continuation.js";
 import type { Diagnostic } from "./diagnostics.js";
@@ -371,8 +371,8 @@ export class SemanticValidator {
   readonly #sayStatementValues = new WeakSet<Expression>();
   /** The questions of asks, whose call of an unknown `prose` or `bubble` is a mode written with its question. */
   readonly #askQuestions = new WeakSet<Expression>();
-  /** The options of `askChoice`, whose call of an unknown `prose` or `bubble` is a mode before its parentheses. */
-  readonly #choiceOptions = new WeakSet<Expression>();
+  /** The options of choice asks, each with its ask: a call of an unknown `prose` there is a mode before parentheses. */
+  readonly #choiceOptions = new WeakMap<Expression, ChoiceAsk>();
   /** The names called in parentheses, as in `(x)()`, which no declaration makes right. */
   readonly #groupedCallees = new WeakSet<Expression>();
   /** The expressions that `refuse` reported. */
@@ -1331,9 +1331,11 @@ export class SemanticValidator {
         return;
       case "interactionExpression": {
         const contextualSpeaker = this.#contextualSpeaker(expression.speaker, scope);
-        if (expression.question !== null && expression.interactionKind !== "choice")
-          this.#askQuestions.add(expression.question);
-        for (const { expression: option } of expression.options) this.#choiceOptions.add(option);
+        const { interactionKind: kind } = expression;
+        if (isChoiceAsk(kind))
+          for (const { expression: option } of expression.options)
+            this.#choiceOptions.set(option, kind);
+        else if (expression.question !== null) this.#askQuestions.add(expression.question);
         for (const operand of askOperands(expression))
           yield* compileChild(this.#validateExpressionTask(operand, scope, contextualSpeaker));
         return;
@@ -1616,6 +1618,7 @@ export class SemanticValidator {
             !this.#reportForeignName(name, expression.callee.span, true)
           ) {
             const fileHelp = fileNameHelp(this, "function", name);
+            const choice = this.#choiceOptions.get(expression);
             // A statement reads `say unskippable("Hi")` as a call, as before parentheses could hold a value's text, and an
             // ask reads `askText prose("Name?")` as a question that calls `prose`, as `say` does.
             const hint =
@@ -1624,8 +1627,8 @@ export class SemanticValidator {
                 ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, as behind a '=', takes its text in parentheses, as in 'say ${name} ("Hi", instant)'.`
                 : this.#askQuestions.has(expression) && (name === "bubble" || name === "prose")
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
-                  : this.#choiceOptions.has(expression) && (name === "bubble" || name === "prose")
-                    ? ` To show the question as ${name}, give '${name}' its own parentheses first, as in 'askChoice ${name}() ("Soft", "Hard", message: "How?")'.`
+                  : choice !== undefined && (name === "bubble" || name === "prose")
+                    ? ` To show the question as ${name}, give '${name}' its own parentheses first, as in '${ASK_NAMES[choice]} ${name}() ("Soft", "Hard", message: "How?")'.`
                     : this.#inSessionDeclaration
                       ? ""
                       : functionQuestion(name, scope, this.#builtins) +

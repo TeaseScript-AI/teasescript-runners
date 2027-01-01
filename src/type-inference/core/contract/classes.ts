@@ -3,9 +3,9 @@ import { keptParts } from "../budget.js";
 import type { Contract } from "../contract.js";
 import { keyOf, type Definition } from "../definitions.js";
 import { MIXED_FAN, MIXED_LEAF, type Writer } from "../items.js";
-import { conversionCategory, interactionCategory } from "../method-categories.js";
+import { conversionCategory } from "../method-categories.js";
 import type { ValueConstraint } from "../program.js";
-import { choiceLabels } from "./choices.js";
+import { choiceAskOf, choiceLabels } from "./choices.js";
 import { guardsBelow } from "./identity.js";
 import { isKeyId, keyIdPlace } from "./key-ids.js";
 import { markFree } from "./levels.js";
@@ -76,13 +76,6 @@ function classMemosOf(contract: Contract): ClassMemos {
 export const NO_CLASS: ValueClass = { cls: null, writers: () => [], mixed: 0 };
 
 export const NO_KEPT_CLASS: KeptClass = { cls: null, mixed: 0, own: [], parts: [] };
-
-/** Whether an operation is a choice (`askChoice`, V30 §19). */
-function isChoice(c: Extract<ValueConstraint, { readonly kind: "operation" }>): boolean {
-  return (
-    c.contract.family === "interaction" && interactionCategory(c.contract.name)?.kind === "options"
-  );
-}
 
 /**
  * A read's snapshot: the key it copies, its guard bit, that key's exact-path signature at the
@@ -506,7 +499,7 @@ export function classParts(contract: Contract, value: PlaceId, exact: boolean): 
   if (c?.kind === "fallback") return [c.left, c.right];
   if (c?.kind === "load") return c.fallback === null ? [] : [c.fallback];
   if (c?.kind !== "operation") return [];
-  if (isChoice(c)) {
+  if (choiceAskOf(c) !== null) {
     const out: PlaceId[] = [];
     for (const member of choiceMembers(contract, c))
       if (member?.place !== undefined) out.push(member.place);
@@ -591,7 +584,7 @@ function joinedClass(
     const snapshot = !exact && c.fallback !== null ? classOf(contract, c.fallback, true) : "";
     if (snapshot === null) return NO_KEPT_CLASS;
     cls = keptParts(contract.work, c.key === null ? "load?" : "load", ...classes, below, snapshot);
-  } else if (c.kind === "operation" && isChoice(c)) {
+  } else if (c.kind === "operation" && choiceAskOf(c) !== null) {
     const options: string[] = [];
     let next = 0;
     for (const member of choiceMembers(contract, c)) {
@@ -603,7 +596,7 @@ function joinedClass(
       );
     }
     // (its options joined first: a choice may hold more of them than one call takes arguments)
-    cls = keptParts(contract.work, "choice", contract.joined(options, "|"));
+    cls = keptParts(contract.work, c.contract.name, contract.joined(options, "|"));
   } else if (c.kind === "operation") {
     const { family, name } = c.contract;
     const fallback = defaultOf(c);
