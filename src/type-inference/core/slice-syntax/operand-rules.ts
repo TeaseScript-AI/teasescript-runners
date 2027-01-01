@@ -33,7 +33,7 @@ import {
   type KindCheckedOption,
   kindCheckedOptionProblem,
 } from "../../../message-presentation.js";
-import { ASK_NAMES, CONVERSION_FUNCTIONS } from "../../../language-facts.js";
+import { CONVERSION_FUNCTIONS } from "../../../language-facts.js";
 import {
   isListFunction,
   isStatistic,
@@ -1056,6 +1056,21 @@ function decided<K extends OperandRow>(
 /** A field text V30 asks for as text (§20) whose run shows any shown value, which `runCheckedPosition` holds (#6308). */
 const TEXT_FIELDS: ReadonlySet<string> = new Set(["askBooleans.question"]);
 
+/** An ask's name as a script writes it: `askText`, `askDateTime`. */
+export const ASK_NAMES = {
+  text: "askText",
+  number: "askNumber",
+  integer: "askInteger",
+  date: "askDate",
+  time: "askTime",
+  datetime: "askDateTime",
+  password: "askPassword",
+  boolean: "askChoice",
+  choice: "askChoice",
+  form: "askForm",
+  booleans: "askBooleans",
+} as const satisfies Readonly<Record<InteractionExpression["interactionKind"], string>>;
+
 /**
  * A statement's, an ask's or another expression's operands by the table's positions (`OPERAND_POSITIONS`), in source
  * order: at its row's positions, and an operand read by the source's own name (a popup's or
@@ -1306,12 +1321,12 @@ function askOperandsByPosition(ask: InteractionExpression) {
     return [
       ...options,
       ...askParts(ask).flatMap(({ name }) => [
-        ...(name === "message" ? askAt(ASK_NAMES.choice, "question", ask.question) : []),
+        ...(name === "message" ? askAt("askChoice", "question", ask.question) : []),
         ...(name === "options"
           ? ask.options.flatMap((option) => choiceOperands(option, ask.options.length === 1))
           : []),
         // (the prefill of the default yes/no buttons alone: with options it may be any value, V30 §19)
-        ...(name === "prefill" ? askAt(ASK_NAMES.choice, "prefill", computedPrefill(ask)) : []),
+        ...(name === "prefill" ? askAt("askChoice", "prefill", computedPrefill(ask)) : []),
       ]),
     ];
   return [...options, ...otherAskOperands(ask, ASK_NAMES[ask.interactionKind])];

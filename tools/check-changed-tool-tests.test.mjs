@@ -416,9 +416,9 @@ test("check-changed also runs the checked tree's listed core inventory tests, an
       (name) =>
         `dist/tests/${(merged && name === moved ? renamed : name).replace(/\.ts$/u, ".js")}`,
     );
-    // (the main-realm walk and the pass rows read what any change may touch, the route, rewording, diagnostic-codes,
-    // trace-inventory and ask-names tests all of `src/`, the exceptions list's test all of `src/type-inference/`; two of
-    // them are core inventories too)
+    // (the main-realm walk and the pass rows read what any change may touch, the route, rewording, diagnostic-codes and
+    // trace-inventory tests all of `src/`, the exceptions list's test all of `src/type-inference/`; two of them are
+    // core inventories too)
     const readers = [
       "dist/tests/player/player-main-realm.test.js",
       "dist/tests/type-core/candidate/type-core-pass-rows.test.js",
@@ -426,7 +426,6 @@ test("check-changed also runs the checked tree's listed core inventory tests, an
       "dist/tests/type-core/candidate/type-core-rewording.test.js",
       "dist/tests/semantic/diagnostic-codes.test.js",
       "dist/tests/runtime/chain/trace-inventory.test.js",
-      "dist/tests/language-tooling/ask-names.test.js",
       "dist/tests/type-core/type-core-exceptions-list.test.js",
     ];
     const calls = join(directory, "..", `${basename(directory)}-calls`);

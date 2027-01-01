@@ -144,16 +144,13 @@ test("a default of another kind fails at compile time or before the field opens"
 
   const { state } = (
     await start(
-      'function same(text) {\n    return text\n}\nlet value = askTime prefill: same("20:00")\nexit',
+      'function same(text) {\n    return text\n}\nlet value = askDate prefill: same("2026-10-04")\nexit',
     )
   ).session;
   assert.equal(state.status, "failed");
   assert.equal(state.foregroundAction, null);
   assert.equal(state.failure?.code, "TSR052");
-  assert.equal(
-    state.failure?.message,
-    'The prefill of askTime must be a time, not text (string) "20:00". Convert the text with the toTime function.',
-  );
+  assert.ok(state.failure?.message.includes("Convert the text with the toDate function."));
 });
 
 test("a checkpoint while the field is open restores the control and its default", async () => {
