@@ -1,7 +1,7 @@
-import { isInteractionChoiceValue } from "../../../choice-values.js";
+import { cloneInteractionChoiceValue, isInteractionChoiceValue } from "../../../choice-values.js";
 import { formValueText } from "../../../interaction-answers.js";
 import { interactionStringFits } from "../../../interaction-limits.js";
-import type { FormField, FormUi } from "../../../plan/model.js";
+import type { FormField, FormUi, InteractionChoiceValue } from "../../../plan/model.js";
 import { presentationSettingsProblem, type PresentationSettings } from "../../../temporal.js";
 import { serializableEquals } from "../../values/serializable-values.js";
 import type { SerializableRuntimeValue } from "../../../values/value-shapes.js";
@@ -28,8 +28,9 @@ export type FormSubmission =
 
 /**
  * Submits a form: commits the text being edited, requires a value for every required field, and returns the answers
- * in field order as the form's shape: an object, a dict, or a list of booleans. An optional field without a value
- * returns `null`. The transcript line is the overview of the answers in `presentation`, the player's presentation now.
+ * in field order as the form's shape: an object, a dict, or the list of the values its checked buttons give. An
+ * optional field without a value returns `null`. The transcript line is the overview of the answers in
+ * `presentation`, the player's presentation now.
  */
 export function submitForm(
   ui: FormUi,
@@ -47,7 +48,6 @@ export function submitForm(
       values[index] === null,
   );
   if (missing !== undefined) return refused(`That is wrong. ${missing.text} needs a value.`);
-  const answers = ui.fields.map((field, index) => formAnswer(field, values[index]!));
   // The form's state, not its result, knows which of several cycle options with the same value is shown.
   const transcriptText = formSummaryText(formSummaryLines(ui, values, presentation));
   // Every answer is shown in full; answers too long for one transcript line are refused rather than cut.
@@ -55,20 +55,24 @@ export function submitForm(
     return refused("That is wrong. These answers are too long to send at once.");
   return {
     ok: true,
-    result: formResult(ui, answers),
+    result: formResult(ui, values),
     transcriptText,
     shownOptions: formShownOptions(ui, values),
     temporalPresentation: presentation,
   };
 }
 
-/** For each field, the position of the option a cycle shows, else `null` (see the form settlement's `shownOptions`). */
+/**
+ * For each field, the position of the option a cycle shows, or `0`, its one button, for a checked one of `askChoices`;
+ * else `null` (see the form settlement's `shownOptions`).
+ */
 export function formShownOptions(
   ui: FormUi,
   values: readonly RuntimeFormValue[],
 ): readonly (number | null)[] {
   return ui.fields.map((field, index) => {
     const value = values[index];
+    if (ui.shape === "choices") return value === true ? 0 : null;
     return field.kind === "cycle" && typeof value === "number" ? value : null;
   });
 }
@@ -82,27 +86,34 @@ export function timedOutFormResult(
   state: RuntimeFormStateSnapshot,
 ): InteractionResultValue {
   if (ui.timeout?.onTimeout !== "submit") return null;
-  return formResult(
-    ui,
-    ui.fields.map((field, index) => formAnswer(field, state.values[index]!)),
-  );
+  return formResult(ui, state.values);
 }
 
-function formResult(
-  ui: FormUi,
-  answers: readonly SerializableRuntimeValue[],
-): InteractionResultValue {
+/** What a form with the field values `values` returns, in its shape. */
+function formResult(ui: FormUi, values: readonly RuntimeFormValue[]): InteractionResultValue {
+  if (ui.shape === "choices") return { kind: "list", items: checkedChoiceValues(ui, values) };
+  const answers = ui.fields.map((field, index) => formAnswer(field, values[index]!));
   return ui.shape === "object"
     ? {
         kind: "object",
         properties: ui.fields.map((field, index) => ({ name: field.id, value: answers[index]! })),
       }
-    : ui.shape === "dict"
-      ? {
-          kind: "dict",
-          entries: ui.fields.map((field, index) => ({ key: field.id, value: answers[index]! })),
-        }
-      : { kind: "list", items: [...answers] };
+    : {
+        kind: "dict",
+        entries: ui.fields.map((field, index) => ({ key: field.id, value: answers[index]! })),
+      };
+}
+
+/** The values that the checked buttons of an `askChoices` give, in the buttons' order. */
+function checkedChoiceValues(
+  ui: FormUi,
+  values: readonly RuntimeFormValue[],
+): InteractionChoiceValue[] {
+  return ui.fields.flatMap((field, index) =>
+    field.kind === "boolean" && field.value !== undefined && values[index] === true
+      ? [cloneInteractionChoiceValue(field.value)]
+      : [],
+  );
 }
 
 function formAnswer(field: FormField, value: RuntimeFormValue): SerializableRuntimeValue {
@@ -173,16 +184,22 @@ function formSummaryText(lines: readonly FormSummaryLine[]): string {
 /**
  * The field values a form's settled `result` holds, as its form state held them (a cycle by the position of the option
  * it showed, from `shownOptions`), or `null` when they are not what this form settles with: one answer per field, and
- * for each cycle the position of an option with its answer as value.
+ * for each cycle the position of an option with its answer as value; for `askChoices`, the values of its checked
+ * buttons, which `shownOptions` alone tells.
  */
 function formValuesOf(
   ui: FormUi,
   result: unknown,
   shownOptions: unknown,
 ): readonly RuntimeFormValue[] | null {
+  if (!Array.isArray(shownOptions) || shownOptions.length !== ui.fields.length) return null;
+  if (ui.shape === "choices") {
+    if (!shownOptions.every((shown) => shown === 0 || shown === null)) return null;
+    const checked = shownOptions.map((shown) => shown === 0);
+    return isValueList(result, checkedChoiceValues(ui, checked)) ? checked : null;
+  }
   const answers = formAnswersOf(ui, result);
-  if (answers === null || !Array.isArray(shownOptions) || shownOptions.length !== ui.fields.length)
-    return null;
+  if (answers === null) return null;
   const values: RuntimeFormValue[] = [];
   for (const [index, field] of ui.fields.entries()) {
     const answer = answers[index]!;
@@ -204,6 +221,21 @@ function formValuesOf(
     values.push(shown);
   }
   return values;
+}
+
+/** Whether `result` is a list of exactly these `items`. */
+function isValueList(result: unknown, items: readonly InteractionChoiceValue[]): boolean {
+  return (
+    isPlainRecord(result) &&
+    hasExactKeys(result, ["kind", "items"]) &&
+    result.kind === "list" &&
+    Array.isArray(result.items) &&
+    result.items.length === items.length &&
+    result.items.every(
+      (item: unknown, index) =>
+        isInteractionChoiceValue(item) && serializableEquals(item, items[index]!),
+    )
+  );
 }
 
 /**
@@ -239,8 +271,8 @@ export function validFormResult(
 }
 
 /**
- * The answers of `result` in field order when it is what this valid form definition can return: one answer per
- * field, by ID and in order, with only optional fields `null`; otherwise `null`.
+ * The answers of `result` in field order when it is what this valid definition of an object or dict form can return:
+ * one answer per field, by ID and in order, with only optional fields `null`; otherwise `null`.
  */
 function formAnswersOf(ui: FormUi, result: unknown): readonly SerializableRuntimeValue[] | null {
   if (!isPlainRecord(result)) return null;
@@ -260,7 +292,7 @@ function formAnswersOf(ui: FormUi, result: unknown): readonly SerializableRuntim
     )
       return null;
     answers = properties.map((property: Record<string, unknown>) => property.value);
-  } else if (ui.shape === "dict") {
+  } else {
     if (!hasExactKeys(result, ["kind", "entries"]) || result.kind !== "dict") return null;
     const entries = result.entries;
     if (
@@ -275,10 +307,6 @@ function formAnswersOf(ui: FormUi, result: unknown): readonly SerializableRuntim
     )
       return null;
     answers = entries.map((entry: Record<string, unknown>) => entry.value);
-  } else {
-    if (!hasExactKeys(result, ["kind", "items"]) || result.kind !== "list") return null;
-    if (!Array.isArray(result.items) || result.items.length !== ui.fields.length) return null;
-    answers = result.items;
   }
   const valid = ui.fields.every((field, index) => {
     const answer = answers[index];

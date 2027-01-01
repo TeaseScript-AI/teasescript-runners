@@ -44,10 +44,7 @@ test("a '=' after an option of an ask without parentheses is named wherever the 
           'let a = askForm "You", fields = { age: 3 }',
           `TSP005 1:31 ${option('askForm "About you", fields: { age: 30 }')}`,
         ],
-        [
-          'let a = askBooleans "Which?", texts = ["A"], prefill: [true]',
-          `TSP005 1:37 ${option('askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]')}`,
-        ],
+        ['let a = askChoices "A", "B", prefill = ["A"]', `TSP005 1:38 ${CHOICE}`],
         // The option belongs to the ask inside.
         ['let a = askText askChoice "First?", prefill = true', `TSP005 1:45 ${CHOICE}`],
         ['let a = (askText "Name?", prefill = "Bo")', `TSP005 1:35 ${TEXT}`],

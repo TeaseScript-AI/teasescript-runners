@@ -303,9 +303,9 @@ A button or dropdown selection submits the selected button's position to the eng
 This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is `message:`, the one text by itself, as in `askChoice "Ready?"`, or a preceding `say` (see the amendment below).
 
 **Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29):** `askChoice` gains a question, default yes/no buttons
-and greyed-out buttons, and replaces the earlier `askBoolean`; `askChoices` replaces `askBooleans` ([V30
-§20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)). The question
-and the yes/no buttons are implemented, the rest not yet.
+and greyed-out buttons, and replaces the earlier `askBoolean`; `askChoices` replaces the earlier `askBooleans` ([V30
+§20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)). All but the
+greyed-out buttons and a dict as buttons is implemented.
 
 **Amendment (owner, 30 December 2026), accepted and not yet implemented.** Dutch in quotation marks is the owner's own
 wording (speech to text); *(Told)* marks what their assistant told them.
