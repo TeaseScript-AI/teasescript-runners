@@ -1,5 +1,5 @@
 import type { ButtonCommand } from "../../button-features.js";
-import { buttonProblem, type ChoiceLabel } from "../../choice-rules.js";
+import { buttonProblem } from "../../choice-rules.js";
 import { normalizeColor } from "../../color.js";
 import type { ButtonFace, PlanSourceLocation } from "../../plan/model.js";
 import type { SourceSpan } from "../../source.js";
@@ -23,17 +23,14 @@ export interface ButtonValues {
 /**
  * The parts of a button of `command`, given as its text or as a button object, whose own colour wins over the one
  * `beside` it. What is wrong with it stops the script (`TSR052`); `named` begins the message where the button is one of
- * several, and `label` says what gives it its value already.
+ * several, and `labelled` says that a value stands before its `:`.
  */
 export function buttonValues(
   command: ButtonCommand,
   button: SerializableRuntimeValue,
   beside: SerializableRuntimeValue | undefined,
   span: Span,
-  {
-    named = "",
-    label = null,
-  }: { readonly named?: string; readonly label?: ChoiceLabel | null } = {},
+  { named = "", labelled = false }: { readonly named?: string; readonly labelled?: boolean } = {},
 ): ButtonValues {
   const object = isObject(button) ? button : null;
   const problem = buttonProblem(
@@ -41,7 +38,7 @@ export function buttonValues(
     object?.properties.map(({ name, value }) => ({ name, part: value })) ?? null,
     beside,
     (value) => value,
-    label,
+    labelled,
   );
   if (problem !== null) throw fault("TSR052", `${named}${problem.message}`, span);
   if (object === null) return { text: button, background: beside, value: undefined };
