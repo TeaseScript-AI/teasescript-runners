@@ -44,8 +44,3 @@ export function openFieldSubject(key: string): string {
 export function isFormFieldKind(value: unknown): value is FormFieldKind {
   return FORM_FIELD_KINDS.some((kind) => kind === value);
 }
-
-/** What is wrong with a field's `options:` that give no option (V30 §20), `shown` as the runtime shows them. */
-export function formOptionsMessage(shown: string, dict: boolean): string {
-  return `options: must be a list or a set with at least one option, not ${shown}.${dict ? ' Write the options in a list, as in \'[{ text: "Low", value: 1 }, { text: "High", value: 2 }]\'.' : ""}`;
-}

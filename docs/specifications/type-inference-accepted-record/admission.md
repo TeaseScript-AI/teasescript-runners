@@ -1459,30 +1459,3 @@ its `default:` when one is supplied". Such a script compiled without a word, and
 union that holds a `number` (#6140); a default that is not proved (#5124, #3791). A function called only with text that
 converts warns as well (#2768), and so does a value whose written union (`string | date`) holds text, for a known text
 that converts and in code that cannot run too (#8904).
-
-### r4-583
-
-**The options of a form's field written in place may be of different types; the field's answer is their union.**
-
-**Rule.** A list or set written as the `options:` of an `askForm` field, or a list written as the field, in a `fields:`
-object or dict written in place, is not compared as a collection is (`isFormOptions`): none of its elements is an error
-or rejected for its type, nor is a property of its objects. Options in a variable are that variable's collection and
-keep its rule. The field answers with every kind its options return (`cycleAnswer`), `null` among them; one whose start
-is surely `true` or `false` is a toggle and answers a Boolean. Options that are surely a dict, also where a variable
-holds them or the field, are an error, which the field's own decision gives whatever its `type:` holds. In a dict of
-fields that is still as written (`survivingFields`), each entry that the form is sure to get has its own, and gives the
-answer nothing.
-
-A button returns what its object was written with. Where a store may have changed the menu (`optionEdits`), the answer
-also has every other kind its buttons' `value` may hold, but `null` only where a written one surely stays.
-
-**Reason.** V30 §20 (owner decision 85, 200620 on #1111): a field's options may give values of different types, and
-`null` where the creator put it in an option. No place keeps the collection, so nothing can declare its union.
-
-**Source.** #1111 (the coordinator's line 208216 on the builder's report), 2027-01-01; the stores into held menus: the
-ruling 208427 on #9794, 2027-01-01.
-
-**Bounded by:** a menu that a store may have changed, if only a label, and that still has an option with `null`: the form
-stops as it opens where that `null` is not proved to stay, without a warning, also where the answer takes `null`
-(#9797); a read of a written union among the options is refused as in any literal that lands in no written place
-(#5756); fields that differ in type in a dict of fields written in place are refused as any dict's values (#9789).

@@ -48,11 +48,8 @@ import {
   joinedDecision,
   startKinds,
   type FieldDecision,
-  type FieldEdits,
   type FieldRead,
 } from "./contract/form-answers.js";
-import { optionEdits, type OptionEdits } from "./contract/option-edits.js";
-import { type DictField, survivingFields } from "./contract/written-source.js";
 import { presenceOf } from "./contract/objects.js";
 import { replayLayer } from "./contract/prefix-index/summaries.js";
 import { selectLanes } from "./contract/lanes.js";
@@ -839,11 +836,7 @@ export interface Answers {
    * A form field's decision from its reads and its written syntax (`fieldDecision`), at its first step: its reads are
    * the answers' own, which wait on no demand.
    */
-  fieldDecision(read: FieldRead, written: FormFieldSyntax | null, edits: FieldEdits): FieldDecision;
-  /** The edits of a form field's options at a path below its value (`optionEdits`). */
-  optionEdits(node: FlowNode, path: readonly string[]): OptionEdits;
-  /** The entries that a form's dict still has as written (`survivingFields`), `null` for any other. */
-  survivingFields(node: FlowNode): readonly DictField[] | null;
+  fieldDecision(read: FieldRead, written: FormFieldSyntax | null): FieldDecision;
   /** The one decision of a dict's fields (`joinedDecision`). */
   joinedDecision(decisions: readonly FieldDecision[]): FieldDecision;
 }
@@ -1920,25 +1913,8 @@ class CoreAnswers implements Answers {
     return analysedKeyIndex(this.graph);
   }
 
-  public optionEdits(node: FlowNode, path: readonly string[]): OptionEdits {
-    const value = this.#valueOf(node);
-    if (value === null) return { givesNull: true, changed: false };
-    return this.#pass.solver.run(optionEdits(this.#pass.contract, value, path));
-  }
-
-  public survivingFields(node: FlowNode): readonly DictField[] | null {
-    const value = this.#valueOf(node);
-    return value === null
-      ? null
-      : this.#pass.solver.run(survivingFields(this.#pass.contract, value));
-  }
-
-  public fieldDecision(
-    read: FieldRead,
-    written: FormFieldSyntax | null,
-    edits: FieldEdits,
-  ): FieldDecision {
-    const step = fieldDecision(read, written, edits).next();
+  public fieldDecision(read: FieldRead, written: FormFieldSyntax | null): FieldDecision {
+    const step = fieldDecision(read, written).next();
     if (step.done !== true)
       throw new Error("a form's decision waited on a demand after the analysis");
     return step.value;

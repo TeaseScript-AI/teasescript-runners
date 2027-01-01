@@ -590,10 +590,6 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     1,
     "a value: a default's literal `null` (`literalNull`), a typeless parse's, load's or get's and a rejected load's",
   ],
-  "core/contract/written-source.ts": [
-    1,
-    "a value: the dict a form's `fields:` were written as (`survivingFields`)",
-  ],
   "core/flow-graph.ts": [
     3,
     "a value: a snapshot's literal data; kinds: parentheses decide no test of their own (`testAt`), and are no step of a path (`#moments`)",
@@ -694,7 +690,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   ],
   "core/slice-syntax/button-operands.ts": [
     5,
-    "values: a button written as an object (`objectOf`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `fieldOptionButtons`, `unshownChoiceText` and a choice of none), a form's fields and a field written in place (`formButtons`, `fieldButtons`, `writtenOptions`)",
+    "values: a button written as an object (`objectOf`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a form field's options (`fieldOptionButtons`), a form's fields and a field written in place (`formButtons`, `fieldButtons`)",
   ],
   "core/slice-syntax/operand-rules.ts": [
     12,

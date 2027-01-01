@@ -144,6 +144,36 @@ function landingPath(walk: Consumers, node: Landing): readonly string[] {
   return node.path;
 }
 
+/**
+ * Which options of an `askForm` field written in place a list literal is (V30 §20): a field written as the list, or its
+ * descriptor's `options:`; `undefined` for any other literal. Each step out of a literal is a look-up.
+ */
+function fieldOptions(walk: Consumers, literal: PlaceId): "field" | "descriptor" | undefined {
+  const { program, definitions } = walk.pass;
+  const cellOf = (value: PlaceId): PlaceId | undefined =>
+    definitions.byValue
+      .get(value)
+      ?.find((d) => d.kind === "whole" && program.cellOwner.has(d.place))?.place;
+  const isFields = (value: PlaceId): boolean =>
+    program.consumersOf.get(value)?.some((use) => {
+      const ask = use.kind === "part" ? program.opOf.get(use.result) : undefined;
+      return (
+        ask?.kind === "operation" &&
+        ask.evidence?.kind === "form" &&
+        ask.named.some((argument) => argument.name === "fields" && argument.value === value)
+      );
+    }) === true;
+  const cell = cellOf(literal);
+  if (cell === undefined) return undefined;
+  const { owner } = program.cellOwner.get(cell)!;
+  if (isFields(owner)) return "field";
+  const { kind } = program.place(cell);
+  const field = kind.kind === "property" && kind.name === "options" ? cellOf(owner) : undefined;
+  return field !== undefined && isFields(program.cellOwner.get(field)!.owner)
+    ? "descriptor"
+    : undefined;
+}
+
 /** The enum in whose data the expression at `site` stands (`bindEnums`). */
 function enumAt(walk: Consumers, site: SourceSite): string | undefined {
   const statement = walk.pass.program.flow.expressionAt(site)?.enclosing?.statement;
@@ -211,6 +241,8 @@ export function mixed(
       : step === "entry"
         ? "dict"
         : "list";
+  const options =
+    literal === undefined || collection !== "list" ? undefined : fieldOptions(walk, literal);
   const inEnum = enumAt(walk, site);
   mixedError(
     walk,
@@ -221,6 +253,7 @@ export function mixed(
       ...(inEnum === undefined ? {} : { inEnum: true }),
       // (only the entries of an enum are compared as properties, `entriesOfEnums`)
       ...(inEnum === undefined || owner?.kind !== "property" ? {} : { ofEnum: inEnum }),
+      ...(options === undefined ? {} : { options }),
       path: found.path,
       ...(found.shown === undefined ? {} : { shown: found.shown }),
       type: found.earliest,

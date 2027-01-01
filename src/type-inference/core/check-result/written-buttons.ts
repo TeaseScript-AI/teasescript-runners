@@ -4,7 +4,6 @@ import { staticText, unwrap } from "../../../expression-children.js";
 import { formFieldSubject, openFieldSubject } from "../../../form-fields.js";
 import type { SourceSpan } from "../../../source.js";
 import type { SourceSite } from "../../graph.js";
-import { type LastingEntry, lastingEntries } from "../../syntax-evidence.js";
 import type { Answers } from "../answers.js";
 import type { CoreDiagnostic, DiagnosticRule } from "../result.js";
 import {
@@ -147,33 +146,25 @@ function isChoiceDiagnostic(found: CoreDiagnostic): found is ChoiceDiagnostic {
 function lastingFields(
   answers: Answers,
   index: SliceIndex,
-  dict: DictLiteral,
+  { entries }: DictLiteral,
   known: WrittenValue,
 ): readonly WrittenField[] {
-  const texts = dict.entries.map(({ key }) => {
+  const fields: WrittenField[] = [];
+  const keys = new Set<string>();
+  for (const { key, value } of entries.toReversed()) {
     answers.messageWork(1);
     const text = staticText(key) ?? known(key);
-    return typeof text === "string" ? text : null;
-  });
-  return lastingEntries(dict, texts).flatMap((lasting) => {
-    const { key, value } = lasting.entry;
-    // (a key known to be no text has an error of its own)
-    if (lasting.text === null && known(key) !== undefined) return [];
-    const subject = entrySubject(answers, index, lasting);
-    return subject === null ? [] : [{ subject, value }];
-  });
-}
-
-/** The subject of a field that a dict's entry surely gives; `null` for an entry that may go, or whose key is no text. */
-export function entrySubject(
-  answers: Answers,
-  index: SliceIndex,
-  { entry: { key }, text, sure }: LastingEntry,
-): string | null {
-  if (!sure) return null;
-  if (text !== null) return formFieldSubject(text);
-  if (keyErred(answers, index, key)) return null;
-  return openFieldSubject(answers.program().textAt(index.site(answers.identity.sourceOf(key))));
+    if (typeof text !== "string") {
+      if (keys.size === 0 && text === undefined && !keyErred(answers, index, key)) {
+        const source = answers.program().textAt(index.site(answers.identity.sourceOf(key)));
+        fields.push({ subject: openFieldSubject(source), value });
+      }
+      break;
+    }
+    if (!keys.has(text)) fields.push({ subject: formFieldSubject(text), value });
+    keys.add(text);
+  }
+  return fields.reverse();
 }
 
 /** Whether the analysis shows that a dict's key is no text. */

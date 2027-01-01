@@ -179,7 +179,7 @@ const LISTED: readonly Held[] = [
   { file: "tests/runtime/interaction/ask-password.test.ts", test: "askPassword takes no prefill:, as a password is never suggested", issue: 2720 },
   { file: "tests/runtime/interaction/ask-questions.test.ts", test: "a question is text: a list is rejected, and a scalar is shown as text", issue: 2720 },
   { file: "tests/runtime/interaction/compact-plays.test.ts", test: "blocking interactions resume through ordinary expression contexts and parameter defaults never fail internally", issue: 6140 },
-  { file: "tests/runtime/interaction/form-runtime.test.ts", test: "a form that cannot be built fails when it opens, with a message that names the field", issue: 2720 },
+  { file: "tests/runtime/interaction/form-runtime.test.ts", test: "a form that cannot be built fails when it opens, with a message that names the field", issue: 3965 },
   { file: "tests/runtime/interaction/interaction-prefills.test.ts", test: "a prefill that is null or blank when the field opens starts the field empty", issue: 5691 },
   { file: "tests/runtime/interaction/interaction-prefills.test.ts", test: "a prefill the compiler knows is wrong is a compile error that names the fix", issue: 2720 },
   { file: "tests/runtime/interaction/interaction-rerun-settlement.test.ts", test: "an interaction reached a second time completes, also restored from its save while it waits", issue: 6583 },
