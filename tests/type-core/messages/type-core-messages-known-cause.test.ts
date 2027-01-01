@@ -122,20 +122,6 @@ test("a key or a range's end that may be null takes no advice from the message a
   }
 });
 
-test("a form field's options of two types are not told to declare a type (V30 §20, #7878)", () => {
-  const form = (field: string): string => `let a = askForm "Q", fields: { c: ${field} }`;
-  check([
-    [
-      form('["x", 5]'),
-      "This list mixes text (string) and a whole number (integer), but the options of a form field share one type. If the answer should be text, write them all as text, or write each as an object",
-      "declare",
-    ],
-    // (what a descriptor's options may be hangs on its start and its type)
-    [form('{ options: ["x", 5] }'), "share one type. Use values of one type in it.", "declare"],
-    [form('{ value: 1, note: ["x", 5] }'), "To allow both, declare it as '(string | integer)[]'."],
-  ]);
-});
-
 test("a property of saved data is told that its type is open too, once (#5691)", () => {
   const rows = (body: string): string =>
     `let rows = load("s", default: [])\nfor entry in rows { ${body} }`;

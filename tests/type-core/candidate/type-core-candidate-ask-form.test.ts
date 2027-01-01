@@ -948,6 +948,113 @@ test("askForm's answer in functions that call each other without end keeps its c
   );
 });
 
+// V30 §20: the options of a field may give values of different types, and `null` where the creator put it in one.
+test("askForm's field answers with each type its options give, and with null only where one holds it", () => {
+  const days = '[{ text: "3 days", value: 3 }, { text: "You decide", value: null }]';
+  const form = (field: string): string => `let r = askForm "Q", fields: { n: ${field} }\n`;
+  const taken = (source: string): void =>
+    answers(`${source}exit\n`, { plan: true, diagnostics: [] });
+  for (const field of ['[5, "Ten"]', '{ options: [5, "Ten"] }', '{ options: set[5, "Ten"] }']) {
+    const narrow = `${form(field)}let wide: integer | string = r.n\nlet n: integer = r.n\nexit\n`;
+    answers(
+      narrow,
+      { plan: true, diagnostics: sitedIn(narrow, "warning TSV041 integer = «r.n»") },
+      (plan) => assert.equal(checksOf(plan).length, 1),
+    );
+  }
+  taken(`${form('[{ text: "All", value: "all" }, { text: "None", value: 0 }]')}say r.n\n`);
+  taken(`${form('[{ text: 5, value: 1 }, { text: "Ten", value: 2 }]')}say r.n + 1\n`);
+  for (const field of [days, `{ options: ${days}, value: null }`]) {
+    taken(`${form(field)}if r.n == null { say "x" } else { say r.n + 1 }\n`);
+    const untested = `${form(field)}let n: integer = r.n\nexit\n`;
+    answers(untested, {
+      plan: false,
+      diagnostics: sitedIn(untested, "error TSV041 integer = «r.n»"),
+    });
+  }
+  taken(
+    'let r = askForm "Q", fields: dict { "n": { options: [5, "Ten"] } }\nlet n: integer | string = r["n"]\n',
+  );
+  // A label beside a `value` is never an answer, and a field that surely starts `true` or `false` is a toggle.
+  taken(
+    `let title: string? = "Home"\n${form('[{ text: title, value: "home" }, { text: "away" }]')}let n: string = r.n\n`,
+  );
+  taken(
+    'let opt: boolean? = true\nlet f = { value: true, options: [opt, false] }\nlet r = askForm "Q", fields: { direct: { value: true, options: [opt, false] }, held: f }\nlet a: boolean = r.direct\nlet b: boolean = r.held\n',
+  );
+  // A descriptor held by a name, and an answer that goes back into the start.
+  taken(
+    'let f = { value: hostValue, options: set["a", "b"] }\nlet r = askForm "Q", fields: { n: f }\nlet n: string = r.n\n',
+  );
+  taken(
+    'let s = { a: true }\nfor i in [1, 2] {\n  let r = askForm "Q", fields: { n: { value: s.a, options: [{ text: "a", value: true }, { text: "b", value: false }, { text: "c", value: null }] } }\n  s.a = r.n\n}\n',
+  );
+});
+
+test("a mixed list that is no field's options stays an error, and so does a dict as a field's options", () => {
+  const kept =
+    'let steps = [5, "Ten"]\nlet r = askForm "Q", fields: { n: { options: steps } }\nexit\n';
+  answers(kept, { plan: false, diagnostics: sitedIn(kept, 'error TSV044 [5, «"Ten"»]') });
+  const other = 'let form = { options: [5, "Ten"] }\nexit\n';
+  answers(other, { plan: false, diagnostics: sitedIn(other, 'error TSV044 [5, «"Ten"»]') });
+  const colour =
+    'let r = askForm "Q", fields: { n: { options: set[{ text: "A", background: "blurple" }, "B"] } }\nexit\n';
+  answers(colour, {
+    plan: false,
+    diagnostics: sitedIn(colour, 'error TSV029 background: «"blurple"»'),
+  });
+  const dict = 'dict { "a": "A" }';
+  const options = `{ options: ${dict} }`;
+  for (const [before, fields, sited] of [
+    ["", `{ n: ${options} }`, 'options: «dict { "a": "A" }»'],
+    ["", `dict { "n": ${options} }`, 'options: «dict { "a": "A" }»'],
+    [`let held = ${options}\n`, "{ n: held }", "n: «held»"],
+    [`let held = dict { "n": ${options} }\n`, "held", "fields: «held»"],
+    [`let held = dict { "n": ${options}, "m": { value: "a" } }\n`, "held", "fields: «held»"],
+    ['let kind = "cycle"\n', `{ n: { type: kind, options: ${dict} } }`, `options: «${dict}»`],
+    ['let k = "m"\n', `dict { "n": ${options}, [k]: { value: "a" } }`, `options: «${dict}»`],
+  ] as const) {
+    const use = fields.startsWith("{") ? "let n: integer = r.n\n" : "";
+    const source = `${before}let r = askForm "Q", fields: ${fields}\n${use}exit\n`;
+    answers(source, { plan: false, diagnostics: sitedIn(source, `error TSV029 ${sited}`) });
+  }
+  // An entry that a later one replaces never reaches the form (V30 §40).
+  const replaced = `let k = "n"\nlet r = askForm "Q", fields: dict { "n": ${options}, [k]: { value: "a" } }\nexit\n`;
+  answers(replaced, { plan: true, diagnostics: [] });
+});
+
+// V30 §19, §20: a button returns its `value`, or its `text` where it has none, as it holds them when it is asked.
+test("a store into a held button warns where it may change what the button returns, and not where it changes a label", () => {
+  const opts = 'let opts = [{ text: "away" }, { text: "a", value: "home" }]\n';
+  const form = 'let r = askForm "Q", fields: { n: opts }\n';
+  for (const [before, after, warned] of [
+    ['let other = { text: "x" }\nother.text = null\n', "", false],
+    ["opts[1].text = null\n", "", false],
+    ["opts.last.text = null\n", "", false],
+    ["opts.reverse()\nopts[0].text = null\n", "", false],
+    ["function hide {\n  opts[0].text = null\n}\n", "hide()\n", false],
+    ["", "opts[0].text = null\n", false],
+    ['opts[0].text = "x"\n', "", false],
+    ["opts[0].text = null\n", "", true],
+    ["opts.reverse()\nopts[1].text = null\n", "", true],
+    ["function hide {\n  opts[0].text = null\n}\nhide()\n", "", true],
+  ] as const)
+    for (const [ask, answer] of [
+      [form, "r.n"],
+      ["let c = askChoice opts\n", "c"],
+    ] as const) {
+      const source = `${opts}${before}${ask}let n: string = ${answer}\n${after}exit\n`;
+      const diagnostics = warned ? sitedIn(source, `warning TSV041 string = «${answer}»`) : [];
+      answers(source, { plan: true, diagnostics }, (plan) =>
+        assert.equal(checksOf(plan).length, warned ? 1 : 0),
+      );
+    }
+  // Two options that may each give it stay a warning together.
+  const two =
+    'let a = { text: "x" }\nlet b = { text: "y" }\na.text = null\nb.text = null\nlet r = askForm "Q", fields: { n: [a, b] }\nlet n: string = r.n\nexit\n';
+  answers(two, { plan: true, diagnostics: sitedIn(two, "warning TSV041 string = «r.n»") });
+});
+
 // V30 §15: a store or read is a compile error where every receiver it can reach lacks the property; below a test of
 // the answer the route warns and the run checks it.
 test("askForm's answer below a test of it: a store or read of a property no field gives is V30's TSV043 error", () => {

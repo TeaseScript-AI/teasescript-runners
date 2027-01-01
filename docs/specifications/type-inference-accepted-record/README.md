@@ -389,3 +389,4 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-580](contract.md#r4-580) | contract | A call of a method that only lists and sets have is read by that method's contract alone, which names the options it takes. |
 | [r4-581](contract.md#r4-581) | contract | A read of a field named like a built-in member is the object's own unless its receiver may be a value that has that member. |
 | [r4-582](contract.md#r4-582) | contract | `askChoices` takes the rows of `askChoice` for its buttons; its answer is a list of what they return, and its `prefill:` is a list, or `null`, of any values. |
+| [r4-583](admission.md#r4-583) | admission | The options of a form's field written in place may be of different types; the field's answer is their union. |

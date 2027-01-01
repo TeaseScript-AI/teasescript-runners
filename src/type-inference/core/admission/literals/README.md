@@ -1,7 +1,8 @@
 # Literal admission
 
 A literal's and a list join's elements: the type all of a literal's elements fit at one path (its cell, `cell.ts`), the
-check that a literal's elements have one type (`literalElements`, `elements.ts`), a join's right operand against the
+check that a literal's elements have one type (`literalElements`, `elements.ts`) unless they are a form field's options
+(`isFormOptions`, `form-options.ts`), a join's right operand against the
 left operand's element type (`joinElements`, `join.ts`), the parts of a mixed error's sentence
 (`mixed-sentence.ts`), and the literal cells checked where their literal is built, decided before any pass reads a
 cell's type (`reserveCells`, `reserve.ts`, #4551), which `analyseCore` (`../../answers.ts`) calls while it indexes.

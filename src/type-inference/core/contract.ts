@@ -113,6 +113,7 @@ import type {
 } from "./contract/model.js";
 import { choiceOptions, plusRepeatOf } from "./contract/class-groups.js";
 import { presenceOf } from "./contract/objects.js";
+import { holdsEdited, returnedEdits } from "./contract/returned-edits.js";
 import { chainOf, literalHop, remember } from "./contract/positions.js";
 import { relevantSubs, subSources } from "./contract/prefix-index/layers.js";
 import { prefixStores, prefixWork } from "./contract/prefix-index/stores.js";
@@ -142,7 +143,7 @@ import type { ValueConstraint } from "./program.js";
 import { pathPosition, twoElementSteps } from "./indexes/nesting.js";
 import { everyRecordKept, type Work } from "./solver.js";
 import type { ReadRoute } from "./values.js";
-export { checkedList, choiceAskOf, choiceItems, choiceLabels, WIDE } from "./contract/choices.js";
+export { checkedList, choiceAskOf, choiceItems, WIDE } from "./contract/choices.js";
 export {
   carried,
   carriesUnknownNull,
@@ -893,6 +894,14 @@ export class Contract {
 
   public choiceKeysStored(): StoredChoiceKeys {
     return choiceKeysStored(this);
+  }
+
+  public returnedEdits(value: PlaceId, path: readonly string[]): Work<readonly Item[]> {
+    return returnedEdits(this, value, path);
+  }
+
+  public holdsEdited(value: PlaceId): boolean {
+    return holdsEdited(this, value);
   }
 
   public keyIdentity(key: Key): Identity {

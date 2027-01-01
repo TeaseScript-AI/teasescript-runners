@@ -2391,7 +2391,7 @@ export class Values {
     if (hi - lo <= WIDE) {
       const options = contract.choiceOptions(c, true);
       return mergeItems(
-        yield* choiceItems(c, rest, this.#choiceRead(at), contract.choiceKeysStored(), options, {
+        yield* choiceItems(c, rest, this.#choiceRead(at), contract, at !== null, options, {
           ...this.#choiceWide(c, at),
           lo,
           hi,
@@ -2455,7 +2455,8 @@ export class Values {
           c,
           rest,
           this.#choiceRead(at),
-          contract.choiceKeysStored(),
+          contract,
+          at !== null,
           contract.choiceOptions(c, true),
           { elements: { index, lo, hi } },
         ),
@@ -2642,7 +2643,8 @@ export class Values {
               c,
               below,
               this.#choiceRead(at),
-              contract.choiceKeysStored(),
+              contract,
+              at !== null,
               options,
               this.#choiceWide(c, at),
             );

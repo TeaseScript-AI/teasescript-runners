@@ -10,4 +10,4 @@ editing its fields, submitting it, and the restore checks of its UI, state, and 
   restore check.
 - `ui-state.ts`: copying a form's UI and state, comparing states, the UI's request value and texts, and their restore
   checks.
-- `shared-helpers.ts`: a refused update, a field's bounds, and a cycle field's value kind.
+- `shared-helpers.ts`: a refused update and a field's bounds.

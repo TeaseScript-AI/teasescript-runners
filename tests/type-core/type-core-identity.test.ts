@@ -483,8 +483,8 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
     "values: an `otherwise`'s two sides, the expression a node stands for, and a numeric default and its signs' operands, each read as the value it gives (`partsOf`, `expressionNode`, `writtenDefault`)",
   ],
   "core/check-result/form-starts.ts": [
-    1,
-    "a value: an askForm's `fields:` as written (`formDecisions`)",
+    2,
+    "values: an askForm's `fields:` as written (`formDecisions`), and the dict they are written or held as (`dictOptionErrors`)",
   ],
   "core/check-result/function-places.ts": [
     22,
@@ -690,7 +690,7 @@ const UNWRAPPING: Readonly<Record<string, readonly [number, string]>> = {
   ],
   "core/slice-syntax/button-operands.ts": [
     5,
-    "values: a button written as an object (`objectOf`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `unshownChoiceText` and a choice of none), a form field's options (`fieldOptionButtons`), a form's fields and a field written in place (`formButtons`, `fieldButtons`)",
+    "values: a button written as an object (`objectOf`), a choice's option written as a list or a set (`collectionLiteralOf`, for `choiceButtons`, `fieldOptionButtons`, `unshownChoiceText` and a choice of none), a form's fields and a field written in place (`formButtons`, `fieldButtons`, `writtenOptions`)",
   ],
   "core/slice-syntax/operand-rules.ts": [
     12,

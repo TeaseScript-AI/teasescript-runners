@@ -65,6 +65,14 @@ test("a form that cannot open says what was written and what fits there", async 
       "let many = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]",
     ],
     [
+      "{ level: { options: set[] } }",
+      "askForm field 'level': options: must be a list or a set with at least one option, not an empty set.",
+    ],
+    [
+      '{ share: { value: false, options: [{ text: "No", value: false }, { text: "Later", value: null }] } }',
+      `askForm field 'share': a toggle's options are one with value: false and one with value: true. For a field that shows one of its options, write type: "cycle".`,
+    ],
+    [
       '{ n: { type: t, value: "5" } }',
       `askForm field 'n': an integer field cannot start as text (string) "5". Convert the text with the toInteger function.`,
       'let t = "integer"',

@@ -334,7 +334,8 @@ export function* contractOfOp(
           below,
           // #1668: a choice's reads: its includer records `opaque`
           (value, path) => contract.contractOfValueAt(value, path),
-          contract.choiceKeysStored(),
+          contract,
+          false,
           contract.choiceOptions(c, false),
         )),
         ...own,

@@ -834,9 +834,11 @@ export interface Answers {
   storageKeys(): StorageKeyIndex;
   /**
    * A form field's decision from its reads and its written syntax (`fieldDecision`), at its first step: its reads are
-   * the answers' own, which wait on no demand.
+   * the answers' own, which wait on no demand; `edited`, what stores add to its options (`returnedEdits`).
    */
-  fieldDecision(read: FieldRead, written: FormFieldSyntax | null): FieldDecision;
+  fieldDecision(read: FieldRead, written: FormFieldSyntax | null, edited: FieldRead): FieldDecision;
+  /** What stores add to the options' answers at a path below a value (`Contract.returnedEdits`). */
+  returnedEdits(node: FlowNode, path: readonly string[]): readonly Item[];
   /** The one decision of a dict's fields (`joinedDecision`). */
   joinedDecision(decisions: readonly FieldDecision[]): FieldDecision;
 }
@@ -1913,8 +1915,18 @@ class CoreAnswers implements Answers {
     return analysedKeyIndex(this.graph);
   }
 
-  public fieldDecision(read: FieldRead, written: FormFieldSyntax | null): FieldDecision {
-    const step = fieldDecision(read, written).next();
+  public returnedEdits(node: FlowNode, path: readonly string[]): readonly Item[] {
+    const value = this.#valueOf(node);
+    if (value === null) return [];
+    return this.#pass.solver.run(this.#pass.contract.returnedEdits(value, path));
+  }
+
+  public fieldDecision(
+    read: FieldRead,
+    written: FormFieldSyntax | null,
+    edited: FieldRead,
+  ): FieldDecision {
+    const step = fieldDecision(read, written, edited).next();
     if (step.done !== true)
       throw new Error("a form's decision waited on a demand after the analysis");
     return step.value;

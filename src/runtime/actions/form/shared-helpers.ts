@@ -1,12 +1,5 @@
 import { numberAnswerText } from "../../../interaction-answers.js";
-import type { FormScalarField, InteractionChoiceValue } from "../../../plan/model.js";
-
-/** The type a cycle option's value has, which all options of one cycle share. */
-export function cycleValueKind(value: InteractionChoiceValue): string {
-  if (value === null) return "null";
-  if (typeof value !== "object") return typeof value;
-  return value.kind;
-}
+import type { FormScalarField } from "../../../plan/model.js";
 
 export function withinBounds(field: FormScalarField, value: number): boolean {
   return (field.min === null || value >= field.min) && (field.max === null || value <= field.max);
