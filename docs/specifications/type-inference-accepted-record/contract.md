@@ -709,8 +709,7 @@ its written type gives stays); none of it is recorded here as accepted behaviour
 - a held selector reassigned its current value, set alike on both arms of a join that stores the copy on one arm,
   or stored from a copy or a constant expression, and an entry before a computed key that folds to another (#4904);
 - a fact common to an `or`'s routes, an `and`'s false outcome or a compound `not` (#3977);
-- an object's field named like a `length`, a dict's `values` or `keys` or a declared member, read where its receiver may
-  be a value that has that member (#9652);
+- an object's field named like a built-in member or an internal step (#3979);
 - a tested place that inherits a wider written type, reached through a second copy, a single list, set or dict cell, a
   loop variable or an `otherwise` (#5248);
 - a copy of a written place under a test, which takes the written type (#3980).
@@ -1214,9 +1213,6 @@ object source, as an object literal is.
 
 **Changed by [r4-488](stops-and-finishing.md#r4-488)** for the completion: none runs, so none loses the roots'
 obligations.
-
-**Changed by [r4-581](#r4-581)** as a whole: each read is resolved by its own receiver; no table is certified for a
-request, no use of the value read is excluded, and no base dispatch or screen runs beside it.
 
 ### r4-484
 
@@ -1906,9 +1902,6 @@ receiver the table does not cover, which is #5346's residual.
 
 **Source.** #5346 (page 110501, look 110536, repair 110621, decision 110628), 2026-12-14.
 
-**Changed by [r4-581](#r4-581)** as a whole: a form is an object like any other, and its ask is never refused for the
-name of a field.
-
 ### r4-519
 
 **A method call whose callee stands in parentheses is read as the direct method call.**
@@ -1934,7 +1927,7 @@ never read two ways. Other callees are unchanged.
 **An add through a dict's `values` or `keys` is answered by its TSV067.**
 
 **Rule.** An add whose receiver has TSV067 ([r4-474](#r4-474)) and whose store went into nothing, as one into or below
-a dict's `values` or `keys` list does where every owner above that step holds only dicts (`storedIntoNothing`), is answered
+a dict's `values` or `keys` list does where every owner above that step holds only dicts (`storeTargets`), is answered
 by that compile error alone, past [r4-514](#r4-514)'s receiver gate. Any other add keeps the gate's answer.
 
 **Reason.** V30 §16 and §40: a dict's `values` is a new list of copies, so the add is lost with it; with no definition,
@@ -2672,59 +2665,3 @@ The analysis then checks the receiver, and what the options' values and the name
 that the call is not supported. A property's name in a variable could not be told as misspelled (V30 §16).
 
 **Source.** #9458 (the coordinator's answers, comment 197908) and #9470, 2026-12-30.
-
-### r4-581
-
-**A read of a field named like a built-in member is the object's own unless its receiver may be a value that has that
-member.**
-
-**Changes [r4-483](#r4-483)** as a whole: each read is resolved by its own receiver; no table is certified for a
-request, no use of the value read is excluded, and no base dispatch or screen runs beside it.
-
-**Changes [r4-518](#r4-518)** as a whole: a form is an object like any other, and its ask is never refused for the
-name of a field.
-
-**Rule.** Before a pass walks the program it asks, for each read whose step the name alone takes as a selection, a
-dict's `values` or `keys`, a declared member or a `length`, what the receiver holds. Where none of its kinds but an
-object has the member, the read is the object's own property; elsewhere the name's step stays. A place whose stores are
-checked holds what admission admits there, so also where outside data is stored in it; any receiver has the kinds its
-value may have anywhere. Where neither makes the read the object's, the value that arrives at the read decides, so a
-test of it counts; a kind that is not known keeps the name's step. A receiver seen through a read not yet resolved
-counts as an object once, where some read finds an object, and the next analysis confirms or drops it. A pass whose
-receivers own other reads than it was made with ends there, and an analysis with those starts, on an allowance of its
-own; the question itself is counted apart, up to an allowance of its own. A read enters at most twice, so the analyses
-end, and one dropped after that keeps the name's step. A store below such a field goes where the read of that field
-reads; no other question decides its place.
-
-The tests, reads and stores of a `first` or `last` of one place and path have one answer, also where scripts write that
-path in two ways, as `xs[0].first` and `xs.first.first`: it is the object's own only where every one of them sees an
-object there. A test around one of them refines the value read there and never decides which field a store reaches. The
-receiver of an add has an answer of its own, as the add is held to its list's element type where it stands. So has a
-store below such a name of a parameter without a written type: the parameter's admitted type alone gives it, so what
-the store owes never depends on what reads the field, and it counts for the reads' shared answer. Every other such name
-has the same key either way, and an answer for each read.
-
-A read that keeps the name's step of a selection may give an element or, where its receiver may be an object, that
-object's own field, which stays unknown. A test of the read is a test of both: what it leaves of an element's kinds it
-leaves of the field's, and a store to either, by a statement, a call or a block, ends it. A store below such a read
-stands at the element, and may instead have changed the object's field: a read or a copy of that field, where its own
-receiver is an object, takes the part the store names as unknown too.
-
-**Reason.** The runtime reads an object's own field of any name as its property (V30 §§12, 13, 15; ADR 0021 rules 1.3,
-1.4, 5.4). A table for the whole request gave one read that it could not place, or one use that it did not list, a say
-over every other: right scripts got false warnings, lost errors or did not compile. #3979's design chose it for its
-cost on long chains; taking an unresolved receiver as an object first makes the number of analyses independent of the
-length of a chain of such fields, but not of how often lists and objects take turns in it. The property a store changes
-is the one its path names (V30 §15), whatever a test before it proved: with an answer for each read, a store and a read
-of one field could take two keys, and neither saw the other.
-
-**Source.** #9605 and #5346 (the coordinator's rulings 203314 and 203571 on the builder's plan 203560; what a test holds
-of, #9632's review 204291 and ruling 204297; one answer for a field, #9659's design report 205120 and ruling 205125; a
-store into a parameter without a written type, #9659's review 206412 and ruling 206419), 2027-01-01.
-
-**Bounded by:** a script with such a field has its field's types to check, so its analysis can be larger than one that
-read the field as a list's, and a script just within the work limit can pass it. A `first` or `last` of a place that may
-also hold a list keeps the name's step under a test that proves an object, where another read or a store of it stands
-outside such a test. A read that keeps the step of a `length`, a dict's `values` or `keys` or a declared member takes no
-test of its own path (#9652). A variable that takes such an unknown value without a written type has no type of its own,
-so a later store into it is not checked (#9695).

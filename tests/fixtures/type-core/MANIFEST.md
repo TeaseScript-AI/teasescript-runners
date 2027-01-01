@@ -678,10 +678,3 @@ The #9486 builder (Opus) edited 13 records of `cells.jsonl` by script (`second-b
 folder), by V30 §16: each writes its draw from a list or a set as `random()`, and its sites after a draw moved on by the
 two parentheses. Their answers did not change. `cp9-cells/r44/own-selector/own-random-typed-copy` reads an object's own
 field named `random` and stays.
-
-## An object's own field named `first`, read by its receiver (#9605)
-
-The #9605 builder (Opus) edited 1 record of `cells.jsonl` by script (`edit-cells.py` in #9605's evidence folder), by
-V30 §12: `cp9-cells/r46/m3/astra-m3/ingress/record-return-two` reads the field `first` of an object a function returns,
-and now expects what its field `second` gives: no warning that the member may be missing and no `null` check, and the
-count's warning and check at `x.first`.
