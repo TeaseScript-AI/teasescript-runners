@@ -56,6 +56,7 @@ import {
   isDict,
   isList,
   isObject,
+  isSet,
   isTime,
 } from "../../../values/value-predicates.js";
 import { fieldText } from "../../values/value-text.js";
@@ -75,12 +76,13 @@ import {
   FORM_FIELD_PROPERTIES,
   FORM_FIELD_PROPERTIES_TEXT,
   formFieldSubject,
+  formOptionsMessage,
   isFormFieldKind,
 } from "../../../form-fields.js";
 import type { RuntimeFormStateSnapshot, RuntimeFormValue } from "../model.js";
 import { describeValue, valueKindOf } from "../../../values/value-kinds.js";
 import { copySpan } from "../../../plan/source-location.js";
-import { cycleValueKind, withinBounds, boundsText } from "./shared-helpers.js";
+import { withinBounds, boundsText } from "./shared-helpers.js";
 import { literalMarkup } from "../../expression-rules/speakers.js";
 import { CHOICES_SETTINGS } from "./ui-state.js";
 
@@ -246,12 +248,17 @@ export function materializeForm(
   }
   if (fields.length === 0) throw fault("A form needs at least one field.", span);
   const mismatch = formAnswerMismatch(fields, prepared);
-  if (mismatch !== null)
+  if (mismatch !== null) {
+    const advice =
+      mismatch.field.kind === "cycle"
+        ? "Write its options in the form, or in a variable that the Tease does not change, so the compiler sees what they give."
+        : "Write type: where the field's starting object is created, so the compiler sees its kind.";
     throw new RuntimeFault(
       "TSR058",
-      `${formFieldSubject(mismatch.field.id)} was checked to answer ${describeType(mismatch.type)}, but it can answer ${describeValue(mismatch.answer)}. Write type: where the field's starting object is created, so the compiler sees its kind.`,
+      `${formFieldSubject(mismatch.field.id)} was checked to answer ${describeType(mismatch.type)}, but it can answer ${describeValue(mismatch.answer)}. ${advice}`,
       copySpan(span),
     );
+  }
   const timeout = formTimeout(timeoutValue, onTimeout, span);
   // Submitting at the time limit returns the answers as they stand, so every field needs one from the start.
   if (timeout?.onTimeout === "submit") {
@@ -447,12 +454,19 @@ function materializeField(
     const buttons =
       options === undefined
         ? null
-        : isList(options) && options.items.length > 0
+        : (isList(options) || isSet(options)) && options.items.length > 0
           ? expandChoiceOptions("choice", [options], [null], context, span)
           : null;
     if (options !== undefined && buttons === null)
       throw problem(
-        `options: must be a list with at least one option, not ${isList(options) ? "an empty list" : describeShownValue(options)}.`,
+        formOptionsMessage(
+          isList(options)
+            ? "an empty list"
+            : isSet(options)
+              ? "an empty set"
+              : describeShownValue(options),
+          isDict(options),
+        ),
       );
     if (kind === "boolean") {
       if (start !== undefined && typeof start !== "boolean")
@@ -465,18 +479,12 @@ function materializeField(
           buttons.some((option) => option.value === true)
         )
       )
-        throw problem("a toggle's options are one with value: false and one with value: true.");
+        throw problem(
+          `a toggle's options are one with value: false and one with value: true.${buttons.some((option) => option.value === start) ? ' For a field that shows one of its options, write type: "cycle".' : ""}`,
+        );
       return { field: { ...base, kind, options: buttons }, value: start ?? false, description };
     }
     if (buttons === null) throw problem("a cycle needs options:.");
-    const valueKind = cycleValueKind(buttons[0]!.value);
-    if (buttons.some((option) => option.value === null))
-      throw problem("each cycle option needs a value other than null.");
-    const other = buttons.find((option) => cycleValueKind(option.value) !== valueKind);
-    if (other !== undefined)
-      throw problem(
-        `the options of a cycle must all have the same type, but these hold ${describeValue(buttons[0]!.value)} and ${describeValue(other.value)}.`,
-      );
     const index =
       start === undefined
         ? 0

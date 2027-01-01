@@ -628,15 +628,6 @@ function mixedSentence(
     );
   }
   const sides = `${mixes} ${nested(rule.type, rule.optional?.type, rule.shown?.type)} and ${nested(kinds, rule.optional?.kinds, rule.shown?.kinds)}`;
-  // (what a descriptor's options may be hangs on its `value:` and `type:`, which are not known here)
-  if (rule.options !== undefined && path.length === 0)
-    return (
-      `${sides}, but the options of a form field share one type. ` +
-      (rule.options === "descriptor"
-        ? "Use values of one type in it."
-        : "If the answer should be text, write them all as text, or write each as an object with its own text and a " +
-          "value, where the values have one type, as in '{ text: \"None\", value: 0 }'.")
-    );
   const first = `${sides}. ${holds}`;
   if (rule.inEnum === true)
     return `${first} Use values of one type in ${rule.operator === undefined ? "it" : `both ${collection}s`}.`;
