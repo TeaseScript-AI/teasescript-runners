@@ -18,7 +18,7 @@ import { isFormFieldKind } from "../../../form-fields.js";
 import type { RuntimeFormStateSnapshot } from "../model.js";
 import { hasExactKeys } from "../../../plan/validation-support.js";
 import { isPlainRecord } from "../../values/plain-data.js";
-import { cycleValueKind, withinBounds } from "./shared-helpers.js";
+import { withinBounds } from "./shared-helpers.js";
 
 /**
  * The canonical runtime value of a form's definition. The request temporary holds it while the form is open, so a
@@ -304,15 +304,11 @@ function validFormUi(
       if (field.kind === "boolean" && field.options === null) return true;
       const options = field.options;
       if (!validOptions(options, count)) return false;
-      if (field.kind === "boolean")
-        return (
-          options.length === 2 &&
+      return (
+        field.kind === "cycle" ||
+        (options.length === 2 &&
           options.some((option) => option.value === false) &&
-          options.some((option) => option.value === true)
-        );
-      const valueKind = cycleValueKind(options[0]!.value);
-      return options.every(
-        (option) => option.value !== null && cycleValueKind(option.value) === valueKind,
+          options.some((option) => option.value === true))
       );
     }
     if (

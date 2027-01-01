@@ -6,8 +6,9 @@ and its literals, or its written type, which keeps only the stores' marks and em
 
 Entry points: the `Contract` class (`../contract.ts`), one per pass in an analysis; most of its methods delegate to a
 function of the same name here, such as `contractOf`, `contractRead` and `receiverKinds` (`key-contract.ts`).
-`frontier/` answers the reads below a push, `prefix-index/` a prefix's stores and layers. Admission and the consumers
-also use its key cursors (`key-ids.ts`), labels (`labels.ts`) and written types as terms (`terms.ts`).
+`frontier/` answers the reads below a push, `prefix-index/` a prefix's stores and layers, `written-source.ts` what a
+value still is as written, `option-edits.ts` whether a store may have changed a form field's menu. Admission and the
+consumers also use its key cursors (`key-ids.ts`), labels (`labels.ts`) and written types as terms (`terms.ts`).
 
 It reads the definitions (`../definitions.ts`), the exact path, `../indexes/` and the solver, and, through its pass, the
 value side's `Values.narrowingMark` and `Values.proofOf` (`classes.ts`) and `Values.valueItems` (`gather.ts`,
