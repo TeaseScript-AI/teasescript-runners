@@ -149,24 +149,52 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
     ],
   ],
   [
-    "TSV029 option dict",
-    "let d = dict{a: 1}\nlet c = askChoice d\n",
+    "TSV029 entry",
+    'let c = askChoice dict{"a": [1]}\n',
     [
-      "E TSV029: A choice option must be a choice value, a choice object { value?, text, background? }, a list, or a set, but 'd' is a dict.",
+      "E TSV029: Each entry of a dict of buttons must be a button's text or a button object { text, background? }, but '[1]' is a list.",
+    ],
+  ],
+  [
+    "TSV029 entry warning within",
+    'let d = dict{"a": [1]}\nlet c = askChoice d, "b"\nexit\n',
+    [
+      "W TSV029: Each entry of a dict of buttons must be a button's text or a button object { text, background? }, but an entry of 'd' may be a list here. If it is, the Tease stops with an error at this line.",
+    ],
+  ],
+  [
+    "TSV029 labelled dict",
+    'let d = dict{"a": "A"}\nlet c = askChoice lose: d, "b"\nexit\n',
+    [
+      "E TSV029: A choice option with a value before its ':' cannot be a dict, as each button of a dict returns its key, but 'd' is a dict. Remove the value, or use the dict's 'values' to give every button that value.",
+    ],
+  ],
+  [
+    "TSV029 value of a dict's button",
+    'let c = askChoice dict{"a": {text: "A", value: 1}}\nexit\n',
+    [
+      "E TSV029: Dict entry 'a': This button of a dict has two values, its key and one in its value property. Remove the value property. If the button must return that value, make it the key.",
+    ],
+  ],
+  [
+    "TSV029 property of a dict's button",
+    'let c = askChoice dict{"a": {text: "A", hint: "x"}}\nexit\n',
+    [
+      "E TSV029: Dict entry 'a': A choice object can only have 'text' and 'background', but this one has 'hint'. Remove it.",
     ],
   ],
   [
     "TSV029 option warning",
-    'let c = askChoice hostValue otherwise dict{a: 1}, "b"\nexit\n',
+    'let c = askChoice hostValue otherwise (1..3), "b"\nexit\n',
     [
-      "W TSV029: A choice option must be a choice value, a choice object { value?, text, background? }, a list, or a set, but 'hostValue otherwise dict{a: 1}' may be a dict here. If it is, the Tease stops with an error at this line.",
+      "W TSV029: A choice option must be a choice value, a choice object { value?, text, background? }, a list, a set, or a dict, but 'hostValue otherwise (1..3)' may be a range here. If it is, the Tease stops with an error at this line. Copy 'hostValue otherwise (1..3)' into a list with the toList method first.",
     ],
   ],
   [
     "TSV029 computed option",
     'let o = 1..3\nlet c = askChoice o, "b"\nexit\n',
     [
-      "E TSV029: A choice option must be a choice value, a choice object { value?, text, background? }, a list, or a set, but 'o' is a range. Copy 'o' into a list with the toList method first.",
+      "E TSV029: A choice option must be a choice value, a choice object { value?, text, background? }, a list, a set, or a dict, but 'o' is a range. Copy 'o' into a list with the toList method first.",
     ],
   ],
   [

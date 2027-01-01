@@ -105,7 +105,8 @@ Completion semantics are:
 - a form is a `form` interaction whose fields the player edits before submitting; see [Forms](#forms);
 - `askChoice` returns the value of the selected button: a value written before `:` (an identifier is a `string`, a
   literal its number, `true` or `false`), a choice object's `value` (or its `text` when it has none), or otherwise the
-  option itself with its own type, which may be text, a number, a boolean, `null`, or a duration;
+  option itself with its own type, which may be text, a number, a boolean, `null`, or a duration; a button of a dict
+  returns its key;
 - `showButton` used as a value returns the scene time since the button appeared as a `duration`; used as a statement
   it has no result. Its optional timeout, converted to milliseconds when the button appears, must be finite and
   positive with a representable deadline at `appeared + timeout`; otherwise the instruction fails with `TSR050` before

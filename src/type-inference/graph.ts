@@ -268,10 +268,16 @@ export interface ChoiceObjectEvidence {
 
 /** A choice ask's option: the kind of its written label, and what its expression is. */
 export interface ChoiceOptionEvidence {
-  /** The kind of the label written before `:`, which the button returns: a name is text, a literal keeps its kind. */
+  /**
+   * The kind of the label written before `:`, which the button returns: a name is text, a literal keeps its kind. That
+   * of a dict written in place is its keys', text (V30 §20).
+   */
   readonly label: "string" | "integer" | "number" | "boolean" | null;
   readonly content:
-    | { readonly kind: "list" | "set"; readonly elements: readonly ChoiceElementEvidence[] }
+    | {
+        readonly kind: "list" | "set" | "dict";
+        readonly elements: readonly ChoiceElementEvidence[];
+      }
     | { readonly kind: "object"; readonly object: ChoiceObjectEvidence }
     | { readonly kind: "other" };
 }

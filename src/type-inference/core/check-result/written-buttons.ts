@@ -80,7 +80,7 @@ function operandsOf({ given, object, operands, beside }: WrittenButton): Readonl
 /** What is wrong with a button, the operand to blame and what of it to show; `returnsNone` `null` where not asked. */
 function problemOf(
   answers: Answers,
-  { command, given, object, beside, labelled }: WrittenButton,
+  { command, given, object, beside, label }: WrittenButton,
   known: WrittenValue,
   returnsNone: ((value: Expression) => boolean) | null,
 ): { readonly message: string; readonly operand: Expression; readonly span: SourceSpan } | null {
@@ -90,7 +90,7 @@ function problemOf(
     object === null ? null : parts.map(({ name, value }) => ({ name: name.name, part: value })),
     beside ?? undefined,
     known,
-    labelled,
+    label,
   );
   const sourceOf = (part: Expression): SourceSpan => unwrap(answers.identity.sourceOf(part)).span;
   if (problem === null) {
