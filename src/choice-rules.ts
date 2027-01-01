@@ -33,15 +33,17 @@ export const BUTTON_TEXT_MESSAGE = "A button object needs a 'text' property to l
 
 /**
  * The message for the property `name`, which an object given as a button of `command` cannot have, beside the others it
- * has, `given`. It says to remove `name` only where nothing shows what the creator wanted with it.
+ * has, `given`. It says to remove `name` only where nothing shows what the creator wanted with it. The button of a dict
+ * (`label`) has its value from its key.
  */
 function buttonPropertyMessage(
   command: ButtonCommand,
   name: string,
   given: readonly string[],
+  label: ChoiceLabel | null,
 ): string {
   const shown = messageText(name);
-  const names = propertiesOf(command);
+  const names = label === "key" ? buttonProperties(command) : propertiesOf(command);
   const object = command === "askChoice" ? "choice" : "button";
   return `A ${object} object can only have ${nameList(names)}, but this one has '${shown}'.${propertyAdvice()}`;
 
@@ -75,14 +77,28 @@ export const CHOICE_VALUE_RULE =
 
 /** What an option of a choice ask is. */
 export const CHOICE_OPTION_RULE =
-  "A choice option must be a choice value, a choice object { value?, text, background? }, a list, or a set";
+  "A choice option must be a choice value, a choice object { value?, text, background? }, a list, a set, or a dict";
 
 /** What an element of a list or set option is. */
 export const CHOICE_ELEMENT_RULE =
   "A choice list element must be a choice value or a choice object { value?, text, background? }";
 
+/** What an entry of a dict option is (V30 §20): its key is what the button returns. */
+export const CHOICE_ENTRY_RULE =
+  "Each entry of a dict of buttons must be a button's text or a button object { text, background? }";
+
+/** A dict behind a value and its `:` (V30 §20). */
+export const LABELLED_DICT_RULE =
+  "A choice option with a value before its ':' cannot be a dict, as each button of a dict returns its key";
+
+export const LABELLED_DICT_FIX =
+  "Remove the value, or use the dict's 'values' to give every button that value.";
+
 export const EMPTY_CHOICE_MESSAGE =
-  "A choice needs at least one button, but its option lists are empty.";
+  "A choice needs at least one button, but every list, set or dict given to it is empty.";
+
+/** What a message about a button of a dict begins with. */
+export const dictButtonPrefix = (key: string): string => `Dict entry '${messageText(key)}': `;
 
 export const TOO_MANY_CHOICES_MESSAGE = `A choice can show at most ${MAX_INTERACTION_OPTION_ENTRIES} buttons.`;
 
@@ -91,12 +107,18 @@ export const TOO_MANY_CHOICES_MESSAGE = `A choice can show at most ${MAX_INTERAC
  * a label or `message:`, which is the question.
  */
 export const onlyOptionRule = (ask: ChoiceAsk): string =>
-  `The only option of ${ASK_NAMES[ask]} must be a list or set of buttons`;
+  `The only option of ${ASK_NAMES[ask]} must be a list, set or dict of buttons`;
 
 export const CHOICE_TEXT_MESSAGE = "A choice object needs a 'text' property to label its button.";
 
-const CHOICE_VALUES_MESSAGE =
-  "This choice option has two values, one before ':' and one in its value property. Keep one.";
+/** What gives a choice's button its value beside the button itself: the value before its `:`, or its key in a dict. */
+export type ChoiceLabel = "value" | "key";
+
+const CHOICE_VALUES_MESSAGES: { readonly [L in ChoiceLabel]: string } = {
+  value:
+    "This choice option has two values, one before ':' and one in its value property. Keep one.",
+  key: "This button of a dict has two values, its key and one in its value property. Remove the value property to return the key. To return the object's value instead, put the button object in a list.",
+};
 
 /**
  * What is wrong with a button of `command`, for the compiler (`TSV029`) and the runtime (`TSR052`) alike, and the part
@@ -109,7 +131,7 @@ export function buttonProblem<Part>(
   object: readonly { readonly name: string; readonly part: Part }[] | null,
   beside: Part | undefined,
   known: (part: Part) => SerializableRuntimeValue | undefined,
-  labelled = false,
+  label: ChoiceLabel | null = null,
 ): { readonly message: string; readonly part: Part | null; readonly name?: true } | null {
   const choice = command === "askChoice";
   const partOf = (name: string): Part | undefined =>
@@ -119,18 +141,21 @@ export function buttonProblem<Part>(
     const other = object.find(({ name }) => !names.includes(name));
     if (other !== undefined)
       return {
-        // (a label before the button's `:` is its value)
-        message: buttonPropertyMessage(command, other.name, [
-          ...object.map(({ name }) => name),
-          ...(labelled ? ["value"] : []),
-        ]),
+        // (its label is its value)
+        message: buttonPropertyMessage(
+          command,
+          other.name,
+          [...object.map(({ name }) => name), ...(label === null ? [] : ["value"])],
+          label,
+        ),
         part: other.part,
         name: true,
       };
     if (partOf("text") === undefined)
       return { message: choice ? CHOICE_TEXT_MESSAGE : BUTTON_TEXT_MESSAGE, part: null };
     const value = partOf("value");
-    if (labelled && value !== undefined) return { message: CHOICE_VALUES_MESSAGE, part: value };
+    if (label !== null && value !== undefined)
+      return { message: CHOICE_VALUES_MESSAGES[label], part: value };
   }
   for (const part of [partOf("background"), beside]) {
     const value = part === undefined ? undefined : known(part);

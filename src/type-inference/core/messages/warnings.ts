@@ -84,7 +84,7 @@ import {
 // A warning's first sentence and its fix.
 
 /** The consequence of a warning's check failing, after the warning's first sentence. */
-const STOPS = "the Tease stops with an error at this line.";
+export const STOPS = "the Tease stops with an error at this line.";
 
 /**
  * The warning of a store into a shared place whose value calls bring from outside data through a parameter without a

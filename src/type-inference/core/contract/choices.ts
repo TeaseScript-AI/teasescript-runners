@@ -4,7 +4,15 @@ import { type ChoiceAsk, isChoiceAsk } from "../../../ask-options.js";
 import { joinSteps } from "../budget.js";
 import { SELECTED_TEXT, SELECTED_VALUE } from "../definitions.js";
 import { withoutEmpty } from "../exact-path.js";
-import { differsIn, isMissing, makeItem, weaken, withoutMissing, type Item } from "../items.js";
+import {
+  differsIn,
+  isMissing,
+  makeItem,
+  weaken,
+  withoutMissing,
+  type Item,
+  type ItemTag,
+} from "../items.js";
 import { interactionCategory } from "../method-categories.js";
 import type { ValueConstraint } from "../program.js";
 import type { Work } from "../solver.js";
@@ -188,17 +196,31 @@ export function* choiceItems(
         for (const element of content.elements) yield* button(element.place, element.object, true);
       return;
     }
-    // a computed option: a list's or a set's elements, a choice object, or a value
+    // a computed option, or a dict: a list's or a set's elements, the key of each entry a dict has, a choice object, or
+    // a value
     // #1668: a choice's reads: its includer records `opaque`
     const items = withoutEmpty(yield* read(argument, []));
-    if (items.some((item) => item.tag === "list" || item.tag === "set"))
-      // #1668: a choice's reads: its includer records `opaque`
-      for (const item of withoutEmpty(yield* read(argument, ["element"])))
+    const gives = (...kinds: readonly ItemTag[]) => items.some((item) => kinds.includes(item.tag));
+    const elements = gives("list", "set", "dict")
+      ? // #1668: a choice's reads: its includer records `opaque`
+        withoutEmpty(yield* read(argument, ["element"]))
+      : [];
+    if (gives("list", "set"))
+      for (const item of elements)
         if (item.tag === "object") yield* held(argument, ["element"]);
         else if (rest.length === 0 ? returned(item) : item.tag === "unknown") out.push(item);
+    // (the key, which is text, V30 §40, of each entry there is, so none of an empty dict: every entry gives a button, so
+    // one that a read of an element only may give, `member`, is there, and one of no known type may not be)
+    if (gives("dict") && rest.length === 0)
+      for (const { tag, context, cert } of elements)
+        out.push(
+          makeItem("string", null, {
+            cert: tag === "unknown" ? "pos" : context === "member" ? "def" : cert,
+          }),
+        );
     if (items.some((item) => item.tag === "object")) yield* held(argument, []);
     for (const item of items)
-      if (item.tag === "list" || item.tag === "set" || item.tag === "object") continue;
+      if (["list", "set", "dict", "object"].includes(item.tag)) continue;
       else if (rest.length === 0 ? returned(item) : item.tag === "unknown") out.push(item);
   };
   // (a wide written list's elements of [lo, hi), `Values.choiceElements`)

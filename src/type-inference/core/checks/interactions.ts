@@ -1,5 +1,4 @@
 import type { ChoiceAsk } from "../../../ask-options.js";
-import { VALUE_KIND_NAMES, VALUE_KINDS, type ValueKind } from "../../../values/value-kinds.js";
 import type { ChoiceObjectEvidence, PlaceId } from "../../graph.js";
 import { isExternal, isOpaque, requiredKind } from "../admission.js";
 import { joinSteps } from "../budget.js";
@@ -14,23 +13,22 @@ import { soleOption } from "../consumers/sole-option.js";
 import { isMissing, withoutMissing, type Item, type ItemTag } from "../items.js";
 import type { ValueConstraint } from "../program.js";
 import { offendingKinds, type DiagnosticRule } from "../result.js";
+import { OPERAND_POSITIONS } from "../slice-syntax/operand-rules.js";
 
-/** V30 §19: the kinds a button returns, a choice value, as the runtime's check of a choice takes them (TSR052). */
-const CHOICE_VALUES: readonly ValueKind[] = VALUE_KIND_NAMES.filter(
-  (kind) => VALUE_KINDS[kind].choice,
-);
-
-/** An option: a choice value, a choice object, or a list or set whose elements give the buttons. */
-const OPTIONS: readonly ItemTag[] = [...CHOICE_VALUES, "object", "list", "set"];
-
-/** An element of a list or set option: a choice value or a choice object. */
-const ELEMENTS: readonly ItemTag[] = [...CHOICE_VALUES, "object"];
+// The kinds that each part of a choice ask takes (V30 §19, §20): the operand table's, their one home.
+const {
+  "askChoice.value": { takes: CHOICE_VALUES },
+  "askChoice.option": { takes: OPTIONS },
+  "askChoice.element": { takes: ELEMENTS },
+  "askChoice.label": { takes: LABELLED },
+  "askChoice.labelledElement": { takes: ENTRIES },
+} = OPERAND_POSITIONS.interactionExpression;
 
 /**
  * TSV029 (V30 §19): what each button of a choice ask returns, by its known kinds. All choice values, quiet; none, all
  * definite and the button certain to exist and return that part, an error; else, an unknown value included, a warning
- * whose check the runtime makes as the choice opens (TSR052). Beside an unknown, the known misfit alone is told. A
- * labelled option's buttons return the label. The only option of a choice has its own answer first (`soleOption`).
+ * that the runtime checks (TSR052). Beside an unknown, the known misfit alone is told. A labelled option's buttons
+ * return the label, a dict's their keys (V30 §20). An only option has its own answer first (`soleOption`).
  */
 export function choiceValues(
   walk: Consumers,
@@ -163,13 +161,18 @@ export function choiceValues(
       stored.value && !textless(),
     );
   };
+  const holds = (value: PlaceId, kind: ItemTag, rest: readonly string[] = []): boolean =>
+    domainItems(walk, value, node, rest).some(({ tag }) => tag === kind);
   c.arguments.forEach((argument, index) => {
     const option = options[index];
     const content = option?.content;
     const only = options.length === 1 && content?.kind !== "list" && content?.kind !== "set";
     const lone = only ? onlyOption(argument) : null;
     if (only && lone === null) return;
-    if (option?.label !== undefined && option.label !== null) return;
+    if (option?.label !== undefined && option.label !== null) {
+      if (holds(argument, "dict")) check(argument, LABELLED, "labelled");
+      return;
+    }
     if (content?.kind === "object") {
       selected(content.object);
       return;
@@ -185,18 +188,18 @@ export function choiceValues(
         }
       return;
     }
-    // a computed option: a value, a choice object, or a list or set of them (an unknown one owes its option's check,
-    // which the runtime makes of its buttons too)
+    // a computed option: a value, a choice object, or a collection of them, a dict written in place among these (an
+    // unknown one owes its option's check, which the runtime makes of its buttons too)
     if (!only) check(argument, OPTIONS, "option");
     const kinds = lone ?? domainItems(walk, argument, node, []);
     if (kinds.some((item) => item.tag === "object"))
       held(argument, [], !kinds.every((item) => item.tag === "object"));
+    // (never a certain misfit: an element's kind is no proof that there is one, and an empty list gives no buttons,
+    // #8549)
     if (kinds.some((item) => item.tag === "list" || item.tag === "set")) {
-      // (never a certain misfit: an element's kind is no proof that there is one, and an empty list gives no buttons,
-      // #8549)
       check(argument, ELEMENTS, "element", ["element"], true, { within: true });
-      if (domainItems(walk, argument, node, ["element"]).some((item) => item.tag === "object"))
-        held(argument, ["element"], true);
-    }
+      if (holds(argument, "object", ["element"])) held(argument, ["element"], true);
+    } else if (kinds.some((item) => item.tag === "dict"))
+      check(argument, ENTRIES, "entry", ["element"], true, { within: true });
   });
 }
