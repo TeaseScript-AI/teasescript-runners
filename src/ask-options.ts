@@ -1,5 +1,4 @@
 import type { Expression, InteractionExpression } from "./ast.js";
-import { ASK_NAMES } from "./language-facts.js";
 
 /** The named arguments of each basic ask and of `askForm`, in the order the message suggests them. */
 const ASK_OPTIONS: readonly string[] = ["prefill", "hint"];
@@ -54,11 +53,6 @@ export function choiceTookDefaultFix(key: Expression): string | undefined {
   return last?.kind === "identifier" && last.name === "default"
     ? `The askChoice took 'default:' as one more button. Inside 'load(...)', put parentheses around the askChoice, as in '(askChoice a: "One", b: "Two")', and write ', default:' after them.`
     : undefined;
-}
-
-/** What a message about a form's own button begins with: `askBooleans cancel: `. */
-export function formButtonPrefix(kind: "form" | "booleans", option: string): string {
-  return `${ASK_NAMES[kind]} ${option}: `;
 }
 
 /** Why a form of no fields is none. */

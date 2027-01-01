@@ -7,7 +7,6 @@ import type {
   SetLiteral,
   Statement,
 } from "../../../ast.js";
-import { formButtonPrefix } from "../../../ask-options.js";
 import type { ButtonCommand } from "../../../button-features.js";
 import { unwrap } from "../../../expression-children.js";
 import { formFieldSubject } from "../../../form-fields.js";
@@ -194,10 +193,11 @@ function formButtons(
 ): readonly WrittenButton[] {
   const { interactionKind } = ask;
   if (interactionKind !== "form" && interactionKind !== "booleans") return [];
+  const asks = interactionKind === "form" ? "askForm" : "askBooleans";
   return ask.formArguments.flatMap(({ name: { name }, value }): readonly WrittenButton[] => {
     // (the label's own position is the form's, by the argument's name)
     if (name === "submit" || name === "cancel")
-      return [button("askForm", value, [], { named: formButtonPrefix(interactionKind, name) })];
+      return [button("askForm", value, [], { named: `${asks} ${name}: ` })];
     if (name !== "fields") return [];
     const written = unwrap(value);
     const fields =

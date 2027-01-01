@@ -52,7 +52,7 @@ export type State = {
   nextActionId: number;
   nextEventSequence: number;
   lastSettlement: PlainData;
-  failure: { code: string; message: string } | null;
+  failure: { code: string } | null;
 };
 
 export function stateOf(state: PlainData): State {

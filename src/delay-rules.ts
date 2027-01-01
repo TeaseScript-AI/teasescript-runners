@@ -1,5 +1,4 @@
 import { type CheckedLength, formatDuration, formatShortDuration } from "./duration.js";
-import { ASK_NAMES } from "./language-facts.js";
 
 /**
  * The rules of a wait's or timer's length, a `say` pacing, and an interaction's timeout, each with one message: compile
@@ -97,15 +96,12 @@ export function noPacingMessage(commaLine: number | null): string {
   return `${comma} the say's pacing, but it gives nothing. A pacing is a duration such as '3 s'.`;
 }
 
-/** What a player's time limit can end, with its name in a script. */
-export const TIMED_COMMANDS = { button: "showButton", form: ASK_NAMES.form } as const;
-
-export function timeoutLengthMessage(kind: keyof typeof TIMED_COMMANDS, shown: string): string {
-  return kind === "button"
-    ? `A ${TIMED_COMMANDS.button} timeout must be a duration greater than zero, but this is ${shown}. Remove the timeout to wait for the click without a time limit.`
-    : `An ${TIMED_COMMANDS.form} timeout must be a duration greater than zero, but this is ${shown}. Remove 'timeout:' and 'onTimeout:' to wait without a time limit.`;
+export function timeoutLengthMessage(command: "showButton" | "askForm", shown: string): string {
+  return command === "showButton"
+    ? `A showButton timeout must be a duration greater than zero, but this is ${shown}. Remove the timeout to wait for the click without a time limit.`
+    : `An askForm timeout must be a duration greater than zero, but this is ${shown}. Remove 'timeout:' and 'onTimeout:' to wait without a time limit.`;
 }
 
-export function timeoutSceneTimeMessage(kind: keyof typeof TIMED_COMMANDS): string {
-  return `This ${TIMED_COMMANDS[kind]} timeout is too long for scene time to reach. Use a shorter timeout, or remove ${kind === "form" ? "'timeout:' and 'onTimeout:'" : "the timeout"} to wait without a time limit.`;
+export function timeoutSceneTimeMessage(command: "showButton" | "askForm"): string {
+  return `This ${command} timeout is too long for scene time to reach. Use a shorter timeout, or remove ${command === "askForm" ? "'timeout:' and 'onTimeout:'" : "the timeout"} to wait without a time limit.`;
 }

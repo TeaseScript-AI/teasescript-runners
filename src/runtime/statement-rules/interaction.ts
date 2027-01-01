@@ -22,12 +22,7 @@ import {
   boundedInteractionUtf8ByteLength,
   MAX_INTERACTION_AGGREGATE_UTF8_BYTES,
 } from "../../interaction-limits.js";
-import { ASK_NAMES } from "../../language-facts.js";
-import {
-  TIMED_COMMANDS,
-  timeoutLengthMessage,
-  timeoutSceneTimeMessage,
-} from "../../delay-rules.js";
+import { timeoutLengthMessage, timeoutSceneTimeMessage } from "../../delay-rules.js";
 import { fault, ownFault } from "../errors.js";
 import {
   type ParkedActions,
@@ -276,7 +271,7 @@ export function openPreparedInteraction(
     prepared.kind === "button" && prepared.timeoutTemporary !== undefined
       ? buttonTimeoutMs(read(prepared.timeoutTemporary), state, span)
       : materialized.ui.kind === "form" && materialized.ui.timeout !== null
-        ? reachableTimeoutMs("form", materialized.ui.timeout.milliseconds, state, span)
+        ? reachableTimeoutMs("askForm", materialized.ui.timeout.milliseconds, state, span)
         : null;
   if (materialized.warning !== undefined) {
     assertEventSequenceCapacity(state, INTERACTION_EVENTS + 1, span);
@@ -621,13 +616,12 @@ function interactionPrefill(
   value: SerializableRuntimeValue,
   span: SourceSpan,
 ): string {
-  const asking = kind === "import" ? "importText" : ASK_NAMES[kind];
   if (kind === "integer") {
     // A non-whole prefill is an error, never rounded.
     if (typeof value !== "number" || !Number.isSafeInteger(value))
       throw fault(
         "TSR052",
-        `The prefill of ${asking} must be ${wholeNumberRule(value)}, not ${describeShownValue(value)}. ${wholeNumberFix(value) ?? "Give a whole number, such as 10"}, or ask without 'prefill:'.`,
+        `The prefill of askInteger must be ${wholeNumberRule(value)}, not ${describeShownValue(value)}. ${wholeNumberFix(value) ?? "Give a whole number, such as 10"}, or ask without 'prefill:'.`,
         span,
       );
     return numberAnswerText(value);
@@ -636,7 +630,7 @@ function interactionPrefill(
     if (typeof value !== "number" || !Number.isFinite(value))
       throw fault(
         "TSR052",
-        `The prefill of ${asking} must be a finite number. Ask without 'prefill:' when there is no number to offer.`,
+        "The prefill of askNumber must be a finite number. Ask without 'prefill:' when there is no number to offer.",
         span,
       );
     return numberAnswerText(value);
@@ -644,7 +638,9 @@ function interactionPrefill(
   if (typeof value !== "string")
     throw fault(
       "TSR052",
-      `The prefill of ${asking} must be text. Give a text as the prefill, or ${kind === "import" ? "import" : "ask"} without 'prefill:'.`,
+      kind === "import"
+        ? "The prefill of importText must be text. Give a text as the prefill, or import without 'prefill:'."
+        : "The prefill of askText must be text. Give a text as the prefill, or ask without 'prefill:'.",
       span,
     );
   return value;
@@ -663,10 +659,15 @@ function temporalPrefill(
         ? isTime(value) && value
         : isDateTime(value) && value;
   if (answer !== false) return temporalAnswerText(answer);
-  const noun = kind === "date" ? "a date" : kind === "time" ? "a time" : "a date and time";
+  const [command, noun] =
+    kind === "date"
+      ? ["askDate", "a date"]
+      : kind === "time"
+        ? ["askTime", "a time"]
+        : ["askDateTime", "a date and time"];
   throw fault(
     "TSR052",
-    `The prefill of ${ASK_NAMES[kind]} must be ${noun}, not ${describeValue(value)}.${typeof value === "string" ? ` Convert the text with the ${conversionTo(kind)} function.` : ""}`,
+    `The prefill of ${command} must be ${noun}, not ${describeValue(value)}.${typeof value === "string" ? ` Convert the text with the ${conversionTo(kind)} function.` : ""}`,
     span,
   );
 }
@@ -781,26 +782,26 @@ function cloneInteractionUi(
 }
 
 /**
- * The time limit of a form or a button, whose deadline, `timeoutMs` after the scene time unless a resumed one gives its
- * own (#3449), must be a representable later scene time; else `TSR052` for a form, `TSR050`.
+ * The time limit of `command`, an `askForm` or a `showButton`, whose deadline, `timeoutMs` after the scene time unless a
+ * resumed one gives its own (#3449), must be a representable later scene time; else `TSR052` for a form, `TSR050`.
  */
 export function reachableTimeoutMs(
-  kind: keyof typeof TIMED_COMMANDS,
+  command: "askForm" | "showButton",
   timeoutMs: number,
   snapshot: Pick<RuntimeSnapshot, "currentSessionTimeMs">,
   span: SourceSpan,
   deadlineMs = snapshot.currentSessionTimeMs + timeoutMs,
 ): number {
-  const code = kind === "form" ? "TSR052" : "TSR050";
+  const code = command === "askForm" ? "TSR052" : "TSR050";
   if (snapshot.currentSessionTimeMs === MAX_RUNTIME_SESSION_TIME_MS)
     throw fault(
       code,
-      `Scene time has reached its limit, so this ${TIMED_COMMANDS[kind]} timeout cannot run. Remove ${kind === "form" ? "'timeout:' and 'onTimeout:'" : "the timeout"} to wait without a time limit.`,
+      `Scene time has reached its limit, so this ${command} timeout cannot run. Remove ${command === "askForm" ? "'timeout:' and 'onTimeout:'" : "the timeout"} to wait without a time limit.`,
       span,
     );
   // A timeout is whole milliseconds and above zero, and a resumed deadline is later than its scene time, so its
   // deadline is later (#4130).
-  if (!validSessionTime(deadlineMs)) throw fault(code, timeoutSceneTimeMessage(kind), span);
+  if (!validSessionTime(deadlineMs)) throw fault(code, timeoutSceneTimeMessage(command), span);
   return timeoutMs;
 }
 
@@ -821,9 +822,9 @@ function buttonTimeoutMs(
       "TSR050",
       typeof value === "number"
         ? `A showButton timeout is a duration, but this is ${describeShownValue(value)}. ${durationFix(value, "30 s")}`
-        : timeoutLengthMessage("button", describeShownValue(value)),
+        : timeoutLengthMessage("showButton", describeShownValue(value)),
       span,
     );
   }
-  return reachableTimeoutMs("button", timeoutMs, snapshot, span);
+  return reachableTimeoutMs("showButton", timeoutMs, snapshot, span);
 }
