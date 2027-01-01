@@ -916,14 +916,15 @@ function lengthFamilies(): readonly Family[] {
     ],
     [
       [
-        ['showButton "Go", background: "nope"', '"nope"', "refused"],
-        ['showButton "Go", background: ("nope")', '("nope")', "refused"],
-        ['let a = askChoice [{ text: "A", background: "nope" }]', '"nope"', "refused"],
+        ['showButton "Go", background: "nope"', '"nope"'],
+        ['showButton "Go", background: ("nope")', '"nope"'],
+        ['let a = askChoice [{ text: "A", background: "nope" }]', '"nope"'],
+        ['let c = "nope"\nshowButton "Go", background: c', "c"],
       ],
       "TSV029",
       'A button background must be an opaque CSS colour, such as "#336699", but this is text (string) "nope".',
       [
-        'let c = "nope"\nshowButton "Go", background: c',
+        'function c { return "nope" }\nshowButton "Go", background: c()',
         "TSR052",
         'A button background must be an opaque CSS colour, such as "#336699", but this is text (string) "nope".',
       ],

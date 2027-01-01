@@ -40,10 +40,11 @@ import { tagBits } from "../narrowing/kind-bits.js";
 import { typeOfKinds } from "../contract-descriptors.js";
 import { argumentValueProblems, type WrittenValue } from "./argument-values.js";
 import { conversionDefaulted, conversionOperand } from "./conversion-operands.js";
-import type { CoreCode } from "../result.js";
+import type { CoreCode, CoreDiagnostic } from "../result.js";
 import { methodCategory } from "../method-categories.js";
 import { SHOWS } from "../slice-builtins.js";
 import {
+  OPERAND_POSITIONS,
   operandRules,
   positionsOf,
   startedFields,
@@ -53,12 +54,13 @@ import {
 import { diagnosticSites } from "./diagnostic-sites.js";
 import { operandNodes } from "./operand-nodes.js";
 import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
+import { type SettledButtons, writtenButtonErrors } from "./written-buttons.js";
 
 /*
  * The operand table's compile errors (#3971): an argument of a built-in, `takePhoto`, `askImage`, an ask
  * (`ASK_POSITIONS`), an import or a tag query's list each of whose kinds fails at its position, for every value or by
- * its type (ADR 0021 rules 1.8, 1.10: `fails`), and the values its own rule refuses (`argument-values.ts`); a storage
- * key or a message's option of no kind its row takes (`otherKinds`); and a `say`'s pacing that gives nothing.
+ * its type (ADR 0021 rules 1.8, 1.10: `fails`), or a value its own rule refuses (`argument-values.ts`); a button's
+ * (`written-buttons.ts`); a key or a message's option of no kind its row takes; a `say`'s pacing that gives nothing.
  */
 
 /** An operand's error: its code, its sentence and its site. */
@@ -86,33 +88,58 @@ const ASK_POSITIONS: ReadonlySet<string> = new Set([
   "askForm.cancel",
 ]);
 
-const ERRORS = new WeakMap<Answers, ReadonlyMap<Expression, readonly OperandError[]>>();
+/** The operands' errors, by the operand, and what a wrong button's one error settles besides. */
+interface OperandErrors {
+  readonly errors: ReadonlyMap<Expression, readonly OperandError[]>;
+  readonly buttons: {
+    readonly operands: ReadonlySet<Expression>;
+    readonly replaced: ReadonlySet<CoreDiagnostic>;
+  };
+}
+
+const ERRORS = new WeakMap<Answers, OperandErrors>();
 
 /**
- * The errors of each operand of the program that this module gives, by the operand; `types`, the facts' type of each
- * expression, asked only where an operand fails, and `shown`, the values the source shows.
+ * The errors of each operand of the program that this module gives; `types`, the facts' type of each expression, asked
+ * only where an operand fails, `shown`, the values the source shows, and `known`, those the program knows, by which a
+ * form's dict and a button's colour are judged (`writtenButtonErrors`).
  */
 export function operandErrors(
   answers: Answers,
   index: SliceIndex,
   types: () => (expression: Expression) => StaticType,
   shown: () => WrittenValue,
-): ReadonlyMap<Expression, readonly OperandError[]> {
+  known: () => WrittenValue,
+): OperandErrors {
   let found = ERRORS.get(answers);
   if (found !== undefined) return found;
   const errors = new Map<Expression, readonly OperandError[]>();
+  const buttons: SettledButtons = { operands: new Set(), replaced: new Set() };
   let typeOf: ((expression: Expression) => StaticType) | null = null;
   const typed = (): ((expression: Expression) => StaticType) => (typeOf ??= types());
   const written = shown();
+  const values = known();
   const sites = diagnosticSites(answers);
   const { identity } = answers;
+  const { "askChoice.value": returned } = OPERAND_POSITIONS.interactionExpression;
+  const returnsNone = (value: Expression): boolean =>
+    fails(answers, index, "askChoice.value", value, returned) !== null;
   for (const node of operandNodes(index)) {
     const rules = operandRules(node.kind);
     if (rules === undefined) continue;
+    for (const { message, operand, site } of writtenButtonErrors(
+      answers,
+      index,
+      node,
+      values,
+      returnsNone,
+      buttons,
+    ))
+      errors.set(operand, [{ code: "TSV029", message, site }]);
     let fields: ReadonlyMap<Expression, string> | null = null;
     for (const [position, operand] of positionsOf(node)) {
       const rule = rules[position];
-      if (rule === undefined) continue;
+      if (rule === undefined || buttons.operands.has(operand)) continue;
       if (rule.otherKinds !== undefined) {
         // (at the operand as written, where the known values' check reports it: an identity call, not its argument)
         const site = index.site(identity.viewOf(unwrap(identity.sourceOf(operand))));
@@ -191,7 +218,7 @@ export function operandErrors(
       { code: "TSV043", message: noPacingMessage(commaLine(say, pacing)), site },
     ]);
   }
-  ERRORS.set(answers, (found = errors));
+  ERRORS.set(answers, (found = { errors, buttons }));
   return found;
 }
 

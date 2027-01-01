@@ -47,15 +47,12 @@ test("a button's operands are its label, its background and its time limit", () 
     kind: "button",
     timeoutTemporary: 3,
     backgroundTemporary: 2,
-    buttonLabelTemporary: 1,
+    textTemporary: 1,
     accessibleName: NAME,
   } as const;
   assert.deepEqual(operands(button), [1, 2, 3]);
   assert.deepEqual(operands(without(button, "backgroundTemporary")), [1, 3]);
-  assert.deepEqual(
-    operands({ kind: "button", buttonLabelTemporary: 1, accessibleName: NAME }),
-    [1],
-  );
+  assert.deepEqual(operands({ kind: "button", textTemporary: 1, accessibleName: NAME }), [1]);
 });
 
 test("a text, number or date field's operands are its hint and its prefill, a null hint taking none", () => {
@@ -158,8 +155,8 @@ test("a descriptor holds each operand's position in its field, its other fields 
     ],
     [
       "a button without its background",
-      { kind: "button", timeoutTemporary: 3, buttonLabelTemporary: 1, accessibleName: NAME },
-      { kind: "button", timeoutTemporary: 1, buttonLabelTemporary: 0, accessibleName: NAME },
+      { kind: "button", timeoutTemporary: 3, textTemporary: 1, accessibleName: NAME },
+      { kind: "button", timeoutTemporary: 1, textTemporary: 0, accessibleName: NAME },
       [1, 3],
     ],
     [

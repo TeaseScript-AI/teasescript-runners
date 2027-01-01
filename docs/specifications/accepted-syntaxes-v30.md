@@ -4383,6 +4383,9 @@ Rules:
 - The parenthesized forms `showButton("Continue", 5 s)` and `showButton(text: "Continue", timeout: 5 s)` mean the same
   as `showButton "Continue", timeout: 5 s`. An option written before `text:` is not built: #7574.
 - `showButton` belongs to the core language/runtime API, not specifically to the browser-picker API.
+- In place of its text the button may be a button object `{ text, background? }`, as a button of `askChoice` and
+  `askForm` may (owner decision that every button has the same features, 2026-12-30, #1111). Its own `background` wins
+  over the command's `background:`, which must be a colour all the same.
 
 ## 22. Stage image, audio, and video
 
@@ -5435,6 +5438,14 @@ let buttonId = showPermanentButton "Fail", persist: true {
 
 ```text
 showPermanentButton "Stop", persist: true, priorityInterrupt: true { exit }
+```
+
+`background:` colours the button, as it does on `showButton` ([§37](#authored-colours)), and the options stand in any
+order. The button may be a button object too ([§21](#21-blocking-button)):
+
+```text
+showPermanentButton "Stop", background: "firebrick" { exit }
+showPermanentButton { text: "Mercy", background: "gold" } { goto rest }
 ```
 
 Remove a button with the `remove()` method of its handle; removing a button that is already gone does nothing (owner

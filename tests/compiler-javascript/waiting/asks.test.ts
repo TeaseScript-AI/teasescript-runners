@@ -46,11 +46,7 @@ function answered(
 
 /** `showButton text`, activated. */
 const button = (text: string) => [
-  request("button", "none", {
-    kind: "button",
-    buttonLabel: text,
-    accessibleName: named("continue"),
-  }),
+  request("button", "none", { kind: "button", text: text, accessibleName: named("continue") }),
   ...answered("button", { kind: "activate" }, null, text),
 ];
 
