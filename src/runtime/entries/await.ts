@@ -161,12 +161,12 @@ export function awaitEntries(
       running(frame);
       // An `exit` outside a root region can lack a resume row: its even place is admitted too.
       let saved = placeIn(build.rows.places, place);
-      if (saved === undefined && place % 2 === 0) {
+      if (saved === undefined) {
         const index = instructionOfPlace(place);
-        if (build.facts.sites[index]?.kind === "exit") saved = beforePlace(index);
+        if (place % 2 !== 0 || build.facts.sites[index]?.kind !== "exit")
+          throw new Error(`Generated code saved its frame at ${place}, which no resume row holds.`);
+        saved = beforePlace(index);
       }
-      if (saved === undefined)
-        throw new Error(`Generated code saved its frame at ${place}, which no resume row holds.`);
       ownResume(place);
       writeSlots(frame, values);
       frame.place = saved;

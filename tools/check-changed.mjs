@@ -1881,8 +1881,10 @@ async function quickPlan(
               "--checks",
               "comment-declarations",
               "waiting-overrides",
-              ...(touches((path) => path.startsWith("src/runtime/") || path === "src/plan/model.ts")
-                ? ["expression-kinds"]
+              ...(touches((path) =>
+                /^src\/(?:runtime\/|plan\/(?:model|program-facts)\.ts$)/u.test(path),
+              )
+                ? ["plan-kinds"]
                 : []),
             )
           : "no linted file changed",
