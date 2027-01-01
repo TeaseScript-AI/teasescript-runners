@@ -29,6 +29,7 @@ import {
 } from "./earlier.js";
 import { kindOf, lineAt, lineOf, type Script } from "./engine.js";
 import { changedAt, type Met, metAt, metIn } from "./faults.js";
+import type { EntryFault } from "./enum-data.js";
 import { Knowledge } from "./knowledge.js";
 import type { KindSeen, KindsFound } from "./kinds-watch.js";
 import { type NeverThere, neverThere, type Seen } from "./names-watch.js";
@@ -218,6 +219,8 @@ export interface Report {
   readonly kinds: readonly KindPlace[];
   /** What the watch on names saw, where it was on. */
   readonly names?: Names;
+  /** The mistakes in the data of enums, where there are any: worked out beside the plays, so none has a way. */
+  readonly enums?: readonly EntryFault[];
 }
 
 /** What the script asked for that no play held, and what they did hold, by which another run's names are judged. */
@@ -604,6 +607,7 @@ export function reportOf(search: Search): Report {
       })),
     })),
     ...(names !== null && { names }),
+    ...(script.entryFaults.length > 0 && { enums: script.entryFaults }),
   };
 }
 
@@ -753,6 +757,8 @@ export function textOf(report: Report, limit = 12): string {
     if (found.behind > 0)
       out.push(`    no session got past it: ${found.behind}% of the reachable code lies behind it`);
   }
+  for (const { entry, at, code, message } of report.enums ?? [])
+    out.push(`  FOUND enum ${code} at ${at}, which stops each play that uses ${entry}: ${message}`);
   for (const { state, kind, code, at, calledAt, changed, message, why } of past)
     out.push(
       `  ${state === "gone" ? "GONE" : "UNSURE"} ${kind} ${code}, last seen at ${at ?? "?"}${typeof calledAt === "string" ? `, called at ${calledAt}` : ""}${afterText(changed)}: ${saidBy({ code, message })}`,

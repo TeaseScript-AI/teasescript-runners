@@ -387,6 +387,11 @@ on saves and on values found. A `missed` line is a comparison only ever seen wit
 (`TSR073`). The report lists these behind the finds as `SCENE NOT THERE YET`, once for each scene, with the best way to it,
 also where several lines lead there. Once the scene is written the next play says that the find is `GONE`.
 
+`enum` is a mistake in the data of an enum's entry, which stops a play only where that uses the entry. GOD finds it also
+where no play came: before it plays, it works out the data of each entry that a line of the script uses, for
+`E.toObject()` of every entry, and leaves out an entry that no line uses, which can stop no play. Such a find has no
+way, stands under `enums` in the report's file and not among its `findings`, and is worked out anew for each report.
+
 A finding's way is shortened, then played again both through `playOn` and through the ordinary operations, but for a
 `slow` or a `long` one, which takes too long for the second; `NOT REPLAYED` marks a finding that did not return by the
 same way, of whose way not every answer is known, or that came only after GOD had put another value into what comes from

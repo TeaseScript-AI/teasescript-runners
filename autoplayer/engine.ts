@@ -17,11 +17,13 @@ import {
   type ProgramParts,
 } from "../src/runtime/chain/build.js";
 import type { GeneratedLibrary } from "../src/runtime/entries/library.js";
+import { createFreshGeneratedSession } from "../src/runtime/chain/session.js";
 import { NativeSet } from "../src/runtime/native/values/native-set.js";
 import { NativeDict, type NativeValue } from "../src/runtime/native/values/native-value.js";
 import { serializeValidatedRuntimeJson } from "../src/runtime/snapshot/checkpoint-json.js";
 import { type Call, printOf, type Site } from "./acts.js";
 import { compileConcluding, type Concluded, expected, type Expected } from "./concluded.js";
+import { entriesOf, type EntryFault, entryFaults } from "./enum-data.js";
 import { readByKinds, tellingCalls, tellingKinds } from "./kind-stores.js";
 import { KindsWatch } from "./kinds-watch.js";
 import { Meter } from "./meter.js";
@@ -72,6 +74,8 @@ export interface Script {
   /** What the compiler concluded of each expression that the program tells of. */
   readonly expected: Expected;
   readonly warnings: readonly Warning[];
+  /** The mistakes in the data of the enums' entries that the script uses, also where no play comes. */
+  readonly entryFaults: readonly EntryFault[];
   readonly wording: Wording;
   /** The call that an instruction makes, as a site names it. */
   readonly callAt: (instruction: number) => Call;
@@ -92,6 +96,7 @@ interface Kept {
   readonly warnings: readonly Warning[];
   readonly looks: readonly Look[];
   readonly concluded: Concluded;
+  readonly entries: readonly (string | null)[];
 }
 
 export class DoesNotCompile extends Error {}
@@ -109,7 +114,8 @@ function filesOf(folder: string): string[] {
 function buildStamp(): string {
   const hash = createHash("sha256");
   const src = filesOf(BUILT).filter((file) => file.endsWith(".js"));
-  for (const file of [...src, "../autoplayer/concluded.js", "../autoplayer/engine.js"]) {
+  const own = ["concluded", "engine", "enum-data"].map((name) => `../autoplayer/${name}.js`);
+  for (const file of [...src, ...own]) {
     const { size, mtimeMs } = statSync(join(BUILT, file));
     hash.update(`${file} ${size} ${mtimeMs}\n`);
   }
@@ -152,6 +158,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
       })),
       looks,
       concluded: concluded(compiled.plan, looks),
+      entries: entriesOf(compiled.files, compiled.plan),
     };
     writeFileSync(stored, JSON.stringify(kept));
   }
@@ -195,6 +202,21 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     if (names.on) tellingNames(names, library);
     return module.default(kinds.on ? tellingKinds(kinds, places, library) : library, meter);
   };
+  /** The functions of the plan's fixed values, out of a session of their own that nobody plays, or `null` without. */
+  const fixedValues = (): readonly (() => void)[] | null => {
+    let values: readonly (() => void)[] | null = null;
+    const taking: typeof build.program = (rt) => {
+      const { fixedValues: give } = rt;
+      rt.fixedValues = (make) => {
+        const made = give(make);
+        if (Array.isArray(made)) values = made;
+        return made;
+      };
+      return module.default(rt, meter);
+    };
+    createFreshGeneratedSession({ ...build, program: taking }, { seed: 1, wallClockMs: 0 });
+    return values;
+  };
   return {
     name: basename(path).replace(/\.tease$/u, ""),
     plan,
@@ -210,6 +232,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
     names,
     expected: expected(kept.looks, kept.concluded, (at) => flow.fileOf(at)),
     warnings,
+    entryFaults: plan.fixed.length === 0 ? [] : entryFaults(plan, kept.entries, fixedValues()),
     wording,
     callAt: callsIn(plan, flow, wording),
     loadMs: performance.now() - started,
