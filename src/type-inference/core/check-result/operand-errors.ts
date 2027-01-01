@@ -45,7 +45,6 @@ import type { CoreCode, CoreDiagnostic } from "../result.js";
 import { methodCategory } from "../method-categories.js";
 import { SHOWS } from "../slice-builtins.js";
 import {
-  OPERAND_POSITIONS,
   operandRules,
   positionsOf,
   startedFields,
@@ -55,7 +54,11 @@ import {
 import { diagnosticSites } from "./diagnostic-sites.js";
 import { operandNodes } from "./operand-nodes.js";
 import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
-import { type SettledButtons, writtenButtonErrors } from "./written-buttons.js";
+import {
+  type SettledButtons,
+  type WrittenButtonError,
+  writtenButtonErrors,
+} from "./written-buttons.js";
 
 /*
  * The operand table's compile errors (#3971): an argument of a built-in, `takePhoto`, `askImage`, an ask
@@ -92,6 +95,7 @@ interface OperandErrors {
   readonly buttons: {
     readonly operands: ReadonlySet<Expression>;
     readonly replaced: ReadonlySet<CoreDiagnostic>;
+    readonly warnings: readonly WrittenButtonError[];
   };
 }
 
@@ -112,16 +116,18 @@ export function operandErrors(
   let found = ERRORS.get(answers);
   if (found !== undefined) return found;
   const errors = new Map<Expression, readonly OperandError[]>();
-  const buttons: SettledButtons = { operands: new Set(), replaced: new Set() };
+  const buttons: SettledButtons = { operands: new Set(), replaced: new Set(), warnings: [] };
   let typeOf: ((expression: Expression) => StaticType) | null = null;
   const typed = (): ((expression: Expression) => StaticType) => (typeOf ??= types());
   const written = shown();
   const values = known();
   const sites = diagnosticSites(answers);
   const { identity } = answers;
-  const { "askChoice.value": returned } = OPERAND_POSITIONS.interactionExpression;
-  const returnsNone = (value: Expression): boolean =>
-    fails(answers, index, "askChoice.value", value, returned) !== null;
+  const misfit = (position: string, operand: Expression): readonly ItemTag[] | null => {
+    const rule = operandRules("interactionExpression")?.[position];
+    const items = rule === undefined ? null : fails(answers, index, position, operand, rule);
+    return items?.map((item) => item.tag) ?? null;
+  };
   for (const node of operandNodes(index)) {
     const rules = operandRules(node.kind);
     if (rules === undefined) continue;
@@ -130,7 +136,7 @@ export function operandErrors(
       index,
       node,
       values,
-      returnsNone,
+      misfit,
       buttons,
     ))
       errors.set(operand, [{ code: "TSV029", message, site }]);

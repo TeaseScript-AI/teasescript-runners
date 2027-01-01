@@ -14,6 +14,7 @@ import {
 import type { FreshRuntimeOptions } from "../../../src/runtime/snapshot/state.js";
 import {
   createSerializableList,
+  createSerializableObject,
   createSerializableSet,
 } from "../../../src/runtime/values/serializable-values.js";
 import type { SerializableRuntimeValue } from "../../../src/values/value-shapes.js";
@@ -33,6 +34,16 @@ const OFFENSES = [
   "say [answer]",
   "exit",
 ].join("\n");
+
+const NO_BUTTON =
+  "A choice needs at least one button, but every list, set or dict given to it is empty.";
+
+const dictOf = (
+  ...entries: readonly (readonly [key: string, value: SerializableRuntimeValue])[]
+): SerializableRuntimeValue => ({
+  kind: "dict",
+  entries: entries.map(([key, value]) => ({ key, value })),
+});
 
 /** A build's restore of a save. */
 type Form = { readonly restore: (text: string) => GeneratedRuntimeSession };
@@ -310,8 +321,44 @@ test("a set option gives one button per member, in insertion order, like a list"
   const result = compileSource("let x = askChoice set[]");
   assert.deepEqual(
     result.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.message]),
-    [["TSV029", "A choice needs at least one button, but its option lists are empty."]],
+    [["TSV029", NO_BUTTON]],
   );
+});
+
+test("a dict option gives one button per entry, in entry order, and each returns its key", async () => {
+  // (a replaced entry keeps its place; an entry is any text a button shows, or a button object)
+  const choice = await start(
+    [
+      'let toys: string dict = dict{ "rope": "Band", "soft cuffs": "Cuffs" }',
+      'toys["cane"] = "Cane"',
+      'toys["rope"] = "Rope"',
+      "let none: string dict = dict{}",
+      'let answer = askChoice back: "Back", toys, none, dict{ "five": 5 }, dict{ "gold": { text: "Gold", background: "gold" } }, "Rope"',
+      "say [answer]",
+      "exit",
+    ].join("\n"),
+  );
+  assert.deepEqual(
+    buttons(choice.pending.session).map(({ text, background }) => [text, background !== undefined]),
+    [
+      ["Back", false],
+      ["Rope", false],
+      ["Cuffs", false],
+      ["Cane", false],
+      ["5", false],
+      ["Gold", true],
+      ["Rope", false],
+    ],
+  );
+  assertEachButtonResumes(choice, [
+    ["Back", '["back"]'],
+    ["Rope", '["rope"]'],
+    ["Cuffs", '["soft cuffs"]'],
+    ["Cane", '["cane"]'],
+    ["5", '["five"]'],
+    ["Gold", '["gold"]'],
+    ["Rope", '["Rope"]'],
+  ]);
 });
 
 test("an option returns its value with its own type", async () => {
@@ -345,16 +392,18 @@ test("an empty option list contributes no buttons, and a choice without buttons 
     assert.equal(result.plan, null, source);
     assert.deepEqual(
       result.diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.message]),
-      [["TSV029", "A choice needs at least one button, but its option lists are empty."]],
+      [["TSV029", NO_BUTTON]],
       source,
     );
   }
 
-  const empty = await start("let none = []\nlet answer = askChoice none, none\nexit");
+  const empty = await start(
+    "let none = []\nlet keys: string dict = dict{}\nlet answer = askChoice none, keys\nexit",
+  );
   assert.equal(empty.pending.session.view().status, "failed");
   assert.deepEqual(
     [empty.pending.session.view().failure?.code, empty.pending.session.view().failure?.message],
-    ["TSR052", "A choice needs at least one button, but its option lists are empty."],
+    ["TSR052", NO_BUTTON],
   );
 });
 
@@ -363,8 +412,8 @@ const errors = (source: string) =>
     .diagnostics.filter(({ severity }) => severity === "error")
     .map(({ code, message }) => [code, message]);
 
-test("the only option of askChoice is a list or set, and the error for another says what to write instead", () => {
-  const rule = "The only option of askChoice must be a list or set of buttons, but";
+test("the only option of askChoice is a list, set or dict, and the error for another says what to write instead", () => {
+  const rule = "The only option of askChoice must be a list, set or dict of buttons, but";
   const alone = `To ask a yes or no question, write it after 'message:', as in 'askChoice message: "Ready?"'. For one button to go on, use showButton.`;
   const asked = `Remove it to show Yes and No, or give both buttons a text, as in 'true: "Sure!", false: "No, thanks"'.`;
   for (const [ask, message] of [
@@ -407,6 +456,7 @@ test("the only option of askChoice is a list or set, and the error for another s
       "A list gives the buttons, as in 'if choices is integer?[] {",
     ],
     ["string | set", "a set", "A set gives the buttons, as in 'if choices is set {"],
+    ["string | string dict", "a dict", "A dict gives the buttons, as in 'if choices is dict {"],
   ] as const) {
     assert.deepEqual(errors(`let x: ${type} = hostValue\nsay askChoice x`), [
       [
@@ -435,19 +485,67 @@ test("the only option of askChoice is a list or set, and the error for another s
     errors("function show(items) { return askChoice items }\nlet a = show(hostValue)")[0]![1]!,
     /If it is the question, write 'askChoice message: items'\./u,
   );
-  // A set of one, a list of one from a function, a text with a value in it as the question, and lists and sets from
-  // outside the script that were checked for `null`.
+  // A set of one, a list of one from a function, a text with a value in it as the question, and lists, sets and dicts
+  // from outside the script that were checked for `null`.
   for (const source of [
     "let a = askChoice set[5]",
     'function options { return ["Go"] }\nlet a = askChoice options()',
     'let who = "Bo"\nlet a: boolean = askChoice "Ready, ${who}?"',
     "let c: string[]? = hostValue\nif c != null { let a = askChoice c }",
+    "let c: string dict? = hostValue\nif c != null { let a = askChoice c }",
     'let c: string[]? = hostValue\nlet a = askChoice go: c otherwise ["Go"]',
     "let c: set? = hostValue\nif c != null {\n    let d = c\n    let a = askChoice d\n}",
     'function show(items) { return askChoice items otherwise ["No"] }\nlet a = show(["Go"])\nlet b = show(["Stay"])',
     'let c: string[] = hostValue\nfunction show(items) { return askChoice items otherwise ["No"] }\nlet a = show(c)\nlet b = show(c)',
   ])
     assert.deepEqual(errors(source), [], source);
+});
+
+test("the compiler takes a dict's buttons as texts, its keys, and counts those that surely differ", () => {
+  const keys = (count: number) =>
+    Array.from({ length: count }, (_, index) => `"k${index}": "A"`).join(", ");
+  for (const [source, expected] of [
+    ['let n: integer = askChoice dict{ "a": 5 }', ["TSV041"]],
+    ['let d = dict{ "a": 5 }\nlet n: integer = askChoice d', ["TSV041"]],
+    ['let d = dict{ "a": 5 }\nlet x = askChoice d, 5', ["TSV044"]],
+    ['let d = dict{ "a": "A" }\nlet x: string = askChoice d, "B"', []],
+    // (a dict without entries gives no answer, one filled later does, and one from a save may be empty)
+    ['let d = dict{}\nlet n: integer = askChoice d, 5: "Five"', []],
+    ['let d = dict{}\nd["a"] = "A"\nlet x = askChoice d, 5: "Five"', ["TSV044"]],
+    ['let d: dict = load("d", default: dict{})\nlet x = askChoice d, 5: "Five"', []],
+    ['let n: integer[] = askChoices dict{}, 5: "Five"', []],
+    [`let x = askChoice dict{ ${keys(4097)} }`, ["TSV029"]],
+    // (a computed key may be one of the others, and a computed dict may be empty)
+    [
+      `let k = "k0"\nlet d: string dict = dict{}\nlet x = askChoice dict{ ${keys(4096)}, [k]: "A" }, d`,
+      [],
+    ],
+  ] as const)
+    assert.deepEqual(
+      compileSource(`${source}\nexit`).diagnostics.map(({ code }) => code),
+      expected,
+      source.slice(0, 80),
+    );
+  // A button object that is not written in the ask, with a text no button can show: the button never opens.
+  assert.notDeepEqual(errors('let d = dict{ "a": { text: ["A"] } }\nlet x = askChoice d'), []);
+});
+
+test("a dict's entry is judged as a button by whether a later entry takes its place", () => {
+  const old = '{ text: "Old", value: 1 }';
+  for (const [entries, expected] of [
+    [`"a": ${old}, [known]: { text: "New" }`, []],
+    [`"a": ${old}, [hostValue]: { text: "New" }`, ["warning TSV029"]],
+    [`"b": { text: "New" }, [hostValue]: ${old}`, ["error TSV029"]],
+  ] as const)
+    assert.deepEqual(
+      compileSource(`let known = "a"\nlet x = askChoice dict{ ${entries} }\nexit`, {
+        globals: ["hostValue"],
+      })
+        .diagnostics.filter(({ code }) => code === "TSV029")
+        .map(({ code, severity }) => `${severity} ${code}`),
+      expected,
+      entries,
+    );
 });
 
 test("the tests before an askChoice say what its only option may be", () => {
@@ -585,7 +683,10 @@ test("an only option that brings null stops the script", async () => {
   const { failure } = pending.session.view();
   assert.deepEqual(
     [failure?.code, failure?.message],
-    ["TSR052", "The only option of askChoice must be a list or set of buttons, but this is null."],
+    [
+      "TSR052",
+      "The only option of askChoice must be a list, set or dict of buttons, but this is null.",
+    ],
   );
 });
 
@@ -796,7 +897,7 @@ test("choice options known only at runtime are checked before the choice opens",
   ])[] = [
     [
       outside,
-      "A choice list element must be a choice value or a choice object { value?, text, background? }, not a list or set.",
+      "A choice list element must be a choice value or a choice object { value?, text, background? }, not a list, set or dict.",
       createSerializableList(["a", createSerializableList(["b"])]),
     ],
     ['let o = { text: "A", value: "a" }\nlet x = askChoice k: o, "B"\nexit', "Keep one."],
@@ -808,11 +909,40 @@ test("choice options known only at runtime are checked before the choice opens",
       'let o = [{ value: "a" }]\nlet x = askChoice o\nexit',
       "A choice object needs a 'text' property to label its button.",
     ],
-    [outside, "not a list or set.", createSerializableList([createSerializableSet([1])])],
+    [outside, "not a list, set or dict.", createSerializableList([createSerializableSet([1])])],
     [
       outside,
-      "A choice option must be a choice value, a choice object { value?, text, background? }, a list, or a set.",
+      "A choice option must be a choice value, a choice object { value?, text, background? }, a list, a set, or a dict.",
       createSerializableList([{ kind: "range", start: 1, end: 2, inclusive: false }]),
+    ],
+    [
+      'let x = askChoice k: o, "B"\nexit',
+      "Remove the value, or use the dict's 'values' to give every button that value.",
+      dictOf(["a", "A"]),
+    ],
+    [
+      outside,
+      "Dict entry 'b': Each entry of a dict of buttons must be a button's text or a button object { text, background? }, but this is a list.",
+      dictOf(["a", "A"], ["b", createSerializableList(["B"])]),
+    ],
+    [
+      outside,
+      "Dict entry 'a': Each entry of a dict of buttons must be a button's text or a button object { text, background? }, but this is a list.",
+      dictOf([
+        "a",
+        createSerializableObject([{ name: "text", value: createSerializableList(["A"]) }]),
+      ]),
+    ],
+    [
+      outside,
+      "Dict entry 'a': This button of a dict has two values, its key and one in its value property. Remove the value property to return the key. To return the object's value instead, put the button object in a list.",
+      dictOf([
+        "a",
+        createSerializableObject([
+          { name: "text", value: "A" },
+          { name: "value", value: 1 },
+        ]),
+      ]),
     ],
     [
       'say askChoice [{ text: "A", value: o }]\nexit',
@@ -834,16 +964,19 @@ test("choice options known only at runtime are checked before the choice opens",
     assert.equal(stateOf(pending.session).foregroundAction, null, source);
   }
 
-  const tooMany = (
-    await start(
-      'let x = askChoice o, "B"\nexit',
-      { globals: { o: createSerializableList(Array.from({ length: 4097 }, (_, index) => index)) } },
-      ["o"],
-      ["TSV078"],
-    )
-  ).pending.session.view().failure;
-  assert.equal(tooMany?.code, "TSR052");
-  assert.equal(tooMany?.message, "A choice can show at most 4096 buttons.");
+  const many = Array.from({ length: 4095 }, (_, index) => index);
+  for (const [o, fits] of [
+    [createSerializableList([...many, 4095, 4096]), false],
+    [dictOf(...many.map((index) => [`${index}`, index] as const)), true],
+    [dictOf(...[...many, 4095].map((index) => [`${index}`, index] as const)), false],
+  ] as const) {
+    const { session } = (await start(outside, { globals: { o } }, ["o"], ["TSV078"])).pending;
+    const { failure } = session.view();
+    assert.deepEqual(
+      failure === null ? null : [failure.code, failure.message],
+      fits ? null : ["TSR052", "A choice can show at most 4096 buttons."],
+    );
+  }
 });
 
 test("a computed list of choice objects returns their values, and a literal option list holds one type", async () => {

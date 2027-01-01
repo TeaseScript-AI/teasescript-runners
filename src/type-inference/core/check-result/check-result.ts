@@ -1009,6 +1009,15 @@ function checkedOf(
     ...emptyPicks(index, options),
     ...knownOverflowErrors(answers, index),
     ...choiceButtonErrors(answers, index),
+    ...erredOperands(answers, index).buttons.warnings.map(
+      ({ message, site }): StaticDiagnostic => ({
+        class: "warning",
+        kind: "static",
+        code: "TSV029",
+        site,
+        rule: { rule: "replaceable-button", message },
+      }),
+    ),
     ...answerComparisons(answers, index),
     ...nullOperands,
   ];
