@@ -193,7 +193,7 @@ const POSITIONS: readonly {
   { at: "indexExpression.object", source: "let x = TEST[0]" },
   {
     at: "interactionExpression.formArguments[].value",
-    source: 'let r = askForm("q", fields: { a: TEST })',
+    source: 'let r = askBooleans("q", texts: ["A"], prefill: [TEST])',
   },
   { at: "interactionExpression.hint", source: 'let r = askText "q", hint: TEST' },
   { at: "interactionExpression.options[].expression", source: "let r = askChoice 1, TEST" },

@@ -79,7 +79,7 @@ const statesOf = (field: FormField): readonly Offered[] =>
 
 function fieldIn({ fields, shape }: FormUi, was: Edit["field"]): FormField {
   const field =
-    shape === "choices" ? fields[indexIn(fields, was)] : fields.find(({ id }) => id === was.id);
+    shape === "booleanList" ? fields[indexIn(fields, was)] : fields.find(({ id }) => id === was.id);
   wanted(field?.kind === was.kind, `no such field: ${was.text}`);
   return field!;
 }
