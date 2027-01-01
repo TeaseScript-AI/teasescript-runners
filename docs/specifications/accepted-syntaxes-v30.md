@@ -3215,11 +3215,18 @@ parameter without a type follows each call ([§11](#11-function-definitions)): `
 text. A returned value of unknown type, such as stored data, makes the result unknown; the other returned values must
 still agree.
 
-With a return-type annotation, every returned value must fit the annotation, and a function that can end without a
-value needs an optional result type such as `number?`. Where it has none, that is a compile error, on the strict setting
-too (owner decision, 2026-12-29). By their assistant's reading of [ADR 0021](../decisions/0021-static-types.md) rule
-1.10, a function that returns on every way without the compiler seeing it, as with `if score > 5 { return "ring" }` and
-then `if score <= 5 { return "nothing" }`, gets nothing or a warning when #7927 builds it; today it is an error.
+With a return-type annotation, every returned value must fit the annotation, and a function that can end without a value
+needs an optional result type such as `number?`. Where it has none, that is a compile error, on the strict setting too
+(owner decision, 2026-12-29), wherever the end can be reached by the text: no test is weighed and no value is followed
+(owner decision, 2027-01-01; [ADR 0021](../decisions/0021-static-types.md) rule 1.10). So
+`if score > 5 { return "ring" }` and then `if score <= 5 { return "nothing" }` is an error too. The end is not reached
+behind a `return` or an `exit`, an `if` with an `else` of which no side goes on, a `while true` that no `break` leaves,
+or a call to a function that by this same rule never comes back; rule 1.10 there has the other cases. Two cases are
+asked of the owner and not decided (#7927); until they answer, both get nothing, as today: a test on a type, as with
+`if v is integer { return 1 }` and then `if v is string { return 2 }` for `v: integer | string`, and a `switch` without
+a `default` that names every value, as with `case true` and `case false` for a boolean, each with a `return`. A function
+that nothing calls gets nothing today either, and a warning when #7927 builds it, by the compiler coordinator's reading
+of rule 1.11 there.
 
 ## 18. Null and optional values
 

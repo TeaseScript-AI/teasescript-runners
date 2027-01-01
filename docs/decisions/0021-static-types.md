@@ -571,9 +571,40 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     - **A function that promises a result and can end without one is always an error, on normal and on strict:** "ja
       akkoord, altijd een error in normaal en strict" (yes, agreed, always an error on normal and strict). Whoever comes
       to its end goes wrong there every time, as in `function prize(score: integer): string` with only
-      `if score > 5 { return "ring" }`. This stays as it was. A function that promises nothing gives `null` there. Their
-      assistant's reading, told with it: where every way does return and the compiler does not see it, as with a second
-      `if score <= 5 { return "nothing" }`, it gives nothing, or a warning as long as it cannot see it.
+      `if score > 5 { return "ring" }`. This stays as it was. A function that promises nothing gives `null` there.
+
+      **The text decides whether the end can be reached** (owner, 2027-01-01; #7927, comment 206820): "Ja van mij mag je
+      die eenvoudige variant kiezen" (yes, as far as I am concerned you may choose that simple variant), typed to the
+      lead of the prototype swarm, who relayed it. Where the written result takes no `null`, no test is weighed and no
+      value is followed: with a second `if score <= 5 { return "nothing" }` it is still an error. This replaces their
+      assistant's reading of 2026-12-29, by which such a pair got nothing or a warning. By the lead's record (#9472,
+      comment 206818):
+      - The end is not reached behind a `return` or an `exit`; an `if` with an `else` of which no side goes on, with
+        `else if` too; a `while true` that no `break` leaves; or a call to a function that by this same rule never comes
+        back.
+      - It is reached after an `if` without `else` or with a side that goes on; a loop, also with a `return` in it; a
+        `while true` with a `break`; or a call to a function that only sometimes stops, or to the function itself.
+      - A test or a count written as a fixed value, as in `if true` or `repeat 3`, counts as what it is.
+      - By the compiler coordinator's reading (#7927, comment 206864) it is also not reached behind a `goto`, an `end`,
+        a `switch` with a `default` of which no side goes on, or a loop over a written list that has items and returns
+        in its body, as `for x in [1, 2] { return "ring" }`, the same as `repeat 3`: by the text the way does not go on
+        there. Everywhere else it is reached, as their record of the decision adds.
+
+      By the lead's record they were shown the rule, which the lead recommended, with examples and the message: "'rank'
+      returns integer, but it can end without returning a value. Add an 'else' that returns a value, or a 'return' at
+      the end. To allow null, declare the result as 'integer?'." The other rule weighed the tests on the way to the end;
+      how much of it they saw, the record does not say. What the rule is for, in the compiler coordinator's words: a
+      creator can read it off the script, as in most languages, and the compiler can hold it without following values.
+
+      Not the owner's word: in a function that nothing calls it is a warning (rule 1.11), as the lead recommends and the
+      compiler coordinator takes. Not built: #7927, for that warning and the `else` in the message.
+
+      Not decided, and asked of the owner (#7927, comment 206864): two cases that give nothing today
+      ([r4-511](../specifications/type-inference-accepted-record/contract.md#r4-511)), which stands until they answer.
+      - What a test on a type gets at the end of a function, as with `v: integer | string`,
+        `if v is integer { return 1 }` and then `if v is string { return 2 }`.
+      - Whether a `switch` without a `default` that names every value counts as complete, as with `won: boolean`,
+        `case true { return "ring" }` and `case false { return "nothing" }`.
     - **The others follow the rule:** "Dus in principe ben ik het eens met jouw zeven voorstellen" (so in principle I
       agree with your seven proposals).
       - Perhaps: a variable used after a label that a `goto` can reach past its `let` (ADR 0022 §3.4), and a speaker's
