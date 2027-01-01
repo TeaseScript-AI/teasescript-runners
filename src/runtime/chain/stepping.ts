@@ -82,8 +82,8 @@ export class SessionStops implements StatementStops, EventHolds {
   public passing = false;
   /** The value trace of the running operation (#3027 step 7), `d.trace`, which a region reads once at its entry. */
   public trace: GeneratedTrace | null = null;
-  /** The opener (`kind:at`, as `Variable["scope"]`) of each place `scope` was given, by place. */
-  readonly #openers: string[] = [];
+  /** The opener (`kind:at`, as `Variable["scope"]`) of each place `scope` was given, by place; `null` for none. */
+  readonly #openers: (string | null)[] = [];
   /** Each region's scopes `bind` binds (`regionOpenings`), by region number (`frameRegion`), made at its first entry. */
   readonly #regionOpenings = new Map<number, readonly RegionOpening[]>();
 
@@ -151,19 +151,18 @@ export class SessionStops implements StatementStops, EventHolds {
       const instruction = Number.isSafeInteger(place)
         ? this.build.places[place]?.instruction
         : undefined;
-      const site = instruction === undefined ? undefined : this.build.facts.sites[instruction];
-      switch (site?.kind) {
-        case "enterScope":
-          opener = `scope:${instruction}`;
-          break;
-        case "loopStart":
-          opener = `loop:${instruction}`;
-          break;
-        default:
-          throw new Error(`A region opened a scope at place ${String(place)}, which opens none.`);
-      }
+      const kind =
+        instruction === undefined ? undefined : this.build.facts.sites[instruction]?.kind;
+      opener =
+        kind === "enterScope"
+          ? `scope:${instruction}`
+          : kind === "loopStart"
+            ? `loop:${instruction}`
+            : null;
       this.#openers[place] = opener;
     }
+    if (opener === null)
+      throw new Error(`A region opened a scope at place ${String(place)}, which opens none.`);
     // A record that is none fails the trace, never the play: the opening still numbers the frame's opener.
     const shared = record === undefined || isScopeRecord(record) ? record : undefined;
     if (shared !== record)

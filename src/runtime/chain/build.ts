@@ -294,7 +294,7 @@ export function loadBuild<Library>(
     instructionSpans: places.map((place) => facts.sites[place.instruction]!.span),
     saySelective: places.map((place) => {
       const site = facts.sites[place.instruction]!;
-      return "selective" in site ? site.selective : undefined;
+      return site.kind === "say" ? site.selective : undefined;
     }),
     paths: places.map((place) => facts.files[place.file]!.path),
     fixedPlaces: fixed.map(({ file, span }) => ({ span, path: facts.files[file]!.path })),
