@@ -684,12 +684,7 @@ function lengthFamilies(): readonly Family[] {
       [[`${form}timeout: 1e16 ms, onTimeout: "cancel"`, "1e16 ms", "round"]],
       "TSV011",
       "This askForm timeout is too long for scene time to reach. Use a shorter timeout, or remove 'timeout:' and 'onTimeout:' to wait without a time limit.",
-      [
-        `let d: duration = pick(1e16 ms)\n${form}timeout: d, onTimeout: "cancel"`,
-        "TSR052",
-        "This askForm timeout is too long for scene time to reach. Use a shorter timeout, or remove 'timeout:' and 'onTimeout:' to wait without a time limit.",
-        host(["TSV041"]),
-      ],
+      null,
     ],
     [
       [

@@ -144,8 +144,8 @@ const CASES: readonly (readonly [string, string, Expected])[] = [
   [
     // (V30 §12: `values = answers` under `answers != null` stores no `null`; the warning stands where the analysis does
     // not follow the test to the later read, V30 "Compile errors, warnings, and checks when the script runs")
-    "a store under a null test brings no null, at takePhoto's tags",
-    'let values = ["a"]\nlet answers: string[]? = null\nif hostValue == true {\n  answers = ["b"]\n}\nif answers != null {\n  values = answers\n}\ntakePhoto(tags: values)\nexit\n',
+    "a store under a null test brings no null, at askBooleans' prefill",
+    'let values = [hostValue == true]\nlet answers: boolean[]? = askBooleans "Which?", texts: ["a"], prefill: values, cancel: "No"\nif answers != null {\n  values = answers\n}\nlet again: boolean[]? = askBooleans "Again?", texts: ["a"], prefill: values, cancel: "No"\nexit\n',
     { plans: true, warnsAt: "values", warnings: "at most one", runs: [] },
   ],
   [

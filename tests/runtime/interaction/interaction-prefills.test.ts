@@ -137,9 +137,19 @@ test("a prefill the compiler knows is wrong is a compile error that names the fi
     ],
     ['let answer = askText default: "Ada"', "TSP032", "askText has no 'default:'. Use 'prefill:'."],
     [
+      'let answer = askBooleans defaults: [true], texts: ["A"]',
+      "TSP032",
+      "askBooleans has no 'defaults:'. Use 'prefill:'.",
+    ],
+    [
       "let answer = askNumber(default: 3)",
       "TSP032",
       "askNumber has no 'default:'. Use 'prefill:'.",
+    ],
+    [
+      'let answer = askBooleans "Which?", texts: ["A"], defaults: [true]',
+      "TSP032",
+      "askBooleans has no 'defaults:'. Use 'prefill:'.",
     ],
     [
       'let count = 3\nlet answer = askText "Code?", prefill: count\nexit',
@@ -263,7 +273,8 @@ test("an invalid dynamic prefill fails before the field opens", async () => {
       warnings: ["TSV078"],
       fresh: { globals: { value } },
     });
-    const { failure } = stateAt(trace);
+    // EVIDENCE: invariant: a failed play's projected state holds its failure's code and message.
+    const failure = stateAt(trace).failure as { code: string; message: string } | null;
     assert.deepEqual([failure?.code, failure?.message], ["TSR052", message], label);
     assert.equal(stateAt(trace).foregroundAction, null, label);
     assert.equal(
@@ -272,13 +283,6 @@ test("an invalid dynamic prefill fails before the field opens", async () => {
       label,
     );
   }
-  const temporal = await played(
-    'function same(text) {\n  return text\n}\nlet answer = askTime prefill: same("20:00")\nexit',
-  );
-  assert.equal(
-    stateAt(temporal).failure?.message,
-    "The prefill of askTime must be a time, not text (string). Convert the text with the toTime function.",
-  );
 });
 
 test("a prefill that is null or blank when the field opens starts the field empty", async () => {

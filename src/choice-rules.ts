@@ -4,8 +4,6 @@ import {
   buttonProperties,
   buttonPropertyMeant,
 } from "./button-features.js";
-import type { ChoiceAsk } from "./ask-options.js";
-import { ASK_NAMES } from "./language-facts.js";
 import { normalizeColor } from "./color.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "./interaction-limits.js";
 import { misspelledPropertyHint, nameList } from "./object-properties.js";
@@ -14,8 +12,8 @@ import { describeShownValue } from "./runtime/values/value-types.js";
 import type { SerializableRuntimeValue } from "./values/value-shapes.js";
 
 /**
- * Rules of a choice ask's options and button backgrounds, each with one message: compile error `TSV029` where the
- * compiler sees the problem, and otherwise runtime error `TSR052`.
+ * Rules of `askChoice` options and button backgrounds, each with one message: compile error `TSV029` where the compiler
+ * sees the problem, and otherwise runtime error `TSR052`.
  */
 
 /** `shown` is the value as the runtime shows it. */
@@ -69,7 +67,7 @@ function propertiesOf(command: ButtonCommand): readonly string[] {
 export const CHOICE_VALUE_RULE =
   "A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value";
 
-/** What an option of a choice ask is. */
+/** What an option of `askChoice` is. */
 export const CHOICE_OPTION_RULE =
   "A choice option must be a choice value, a choice object { value?, text, background? }, a list, or a set";
 
@@ -83,11 +81,10 @@ export const EMPTY_CHOICE_MESSAGE =
 export const TOO_MANY_CHOICES_MESSAGE = `A choice can show at most ${MAX_INTERACTION_OPTION_ENTRIES} buttons.`;
 
 /**
- * What the only option of a choice ask is (V30 §20), but one text literal at `askChoice`, `${…}` in it included, without
- * a label or `message:`, which is the question.
+ * What the only option of an `askChoice` is, but one text literal, `${…}` in it included, without a label or `message:`,
+ * which is the question (V30 §20).
  */
-export const onlyOptionRule = (ask: ChoiceAsk): string =>
-  `The only option of ${ASK_NAMES[ask]} must be a list or set of buttons`;
+export const ONLY_OPTION_RULE = "The only option of askChoice must be a list or set of buttons";
 
 export const CHOICE_TEXT_MESSAGE = "A choice object needs a 'text' property to label its button.";
 

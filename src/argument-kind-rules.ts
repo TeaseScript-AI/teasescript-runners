@@ -1,8 +1,8 @@
 /**
- * What an argument of `takePhoto`, `askChoices`, `askForm`, `askImage` or a tag query's list takes (V30 §20, §41): the
+ * What an argument of `takePhoto`, `askBooleans`, `askForm`, `askImage` or a tag query's list takes (V30 §20, §41): the
  * kinds of its value, a list's elements and a button object's `text:`, which the type core's row reads, and the sentence
- * for another kind (`argumentKindMessage`); so does the run's check at the forms' arguments (`materialize.ts`), at
- * `askChoices`' `prefill:` and at a tag list (`tagNames`).
+ * for another kind (`argumentKindMessage`); so does the run's check at the forms' arguments (`materialize.ts`) and a
+ * tag list (`tagNames`), not at `askBooleans`' message (#6308).
  */
 
 import { VALUE_KINDS, type ValueKind } from "./values/value-kinds.js";
@@ -29,11 +29,24 @@ export const ARGUMENT_KIND_RULES = {
     kinds: ["list", "set"],
     elements: ["string"],
   },
-  // (any value may stand in the list: one that no button has checks none, `TSW017`)
-  "askChoices.prefill": {
+  "askBooleans.question": { option: "message", takes: "text", kinds: ["string"] },
+  "askBooleans.texts": {
+    option: "texts",
+    takes: "a list of texts",
+    kinds: ["list"],
+    elements: ["string"],
+  },
+  "askBooleans.prefill": {
     option: "prefill",
-    takes: "a list of the values to check, such as [5, 10]",
-    kinds: ["list", "null"],
+    takes: "a list of true or false",
+    kinds: ["list"],
+    elements: ["boolean"],
+  },
+  "askBooleans.cancel": {
+    option: "cancel",
+    takes: BUTTON,
+    kinds: ["string", "object"],
+    text: ["string"],
   },
   "askForm.outro": { option: "outro", takes: "text", kinds: ["string"] },
   "askForm.submit": {

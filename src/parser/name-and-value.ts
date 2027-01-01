@@ -1,6 +1,5 @@
 import type { InteractionExpression } from "../ast.js";
-import { askOptionNames, type ChoiceAsk } from "../ask-options.js";
-import { ASK_NAMES } from "../language-facts.js";
+import { askOptionNames } from "../ask-options.js";
 
 /** What a place says to a `=` where `:` belongs after a name. The parser keeps it beside its error (`equalsReports`). */
 export interface EqualsRule {
@@ -67,11 +66,12 @@ const ASK_EXAMPLES: ReadonlyMap<InteractionExpression["interactionKind"], string
   InteractionExpression["interactionKind"],
   string
 >([
-  ["password", `${ASK_NAMES.password} "Code?", hint: "Four digits"`],
-  ["form", `${ASK_NAMES.form} "About you", fields: { age: 30 }`],
+  ["password", 'askPassword "Code?", hint: "Four digits"'],
+  ["booleans", 'askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]'],
+  ["form", 'askForm "About you", fields: { age: 30 }'],
 ]);
 const askExample = (kind: InteractionExpression["interactionKind"]): string =>
-  ASK_EXAMPLES.get(kind) ?? `${ASK_NAMES.text} "Name?", prefill: "Bo"`;
+  ASK_EXAMPLES.get(kind) ?? 'askText "Name?", prefill: "Bo"';
 
 /** What an ask without parentheses says to a `=` after the name of one of its options. */
 export const askEquals = (kind: InteractionExpression["interactionKind"]): EqualsRule =>
@@ -94,12 +94,9 @@ export function askOtherEquals(
 }
 
 /** `askChoice "Slow": 1`, whose order the parser cannot judge. */
-export const choiceValueFirst = (ask: ChoiceAsk): string =>
-  `In ${withArticle(ask)}, the value of a button stands first, then ':' and then its text, as in '${ASK_NAMES[ask]} 1: "Slow", 2: "Fast"'.`;
+export const CHOICE_VALUE_FIRST = `In an askChoice, the value of a button stands first, then ':' and then its text, as in 'askChoice 1: "Slow", 2: "Fast"'.`;
 /** `askChoice -6: "Slower"` (V30 §19 has a name, a numeric literal, `true` or `false` there). */
-export const choiceOtherValue = (ask: ChoiceAsk): string =>
-  `In ${withArticle(ask)}, only a name, a number without a sign, true or false can stand before ':'. Write a button with another value as an object, as in '${ASK_NAMES[ask]} { value: -6, text: "Slower" }, 6: "Faster"'.`;
-const withArticle = (ask: ChoiceAsk): string => `${ask === "choice" ? "an " : ""}${ASK_NAMES[ask]}`;
+export const CHOICE_OTHER_VALUE = `In an askChoice, only a name, a number without a sign, true or false can stand before ':'. Write a button with another value as an object, as in 'askChoice { value: -6, text: "Slower" }, 6: "Faster"'.`;
 
 export const WAIT_OPTION =
   "Give 'wait' a duration directly, as in 'wait 5 s'. It takes no named options. Another statement stands on a line of its own.";
