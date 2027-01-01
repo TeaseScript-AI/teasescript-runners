@@ -173,12 +173,12 @@ test("speaker stores name the speaker, stores through a parameter project, and t
   expectLine(lines, /^has player\.petNames#\d+ list<string> /);
 });
 
-test("an askChoice and an askImage carry the evidence their result rules read, and handlers are regions of their own", () => {
+test("a choice ask and an askImage carry the evidence their result rules read, and handlers are regions of their own", () => {
   const { graph, lines } = collect(
     [
       'let answer = askChoice back: "Back", "Lines"',
       'let picture = askImage("Picture", allowSkip: false)',
-      'let flags = askBooleans("Which?", texts: ["A", "B"], prefill: [false, false], cancel: "Back")',
+      'let several = askChoices rope: "Rope", "Lines", prefill: ["rope"]',
       'let t = timer async 5 s { say "done" }',
       'let m = playAudio async "a.mp3" { say m.volume }',
       "exit",
@@ -197,7 +197,7 @@ test("an askChoice and an askImage carry the evidence their result rules read, a
   );
   expectLine(
     lines,
-    /^operation interaction\.booleans\(, message: @\d+#\d+, texts: @\d+#\d+, prefill: @\d+#\d+, cancel: @\d+#\d+\) -> @\d+#\d+ @/,
+    /^operation interaction\.choices\(@\d+#\d+, @\d+#\d+, prefill: @\d+#\d+\) -> @\d+#\d+ \{"kind":"choice","options":\[\{"label":"string","content":\{"kind":"other"\}\},\{"label":null,"content":\{"kind":"other"\}\}\]\} /,
   );
   expectLine(lines, /^operation timer\.short\(@\d+#\d+\) -> @\d+#\d+ @/);
   expectLine(lines, /^operation media\.audio\(@\d+#\d+\) -> @\d+#\d+ @/);

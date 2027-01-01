@@ -244,7 +244,6 @@ test("invalid and transparent authored backgrounds fail statically or before pub
 test("a button that the source shows to be wrong is an error at the part to blame, in whichever ask or command", () => {
   const clear = (shown: string) => buttonBackgroundMessage(`text (string) "${shown}"`);
   const form = (fields: string, rest = "") => `let a = askForm("Q", fields: ${fields}${rest})`;
-  const lists = 'texts: ["A", "B"], prefill: [true, false]';
   const cases: readonly (readonly [source: string, at: string, message: string])[] = [
     // (each place whose buttons an ask gives; `showButton`, `showPermanentButton` and a list's choice: the test above)
     [
@@ -263,10 +262,11 @@ test("a button that the source shows to be wrong is an error at the part to blam
       `askForm cancel: ${clear("clear")}`,
     ],
     [
-      `let a = askBooleans("Q", ${lists}, cancel: { background: "red" })`,
+      form("{ on: true }", ', cancel: { background: "red" }'),
       '{ background: "red" }',
-      `askBooleans cancel: ${BUTTON_TEXT_MESSAGE}`,
+      `askForm cancel: ${BUTTON_TEXT_MESSAGE}`,
     ],
+    ['let a = askChoices { text: "Go", background: "clear" }, "Other"', '"clear"', clear("clear")],
     [
       form('{ level: [{ text: "Low", hint: 1 }, { text: "High" }] }'),
       "hint",

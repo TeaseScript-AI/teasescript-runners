@@ -1530,7 +1530,7 @@ class Collector {
   }
 
   *#interaction(expression: InteractionExpression, scope: Scope): CompileTask<PlaceId> {
-    // (the buttons of `askChoice` by position, each the value of its expression: a label written before `:` is
+    // (the buttons of a choice ask by position, each the value of its expression: a label written before `:` is
     // evidence, not source; every other part by its name)
     const named: NamedPlace[] = [];
     const options: PlaceId[] = [];

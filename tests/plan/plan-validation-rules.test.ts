@@ -350,56 +350,39 @@ test("a prepared interaction's temporaries have one producer each, of the kind i
     [["TSC002", requestPath(form), REQUEST]],
   );
 
-  const booleans = plan('let b = askBooleans texts: ["a"], prefill: [true]\nexit');
-  assert.deepEqual(
-    errors(
-      request(booleans, (properties) =>
-        properties.map((each) => ({
-          ...each,
-          name: each.name === "defaults" ? "prefill" : each.name,
-        })),
-      ),
-    ),
-    [["TSC002", requestPath(booleans), REQUEST]],
-  );
-  for (const required of ["texts", "defaults"])
-    assert.deepEqual(
-      errors(
-        request(booleans, (properties) => properties.filter((each) => each.name !== required)),
-      ),
-      [["TSC002", requestPath(booleans), REQUEST]],
-      required,
+  for (const ask of ["askChoice", "askChoices"]) {
+    const choice = plan(`let x = "One"\nlet a = ${ask} x, "Two"\nexit`);
+    const asked = choice.instructions[interaction(choice)]!;
+    assert.ok(
+      asked.kind === "interaction" &&
+        "preparedUi" in asked &&
+        (asked.preparedUi.kind === "choice" || asked.preparedUi.kind === "choices"),
     );
-
-  const choice = plan('let x = "One"\nlet a = askChoice x, "Two"\nexit');
-  const asked = choice.instructions[interaction(choice)]!;
-  assert.ok(
-    asked.kind === "interaction" && "preparedUi" in asked && asked.preparedUi.kind === "choice",
-  );
-  const { optionsTemporary } = asked.preparedUi;
-  const options = choice.instructions.findIndex(
-    (each) => each.kind === "storeTemporary" && each.temporaryId === optionsTemporary,
-  );
-  const shorter = edited(choice, options, (instruction) => {
-    assert.ok(instruction.kind === "storeTemporary" && instruction.value.kind === "list");
-    return {
+    const { optionsTemporary } = asked.preparedUi;
+    const options = choice.instructions.findIndex(
+      (each) => each.kind === "storeTemporary" && each.temporaryId === optionsTemporary,
+    );
+    const shorter = edited(choice, options, (instruction) => {
+      assert.ok(instruction.kind === "storeTemporary" && instruction.value.kind === "list");
+      return {
+        ...instruction,
+        value: { ...instruction.value, elements: instruction.value.elements.slice(1) },
+      };
+    });
+    const optionsPath = `$.instructions[${interaction(choice)}].preparedUi.optionsTemporary`;
+    assert.deepEqual(errors(shorter), [["TSC002", optionsPath, OPTIONS]], ask);
+    const set = edited(choice, options, (instruction) => {
+      assert.ok(instruction.kind === "storeTemporary" && instruction.value.kind === "list");
+      return { ...instruction, value: { ...instruction.value, kind: "set" } };
+    });
+    assert.deepEqual(errors(set), [["TSC002", optionsPath, OPTIONS]], ask);
+    const result = choice.instructions.findLastIndex((each) => each.kind === "storeTemporary");
+    const twice = edited(choice, result, (instruction) => ({
       ...instruction,
-      value: { ...instruction.value, elements: instruction.value.elements.slice(1) },
-    };
-  });
-  const optionsPath = `$.instructions[${interaction(choice)}].preparedUi.optionsTemporary`;
-  assert.deepEqual(errors(shorter), [["TSC002", optionsPath, OPTIONS]]);
-  const set = edited(choice, options, (instruction) => {
-    assert.ok(instruction.kind === "storeTemporary" && instruction.value.kind === "list");
-    return { ...instruction, value: { ...instruction.value, kind: "set" } };
-  });
-  assert.deepEqual(errors(set), [["TSC002", optionsPath, OPTIONS]]);
-  const result = choice.instructions.findLastIndex((each) => each.kind === "storeTemporary");
-  const twice = edited(choice, result, (instruction) => ({
-    ...instruction,
-    temporaryId: optionsTemporary,
-  }));
-  assert.deepEqual(errors(twice), [["TSC002", optionsPath, OPTIONS]]);
+      temporaryId: optionsTemporary,
+    }));
+    assert.deepEqual(errors(twice), [["TSC002", optionsPath, OPTIONS]], ask);
+  }
 });
 
 test("a request or options producer is the lowering's plain store, field for field", () => {
