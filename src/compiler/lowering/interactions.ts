@@ -12,7 +12,7 @@ import type {
   InteractionUiPayload,
   PreparedInteractionUiPayload,
 } from "../../plan/model.js";
-import { DEFAULT_POPUP_BUTTON_TEXT, openedInteractionKind } from "../../plan/model.js";
+import { DEFAULT_POPUP_BUTTON_TEXT } from "../../plan/model.js";
 import { staticVisibleText } from "../../static-evaluation.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
 import { showButtonOptions } from "../../expression-children.js";
@@ -249,7 +249,7 @@ export type ResultUi<Ui extends { readonly kind: string }> = Exclude<
   { readonly kind: "export" }
 >;
 
-/** What an interaction of `kind` gives where the script uses it as a value. */
+/** What an interaction gives where the script uses it as a value, which its UI alone decides. */
 function resultOf(
   kind: ResultUi<InteractionUiPayload>["kind"],
 ): Exclude<InteractionResultDomain, "none"> {
@@ -296,14 +296,13 @@ export function emitPreparedResultInteraction(
   span: SourceSpan,
 ): LoweredExpression {
   const transientTemporary = compiler.allocateTemporary();
-  const interactionKind = openedInteractionKind(preparedUi.kind);
   compiler.instructions.push({
     kind: "interaction",
-    interactionKind,
+    interactionKind: preparedUi.kind,
     target: "standardChat",
     speakerTemporary,
     destinationTemporary: transientTemporary,
-    expectedResult: resultOf(interactionKind),
+    expectedResult: resultOf(preparedUi.kind),
     preparedUi,
     span: planSpan(span),
   });

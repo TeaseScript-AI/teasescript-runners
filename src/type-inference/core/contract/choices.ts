@@ -1,43 +1,21 @@
 import { VALUE_KINDS, type ValueKind } from "../../../values/value-kinds.js";
 import type { ChoiceObjectEvidence, ChoiceOptionEvidence, PlaceId } from "../../graph.js";
-import { type ChoiceAsk, isChoiceAsk } from "../../../ask-options.js";
 import { joinSteps } from "../budget.js";
 import { SELECTED_TEXT, SELECTED_VALUE } from "../definitions.js";
 import { withoutEmpty } from "../exact-path.js";
 import { differsIn, isMissing, makeItem, weaken, withoutMissing, type Item } from "../items.js";
-import { interactionCategory } from "../method-categories.js";
 import type { ValueConstraint } from "../program.js";
 import type { Work } from "../solver.js";
 import type { ChoiceGroup, ChoicePart, StoredChoiceKeys } from "./model.js";
 import { retainedModule } from "../retained/retained.js";
 
-// A choice ask's items: its options' labels and values as its answer reads them.
+// A choice's items: its options' labels and values as its answer reads them.
 
 /** The contributions of one kind a value-side gather reads inline; past it, a balanced tree of demands (`gathered`). */
 export const WIDE = 8;
 
-/** The choice ask an operation is, `null` for none: its answer is an option's value (V30 §19), or a list of them (§20). */
-export function choiceAskOf(c: ValueConstraint | undefined): ChoiceAsk | null {
-  if (c?.kind !== "operation" || c.contract.family !== "interaction") return null;
-  const kind = interactionCategory(c.contract.name)?.kind;
-  return isChoiceAsk(kind) ? kind : null;
-}
-
 /**
- * The answer of `askChoices` at `rest` but for its buttons' values: the list itself, or what an element read finds in
- * one that may be empty (`none`); and `below`, the path its elements are read at (`choiceItems`), `null` for none.
- */
-export function checkedList(
-  rest: readonly string[],
-  none: Item,
-): { readonly own: readonly Item[]; readonly below: readonly string[] | null } {
-  if (rest.length === 0) return { own: [makeItem("list")], below: null };
-  if (rest[0] !== "element") return { own: [], below: null };
-  return { own: rest.length === 1 ? [none] : [], below: rest.slice(1) };
-}
-
-/**
- * V30 §19: per option of a choice ask, by index, the kind its written label gives, `null` for a labelled list or set
+ * V30 §19: per option of an `askChoice`, by index, the kind its written label gives, `null` for a labelled list or set
  * written empty (no button), or `undefined` without a label.
  */
 export function choiceLabels(c: ValueConstraint): readonly (ValueKind | null | undefined)[] {
@@ -67,10 +45,15 @@ const LABELS = retainedModule<ValueConstraint, readonly (ValueKind | null | unde
 );
 
 /**
- * A choice ask's answer at `rest` (V30 §19; an element's of `askChoices`): per option its label's kind, or its buttons'
- * values. Whether an object gives its `value` or its `text` is decided by the key's presence, never by what its value
- * resolves to (empty is unresolved, not absent). A key some store goes below after its record is made (`stored`) is read
- * by its key, as the literal's records no longer say what it holds.
+ * V30 §19: an `askChoice`'s answer at `rest`, read by `read`: per option its label's kind, or each of
+ * its buttons' values. Whether a choice object gives its `value` or its `text` is decided by the key's presence in the
+ * object, never by what the key's value resolves to (an empty answer is unresolved, the solver's bottom, never an absent
+ * key): a written choice object (the whole option, or an element of a written list or set) by the keys it writes; one
+ * the options hold without writing it (a variable's, a call's) per record alternative where its path meets the records
+ * (`SELECTED_VALUE`, `SELECTED_TEXT`, the literal's objects). Where a store goes below a property of that name after
+ * a record is made (`stored`), that key is read by its key instead, as the literal's records no longer say what it
+ * holds: the `value` as its key gives it, and every record's `text` where some record lacks the `value` (its
+ * `missing`), possible where some has one.
  */
 export function* choiceItems(
   c: Extract<ValueConstraint, { readonly kind: "operation" }>,

@@ -9,7 +9,7 @@ import {
   MAX_INTERACTION_OPTION_ENTRIES,
 } from "../../interaction-limits.js";
 import { recordValidationTestWork } from "../../validation-testing.js";
-import { INTERACTION_KINDS, openedInteractionKind, type PreparedFormShape } from "../model.js";
+import { INTERACTION_KINDS, type PreparedFormShape } from "../model.js";
 import {
   type PlanValidationError,
   hasExactKeys,
@@ -281,7 +281,7 @@ function validateStaticInteractionUi(
 }
 
 function validatePreparedInteractionUi(
-  opened: unknown,
+  kind: unknown,
   ui: unknown,
   path: string,
   temporaryCount: number,
@@ -289,8 +289,7 @@ function validatePreparedInteractionUi(
   destinationTemporary: unknown,
   errors: PlanValidationError[],
 ): void {
-  const kind = isRecord(ui) ? ui.kind : undefined;
-  if (!isRecord(ui) || openedInteractionKind(kind) !== opened) {
+  if (!isRecord(ui) || ui.kind !== kind) {
     errors.push(
       planError("TSC002", "Prepared interaction UI payload does not match its kind.", path),
     );
@@ -346,7 +345,7 @@ function validatePreparedInteractionUi(
                       "values",
                       "accessibleName",
                       ...("prefillTemporary" in ui ? ["prefillTemporary"] : []),
-                      ...("booleanPrefill" in ui && kind === "choice" ? ["booleanPrefill"] : []),
+                      ...("booleanPrefill" in ui ? ["booleanPrefill"] : []),
                     ];
   if (
     !hasExactKeys(ui, keys) ||
@@ -358,7 +357,7 @@ function validatePreparedInteractionUi(
       planError("TSC002", "Prepared interaction UI payload contains unsupported fields.", path),
     );
   }
-  const countString = interactionTextCounter(opened, ui.accessibleName, path, errors);
+  const countString = interactionTextCounter(kind, ui.accessibleName, path, errors);
   const used = new Set<number>();
   const addTemporary = (value: unknown, fieldPath: string): void => {
     validateTemporaryId(value, fieldPath, temporaryCount, errors);
@@ -420,7 +419,7 @@ function validatePreparedInteractionUi(
       validateTypePlan(ui.shape.answer, `${path}.shape.answer`, errors);
     return;
   }
-  if (kind !== "choice" && kind !== "choices") return;
+  if (kind !== "choice") return;
   addTemporary(ui.optionsTemporary, `${path}.optionsTemporary`);
   if ("prefillTemporary" in ui) addTemporary(ui.prefillTemporary, `${path}.prefillTemporary`);
   if (
@@ -454,12 +453,13 @@ function validatePreparedInteractionUi(
 
 /**
  * An object form names each numeric field once by its unique name; a dict form has one numeric kind or `null`; an
- * unknown form has none.
+ * unknown form and a boolean list have none.
  */
 function validPreparedFormShape(value: unknown): value is PreparedFormShape {
   if (!isRecord(value)) return false;
   const numericKind = (kind: unknown) => kind === "integer" || kind === "number";
-  if (value.kind === "unknown") return hasExactKeys(value, ["kind"]);
+  if (value.kind === "booleanList" || value.kind === "unknown")
+    return hasExactKeys(value, ["kind"]);
   if (value.kind === "dict")
     return (
       hasExactKeys(value, ["kind", "numericKind", "answer"]) &&

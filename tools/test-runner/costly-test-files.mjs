@@ -217,6 +217,7 @@ export const costlyTestSeconds = {
   "type-core/candidate/type-core-candidate-join-domains.test.js": 3,
   "type-core/candidate/type-core-candidate-temporary-adds.test.js": 3,
   "type-core/candidate/type-core-candidate-member-reads.test.js": 3,
+  "type-core/candidate/type-core-candidate-ask-booleans.test.js": 3,
   "type-core/candidate/type-core-candidate-storage-loads.test.js": 3,
   "type-core/discharge/type-core-discharge-runtime-repair.test.js": 3,
   "type-core/messages/type-core-messages-examples.test.js": 3,

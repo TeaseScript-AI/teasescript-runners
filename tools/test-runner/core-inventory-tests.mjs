@@ -25,6 +25,8 @@ export const CORE_INVENTORY_TESTS = {
     "the route's refusals, records and side outputs for representative constructs",
   "type-core/candidate/type-core-candidate-asks.test.ts":
     "the operands the screen takes as an ask's prefill, and the asks' refusals",
+  "type-core/candidate/type-core-candidate-ask-booleans.test.ts":
+    "the operand forms the screen takes in an askBooleans, and its refusals",
   "type-core/candidate/type-core-candidate-ask-form.test.ts":
     "each askForm position's admitted kinds, and its refusals",
   "type-core/candidate/type-core-candidate-checked-operands.test.ts":
