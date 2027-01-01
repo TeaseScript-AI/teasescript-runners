@@ -1,23 +1,25 @@
-import type { Expression, InteractionExpression } from "../../../ast.js";
+import type { Expression, InteractionExpression, SetLiteral } from "../../../ast.js";
 import { isChoiceAsk } from "../../../ask-options.js";
 import { EMPTY_CHOICE_MESSAGE, TOO_MANY_CHOICES_MESSAGE } from "../../../choice-rules.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "../../../interaction-limits.js";
 import type { Answers } from "../answers.js";
 import type { ItemTag } from "../items.js";
 import type { StaticDiagnostic } from "../result.js";
-import { writtenButtonsOf } from "../slice-syntax/button-operands.js";
+import { collectionLiteralOf } from "../slice-syntax/button-operands.js";
 import { nodeOf, type SliceIndex } from "./slice-index.js";
 
 /**
- * V30 §19, §20: TSV029 at each choice ask that the source shows gives no button, each of its options a list, set or dict
- * written empty in place, or more buttons than a choice shows (`choiceButtons`), with the sentence the run stops with
- * (TSR052). A choice the source does not show so stays the run's: an empty variable, a computed collection.
+ * V30 §19: TSV029 at each choice ask that the source shows gives no button, each of its options a list or set written
+ * empty in place, or more buttons than a choice shows (`choiceButtons`), with the sentence the run stops with (TSR052).
+ * A choice the source does not show so stays the run's: an empty variable, a computed collection.
  */
 export function choiceButtonErrors(answers: Answers, index: SliceIndex): StaticDiagnostic[] {
   const found: StaticDiagnostic[] = [];
   for (const ask of index.asks) {
     if (!isChoiceAsk(ask.interactionKind)) continue;
-    const message = ask.options.every((option) => writtenButtonsOf(option)?.given.length === 0)
+    const message = ask.options.every(
+      (option) => collectionLiteralOf(option.expression)?.elements.length === 0,
+    )
       ? EMPTY_CHOICE_MESSAGE
       : choiceButtons(answers, index, ask) > MAX_INTERACTION_OPTION_ENTRIES
         ? TOO_MANY_CHOICES_MESSAGE
@@ -37,32 +39,26 @@ export function choiceButtonErrors(answers: Answers, index: SliceIndex): StaticD
 
 /**
  * The count of a choice's buttons the source shows, never more than a run gives: one for each element of a list written
- * in place, one for each member of a set or key of a dict written in place that is surely another (`differentValues`),
- * and one for each other option of a known kind beside `null` that is no collection (what a computed collection holds,
- * an unknown option and a `null` one are not counted).
+ * in place, one for each different known scalar member of a set written in place and at least one for a set with
+ * members (`setButtons`), and one for each other option of a known kind beside `null` that is no collection (a computed
+ * collection's elements, an unknown option and a `null` one are not counted).
  */
 function choiceButtons(answers: Answers, index: SliceIndex, ask: InteractionExpression): number {
   let buttons = 0;
   for (const option of ask.options) {
-    const written = writtenButtonsOf(option);
+    const written = collectionLiteralOf(option.expression);
     if (written !== null)
       buttons +=
-        written.literal.kind === "listLiteral"
-          ? written.given.length
-          : differentValues(
-              answers,
-              index,
-              written.literal.kind === "setLiteral"
-                ? written.given
-                : written.literal.entries.map(({ key }) => key),
-            );
+        written.kind === "setLiteral"
+          ? setButtons(answers, index, written)
+          : written.elements.length;
     else {
       const kinds = operandKinds(answers, index, option.expression).filter(
         (kind) => kind !== "null" && kind !== "empty",
       );
       if (
         kinds.length > 0 &&
-        kinds.every((kind) => !["unknown", "list", "set", "dict"].includes(kind))
+        kinds.every((kind) => kind !== "unknown" && kind !== "list" && kind !== "set")
       )
         buttons += 1;
     }
@@ -71,18 +67,14 @@ function choiceButtons(answers: Answers, index: SliceIndex, ask: InteractionExpr
 }
 
 /**
- * How many of these values surely differ: one per different known text, number, boolean or `null` among them (V30 §16: a
- * set holds a value once; §40: a dict has one entry for a key), and one where there are values but none is so known.
+ * The buttons a set written in place surely gives: one per different known text, number, boolean or `null` among its
+ * members (V30 §16: a set holds a value once), and one where it has members but none of them is so known.
  */
-function differentValues(
-  answers: Answers,
-  index: SliceIndex,
-  values: readonly Expression[],
-): number {
-  // (a JavaScript set compares as these do: a text is no number, and 0 is -0)
+function setButtons(answers: Answers, index: SliceIndex, set: SetLiteral): number {
+  // (a JavaScript set compares as a set holds its members: a text is no number, and 0 is -0)
   const seen = new Set<string | number | boolean | null>();
-  for (const value of values) {
-    const known = answers.view(nodeOf(answers, index, value)).known;
+  for (const member of set.elements) {
+    const known = answers.view(nodeOf(answers, index, member)).known;
     if (
       known === null ||
       typeof known === "string" ||
@@ -91,7 +83,7 @@ function differentValues(
     )
       seen.add(known);
   }
-  return Math.max(seen.size, values.length > 0 ? 1 : 0);
+  return Math.max(seen.size, set.elements.length > 0 ? 1 : 0);
 }
 
 /**
