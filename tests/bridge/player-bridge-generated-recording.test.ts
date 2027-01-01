@@ -511,7 +511,7 @@ test("a call that throws freezes the recording at it, and its end is the state t
         '    say "deep", instant',
         "  }",
         "}",
-        'let pick = askChoice "Again"',
+        'let pick = askChoice ["Again"]',
         "exit",
       ),
       // The build's code throws in the timer block's middle (`player-bridge-session.test.ts`'s planted throw).
