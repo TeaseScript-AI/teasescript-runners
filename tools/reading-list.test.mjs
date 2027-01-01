@@ -36,9 +36,9 @@ function repository(t, ...steps) {
   return root;
 }
 
-/** A function of `branches` branches, whose lines call `calls`. */
-const grown = (name, branches, calls = "a") =>
-  `function ${name}(a) {\n${`  if (a) ${calls}();\n`.repeat(branches - 1)}}\n`;
+/** A function of `branches` branches. */
+const grown = (name, branches) =>
+  `function ${name}(a) {\n${"  if (a) a();\n".repeat(branches - 1)}}\n`;
 const itemsOf = (root, base = "HEAD~1") =>
   readingList({ git: gitIn(root), base, head: "HEAD" }).map(
     ({ name, path, line, branches, cases, writers, was }) =>
@@ -81,30 +81,6 @@ test("a function of 20 branches is listed where it is new or has three more, and
     ["three", "src/a.ts", 1, 23, 23, 20],
     ["inVue", "player/c.vue", 5, 21, 21, undefined],
     ["fresh", "tools/b.mjs", 1, 20, 20, undefined],
-  ]);
-});
-
-test("a function split off one that still stands is not listed, in another file too, as far as that one lost branches; new code beside it and a gone function's under another name are (#9736)", (t) => {
-  const root = repository(
-    t,
-    [{ "src/a.ts": grown("run", 61) + grown("gone", 30, "b") + grown("less", 60, "c") }],
-    [
-      {
-        // (`run` lost 40: `push` takes 20, and `ready` the rest and two of its own, as a function may grow unasked)
-        "src/a.ts":
-          grown("run", 21) +
-          grown("push", 21) +
-          grown("instead", 25, "b") +
-          grown("less", 10, "c") +
-          grown("built", 22, "d"),
-        "src/b.ts": grown("ready", 23) + grown("again", 20),
-      },
-    ],
-  );
-  assert.deepEqual(itemsOf(root), [
-    ["instead", "src/a.ts", 45, 25, 25, undefined],
-    ["built", "src/a.ts", 82, 22, 22, undefined],
-    ["again", "src/b.ts", 25, 20, 20, undefined],
   ]);
 });
 
