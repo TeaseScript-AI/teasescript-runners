@@ -2,7 +2,6 @@
 // error, and applying text edits.
 
 import type { InteractionExpression, SayParts, ShowButtonParts } from "../ast.js";
-import { isChoiceAsk } from "../ask-options.js";
 import type { Diagnostic } from "../diagnostics.js";
 import { lex } from "../lexer.js";
 import { createSourceSpan } from "../source.js";
@@ -126,7 +125,7 @@ function formatInteraction(source: string, node: InteractionExpression, edits: O
     whitespaceEdit(source, cursor, node.presentation.span.start.offset, " ", edits);
     cursor = node.presentation.span.end.offset;
   }
-  if (!isChoiceAsk(node.interactionKind)) {
+  if (node.interactionKind !== "choice") {
     if (node.question !== null)
       whitespaceEdit(source, cursor, node.question.span.start.offset, " ", edits);
     return;

@@ -6,7 +6,7 @@ import {
   CHOICE_ELEMENT_RULE,
   CHOICE_OPTION_RULE,
   CHOICE_VALUE_RULE,
-  onlyOptionRule,
+  ONLY_OPTION_RULE,
 } from "../../../choice-rules.js";
 import { dictProperty } from "../../../dict-operations.js";
 import { isCalledProperty, listProperty, SORT_RULE } from "../../../list-methods.js";
@@ -406,10 +406,13 @@ export const ELEMENT_RULES: {
 } = { join: { code: "TSV042", rule: JOIN_RULE }, sort: { code: "TSV043", rule: SORT_RULE } };
 
 const CHOICE_RULES: {
-  readonly [
-    P in Exclude<Extract<DiagnosticRule, { readonly rule: "choice" }>["part"], "only">
-  ]: string;
-} = { value: CHOICE_VALUE_RULE, option: CHOICE_OPTION_RULE, element: CHOICE_ELEMENT_RULE };
+  readonly [P in Extract<DiagnosticRule, { readonly rule: "choice" }>["part"]]: string;
+} = {
+  value: CHOICE_VALUE_RULE,
+  option: CHOICE_OPTION_RULE,
+  only: ONLY_OPTION_RULE,
+  element: CHOICE_ELEMENT_RULE,
+};
 
 /** The rules whose sentence begins with the rule an operand breaks (`operandRule`). */
 type OperandRuled = Extract<
@@ -455,9 +458,7 @@ export function operandRule(rule: OperandRuled, text: string): string {
         ? "sort(by: ...) needs a list of objects"
         : ELEMENT_RULES[rule.callee].rule;
     case "choice":
-      return rule.part === "only"
-        ? onlyOptionRule(rule.command ?? "askChoice")
-        : CHOICE_RULES[rule.part];
+      return CHOICE_RULES[rule.part];
     case "speakerField":
       return rule.takes === "text"
         ? `The speaker's ${rule.field} shows its value as text`

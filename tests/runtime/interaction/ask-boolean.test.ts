@@ -1,15 +1,26 @@
 import assert from "node:assert/strict";
 import baseTest from "node:test";
 
+import { compileSource } from "../../../src/compiler.js";
 import { compileValidPlan } from "../../helpers/compile-valid-plan.js";
 import type { PlayTrace } from "../../helpers/expected-play/trace.js";
 import { eventsOf } from "../entries/hand-written.js";
-import { answer, played, RUN, said, selected, submitted, uiAt } from "./interaction-play.js";
+import {
+  answer,
+  outcomeAt,
+  played,
+  RUN,
+  said,
+  selected,
+  submitted,
+  uiAt,
+} from "./interaction-play.js";
 import { skipping } from "../../helpers/core-refusals.js";
 
 const test = skipping(baseTest, import.meta.url);
 
 const PRELUDE = 'speaker mistress {\n  name: "M"\n}\nfunction question { return "Dynamic?" }\n';
+const SUBMIT = answer("form", { kind: "submit" });
 
 /** The texts of the buttons of the choice pending after `trace`'s operation `index`. */
 function buttons(trace: PlayTrace, index: number): readonly string[] {
@@ -71,7 +82,7 @@ test("a yes/no askChoice says its question, shows Yes and No or its own texts, a
   ]);
 });
 
-test("compact and parenthesized yes/no questions and askChoices compile to the same plan", () => {
+test("compact and parenthesized yes/no questions and askBooleans compile to the same plan", () => {
   const program = (source: string) =>
     JSON.stringify(compileValidPlan(`${PRELUDE}${source}\nexit`), (key: string, value: unknown) =>
       key === "span" || key === "sourceSpan" ? undefined : value,
@@ -91,12 +102,12 @@ test("compact and parenthesized yes/no questions and askChoices compile to the s
       'askChoice message: question(), true: "Yep", false: "Nope"',
     ],
     [
-      'askChoices("A", b: "B", prefill: ["A"], message: "Which?")',
-      'askChoices "A", b: "B", prefill: ["A"], message: "Which?"',
+      'askBooleans("Which?", texts: ["A", "B"], prefill: [true, false], cancel: "Back")',
+      'askBooleans "Which?", texts: ["A", "B"], prefill: [true, false], cancel: "Back"',
     ],
     [
-      'askChoices as mistress (message: question(), "A", "B")',
-      'askChoices as mistress message: question(), "A", "B"',
+      'askBooleans as mistress (message: question(), texts: ["A"], prefill: [true])',
+      'askBooleans as mistress message: question(), texts: ["A"], prefill: [true]',
     ],
   ])
     assert.equal(plan(bounded!), plan(compact!), bounded);
@@ -105,6 +116,12 @@ test("compact and parenthesized yes/no questions and askChoices compile to the s
     const block = (ask: string) => program(`${ask} {\n    say "Again", instant\n}`);
     assert.equal(block(`${head}()`), block(head), head);
   }
+
+  const errors = (source: string) =>
+    compileSource(`${source}\nexit`).diagnostics.map((diagnostic) => diagnostic.message);
+  assert.deepEqual(errors('let a = askBooleans "Q", texts: ["A"]'), [
+    `askBooleans needs prefill:, as in 'askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]'.`,
+  ]);
 });
 
 test("a yes/no askChoice evaluates runtime operands once, in written order, and keeps its buttons across a save", async () => {
@@ -127,4 +144,24 @@ test("a yes/no askChoice evaluates runtime operands once, in written order, and 
   assert.deepEqual([saidBy(trace, 4), buttons(trace, 4)], [["narrator: Ready?"], ["Nope", "Yes"]]);
   assert.equal(trace.ending, "halted");
   assert.deepEqual(said(trace), ["No text?", "Question?", "Ready?", "false"]);
+});
+
+test("a for loop goes through the answers of askBooleans, which may also stand alone as a statement, in both forms", async () => {
+  for (const ask of [
+    'askBooleans("Choose", texts: ["A", "B"], prefill: [true, false])',
+    'askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]',
+  ]) {
+    // The statement's answers are dropped.
+    const trace = await played(
+      `for value in ${ask} {\n    say "\${value}", instant\n}\n${ask}\nsay "done", instant\nexit`,
+      [RUN, SUBMIT, RUN, SUBMIT, RUN],
+    );
+    assert.deepEqual([outcomeAt(trace, 1), outcomeAt(trace, 3)], ["completed", "completed"], ask);
+    assert.equal(trace.ending, "halted", ask);
+    assert.deepEqual(
+      dialogue(trace),
+      ["Choose", "player: ✓ A, ✗ B", "true", "false", "Choose", "player: ✓ A, ✗ B", "done"],
+      ask,
+    );
+  }
 });

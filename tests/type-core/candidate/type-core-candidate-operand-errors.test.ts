@@ -55,13 +55,17 @@ test("representative members of the closed list give their errors where every va
         "The tag 'a' has two different numbers, 1 and 2. Keep one, such as 'a: 1'.",
       ],
     ],
-    // `askImage` (V30 §20), two misfits of one call
+    // `askImage` (V30 §20), two misfits of one call; `askBooleans`' list written in place of a misfit element
     ['let p = askImage("Q", allowSkip: null)', ["TSV043", "null", "this is null."]],
     ['let p = askImage("Q", types: null)', ["TSV043", "null", "this is null."]],
     [
       'let p = askImage("Q", allowCamera: 1, allowFile: "x")',
       ["TSV043", "1", "this is a whole number (integer)."],
       ["TSV043", '"x"', "this is text (string)."],
+    ],
+    [
+      'let n = 1\nlet r = askBooleans("Q?", texts: ["A"], prefill: [n])',
+      ["TSV043", "[n]", "it holds a whole number (integer)."],
     ],
     // computed prefills of `askInteger` (V30 §20); a number with a note where a later store widens a
     // whole-number start (naming the stored value's line), and without it where the declaration decides `number` or no
@@ -138,6 +142,10 @@ test("representative members of the closed list give their errors where every va
     ["let x: string[]? = null\ntakePhoto(tags: x)", ["TSV043", "x", "this is null."]],
     ['let x: string[]? = ["a"]\nx = null\ntakePhoto(tags: x)', ["TSV043", "x", "this is null."]],
     [
+      'let s: boolean[]? = null\nlet r = askBooleans("Q?", texts: ["A"], prefill: s)',
+      ["TSV043", "s", "this is null."],
+    ],
+    [
       'let s: string? = null\nlet r = decryptText(s, default: "", key: "k")',
       ["TSV043", "s", "not null."],
     ],
@@ -176,6 +184,10 @@ test("an operand of the closed list's positions keeps its refusal where a value 
   for (const [body, refused] of [
     // (possibly `null`, ADR 0021 rule 1.9; a misfit only the place's written type shows)
     [
+      'let a = askBooleans("Q?", texts: ["A", "B"], prefill: [true, false], cancel: "No")\nlet r = askBooleans("Q?", texts: ["A", "B"], prefill: a)',
+      `${OPERAND}: a`,
+    ],
+    [
       'let t = "A"\nif hostValue == 1 {\n  t = null\n}\nlet r = askNumber("q", prefill: t)',
       `${OPERAND}: t`,
     ],
@@ -183,7 +195,7 @@ test("an operand of the closed list's positions keeps its refusal where a value 
     // (a kind some value of which runs, ruling 47614: text at the prefills where a blank one opens the field empty,
     // V30 §20, and a list read from a place, which may be empty, at every list position)
     ['let t = "2"\nlet r = askNumber("q", prefill: t)', `${OPERAND}: t`],
-    ["let p = [1]\ntakePhoto(tags: p)", `${ARGUMENT}: p`],
+    ['let p = [1]\nlet r = askBooleans("Q?", texts: ["A"], prefill: p)', `${OPERAND}: p`],
     // (a conversion's `default:` itself: the call gives its default, ADR 0021 rule 7, V30 §13)
     ['let n = toInteger("1", default: "x")', `${ARGUMENT}: "x"`],
     // (a conversion's value beside a `default:` that may be outside data, whose `null` #3791 leaves open: today's error,

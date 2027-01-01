@@ -1,4 +1,4 @@
-// The asks on the candidate route (#2488's step 1d): each ask but `askForm`, its answer stored into
+// The asks on the candidate route (#2488's step 1d): each ask but `askBooleans` and `askForm`, its answer stored into
 // typed places and run with the player's answers as today's compiler runs it, `as` each speaker, the prefills, choices
 // and forms the route refuses, and the order an ask refuses a request in, the derived oracle's too.
 
@@ -61,7 +61,7 @@ function prefillRefusal(source: string): string {
     : `this ask: ${ask}`;
 }
 
-/** Each ask but `askForm` and the type of its answer. */
+/** Each ask but `askForm` and `askBooleans` and the type of its answer. */
 const ANSWERS: readonly (readonly [string, string])[] = [
   ['askText("q")', "string"],
   ['askNumber("q")', "number"],
@@ -73,7 +73,6 @@ const ANSWERS: readonly (readonly [string, string])[] = [
   ['askChoice("q")', "boolean"],
   ["askChoice 1, 2", "integer"],
   ['askChoice "a", "b"', "string"],
-  ["askChoices 1, 2", "integer[]"],
 ];
 
 test("each ask's answer stored into a typed place runs as today's: its type, optional, through a later typed let", () => {
@@ -86,8 +85,7 @@ test("each ask's answer stored into a typed place runs as today's: its type, opt
     const fits = (value: SerializableRuntimeValue): boolean =>
       value === null || (type === "integer" ? Number.isInteger(value) : typeof value === type);
     asToday(`let r: ${type} = hostValue otherwise ${ask}\nsay "after"\nexit\n`, DOMAIN, false, {
-      // (#6358: a second warning at the same store of a list)
-      warns: Array.from({ length: type.endsWith("[]") ? 2 : 1 }, () => "TSV041 «hostValue»"),
+      warns: ["TSV041 «hostValue»"],
       ends: DOMAIN.map((value) => (fits(value) ? "halted" : "TSR058")),
     });
   }

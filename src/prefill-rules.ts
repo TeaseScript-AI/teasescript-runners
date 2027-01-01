@@ -4,7 +4,6 @@
  * runtime checks any other prefill when the field opens.
  */
 
-import type { ChoiceAsk } from "./ask-options.js";
 import type { Expression, InteractionExpression } from "./ast.js";
 import { conversionTo } from "./conversions.js";
 import { isValidInteractionPrefill, numberAnswerText } from "./interaction-answers.js";
@@ -37,10 +36,10 @@ interface PrefillProblem {
 }
 
 /**
- * What takes a `prefill:` checked here: an ask but a choice ask with options, or `importText`, whose prefill is checked
- * as `askText`'s.
+ * What takes a `prefill:`: an ask but an `askChoice` with options, or `importText`, whose prefill is checked as
+ * `askText`'s.
  */
-export type PrefillKind = Exclude<InteractionExpression["interactionKind"], ChoiceAsk> | "import";
+export type PrefillKind = Exclude<InteractionExpression["interactionKind"], "choice"> | "import";
 
 const EMPTY_FIELD_FIX = " Remove 'prefill:' to start with an empty field.";
 /** The fix for a number where a whole number is required; nothing truncates silently (ADR 0021 rule 2.2). */

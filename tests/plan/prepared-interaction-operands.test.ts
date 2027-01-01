@@ -118,7 +118,7 @@ test("an image request's and a form's one operand is its request", () => {
   assert.deepEqual(
     operands({
       kind: "form",
-      shape: { kind: "unknown" },
+      shape: { kind: "booleanList" },
       requestTemporary: 18,
       accessibleName: NAME,
     }),

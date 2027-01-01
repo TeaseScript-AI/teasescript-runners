@@ -901,7 +901,8 @@ value with no place: at an instruction's operand they are admitted too.
    with its own warning keeps that answer.
 
 **Reason.** An instruction's operand is no place a decision reads, and the instruction applies the same checks as for a
-host value read by name, so what the operand's items show decides it, not what its parts were made from (the
+host value read by name (at `askBooleans`' question these still allow any shown value, #1111,
+[r4-505](contract.md#r4-505)), so what the operand's items show decides it, not what its parts were made from (the
 first reading's play: no value of another kind passed an instruction, no plan of `main` changed). V30 plans such a
 value with a warning and a check when the script runs (§18; ADR 0021 rule 7.4). The forms stay named because an
 operation the analysis does not model also marks its result as outside data (#2935).
@@ -1236,8 +1237,8 @@ asks more than a kind (a list's elements, a form button, a prefill that is a who
 the position does not take still refuses it. [r4-525](#r4-525) rule 3, on stores, keeps its list.
 
 **Reason.** The lists kept a form out until its silence was played. With [r4-551](#r4-551) such an operand no longer
-plans in silence, and the instruction checks the value whatever made it (form texts still show any value that text can
-show), so a form that is not named has nothing left to hide, and a script such as
+plans in silence, and the instruction checks the value whatever made it (`askBooleans`' question and form texts still
+show any value that text can show, #6308), so a form that is not named has nothing left to hide, and a script such as
 `exportText(load("page${n}", default: "none"))` plans as V30 §13 asks.
 
 **Source.** #5754 (the prototype review's trial `t5`, comment 149479, and the coordinator's decision 149501, point 3),
