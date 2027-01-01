@@ -44,7 +44,6 @@ const LISTS = {
   "src/expression-children.ts expressionChildren": [1, "which nodes hold no expression"],
   "src/parser/finite-literals.ts MESSAGES": [1, "the sentence for a number too large"],
   "src/semantic.ts #validateExpressionTask": [1, "which nodes have nothing to validate"],
-  "src/type-inference/checker/expressions.ts #giving": [1, "which step each node becomes"],
   "src/type-inference/core/check-result/chosen-check.ts #eligible": [
     1,
     "which parts bring no operand",

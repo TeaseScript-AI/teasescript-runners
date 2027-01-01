@@ -2,7 +2,6 @@ import type {
   AssignmentStatement,
   BinaryExpression,
   Block,
-  CallExpression,
   Expression,
   MediaParts,
   FunctionDeclaration,
@@ -42,10 +41,8 @@ import {
 import { lazyDefaultArgument } from "../../lazy-defaults.js";
 import { listDraw } from "../../list-methods.js";
 import {
-  type BranchSide,
   NO_CORE_CHECKS,
   type CoreRuntimeChecks,
-  type PlannedBody,
   type RuntimeCheckSite,
 } from "../../type-inference/backend.js";
 import { runCompileTask, compileChild, type CompileTask } from "../../compile-continuation.js";
@@ -63,13 +60,6 @@ import {
   lowerImportTextTask,
   consumeInteractionResult,
 } from "./interactions.js";
-import {
-  checksOf,
-  type ChecksInForce,
-  type FileBodies,
-  type PlannedFunction,
-  plannedFunctions,
-} from "./planned-bodies.js";
 import { lowerInteractionTask, lowerAskImageTask } from "./asks.js";
 import { lowerSayTask } from "./say.js";
 import { FixedValues } from "./fixed-values.js";
@@ -113,12 +103,6 @@ import {
 export interface LoweringTrace {
   readonly origins: Map<number, ControlOrigin>;
   readonly statements: Map<Statement, { readonly start: number; readonly end: number }>;
-  /** The same instructions once more, in each further body of a function that has several. */
-  readonly copies: {
-    readonly statement: Statement;
-    readonly start: number;
-    readonly end: number;
-  }[];
 }
 
 /**
@@ -176,7 +160,6 @@ interface RegisteredHandler {
   readonly higherLevel: boolean;
   /** Whether it is in a global function, directly or through other blocks. */
   readonly global: boolean;
-  readonly body: PlannedBody | null;
 }
 
 /** The public members serve `compile-program.ts` and the modules beside this file, and are internal to the compiler. */
@@ -195,38 +178,6 @@ export class InstructionCompiler {
 
   /** Whether the code being compiled is in a global function or one of its timer and media blocks. */
   #global = false;
-
-  readonly #functions: readonly PlannedFunction[];
-  /** The place in that list of each declaration's first body, and of each body. */
-  readonly #indexOf = new Map<FunctionDeclaration | PlannedBody, number>();
-  /** The checks of the project, or of the body being compiled where each has its own (`PlannedBodies`). */
-  #inForce: ChecksInForce;
-
-  public get typeChecks(): ReadonlyMap<RuntimeCheckSite, TypeCheckPlan> {
-    return this.#inForce.typeChecks;
-  }
-  public get coreChecks(): CoreRuntimeChecks {
-    return this.#inForce.coreChecks;
-  }
-  /** Goes on in another body: with its checks, where it has its own. */
-  #enter(body: PlannedBody | null): void {
-    if (body !== null) this.#inForce = checksOf(body);
-  }
-  /** Whether the body being compiled never takes a side of a branch or a loop. */
-  public isClosed(statement: Statement, side: BranchSide): boolean {
-    return this.#inForce.sideChecks.get(statement)?.[side] !== undefined;
-  }
-  /** Stops the Tease on such a side: nothing passes the check there. */
-  public emitSideCheck(statement: Statement, side: BranchSide, at: SourceSpan): void {
-    this.#emitStop(this.#inForce.sideChecks.get(statement)?.[side], at);
-  }
-  /** Stops the Tease there: the check takes no `null`. */
-  #emitStop(cellCheck: TypeCheckPlan | null | undefined, at: SourceSpan): void {
-    if (cellCheck === null || cellCheck === undefined) return;
-    const span = planSpan(at);
-    const expression: ExpressionPlan = { kind: "literal", value: null, span, cellCheck };
-    this.instructions.push({ kind: "evaluate", expression, span });
-  }
 
   readonly #instructionEmissionByExpression = new WeakMap<Expression, boolean>();
 
@@ -291,8 +242,8 @@ export class InstructionCompiler {
    * its root statements and then its functions before the next file starts.
    */
   public constructor(
-    declarations: readonly FunctionDeclaration[],
-    typeChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan> = new Map(),
+    private readonly declarations: readonly FunctionDeclaration[],
+    public readonly typeChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan> = new Map(),
     public readonly instructions: Instruction[] = [],
     public readonly functions: CompiledFunctionDefinition[] = [],
     public readonly counters: LoweringCounters = { nextLoopId: 1, nextTemporaryId: 1 },
@@ -305,33 +256,22 @@ export class InstructionCompiler {
     public readonly formShapes: ReadonlyMap<InteractionExpression, PreparedFormShape> = new Map(),
     private readonly trace: LoweringTrace | null = null,
     /** The runtime checks only the coarse core owes, which legacy results do not have. */
-    coreChecks: CoreRuntimeChecks = NO_CORE_CHECKS,
-    bodies: FileBodies | null = null,
+    public readonly coreChecks: CoreRuntimeChecks = NO_CORE_CHECKS,
     /** The plan's fixed values, which the files of a project share. */
     private readonly fixed: FixedValues = new FixedValues([]),
     /** The targets that the project does not have yet, from semantic validation. */
     private readonly missing: ReadonlyMap<FileTarget, PlanMissing> = new Map(),
   ) {
     this.#functionIdBase = functions.length;
-    this.#inForce = {
-      typeChecks,
-      coreChecks,
-      sideChecks: new Map(),
-      endCheck: null,
-      runs: new Map(),
-    };
-    this.#enter(bodies?.file ?? null);
-    this.#functions = plannedFunctions(declarations, bodies);
-    for (const [index, { declaration, body, number }] of this.#functions.entries()) {
-      if (number === 1) this.#indexOf.set(declaration, index);
-      if (body !== null) this.#indexOf.set(body, index);
-    }
     const functionByName = new Map<
       string,
       { readonly id: number | null; readonly declaration: FunctionDeclaration }
     >([...project.global].map(([name, declaration]) => [name, { id: null, declaration }]));
-    declarations.forEach((declaration) =>
-      functionByName.set(declaration.name.name, { id: this.functionId(declaration), declaration }),
+    declarations.forEach((declaration, index) =>
+      functionByName.set(declaration.name.name, {
+        id: this.#functionIdBase + index + 1,
+        declaration,
+      }),
     );
     this.functionByName = functionByName;
   }
@@ -341,17 +281,7 @@ export class InstructionCompiler {
   }
 
   public functionId(declaration: FunctionDeclaration): number {
-    return this.#idOf(this.#indexOf.get(declaration)!);
-  }
-
-  #idOf(index: number): number {
-    return this.#functionIdBase + index + 1;
-  }
-
-  /** The function that a call runs: the body that the code being compiled names for it, or the only one. */
-  public calledId(call: CallExpression, registered: number | null): number | null {
-    const body = this.#inForce.runs.get(call);
-    return body === undefined ? registered : this.#idOf(this.#indexOf.get(body)!);
+    return this.#functionIdBase + this.declarations.indexOf(declaration) + 1;
   }
 
   #planOf(expression: Expression): ExpressionPlan {
@@ -402,15 +332,17 @@ export class InstructionCompiler {
   }
 
   public compileFunctions(): void {
-    for (const [index, planned] of this.#functions.entries()) {
-      this.#global = planned.declaration.global;
-      this.#enter(planned.body);
-      this.#compileFunction(planned, this.#idOf(index));
+    for (const declaration of this.declarations) {
+      this.#global = declaration.global;
+      this.#compileFunction(declaration);
       this.#global = false;
     }
     // Handlers found while compiling a handler are appended and compiled in ID order.
     for (let index = 0; index < this.#handlers.length; index += 1) {
-      this.#compileHandler(this.#handlers[index]!, this.#idOf(this.#functions.length + index));
+      this.#compileHandler(
+        this.#handlers[index]!,
+        this.#functionIdBase + this.declarations.length + index + 1,
+      );
     }
   }
 
@@ -435,9 +367,7 @@ export class InstructionCompiler {
     const start = this.instructions.length;
     if (statement.kind === "assignmentStatement") this.#chooseCheck(statement);
     yield* compileChild(this.#compileStatementKind(statement));
-    const end = this.instructions.length;
-    if (this.trace?.statements.has(statement)) this.trace.copies.push({ statement, start, end });
-    else this.trace?.statements.set(statement, { start, end });
+    this.trace?.statements.set(statement, { start, end: this.instructions.length });
   }
 
   /**
@@ -818,15 +748,13 @@ export class InstructionCompiler {
     selfHandle: string | null,
     higherLevel: boolean,
   ): number {
-    const id = this.#idOf(this.#functions.length + this.#handlers.length);
-    const body = this.#inForce.runs.get(block) ?? null;
-    this.#handlers.push({ block, owner, selfHandle, higherLevel, global: this.#global, body });
+    const id = this.#functionIdBase + this.declarations.length + this.#handlers.length + 1;
+    this.#handlers.push({ block, owner, selfHandle, higherLevel, global: this.#global });
     return id;
   }
 
   #compileHandler(registered: RegisteredHandler, id: number): void {
     this.#global = registered.global;
-    this.#enter(registered.body);
     const handler = registered.block;
     const entryInstruction = this.instructions.length;
     this.instructions.push({
@@ -866,11 +794,12 @@ export class InstructionCompiler {
     });
   }
 
-  #compileFunction({ declaration, number }: PlannedFunction, id: number): void {
-    if (this.functionByName.get(declaration.name.name)?.declaration !== declaration) {
+  #compileFunction(declaration: FunctionDeclaration): void {
+    const own = this.functionByName.get(declaration.name.name);
+    if (own?.id === null || own?.declaration !== declaration) {
       throw new TypeError("Semantically invalid function reached compilation.");
     }
-    const registered = { id, declaration };
+    const registered = { id: own.id, declaration };
     const entryInstruction = this.instructions.length;
     declaration.parameters.forEach((parameter, parameterIndex) => {
       this.instructions.push({
@@ -916,7 +845,6 @@ export class InstructionCompiler {
     });
     const bodyEntryInstruction = this.instructions.length;
     this.compileStatements(declaration.body.statements);
-    this.#emitStop(this.#inForce.endCheck, declaration.body.span);
     const implicitReturnInstruction = this.instructions.length;
     this.instructions.push({ kind: "returnVoid", span: planSpan(declaration.body.span) });
     const endInstruction = this.instructions.length;
@@ -926,7 +854,6 @@ export class InstructionCompiler {
       global: declaration.global,
       selfHandle: null,
       name: declaration.name.name,
-      ...(number > 1 ? { body: number } : {}),
       ...withLastingId(declaration.name),
       declarationSpan: planSpan(declaration.span),
       parameters: declaration.parameters.map((parameter, index) => ({

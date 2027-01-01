@@ -11,11 +11,7 @@ refuseRunAlone(import.meta, "recursion");
  * it names what bounds its depth: each level may hold a native frame, and an author's source can make a walk deep enough
  * to exhaust the host's stack (`TSC007`). What counts as a call, and what it cannot see: `docs/LINTING.md`, "Recursion".
  */
-const FOLDERS = [
-  "src/type-inference/core",
-  "src/type-inference/checker",
-  "src/compiler/javascript",
-];
+const FOLDERS = ["src/type-inference/core", "src/compiler/javascript"];
 
 const LIMITS_FILE = "docs/RESOURCE-LIMITS.md";
 

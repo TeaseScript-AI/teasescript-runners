@@ -112,7 +112,7 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | `F7` | removals preserve possible element kinds, open emptiness, and return their operation-specific result |
 | `F9` | a copy takes the source snapshot while retaining any inherited written domain |
 | `F10` | collection conversions and concatenation transfer element kinds and their specified emptiness |
-| `F11` | combine stored and copied property facts with missing evidence; dispatch built-in names by receiver: a local object literal's own field of such a name is its property ([r4-483](contract.md#r4-483)), and so is a form's field named as a selection ([r4-518](contract.md#r4-518)), a selection of a receiver that may be an object or another kind opaque |
+| `F11` | combine stored and copied property facts with missing evidence; dispatch built-in names by receiver: a field of such a name is an object's own unless the receiver may be a value that has that member ([r4-581](contract.md#r4-581)), and a selection of a receiver that may be an object or a list is opaque |
 | `F12` | element projections follow literal structure; copied descendants take the contract answer ([section-2-f12](contract.md#section-2-f12)) |
 | `F14` | built-in length reads produce integers on supported text and collection receivers |
 | `F16` | arithmetic and comparison results and obligations follow the runtime operator table |
@@ -387,3 +387,4 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-578](admission.md#r4-578) | admission | The start value of a speaker's custom property owes no check for outside data that a written type has checked. |
 | [r4-579](admission.md#r4-579) | admission | A conversion of a value that may not convert plans with V30 §13's warning, which suggests a `default:`; beside a `default:` a value that may be `null` plans too. |
 | [r4-580](contract.md#r4-580) | contract | A call of a method that only lists and sets have is read by that method's contract alone, which names the options it takes. |
+| [r4-581](contract.md#r4-581) | contract | A read of a field named like a built-in member is the object's own unless its receiver may be a value that has that member. |
