@@ -21,6 +21,7 @@ import {
   memberStep,
   measuresLength,
   selectsElement,
+  toggleKinds,
   type ConversionCategory,
 } from "../method-categories.js";
 import type { Gives } from "../operation-rows/gives.js";
@@ -437,6 +438,17 @@ export function hostAt(rest: {
   at(index: number): string | undefined;
 }): Item[] {
   return [unknownItem(REASON.external), ...emptyAt(rest)];
+}
+
+/** `askBooleans`' answer at a path (`toggleKinds`): certain without `cancel:`, the list or `null` with it. */
+export function toggleItems(
+  ask: { readonly named: readonly { readonly name: string }[] },
+  rest: { readonly length: number; at(index: number): string | undefined },
+): Item[] {
+  const cancellable = ask.named.some((argument) => argument.name === "cancel");
+  return toggleKinds(rest, cancellable).map((kind) =>
+    makeItem(kind, null, cancellable && rest.length === 0 ? { cert: "pos" } : {}),
+  );
 }
 
 /** The rows that alone answer their operation (`givesOf`), with no operand read. */

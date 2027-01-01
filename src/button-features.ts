@@ -1,4 +1,4 @@
-/** A command that shows buttons; `askChoice` stands for `askChoices` too, whose buttons have the same features. */
+/** A command that shows buttons. */
 export type ButtonCommand = "askChoice" | "askForm" | "showButton" | "showPermanentButton";
 
 /**

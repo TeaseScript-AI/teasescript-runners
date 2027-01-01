@@ -1,4 +1,4 @@
-let picks = askChoices "Red", { text: "Blue", value: "sea" }, prefill: ["Red"], message: "Which?"
+let picks = askBooleans "Which?", texts: ["Red", "Blue"], prefill: [true, false]
 let named = askForm "Named", fields: dict { a: { type: "text" }, b: { type: "text", optional: true } }
 let shape = { on: true }
 let open = askForm "Open", fields: shape

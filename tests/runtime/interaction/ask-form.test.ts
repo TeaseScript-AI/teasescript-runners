@@ -827,6 +827,84 @@ test("askForm with cancel: may return null, which the script checks before readi
   assert.ok(unchecked.diagnostics.some((diagnostic) => diagnostic.severity === "error"));
 });
 
+test("askBooleans asks with one toggle per text and returns their states in order, or null when cancelled", async () => {
+  const plan = await compiled(
+    [
+      'let selected = askBooleans(message: "Choose all that apply", texts: ["A", "B", "A"], prefill: [true, false, false])',
+      "let last: boolean = selected[2]",
+      'let again = askBooleans("Again?", texts: ["X"], prefill: [false], cancel: "Back")',
+      "exit",
+    ].join("\n"),
+  );
+  const { snapshot, ui, events } = opened(plan);
+  assert.deepEqual(said(events), ["bubble nobody: Choose all that apply", "form opens"]);
+  // Repeated texts are separate toggles, numbered in order.
+  assert.deepEqual(
+    ui.fields.map((field) => [field.id, field.text, field.kind]),
+    [
+      ["0", "A", "boolean"],
+      ["1", "B", "boolean"],
+      ["2", "A", "boolean"],
+    ],
+  );
+  const first = submitted(plan, select(plan, snapshot, "2", 1));
+  assert.deepEqual(
+    first.events.flatMap((event) => (event.kind === "playerTranscript" ? [event.text] : [])),
+    ["✓ A, ✗ B, ✓ A"],
+  );
+  const binding = (state: Stop, name: string) =>
+    state.chain[0]!.bindings.find((candidate) => candidate.name === name)?.value;
+  assert.deepEqual(binding(first.finished.snapshot, "selected"), {
+    kind: "list",
+    items: [true, false, true],
+  });
+  const second = first.finished.snapshot;
+  const cancelled = completeAction(plan, second, {
+    actionId: second.foregroundAction!.actionId,
+    actionKind: "interaction",
+    interactionKind: "form",
+    payload: { kind: "cancel" },
+  });
+  assert.equal(binding(run(plan, cancelled.snapshot).snapshot, "again"), null);
+
+  const errors = (source: string) =>
+    compileSource(`${source}\nexit`).diagnostics.map((diagnostic) => diagnostic.message);
+  assert.deepEqual(errors('let a = askBooleans(texts: ["A", "B"], prefill: [true])'), [
+    "askBooleans has 2 texts but 1 prefill value. Give one prefill value for each text.",
+  ]);
+  assert.deepEqual(errors('let a = askBooleans("Q", texts: ["A"])'), [
+    `askBooleans needs prefill:, as in 'askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]'.`,
+  ]);
+  assert.deepEqual(
+    errors(
+      'let a = askBooleans(texts: ["A"], prefill: [true], cancel: "Back")\nlet b: boolean[] = a',
+    ),
+    [
+      "'a' must be checked for null before it is used here: 'askBooleans' on line 1 can give null. Check that 'a' is not null first, or give a fallback of the same type with 'otherwise'.",
+    ],
+  );
+  // Lists of different lengths that the compiler cannot see fail when the form opens.
+  const computed = await compiled(
+    'let texts = ["A", "B"]\nlet saved = [true]\nlet a = askBooleans(texts: texts, prefill: saved)\nexit',
+  );
+  const failure = run(computed, fresh(computed)).snapshot.failure;
+  assert.deepEqual(
+    [failure?.code, failure?.message],
+    [
+      "TSR058",
+      "askBooleans has 2 texts but 1 prefill value. Give one prefill value for each text.",
+    ],
+  );
+  // A host cannot configure the engine's name as its own.
+  for (const option of ["builtins", "globals"] as const)
+    assert.ok(
+      compileSource('let a = askBooleans(texts: ["A"], prefill: [true])\nexit', {
+        [option]: ["askBooleans"],
+      }).diagnostics.some((diagnostic) => diagnostic.code === "TSV001"),
+      option,
+    );
+});
+
 test("a form with a time limit settles by itself, with its answers as they stand or with null", async () => {
   const source = (onTimeout: string) =>
     [
