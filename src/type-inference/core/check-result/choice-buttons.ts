@@ -1,23 +1,25 @@
 import type { Expression, InteractionExpression, SetLiteral } from "../../../ast.js";
-import { isChoiceAsk, writtenButtonsOf } from "../../../ask-options.js";
+import { isChoiceAsk } from "../../../ask-options.js";
 import { EMPTY_CHOICE_MESSAGE, TOO_MANY_CHOICES_MESSAGE } from "../../../choice-rules.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "../../../interaction-limits.js";
 import type { Answers } from "../answers.js";
 import type { ItemTag } from "../items.js";
 import type { StaticDiagnostic } from "../result.js";
+import { collectionLiteralOf } from "../slice-syntax/button-operands.js";
 import { nodeOf, type SliceIndex } from "./slice-index.js";
 
 /**
- * V30 §19: TSV029 at each choice ask that the source shows gives no button, each of its options a list, set or dict
- * written empty in place, or more buttons than a choice shows (`choiceButtons`), with the sentence the run stops with
- * (TSR052).
+ * V30 §19: TSV029 at each choice ask that the source shows gives no button, each of its options a list or set written
+ * empty in place, or more buttons than a choice shows (`choiceButtons`), with the sentence the run stops with (TSR052).
  * A choice the source does not show so stays the run's: an empty variable, a computed collection.
  */
 export function choiceButtonErrors(answers: Answers, index: SliceIndex): StaticDiagnostic[] {
   const found: StaticDiagnostic[] = [];
   for (const ask of index.asks) {
     if (!isChoiceAsk(ask.interactionKind)) continue;
-    const message = ask.options.every((option) => writtenButtonsOf(option)?.elements.length === 0)
+    const message = ask.options.every(
+      (option) => collectionLiteralOf(option.expression)?.elements.length === 0,
+    )
       ? EMPTY_CHOICE_MESSAGE
       : choiceButtons(answers, index, ask) > MAX_INTERACTION_OPTION_ENTRIES
         ? TOO_MANY_CHOICES_MESSAGE
@@ -37,35 +39,26 @@ export function choiceButtonErrors(answers: Answers, index: SliceIndex): StaticD
 
 /**
  * The count of a choice's buttons the source shows, never more than a run gives: one for each element of a list written
- * in place, one for each different known scalar member of a set and each different key written as text of a dict, both
- * written in place, and at least one where they hold any (`setButtons`), and one for each other option of a known kind
- * beside `null` that is no collection (a computed collection's elements, an unknown option and a `null` one are not
- * counted).
+ * in place, one for each different known scalar member of a set written in place and at least one for a set with
+ * members (`setButtons`), and one for each other option of a known kind beside `null` that is no collection (a computed
+ * collection's elements, an unknown option and a `null` one are not counted).
  */
 function choiceButtons(answers: Answers, index: SliceIndex, ask: InteractionExpression): number {
   let buttons = 0;
   for (const option of ask.options) {
-    const written = writtenButtonsOf(option);
+    const written = collectionLiteralOf(option.expression);
     if (written !== null)
       buttons +=
-        written.literal.kind === "setLiteral"
-          ? setButtons(answers, index, written.literal)
-          : written.kind === "dict"
-            ? // (a key that is computed may be one of the others, V30 §40)
-              Math.max(
-                new Set(written.keys.filter((key) => key !== undefined)).size,
-                Math.min(written.keys.length, 1),
-              )
-            : written.elements.length;
+        written.kind === "setLiteral"
+          ? setButtons(answers, index, written)
+          : written.elements.length;
     else {
       const kinds = operandKinds(answers, index, option.expression).filter(
         (kind) => kind !== "null" && kind !== "empty",
       );
       if (
         kinds.length > 0 &&
-        kinds.every(
-          (kind) => kind !== "unknown" && kind !== "list" && kind !== "set" && kind !== "dict",
-        )
+        kinds.every((kind) => kind !== "unknown" && kind !== "list" && kind !== "set")
       )
         buttons += 1;
     }

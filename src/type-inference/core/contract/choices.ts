@@ -37,8 +37,8 @@ export function checkedList(
 }
 
 /**
- * V30 §19: per option of a choice ask, by index, the kind its label gives (a dict written in place has its keys'), `null`
- * for a labelled collection written empty (no button), or `undefined` without a label.
+ * V30 §19: per option of a choice ask, by index, the kind its written label gives, `null` for a labelled list or set
+ * written empty (no button), or `undefined` without a label.
  */
 export function choiceLabels(c: ValueConstraint): readonly (ValueKind | null | undefined)[] {
   const known = LABELS().get(c);
@@ -48,7 +48,8 @@ export function choiceLabels(c: ValueConstraint): readonly (ValueKind | null | u
   const labels = evidence.options.map((option) =>
     option.label === null
       ? undefined
-      : "elements" in option.content && option.content.elements.length === 0
+      : (option.content.kind === "list" || option.content.kind === "set") &&
+          option.content.elements.length === 0
         ? null
         : option.label,
   );
@@ -187,7 +188,7 @@ export function* choiceItems(
         for (const element of content.elements) yield* button(element.place, element.object, true);
       return;
     }
-    // a computed option: a list's or a set's elements, a dict's keys, a choice object, or a value
+    // a computed option: a list's or a set's elements, a choice object, or a value
     // #1668: a choice's reads: its includer records `opaque`
     const items = withoutEmpty(yield* read(argument, []));
     if (items.some((item) => item.tag === "list" || item.tag === "set"))
@@ -198,10 +199,7 @@ export function* choiceItems(
     if (items.some((item) => item.tag === "object")) yield* held(argument, []);
     for (const item of items)
       if (item.tag === "list" || item.tag === "set" || item.tag === "object") continue;
-      else if (item.tag === "dict") {
-        // (a dict's keys are text, V30 §40)
-        if (rest.length === 0) out.push(makeItem("string"));
-      } else if (rest.length === 0 ? returned(item) : item.tag === "unknown") out.push(item);
+      else if (rest.length === 0 ? returned(item) : item.tag === "unknown") out.push(item);
   };
   // (a wide written list's elements of [lo, hi), `Values.choiceElements`)
   if (part.elements !== undefined) {

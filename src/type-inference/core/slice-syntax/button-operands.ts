@@ -2,12 +2,13 @@ import type {
   DictLiteral,
   Expression,
   InteractionExpression,
+  ListLiteral,
   ObjectLiteral,
+  SetLiteral,
   Statement,
 } from "../../../ast.js";
 import type { ButtonCommand } from "../../../button-features.js";
-import { formButtonPrefix, isChoiceAsk, writtenButtonsOf } from "../../../ask-options.js";
-import { type ChoiceLabel, dictButtonPrefix } from "../../../choice-rules.js";
+import { formButtonPrefix, isChoiceAsk } from "../../../ask-options.js";
 import { unwrap } from "../../../expression-children.js";
 import { formFieldSubject } from "../../../form-fields.js";
 
@@ -37,24 +38,24 @@ export interface WrittenButton<
   readonly operands: readonly Operand[];
   /** The colour written beside what gives it. */
   readonly beside: Expression | null;
-  /** What gives a choice's button its value beside itself, `null` for nothing. */
-  readonly label: ChoiceLabel | null;
-  /** Whether it stands where a choice ask with one option takes a list, a set or a dict. */
+  /** Whether a value stands before its `:`. */
+  readonly labelled: boolean;
+  /** Whether it stands where an `askChoice` with one option takes a list or a set. */
   readonly only: boolean;
   /** What begins its message, where it is one of several (`buttonValues`). */
   readonly named: string;
 }
 
-type ButtonOptions = Partial<Pick<WrittenButton, "beside" | "label" | "only" | "named">>;
+type ButtonOptions = Partial<Pick<WrittenButton, "beside" | "labelled" | "only" | "named">>;
 
 function button<Operand extends readonly [string, Expression]>(
   command: ButtonCommand,
   given: Expression | null,
   operands: readonly Operand[],
-  { beside = null, label = null, only = false, named = "" }: ButtonOptions = {},
+  { beside = null, labelled = false, only = false, named = "" }: ButtonOptions = {},
 ): WrittenButton<Operand> {
   const object = given === null ? null : objectOf(given);
-  return { command, given, object, operands, beside, label, only, named };
+  return { command, given, object, operands, beside, labelled, only, named };
 }
 
 /** The object that `given` is written as, past parentheses, else `null`. */
@@ -94,34 +95,32 @@ export function commandButton<P extends "label" | "text">(
 }
 
 /**
- * The buttons of a choice ask's option: itself, or each one written in it (`writtenButtonsOf`). A choice object's text
- * is returned where it has no `value` and the button has no `label`.
+ * The buttons of a choice ask's option: itself, or each element of a list or set written as it. A choice object's
+ * text is returned where it has no `value` and the button does not return the value written before `:` (`labelled`).
  */
 export function choiceButtons(option: InteractionExpression["options"][number], sole: boolean) {
-  const written = writtenButtonsOf(option);
-  const label = written?.kind === "dict" ? "key" : option.value !== null ? "value" : null;
-  const only = sole && written === null;
+  const labelled = option.value !== null;
+  const elements = collectionLiteralOf(option.expression)?.elements;
+  const only = sole && elements === undefined;
   const position = only
     ? "askChoice.only"
-    : written === null
-      ? label !== null
+    : elements === undefined
+      ? labelled
         ? "askChoice.label"
         : "askChoice.option"
-      : label !== null
+      : labelled
         ? "askChoice.labelledElement"
         : "askChoice.element";
-  return (written?.elements ?? [option.expression]).map((given, at) => {
+  return (elements ?? [option.expression]).map((given) => {
     const object = objectOf(given);
     const returned =
-      label === null && object?.properties.some(({ name }) => name.name === "value") !== true;
+      !labelled && object?.properties.some(({ name }) => name.name === "value") !== true;
     const parts = partsAt(object, {
       text: returned ? "askChoice.returnedText" : "askChoice.text",
       value: "askChoice.value",
       background: "askChoice.background",
     });
-    const key = written?.kind === "dict" ? written.keys[at] : undefined;
-    const named = key === undefined ? "" : dictButtonPrefix(key);
-    return button("askChoice", given, [pair(position, given), ...parts], { label, only, named });
+    return button("askChoice", given, [pair(position, given), ...parts], { labelled, only });
   });
 }
 
@@ -223,4 +222,13 @@ function fieldButtons({ subject, value }: WrittenField): readonly WrittenButton[
     fieldButton(field, named),
     ...(options === undefined ? [] : fieldOptionButtons(options.value, false, named)),
   ];
+}
+
+/**
+ * The list or set literal a choice's option is written as, past parentheses, else `null`: V30 §19 makes a button of
+ * each element of a list and each distinct member of a set.
+ */
+export function collectionLiteralOf(option: Expression): ListLiteral | SetLiteral | null {
+  const written = unwrap(option);
+  return written.kind === "listLiteral" || written.kind === "setLiteral" ? written : null;
 }

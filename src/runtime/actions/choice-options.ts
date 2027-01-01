@@ -1,12 +1,8 @@
 import {
   CHOICE_ELEMENT_RULE,
-  CHOICE_ENTRY_RULE,
   CHOICE_OPTION_RULE,
   CHOICE_VALUE_RULE,
-  dictButtonPrefix,
   EMPTY_CHOICE_MESSAGE,
-  LABELLED_DICT_FIX,
-  LABELLED_DICT_RULE,
   onlyOptionRule,
   TOO_MANY_CHOICES_MESSAGE,
 } from "../../choice-rules.js";
@@ -23,14 +19,8 @@ import type { TemporalContext } from "../../temporal.js";
 import { fault } from "../errors.js";
 import { serializableEquals, valueKey } from "../values/serializable-values.js";
 import { describeShownValue } from "../values/value-types.js";
-import type {
-  SerializableRuntimeDict,
-  SerializableRuntimeDictEntry,
-  SerializableRuntimeList,
-  SerializableRuntimeSet,
-  SerializableRuntimeValue,
-} from "../../values/value-shapes.js";
-import { isDict, isList, isObject, isSet } from "../../values/value-predicates.js";
+import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
+import { isList, isObject, isSet } from "../../values/value-predicates.js";
 import { unreturnableChoiceMessage } from "../../choice-values.js";
 import { VALUE_KINDS, valueKindOf } from "../../values/value-kinds.js";
 import { isVisibleScalar } from "../values/value-text.js";
@@ -40,9 +30,9 @@ type SourceSpan = RichSourceSpan | PlanSourceLocation;
 
 /**
  * The buttons of a prepared choice ask, in order: one for each value or choice object, and one for each element of a
- * list option, member of a set option or entry of a dict option, in insertion order. `options` holds what each authored
- * option evaluated to, and `values` the value written before its `:` (or `null`); every button of a list or set option
- * returns that written value, and a dict's button its key. An only option must be a list, set or dict.
+ * list option or member of a set option, in insertion order. `options` holds what each authored option evaluated to,
+ * and `values` the value written before its `:` (or `null`); every button of a list or set option returns that written
+ * value. An only option must be a list or set.
  */
 export function expandChoiceOptions(
   ask: ChoiceAsk,
@@ -53,39 +43,28 @@ export function expandChoiceOptions(
 ): readonly InteractionChoiceOption[] {
   const buttons: InteractionChoiceOption[] = [];
   const [only, second] = options;
-  if (only !== undefined && second === undefined && !isCollection(only))
+  if (only !== undefined && second === undefined && !isList(only) && !isSet(only))
     throw fault("TSR052", `${onlyOptionRule(ask)}, but this is ${describeShownValue(only)}.`, span);
-  const add = (button: () => InteractionChoiceOption) => {
+  const add = (option: SerializableRuntimeValue, value: PreparedInteractionChoiceValue | null) => {
     if (buttons.length === MAX_INTERACTION_OPTION_ENTRIES)
       throw fault("TSR052", TOO_MANY_CHOICES_MESSAGE, span);
-    buttons.push(button());
+    buttons.push(choiceButton(option, value, context, span));
   };
   options.forEach((option, index) => {
     const value = values[index] ?? null;
-    if (!isCollection(option)) {
-      add(() => choiceButton(option, value, context, span));
-      return;
-    }
-    if (isDict(option)) {
-      if (value !== null)
-        throw fault("TSR052", `${LABELLED_DICT_RULE}. ${LABELLED_DICT_FIX}`, span);
-      for (const entry of option.entries) add(() => dictButton(entry, context, span));
+    if (!isList(option) && !isSet(option)) {
+      add(option, value);
       return;
     }
     for (const element of option.items) {
-      if (isCollection(element))
-        throw fault("TSR052", `${CHOICE_ELEMENT_RULE}, not a list, set or dict.`, span);
-      add(() => choiceButton(element, value, context, span));
+      if (isList(element) || isSet(element))
+        throw fault("TSR052", `${CHOICE_ELEMENT_RULE}, not a list or set.`, span);
+      add(element, value);
     }
   });
   if (buttons.length === 0) throw fault("TSR052", EMPTY_CHOICE_MESSAGE, span);
   return buttons;
 }
-
-const isCollection = (
-  value: SerializableRuntimeValue,
-): value is SerializableRuntimeList | SerializableRuntimeSet | SerializableRuntimeDict =>
-  isList(value) || isSet(value) || isDict(value);
 
 /**
  * The position of the button that a `prefill:` value preselects (V30 §19): the first whose value equals it. `null`
@@ -135,35 +114,12 @@ function choiceButton(
 ): InteractionChoiceOption {
   if (!isObject(option) && !isVisibleScalar(option))
     throw fault("TSR052", `${CHOICE_OPTION_RULE}.`, span);
-  const parts = buttonValues("askChoice", option, undefined, span, {
-    label: value === null ? null : "value",
-  });
+  const parts = buttonValues("askChoice", option, undefined, span, { labelled: value !== null });
   const face = buttonFace(parts, span, context);
   if (parts.value !== undefined && !isVisibleScalar(parts.value))
     throw fault("TSR052", `${CHOICE_VALUE_RULE}.`, span);
   const own = parts.value === undefined ? parts.text : parts.value;
   return { ...face, value: value ?? choiceValue(own, span) };
-}
-
-/** The button of a dict's entry (V30 §20): the entry is its text or a button object, and the key what it returns. */
-function dictButton(
-  { key, value: entry }: SerializableRuntimeDictEntry,
-  context: TemporalContext,
-  span: SourceSpan,
-): InteractionChoiceOption {
-  const named = dictButtonPrefix(key);
-  const shown = (value: SerializableRuntimeValue): void => {
-    if (!isVisibleScalar(value))
-      throw fault(
-        "TSR052",
-        `${named}${CHOICE_ENTRY_RULE}, but this is ${describeShownValue(value)}.`,
-        span,
-      );
-  };
-  if (!isObject(entry)) shown(entry);
-  const parts = buttonValues("askChoice", entry, undefined, span, { named, label: "key" });
-  shown(parts.text);
-  return { ...buttonFace(parts, span, context), value: key };
 }
 
 /**
