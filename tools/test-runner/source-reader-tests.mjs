@@ -245,6 +245,10 @@ export const SOURCE_READER_TESTS = {
     what: "each example the playground lists",
     reads: ["examples/playground/"],
   },
+  "language-tooling/ask-names.test.ts": {
+    what: "each string that holds an ask's name, and what chooses it",
+    reads: ["src/"],
+  },
   "language-tooling/language-facts.test.ts": {
     what: "the engine names the accepted syntax's protected-names list holds",
     reads: [],

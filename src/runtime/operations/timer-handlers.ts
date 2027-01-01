@@ -1,3 +1,4 @@
+import { ASK_NAMES } from "../../language-facts.js";
 import type { ProgramFacts } from "../../plan/program-facts.js";
 import { RuntimeFault } from "../errors.js";
 import { sourcePathOf } from "../scopes/activation-validation.js";
@@ -111,7 +112,7 @@ export function checkResumed(
     else
       reachableTimeoutMs(
         resumed.kind === "interaction" && resumed.interactionKind === "form"
-          ? "askForm"
+          ? ASK_NAMES.form
           : "showButton",
         lengthMs,
         at,

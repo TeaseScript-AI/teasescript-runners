@@ -24,12 +24,13 @@ test("a changed path selects each listed test that reads it or is it, and those 
       file.replace(/^dist\/tests\//u, ""),
     );
   const codes = "semantic/diagnostic-codes.test.js";
+  const names = "language-tooling/ask-names.test.js";
   const trace = "runtime/chain/trace-inventory.test.js";
   const durations = "type-core/candidate/type-core-candidate-durations.test.js";
   const rewording = "type-core/candidate/type-core-rewording.test.js";
   assert.deepEqual(
     selected("src/runtime/chain/driver.ts"),
-    ["plan/handle-operations.test.js", ...EVERY, codes, trace].sort(),
+    ["plan/handle-operations.test.js", ...EVERY, codes, names, trace].sort(),
   );
   // (a module of the runtime that the compiler loads, and one of the compiler's that nothing loads but by type)
   for (const path of ["src/runtime/values/operator-rules.ts", "src/diagnostic-codes.ts"])

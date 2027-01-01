@@ -1,3 +1,4 @@
+import { ASK_NAMES } from "../language-facts.js";
 import { parseChild, type ParseTask } from "../parse-continuation.js";
 import type {
   CallExpression,
@@ -462,8 +463,9 @@ function askExpression(
   const keepsArguments = NAMED_ASK_OPTIONS.has(interactionKind);
   const has = (name: string) => named.some((argument) => argument.name.name === name);
   const timeout = named.find((argument) => argument.name.name === "timeout");
+  const ask = ASK_NAMES[interactionKind];
   if (interactionKind === "form" && timeout !== undefined)
-    requireExactDuration(parser, timeout.value, "An askForm timeout");
+    requireExactDuration(parser, timeout.value, `An ${ask} timeout`);
   if (presentation !== null && question === null && !(keepsArguments && has("message")))
     reportQuestionlessPresentation(parser, command, presentation);
   for (const required of requiredAskOptionNames(interactionKind))
@@ -471,8 +473,8 @@ function askExpression(
       parser.reportSpan(
         parserDiagnosticCode.unsupportedInteractionForm,
         interactionKind === "form"
-          ? "askForm needs its fields, as in 'fields: { enabled: false }'."
-          : `askBooleans needs ${required}:, as in 'askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]'.`,
+          ? `${ask} needs its fields, as in 'fields: { enabled: false }'.`
+          : `${ask} needs ${required}:, as in '${ask} "Choose", texts: ["A", "B"], prefill: [true, false]'.`,
         command.span,
       );
   if (question !== null && has("message"))

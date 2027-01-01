@@ -1,5 +1,6 @@
 import type { InteractionExpression } from "../ast.js";
 import { askOptionNames } from "../ask-options.js";
+import { ASK_NAMES } from "../language-facts.js";
 
 /** What a place says to a `=` where `:` belongs after a name. The parser keeps it beside its error (`equalsReports`). */
 export interface EqualsRule {
@@ -66,12 +67,12 @@ const ASK_EXAMPLES: ReadonlyMap<InteractionExpression["interactionKind"], string
   InteractionExpression["interactionKind"],
   string
 >([
-  ["password", 'askPassword "Code?", hint: "Four digits"'],
-  ["booleans", 'askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]'],
-  ["form", 'askForm "About you", fields: { age: 30 }'],
+  ["password", `${ASK_NAMES.password} "Code?", hint: "Four digits"`],
+  ["booleans", `${ASK_NAMES.booleans} "Choose", texts: ["A", "B"], prefill: [true, false]`],
+  ["form", `${ASK_NAMES.form} "About you", fields: { age: 30 }`],
 ]);
 const askExample = (kind: InteractionExpression["interactionKind"]): string =>
-  ASK_EXAMPLES.get(kind) ?? 'askText "Name?", prefill: "Bo"';
+  ASK_EXAMPLES.get(kind) ?? `${ASK_NAMES.text} "Name?", prefill: "Bo"`;
 
 /** What an ask without parentheses says to a `=` after the name of one of its options. */
 export const askEquals = (kind: InteractionExpression["interactionKind"]): EqualsRule =>
