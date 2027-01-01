@@ -11,6 +11,7 @@ import { requestKey } from "../../ask-options.js";
 import { isBlankTextAnswer, numberAnswerText } from "../../interaction-answers.js";
 import { staticChoiceValue, staticVisibleText } from "../../static-evaluation.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
+import { DEFAULT_CHOICE_BUTTONS } from "../../choice-rules.js";
 import { askParts, namedAskArguments, unwrap } from "../../expression-children.js";
 import type { InstructionCompiler, LoweredExpression } from "./compiler.js";
 import {
@@ -31,9 +32,9 @@ import {
 import { planSpan } from "./expression-plans.js";
 
 /**
- * A basic ask says its question, then opens its field, `askChoice` its buttons, and `askBoolean` its two buttons. The
- * question and the options are evaluated once, in written order, before the question is said, so a prefill that asks
- * itself comes first. It is said `instant`, so its field or buttons appear with it (owner decision on #829, 2026-10-11).
+ * An ask says its question, then opens its field or its buttons. The question and the options are evaluated once, in
+ * written order, before the question is said, so a prefill that asks itself comes first. It is said `instant`, so its
+ * field or buttons appear with it (owner decision on #829, 2026-10-11).
  */
 export function* lowerInteractionTask(
   compiler: InstructionCompiler,
@@ -59,9 +60,6 @@ export function* lowerInteractionTask(
       });
     return emitResultInteraction(compiler, expression.speaker?.name ?? null, ui, expression.span);
   }
-  if (expression.interactionKind === "boolean")
-    return yield* compileChild(lowerAskBooleanTask(compiler, expression));
-
   const speakerTemporary = prepareInteractionSpeaker(
     compiler,
     expression.speaker?.name ?? null,
@@ -70,15 +68,19 @@ export function* lowerInteractionTask(
   const { options, hint, prefill } = yield* compileChild(
     lowerAskPartsTask(compiler, expression, speakerTemporary),
   );
+  const yesNo = expression.interactionKind === "boolean";
   const preparedUi: ResultUi<PreparedInteractionUiPayload> =
-    expression.interactionKind === "choice"
+    yesNo || expression.interactionKind === "choice"
       ? {
           kind: "choice",
-          optionsTemporary: options!,
-          values: expression.options.map((option) =>
-            option.value === null ? null : authoredChoiceValue(option.value),
-          ),
+          optionsTemporary: options ?? defaultButtons(compiler, expression.span),
+          values: yesNo
+            ? DEFAULT_CHOICE_BUTTONS.map(({ value }) => value)
+            : expression.options.map((option) =>
+                option.value === null ? null : authoredChoiceValue(option.value),
+              ),
           ...(prefill === null ? {} : { prefillTemporary: prefill }),
+          ...(prefill !== null && yesNo ? { booleanPrefill: true as const } : {}),
           accessibleName: { kind: "localizedDefault", key: "chooseOption" },
         }
       : fieldUi(expression.interactionKind, {
@@ -97,6 +99,18 @@ export function* lowerInteractionTask(
     expression.span,
   );
   return lowered;
+}
+
+/** The temporary that holds the texts of the default yes/no buttons. */
+function defaultButtons(compiler: InstructionCompiler, at: SourceSpan): number {
+  const span = planSpan(at);
+  const elements = DEFAULT_CHOICE_BUTTONS.map(({ text }): ExpressionPlan => ({
+    kind: "literal",
+    value: text,
+    span,
+  }));
+  const plan: ExpressionPlan = { kind: "list", elements, span };
+  return materializeDedicatedInteractionValue(compiler, { plan, temporaryIds: [] }, at).temporaryId;
 }
 
 /**
@@ -189,83 +203,7 @@ function* lowerFormTask(
   return lowered;
 }
 
-/**
- * `askBoolean` with an operand only known at runtime, or with its question named `message:`: like a form, its
- * arguments are evaluated in written order into one object, from which it says its question. Its two buttons,
- * `yesText:` (default "Yes") returning `true` and `noText:` (default "No") returning `false`, then open as an
- * `askChoice` of two choice objects.
- */
-function* lowerAskBooleanTask(
-  compiler: InstructionCompiler,
-  expression: InteractionExpression,
-): CompileTask<LoweredExpression> {
-  const span = planSpan(expression.span);
-  const { speakerTemporary, requestTemporary } = yield* compileChild(
-    prepareAskRequestTask(compiler, expression),
-  );
-  const written = new Set(expression.formArguments.map((argument) => argument.name.name));
-  const request: ExpressionPlan = { kind: "temporary", temporaryId: requestTemporary, span };
-  const button = (name: string, value: boolean): ExpressionPlan => ({
-    kind: "object",
-    properties: [
-      {
-        name: "text",
-        value: written.has(name)
-          ? { kind: "property", object: request, name, span }
-          : { kind: "literal", value: ASK_BOOLEAN_TEXTS[name]!, span },
-        span,
-      },
-      { name: "value", value: { kind: "literal", value, span }, span },
-    ],
-    span,
-  });
-  const optionsTemporary = compiler.allocateTemporary();
-  compiler.instructions.push({
-    kind: "storeTemporary",
-    temporaryId: optionsTemporary,
-    value: { kind: "list", elements: [button("yesText", true), button("noText", false)], span },
-    expectBoolean: false,
-    span,
-  });
-  // `prefill:` preselects the button whose value it is.
-  let prefillTemporary: number | undefined;
-  if (written.has("prefill")) {
-    prefillTemporary = compiler.allocateTemporary();
-    compiler.instructions.push({
-      kind: "storeTemporary",
-      temporaryId: prefillTemporary,
-      value: { kind: "property", object: request, name: "prefill", span },
-      expectBoolean: false,
-      span,
-    });
-  }
-  compiler.emitTemporaryCleanup([requestTemporary], expression.span);
-  const lowered = emitPreparedResultInteraction(
-    compiler,
-    speakerTemporary,
-    {
-      kind: "choice",
-      optionsTemporary,
-      values: [null, null],
-      ...(prefillTemporary === undefined
-        ? {}
-        : { prefillTemporary, booleanPrefill: true as const }),
-      accessibleName: { kind: "localizedDefault", key: "chooseOption" },
-    },
-    expression.span,
-  );
-  compiler.emitTemporaryCleanup(
-    [
-      speakerTemporary,
-      optionsTemporary,
-      ...(prefillTemporary === undefined ? [] : [prefillTemporary]),
-    ],
-    expression.span,
-  );
-  return lowered;
-}
-
-/** The request of `askForm`, `askBoolean`, or `askBooleans`: its question, as `message`, and its named arguments. */
+/** The request of `askForm` or `askBooleans`: its question, as `message`, and its named arguments. */
 function prepareAskRequestTask(
   compiler: InstructionCompiler,
   expression: InteractionExpression,
@@ -390,10 +328,10 @@ export function* lowerAskImageTask(
   return lowered;
 }
 
-/** The value written before `:` in a choice option: an identifier is text, a numeric literal a number. */
+/** The value written before `:` in a choice option: an identifier is text, a literal its number, `true` or `false`. */
 function authoredChoiceValue(
   value: NonNullable<InteractionExpression["options"][number]["value"]>,
-): string | number {
+): string | number | boolean {
   return value.kind === "identifier" ? value.name : Object.is(value.value, -0) ? 0 : value.value;
 }
 
@@ -429,9 +367,6 @@ function staticInteractionPrefill(expression: InteractionExpression): string | u
       : undefined;
   return text === undefined || isBlankTextAnswer(text) ? undefined : text;
 }
-
-/** The texts of the `askBoolean` buttons without `yesText:` or `noText:` (V30 §20). */
-const ASK_BOOLEAN_TEXTS: Readonly<Record<string, string>> = { yesText: "Yes", noText: "No" };
 
 type AskKind = InteractionExpression["interactionKind"];
 
@@ -487,32 +422,21 @@ function staticInteractionUi(
   if (expression.interactionKind === "form" || expression.interactionKind === "booleans")
     return undefined;
   if (expression.interactionKind === "boolean") {
-    // A question written as `message:` is said from the prepared arguments.
-    if (expression.formArguments.some((argument) => argument.name.name === "message"))
-      return undefined;
-    const options: InteractionChoiceOption[] = [];
-    for (const [name, value] of [
-      ["yesText", true],
-      ["noText", false],
-    ] as const) {
-      const written = expression.formArguments.find((argument) => argument.name.name === name);
-      const text =
-        written === undefined ? ASK_BOOLEAN_TEXTS[name]! : staticVisibleText(written.value);
-      if (text === undefined) return undefined;
-      options.push({ text, value });
-    }
-    // A literal `prefill:` preselects its button: Yes for `true`, No for `false`.
-    const prefill = expression.formArguments.find((argument) => argument.name.name === "prefill");
-    const preselected = prefill === undefined ? undefined : unwrap(prefill.value);
-    if (preselected !== undefined && preselected.kind !== "booleanLiteral") return undefined;
+    // A literal `prefill:` preselects its button.
+    const prefill = expression.prefill === null ? null : unwrap(expression.prefill);
+    if (prefill !== null && prefill.kind !== "booleanLiteral") return undefined;
     return {
       kind: "choice",
-      options,
-      ...(preselected === undefined ? {} : { preselected: preselected.value ? 0 : 1 }),
+      options: DEFAULT_CHOICE_BUTTONS,
+      ...(prefill === null
+        ? {}
+        : {
+            preselected: DEFAULT_CHOICE_BUTTONS.findIndex(({ value }) => value === prefill.value),
+          }),
       accessibleName: { kind: "localizedDefault", key: "chooseOption" },
     };
   }
-  // A choice with `prefill:` finds its preselected button when it opens.
+  // A choice with options and `prefill:` finds its preselected button when it opens.
   if (expression.interactionKind === "choice" && expression.prefill !== null) return undefined;
   if (expression.interactionKind !== "choice") {
     const hint = expression.hint === null ? null : staticVisibleText(expression.hint);

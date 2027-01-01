@@ -1093,10 +1093,11 @@ async function startedAt(bridge: PlayerBridge, script: string): Promise<PlayerSe
 const SCRIPT_NAMES = ["no lock", "locks", "locks and encrypts"] as const;
 /** Each script pauses at a choice before its lock step, so no service runs one. */
 const PRELOAD_SCRIPTS: Record<(typeof SCRIPT_NAMES)[number], string> = {
-  "no lock": 'let pick = askChoice "Go"\nexit',
-  locks: 'let pick = askChoice "Go"\nsay decryptText("x", password: "p", default: "closed")\nexit',
+  "no lock": 'let pick = askChoice ["Go"]\nexit',
+  locks:
+    'let pick = askChoice ["Go"]\nsay decryptText("x", password: "p", default: "closed")\nexit',
   "locks and encrypts":
-    'let pick = askChoice "Go"\nlet locked = encryptText("x", password: "p", publicKey: false, timeLock: false)\nexit',
+    'let pick = askChoice ["Go"]\nlet locked = encryptText("x", password: "p", publicKey: false, timeLock: false)\nexit',
 };
 // A Worker is given the builds served when it is constructed.
 before(() => serveScripts(...Object.values(PRELOAD_SCRIPTS)));

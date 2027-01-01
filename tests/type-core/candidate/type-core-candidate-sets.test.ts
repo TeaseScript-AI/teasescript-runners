@@ -113,11 +113,7 @@ const ROWS: readonly (readonly [string, string, Answer])[] = [
     `let x = askChoice set[${Array.from({ length: 4097 }, (_, at) => at + 1).join(", ")}]`,
     error("TSV029", 1),
   ],
-  [
-    "a choice object without its text",
-    "let x = askChoice set[{value: 1}]",
-    refused("an operand its instruction does not take"),
-  ],
+  ["a choice object without its text", "let x = askChoice set[{value: 1}]", error("TSV029", 1)],
   [
     "a labelled choice of an object whose text is not shown",
     "let o = {text: [1]} | let x = askChoice k: set[o]",

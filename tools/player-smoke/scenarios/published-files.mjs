@@ -36,7 +36,7 @@ counted()
 call "rooms/hall.tease"
 call "rooms/hall.tease"
 let doors = ["hall"]
-let door = askChoice "Open"
+let door = askChoice ["Open"]
 say doors[doors.length + 5], instant
 exit
 `,

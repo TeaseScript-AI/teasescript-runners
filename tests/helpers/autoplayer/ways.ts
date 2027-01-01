@@ -184,8 +184,7 @@ function payloadFor(world: World, act: Act, payload: Payload): Payload {
     case "close":
       return only("close");
     case "press": {
-      const here =
-        ui?.kind === "button" ? ui.buttonLabel : ui?.kind === "popup" ? ui.buttonText : null;
+      const here = ui?.kind === "button" ? ui.text : ui?.kind === "popup" ? ui.buttonText : null;
       wanted(here === act.button.text, `the button says ${here}`);
       return only("activate");
     }

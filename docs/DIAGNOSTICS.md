@@ -544,7 +544,7 @@ field ends the list before that, also inside brackets.
 | `TSV025` | Default that uses a later parameter | error | name pass |
 | `TSV026` | Assignment to a function | error | name pass |
 | `TSV028` | Function, built-in or enum used as a value | error | name pass |
-| `TSV029` | Invalid choice | error | type checker |
+| `TSV029` | Invalid choice or button | error | type checker |
 | `TSV032` | Blocking command in a parameter default | error | name pass |
 | `TSV033` | Invalid timer or handler return | error | name pass |
 | `TSV034` | Invalid timer handle member | error | type checker, runtime |

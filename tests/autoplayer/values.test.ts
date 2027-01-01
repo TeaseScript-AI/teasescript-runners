@@ -173,7 +173,7 @@ test("plays the way of a wrong value again, and finds one that only another valu
     `let data = fromJson("[1]", default: [])
 let n = 1
 if data[0] is boolean {
-  let door = askChoice "Enter"
+  let door = askChoice ["Enter"]
   let die = randomInteger(1..=6)
   n = 4242
 } else {
@@ -200,7 +200,7 @@ exit`,
     /FOUND value .*, after GOD put true into `\[\]` of what main\.tease:1 reads/u,
   );
   const [step] = outside.findings[0]!.steps;
-  assert.equal(step!.line, 'main.tease: let door = askChoice "Enter"');
+  assert.equal(step!.line, 'main.tease: let door = askChoice ["Enter"]');
   assert.deepEqual(
     step!.draws.map((drawn) => [drawn!.kind, drawn!.line]),
     [["number", "main.tease: let die = randomInteger(1..=6)"]],
@@ -241,7 +241,7 @@ exit`,
 
 test("tells of a value from outside which part GOD had changed, so that a player finds the same by hand", async () => {
   const lines = (reads: string, when: string): string =>
-    `${reads}\nlet n = 1\nlet go = askChoice "Go"\nif ${when} == "red" { n = 4242 }\nlet copy = data\nsay "\${n}"\nexit`;
+    `${reads}\nlet n = 1\nlet go = askChoice ["Go"]\nif ${when} == "red" { n = 4242 }\nlet copy = data\nsay "\${n}"\nexit`;
   const json = (data: string): string =>
     `let data = fromJson(${JSON.stringify(data)}, default: [])`;
   const stored =
@@ -318,7 +318,7 @@ test("knows which of the lines that read alike left a wrong value", async () => 
 });
 
 test("knows a wrong value again wherever its way now shows it, and calls it gone or the same only at that very look", async () => {
-  const [ask, more] = ['let first = askChoice "One"', 'let second = askChoice "Two"'];
+  const [ask, more] = ['let first = askChoice ["One"]', 'let second = askChoice ["Two"]'];
   const read = ["let n = 4242", 'say "${n}"'];
   const all = (...lines: string[]) => [...lines, "exit"].join("\n");
   const tell = (...lines: string[]) =>
@@ -362,7 +362,7 @@ test("knows a wrong value again wherever its way now shows it, and calls it gone
     [
       "the last answer no longer fits",
       all(ask, more, ...read),
-      all(ask, ...read, 'let second = askChoice "Three"'),
+      all(ask, ...read, 'let second = askChoice ["Three"]'),
       ["known", "unsure"],
       "like",
     ],
@@ -504,7 +504,7 @@ test("asks a lost save and a wrong value on one way each of its own watch", asyn
     },
   );
   const lines =
-    'let first = askChoice "One"\nlet n = 4242\nlet kept = 535353\nsay "${n}"\nwait 1 s\nexit';
+    'let first = askChoice ["One"]\nlet n = 4242\nlet kept = 535353\nsay "${n}"\nwait 1 s\nexit';
   const from = await played(lines, 5);
   assert.deepEqual([...new Set(from.findings.map(({ kind }) => kind))].sort(), ["save", "value"]);
   const again = await played(lines, 0, { earlier: from });
@@ -514,7 +514,7 @@ test("asks a lost save and a wrong value on one way each of its own watch", asyn
 test("the checker refuses a wrong value that was not left there, then, by those calls or of that kind", async () => {
   const lines = [
     'function tell(count) { say "${count}" }',
-    'let first = askChoice "One"',
+    'let first = askChoice ["One"]',
     "tell(1)",
     "tell(4242)",
     "exit",

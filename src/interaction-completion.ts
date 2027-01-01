@@ -75,7 +75,7 @@ export function resolveAnswer(
   }
   if (action.interactionKind === "button") {
     return payload.kind === "activate" && action.ui.kind === "button"
-      ? { ok: true, result: null, transcriptText: action.ui.buttonLabel }
+      ? { ok: true, result: null, transcriptText: action.ui.text }
       : { ok: false, message: "Button completion requires activation only." };
   }
   if (action.interactionKind === "popup") {
@@ -243,7 +243,7 @@ export function routeComposerText(
   submittedText: string,
 ): ComposerRoute | null {
   if (action?.ui.kind === "button") {
-    return submittedText !== "" && submittedText === action.ui.buttonLabel
+    return submittedText !== "" && submittedText === action.ui.text
       ? { kind: "complete", payload: { kind: "activate" } }
       : null;
   }

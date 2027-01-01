@@ -279,7 +279,7 @@ export function parseAssignmentOrExpressionStatement(
           : (statementStartMessage(parser.tokens, start) ?? UNKNOWN_STATEMENT),
         expression.span,
       );
-      // `yes` in `[askBoolean "Ready?",` with `yes:` below it, whose name the line above has reported.
+      // `yes` in `[askForm "Ready?",` with `yes:` below it, whose name the line above has reported.
       if (parser.shared.unknownNames.has(expression.span.start.offset))
         parser.shared.followUps.add(parser.diagnostics.at(-1)!);
       parser.synchronizeStatement();

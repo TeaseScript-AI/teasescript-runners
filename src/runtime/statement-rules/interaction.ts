@@ -76,11 +76,8 @@ import {
   isTime,
 } from "../../values/value-predicates.js";
 import { fieldText } from "../values/value-text.js";
-import {
-  backgroundColor,
-  expandChoiceOptions,
-  preselectedChoice,
-} from "../actions/choice-options.js";
+import { expandChoiceOptions, preselectedChoice } from "../actions/choice-options.js";
+import { buttonFace, buttonValues } from "../actions/buttons.js";
 import { cloneInteractionChoiceValue } from "../../choice-values.js";
 import { describeValue } from "../../values/value-kinds.js";
 import { durationFix } from "./support.js";
@@ -329,14 +326,19 @@ function materializeInteractionUi(
   let prose: string | undefined;
   let warning: MaterializedInteractionUi["warning"];
   if (prepared.kind === "button") {
-    ui = {
-      kind: "button",
-      buttonLabel: readText(prepared.buttonLabelTemporary),
-      ...(prepared.backgroundTemporary === undefined
-        ? {}
-        : { background: backgroundColor(read(prepared.backgroundTemporary).value, span) }),
-      accessibleName: prepared.accessibleName,
-    };
+    const beside = prepared.backgroundTemporary;
+    const face = buttonFace(
+      buttonValues(
+        "showButton",
+        readValue(prepared.textTemporary),
+        beside === undefined ? undefined : readValue(beside),
+        span,
+      ),
+      span,
+      temporalContext,
+    );
+    stagedWrites.push({ temporaryId: prepared.textTemporary, value: face.text });
+    ui = { kind: "button", ...face, accessibleName: prepared.accessibleName };
   } else if (prepared.kind === "popup") {
     ui = {
       kind: "popup",
@@ -465,13 +467,13 @@ function materializeInteractionUi(
     const options = expandChoiceOptions(source.value.items, prepared.values, temporalContext, span);
     let preselected: number | null | undefined = null;
     if (prepared.prefillTemporary !== undefined && prepared.booleanPrefill === true) {
-      // askBoolean: true or false preselects its button, and null or blank text none, as for an ask's prefill (V30 §20).
+      // Yes/no buttons: true or false preselects its button, and null or blank text none, as for an ask's prefill.
       const prefill = read(prepared.prefillTemporary).value;
       if (typeof prefill === "boolean") preselected = preselectedChoice(options, prefill);
       else if (prefill !== null && !(typeof prefill === "string" && isBlankTextAnswer(prefill)))
         throw fault(
           "TSR052",
-          `The prefill of askBoolean must be true or false, not ${describeValue(prefill)}.`,
+          `The prefill of the default yes/no buttons must be true or false, not ${describeValue(prefill)}.`,
           span,
         );
     } else if (prepared.prefillTemporary !== undefined) {
@@ -673,7 +675,7 @@ function temporalPrefill(
 function assertInteractionUiLimits(ui: InteractionUiPayload, span: SourceSpan): void {
   const strings: string[] = [];
   if (ui.accessibleName.kind === "text") strings.push(ui.accessibleName.text);
-  if (ui.kind === "button") strings.push(ui.buttonLabel);
+  if (ui.kind === "button") strings.push(ui.text);
   else if (ui.kind === "popup") strings.push(ui.message, ui.buttonText);
   // The exported text, and the text an import starts with, may be as long as any text.
   else if (ui.kind === "export") strings.push(ui.title, ui.fileName);
@@ -755,7 +757,7 @@ function cloneInteractionUi(
   if (ui.kind === "button")
     return {
       kind: "button",
-      buttonLabel: ui.buttonLabel,
+      text: ui.text,
       ...(ui.background === undefined ? {} : { background: ui.background }),
       accessibleName,
     };

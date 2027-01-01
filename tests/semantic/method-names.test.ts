@@ -122,7 +122,7 @@ test("a method on a property of the contextual speaker runs as on the speaker's 
   ]);
   const button = result.session.view().foregroundAction;
   assert.ok(button?.kind === "interaction" && button.ui.kind === "button");
-  assert.equal(button.ui.buttonLabel, "MISTRESS");
+  assert.equal(button.ui.text, "MISTRESS");
 });
 
 test("the contextual speaker is a method receiver in timer and button blocks and in a pacing", () => {
