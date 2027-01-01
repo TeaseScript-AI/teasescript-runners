@@ -2,36 +2,57 @@
 // before it (#9049). Each by the form of the block, the statement around it and a second mistake in the block, below or
 // above it, or none; each with the blocks' `{` on their line and on lines of their own.
 
-/** A value or a line: wrong, right. */
+/** What is missing at the end of a value, where its line ends or its next word starts. */
+const lacksCloser = (wrong, behind) => ({
+  code: "TSP017",
+  at: wrong.length + /^[ )]?/u.exec(behind)[0].length,
+});
+/** A value or a line: wrong, right, its errors. */
 const NUMBER = [
-  ["max(1 2)", "max(1, 2)"],
-  ["max(1, )", "max(1, 0)"],
-  ["max(1, 2]", "max(1, 2)"],
-  ["(1 + 2", "(1 + 2)"],
-  ["[max(1, 2, 3].length", "[max(1, 2), 3].length"],
+  ["max(1 2)", "max(1, 2)", { code: "TSP017", at: 6 }],
+  ["max(1, )", "max(1, 0)", { code: "TSP012", at: 7 }],
+  ["max(1, 2]", "max(1, 2)", { code: "TSP017", at: 8 }],
+  ["(1 + 2", "(1 + 2)", lacksCloser],
+  ["[max(1, 2, 3].length", "[max(1, 2), 3].length", { code: "TSP017", at: 12 }],
 ];
 const CONDITION = [
-  ['((askForm "Q?", yes: { y: 1 }).y > 0)', '((askForm "Q?", fields: { y: 1 }).y > 0)'],
-  ["(true]", "(true)"],
-  ["(max(1 2) > 0)", "(max(1, 2) > 0)"],
-  ["(max(1, 2 > 0)", "(max(1, 2) > 0)"],
-  ["({low: , high: 6}.low == 1)", "({low: 0, high: 6}.low == 1)"],
-  ["({low = 1, high: 6}.low == 1)", "({low: 1, high: 6}.low == 1)"],
+  [
+    '((askForm "Q?", yes: { y: 1 }).y > 0)',
+    '((askForm "Q?", fields: { y: 1 }).y > 0)',
+    // (at the option, and at the call, which needs its fields)
+    [
+      { code: "TSP032", at: 16 },
+      { code: "TSP032", at: 2 },
+    ],
+  ],
+  ["(true]", "(true)", { code: "TSP017", at: 5 }],
+  ["(max(1 2) > 0)", "(max(1, 2) > 0)", { code: "TSP017", at: 7 }],
+  ["(max(1, 2 > 0)", "(max(1, 2) > 0)", lacksCloser],
+  ["({low: , high: 6}.low == 1)", "({low: 0, high: 6}.low == 1)", { code: "TSP012", at: 7 }],
+  ["({low = 1, high: 6}.low == 1)", "({low: 1, high: 6}.low == 1)", { code: "TSP005", at: 6 }],
 ];
 const LIST = [
-  ["[1 2]", "[1, 2]"],
-  ["[1, 2", "[1, 2]"],
-  ["[1, 2)", "[1, 2]"],
-  ["[max(1, ), 2]", "[max(1, 0), 2]"],
+  ["[1 2]", "[1, 2]", { code: "TSP017", at: 3 }],
+  ["[1, 2", "[1, 2]", lacksCloser],
+  ["[1, 2)", "[1, 2]", { code: "TSP017", at: 5 }],
+  ["[max(1, ), 2]", "[max(1, 0), 2]", { code: "TSP012", at: 8 }],
 ];
 const LINE = [
-  ["let t = {low: , high: 6}", "let t = {low: 0, high: 6}"],
-  ["let t = {low = 1, high: 6}", "let t = {low: 1, high: 6}"],
-  ["let t = [1 2]", "let t = [1, 2]"],
-  ["let t = [1, 2)", "let t = [1, 2]"],
-  ["let t = [1, 2", "let t = [1, 2]"],
-  ['let t = (askText "N?", nam: "x")', 'let t = (askText "N?", hint: "x")'],
-  ["let t = {\n  low: 1\n  high: 6\n}", "let t = {\n  low: 1,\n  high: 6\n}"],
+  ["let t = {low: , high: 6}", "let t = {low: 0, high: 6}", { code: "TSP012", at: 14 }],
+  ["let t = {low = 1, high: 6}", "let t = {low: 1, high: 6}", { code: "TSP005", at: 13 }],
+  ["let t = [1 2]", "let t = [1, 2]", { code: "TSP017", at: 11 }],
+  ["let t = [1, 2)", "let t = [1, 2]", { code: "TSP017", at: 13 }],
+  ["let t = [1, 2", "let t = [1, 2]", lacksCloser],
+  [
+    'let t = (askText "N?", nam: "x")',
+    'let t = (askText "N?", hint: "x")',
+    { code: "TSP032", at: 23 },
+  ],
+  [
+    "let t = {\n  low: 1\n  high: 6\n}",
+    "let t = {\n  low: 1,\n  high: 6\n}",
+    { code: "TSP017", at: 18 },
+  ],
 ];
 const S = '  say "a"\n#';
 /** `<` is the `{` of a block, `#` where a second mistake may stand in it, `@` the value or line with the mistake. */
@@ -87,24 +108,37 @@ const AROUND = {
   case: 'switch 1<\ncase 1<\n%\n}\ndefault<\n  say "q"\n}\n}',
   deep: "if true<\nrepeat 2<\n%\n}\n}",
 };
-const SECOND = [
-  "wait",
-  "let = 42",
-  "say",
-  "score + 1",
-  "goto",
-  "let v = [1 2]",
-  "f(1",
-  "let w = {a: }",
-  "a b",
-  "x =",
-  "let o = {a: 1, b: 2",
-  'if (1 + 2 == 3<\n  say "y"\n}',
-  "if true<\n  wait\n}",
-  "}",
-];
+/** A second mistake with its errors, which may depend on where it stands. */
+const SECOND = {
+  wait: { code: "TSP012", at: 4 },
+  "let = 42": { code: "TSP013", at: 4 },
+  say: { code: "TSP006", at: 3 },
+  "score + 1": { code: "TSP016", at: 0 },
+  goto: { code: "TSP039", at: 4 },
+  "let v = [1 2]": { code: "TSP017", at: 11 },
+  "f(1": { code: "TSP017", at: 3 },
+  "let w = {a: }": { code: "TSP012", at: 12 },
+  "a b": { code: "TSP001", at: 0 },
+  "x =": (place, { noValue }) => noValue(place),
+  "let o = {a: 1, b: 2": (place, { unclosed }) => unclosed(place),
+  // (at the next word, or at the end of the line)
+  'if (1 + 2 == 3<\n  say "y"\n}': ({ isOwnLine }) => ({ code: "TSP017", at: isOwnLine ? 14 : 15 }),
+  "if true<\n  wait\n}": { code: "TSP012", at: 16 },
+  "}": (place, { spare }) => spare(place, [{ code: "TSP001", at: 0 }]),
+};
 
-export default function* heads(mistake) {
+/** The errors `told` names, which may depend on the `place`. */
+const at = (told, ...place) => (typeof told === "function" ? told(...place) : told);
+/** Where the second mistake `second` stands in the script `whole`, at the `§`. */
+const placeOf = (second, { around, where, brace, whole, right }) => ({
+  around,
+  isInBlock: around !== "file" || where === "inside",
+  isOwnLine: brace === "\n{",
+  length: second.length,
+  behind: whole.slice(whole.indexOf("§") + 1).replace("@", () => right),
+});
+
+export default function* heads(mistake, errorsOf) {
   for (const [layout, brace] of [
     ["on its own line", "\n{"],
     ["on the line", " {"],
@@ -112,10 +146,10 @@ export default function* heads(mistake) {
     for (const [form, [values, text]] of Object.entries(FORMS))
       for (const [around, wrap] of Object.entries(AROUND)) {
         if (form.includes("function") && around !== "file") continue;
-        for (const second of ["", ...SECOND])
+        for (const [second, told] of Object.entries({ "": undefined, ...SECOND }))
           for (const where of second === "" ? ["alone"] : ["inside", "below", "above"]) {
             if (where === "inside" && !text.includes("#")) continue;
-            for (const [wrong, right] of values) {
+            for (const [wrong, right, named] of values) {
               // (above a `}` too many, a list or an object that is not closed is closed by it: one `}` for the closer)
               if (second === "}" && /^let t = (?:\[1, 2|\{.*[^}])$/u.test(wrong)) continue;
               const inside = text.replace("#", where === "inside" ? "§\n" : "");
@@ -124,15 +158,18 @@ export default function* heads(mistake) {
               const first = mistake({
                 right,
                 wrong,
-                // (in the value, or at the end of its line, where a closer is missing)
-                told: ({ at }) => at >= -1 && at <= wrong.length + 1,
+                told: at(named, wrong, whole.slice(whole.indexOf("@") + 1)),
               });
+              const place = placeOf(second, { around, where, brace, whole, right });
+              const errors = at(told, place, errorsOf);
               yield {
                 group: `${layout}, ${second === "" ? "one mistake" : `two mistakes, the second ${where}`}`,
                 name: `${form} in ${around}: ${wrong}${second === "" ? "" : `; ${where}: ${second}`}`,
                 script: whole
                   .replace("@", () => first)
-                  .replace("§", () => mistake({ right: "", wrong: second.replaceAll("<", brace) })),
+                  .replace("§", () =>
+                    mistake({ right: "", wrong: second.replaceAll("<", brace), told: errors }),
+                  ),
               };
             }
           }

@@ -62,6 +62,17 @@ const OTHER = {
   spare: 'say "x" }',
   text: 'say "x',
 };
+/** The errors of each of these, but for the `}` of `spare`. */
+const TOLD = {
+  comma: { code: "TSP017", at: 11 },
+  equals: { code: "TSP005", at: 12 },
+  name: { code: "TSP013", at: 4 },
+  closer: { code: "TSP017", at: 16 },
+  kind: { code: "TSP017", at: 13 },
+  lost: { code: "TSP018", at: 0 },
+  doubled: { code: "TSP001", at: 0 },
+  text: { code: "TSL003", at: 4 },
+};
 /** What stands below a play block that begins with a call; `~` is before a mistake. */
 const BELOW = {
   nothing: "",
@@ -77,6 +88,15 @@ const BELOW = {
   object: "\nlet at = { at: 1 }",
   index: "\n~at [1]",
 };
+/** The error of each mistake there, where no block is open around it. */
+const TOLD_BELOW = {
+  bare: { code: "TSP001", at: 0 },
+  brace: { code: "TSP001", at: 0 },
+  callBrace: { code: "TSP001", at: 0 },
+  cue: { code: "TSP001", at: 0 },
+  grouped: { code: "TSP002", at: 9 },
+  index: { code: "TSP016", at: 0 },
+};
 const CALLS = ["at (3 s)", "at(3 s)", "beforeEnd (2 s)", "finish()", "at (1 s\n    + 2 s)"];
 const BLOCKS = [
   ...Object.values(HEADS),
@@ -87,17 +107,52 @@ const BLOCKS = [
 ];
 
 const whole = (block) => `let pos = 4 s\n${block}\nexit\n`;
+/** What stands behind a play block in the script, which `text` follows there. */
+const behindBlock = (wrap, text = "") => whole(wrap(`‹${text}`)).split("‹")[1];
 
-export default function* firstCue(mistake) {
-  const otherOf = (name, by, behind) => {
+/** The errors of the `}` too many of `spare`, `where` a second mistake stands in or beside a play block. */
+const toldOfSpare = (where, around, wrap, spare) =>
+  spare(
+    {
+      around,
+      isInBlock: around !== "file" || where.startsWith("in "),
+      behind: `}${behindBlock(wrap)}`,
+    },
+    [{ code: "TSP002", at: 8 }],
+  );
+
+/** The same in a block that begins with a call, above the `lines` of `BELOW`. */
+function toldOfSpareAbove(lines, around, wrap, spare) {
+  const rest = behindBlock(wrap, lines.replace("~", ""));
+  if (around === "file") return [{ code: "TSP001", rest: `}${rest}` }];
+  const errors = spare({ around, isInBlock: true, behind: rest });
+  // (a right line below then stands in the `switch` itself)
+  return around === "case" && /^\n[^~]/u.test(lines)
+    ? [...errors, { code: "TSP038", rest: rest.trimStart() }]
+    : errors;
+}
+
+/** The errors of the mistake `below` the block, which a `}` too many in it `isClosed`, and the statement around it. */
+function toldBelow(below, { around, isClosed, behind }, spare) {
+  const isBrace = below === "brace" || below === "callBrace";
+  if (isClosed && around === "case")
+    return isBrace ? { code: "TSP001", rest: behind.trimStart() } : { code: "TSP038", at: 0 };
+  const own = TOLD_BELOW[below];
+  const place = { around, isInBlock: around !== "file" && !isClosed, behind };
+  if (isBrace) return spare(place, [own]);
+  // (the `}` of a cue that no play block holds is one too many)
+  return below === "cue" || below === "grouped" ? [own, ...spare(place, [])] : own;
+}
+
+export default function* firstCue(mistake, { spare }) {
+  const otherOf = (name, by, behind, spareTold) => {
     const text = indented(OTHER[name], by);
+    const told = { ...TOLD, spare: spareTold }[name];
     if (name === "lost" || name === "doubled") {
-      const [right, wrong, code, at] =
-        name === "lost" ? [" {", "", "TSP018", 0] : ["", "{", "TSP001", 0];
-      const told = (error) => error.code === code && error.at === at;
+      const [right, wrong] = name === "lost" ? [" {", ""] : ["", "{"];
       return `${text.replace("~", () => mistake({ right, wrong, told }))}${behind}`;
     }
-    return `${mistake({ right: "", wrong: text })}${behind}`;
+    return `${mistake({ right: "", wrong: text, told })}${behind}`;
   };
   for (const [head, open] of Object.entries(HEADS))
     for (const [cue, position] of Object.entries(CUES))
@@ -115,7 +170,9 @@ export default function* firstCue(mistake) {
                 ["above", "in the body", "in the next cue", "below"].map((at) => [each, at]),
               ),
             ]) {
-              const put = (at, by, behind) => (at === where ? otherOf(other, by, behind) : "");
+              const spareTold = toldOfSpare(where, around, wrap, spare);
+              const put = (at, by, behind) =>
+                at === where ? otherOf(other, by, behind, spareTold) : "";
               const lost = mistake({
                 right: " {",
                 wrong: "",
@@ -146,9 +203,15 @@ export default function* firstCue(mistake) {
         for (const [below, lines] of Object.entries(BELOW))
           for (const [around, wrap] of Object.entries(AROUND))
             for (const other of [undefined, ...Object.keys(OTHER)]) {
-              const second = other === undefined ? "" : `\n  ${otherOf(other, "  ", "")}`;
               const [behind, wrong] = lines.split("~");
-              const third = wrong === undefined ? "" : mistake({ right: "", wrong });
+              const spareTold = toldOfSpareAbove(lines, around, wrap, spare);
+              const second =
+                other === undefined ? "" : `\n  ${otherOf(other, "  ", "", spareTold)}`;
+              const place = { around, isClosed: other === "spare", behind: behindBlock(wrap) };
+              const third =
+                wrong === undefined
+                  ? ""
+                  : mistake({ right: "", wrong, told: toldBelow(below, place, spare) });
               yield {
                 group: `a call, ${below === "cue" || below === "grouped" ? "a cue" : "no cue"} below`,
                 name: `${open} ${call}, ${body}, below ${below} in ${around}${other === undefined ? "" : `; ${other}`}`,

@@ -1,11 +1,11 @@
 // What a job of `crossing` (`crossing.mjs`) runs, given to it through `--in`, so that it needs nothing of the trees but
 // their `dist/`:
 //
-//   node crossing-play.mjs --play <base tree> <head tree> <crossing.mjs> <i/N> <rows.jsonl> [guessed]
+//   node crossing-play.mjs --play <base tree> <head tree> <crossing.mjs> <i/N> <rows.jsonl>
 //
 // It writes the whole list of the crossing's scripts, plays each whose number is i modulo N on both trees and prints one
 // line of JSON: its `share`, i/N, the sha256 of the `list` (`listed`), and its counts, by group. The rows file gets a line
-// for each script that is unclear, not right on the head, or not the same on both. With `guessed` no script is unclear.
+// for each script that is unclear, not right on the head, or not the same on both.
 import { createHash } from "node:crypto";
 import { closeSync, openSync, writeSync } from "node:fs";
 import path from "node:path";
@@ -14,6 +14,57 @@ import { pathToFileURL } from "node:url";
 /** The characters that stand for a script's mistakes while its crossing writes it: no script has one of its own. */
 const FIRST_MARK = 0xe000;
 const MARK = /([\ue000-\uf8ff])/u;
+
+/**
+ * The errors, as a `told` names them, of a mistake whose braces change what the script `behind` it, which is right, belongs
+ * to. A crossing gets these as its second argument, as it has no imports.
+ */
+const BRACES = {
+  /**
+   * A `}` too many in the statement `around`: `alone`, its own errors, where no block is open. Else each `}` behind it
+   * closes one block more than it should, so that the last has none, and a `default` stands outside its `switch`.
+   */
+  spare({ around, isInBlock, behind }, alone) {
+    if (!isInBlock) return alone;
+    const last = behind.lastIndexOf("}");
+    const errors = [{ code: "TSP001", rest: behind.slice(last) }];
+    if (around !== "case") return errors;
+    const clause = behind.slice(behind.lastIndexOf("default"), last);
+    if (/\n\s*\}\s*$/u.test(clause))
+      errors.push({ code: "TSP001", rest: behind.slice(behind.lastIndexOf("}", last - 1)) });
+    return [...errors, { code: "TSP001", rest: behind.slice(behind.lastIndexOf("default")) }];
+  },
+  /**
+   * A block without its `}` takes the next one, and each block around it the one behind. So the next clause has no block,
+   * but for an `else` that an `if` takes which `isIf` says ends there instead. Without one the script's end lacks a `}`.
+   */
+  unended(behind, isIf = false) {
+    const [lines] = /\n\s*\}[^]*$/u.exec(behind) ?? [""];
+    // (whole blocks and objects on the way stay as they are)
+    const found =
+      /^((?:[\s}]|(?!(?:else|case|default|finish)\b)\w[^{}]*\{[^{}]*\})*)(else|case|default|finish)\b/u.exec(
+        lines,
+      );
+    if (found === null || (isIf && found[2] === "else")) return [{ code: "TSP007", rest: "" }];
+    const code = found[1].endsWith("} ") ? "TSP002" : "TSP001";
+    return [{ code, rest: lines.slice(found[1].length) }];
+  },
+  /** An object without its `}`, `length` long: one that stands alone on the next line is taken for it. */
+  unclosed({ length, behind }) {
+    return /^\s*\}\s*$/mu.exec(behind)?.index === 0
+      ? BRACES.unended(behind)
+      : [{ code: "TSP017", at: length }];
+  },
+  /** `x =` takes the next line for its value, which a button and a sound are. A block there leaves its `}` over. */
+  noValue({ around, length, behind }) {
+    const [blanks, line] = /^\s*(.*)/u.exec(behind);
+    if (/^(?:showPermanentButton|play(?:Audio|Video))\b/u.test(line)) return [];
+    const own = { code: "TSP012", at: length + blanks.length - line.length };
+    return /^\w.*\{$/u.test(line)
+      ? [own, ...BRACES.spare({ around, isInBlock: true, behind })]
+      : [own];
+  },
+};
 
 /**
  * The scripts of the crossing `module`, each `{ group, name, key, mistakes, write }`: `write(isWrong)` gives its text, with
@@ -29,7 +80,7 @@ export function* scriptsOf({ default: crossing }) {
     made.push({ right, wrong, told });
     return String.fromCharCode(FIRST_MARK + made.length - 1);
   };
-  for (const { group, name, script } of crossing(mistake)) {
+  for (const { group, name, script } of crossing(mistake, BRACES)) {
     const mistakes = made;
     made = [];
     // (the texts between the marks, and at each odd index a mark)
@@ -51,7 +102,11 @@ export function* scriptsOf({ default: crossing }) {
       }
       return { text, starts };
     };
-    const texts = mistakes.map(({ right, wrong, told }) => [right, wrong, String(told)]);
+    const texts = mistakes.map(({ right, wrong, told }) => [
+      right,
+      wrong,
+      ...[told].flat().map((one) => (typeof one === "object" ? one : String(one))),
+    ]);
     yield { group, name, key: JSON.stringify([group, name, script, texts]), mistakes, write };
   }
 }
@@ -141,7 +196,7 @@ function areMet(wants, list) {
   return wants.every((want) => take(want, new Set()));
 }
 
-/** The most of `wants` that may vie for the same errors: `loses` tries every set of them. */
+/** The most of `wants`, each an error that a mistake has to have, that may vie for the same: `loses` tries every set. */
 const MOST_RIVALS = 10;
 
 /**
@@ -160,7 +215,7 @@ function loses(wants, was, is) {
   }
   return groups.some((rivals) => {
     if (rivals.length > MOST_RIVALS)
-      throw new Error(`more than ${MOST_RIVALS} mistakes in one script vie for the same errors`);
+      throw new Error(`more than ${MOST_RIVALS} errors looked for in one script vie for the same`);
     const sets = rivals.reduce((all, want) => [...all, ...all.map((set) => [...set, want])], [[]]);
     return sets.some((set) => areMet(set, was) && !areMet(set, is));
   });
@@ -171,8 +226,8 @@ const COUNTS = ["scripts", "invalid", "unclear", "right", "baseRight", "told", "
 export const WRONG = ["worse", "lost", "new", "more"];
 const KINDS = [...WRONG, "fewer", "same", "words"];
 
-/** What `script` counts as, each a key that is `true`, with what its row shows; a place may be a guess if `mayGuess`. */
-function judged(script, base, head, mayGuess) {
+/** What `script` counts as, each a key that is `true`, with what its row shows. */
+function judged(script, base, head) {
   const { mistakes, write } = script;
   if (head(write(() => false).text).length > 0) return { invalid: true };
   const { text, starts } = write(() => true);
@@ -181,20 +236,21 @@ function judged(script, base, head, mayGuess) {
   const tells = mistakes.flatMap(({ told }, index) => {
     if (told === undefined) return [];
     const line = lineOf(starts[index]);
-    return [
-      ({ code, message, at, start }) =>
-        told({
-          code,
-          message,
-          at: at - starts[index],
-          line: start.line - line,
-          column: start.column,
-        }),
-    ];
+    return [told].flat().map((one) => ({ code, message, at, start }) => {
+      const error = {
+        code,
+        message,
+        at: at - starts[index],
+        line: start.line - line,
+        column: start.column,
+        rest: text.slice(at),
+      };
+      if (typeof one === "function") return one(error);
+      return Object.entries(one).every(([key, value]) => error[key] === value);
+    });
   });
   const [was, is] = [base(text), head(text)];
-  if (!mayGuess && wanted.some(({ isCertain }) => !isCertain))
-    return { unclear: true, text, wanted, was, is };
+  if (wanted.some(({ isCertain }) => !isCertain)) return { unclear: true, text, wanted, was, is };
   const wants = [...wanted.map(isAt), ...tells];
   const [before, now] = [was, is].map((list) => ({
     right: list.length === wants.length && areMet(wants, list),
@@ -234,7 +290,7 @@ const placed = (text, at) => {
  * The counts of the scripts of `module` whose number is `part` modulo `parts`, by `groups`, with the sha256 of the whole
  * `list`, and each row to `print`.
  */
-export function play(module, [base, head], [part, parts], print, mayGuess = false) {
+export function play(module, [base, head], [part, parts], print) {
   const groups = Object.create(null);
   const errors = (tree) => {
     const known = new Map();
@@ -253,7 +309,7 @@ export function play(module, [base, head], [part, parts], print, mayGuess = fals
     const counts = (groups[group] ??= Object.fromEntries(
       [...COUNTS, ...KINDS].map((key) => [key, 0]),
     ));
-    const row = judged(script, was, is, mayGuess);
+    const row = judged(script, was, is);
     for (const key of Object.keys(counts)) if (row[key] === true) counts[key] += 1;
     if (row.invalid || (row.right && row.same)) continue;
     const { text, wanted } = row;
@@ -276,7 +332,7 @@ export function play(module, [base, head], [part, parts], print, mayGuess = fals
 }
 
 if (process.argv[2] === "--play") {
-  const [base, head, file, share, rows, places] = process.argv.slice(3);
+  const [base, head, file, share, rows] = process.argv.slice(3);
   const load = (at) => import(pathToFileURL(path.resolve(at)).href);
   const trees = await Promise.all(
     [base, head].map((tree) => load(path.join(tree, "dist/src/parser.js"))),
@@ -284,7 +340,7 @@ if (process.argv[2] === "--play") {
   const out = openSync(rows, "w");
   const print = (row) => writeSync(out, `${JSON.stringify(row)}\n`);
   const parts = share.split("/").map(Number);
-  const played = play(await load(file), trees, parts, print, places === "guessed");
+  const played = play(await load(file), trees, parts, print);
   closeSync(out);
   process.stdout.write(`${JSON.stringify({ share, ...played })}\n`);
 }

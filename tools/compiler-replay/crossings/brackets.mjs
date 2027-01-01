@@ -31,20 +31,37 @@ const AROUND = {
   deep: 'if true {\nrepeat 2 {\n@\n}\nsay "between"\n}\n',
   function: "function f(a) {\n@\n}\nf(1)\n",
 };
-/** Another mistake: wrong, right. */
+/** Another mistake: wrong, right, its errors, which may depend on where it stands. */
 const OTHER = {
-  wait: ["wait", "wait 1 s"],
-  comma: ["let u = [3 4]", "let u = [3, 4]"],
-  assign: ["let = 5", "let w = 5"],
-  object: ["let o = { a: 1", "let o = { a: 1 }"],
-  brace: ['if false {\n say "n"', 'if false {\n say "n"\n}'],
-  option: ['let o = (askForm "Q", yep: { y: 1 })', 'let o = (askForm "Q", fields: { y: 1 })'],
+  wait: ["wait", "wait 1 s", { code: "TSP012", at: 4 }],
+  comma: ["let u = [3 4]", "let u = [3, 4]", { code: "TSP017", at: 11 }],
+  assign: ["let = 5", "let w = 5", { code: "TSP013", at: 4 }],
+  object: [
+    "let o = { a: 1",
+    "let o = { a: 1 }",
+    ({ behind }, { unclosed }) => unclosed({ length: 14, behind }),
+  ],
+  brace: [
+    'if false {\n say "n"',
+    'if false {\n say "n"\n}',
+    // (an `else` goes to this `if`, or to the block that it stands in)
+    ({ where, head, behind }, { unended }) =>
+      unended(behind, where !== "above" || head === "if" || head === "elseif"),
+  ],
+  option: [
+    'let o = (askForm "Q", yep: { y: 1 })',
+    'let o = (askForm "Q", fields: { y: 1 })',
+    [
+      { code: "TSP032", at: 9 },
+      { code: "TSP032", at: 22 },
+    ],
+  ],
 };
 const onLinesOfTheirOwn = (text) =>
   text.replace(/(?<!dict) \{\n/gu, "\n{\n").replace(/^(\s*)\} else/gmu, "$1}\nelse");
 const isWrongCloser = ({ message }) => /ends with '.', not with '\}'/u.test(message);
 
-export default function* brackets(mistake) {
+export default function* brackets(mistake, errorsOf) {
   for (const [around, wrap] of Object.entries(AROUND))
     for (const [head, first] of Object.entries(HEADS)) {
       if (head === "function" && around !== "file") continue;
@@ -74,7 +91,9 @@ export default function* brackets(mistake) {
                     `${where === "at the end" ? "§\n" : ""}${head === "function" ? "g(1)\n" : ""}exit\n`;
                   const laid = isOwnLine ? onLinesOfTheirOwn(text) : text;
                   const brace = isOwnLine ? "\n{" : " {";
-                  const lost = isLost ? mistake({ right: brace, wrong: "" }) : brace;
+                  const lost = isLost
+                    ? mistake({ right: brace, wrong: "", told: { code: "TSP018", at: 0 } })
+                    : brace;
                   const said = isTyped
                     ? { wrong: "}", told: isWrongCloser }
                     : {
@@ -86,15 +105,24 @@ export default function* brackets(mistake) {
                           !isWrongCloser({ message }),
                       };
                   const close = mistake({ right: closer, ...said });
-                  const [wrong, right] = (OTHER[other] ?? []).map((line) =>
-                    isOwnLine ? onLinesOfTheirOwn(line) : line,
-                  );
+                  const [wrong, right, named] = OTHER[other] ?? [];
+                  const laidOut = (line) => (isOwnLine ? onLinesOfTheirOwn(line) : line);
+                  const behind = laid
+                    .slice(laid.indexOf("§") + 1)
+                    .replace("<", () => brace)
+                    .replace(">", () => closer);
+                  const told =
+                    typeof named === "function" ? named({ where, head, behind }, errorsOf) : named;
                   const script = laid.replace("<", () => lost).replace(">", () => close);
                   yield {
                     group: `'{' ${isLost ? "lost" : "there"}, closer ${isTyped ? "typed as '}'" : "forgotten"}, ${where === "alone" ? "alone" : `another mistake ${where}`}`,
                     name: `${head} in ${around}: ${open}${other === "" ? "" : `; ${where}: ${other}`}${isOwnLine ? "; on its own line" : ""}${gap === "\n" ? "" : `; ${gap.trim() || "a blank line"} between`}`,
                     script:
-                      other === "" ? script : script.replace("§", () => mistake({ right, wrong })),
+                      other === ""
+                        ? script
+                        : script.replace("§", () =>
+                            mistake({ right: laidOut(right), wrong: laidOut(wrong), told }),
+                          ),
                   };
                 }
         }
