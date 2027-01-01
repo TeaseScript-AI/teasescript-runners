@@ -12,6 +12,7 @@ import type {
 } from "../ast.js";
 import { createDiagnostic, DiagnosticSeverity } from "../diagnostics.js";
 import { COMMANDS, commandFacts, FOREIGN_FORMS, isAsk } from "../language-facts.js";
+import { isChoiceAsk } from "../ask-options.js";
 import { unwrap } from "../expression-children.js";
 import { isCalledProperty } from "../list-methods.js";
 import { createSourceSpan, type SourceSpan } from "../source.js";
@@ -1021,7 +1022,7 @@ function* parsePrimary(parser: Parser): ParseTask<Expression | null> {
     const { interaction } = COMMANDS[command];
     const ask = parseInteractionExpression(parser, interaction);
     // A mode before a list of buttons is found by reading ahead, so a choice in that list is read once.
-    return yield* parseChild(interaction === "choice" ? parser.parseOnce("choice", ask) : ask);
+    return yield* parseChild(isChoiceAsk(interaction) ? parser.parseOnce("choice", ask) : ask);
   }
   if (
     parser.checkIdentifier("askImage") &&

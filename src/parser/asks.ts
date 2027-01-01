@@ -1,3 +1,4 @@
+import { ASK_NAMES } from "../language-facts.js";
 import { parseChild, type ParseTask } from "../parse-continuation.js";
 import type {
   CallExpression,
@@ -32,9 +33,10 @@ import {
 import { requireExactDuration } from "./units.js";
 import { IMAGE_REQUEST_OPTIONS } from "../image-input.js";
 import {
-  NAMED_ASK_OPTIONS,
   PASSWORD_OPTIONS,
+  type ChoiceAsk,
   askOptionNames,
+  isChoiceAsk,
   requiredAskOptionNames,
 } from "../ask-options.js";
 import {
@@ -60,12 +62,11 @@ function readAskOptionNames(kind: InteractionExpression["interactionKind"]): rea
 const READ_PASSWORD_OPTIONS: readonly string[] = [...PASSWORD_OPTIONS, "prefill"];
 /**
  * The earlier name of an ask's `prefill:`, which is a compile error that names the fix (owner decision on #512,
- * 2026-10-08): `default:`, or `defaults:` for `askBooleans`.
+ * 2026-10-08).
  */
 function removedPrefillName(kind: InteractionExpression["interactionKind"]): string | null {
-  if (kind === "booleans") return "defaults";
   // askPassword came after the rename and never had one.
-  return kind === "choice" || kind === "form" || kind === "password" ? null : "default";
+  return isChoiceAsk(kind) || kind === "form" || kind === "password" ? null : "default";
 }
 
 export function* parseInteractionExpression(
@@ -76,8 +77,8 @@ export function* parseInteractionExpression(
   const command = parser.advance();
   let asSpan: SourceSpan | null = null;
   let speaker: Identifier | null = null;
-  // An askChoice's `as:` is a button's value, which the options refuse with every other word of the language.
-  const labelled = interactionKind === "choice" && parser.peek(1).kind === TokenKind.Colon;
+  // A choice's `as:` is a button's value, which the options refuse with every other word of the language.
+  const labelled = isChoiceAsk(interactionKind) && parser.peek(1).kind === TokenKind.Colon;
   if (!labelled && !parser.atStorageDelimiter() && parser.match(TokenKind.KeywordAs)) {
     asSpan = copySpan(parser.previous().span);
     if (!parser.check(TokenKind.Identifier)) {
@@ -90,177 +91,183 @@ export function* parseInteractionExpression(
   const presentation = (yield* parseChild(atQuestionPresentation(parser, interactionKind)))
     ? yield* parseChild(parseSayPresentation(parser))
     : null;
-  if (parser.check(TokenKind.LeftParenthesis) && interactionKind !== "choice")
+  if (isChoiceAsk(interactionKind))
+    return yield* parseChild(
+      parseChoiceAsk(parser, commandIndex, interactionKind, asSpan, speaker, presentation),
+    );
+  if (parser.check(TokenKind.LeftParenthesis))
     return yield* parseChild(
       parseBoundedAsk(parser, commandIndex, interactionKind, asSpan, speaker, presentation),
     );
-
-  if (interactionKind !== "choice") {
-    const names = readAskOptionNames(interactionKind);
-    // The earlier name of the prefill is read as an option too, so its error names the fix wherever it is written.
-    const removed = removedPrefillName(interactionKind);
-    const recognized = removed === null ? names : [...names, removed];
-    const ownsNames = ownsNamesAfter(parser, commandIndex);
-    const unknownOptionAt = (offset: number): boolean =>
-      ownsNames &&
-      isWord(parser.peek(offset)) &&
-      parser.peek(offset + 1).kind === TokenKind.Colon &&
-      !(parser.peek(offset).lexeme === "default" && mayGiveGlobalStart(parser, commandIndex));
-    // Before a `/`, a mode word is the question only where the question parses from it without errors, as for `say`
-    // (`Parser.canParseCompleteSayValue`); otherwise a regex may start at the `/`, as in `askText prose /[/*]/`. A
-    // word whose question parses divides, as in `askNumber prose / 2`, also where a regex the question holds is found
-    // first and the parse with it decides again (`askNumber prose / (say prose /x/).text.length`).
-    const slash =
-      presentation === null &&
-      parser.check(TokenKind.Identifier) &&
-      PRESENTATION_MODES.has(parser.peek().lexeme)
-        ? peekAfterSayMode(parser)
-        : null;
-    const mark = parser.mark();
-    const regexStartCount = parser.regexStarts.length;
-    const question =
-      isExpressionStart(parser.peek()) &&
-      !(parser.blockEndsCompactInteraction && parser.check(TokenKind.LeftBrace)) &&
-      !parser.atStorageDelimiter() &&
-      askOptionAt(parser, 0, recognized) === null &&
-      !unknownOptionAt(0)
-        ? yield* parseChild(parser.parseOr())
-        : null;
-    // What a part with an error of its own leaves unread may look like an option, so no name after it is unknown.
-    let partFailed = parser.failedSince(mark);
-    if (
-      slash?.kind === TokenKind.Slash &&
-      (parser.diagnostics.length > mark.diagnostics || parser.newDivisionEndsOpen(slash, mark)) &&
-      parser.regexStarts.length === regexStartCount
-    )
-      parser.regexStarts.push(slash.span.start.offset);
-    // The named options follow in any order, each after a comma, or first without a question.
-    const named: FormArgument[] = [];
-    let end = question?.span ?? speaker?.span ?? command.span;
-    let offset = question === null ? 0 : parser.offsetAfterComma();
-    for (;;) {
-      if (offset === null && askOptionAt(parser, 0, recognized) !== null) {
-        parser.reportInsertion(
-          parserDiagnosticCode.expectedDelimiter,
-          `Expected ',' before '${parser.peek().lexeme}:'.`,
-        );
-        offset = 0;
-      }
-      if (offset === null || askOptionAt(parser, offset, recognized) === null) {
-        const unknown = !partFailed && unknownOptionAt(offset ?? 0);
-        // What a `name:` written behind this comma would be decided as.
-        if (offset !== null && offset > 0)
-          parser.recordNameTaker(
-            NAMED_ASK_OPTIONS.has(interactionKind) || (ownsNames && !partFailed)
-              ? "any"
-              : recognized,
-          );
-        // A form names every argument, as does askBooleans, so another `name:` after a comma is read as
-        // theirs wherever the ask stands, although it may belong to what surrounds the ask.
-        const misspelled =
-          offset !== null &&
-          NAMED_ASK_OPTIONS.has(interactionKind) &&
-          parser.peek(offset).kind === TokenKind.Identifier &&
-          parser.peek(offset + 1).kind === TokenKind.Colon;
-        if (unknown || misspelled) {
-          reportUnknownAskOption(
-            parser,
-            command,
-            interactionKind,
-            parser.identifier(parser.peek(offset ?? 0)),
-            !unknown ||
-              question !== null ||
-              named.some((argument) => argument.name.name === "message"),
-          );
-          parser.synchronizeStatement();
-        }
-        break;
-      }
-      adviseBoundedSay(parser, parser.shared.openers[commandIndex]);
-      for (let skipped = 0; skipped < offset; skipped += 1) parser.advance();
-      const name = renamedAskOption(
-        parser,
-        commandIndex,
-        interactionKind,
-        parser.identifier(parser.advance()),
+  const names = readAskOptionNames(interactionKind);
+  // The earlier name of the prefill is read as an option too, so its error names the fix wherever it is written.
+  const removed = removedPrefillName(interactionKind);
+  const recognized = removed === null ? names : [...names, removed];
+  const ownsNames = ownsNamesAfter(parser, commandIndex);
+  const unknownOptionAt = (offset: number): boolean =>
+    ownsNames &&
+    isWord(parser.peek(offset)) &&
+    parser.peek(offset + 1).kind === TokenKind.Colon &&
+    !(parser.peek(offset).lexeme === "default" && mayGiveGlobalStart(parser, commandIndex));
+  // Before a `/`, a mode word is the question only where the question parses from it without errors, as for `say`
+  // (`Parser.canParseCompleteSayValue`); otherwise a regex may start at the `/`, as in `askText prose /[/*]/`. A
+  // word whose question parses divides, as in `askNumber prose / 2`, also where a regex the question holds is found
+  // first and the parse with it decides again (`askNumber prose / (say prose /x/).text.length`).
+  const slash =
+    presentation === null &&
+    parser.check(TokenKind.Identifier) &&
+    PRESENTATION_MODES.has(parser.peek().lexeme)
+      ? peekAfterSayMode(parser)
+      : null;
+  const mark = parser.mark();
+  const regexStartCount = parser.regexStarts.length;
+  const question =
+    isExpressionStart(parser.peek()) &&
+    !(parser.blockEndsCompactInteraction && parser.check(TokenKind.LeftBrace)) &&
+    !parser.atStorageDelimiter() &&
+    askOptionAt(parser, 0, recognized) === null &&
+    !unknownOptionAt(0)
+      ? yield* parseChild(parser.parseOr())
+      : null;
+  // What a part with an error of its own leaves unread may look like an option, so no name after it is unknown.
+  let partFailed = parser.failedSince(mark);
+  if (
+    slash?.kind === TokenKind.Slash &&
+    (parser.diagnostics.length > mark.diagnostics || parser.newDivisionEndsOpen(slash, mark)) &&
+    parser.regexStarts.length === regexStartCount
+  )
+    parser.regexStarts.push(slash.span.start.offset);
+  // The named options follow in any order, each after a comma, or first without a question.
+  const named: FormArgument[] = [];
+  let end = question?.span ?? speaker?.span ?? command.span;
+  let offset = question === null ? 0 : parser.offsetAfterComma();
+  for (;;) {
+    if (offset === null && askOptionAt(parser, 0, recognized) !== null) {
+      parser.reportInsertion(
+        parserDiagnosticCode.expectedDelimiter,
+        `Expected ',' before '${parser.peek().lexeme}:'.`,
       );
-      parser.advance();
-      if (!askOptionNames(interactionKind).includes(name.name))
-        parser.shared.refusedOptions.add(name.span.start.offset);
-      const mark = parser.mark();
-      const value = yield* parseChild(parser.parseColonValueTask(false));
-      if (value === null) {
-        parser.reportMissing(
-          mark,
-          parserDiagnosticCode.expectedInteractionText,
-          name.name === "prefill"
-            ? "Expected a prefill value after 'prefill:'."
-            : name.name === "hint"
-              ? "Expected hint text after 'hint:'."
-              : `Expected a value after '${name.name}:'.`,
-        );
-        if (parser.previous().kind === TokenKind.Newline && parser.atStatementStart())
-          parser.recoveredAtStatementBoundary = true;
-        break;
-      }
-      partFailed ||= parser.failedSince(mark);
-      if (named.some((argument) => argument.name.name === name.name)) {
-        parser.reportSpan(
-          parserDiagnosticCode.unsupportedInteractionForm,
-          `Duplicate ${command.lexeme} option '${name.name}'.`,
-          name.span,
-        );
-      } else named.push(Object.freeze({ name, value }));
-      end = value.span;
-      offset = parser.offsetAfterComma();
+      offset = 0;
     }
-    refuseLateSpeaker(parser, command);
-    noteOptionWithEquals(parser, command, interactionKind, question);
-    return askExpression(
+    if (offset === null || askOptionAt(parser, offset, recognized) === null) {
+      const unknown = !partFailed && unknownOptionAt(offset ?? 0);
+      // What a `name:` written behind this comma would be decided as.
+      if (offset !== null && offset > 0)
+        parser.recordNameTaker(
+          interactionKind === "form" || (ownsNames && !partFailed) ? "any" : recognized,
+        );
+      // A form names every argument, so another `name:` after a comma is read as the form's wherever the ask stands,
+      // although it may belong to what surrounds the ask.
+      const misspelled =
+        offset !== null &&
+        interactionKind === "form" &&
+        parser.peek(offset).kind === TokenKind.Identifier &&
+        parser.peek(offset + 1).kind === TokenKind.Colon;
+      if (unknown || misspelled) {
+        reportUnknownAskOption(
+          parser,
+          command,
+          interactionKind,
+          parser.identifier(parser.peek(offset ?? 0)),
+          !unknown ||
+            question !== null ||
+            named.some((argument) => argument.name.name === "message"),
+        );
+        parser.synchronizeStatement();
+      }
+      break;
+    }
+    adviseBoundedSay(parser, parser.shared.openers[commandIndex]);
+    for (let skipped = 0; skipped < offset; skipped += 1) parser.advance();
+    const name = renamedAskOption(
       parser,
-      command,
+      commandIndex,
       interactionKind,
-      asSpan,
-      speaker,
-      presentation,
-      question,
-      named,
-      spanFrom(command.span, end),
+      parser.identifier(parser.advance()),
     );
+    parser.advance();
+    if (!askOptionNames(interactionKind).includes(name.name))
+      parser.shared.refusedOptions.add(name.span.start.offset);
+    const mark = parser.mark();
+    const value = yield* parseChild(parser.parseColonValueTask(false));
+    if (value === null) {
+      parser.reportMissing(
+        mark,
+        parserDiagnosticCode.expectedInteractionText,
+        name.name === "prefill"
+          ? "Expected a prefill value after 'prefill:'."
+          : name.name === "hint"
+            ? "Expected hint text after 'hint:'."
+            : `Expected a value after '${name.name}:'.`,
+      );
+      if (parser.previous().kind === TokenKind.Newline && parser.atStatementStart())
+        parser.recoveredAtStatementBoundary = true;
+      break;
+    }
+    partFailed ||= parser.failedSince(mark);
+    if (named.some((argument) => argument.name.name === name.name)) {
+      parser.reportSpan(
+        parserDiagnosticCode.unsupportedInteractionForm,
+        `Duplicate ${command.lexeme} option '${name.name}'.`,
+        name.span,
+      );
+    } else named.push(Object.freeze({ name, value }));
+    end = value.span;
+    offset = parser.offsetAfterComma();
   }
-
-  return yield* parseChild(parseChoiceAsk(parser, commandIndex, asSpan, speaker, presentation));
+  refuseLateSpeaker(parser, command);
+  noteOptionWithEquals(parser, command, interactionKind, question);
+  return askExpression(
+    parser,
+    command,
+    interactionKind,
+    asSpan,
+    speaker,
+    presentation,
+    question,
+    named,
+    spanFrom(command.span, end),
+  );
 }
 
 /**
- * `askChoice [as speaker] [mode] options`, compact or in parentheses, with its question named `message:` before or after
- * them, or as its only text, and its `prefill:` after them: both forms give the same interaction.
+ * `askChoice [as speaker] [mode] options` or `askChoices` so, compact or in parentheses, with its question named
+ * `message:` before or after them, or as `askChoice`'s only text, and its `prefill:` after them: both forms give the
+ * same interaction.
  */
 function* parseChoiceAsk(
   parser: Parser,
   commandIndex: number,
+  kind: ChoiceAsk,
   asSpan: SourceSpan | null,
   speaker: Identifier | null,
   presentation: ObjectLiteral | null,
 ): ParseTask<InteractionExpression> {
   const command = parser.tokens[commandIndex]!;
+  const name = ASK_NAMES[kind];
   const bounded = parser.check(TokenKind.LeftParenthesis);
-  const needsQuestion = presentation !== null;
+  const form = { command: name, commandIndex, needsQuestion: presentation !== null };
   const { options, question, prefill, yesNo, end, failed } = yield* parseChild(
     bounded
-      ? parser.withinDelimiters(parseBoundedChoiceParts(parser, commandIndex, needsQuestion))
-      : parseChoiceParts(parser, commandIndex, needsQuestion),
+      ? parser.withinDelimiters(parseBoundedChoiceParts(parser, form))
+      : parseChoiceParts(parser, form),
   );
   if (bounded) refuseLateSpeaker(parser, command);
-  if (presentation !== null && question === null && !failed)
+  if (kind === "choices" && yesNo)
     parser.reportSpan(
       parserDiagnosticCode.unsupportedInteractionForm,
-      `'${staticModeName(presentation)}' shows the question, but this askChoice has none. Write the question as 'message:', as in 'askChoice ${staticModeName(presentation)} "Soft", "Hard", message: "How?"', or leave '${staticModeName(presentation)}' out.`,
+      `${name} needs its buttons, as in '${name} "Rope", "Cane", message: "Which toys?"'.`,
+      command.span,
+    );
+  else if (presentation !== null && question === null && !failed)
+    parser.reportSpan(
+      parserDiagnosticCode.unsupportedInteractionForm,
+      `'${staticModeName(presentation)}' shows the question, but this ${name} has none. Write the question as 'message:', as in '${name} ${staticModeName(presentation)} "Soft", "Hard", message: "How?"', or leave '${staticModeName(presentation)}' out.`,
       presentation.span,
     );
   return Object.freeze({
     kind: "interactionExpression",
-    interactionKind: yesNo ? "boolean" : "choice",
+    interactionKind: kind === "choice" && yesNo ? "boolean" : kind,
     commandSpan: copySpan(command.span),
     asSpan,
     speaker,
@@ -292,7 +299,7 @@ function refuseLateSpeaker(parser: Parser, command: Token): void {
 function* parseBoundedAsk(
   parser: Parser,
   commandIndex: number,
-  interactionKind: Exclude<InteractionExpression["interactionKind"], "choice">,
+  interactionKind: Exclude<InteractionExpression["interactionKind"], ChoiceAsk>,
   asSpan: SourceSpan | null,
   speaker: Identifier | null,
   presentation: ObjectLiteral | null,
@@ -444,14 +451,13 @@ function noteOptionWithEquals(
 }
 
 /**
- * A basic ask, `askForm`, or `askBooleans` from its question and named options in written order. A basic
- * ask keeps `hint:` and `prefill:`; the others keep every option, and a form needs `fields:`, or `texts:` and
- * `prefill:` for `askBooleans`.
+ * A basic ask or `askForm` from its question and named options in written order. A basic ask keeps `hint:` and
+ * `prefill:`; a form keeps every option, and needs `fields:`.
  */
 function askExpression(
   parser: Parser,
   command: Token,
-  interactionKind: Exclude<InteractionExpression["interactionKind"], "choice">,
+  interactionKind: Exclude<InteractionExpression["interactionKind"], ChoiceAsk>,
   asSpan: SourceSpan | null,
   speaker: Identifier | null,
   presentation: ObjectLiteral | null,
@@ -459,20 +465,18 @@ function askExpression(
   named: readonly FormArgument[],
   span: SourceSpan,
 ): InteractionExpression {
-  const keepsArguments = NAMED_ASK_OPTIONS.has(interactionKind);
+  const keepsArguments = interactionKind === "form";
   const has = (name: string) => named.some((argument) => argument.name.name === name);
   const timeout = named.find((argument) => argument.name.name === "timeout");
-  if (interactionKind === "form" && timeout !== undefined)
-    requireExactDuration(parser, timeout.value, "An askForm timeout");
+  if (keepsArguments && timeout !== undefined)
+    requireExactDuration(parser, timeout.value, `An ${ASK_NAMES.form} timeout`);
   if (presentation !== null && question === null && !(keepsArguments && has("message")))
     reportQuestionlessPresentation(parser, command, presentation);
   for (const required of requiredAskOptionNames(interactionKind))
     if (!has(required))
       parser.reportSpan(
         parserDiagnosticCode.unsupportedInteractionForm,
-        interactionKind === "form"
-          ? "askForm needs its fields, as in 'fields: { enabled: false }'."
-          : `askBooleans needs ${required}:, as in 'askBooleans "Choose", texts: ["A", "B"], prefill: [true, false]'.`,
+        `${ASK_NAMES[interactionKind]} needs its fields, as in 'fields: { enabled: false }'.`,
         command.span,
       );
   if (question !== null && has("message"))
@@ -528,7 +532,7 @@ function* atQuestionPresentation(
   const at = indexAfterSayMode(parser);
   if (at === null) return false;
   const next = parser.tokens[at]!;
-  if (interactionKind === "choice" && next.kind === TokenKind.LeftBracket)
+  if (isChoiceAsk(interactionKind) && next.kind === TokenKind.LeftBracket)
     return !(yield* parseChild(parser.canParseCompleteSayValue(false, next, false)));
   return (
     isExpressionStart(next) &&

@@ -1,9 +1,11 @@
+import { ASK_NAMES } from "../../language-facts.js";
 import type { DeveloperWarningCode } from "../../diagnostic-codes.js";
 import { exactDurationMilliseconds } from "../values/temporal-operations.js";
 import { rejectedColorTagWarnings, resolveMessagePresentation } from "../message-presentation.js";
 import type { TemporalContext } from "../../temporal.js";
 import {
   type InteractionAccessibleName,
+  type InteractionChoiceOption,
   type InteractionTemporalKind,
   type InteractionUiPayload,
   type PreparedInteractionUiPayload,
@@ -21,6 +23,7 @@ import {
 import {
   boundedInteractionUtf8ByteLength,
   MAX_INTERACTION_AGGREGATE_UTF8_BYTES,
+  MAX_INTERACTION_STRING_UTF8_BYTES,
 } from "../../interaction-limits.js";
 import { timeoutLengthMessage, timeoutSceneTimeMessage } from "../../delay-rules.js";
 import { fault, ownFault } from "../errors.js";
@@ -47,7 +50,8 @@ import {
   type RuntimeInteractionActionSnapshot,
   type RuntimeFormStateSnapshot,
 } from "../actions/model.js";
-import { materializeForm } from "../actions/form/materialize.js";
+import { choicesForm, materializeForm } from "../actions/form/materialize.js";
+import { neverSent } from "../actions/form/submission.js";
 import {
   cloneFormState,
   cloneFormUi,
@@ -66,6 +70,7 @@ import {
 } from "../../image-input.js";
 import { describeShownValue, wholeNumberFix, wholeNumberRule } from "../values/value-types.js";
 import { conversionTo } from "../../conversions.js";
+import { ARGUMENT_KIND_RULES, argumentKindMessage } from "../../argument-kind-rules.js";
 import {
   isDate,
   isDateTime,
@@ -76,10 +81,14 @@ import {
   isTime,
 } from "../../values/value-predicates.js";
 import { fieldText } from "../values/value-text.js";
-import { expandChoiceOptions, preselectedChoice } from "../actions/choice-options.js";
+import {
+  checkedChoices,
+  expandChoiceOptions,
+  preselectedChoice,
+} from "../actions/choice-options.js";
 import { buttonFace, buttonValues } from "../actions/buttons.js";
 import { cloneInteractionChoiceValue } from "../../choice-values.js";
-import { describeValue } from "../../values/value-kinds.js";
+import { describeValue, valueKindOf } from "../../values/value-kinds.js";
 import { durationFix } from "./support.js";
 import { type SourceSpan } from "../expression-rules/support.js";
 import { emitSay } from "./say.js";
@@ -464,39 +473,49 @@ function materializeInteractionUi(
         span,
       );
     }
-    const options = expandChoiceOptions(source.value.items, prepared.values, temporalContext, span);
-    let preselected: number | null | undefined = null;
-    if (prepared.prefillTemporary !== undefined && prepared.booleanPrefill === true) {
-      // Yes/no buttons: true or false preselects its button, and null or blank text none, as for an ask's prefill.
-      const prefill = read(prepared.prefillTemporary).value;
-      if (typeof prefill === "boolean") preselected = preselectedChoice(options, prefill);
-      else if (prefill !== null && !(typeof prefill === "string" && isBlankTextAnswer(prefill)))
-        throw fault(
-          "TSR052",
-          `The prefill of the default yes/no buttons must be true or false, not ${describeValue(prefill)}.`,
-          span,
-        );
-    } else if (prepared.prefillTemporary !== undefined) {
-      const prefill = read(prepared.prefillTemporary).value;
-      preselected = preselectedChoice(options, prefill);
-      // A value no button has preselects none; the script goes on, and Debug shows why (owner decision, 2026-10-08).
-      if (preselected === undefined)
-        warning = {
-          code: "TSW017",
-          message: `No button has the prefill value (${prefillNotation(prefill)}), so none is preselected.${
-            // The likely mistake: the text of a button whose value differs.
-            typeof prefill === "string" && options.some((option) => option.text === prefill)
-              ? " 'prefill:' gives a button's value, not its text."
-              : ""
-          }`,
-        };
+    const options = expandChoiceOptions(
+      ASK_NAMES[prepared.kind],
+      source.value.items,
+      prepared.values,
+      temporalContext,
+      span,
+    );
+    if (prepared.kind === "choices") {
+      const { prefillTemporary } = prepared;
+      const prefill = prefillTemporary === undefined ? null : read(prefillTemporary).value;
+      const { checked, unknown } = checkedChoices(options, checkedValues(prefill, span));
+      ({ ui, form } = choicesForm(options, checked, prepared.accessibleName));
+      if (unknown.length > 0)
+        warning = { code: "TSW017", message: uncheckedMessage(options, unknown) };
+    } else {
+      let preselected: number | null | undefined = null;
+      if (prepared.prefillTemporary !== undefined && prepared.booleanPrefill === true) {
+        // Yes/no buttons: true or false preselects its button, and null or blank text none, as for an ask's prefill.
+        const prefill = read(prepared.prefillTemporary).value;
+        if (typeof prefill === "boolean") preselected = preselectedChoice(options, prefill);
+        else if (prefill !== null && !(typeof prefill === "string" && isBlankTextAnswer(prefill)))
+          throw fault(
+            "TSR052",
+            `The prefill of the default yes/no buttons must be true or false, not ${describeValue(prefill)}.`,
+            span,
+          );
+      } else if (prepared.prefillTemporary !== undefined) {
+        const prefill = read(prepared.prefillTemporary).value;
+        preselected = preselectedChoice(options, prefill);
+        // A value no button has preselects none; the script goes on, and Debug shows why (owner decision, 2026-10-08).
+        if (preselected === undefined)
+          warning = {
+            code: "TSW017",
+            message: `No button has the prefill value (${prefillNotation(prefill)}), so none is preselected.${textAsValueHint(options, [prefill])}`,
+          };
+      }
+      ui = {
+        kind: "choice",
+        options,
+        ...(typeof preselected === "number" ? { preselected } : {}),
+        accessibleName: prepared.accessibleName,
+      };
     }
-    ui = {
-      kind: "choice",
-      options,
-      ...(typeof preselected === "number" ? { preselected } : {}),
-      accessibleName: prepared.accessibleName,
-    };
   }
 
   assertInteractionUiLimits(ui, span);
@@ -514,6 +533,48 @@ function materializeInteractionUi(
       ),
     ),
   });
+}
+
+/** The values that the `prefill:` of `askChoices` lists; `null` lists none, as a `load` of a first play gives it. */
+function checkedValues(
+  prefill: SerializableRuntimeValue,
+  span: SourceSpan,
+): readonly SerializableRuntimeValue[] {
+  if (prefill === null) return [];
+  if (isList(prefill)) return prefill.items;
+  throw fault(
+    "TSR052",
+    argumentKindMessage(ARGUMENT_KIND_RULES["askChoices.prefill"], [valueKindOf(prefill)]),
+    span,
+  );
+}
+
+/** How many prefill values a warning names. */
+const NAMED_PREFILLS = 3;
+
+/** The warning (`TSW017`) about the `prefill:` values of `askChoices` that no button has, `unknown`. */
+function uncheckedMessage(
+  options: readonly InteractionChoiceOption[],
+  unknown: readonly SerializableRuntimeValue[],
+): string {
+  const named = unknown.slice(0, NAMED_PREFILLS).map(prefillNotation).join(", ");
+  const more = unknown.length - NAMED_PREFILLS;
+  const which =
+    unknown.length === 1
+      ? `the prefill value (${named}), so it checks`
+      : `these prefill values (${named}${more > 0 ? ` and ${more} more` : ""}), so they check`;
+  return `No button has ${which} nothing.${textAsValueHint(options, unknown)}`;
+}
+
+/** The likely mistake in a prefill that no button has: the text of a button whose value differs. */
+function textAsValueHint(
+  options: readonly InteractionChoiceOption[],
+  unknown: readonly SerializableRuntimeValue[],
+): string {
+  const texts = new Set(options.map((option) => option.text));
+  return unknown.some((value) => typeof value === "string" && texts.has(value))
+    ? " 'prefill:' gives a button's value, not its text."
+    : "";
 }
 
 /** A `prefill:` value as a warning shows it: a text in quotes, a number or boolean as written, or else its kind. */
@@ -616,12 +677,13 @@ function interactionPrefill(
   value: SerializableRuntimeValue,
   span: SourceSpan,
 ): string {
+  const asking = kind === "import" ? "importText" : ASK_NAMES[kind];
   if (kind === "integer") {
     // A non-whole prefill is an error, never rounded.
     if (typeof value !== "number" || !Number.isSafeInteger(value))
       throw fault(
         "TSR052",
-        `The prefill of askInteger must be ${wholeNumberRule(value)}, not ${describeShownValue(value)}. ${wholeNumberFix(value) ?? "Give a whole number, such as 10"}, or ask without 'prefill:'.`,
+        `The prefill of ${asking} must be ${wholeNumberRule(value)}, not ${describeShownValue(value)}. ${wholeNumberFix(value) ?? "Give a whole number, such as 10"}, or ask without 'prefill:'.`,
         span,
       );
     return numberAnswerText(value);
@@ -630,7 +692,7 @@ function interactionPrefill(
     if (typeof value !== "number" || !Number.isFinite(value))
       throw fault(
         "TSR052",
-        "The prefill of askNumber must be a finite number. Ask without 'prefill:' when there is no number to offer.",
+        `The prefill of ${asking} must be a finite number. Ask without 'prefill:' when there is no number to offer.`,
         span,
       );
     return numberAnswerText(value);
@@ -638,9 +700,7 @@ function interactionPrefill(
   if (typeof value !== "string")
     throw fault(
       "TSR052",
-      kind === "import"
-        ? "The prefill of importText must be text. Give a text as the prefill, or import without 'prefill:'."
-        : "The prefill of askText must be text. Give a text as the prefill, or ask without 'prefill:'.",
+      `The prefill of ${asking} must be text. Give a text as the prefill, or ${kind === "import" ? "import" : "ask"} without 'prefill:'.`,
       span,
     );
   return value;
@@ -659,15 +719,10 @@ function temporalPrefill(
         ? isTime(value) && value
         : isDateTime(value) && value;
   if (answer !== false) return temporalAnswerText(answer);
-  const [command, noun] =
-    kind === "date"
-      ? ["askDate", "a date"]
-      : kind === "time"
-        ? ["askTime", "a time"]
-        : ["askDateTime", "a date and time"];
+  const noun = kind === "date" ? "a date" : kind === "time" ? "a time" : "a date and time";
   throw fault(
     "TSR052",
-    `The prefill of ${command} must be ${noun}, not ${describeValue(value)}.${typeof value === "string" ? ` Convert the text with the ${conversionTo(kind)} function.` : ""}`,
+    `The prefill of ${ASK_NAMES[kind]} must be ${noun}, not ${describeValue(value)}.${typeof value === "string" ? ` Convert the text with the ${conversionTo(kind)} function.` : ""}`,
     span,
   );
 }
@@ -715,6 +770,12 @@ function assertInteractionUiLimits(ui: InteractionUiPayload, span: SourceSpan): 
       );
     aggregate += bytes;
   }
+  if (ui.kind === "form" && neverSent(ui))
+    throw fault(
+      "TSR052",
+      `The answer to this question would show every label in one line of more than ${MAX_INTERACTION_STRING_UTF8_BYTES.toLocaleString("en-US")} bytes of UTF-8, which cannot be sent. Shorten the labels, or split the question.`,
+      span,
+    );
 }
 
 function cloneInteractionUi(

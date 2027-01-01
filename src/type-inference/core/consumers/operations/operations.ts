@@ -5,7 +5,7 @@ import type { SourceSite } from "../../../graph.js";
 import { isExternal, isOpaque } from "../../admission.js";
 import { joinParts, joinSteps } from "../../budget.js";
 import type { Consumers } from "../../consumers.js";
-import { defaultOf, termAt, typeTags } from "../../contract.js";
+import { choiceAskOf, defaultOf, termAt, typeTags } from "../../contract.js";
 import { operatorOf } from "../../contract.js";
 import { withoutEmpty } from "../../exact-path.js";
 import type { FlowNode } from "../../flow-graph.js";
@@ -175,7 +175,8 @@ function operation(
 ): void {
   const { family, name } = c.contract;
   // TSV029: what a choice's buttons return (TSV044's mixed answer is its own last stage, `mixedChoices`)
-  if (family === "interaction" && c.evidence?.kind === "choice") choiceValues(walk, c, node);
+  const ask = choiceAskOf(c);
+  if (ask !== null) choiceValues(walk, c, ask, node);
   if (c.receiver !== null && family !== "operator") {
     if (
       (name === "removeAt" || name === "take" || name === "takeLast") &&
