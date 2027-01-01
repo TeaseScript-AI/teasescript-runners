@@ -188,7 +188,7 @@ export function* choiceItems(
         for (const element of content.elements) yield* button(element.place, element.object, true);
       return;
     }
-    // a computed option: a list's or a set's elements, a choice object, or a value
+    // a computed option: a list's or a set's elements, a dict's keys, a choice object, or a value
     // #1668: a choice's reads: its includer records `opaque`
     const items = withoutEmpty(yield* read(argument, []));
     if (items.some((item) => item.tag === "list" || item.tag === "set"))
@@ -199,7 +199,10 @@ export function* choiceItems(
     if (items.some((item) => item.tag === "object")) yield* held(argument, []);
     for (const item of items)
       if (item.tag === "list" || item.tag === "set" || item.tag === "object") continue;
-      else if (rest.length === 0 ? returned(item) : item.tag === "unknown") out.push(item);
+      else if (item.tag === "dict") {
+        // (a dict's keys are text, V30 §40)
+        if (rest.length === 0) out.push(makeItem("string"));
+      } else if (rest.length === 0 ? returned(item) : item.tag === "unknown") out.push(item);
   };
   // (a wide written list's elements of [lo, hi), `Values.choiceElements`)
   if (part.elements !== undefined) {
