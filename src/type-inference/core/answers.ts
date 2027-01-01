@@ -46,6 +46,7 @@ import { factsOf } from "./contract/model.js";
 import {
   fieldDecision,
   joinedDecision,
+  startKinds,
   type FieldDecision,
   type FieldRead,
 } from "./contract/form-answers.js";
@@ -1155,6 +1156,8 @@ function demandWork(pass: CorePass, key: string): Work<readonly Item[]> {
     }
     case "dn":
       return contract.onlyNull(Number(parts[0]));
+    case "fs":
+      return startKinds(contract, Number(parts[0]));
     case "vdk": {
       const rest = splitPath(parts[1] ?? "");
       const node = parts[2] === "-" ? null : (program.flow.nodes[Number(parts[2])] ?? null);
