@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import {
   copyFileSync,
   existsSync,
+  linkSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -16,7 +17,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, extname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Older, Played } from "./both-sets.js";
 import type { Changed } from "./earlier.js";
@@ -31,7 +32,7 @@ const { collect, lastRun, newest, newRun, questionOf, standOf, submit, tellRun, 
   (await import(beside)) as typeof import("./runs.js");
 
 export const SETS = join(homedir(), "work/importer-corpus/sets");
-/** A folder for each choice of packages: `set/`, what the jobs read, and `reports/OWNER/`, what each run brought. */
+/** A folder for each choice of packages: `packs/`, what the jobs read, and `reports/OWNER/`, what each run brought. */
 export const RUNS = join(homedir(), "work/autoplayer-sets");
 /** The Teases no agent plays: each bullet is one folder name in backticks. */
 export const SET_ASIDE = join(homedir(), "work/evidence/teases-set-aside-2026-12-22/README.md");
@@ -100,24 +101,35 @@ export function changed(
 /**
  * Copies what a compile reads of a package: its scripts, and the names and tags of its images. An image without tags
  * is left empty, with a sidecar that says so, since an empty image alone counts as one whose tags are not known.
+ * `images` keeps the copy of each image that was read, by its inode, or null for one without tags.
  */
-export function copyForPlay(from: string, to: string, tagged: Map<number, boolean>): void {
+function copyForPlay(from: string, to: string, images: Map<number, string | null>): void {
   const files = new Set(filesOf(from));
   for (const path of files) {
     const reads = path.endsWith(".tease") || path.endsWith(".xmp");
     if (!reads && !TAGGED.test(path) && !OTHER_IMAGES.test(path)) continue;
     const [source, target] = [join(from, path), join(to, path)];
     mkdirSync(dirname(target), { recursive: true });
-    let copied = reads;
-    if (TAGGED.test(path) && !files.has(`${path}.xmp`)) {
-      // Two sets share most images as one file.
-      const { ino } = statSync(source);
-      copied = tagged.get(ino) ?? readFileSync(source).includes("xmpmeta");
-      tagged.set(ino, copied);
-      if (!copied) writeFileSync(`${target}.xmp`, NO_TAGS);
+    if (reads) {
+      copyFileSync(source, target);
+      continue;
     }
-    if (copied) copyFileSync(source, target);
-    else writeFileSync(target, "");
+    if (!TAGGED.test(path) || files.has(`${path}.xmp`)) {
+      writeFileSync(target, "");
+      continue;
+    }
+    // Two sets share most images as one file, which stays one here.
+    const { ino } = statSync(source);
+    const copy = images.get(ino);
+    if (typeof copy === "string") linkSync(copy, target);
+    else if (copy === undefined && readFileSync(source).includes("xmpmeta")) {
+      copyFileSync(source, target);
+      images.set(ino, target);
+    } else {
+      writeFileSync(target, "");
+      writeFileSync(`${target}.xmp`, NO_TAGS);
+      images.set(ino, null);
+    }
   }
 }
 
@@ -491,29 +503,51 @@ Replayed: ${before.set} (${before.commit}), "the older set" below. Where it has 
 No find means none within these seeds and seconds, not that none is possible.
 `;
 
-/** Lays out what the jobs read, `set/SIDE/HASH`, once for each choice of packages. */
+/**
+ * Lays out what the jobs read of the `sets`, their packages by name, once for each choice of packages, and gives its
+ * folder: a `HASH.tar` for each, with `SET/HASH`, where a file that two sets share stands once. The queue copies all of it
+ * to each worker before a job starts there, which takes far longer for many files than for few.
+ */
 export function layOut(
   folder: string,
   hashes: readonly string[],
-  sides: Readonly<Record<string, ReadonlyMap<string, string>>>,
-): void {
-  if (existsSync(join(folder, "set"))) return;
+  sets: Readonly<Record<string, ReadonlyMap<string, string>>>,
+): string {
+  const packs = join(folder, "packs");
+  if (existsSync(packs)) return packs;
   const making = join(folder, `making-${process.pid}`);
-  const tagged = new Map<number, boolean>();
-  for (const [side, packages] of Object.entries(sides)) {
-    mkdirSync(join(making, side), { recursive: true });
-    for (const hash of hashes) {
-      const from = packages.get(hash);
-      if (from !== undefined) copyForPlay(from, join(making, side, hash), tagged);
-    }
+  const [files, made] = [join(making, "files"), join(making, "packs")];
+  mkdirSync(made, { recursive: true });
+  const images = new Map<number, string | null>();
+  for (const hash of hashes) {
+    const held = Object.keys(sets).filter((set) => sets[set]!.has(hash));
+    for (const set of held) copyForPlay(sets[set]!.get(hash)!, join(files, set, hash), images);
+    const paths = held.map((set) => join(set, hash));
+    execFileSync("tar", ["-cf", join(made, `${hash}.tar`), "-C", files, ...paths]);
   }
   try {
-    renameSync(making, join(folder, "set"));
+    renameSync(made, packs);
   } catch (error) {
     // The comparison the other way round can run at the same time, and lays out the same.
-    if (!existsSync(join(folder, "set"))) throw error;
-    rmSync(making, { recursive: true });
+    if (!existsSync(packs)) throw error;
   }
+  rmSync(making, { recursive: true });
+  return packs;
+}
+
+/** The packages that `packs`, a folder of `layOut`, holds. */
+export const packagesIn = (packs: string): string[] =>
+  readdirSync(packs)
+    .map((name) => basename(name, ".tar"))
+    .sort();
+
+/** Unpacks these packages in a job, each as `to/SET/HASH`. */
+export function unpack(packs: string, hashes: readonly string[], to: string): void {
+  mkdirSync(to, { recursive: true });
+  for (const hash of new Set(hashes))
+    execFileSync("tar", ["-xf", join(packs, `${hash}.tar`), "-C", to]);
+  // A damaged image reads as one that is still being written for the first two seconds (`playground/package-folder.ts`).
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 2_100);
 }
 
 /** Tells and keeps the lists of what came; `about` says what was asked for, and `named` which finds. */
@@ -598,9 +632,11 @@ function command(): void {
   const question = questionOf(folder, owner, "new-teases", asked);
   const run = values.read ? lastRun(question, commits.tool) : newRun(question, commits.tool);
   if (run !== null && !values.read) {
-    layOut(folder, hashes, sides);
-    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/both-sets.js" ${folder}/set "$SX_OUT" "$SX_CHECKOUT_new" "$SX_CHECKOUT_old" {i} {n} ${seconds}${all ? " all" : ""}`;
-    waitFor(submit(run, commits, join(folder, "set"), jobs, play));
+    // The comparison the other way round reads the same, so that the queue copies it once for both.
+    const both = folderOf([...new Set(sets)].sort(), hashes);
+    const packs = layOut(both, hashes, { [now.set]: sides.new, [before.set]: sides.old });
+    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/both-sets.js" ${packs} "$SX_OUT" "$SX_CHECKOUT_new" "$SX_CHECKOUT_old" ${now.set} ${before.set} {i} {n} ${seconds}${all ? " all" : ""}`;
+    waitFor(submit(run, commits, packs, jobs, play));
   }
   const about = `${size}\n${searchedOf(now, before, seconds)}`;
   tellWhatCame(run, collect<Played>(run, "played", hashes), about, listed(finds ?? ""));

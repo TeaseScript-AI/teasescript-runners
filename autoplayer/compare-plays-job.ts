@@ -1,14 +1,13 @@
 // A job of `compare-plays.ts`: plays its part of the units, each on the base, on the head and on the base again.
-//   node compare-plays-job.js PACKAGES OUT BASE_CHECKOUT HEAD_CHECKOUT WATCH SEEDS SECONDS ROUNDS PER_JOB PART
-// WATCH is what the base plays without, or `-`. OUT/units/HASH-SEED-ROUND.json is a `Unit`; the autoplayer's own
-// reports lie beside it in OUT/plays.
+//   node compare-plays-job.js PACKS SET OUT BASE_CHECKOUT HEAD_CHECKOUT WATCH SEEDS SECONDS ROUNDS PER_JOB PART
+// PACKS hold `SET/HASH`. WATCH is what the base plays without, or `-`. OUT/units/HASH-SEED-ROUND.json is a `Unit`; the
+// autoplayer's own reports lie beside it in OUT/plays.
 import { spawn } from "node:child_process";
-import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { commandOf, type Ended, isReport, kindsOf, outcomeOf, PLAY_SECONDS } from "./both-sets.js";
 import { faultOf, type Found } from "./earlier.js";
-import { faultOfPlace, putIn } from "./new-teases.js";
+import { faultOfPlace, packagesIn, putIn, unpack } from "./new-teases.js";
 import type { KindPlace, Report } from "./report.js";
 import { publish } from "./runs.js";
 import { nameOf, type TimedUnit, unitsOf } from "./timed-units.js";
@@ -178,19 +177,26 @@ export async function playUnit(
 }
 
 if (import.meta.main) {
-  const [packages, out, base, head, watch, seeds, seconds, rounds, perJob, part] =
+  const [packs, set, out, base, head, watch, seeds, seconds, rounds, perJob, part] =
     process.argv.slice(2);
-  const options = ["--seconds", seconds!, "--cache", join(process.env.SX_SCRATCH ?? out!, "cache")];
+  const scratch = process.env.SX_SCRATCH ?? out!;
+  const options = ["--seconds", seconds!, "--cache", join(scratch, "cache")];
   const checkouts = { base: base!, head: head! };
   const off = watch === "-" ? null : watch!;
   const from = Number(part) * Number(perJob);
   const each = seeds!.split(",").map(Number);
-  const units = unitsOf(readdirSync(packages!).sort(), each, Number(rounds));
-  for (const unit of units.slice(from, from + Number(perJob)))
+  const units = unitsOf(packagesIn(packs!), each, Number(rounds)).slice(
+    from,
+    from + Number(perJob),
+  );
+  const packages = join(scratch, "packages");
+  const hashes = units.map(({ hash }) => hash);
+  unpack(packs!, hashes, packages);
+  for (const unit of units)
     publish(
       out!,
       "units",
       nameOf(unit),
-      await playUnit(unit, packages!, out!, checkouts, off, options),
+      await playUnit(unit, join(packages, set!), out!, checkouts, off, options),
     );
 }

@@ -7,15 +7,17 @@ import test, { after } from "node:test";
 import { playPackage } from "../../autoplayer/both-sets.js";
 import {
   changed,
-  copyForPlay,
   hashOf,
   idOf,
   KINDS_UNSEEN,
+  layOut,
   NAMES_UNSEEN,
   VALUES_UNSEEN,
   listOf,
+  packagesIn,
   packagesOf,
   searchedOf,
+  unpack,
 } from "../../autoplayer/new-teases.js";
 import { PackageFolder } from "../../playground/package-folder.js";
 
@@ -29,6 +31,10 @@ const write = (path: string, text: string | Uint8Array): void => {
 
 const share = (guard: string): string =>
   `let guests = askInteger("How many guests?")\n${guard}say "\${12 / guests}"\nexit\n`;
+const sidesIn = (folder: string): Record<"new" | "old", string> => ({
+  new: join(root, folder, "new"),
+  old: join(root, folder, "old"),
+});
 
 test("takes the packages with other scripts, and none that is set aside", () => {
   for (const [set, texts] of Object.entries({
@@ -59,16 +65,25 @@ test("copies a package so that it compiles as the whole one", async () => {
   const [start, end] = [Buffer.from([0xff, 0xd8]), Buffer.from([0xff, 0xd9])];
   write("whole/main.tease", "exit");
   write("whole/plain.jpg", Buffer.concat([start, end]));
-  write("whole/tagged.jpg", Buffer.concat([start, Buffer.from([0xff, 0xe1]), size, part, end]));
+  const tagged = Buffer.concat([start, Buffer.from([0xff, 0xe1]), size, part, end]);
+  write("whole/tagged.jpg", tagged);
+  write("whole/torn.jpg", tagged.subarray(0, -9));
   write("whole/beside.png", "a picture");
   write("whole/beside.png.xmp", packet);
   write("whole/other.bmp", "a picture");
   write("whole/bell.mp3", "a sound");
-  copyForPlay(join(root, "whole"), join(root, "copy"), new Map());
-  const [whole, copy] = await Promise.all(
-    ["whole", "copy"].map((name) => new PackageFolder(join(root, name)).scan()),
+  const packages = new Map([["hash", join(root, "whole")]]);
+  // Both sets have each image as one file.
+  const packs = layOut(join(root, "runs"), ["hash"], { now: packages, before: packages });
+  assert.deepEqual(packagesIn(packs), ["hash"]);
+  unpack(packs, ["hash"], join(root, "job"));
+  const [whole, ...copies] = await Promise.all(
+    ["whole", "job/now/hash", "job/before/hash"].map((name) =>
+      new PackageFolder(join(root, name)).scan(),
+    ),
   );
-  assert.deepEqual([copy!.sources, copy!.images], [whole!.sources, whole!.images]);
+  for (const copy of copies)
+    assert.deepEqual([copy.sources, copy.images], [whole!.sources, whole!.images]);
   assert.deepEqual(
     whole!.images.map(({ path, keywords, tagsProblem }) => [
       path,
@@ -80,8 +95,11 @@ test("copies a package so that it compiles as the whole one", async () => {
       ["other.bmp", [], false],
       ["plain.jpg", [], true],
       ["tagged.jpg", ["garden"], true],
+      ["torn.jpg", [], false],
     ],
   );
+  const torn = whole!.images.find(({ path }) => path === "torn.jpg");
+  assert.doesNotMatch(torn!.tagsProblem!, /changed a moment ago/u);
 });
 
 test("tells which finds the older set has too, and lists them without a word of the script", () => {
@@ -114,7 +132,7 @@ test("tells which finds the older set has too, and lists them without a word of 
   const checkouts = { new: process.cwd(), old: process.cwd() };
   const options = ["--steps", "300", "--cache", join(root, "cache")];
   const played = Object.keys(sets).map((hash) =>
-    playPackage(hash, join(root, "set"), join(root, "out", hash), checkouts, options),
+    playPackage(hash, sidesIn("set"), join(root, "out", hash), checkouts, options),
   );
   // How many stores and values there are follows from the search; none of the stores may be left out.
   const list = listOf(played)
@@ -168,8 +186,8 @@ test("says of the older set what it did with the way that is told, and with no o
   const older = Object.entries(sets).map(([hash, texts]) => {
     for (const [at, side] of ["new", "old"].entries())
       write(`told/${side}/${hash}/main.tease`, texts[at]!);
-    const [folder, out] = [join(root, "told"), join(root, "told-out", hash)];
-    const { finds } = playPackage(hash, folder, out, checkouts, options);
+    const out = join(root, "told-out", hash);
+    const { finds } = playPackage(hash, sidesIn("told"), out, checkouts, options);
     return [hash, ...finds.map(({ way, older }) => [way.at(-1), older])];
   });
   assert.deepEqual(older, [
@@ -282,7 +300,7 @@ test("sees whether a package compiles with the options it was given", () => {
     write(`once/new/${hash}/main.tease`, text);
     write(`once/old/${hash}/main.tease`, share(""));
     const out = join(root, "once/out", hash);
-    const played = playPackage(hash, join(root, "once"), out, checkouts, options);
+    const played = playPackage(hash, sidesIn("once"), out, checkouts, options);
     const { older, failed, finds } = played;
     assert.deepEqual([played.state, older, failed, finds], [state, "played", [], []]);
     assert.notEqual(played.olderPercent, 100);
@@ -323,13 +341,7 @@ test("names each play that failed, and keeps what the others found", () => {
   const play = (hash: string, ...outs: readonly string[]) => {
     const out = mkdtempSync(join(root, "failed-out-"));
     const checkouts = { new: failing(...outs), old: failing(...outs) };
-    const { state, failed, finds } = playPackage(
-      hash,
-      join(root, "failed"),
-      out,
-      checkouts,
-      options,
-    );
+    const { state, failed, finds } = playPackage(hash, sidesIn("failed"), out, checkouts, options);
     const told = finds.map(({ seeds, older }) => `${seeds.join(" ")} ${older}`);
     return { out, result: [state, failed, told] };
   };

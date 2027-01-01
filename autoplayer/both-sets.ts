@@ -1,9 +1,9 @@
-// A job of `new-teases.ts`: plays every N-th package of a folder with `new/HASH` and `old/HASH`, and tells which finds
+// A job of `new-teases.ts`: plays every N-th package of PACKS, which hold `SET/HASH` for both sets, and tells which finds
 // the older one has too.
-//   node both-sets.js FOLDER OUT NEW_CHECKOUT OLD_CHECKOUT PART OF SECONDS [all]
+//   node both-sets.js PACKS OUT NEW_CHECKOUT OLD_CHECKOUT NEW_SET OLD_SET PART OF SECONDS [all]
 // OUT/played/HASH.json is a `Played`; the autoplayer's own reports lie beside it in OUT/new-SEED and OUT/old.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import {
   byWay,
@@ -16,7 +16,7 @@ import {
   WATCH_EVIDENCE,
   WATCH_OF,
 } from "./earlier.js";
-import { scriptsOf, SEEDS, textOf } from "./new-teases.js";
+import { packagesIn, scriptsOf, SEEDS, textOf, unpack } from "./new-teases.js";
 import { type NeverThere, neverThere } from "./names-watch.js";
 import { type KindPlace, percentWithAll, type Report } from "./report.js";
 import { publish } from "./runs.js";
@@ -281,13 +281,13 @@ function nameInOlder(
 
 export function playPackage(
   hash: string,
-  folder: string,
+  folders: Readonly<Record<"new" | "old", string>>,
   out: string,
   checkouts: Readonly<Record<"new" | "old", string>>,
   options: readonly string[],
   all = false,
 ): Played {
-  const [now, before] = [join(folder, "new", hash), join(folder, "old", hash)];
+  const [now, before] = [join(folders.new, hash), join(folders.old, hash)];
   const files = scriptsOf(now);
   const has = existsSync(before);
   const newOut = (seed: number): string => join(out, `new-${seed}`);
@@ -378,14 +378,16 @@ export function playPackage(
 }
 
 if (import.meta.main) {
-  const [folder, out, now, old, part, of, seconds, all] = process.argv.slice(2);
-  const options = ["--seconds", seconds!, "--cache", join(process.env.SX_SCRATCH ?? out!, "cache")];
-  readdirSync(join(folder!, "new"))
-    .sort()
-    .filter((_, index) => index % Number(of) === Number(part))
-    .forEach((hash) => {
-      const checkouts = { new: now!, old: old! };
-      const played = playPackage(hash, folder!, out!, checkouts, options, all === "all");
-      publish(out!, "played", hash, played);
-    });
+  const [packs, out, now, old, newSet, oldSet, part, of, seconds, all] = process.argv.slice(2);
+  const scratch = process.env.SX_SCRATCH ?? out!;
+  const options = ["--seconds", seconds!, "--cache", join(scratch, "cache")];
+  const hashes = packagesIn(packs!).filter((_, index) => index % Number(of) === Number(part));
+  const packages = join(scratch, "packages");
+  unpack(packs!, hashes, packages);
+  const folders = { new: join(packages, newSet!), old: join(packages, oldSet!) };
+  const checkouts = { new: now!, old: old! };
+  for (const hash of hashes) {
+    const played = playPackage(hash, folders, out!, checkouts, options, all === "all");
+    publish(out!, "played", hash, played);
+  }
 }

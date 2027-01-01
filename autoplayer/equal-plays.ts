@@ -191,17 +191,17 @@ function playWhatLacks(
   run: Run,
   open: readonly string[],
   lack: readonly string[],
-  { checkouts, steps, background }: ReturnType<typeof askedFor>,
-  folder: string,
+  { checkouts, set, steps, background }: ReturnType<typeof askedFor>,
+  packs: string,
 ): void {
   if (open.length > 0) waitFor(open, true);
   else {
     // A file for each time: `sx-job again` reads that of its own job.
     const pairs = join(run.folder, `pairs-${Date.now()}.txt`);
     writeFileSync(pairs, `${lack.join("\n")}\n`, { flag: "wx" });
-    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/equal-plays-job.js" "$SX_IN/pairs" ${folder}/set/plays "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${steps} {i} {n}`;
+    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/equal-plays-job.js" "$SX_IN/pairs" ${packs} ${set} "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${steps} {i} {n}`;
     const jobs = jobsFor(lack.length, steps);
-    waitFor(submit(run, checkouts, join(folder, "set"), jobs, play, { background, pairs }), true);
+    waitFor(submit(run, checkouts, packs, jobs, play, { background, pairs }), true);
   }
 }
 
@@ -228,8 +228,8 @@ function command(): void {
   }
   if (!asked.read && lacking.length > 0) {
     run ??= newRun(question, tool);
-    layOut(folder, hashes, { plays: packages });
-    if (open !== null) playWhatLacks(run, open, lacking, asked, folder);
+    const packs = layOut(folder, hashes, { [set]: packages });
+    if (open !== null) playWhatLacks(run, open, lacking, asked, packs);
     pairs = judged(collect<Pair>(run, "pairs", names));
   }
   const reused =
