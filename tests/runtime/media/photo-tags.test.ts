@@ -256,7 +256,7 @@ test("a project that takes tagged photos cannot prove a pick empty at compile ti
       pick,
       {
         path: "camera.tease",
-        source: 'let ok = askBoolean(message: "${takePhoto(tags: ["selfie"]) == null}")\nexit',
+        source: 'let ok = askChoice(message: "${takePhoto(tags: ["selfie"]) == null}")\nexit',
       },
     ],
     { images },

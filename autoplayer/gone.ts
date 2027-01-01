@@ -1,17 +1,18 @@
 // Whether an earlier find is gone. This is the only place that says so. What play did is laid beside what the way of the
 // find did, answer by answer and draw by draw. Only where they are the same can something show that the find is gone: for
 // a watch's find the very look that showed it (`answerOf`), for another one of three proofs (`Attempt`). Else it is
-// `unsure`, with the first thing that differs.
+// `unsure`, with the first thing that differs. A scene to which nothing in the plan leads any more needs no way.
 import {
   type Deed,
   deedsOf,
   type Earlier,
   exactSite,
-  isFailure,
   isProven,
   isSameFault,
+  isStop,
   isWatched,
   LONG_MS,
+  NOT_THERE,
   type Past,
   proofOf,
   type Witness,
@@ -39,11 +40,12 @@ type Proof = (done: Done) => string | null;
 
 const WHOLE = "the whole way was played, with nothing guessed";
 const NOWHERE = "its line is no longer in the script, and no new line can be it";
+const THERE = "the scene is there now, or nothing leads to it any more";
 const PAST = "the way was played to its end, and by the plan no run comes to its line from there";
 
 const waits = ({ stop }: World): boolean => stop.kind === "ask" || stop.kind === "pause";
 /** Whether a find names the very statement that failed: where a loop without end begins is a guess. */
-const isPlaced = ({ kind }: Earlier): boolean => isFailure(kind) || kind === "stuck";
+const isPlaced = ({ kind }: Earlier): boolean => isStop(kind) || kind === "stuck";
 
 /** Whether `world` can still hold a session of days, by all the time that passed: how much of it GOD paused is not known. */
 const canBeLong = (world: World): boolean => world.sceneMs > LONG_MS;
@@ -152,6 +154,9 @@ export class Attempt {
 
   /** What is known of the find where play stops at `world`. */
   verdict(world: World): Verdict {
+    // No way needs to show it: its name says which scene it is.
+    if (this.#found.code === NOT_THERE && this.#reach.isNowhere)
+      return { state: "gone", why: THERE };
     if (this.#verdict !== null) return this.#verdict;
     const { script, stop, site } = world;
     const then = this.#way.slice(this.#met).find((each) => !isLost(each, script.wording));

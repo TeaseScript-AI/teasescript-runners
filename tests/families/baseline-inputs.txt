@@ -383,6 +383,7 @@ src/type-inference/core/consumers/reports/expected.ts
 src/type-inference/core/consumers/reports/origins.ts
 src/type-inference/core/consumers/reports/proved.ts
 src/type-inference/core/consumers/reports/warnings.ts
+src/type-inference/core/consumers/sole-option.ts
 src/type-inference/core/consumers/stores/bindings.ts
 src/type-inference/core/consumers/stores/enclosing.ts
 src/type-inference/core/consumers/stores/fresh.ts
