@@ -6,6 +6,7 @@ import { MIXED_FAN, MIXED_LEAF, type Writer } from "../items.js";
 import { conversionCategory } from "../method-categories.js";
 import type { ValueConstraint } from "../program.js";
 import { choiceAskOf, choiceLabels } from "./choices.js";
+import { dictEntries, type DictEntries } from "./dict-sizes.js";
 import { guardsBelow } from "./identity.js";
 import { isKeyId, keyIdPlace } from "./key-ids.js";
 import { markFree } from "./levels.js";
@@ -592,7 +593,7 @@ function joinedClass(
       options.push(
         member.place === undefined
           ? contract.kept(`l${member.label}`)
-          : contract.kept(`${member.object ? "o" : "c"}${classes[next++]!}`),
+          : keptParts(contract.work, member.as ?? "", classes[next++]!),
       );
     }
     // (its options joined first: a choice may hold more of them than one call takes arguments)
@@ -625,8 +626,8 @@ function joinedClass(
 
 /**
  * A choice's options as its answer reads them (`choiceItems`), per argument: a label by its kind, a choice object by
- * the value it selects, any other option by its value; `null` for a list's or a set's buttons, and for a choice object
- * without a selected key.
+ * the value it selects, any other option by its value and by whether it has an entry, should it be a dict; `null` for a
+ * list's or a set's buttons, and for a choice object without a selected key.
  */
 export function choiceMembers(
   contract: Contract,
@@ -634,7 +635,7 @@ export function choiceMembers(
 ): readonly ({
   readonly label?: string;
   readonly place?: PlaceId;
-  readonly object?: true;
+  readonly as?: "object" | DictEntries;
 } | null)[] {
   const evidence = "evidence" in c && c.evidence?.kind === "choice" ? c.evidence.options : [];
   const labels = choiceLabels(c);
@@ -644,9 +645,10 @@ export function choiceMembers(
     const content = evidence[index]?.content;
     if (content?.kind === "list" || content?.kind === "set") return null;
     if (label !== undefined) return { label: label ?? "" };
-    if (content?.kind !== "object") return { place: argument };
+    if (content?.kind !== "object")
+      return { place: argument, as: dictEntries(contract.pass, argument) };
     const selected = content.object === null ? null : (content.object.value ?? content.object.text);
-    return selected === null ? null : { place: selected, object: true };
+    return selected === null ? null : { place: selected, as: "object" };
   });
 }
 

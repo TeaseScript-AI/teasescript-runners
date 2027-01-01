@@ -50,7 +50,15 @@ import {
 import { choiceAskOf } from "./choices.js";
 import { contractOfOp } from "./operations.js";
 import { projected } from "./positions.js";
-import { defaultOf, literalNull, parsesDefault, termAt, typeKinds, writtenOf } from "./terms.js";
+import {
+  defaultOf,
+  landedKeys,
+  literalNull,
+  parsesDefault,
+  termAt,
+  typeKinds,
+  writtenOf,
+} from "./terms.js";
 import { writtenDefault } from "./written-default.js";
 import { keyDeclaration, rejectedNullDefault } from "../storage/key-index.js";
 import { Retained, retainedModule } from "../retained/retained.js";
@@ -386,9 +394,11 @@ function* valueAt(
       }
       // (a binding read, the edge a copy of it makes, entered and marked as its value is)
       const read = flow?.child() ?? null;
+      const held = yield* contract.contractOf(keyAtRef(contract, binding, ref), read);
+      const { kind } = program.place(binding);
       const items = contract.entered(
         value,
-        yield* contract.contractOf(keyAtRef(contract, binding, ref), read),
+        landedKeys(held, kind, () => ref.steps()),
       );
       // the mark travels with the value: none of a binding no test names
       const marks = !guards.untested(binding) && guards.guardedReadAt(value, ref.text(ref.length));
@@ -616,7 +626,11 @@ export function* contractOfValue(
         return proved;
       }
       const read = flow?.child() ?? null;
-      const items = contract.entered(value, yield* contract.contractOf(keyOf(binding, []), read));
+      const held = yield* contract.contractOf(keyOf(binding, []), read);
+      const items = contract.entered(
+        value,
+        landedKeys(held, program.place(binding).kind, () => []),
+      );
       const marks = guards.guardedRead(value);
       if (read !== null) flow!.attach(read, "entered", ...(marks ? (["marked"] as const) : []));
       return marks ? marked(items) : items;

@@ -268,9 +268,9 @@ let day = askDate hint: "Pick a day"
 It was named `choose` until the owner decision of 2026-10-11 (#830), so that every request that waits for the player's
 answer starts with `ask`; that earlier name is a compile error that names the fix.
 
-Each option shows one button, or one per element when the option is a list or a set, and `askChoice` returns the
-selected button's value. A value may be written before an option's `:`; an option without one returns itself, with its
-own type:
+Each option shows one button, or one per element when the option is a list or a set and one per entry when it is a dict,
+and `askChoice` returns the selected button's value, for a dict's button its key. A value may be written before the `:`
+of any other option; an option without one returns itself, with its own type:
 
 ```tease
 let result = askChoice "Bratty", "Very submissive"
@@ -305,7 +305,7 @@ This compact syntax supersedes the V30 split between `{...}` choice bodies with 
 **Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29):** `askChoice` gains a question, default yes/no buttons
 and greyed-out buttons, and replaces the earlier `askBoolean`; `askChoices` replaces the earlier `askBooleans` ([V30
 §20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)). All but the
-greyed-out buttons and a dict as buttons is implemented.
+greyed-out buttons is implemented.
 
 **Amendment (owner, 30 December 2026), accepted and not yet implemented.** Dutch in quotation marks is the owner's own
 wording (speech to text); *(Told)* marks what their assistant told them.

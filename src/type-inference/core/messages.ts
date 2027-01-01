@@ -654,8 +654,9 @@ export function codeOf(rule: DiagnosticRule): CoreCode {
     case "iterable":
       return "TSV012";
     case "mixed":
-    case "mixed-choice":
       return "TSV044";
+    case "mixed-choice":
+      return rule.besideKey === undefined ? "TSV044" : "TSV041";
     case "choice":
       return "TSV029";
     case "elements":
@@ -716,6 +717,8 @@ export function staticCode(rule: StaticRule): CoreCode {
       return "TST006";
     case "empty-pick":
       return "TST002";
+    case "possible-button":
+      return "TSV029";
     case "conversion":
     case "text-argument":
     case "element-read":
@@ -779,6 +782,7 @@ function staticMessage(rule: StaticRule, site: SourceSite, source: MessageSource
     case "constant-write":
     case "checked-constant-write":
     case "answer-comparison":
+    case "possible-button":
       return rule.message;
     case "empty-range": {
       // (the current checker's sentence, V30 §6)

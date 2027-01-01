@@ -398,7 +398,7 @@ export interface Definition {
 /**
  * A statement's own store: a whole or an add. The `clear` and `weaken` definitions `#removal` makes at the same node
  * are its value's, made before the store lands (V30 §5, #3706). It guards only its two readers, `statementStores` and
- * `DefinitionLists.#atNode`: a reader over `byKey` or `storeDefs` that picks or orders one node's definitions goes
+ * `orderAtNode`: a reader over `byKey` or `storeDefs` that picks or orders one node's definitions goes
  * round it.
  */
 function isOwnStore(d: Definition): boolean {
@@ -535,7 +535,7 @@ export function sortCost(count: number): number {
 }
 
 /** The index of the first of the sorted positions at least `target`: a binary search, each comparison charged. */
-function lowerBound(work: WorkLedger, positions: readonly number[], target: number): number {
+export function lowerBound(work: WorkLedger, positions: readonly number[], target: number): number {
   work.charge("eventSteps");
   let low = 0;
   let high = positions.length;
@@ -1651,6 +1651,14 @@ export function joinedOperand(operand: PlaceId): number {
   return -1 - operand;
 }
 
+/**
+ * The order of two definitions at one node: a statement's own store (`isOwnStore`) after the definitions its value
+ * makes, which it lands after (V30 §5), else the later source position last; negative when `a` comes first.
+ */
+export function orderAtNode(a: Definition, b: Definition): number {
+  return Number(isOwnStore(a)) - Number(isOwnStore(b)) || a.site.start - b.site.start;
+}
+
 /** The definition lists of one pass. */
 export class DefinitionLists {
   readonly #sorted = Retained.map<Key, SortedDefinitions>("DefinitionLists.#sorted");
@@ -1679,14 +1687,6 @@ export class DefinitionLists {
     return this.index.program;
   }
 
-  /**
-   * The order of two definitions at one node: a statement's own store (`isOwnStore`) after the definitions its value
-   * makes, which it lands after (V30 §5), else the later source position last; negative when `a` comes first.
-   */
-  static #atNode(a: Definition, b: Definition): number {
-    return Number(isOwnStore(a)) - Number(isOwnStore(b)) || a.site.start - b.site.start;
-  }
-
   public definitionsOf(key: Key): SortedDefinitions {
     const known = this.#sorted.get(key);
     if (known !== undefined) return known;
@@ -1711,10 +1711,7 @@ export class DefinitionLists {
         program.live(d.node) &&
         (d.orig === undefined || this.certain(d.orig)),
     );
-    list.sort(
-      (a, b) =>
-        program.position(a.node) - program.position(b.node) || DefinitionLists.#atNode(a, b),
-    );
+    list.sort((a, b) => program.position(a.node) - program.position(b.node) || orderAtNode(a, b));
     work.charge("defSortElements", sortCost(list.length));
     const parent = new Int32Array(list.length);
     const stack: number[] = [];
@@ -1856,7 +1853,7 @@ export class DefinitionLists {
     return d ?? null;
   }
 
-  /** The deepest nearest dominating definition over the key and each prefix; at one node the later by `#atNode`. */
+  /** The deepest nearest dominating definition over the key and each prefix; at one node the later by `orderAtNode`. */
   public reachingDef(key: Key, node: FlowNode, before = false): Reaching | null {
     const program = this.#program;
     program.work.charge("rdQueries");
@@ -1867,7 +1864,7 @@ export class DefinitionLists {
         d !== null &&
         (best === null ||
           program.position(d.node) > program.position(best.def.node) ||
-          (d.node === best.def.node && DefinitionLists.#atNode(d, best.def) > 0))
+          (d.node === best.def.node && orderAtNode(d, best.def) > 0))
       )
         best = { def: d, length: keyDepth(prefix) };
     }

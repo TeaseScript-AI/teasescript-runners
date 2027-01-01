@@ -6,6 +6,7 @@ and its literals, or its written type, which keeps only the stores' marks and em
 
 Entry points: the `Contract` class (`../contract.ts`), one per pass in an analysis; most of its methods delegate to a
 function of the same name here, such as `contractOf`, `contractRead` and `receiverKinds` (`key-contract.ts`).
+`dictEntries` (`dict-sizes.ts`) says of a dict whether it has an entry where it is read, for the buttons of a choice.
 `frontier/` answers the reads below a push, `prefix-index/` a prefix's stores and layers. Admission and the consumers
 also use its key cursors (`key-ids.ts`), labels (`labels.ts`) and written types as terms (`terms.ts`).
 

@@ -364,6 +364,7 @@ src/type-inference/core/check-result/ways.ts
 src/type-inference/core/check-result/written-buttons.ts
 src/type-inference/core/check-result/written-literal-lets.ts
 src/type-inference/core/checks/interactions.ts
+src/type-inference/core/components.ts
 src/type-inference/core/constant-at.ts
 src/type-inference/core/consumers.ts
 src/type-inference/core/consumers/kinds.ts
@@ -400,6 +401,7 @@ src/type-inference/core/contract/choices.ts
 src/type-inference/core/contract/class-groups.ts
 src/type-inference/core/contract/classes.ts
 src/type-inference/core/contract/contributions.ts
+src/type-inference/core/contract/dict-sizes.ts
 src/type-inference/core/contract/form-answers.ts
 src/type-inference/core/contract/frontier.ts
 src/type-inference/core/contract/frontier/nodes.ts

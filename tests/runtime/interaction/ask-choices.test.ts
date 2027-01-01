@@ -108,6 +108,8 @@ test("a checked button gives its value with its own type, and two buttons with o
     ['true: "On", false: "Off"', listOf(true, false)],
     ['["Only"]', listOf("Only")],
     ['{ value: 1, text: "First" }, { value: 1, text: "Second" }', listOf(1, 1)],
+    // (a dict's buttons give their keys)
+    ['dict{ "a": 5, "b": 10 }', listOf("a", "b")],
   ] as const) {
     const presses = given.items.map((_item, index) => press(index));
     assert.deepEqual((await asked(`let picked = askChoices ${buttons}`, presses)).given, given);
@@ -174,7 +176,10 @@ test("askChoices without a button stops the script when it opens, where only the
   const { failure } = session.view();
   assert.deepEqual(
     [failure?.code, failure?.message],
-    ["TSR052", "A choice needs at least one button, but its option lists are empty."],
+    [
+      "TSR052",
+      "A choice needs at least one button, but every list, set or dict given to it is empty.",
+    ],
   );
 });
 
@@ -268,6 +273,11 @@ test("askChoices of texts and numbers needs a list declared with a union type, a
     ],
   );
   assert.deepEqual(codes('let picked: integer[] = askChoices "A", "B"'), ["TSV041"]);
+  // (a text that may differ each time is still one that surely comes)
+  assert.deepEqual(
+    codes('let last: string = load("last", default: "A")\nlet picked = askChoices last, 5: "Five"'),
+    ["TSV044"],
+  );
   assert.deepEqual(codes('let picked: string = askChoices "A", "B"'), ["TSV041"]);
   assert.deepEqual(codes('let picked = askChoices "A", "B"\nlet n: integer = picked[0]'), [
     "TSV041",
@@ -278,6 +288,13 @@ test("askChoices of texts and numbers needs a list declared with a union type, a
     { warnings: ["TSV041", "TSV041", "TSV078"] },
   );
   assert.equal(stateAt(outside).failure?.code, "TSR058");
+  // (so is the key of a dict that is not surely empty)
+  const key = await played(
+    'let d = dict{}\nd["a"] = "A"\nlet picked = askChoices d, 5: "Five"\nexit',
+    [RUN, press(0), SUBMIT, RUN],
+    { warnings: ["TSV041"] },
+  );
+  assert.equal(stateAt(key).failure?.code, "TSR058");
 });
 
 test("a wrong askChoices is a compile error that says what to write", () => {
@@ -285,7 +302,7 @@ test("a wrong askChoices is a compile error that says what to write", () => {
     compileSource(`${source}\nexit`).diagnostics.map(({ code, message }) => `${code} ${message}`);
   const needs = `TSP032 askChoices needs its buttons, as in 'askChoices "Rope", "Cane", message: "Which toys?"'.`;
   const only = (shown: string) =>
-    `TSV029 The only option of askChoices must be a list or set of buttons, but '${shown}' is text (string). For one button, write it in a list, as in 'askChoices ["Rope"]'. If it is the question, write it after the buttons, as in 'askChoices "Rope", "Cane", message: "Which toys?"'.`;
+    `TSV029 The only option of askChoices must be a list, set or dict of buttons, but '${shown}' is text (string). For one button, write it in a list, as in 'askChoices ["Rope"]'. If it is the question, write it after the buttons, as in 'askChoices "Rope", "Cane", message: "Which toys?"'.`;
   for (const [source, message] of [
     ["let a = askChoices", needs],
     ['let a = askChoices message: "Which?"', needs],
@@ -293,7 +310,7 @@ test("a wrong askChoices is a compile error that says what to write", () => {
     ['let a = askChoices rope: "Rope"', only('"Rope"')],
     [
       "let a = askChoices []",
-      "TSV029 A choice needs at least one button, but its option lists are empty.",
+      "TSV029 A choice needs at least one button, but every list, set or dict given to it is empty.",
     ],
     [
       'let a = askChoices "A", "B", prefill: "A"',

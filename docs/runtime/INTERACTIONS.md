@@ -41,7 +41,7 @@ Wrong-kind, whitespace-only required text, non-finite-number, unknown-option, un
 and over-limit completions leave the same action active without mutating its result, transcript, event sequence, RNG, or
 continuation.
 
-The compact compiler fully lowers these forms into the versioned plan. Static control text is embedded directly in the interaction instruction. Dynamic control text first captures the requesting speaker, evaluates payload expressions in source order, and stores one prepared UI value; dynamic `askChoice` batches all option values into one prepared list, next to the value written before each option's `:` (or `null`) in the plan, rather than emitting one interaction-preparation instruction per option. The runtime materializes and validates that prepared UI atomically before publishing the pending action: it expands each list or set option into one button per element, in order, gives every button its value (the written value, a choice object's `value`, or else the option itself), and rejects a choice without buttons or with more buttons than the option-count limit. Buttons may share a value. No Standard Library lookup or suspended JavaScript/TypeScript call survives the compile boundary.
+The compact compiler fully lowers these forms into the versioned plan. Static control text is embedded directly in the interaction instruction. Dynamic control text first captures the requesting speaker, evaluates payload expressions in source order, and stores one prepared UI value; dynamic `askChoice` batches all option values into one prepared list, next to the value written before each option's `:` (or `null`) in the plan, rather than emitting one interaction-preparation instruction per option. The runtime materializes and validates that prepared UI atomically before publishing the pending action: it expands each list, set or dict option into one button per element or entry, in order, gives every button its value (the written value, a dict entry's key, a choice object's `value`, or else the option itself), and rejects a choice without buttons or with more buttons than the option-count limit. Buttons may share a value. No Standard Library lookup or suspended JavaScript/TypeScript call survives the compile boundary.
 
 A basic ask's question is an ordinary prepared `say` that the compiler places before its interaction: after the
 requesting speaker, `prepareSaySpeaker` and `prepareSayContextualSpeaker` capture the same speaker, the options of a
@@ -105,7 +105,8 @@ Completion semantics are:
 - a form is a `form` interaction whose fields the player edits before submitting; see [Forms](#forms);
 - `askChoice` returns the value of the selected button: a value written before `:` (an identifier is a `string`, a
   literal its number, `true` or `false`), a choice object's `value` (or its `text` when it has none), or otherwise the
-  option itself with its own type, which may be text, a number, a boolean, `null`, or a duration;
+  option itself with its own type, which may be text, a number, a boolean, `null`, or a duration; a button of a dict
+  returns its key;
 - `showButton` used as a value returns the scene time since the button appeared as a `duration`; used as a statement
   it has no result. Its optional timeout, converted to milliseconds when the button appears, must be finite and
   positive with a representable deadline at `appeared + timeout`; otherwise the instruction fails with `TSR050` before
