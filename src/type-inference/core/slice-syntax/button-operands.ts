@@ -9,9 +9,8 @@ import type {
 } from "../../../ast.js";
 import type { ButtonCommand } from "../../../button-features.js";
 import { formButtonPrefix, isChoiceAsk } from "../../../ask-options.js";
-import { type ChoiceLabel, dictButtonPrefix } from "../../../choice-rules.js";
 import { unwrap } from "../../../expression-children.js";
-import { formFieldSubject, openFieldSubject } from "../../../form-fields.js";
+import { formFieldSubject } from "../../../form-fields.js";
 
 /** An operand at one of the names `P`, as one tuple per name, so that each witnesses its own position (`read`). */
 type Pair<P extends string, E extends Expression | null = Expression> = P extends unknown
@@ -39,37 +38,24 @@ export interface WrittenButton<
   readonly operands: readonly Operand[];
   /** The colour written beside what gives it. */
   readonly beside: Expression | null;
-  /** What gives a choice's button its value beside itself, `null` for nothing. */
-  readonly label: ChoiceLabel | null;
-  /** Whether it stands where a choice ask with one option takes a list, a set or a dict. */
+  /** Whether a value stands before its `:`. */
+  readonly labelled: boolean;
+  /** Whether it stands where an `askChoice` with one option takes a list or a set. */
   readonly only: boolean;
   /** What begins its message, where it is one of several (`buttonValues`). */
   readonly named: string;
-  /** The dict written in place whose entry it is, and whether it stays there; `null` for any other button. */
-  readonly entry: { readonly of: DictLiteral; readonly stays: Staying } | null;
 }
 
-/** Whether an entry of a dict stays in it: a later one with its key takes its place (V30 §40). */
-export type Staying = "surely" | "maybe" | "never";
-
-/** An entry of a dict written in place, and what the source shows of its key. */
-export interface JudgedEntry {
-  readonly value: Expression;
-  /** Its text, or the key as written where its text is not known. */
-  readonly key: { readonly text: string } | { readonly source: string };
-  readonly stays: Staying;
-}
-
-type ButtonOptions = Partial<Pick<WrittenButton, "beside" | "label" | "only" | "named">>;
+type ButtonOptions = Partial<Pick<WrittenButton, "beside" | "labelled" | "only" | "named">>;
 
 function button<Operand extends readonly [string, Expression]>(
   command: ButtonCommand,
   given: Expression | null,
   operands: readonly Operand[],
-  { beside = null, label = null, only = false, named = "" }: ButtonOptions = {},
+  { beside = null, labelled = false, only = false, named = "" }: ButtonOptions = {},
 ): WrittenButton<Operand> {
   const object = given === null ? null : objectOf(given);
-  return { command, given, object, operands, beside, label, only, named, entry: null };
+  return { command, given, object, operands, beside, labelled, only, named };
 }
 
 /** The object that `given` is written as, past parentheses, else `null`. */
@@ -109,33 +95,32 @@ export function commandButton<P extends "label" | "text">(
 }
 
 /**
- * The buttons of a choice ask's option: itself, or what each part of a collection written as it gives
- * (`writtenButtonsOf`). A choice object's text is returned where it has no `value` and the button has no `label`.
+ * The buttons of a choice ask's option: itself, or each element of a list or set written as it. A choice object's
+ * text is returned where it has no `value` and the button does not return the value written before `:` (`labelled`).
  */
 export function choiceButtons(option: InteractionExpression["options"][number], sole: boolean) {
-  const written = writtenButtonsOf(option);
-  const label =
-    written?.literal.kind === "dictLiteral" ? "key" : option.value !== null ? "value" : null;
-  const only = sole && written === null;
+  const labelled = option.value !== null;
+  const elements = collectionLiteralOf(option.expression)?.elements;
+  const only = sole && elements === undefined;
   const position = only
     ? "askChoice.only"
-    : written === null
-      ? label !== null
+    : elements === undefined
+      ? labelled
         ? "askChoice.label"
         : "askChoice.option"
-      : label !== null
+      : labelled
         ? "askChoice.labelledElement"
         : "askChoice.element";
-  return (written?.given ?? [option.expression]).map((given) => {
+  return (elements ?? [option.expression]).map((given) => {
     const object = objectOf(given);
     const returned =
-      label === null && object?.properties.some(({ name }) => name.name === "value") !== true;
+      !labelled && object?.properties.some(({ name }) => name.name === "value") !== true;
     const parts = partsAt(object, {
       text: returned ? "askChoice.returnedText" : "askChoice.text",
       value: "askChoice.value",
       background: "askChoice.background",
     });
-    return button("askChoice", given, [pair(position, given), ...parts], { label, only });
+    return button("askChoice", given, [pair(position, given), ...parts], { labelled, only });
   });
 }
 
@@ -174,15 +159,15 @@ export function fieldButton(
 }
 
 /** A field of a form, by the subject of its messages. */
-interface WrittenField {
+export interface WrittenField {
   readonly subject: string;
   readonly value: Expression;
 }
 
-/** The buttons that `node` writes; `entriesOf` judges the entries of a dict that gives a choice's or a form's. */
+/** The buttons that `node` writes; `fieldsOf` says which entries of a dict are its form's fields. */
 export function buttonsOf(
   node: Statement | Expression,
-  entriesOf: (dict: DictLiteral) => readonly JudgedEntry[],
+  fieldsOf: (dict: DictLiteral) => readonly WrittenField[],
 ): readonly WrittenButton[] {
   switch (node.kind) {
     case "showButtonStatement":
@@ -193,17 +178,10 @@ export function buttonsOf(
       return [commandButton("showPermanentButton", "text", node.text, node.background)];
     case "interactionExpression":
       return isChoiceAsk(node.interactionKind)
-        ? node.options.flatMap((option): readonly WrittenButton[] => {
-            const buttons = choiceButtons(option, node.options.length === 1);
-            const dict = writtenButtonsOf(option)?.literal;
-            if (dict?.kind !== "dictLiteral") return buttons;
-            return entriesOf(dict).map(({ key, stays }, at) => ({
-              ...buttons[at]!,
-              named: "text" in key ? dictButtonPrefix(key.text) : "",
-              entry: { of: dict, stays },
-            }));
-          })
-        : formButtons(node, entriesOf);
+        ? node.options.flatMap((option): readonly WrittenButton[] =>
+            choiceButtons(option, node.options.length === 1),
+          )
+        : formButtons(node, fieldsOf);
     default:
       return [];
   }
@@ -212,7 +190,7 @@ export function buttonsOf(
 /** The buttons of an `askForm`. */
 function formButtons(
   ask: InteractionExpression,
-  entriesOf: (dict: DictLiteral) => readonly JudgedEntry[],
+  fieldsOf: (dict: DictLiteral) => readonly WrittenField[],
 ): readonly WrittenButton[] {
   if (ask.interactionKind !== "form") return [];
   return ask.formArguments.flatMap(({ name: { name }, value }): readonly WrittenButton[] => {
@@ -228,12 +206,7 @@ function formButtons(
             value: field.value,
           }))
         : written.kind === "dictLiteral"
-          ? entriesOf(written)
-              .filter(({ stays }) => stays === "surely")
-              .map(({ key, value }) => ({
-                subject: "text" in key ? formFieldSubject(key.text) : openFieldSubject(key.source),
-                value,
-              }))
+          ? fieldsOf(written)
           : [];
     return fields.flatMap(fieldButtons);
   });
@@ -252,21 +225,10 @@ function fieldButtons({ subject, value }: WrittenField): readonly WrittenButton[
 }
 
 /**
- * The buttons of an option written as a collection, past parentheses, by what gives each, else `null`: each element of a
- * list and each distinct member of a set (V30 §19), and each entry of a dict, whose key its button returns (V30 §20); so
- * a dict behind a value and its `:` gives none.
+ * The list or set literal a choice's option is written as, past parentheses, else `null`: V30 §19 makes a button of
+ * each element of a list and each distinct member of a set.
  */
-export function writtenButtonsOf({
-  value,
-  expression,
-}: InteractionExpression["options"][number]): {
-  readonly literal: ListLiteral | SetLiteral | DictLiteral;
-  readonly given: readonly Expression[];
-} | null {
-  const literal = unwrap(expression);
-  if (literal.kind === "listLiteral" || literal.kind === "setLiteral")
-    return { literal, given: literal.elements };
-  return literal.kind === "dictLiteral" && value === null
-    ? { literal, given: literal.entries.map((entry) => entry.value) }
-    : null;
+export function collectionLiteralOf(option: Expression): ListLiteral | SetLiteral | null {
+  const written = unwrap(option);
+  return written.kind === "listLiteral" || written.kind === "setLiteral" ? written : null;
 }

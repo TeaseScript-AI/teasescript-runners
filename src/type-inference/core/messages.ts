@@ -66,7 +66,6 @@ import { errorSentence, threeDotsAt, writtenTypeMessage } from "./messages/error
 import {
   loopFix,
   nullDefaultFix,
-  STOPS,
   warnedNullMessage,
   warningFix,
   warningSentence,
@@ -717,8 +716,6 @@ export function staticCode(rule: StaticRule): CoreCode {
       return "TST006";
     case "empty-pick":
       return "TST002";
-    case "replaceable-button":
-      return "TSV029";
     case "conversion":
     case "text-argument":
     case "element-read":
@@ -774,8 +771,6 @@ function staticMessage(rule: StaticRule, site: SourceSite, source: MessageSource
         : `Every file matching '${rule.pattern}' holds declarations only and runs nothing, so there is nothing to pick.`;
     case "empty-pick":
       return `No photo in the package matches '${source.text(site)}' yet. Until you add one, showImage shows no image here and the script goes on.`;
-    case "replaceable-button":
-      return `${rule.message} Unless a later entry has the same key and replaces this one, ${STOPS}`;
     case "text-argument":
     case "element-read":
     case "length":

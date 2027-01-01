@@ -36,8 +36,7 @@ export interface SoleOption {
   /** What it is known to hold there: its domain's kinds that the tests at the read leave, `null` among them. */
   readonly items: readonly Item[];
   /**
-   * `fits`: nothing else than a list, set or dict is known there, but a `null` beside it, which is the null rule's to
-   * say.
+   * `fits`: nothing else than a list or set is known there, but a `null` beside it, which is the null rule's to say.
    * `wrong`: its error: a value without buttons, or outside data of no known type, comes there untested (`shown`).
    * `unsure`: another kind is known there, but nothing shows such a value: a warning, and the ask checks it as it opens.
    */
@@ -95,7 +94,7 @@ function answered(
 ): SoleOption["answer"] {
   const others = items.filter(({ tag }) => !TAKES.includes(tag));
   if (others.length === 0) return "fits";
-  // (`null` beside a list, set or dict is the null rule's to say; alone it gives no buttons either)
+  // (`null` beside a list or set is the null rule's to say; alone it gives no buttons either)
   if (others.length < items.length && others.every(({ tag }) => tag === "null")) return "fits";
   const op = walk.pass.program.opOf.get(value);
   const fallback = op?.kind === "fallback";
