@@ -1,5 +1,4 @@
 import type { Expression, InteractionExpression } from "../../../../src/ast.js";
-import { ASK_NAMES, isChoiceAsk } from "../../../../src/ask-options.js";
 import { askOperands } from "../../../../src/expression-children.js";
 import { isBlankTextAnswer } from "../../../../src/interaction-answers.js";
 import { RuntimeFault } from "../../../../src/runtime/errors.js";
@@ -44,9 +43,7 @@ function prefillFits(
   kind: InteractionExpression["interactionKind"],
   value: SerializableRuntimeValue,
 ): boolean {
-  if (value === null) return true;
-  if (kind === "choices") return typeof value === "object" && value.kind === "list";
-  if (typeof value === "string" && isBlankTextAnswer(value)) return true;
+  if (value === null || (typeof value === "string" && isBlankTextAnswer(value))) return true;
   switch (kind) {
     case "text":
       return typeof value === "string";
@@ -88,12 +85,10 @@ export function askEnd(ask: InteractionExpression, read: Read): AskEnd {
     const text = textOf(values.get(hint)!, ask);
     if ("code" in text) return at(text.code);
   }
-  const kind = ask.interactionKind;
-  if (isChoiceAsk(kind)) {
+  if (ask.interactionKind === "choice") {
     // (its buttons as the runtime makes them, `expandChoiceOptions`: a label written before `:` is each one's value)
     try {
       expandChoiceOptions(
-        ASK_NAMES[kind],
         ask.options.map((option) => values.get(option.expression)!),
         ask.options.map((option) =>
           option.value === null
@@ -109,8 +104,9 @@ export function askEnd(ask: InteractionExpression, read: Read): AskEnd {
       if (error instanceof RuntimeFault) return at(error.code);
       throw error;
     }
-    if (kind === "choice") return { said };
+    return { said };
   }
-  if (prefill !== null && !prefillFits(kind, values.get(prefill)!)) return at("TSR052");
+  if (prefill !== null && !prefillFits(ask.interactionKind, values.get(prefill)!))
+    return at("TSR052");
   return { said };
 }

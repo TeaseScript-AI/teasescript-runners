@@ -6,7 +6,7 @@ Pending actions: what a script waits for or keeps running, and how each kind beh
 - `interrupts.ts`: the action policy: what blocks and the host do about each kind of foreground action.
 - `buttons.ts`: the text and colour of a button, whichever command shows it.
 - `capture.ts`: what the host vouches for about captured media and stored files.
-- `choice-options.ts`: the buttons of a prepared `askChoice` or `askChoices`, and which of them its `prefill:` marks.
+- `choice-options.ts`: the buttons of a prepared `askChoice`.
 - `delay.ts`: the domain of a session time.
 - `file-store.ts`: the calls that store, read, or hash files in the Playroom's file store.
 - `form/`: `askForm`: its UI, state, updates, submission, and validation, one file per subject.

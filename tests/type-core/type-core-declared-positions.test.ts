@@ -425,7 +425,12 @@ test("the host global at a position, the unknown the table admits: its instructi
   for (const kind of TABLE_ROWS)
     for (const [operand, templates] of Object.entries(OPERAND_TEMPLATES[kind] ?? {})) {
       const rule = operandRules(kind)?.[operand];
-      if (rule === undefined) continue;
+      // (`askBooleans`' message takes text, and its run shows any value a field shows, #6308)
+      if (
+        rule === undefined ||
+        (kind === "interactionExpression" && operand === "askBooleans.question")
+      )
+        continue;
       const command = templates[0]!;
       const source = `${command}\nexit\n`;
       const [start, end] = [0, command.length];

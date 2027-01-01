@@ -66,10 +66,6 @@ has no question or one written as plain text without a mode (`prose`). Any other
 `booleanPrefill`: `null` or blank text preselects none, and any other value that is not `true` or `false` fails with
 `TSR052` as the choice would open, instead of warning.
 
-An `askChoices` is always prepared, as a `choices` UI whose interaction is a `form` ([Forms](#forms)): its options are
-read and expanded as an `askChoice`'s, and its `prefill:` is a list, or `null`, in a temporary of its own. Each value
-checks the first button that has it and is not checked yet; those that no button has give one `TSW017`.
-
 Result-bearing text, number, choice, and valued button instructions require the destination temporary to be absent
 when the interaction is requested. Successful completion atomically writes the typed result into that prepared ordinary runtime temporary,
 records one nullable single-use `interactionResultHandoff` authority, and advances to the next instruction without
@@ -509,19 +505,19 @@ A form is the `form` interaction of [V30 §20](../specifications/accepted-syntax
 fields the player edits until submitting. It is always prepared: after the requesting speaker, `askForm` evaluates its
 question and named arguments once, in written order, into one request temporary (`message`, `fields`, an object or
 dict, and optional `hint`, `submit`, and `outro`), says the question from it like a basic ask, and opens the form.
-The prepared UI carries the result `shape`: `object` with the `numericKinds` of named fields, `dict` with one
-`numericKind` or `null`, or `unknown` when the compiler cannot tell whether `fields` is an object or a dict, as for an
-untyped parameter: such a form opens with the shape of the value, without number kinds or answer types. An
-`askChoices` opens a form of the shape `choices`: a toggle per button, its `id` the button's position and its `value`
-what the button returns, with the submit button `Continue`. A runtime number does not record whether it is an `integer`
-or a `number`, so the compiler supplies the
+`askBooleans`, an ask in both forms like `askForm`, lowers the same way with its `message`, `texts`, `defaults` (its
+`prefill:` list), and `cancel` as the request and the `booleanList` shape; plan validation rejects an unlowered
+`askBooleans` call. The prepared UI carries the result `shape`: `object` with the `numericKinds` of named fields, `dict`
+with one `numericKind` or `null`, `booleanList`, or `unknown` when the compiler cannot tell whether `fields` is an object
+or a dict, as for an untyped parameter: such a form opens with the shape of the value, without number kinds or answer
+types. A runtime number does not record whether it is an `integer` or a `number`, so the compiler supplies the
 kind for a field whose number gives its kind; a field without one needs `type:`. The shape also carries the answer type
 the compiler gave each named field (`answers`), or every dict field (`answer`, `null` for any), as a type plan; when the
 form opens, each field's possible answers (a toggle's states, each cycle option, a value of a typed field's kind, and
 `null` for an optional one) must fit it, or the form fails with `TSR058` naming the field. A computed descriptor may hold
 properties its type does not show, so this check keeps every answer within the type the script relies on. When the form opens, the runtime builds and checks every
-field in order (an invalid one fails, mostly with `TSR052`, and the message names it), and the request temporary
-of an `askForm` then holds the canonical definition. As it opens, the asking
+field in order (an invalid one fails, mostly with `TSR052`, and the message names it), and the request temporary then
+holds the canonical definition. As it opens, the asking
 speaker says the fields' descriptions and the outro in one `say` event with prose presentation, a line
 `<label>: <description>` per described field and the outro as the last paragraph, before `actionRequested`; a
 description is text shown as `say` shows it, and nothing is said without either. The compiler's type check gives the
@@ -529,7 +525,8 @@ result its type: a property per field, typed by the field's start or written des
 of the answer type its values give every field, or of the generic answer union when that kind is not known.
 
 The action's UI is the definition: `shape`, `fields`, `hint`, `submit`, and `cancel` (a button, or `null` when the
-form must be submitted). A field has a unique `id` (the property name or dict key of an `askForm`), a `text` label, a `kind` (`boolean`, `cycle`,
+form must be submitted). A field has a unique `id` (the property
+name or dict key; `askBooleans` numbers its fields `0`, `1`, ...), a `text` label, a `kind` (`boolean`, `cycle`,
 `integer`, `number`, `text`, `date`, `time`, or `datetime`), and an optional `background`. A toggle has `options`,
 `null` or one `false` and one `true` choice option; a cycle has non-null `options` of one type; a typed field has
 `optional`, `min`, `max` (numbers only), and `hint`. The action's `form` holds the answers: `values`, per field a
@@ -559,14 +556,12 @@ other edit of the form, so a checkpoint keeps the text being typed. A suspended 
 state.
 
 `completeAction` with `payload: { kind: "submit" }` commits the text being edited, requires a value for every required
-field, and settles with the answers in field order: an object of properties or a dict of entries, with `null` for an
-optional field without a value, or the list of the checked buttons' values. The transcript is the plain text of the
-summary of every field
+field, and settles with the answers in field order: an object of properties, a dict of entries, or a list of booleans,
+with `null` for an optional field without a value. The transcript is the plain text of the summary of every field
 ([V30](../specifications/accepted-syntaxes-v30.md#forms)), with a date or time answer in the player's presentation at
 completion, as a date or time ask's line is; answers too long for one transcript line are refused. The text is built
 from the form's state, which tells cycle options with the same value apart. The settlement records that too, as
-`shownOptions`: for each field the position of the option a cycle showed, `0` for a checked button of `askChoices`, else
-`null`, and `null` as a whole for a form
+`shownOptions`: for each field the position of the option a cycle showed, else `null`, and `null` as a whole for a form
 that returned `null`; and, as `temporalPresentation`, the presentation the answers were shown in, `null` for a form that
 sent none. The Playroom rebuilds the per-line summary from the settlement's definition, result, shown options, and
 presentation, so a later capture does not change it. A refusal leaves the form open.
