@@ -45,6 +45,7 @@ import type { CoreCode, CoreDiagnostic } from "../result.js";
 import { methodCategory } from "../method-categories.js";
 import { SHOWS } from "../slice-builtins.js";
 import {
+  OPERAND_POSITIONS,
   operandRules,
   positionsOf,
   startedFields,
@@ -54,7 +55,7 @@ import {
 import { diagnosticSites } from "./diagnostic-sites.js";
 import { operandNodes } from "./operand-nodes.js";
 import { nodeOf, type SliceIndex, unwrap } from "./slice-index.js";
-import { ButtonJudge, type WrittenButtonError } from "./written-buttons.js";
+import { type SettledButtons, writtenButtonErrors } from "./written-buttons.js";
 
 /*
  * The operand table's compile errors (#3971): an argument of a built-in, `takePhoto`, `askImage`, an ask
@@ -91,7 +92,6 @@ interface OperandErrors {
   readonly buttons: {
     readonly operands: ReadonlySet<Expression>;
     readonly replaced: ReadonlySet<CoreDiagnostic>;
-    readonly warnings: readonly WrittenButtonError[];
   };
 }
 
@@ -100,7 +100,7 @@ const ERRORS = new WeakMap<Answers, OperandErrors>();
 /**
  * The errors of each operand of the program that this module gives; `types`, the facts' type of each expression, asked
  * only where an operand fails, `shown`, the values the source shows, and `known`, those the program knows, by which a
- * form's dict and a button's colour are judged (`ButtonJudge`).
+ * form's dict and a button's colour are judged (`writtenButtonErrors`).
  */
 export function operandErrors(
   answers: Answers,
@@ -112,22 +112,27 @@ export function operandErrors(
   let found = ERRORS.get(answers);
   if (found !== undefined) return found;
   const errors = new Map<Expression, readonly OperandError[]>();
+  const buttons: SettledButtons = { operands: new Set(), replaced: new Set() };
   let typeOf: ((expression: Expression) => StaticType) | null = null;
   const typed = (): ((expression: Expression) => StaticType) => (typeOf ??= types());
   const written = shown();
   const values = known();
   const sites = diagnosticSites(answers);
   const { identity } = answers;
-  const misfit = (position: string, operand: Expression): readonly ItemTag[] | null => {
-    const rule = operandRules("interactionExpression")?.[position];
-    const items = rule === undefined ? null : fails(answers, index, position, operand, rule);
-    return items?.map((item) => item.tag) ?? null;
-  };
-  const buttons = new ButtonJudge(answers, index, values, misfit);
+  const { "askChoice.value": returned } = OPERAND_POSITIONS.interactionExpression;
+  const returnsNone = (value: Expression): boolean =>
+    fails(answers, index, "askChoice.value", value, returned) !== null;
   for (const node of operandNodes(index)) {
     const rules = operandRules(node.kind);
     if (rules === undefined) continue;
-    for (const { message, operand, site } of buttons.errorsOf(node))
+    for (const { message, operand, site } of writtenButtonErrors(
+      answers,
+      index,
+      node,
+      values,
+      returnsNone,
+      buttons,
+    ))
       errors.set(operand, [{ code: "TSV029", message, site }]);
     let fields: ReadonlyMap<Expression, string> | null = null;
     for (const [position, operand] of positionsOf(node)) {

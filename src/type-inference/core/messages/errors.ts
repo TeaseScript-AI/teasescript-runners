@@ -2,7 +2,6 @@ import type { Expression } from "../../../ast.js";
 import type { SourceSite } from "../../graph.js";
 import { ANGLE_ARITHMETIC_ROUTE, angleUnit } from "../../../angle.js";
 import type { ChoiceAsk } from "../../../ask-options.js";
-import { LABELLED_DICT_FIX } from "../../../choice-rules.js";
 import { choiceValueFix } from "../../../choice-values.js";
 import { unwritableJsonMessage, WRITABLE_JSON_FIX } from "../../../conversions.js";
 import { DICT_METHODS, DICT_PROPERTIES, dictMethod } from "../../../dict-operations.js";
@@ -671,18 +670,6 @@ function mixedChoiceSentence(
     rule.ask === "choice"
       ? `This ${ASK_NAMES.choice} returns ${described(kinds)}.`
       : `The buttons of this ${ASK_NAMES.choices} return ${described(kinds)}.`;
-  const fix = mixedChoiceFix(rule, source, diagnosed);
-  return fix.declares
-    ? `${first} ${fix.text}`
-    : `${first.slice(0, -1)}, but ${rule.into} holds one type. ${fix.text}`;
-}
-
-/** How to keep a choice's values of more than one type, or that they must be of one where nothing can be declared. */
-export function mixedChoiceFix(
-  rule: Extract<DiagnosticRule, { rule: "mixed-choice" }>,
-  source: MessageSource,
-  diagnosed: Diagnosed,
-): { readonly text: string; readonly declares: boolean } {
   const one = "give every button a value of one type";
   const union = typeText(rule.type);
   const { root, steps } = rule;
@@ -712,13 +699,11 @@ export function mixedChoiceFix(
         : ((subject) => declaration(root, written, source, diagnosed, `${subject} '${root.name}'`))(
             collection === undefined ? "the variable" : `the ${collection}`,
           );
-  if (declared === null) return { text: `${capitalized(one)}.`, declares: false };
+  if (declared === null)
+    return `${first.slice(0, -1)}, but ${rule.into} holds one type. ${capitalized(one)}.`;
   const all =
     named(rule.type).filter((kind) => kind !== "null").length > 2 ? "all of them" : "both";
-  return {
-    text: `To ${result ? "return" : "keep"} ${all}, ${declared}, or ${one}.`,
-    declares: true,
-  };
+  return `${first} To ${result ? "return" : "keep"} ${all}, ${declared}, or ${one}.`;
 }
 
 /**
@@ -1527,7 +1512,6 @@ export function choiceFix(
   text: string,
 ): string {
   if (rule.part === "only") return onlyOptionFix(rule, kinds, text);
-  if (rule.part === "labelled") return ` ${LABELLED_DICT_FIX}`;
   const kind = known(kinds).length === 1 ? known(kinds)[0] : undefined;
   if (kind === undefined) return "";
   if (rule.part === "value") return ` ${choiceValueFix(kind)}`;
@@ -1545,8 +1529,8 @@ const groupedAsk = (ask: ChoiceAsk = "choice"): string =>
     : `'(${ASK_NAMES.choices} "Rope", "Cane").length == 0'.`);
 
 /**
- * What a maker does about an only option that is not surely a list, set or dict (V30 §20): a question, a pause, two
- * buttons, a test, or a list.
+ * What a maker does about an only option that is not surely a list or set (V30 §20): a question, a pause, two buttons, a
+ * test, or a list.
  */
 function onlyOptionFix(
   { asked, elements, ask = "choice" }: Extract<DiagnosticRule, { rule: "choice" }>,
@@ -1565,11 +1549,6 @@ function onlyOptionFix(
       : []),
     ...(kinds.includes("set")
       ? [`A set gives the buttons, as in 'if choices is set { let picked = ${command} choices }'.`]
-      : []),
-    ...(kinds.includes("dict")
-      ? [
-          `A dict gives the buttons, as in 'if choices is dict { let picked = ${command} choices }'.`,
-        ]
       : []),
   ];
   // (without buttons `askChoice` asks yes or no, and `askChoices` is no ask)

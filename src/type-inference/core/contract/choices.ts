@@ -4,22 +4,11 @@ import { type ChoiceAsk, isChoiceAsk } from "../../../ask-options.js";
 import { joinSteps } from "../budget.js";
 import { SELECTED_TEXT, SELECTED_VALUE } from "../definitions.js";
 import { withoutEmpty } from "../exact-path.js";
-import {
-  differsIn,
-  isMissing,
-  makeItem,
-  weaken,
-  withoutMissing,
-  type Item,
-  type ItemTag,
-} from "../items.js";
+import { differsIn, isMissing, makeItem, weaken, withoutMissing, type Item } from "../items.js";
 import { interactionCategory } from "../method-categories.js";
 import type { ValueConstraint } from "../program.js";
-import type { AnalysisInput } from "../region/input.js";
 import type { Work } from "../solver.js";
-import type { Contract } from "../contract.js";
-import { dictEntries } from "./dict-sizes.js";
-import type { ChoiceGroup, ChoicePart } from "./model.js";
+import type { ChoiceGroup, ChoicePart, StoredChoiceKeys } from "./model.js";
 import { retainedModule } from "../retained/retained.js";
 
 // A choice ask's items: its options' labels and values as its answer reads them.
@@ -32,31 +21,6 @@ export function choiceAskOf(c: ValueConstraint | undefined): ChoiceAsk | null {
   if (c?.kind !== "operation" || c.contract.family !== "interaction") return null;
   const kind = interactionCategory(c.contract.name)?.kind;
   return isChoiceAsk(kind) ? kind : null;
-}
-
-/**
- * The rule of where a choice's answer travels (#1352): the operands whose value an operation's result is, unchanged,
- * where it takes them (V30 §18), both sides of an `otherwise` and a `get`'s default; none for any other value. An answer
- * reaches its destination through these alone; a literal's cell reaches it where the literal lands (`landingOf`).
- */
-export function passedOperands(c: ValueConstraint | undefined): readonly PlaceId[] {
-  return c?.kind === "fallback" ? [c.left, c.right] : c?.kind === "get" ? [c.fallback] : [];
-}
-
-/** The choice ask whose answer `value` is, as it stands or passed on (`passedOperands`), the first of several. */
-export function answeredAsk(
-  { opOf, work }: Pick<AnalysisInput, "opOf" | "work">,
-  value: PlaceId,
-): ChoiceAsk | null {
-  const pending = [value];
-  while (pending.length > 0) {
-    work.charge("indexSteps");
-    const c = opOf.get(pending.pop()!);
-    const ask = choiceAskOf(c);
-    if (ask !== null) return ask;
-    pending.push(...passedOperands(c).toReversed());
-  }
-  return null;
 }
 
 /**
@@ -105,18 +69,17 @@ const LABELS = retainedModule<ValueConstraint, readonly (ValueKind | null | unde
 /**
  * A choice ask's answer at `rest` (V30 §19; an element's of `askChoices`): per option its label's kind, or its buttons'
  * values. Whether an object gives its `value` or its `text` is decided by the key's presence, never by what its value
- * resolves to (empty is unresolved, not absent). A key some store goes below after its record is made
- * (`choiceKeysStored`) is read by its key, as the literal's records no longer say what it holds.
+ * resolves to (empty is unresolved, not absent). A key some store goes below after its record is made (`stored`) is read
+ * by its key, as the literal's records no longer say what it holds.
  */
 export function* choiceItems(
   c: Extract<ValueConstraint, { readonly kind: "operation" }>,
   asked: readonly string[],
   read: (value: PlaceId, path: readonly string[], element?: true) => Work<readonly Item[]>,
-  contract: Contract,
+  stored: StoredChoiceKeys,
   options: readonly ChoiceGroup[],
   part: ChoicePart = {},
 ): Work<Item[]> {
-  const stored = contract.choiceKeysStored();
   // the answer is a scalar button (V30 §19, TSV029): an outer choice's selection of it is the button itself
   let from = 0;
   while (asked[from] === SELECTED_VALUE || asked[from] === SELECTED_TEXT) from += 1;
@@ -225,26 +188,17 @@ export function* choiceItems(
         for (const element of content.elements) yield* button(element.place, element.object, true);
       return;
     }
-    // a computed option, or a dict: a list's or a set's elements, a dict's keys, a choice object, or a value
+    // a computed option: a list's or a set's elements, a choice object, or a value
     // #1668: a choice's reads: its includer records `opaque`
     const items = withoutEmpty(yield* read(argument, []));
-    const gives = (...kinds: readonly ItemTag[]) => items.some((item) => kinds.includes(item.tag));
-    if (gives("list", "set"))
+    if (items.some((item) => item.tag === "list" || item.tag === "set"))
       // #1668: a choice's reads: its includer records `opaque`
       for (const item of withoutEmpty(yield* read(argument, ["element"])))
         if (item.tag === "object") yield* held(argument, ["element"]);
         else if (rest.length === 0 ? returned(item) : item.tag === "unknown") out.push(item);
-    // (a dict's button returns its key, which is text whatever its label holds, V30 §20, §40)
-    if (gives("dict") && rest.length === 0) {
-      const entries = dictEntries(contract.pass, argument);
-      if (entries !== "none")
-        out.push(
-          makeItem("string", null, entries === "some" ? {} : { cert: "pos", dictKey: true }),
-        );
-    }
     if (items.some((item) => item.tag === "object")) yield* held(argument, []);
     for (const item of items)
-      if (["list", "set", "dict", "object"].includes(item.tag)) continue;
+      if (item.tag === "list" || item.tag === "set" || item.tag === "object") continue;
       else if (rest.length === 0 ? returned(item) : item.tag === "unknown") out.push(item);
   };
   // (a wide written list's elements of [lo, hi), `Values.choiceElements`)

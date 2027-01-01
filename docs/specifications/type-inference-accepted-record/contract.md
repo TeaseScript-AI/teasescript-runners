@@ -2753,22 +2753,3 @@ from drifting apart (the owner's wish, 30 December 2026).
 **Bounded by:** a loop straight over such an ask, or an object that holds it, keeps its refusal where its buttons return
 values of more than one type; a list of more than one type written in place as `prefill:` is refused as any list of more
 than one type without a written one.
-
-### r4-584
-
-**A dict's button answers a choice with text: surely where the dict is written in the ask with entries, not where the
-dict is surely empty, and else as a possible answer that the store checks.**
-
-**Rule.** The key is text, whatever the entry holds. Beside buttons of another type, a dict written in the ask with
-entries gives V30's error for two types. A dict whose number of keys is at most 0 where it is read gives no answer. Any
-other dict gives a possible one: the store that takes the answer warns once and checks it, and a place without a written
-type keeps the other buttons' type. The bound starts at the entries a literal writes and follows the stores that reach
-the read, copies, arguments and results: one more for a store under a key, one less for a removal, 0 after a `clear`,
-the largest where ways meet, and none where a loop adds or an effect is not followed.
-
-**Reason.** The items of a value do not say that a dict is empty, as a removal leaves each entry possible. Read from
-them, an emptied dict gave the error, and a key reached a whole number's place without a check.
-
-**Source.** #1111 (the design report 208350 on #9793 and the coordinator's ruling 208374), 2027-01-01.
-
-**Bounded by:** a filled dict that the ask does not hold in place gives the warning where V30 has the error (#9796).

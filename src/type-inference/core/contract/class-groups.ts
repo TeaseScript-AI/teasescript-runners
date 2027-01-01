@@ -293,7 +293,7 @@ export function choiceOptions(
       else if (cls !== null) {
         const place = member.place;
         classed = {
-          cls: keptParts(contract.work, member.as!, cls),
+          cls: keptParts(contract.work, member.object ? "o" : "c", cls),
           writers: () => contract.classWriters(place, exact) ?? [],
           mixed: contract.classMixed(place, exact),
         };
