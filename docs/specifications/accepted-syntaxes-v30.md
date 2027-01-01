@@ -3666,6 +3666,27 @@ let amount = askNumber("Enter a number")
 
 `askNumber(...)` only completes when a valid number has been entered and returns `number`.
 
+### Multiple number inputs
+
+```text
+let values = askNumbers(
+    message: "Enter the values",
+    texts: ["Minimum", "Maximum", "Multiplier"],
+    prefill: [1.5, 10, 2.5]
+)
+```
+
+`askNumbers(...)` expects:
+
+- `message`: `string`
+- `texts`: `string[]`
+- `prefill`: `number[]`
+
+It only completes when every field contains a valid number and returns `number[]`.
+
+`askForm` replaces `askNumbers` ([below](#askchoice-questions-askchoices-and-greyed-out-buttons)); the build of #1111
+removes it.
+
 ### Integer input
 
 ```text
@@ -3677,6 +3698,27 @@ let count = askInteger("Enter a whole number")
 implemented as the whole-number counterpart of `askNumber`
 ([ADR 0018](../decisions/0018-first-standard-library-poc-contract.md#askinteger)): an answer is an optional sign and
 digits within the safe integer range.
+
+### Multiple integer inputs
+
+```text
+let values = askIntegers(
+    message: "Enter the values",
+    texts: ["Minimum", "Maximum", "Repetitions"],
+    prefill: [1, 10, 3]
+)
+```
+
+`askIntegers(...)` expects:
+
+- `message`: `string`
+- `texts`: `string[]`
+- `prefill`: `integer[]`
+
+It only completes when every field contains a valid whole number and returns `integer[]`.
+
+`askForm` replaces `askIntegers` ([below](#askchoice-questions-askchoices-and-greyed-out-buttons)); the build of #1111
+removes it.
 
 ### Boolean input
 
@@ -3701,16 +3743,42 @@ ask's prefill, one that is `null` or blank text when the buttons open preselects
 `true` or `false` is invalid. That is a compile error where the compiler can prove it, as for `prefill: 1`, and
 otherwise a runtime error before the buttons open.
 
+### Multiple boolean choices
+
+```text
+let selected = askBooleans(
+    message: "Choose all that apply",
+    texts: ["A", "B", "C"],
+    prefill: [true, false, false]
+)
+```
+
+`askBooleans(...)` expects:
+
+- `message`: `string`
+- `texts`: `string[]`
+- `prefill`: `boolean[]`
+
+It returns `boolean[]`. It is a [form](#forms) of one toggle per text, in order, that returns the toggles' states in the
+same order, so texts may repeat; the lists must have the same non-zero length. With `cancel:` it returns `boolean[]?`,
+`null` only when cancelled. The message, as the form's question, may also come first without a name, and the form is
+implemented with `cancel:` ([runtime/INTERACTIONS.md](../runtime/INTERACTIONS.md#forms)). Like `askForm`, it has a
+compact form that means the same, and `as speaker` comes before the arguments:
+`let toys = askBooleans as mistress "Which toys?", texts: names, prefill: saved`.
+
+`askChoices` replaces `askBooleans` ([below](#askchoice-questions-askchoices-and-greyed-out-buttons)); the build of
+#1111 removes it.
+
 ### `askChoice` questions, `askChoices`, and greyed-out buttons
 
 **Status:** Accepted (Owner decisions, 2026-10-13 and 2026-11-29). Built: `message:` in `askChoice` and `askForm`, the
-modes with it, the parenthesized form of `askChoice`, its `true:` and `false:`, the default yes/no buttons, the error
-for one button by itself, and `askChoices`. The rest, `disabled:` and a dict as buttons, is not built: #1111.
+modes with it, the parenthesized form of `askChoice`, its `true:` and `false:`, the default yes/no buttons, and the
+error for one button by itself. The rest, a dict as buttons among it, is not built: #1111.
 
-`askChoices` replaces the earlier `askBooleans`, and `askForm` the earlier `askNumbers` and `askIntegers`, with one
-field per value, each with its own name, type and start value, and no parallel lists. `askChoice` replaces the earlier
-`askBoolean`, with its `yesText:` and `noText:`. Each is removed with no alias and no special error; the importer and the
-converted Teases are adapted.
+`askChoices` replaces `askBooleans`. `askNumbers` and `askIntegers` go: `askForm` does their work, with one field per
+value, each with its own name, type and start value, and no parallel lists. `askChoice` replaces the earlier
+`askBoolean`, which is removed with its `yesText:` and `noText:`, with no alias and no special error; the importer and
+the converted Teases are adapted.
 
 A question and yes/no buttons:
 
@@ -3735,9 +3803,8 @@ A question and yes/no buttons:
   question or offers buttons. A list, set or dict that may be `null` offers buttons: it is checked for `null` first, as
   everywhere ([§13](#13-explicit-types)), and a run that brings `null` stops there.
 - A dict as buttons: the key is the value and the entry is the label.
-- `askChoices` takes the same option forms as `askChoice` and shows each button as a toggle. Its `message:` is optional,
-  `prefill:` is a list of values, the result is the list of checked values, and it ends with Continue
-  ([below](#several-answers-askchoices)).
+- `askChoices` takes the same option forms as `askChoice`. Its `message:` is optional, `prefill:` is a list of
+  values, the result is the list of checked values, and it ends with Continue.
 - `askChoices` without options is a compile error.
 - Every name `askChoice` or `askChoices` knows as a setting (`message:`, `prefill:`, `disabled:`) is reserved there. A
   button with that value is written as an object, for example `{ value: "message", text: "…" }`.
@@ -3761,31 +3828,10 @@ Greying out with `disabled:` is allowed on:
 - A permanent button has no `hint:` and no tooltip: the story explains why a button works or not, which keeps phones
   and desktops simple.
 
-#### Several answers: `askChoices`
-
-```text
-let toys = askChoices rope: "Rope", cane: "Cane", "Crop", message: "Which toys?", prefill: ["rope"]
-for toy in toys {
-    say "You have the ${toy}."
-}
-```
-
-- The answer is the list of what the checked buttons return ([§19](#19-choices)), in the order of the buttons, whatever
-  the order they were checked in. It is empty when none is checked, and never `null`. Two checked buttons with one value
-  give it twice.
-- Each value of `prefill:` checks the first button with it that is not checked yet, compared as `askChoice`'s
-  ([§19](#preselected-button)); `null` in place of the list checks none. Values that no button has check none and report
-  one developer warning, `TSW017`, in Debug. The player can take back what was checked at the start.
-- Values of different types are kept only by a list declared with a union:
-  `let picked: (integer | string)[] = askChoices 5, other: "Other"`.
-- One option by itself must be a list or set of buttons, as for `askChoice`; one button is written
-  `askChoices ["Rope"]`.
-- There is no `cancel:`, `hint:` or `timeout:`; `askForm` has them.
-
 ### Forms
 
 **Status:** Accepted (Owner decisions on #512, 2026-10-06). `askForm` is implemented for an object or a dict of fields of
-every kind, with descriptions, `outro:`, `cancel:`, and `timeout:`
+every kind, with descriptions, `outro:`, `cancel:`, and `timeout:`, and `askBooleans` is implemented on it
 ([runtime/INTERACTIONS.md](../runtime/INTERACTIONS.md#forms)).
 
 `askForm` asks for several values at once. Its buttons stay in place while the player changes them, and nothing is
@@ -4245,7 +4291,9 @@ Default invalid messages:
 | Function                                                                            | Default `invalidMessage`                                                         |
 | ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | `askNumber(...)`                                                                    | `"That is wrong. I asked for a number."`                                         |
+| `askNumbers(...)`                                                                   | `"That is wrong. Every value must be a number."`                                 |
 | `askInteger(...)`                                                                   | `"That is wrong. I asked for a whole number."`                                   |
+| `askIntegers(...)`                                                                  | `"That is wrong. Every value must be a whole number."`                           |
 | `askDate(...)`                                                                      | `"That is wrong. I asked for a date."`                                           |
 | `askTime(...)`                                                                      | `"That is wrong. I asked for a time."`                                           |
 | `askDateTime(...)`                                                                  | `"That is wrong. I asked for a date and time."`                                  |
@@ -4271,21 +4319,22 @@ fieldName
 recentChatHistory
 ```
 
-`fieldName` is included for multi-field input such as `askForm(...)`.
+`fieldName` is included for multi-field input such as `askNumbers(...)` and `askIntegers(...)`.
 
 The developer instruction controls tone and wording. It does not need to repeat the validation details already supplied by the runtime.
 
 ### General input rules
 
-- `askText(...)`, `askTyping(...)`, `askNumber(...)`, `askInteger(...)`, `askDate(...)`, `askTime(...)`,
-  `askDateTime(...)`, `askPassword(...)`, `askChoice(...)` with the default yes/no buttons, `askChoices(...)`,
-  `askFile(...)`, `askFiles(...)`, `askFolder(...)`, `askImage(...)`, `askVideo(...)`, and `askAudio(...)` do not return
-  `null`, except a file input the player skips ([Skipping a file input](#skipping-a-file-input)). An `askChoice(...)`
-  returns it only from a button whose value it is ([§19](#19-choices)). A [form](#forms) returns `null` only when it is
-  cancelled: by the player when written with `cancel:`, or by its timeout with `onTimeout: "cancel"`.
+- `askText(...)`, `askTyping(...)`, `askNumber(...)`, `askNumbers(...)`, `askInteger(...)`, `askIntegers(...)`,
+  `askDate(...)`, `askTime(...)`, `askDateTime(...)`, `askPassword(...)`, `askChoice(...)` with the default yes/no
+  buttons, `askFile(...)`, `askFiles(...)`, `askFolder(...)`, `askImage(...)`, `askVideo(...)`, and `askAudio(...)` do
+  not return `null`, except a file input the player skips ([Skipping a file input](#skipping-a-file-input)). An
+  `askChoice(...)` returns it only from a button whose value it is ([§19](#19-choices)). A [form](#forms), `askForm(...)` or
+  `askBooleans(...)`, returns `null` only when it is cancelled: by the player when written with `cancel:`, or, for
+  `askForm(...)`, by its timeout with `onTimeout: "cancel"`.
 - Input functions complete only after valid input has been supplied, or a skip or cancellation the request allows.
 - Cancelling a file, folder, camera, microphone, image, audio, or video picker does not complete the input request.
-- `askInteger(...)` rejects decimal values.
+- `askInteger(...)` and `askIntegers(...)` reject decimal values.
 - `types` accepts file extensions such as `".png"` and `".mp4"`.
 - `mime` accepts MIME types such as `"image/png"` and `"video/mp4"`.
 - `types` and `mime` may be used together.

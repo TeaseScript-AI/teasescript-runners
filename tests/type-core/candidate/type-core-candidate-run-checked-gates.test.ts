@@ -220,6 +220,14 @@ const ROWS: readonly Row[] = [
     warnings: [],
     runs: [[5, ["0"]]],
   },
+  {
+    // (`askBooleans`' prefill stops the run at a `null`, V30 §20: that kind beside its list keeps the gate)
+    name: "askBooleans' prefill of a list or null",
+    source:
+      'let p = [true, false]\nif hostValue == true { p = null }\nlet r = askBooleans("N?", texts: ["A", "B"], prefill: p)\nexit\n',
+    warnings: null,
+    runs: [],
+  },
 ];
 
 test("a gate at a use the runtime checks plans with a warning there, and a wrong value stops the run at it (#5691)", () => {

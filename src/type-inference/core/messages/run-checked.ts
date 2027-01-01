@@ -92,8 +92,8 @@ function closedQuestion(value: Expression): string | null {
   if (last.kind !== "interactionExpression") return null;
   const { interactionKind: kind, presentation, speaker } = last;
   if (kind === "choice") return `(${ASK_NAMES[kind]} "...", "...")`;
-  // (a `default:` after `askPassword` is the call's, and no conversion takes the answer of a form or `askChoices`)
-  if (kind === "password" || kind === "form" || kind === "choices") return null;
+  // (a `default:` after `askPassword` is the call's, and no conversion takes a form's answer)
+  if (kind === "password" || kind === "form" || kind === "booleans") return null;
   const texts = last.formArguments.map((argument) => argument.value);
   const parts = [speaker, presentation, last.question, last.hint, last.prefill, ...texts];
   if (!parts.some((part) => endsAt(last, part))) return null;

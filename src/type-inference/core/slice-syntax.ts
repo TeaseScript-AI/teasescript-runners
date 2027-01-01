@@ -32,7 +32,6 @@ import {
   unwrap,
   permanentButtonOperands,
 } from "../../expression-children.js";
-import { isChoiceAsk } from "../../ask-options.js";
 import {
   copiesPlayerProfile,
   projectSpeakerNames,
@@ -55,6 +54,7 @@ import {
   operandRules,
   unwrapped,
   sliceCall,
+  askPrefill,
   computedPrefill,
   computedImportPrefill,
   emptyLiteralPrefill,
@@ -515,9 +515,9 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
     },
   },
   returnStatement: modelled((node) => [node.value]),
-  // (a value the statement drops, judged by its own row: a call or a tag query's list, the forms the parser lets stand
-  // alone; `player.copyFrom(playerProfile)`, the one form of `copyFrom` (V30 §37), any part in parentheses, has nothing
-  // to walk: its receiver is the name `player`, and the profile no value of its own)
+  // (a value the statement drops, judged by its own row: a call, an `askBooleans` or a tag query's list, the forms the
+  // parser lets stand alone; `player.copyFrom(playerProfile)`, the one form of `copyFrom` (V30 §37), any part in
+  // parentheses, has nothing to walk: its receiver is the name `player`, and the profile no value of its own)
   expressionStatement: modelled((node) =>
     copiesPlayerProfile(node.expression) ? [] : [node.expression],
   ),
@@ -883,21 +883,22 @@ const SLICE_ASKS: ReadonlySet<InteractionExpression["interactionKind"]> = new Se
   "password",
   "boolean",
   "choice",
-  "choices",
+  "booleans",
   "form",
 ]);
 
 /**
- * The prefills of an ask the slice holds (V30 §19, §20): none, any on a choice ask, a computed one of `PREFILL_RULES`
- * (`computedPrefill`), a literal `null` or blank text, which warns
+ * The prefills of an ask the slice holds (V30 §19, §20): none, any on `askChoice` or `askBooleans` (judged at its
+ * position), a computed one of `PREFILL_RULES` (`computedPrefill`), a literal `null` or blank text, which warns
  * (`emptyLiteralPrefill`), or a scalar literal the request takes as written. Held: any other literal, and any prefill
  * on `askPassword`, V30's error (TSV039, TSV043).
  */
 function askPrefillAdmitted(ask: InteractionExpression): boolean {
-  const written = ask.prefill;
-  // (`askChoice`'s preselects the first button of its value, none where no button has it, so the run takes any, V30 §19,
-  // owner 2026-10-08; `askChoices`' is a list, judged at its position in `OPERAND_POSITIONS`)
-  if (written === null || isChoiceAsk(ask.interactionKind)) return true;
+  const written = askPrefill(ask);
+  // (`askBooleans`' `prefill:` is a list, judged at its position in `OPERAND_POSITIONS`; `askChoice`'s preselects the
+  // first button of its value, none where no button has it, so the run takes any, V30 §19, owner 2026-10-08)
+  if (written === null || ask.interactionKind === "booleans" || ask.interactionKind === "choice")
+    return true;
   if (ask.interactionKind === "password") return false;
   if (computedPrefill(ask) !== null || emptyLiteralPrefill(ask) !== null) return true;
   const prefill = unwrapped(written);

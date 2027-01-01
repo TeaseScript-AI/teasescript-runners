@@ -45,7 +45,8 @@ export const ASK_OPERANDS: Readonly<Record<string, readonly string[]>> = {
   "askChoice.labelledElement": ["let r = askChoice a: [hostValue]"],
   "askChoice.background": ['let r = askChoice {text: "t", background: hostValue}, "B"'],
   "askChoice.text": ['let r = askChoice {text: hostValue, value: "A"}, "B"'],
-  "askChoices.prefill": ['let r = askChoices("a", "b", prefill: hostValue)'],
+  "askBooleans.question": ['let r = askBooleans(hostValue, texts: ["A"], prefill: [true])'],
+  "askBooleans.prefill": ['let r = askBooleans("q", texts: ["A"], prefill: hostValue)'],
   // (`askForm`'s, its fields descriptors written in place, #3770)
   "askForm.question": ['let r = askForm(hostValue, fields: { n: { type: "text" } })'],
   "askForm.hint": ['let r = askForm("q", fields: { n: { type: "text" } }, hint: hostValue)'],
