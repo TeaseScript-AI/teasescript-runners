@@ -4,6 +4,8 @@ The owner reviewed only the first paragraph of "Compile errors, warnings, and ch
 places marked "owner decision"; agents wrote the rest. Where other text disagrees with that paragraph, the paragraph
 holds and the text is corrected. Agents answer whether a use is a compile error, a warning with a check when the script
 runs, or accepted from that paragraph, without asking the owner.
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) (owner decisions, 2027-01-01) has newer rules for that
+answer; they go before that paragraph when #7927 builds them.
 
 ## Table of contents
 
@@ -430,6 +432,8 @@ let more = menu + "Exit"           // compile error: write menu + ["Exit"], or m
 A calculation whose result is too large to represent, or that divides by zero, has no result. The compiler reports an
 error at the step when it can prove that it cannot produce a result, such as `1e308 * 10`, `1e300 s * 1e10`, `x / 0`,
 or `x % (2 - 2)`. Any other step is checked when it runs, and one that has no result is a runtime error.
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 11 makes a division by zero an error too where the
+compiler can show a choice of the player that brings it, when #7927 builds it.
 
 ### Randomness
 
@@ -1188,6 +1192,8 @@ Rules:
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 replaces "any call" here with any call that may run when
   #7492 builds it. By the same rule a call skips the side of a test that what it passes can never take, by its kind,
   when #7927 builds that (owner decision, 2026-12-29).
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rules 5 and 6 go before both for a wrong kind when
+  #7927 builds them: it is an error also in a call that never runs, and a flag that a call passes skips nothing.
   Where the compiler cannot show that a call fits, the call compiles and the value is checked when the script runs:
 
   ```text
@@ -1286,6 +1292,8 @@ picks.add("three")    // compile error
   `null` later makes a variable optional too: after `let count = 1`, `count = null` makes `count` an `integer?`.
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 counts only a store that may run here when #7492 builds it.
   It counts none from a call that skips the store when #7927 builds that.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 1a replaces the first when #7927 builds it: the
+  store counts by the text, also on a line that never runs.
   A known
   `default: null` also makes a place optional when the value's other types are unknown:
   `[fromJson(t, default: null), 1]` is a list of `integer?`, so using an element where an integer is required needs a
@@ -1297,7 +1305,10 @@ picks.add("three")    // compile error
   and its default ([§11](#11-function-definitions)). [ADR 0021](../decisions/0021-static-types.md) rule 1.11 counts only
   the assignments and calls that may run here when #7492 builds it. It counts no assignment from a call that skips it
   when #7927 builds that. Its rule 1.5 counts a parameter's arguments and default for each call by itself when #7927
-  builds it. The elements and properties inside such a variable widen by the same rule. A declared type, such as
+  builds it.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 1b replaces the first of these when #7927
+  builds it: the assignment counts by the text, also on a line that never runs.
+  The elements and properties inside such a variable widen by the same rule. A declared type, such as
   `integer`, `integer[]`, or `integer set`, stays strict. A read of a `number` place is a `number`, wherever the
   non-whole value comes from and also before the store that brings it (owner decision, 2026-10-27): a copy
   (`let j = i`), an operation (`i + 1`), and an argument (`use(i)`) of it are `number`s. Every place that requires a
@@ -1305,7 +1316,11 @@ picks.add("three")    // compile error
   script runs. [ADR 0021](../decisions/0021-static-types.md) rule 1.2 replaces that when #7927 builds it (owner
   decision, 2026-12-29; that it holds for every place below is their assistant's reading): the value counts, so a
   `number` that surely is whole is right there, one that surely is not is a compile error, and any other gets a warning
-  and is checked when the script runs. An integer is required by:
+  and is checked when the script runs.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 11 makes it a compile error where a choice of the
+  player gives a value that is not whole, when #7927 builds it. For a count that is their assistant's reading, for the
+  other places below that record's own.
+  An integer is required by:
 
   - a repeat count, and the count of media `repeat: n times` ([§22](#audio-and-video));
   - a list index, the index of a list's `get`, the position of `removeAt`, and the count of `take` and `takeLast`;
@@ -1322,6 +1337,10 @@ picks.add("three")    // compile error
   place ([§13](#type-tests-and-narrowing)); an assignment does not. Where an integer is required, a value whose type
   the compiler cannot know gives a warning, and it is checked to be whole when the script runs
   ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)):
+
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 4 ends that warning at a place with a written type
+  when #7927 builds it: the type says what comes, and the play checks (the compiler coordinator, #7927, comment 208675,
+  point 2).
 
   ```text
   let speed = 1
@@ -1342,7 +1361,10 @@ picks.add("three")    // compile error
 
 - An empty list or set takes its element type from the first element added or assigned. A method's result whose table
   gives its element type has that type also when it holds no element: after `let hits = "abc".findAll(/\d/)`, `hits`
-  is a `string[]`, and so is a copy of it. A list or set literal takes
+  is a `string[]`, and so is a copy of it.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 10 ends that for an empty copy when #7927 builds
+  it: only a type that the creator wrote goes along.
+  A list or set literal takes
   the type that all its elements fit, in any order: integers and numbers together are numbers, also where an integer
   comes from a declared variable, so `[lives, 2.5]` and `[2.5, lives]` are both lists of numbers; `null` elements make
   the element type optional. Elements of different
@@ -1354,6 +1376,8 @@ picks.add("three")    // compile error
   media, or button block.
   [ADR 0021](../decisions/0021-static-types.md) rule 1.11 counts only the stores that may run here when #7492 builds
   it. It counts none from a call that skips the store when #7927 builds that.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rules 1 and 5 replace the first when #7927 builds them:
+  the first value in the text decides, also on a line that never runs.
   `null`, a value whose type the compiler cannot know, and the elements of an empty list, set,
   or dict settle nothing. A written type settles the type from the start and is strict.
   [ADR 0021](../decisions/0021-static-types.md) rule 1.7 replaces this for data from outside when #7927 builds
@@ -1382,7 +1406,10 @@ picks.add("three")    // compile error
   argument of a parameter without a type, as a loop variable, as an element taken out of a collection, or as the
   elements of a new collection that a built-in makes from stored ones (`take`, `intersection`, `difference`, `values`,
   list `+`, `toSet`). A copy of a `number` is a `number`, also where the value it holds is whole, and a copy of an
-  `integer[]` is a list of integers, also where it is empty. The copy is a variable of its own: it widens only where its
+  `integer[]` is a list of integers, also where it is empty.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 10 replaces that when #7927 builds it: a copy of
+  something empty has no kind yet, unless the creator wrote the type.
+  The copy is a variable of its own: it widens only where its
   own later stores prove it, to `number` where a non-whole value can reach it and to optional where `null` can. After
   `let lives: integer = 3` and `let copy = lives`, `copy = 2.5` makes `copy` a `number` and `copy = null` makes it an
   `integer?`, while `copy = "three"` is a compile error and `lives` stays `integer`. After `let scores = [lives]`,
@@ -1403,6 +1430,8 @@ picks.add("three")    // compile error
   [ADR 0021](../decisions/0021-static-types.md) rule 1.3 replaces this when #7927 builds it (owner decision, 2026-12-29):
   a written union goes along with the copy, so `v = "text"` above is right, no later store decides, and the copy brings
   neither a warning nor a stop.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 10 widens that to every written type when #7927
+  builds it, so `b` above is an `integer?`.
 
   A copy of an object, a list or a dict whose written type leaves its parts open (`object`, a bare `list` or `dict`) is
   typed as if its value were written there. After `let items: object[] = [{price: 1}]` and `let item = items[0]`,
@@ -1472,7 +1501,11 @@ Rules:
   (#7203); this rule is for `global speaker`, and a `let speaker` lives as any `let`.
 - An initializer may use literals, earlier globals, side-effect-free operators, `load … , default:`, and a value the
   host page provides, as in `global level: integer = hostLevel`, with the warning for outside data and a check against
-  the global's type when the session starts. A `script(...)` reference ([§29](#29-script-files-and-paths)) counts as a
+  the global's type when the session starts.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 4 ends that warning when #7927 builds it, also in
+  a `let`: the written type says what comes, and the play checks (the compiler coordinator, #7927, comment 208675, point
+  2).
+  A `script(...)` reference ([§29](#29-script-files-and-paths)) counts as a
   literal, with arguments under the same rules, and so does the data of an enum ([§15](#enums)).
   It may not use local values, interactions, other calls, or random numbers, including the element that `random()` or a
   list in `${...}` selects, or read a global initialized after it. These rules also hold inside a `load` default.
@@ -1694,6 +1727,9 @@ let points = reward + 1
 // 'reward' may be text (string) here. Check that 'reward' is a whole number (integer) first.
 ```
 
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 2 keeps it a compile error where a choice of the
+player brings such a member, when #7927 builds it.
+
 ### Type tests and narrowing
 
 `value is T` tests a value against any type `T`; `value is not T` is its negation. `is` binds like the comparison
@@ -1732,6 +1768,8 @@ if reward is integer {
     ([§15](#15-objects)); a key or an element that it knows is missing is not.
 - `x is "happy"` is a compile error: `is` checks a type, and `==` compares values.
 - The compiler warns about a test that is provably always true or always false, such as `5 is number`.
+  Their assistant reads the rules of [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) so that a test on
+  `null` that was not needed gets no message, when #7927 builds them (rule 3, not the owner's words).
 
 After a test, the compiler knows the narrower type:
 
@@ -1771,7 +1809,11 @@ let level: integer = saved   // valid: saved is an integer here
   what can still change after that line (owner decision, 2026-12-30; that media go along they were told). In such a
   body, a use that still needs a check, on a variable from outside the body or on a copy that the body takes of it,
   counts as one with a check that the compiler cannot keep, the third outcome below. That ends where the body itself
-  tests that variable or that copy, or stores something else in it. Not built for every block in a function, where
+  tests that variable or that copy, or stores something else in it.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 8 makes such a use in a timer, media, or button
+  block a compile error when #7927 builds it, where the block can find the variable empty, also since it is filled only
+  below the line that starts the block.
+  Not built for every block in a function, where
   today's compiler can give an error: #8890.
 - The compiler keeps a check while it can prove that the path still selects a value for which the check holds, as
   `xs[0]` does after `xs[1] = null`. It drops the check on any of these unless it can prove that the change leaves
@@ -1786,6 +1828,8 @@ let level: integer = saved   // valid: saved is an integer here
     write, a timer or media command, a method, or a timer or media property write such as `deadline.remaining = 0 s`,
     also through shared locals ([§14](#variables-in-timer-media-and-button-blocks)), calls inside calls, and blocks
     that outlive the code that created them. Where the compiler cannot tell what code changes, it assumes it may.
+    [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 8 adds the line that starts a timer or media or
+    shows a button, for what its block can change, when #7927 builds it.
 - Code that may run and a loop's start never drop a check on a constant or on a path inside one
   ([§12](#constants)), since nothing assigns a constant or changes its ordinary value. A path that goes through a
   speaker or a handle is the exception: after `const p = player`, a timer can still change `p.mood`. Not built: #7890;
@@ -1805,6 +1849,8 @@ let level: integer = saved   // valid: saved is an integer here
   today's compiler does so for a passed-on default).
   [ADR 0021](../decisions/0021-static-types.md) rule 5.6 makes this first outcome a warning too, with the value checked
   when the script runs, when #7927 builds it (owner decision, 2026-12-29).
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 2 keeps it a compile error where a choice of the
+  player brings the wrong value; the warning is for what the compiler cannot tell (#7927).
   A use that the compiler proves invalid, such as one that is `null`
   because of an assignment just before it, is a compile error. A use with a check on every route that the compiler
   cannot keep,
@@ -1814,6 +1860,8 @@ let level: integer = saved   // valid: saved is an integer here
   evaluate the expression again. This holds for plain variables too: a check that a timer, media, or button block may
   undo during a `say`, `wait`, or interaction gives the warning and the check when the script runs. That warning also
   suggests putting the code in a `noInterrupts` block (suggestion not built: #1138).
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 8 makes a use that such a block may undo a compile
+  error when #7927 builds it, as `box.n + 1` below.
 - Narrowing never creates a property or widens a declared type. A successful direct read can establish that a
   property, key, or index exists while the path still selects the same value. Otherwise the missing-property,
   missing-key, and bounds rules apply. Use `contains` to test for a key before a direct read, or `get` to read with a
@@ -1837,6 +1885,10 @@ there? Never is an error. Perhaps, or where the compiler cannot tell, is a warni
 (not built), which `check: "strict"` in the [header](#file-header) turns on. Always is nothing (owner decision,
 2026-12-29; #9369). [ADR 0021](../decisions/0021-static-types.md) rule 1.10 has the rule and what is open beside it.
 This section describes the normal setting.
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) replaces "perhaps" here when #7927 builds it: a choice of
+the player, or chance, at which it goes wrong is an error on both settings (rules 2 and 11), and so is a wrong kind on a
+line that never runs (rule 5). The warning is for a kind or a `null` of which the compiler cannot tell; a value that is
+not there then gets no message, and the play checks (rule 11).
 
 Where the story goes next may still be open while the creator writes: a scene that is missing, empty or without an end
 is a warning, on the strict setting too, and the play stops there
@@ -1873,6 +1925,8 @@ as does a written union used without a test, and as unknown data does already, b
 [§18](#defaults-follow-the-same-rule) names. A `number` where a whole number is required is then judged by its value: a
 warning and a check where it may not be whole, and nothing where it surely is. Where the use surely fails, each is a
 compile error.
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rules 2 and 11 keep each one a compile error also where a
+choice of the player makes it go wrong, when #7927 builds them.
 
 A check of a value rather than a type, such as an index within its list, a divisor that is not zero or text that holds a
 number, runs when the script runs, and is a compile error too where the compiler is certain that it fails (owner
@@ -1882,6 +1936,8 @@ code around the use does not count (wish W-058; owner decision, 2026-11-29).
 [ADR 0021](../decisions/0021-static-types.md) rule 1.10 replaces this for an index, a key that a dict may lack, and a
 division by zero when #7927 builds it (owner decision, 2026-12-30): where the compiler can show a play that stops there,
 it warns, and gives an error on strict; a test around the use then counts.
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 11 makes that an error on the normal setting too
+when #7927 builds it.
 
 The compiler gives an exact answer, a compile error or acceptance without a warning, only where it can prove that
 answer. Everywhere else it gives the warning, and the value is checked when the script runs, except a check of a value
@@ -1890,6 +1946,9 @@ fail on a type or on `null`, so a compile error means that the code is certainly
 wrong. Which uses the compiler can prove is a property of the compiler, not a rule
 of the language, and the compiler catches more over time: as its proofs improve, a warning becomes a compile error
 where the code is certainly wrong, or disappears where the code is certainly fine.
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) changes what a compile error means when #7927 builds it:
+wrong at one choice of the player (rule 2), a wrong kind on a line that never runs (rule 5), or not tested where an
+interrupt may have changed it, also in code that always goes well (rule 8).
 
 Some warnings point at code that is valid and checked as written but may not do what its author means, such as a right
 side of `and` or `or` that the player sees or answers ([§5](#5-logical-and-comparison-operators)); no check runs for
@@ -1904,12 +1963,18 @@ does not stop the script from compiling (owner decision, 2026-12-20). [ADR 0021]
 known value that exists only in it; not built: a fault only because of it (#7492), and, for every such side, a fault in
 the side of a test that no call can take, or in what a followed variable leaves out
 (#7927).
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rules 1 and 5 replace this for a wrong kind when #7927
+builds them: an error there too, and a warning only in what nothing starts yet.
 
 A value that a run makes unfit for a later use, through branches, calls, or buttons, is a compile error only where that
 run can really happen, never for a path that exists only in the compiler's analysis, and only where the compiler can
 prove the run. After an unconditional `backpack.add("key")` before `let copy = backpack`, `copy.add(3)` is a compile
 error. So it is where only one answer adds the key, as after `if askChoice "Key?" { backpack.add("key") }`: the first
-store into `backpack` in source order is text, and the copy takes its source's type (owner decision, 2026-11-29). In
+store into `backpack` in source order is text, and the copy takes its source's type (owner decision, 2026-11-29).
+By [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md), when #7927 builds it, an interrupt counts without
+such a run (rule 8), and a type that was worked out no longer goes along with a copy by itself (rule 10). That this copy
+stays an error, since with Yes it holds text, is the compiler coordinator's reading (#7927, comment 208662, point 1).
+In
 this script, a run that adds the key and then makes the copy exists only in the compiler's analysis, so it is never a
 compile error:
 
@@ -1930,6 +1995,8 @@ warns instead of giving a false error, and the copy is checked when the script r
 variables followed as far as that works reliably (2026-12-29; not built: #7927;
 [ADR 0021](../decisions/0021-static-types.md) rule 1.11); that this holds for two conditions that exclude each other too
 is their assistant's reading.
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 3 settles it when #7927 builds it: this script gets
+no message.
 
 The required-check rules are not affected: a use that needs a check and has none on some route stays a compile error,
 as `n + 1` does after `let n = 1` and `if askChoice "Clear?" { n = null }` ([narrowing](#type-tests-and-narrowing)),
@@ -1938,6 +2005,9 @@ until #7927 builds [ADR 0021](../decisions/0021-static-types.md) rule 1.10, whic
 `n` inside `if not c { … }` still needs its check. By that rule it gets nothing, or a warning as long as the compiler
 does not see that the two conditions belong together (owner decision, 2026-12-29, on two times the same condition; that
 it covers two that exclude each other is their assistant's reading).
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) goes before both when #7927 builds it: `n + 1` above is a
+compile error (rule 2; for a later store of `null`, as here, that is the compiler coordinator's reading, #7927, comment
+208662, point 5), and the use inside `if not c` gets nothing (rule 3).
 
 The compiler never hangs. If its analysis exceeds its configured work limit, its statement nesting, its read depth or
 its value depth, compilation ends with a clear refusal and no instruction plan; the creator may raise the work limit.
@@ -2068,6 +2138,9 @@ let minutes = min(20, 5 + punishments)
 let pause = max(1 minute, remaining)
 let boundedLevel = max(1, min(level, 10))
 ```
+
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 2 makes the warning above a compile error where a
+choice of the player brings such a value, when #7927 builds it.
 
 ### JSON and Base64
 
@@ -2370,6 +2443,8 @@ round(pi * 2 * 2, decimals: 2)   // 12.57
 - Every argument is a number. Another number of arguments and other named arguments are compile errors. Other values
   and `null` are compile errors when the types show them, and where an argument may be something other than a number,
   the compiler warns and the argument is checked when the script runs.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 2 makes it a compile error where a choice of the
+  player brings such a value, when #7927 builds it.
 - `sqrt` and `pow` give the same result on every device and browser.
 - Considered and left out: the operators `**` and `^`, the constant `e`, `log(x, base)`, hyperbolic functions,
   factorial, `gcd`, bitwise operations, and general number formatting.
@@ -2944,6 +3019,8 @@ Runtime behavior:
   are compile errors ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)); a list that may be empty keeps
   the runtime error. Except on a tested path ([§13](#type-tests-and-narrowing)): a test of `.first`, `.last` or
   `random()` of an empty list answers, also where the compiler can prove that it is empty.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 11 makes these, and a subscript (above), a compile
+  error too where the compiler can show a choice of the player at which the play stops, when #7927 builds it.
 - `add(value)`, `addAll(other)`, `remove(value)`, `clear()`, `sort()`, `shuffle()`, and `reverse()` return `null`.
   Set `remove(value)` of an absent value is a no-op: the set stays unchanged and execution continues without an error
   or warning.
@@ -2953,7 +3030,10 @@ Runtime behavior:
   datetimes, or all absolute dates and times ([§35](#35-date-time-and-durations)); text is ordered by Unicode code
   point, independently of locale, the order that `<`, `<=`, `>`, and `>=` also use, so `"B"` sorts before `"a"`. Other
   or mixed elements are a compile error when the element type shows them; where the elements may be of kinds that cannot
-  be sorted together, the compiler warns, and they are checked when `sort()` runs. Calendar durations are one kind, so
+  be sorted together, the compiler warns, and they are checked when `sort()` runs.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 2 makes it a compile error where a choice of the
+  player brings such a value, when #7927 builds it.
+  Calendar durations are one kind, so
   only that check finds those of several families.
 - `sort(by: "level")` orders a list of objects by the property it names, whose values follow the same rules (owner
   decision, 2026-12-30; [ADR 0037](../decisions/0037-functions-handed-on-and-kept.md) decision 5). The name is written
@@ -2968,7 +3048,10 @@ Runtime behavior:
 - `sort` orders, and checks, what the list holds after its arguments have run
   ([§5](#a-path-is-resolved-once-and-used-where-it-leads)). With `by:` or `descending:`, elements that do not fit are a
   compile error only where the list can hold no others by then; where the script may have changed or emptied it, the
-  compiler warns of them. Two things are not yet so (#8091). A plain `sort()` is still refused for elements that a key
+  compiler warns of them.
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 2 makes it a compile error where a choice of the
+  player brings such a value, when #7927 builds it.
+  Two things are not yet so (#8091). A plain `sort()` is still refused for elements that a key
   of its path takes away, or that `take(0)` leaves out. And no warning tells of a list that fits until a key or an
   argument of the call itself changes it: there only the check stops the sort.
 - Accepted and not yet built (#7581, #9458): a piece `key(item) { return … }` for what is worked out, by the same
@@ -3072,6 +3155,9 @@ default: an index of type `number` ([§12](#12-variable-declarations)), such as 
 error. [ADR 0021](../decisions/0021-static-types.md) rule 1.9 makes an index that only may be `null` a warning, checked
 when the script runs, and its rule 1.2 lets the value of a `number` count, when #7927 builds them (owner decisions,
 2026-12-29).
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rules 2 and 11 keep each a compile error where a choice
+of the player makes it go wrong, when #7927 builds them; for an index that is not whole, that is the record's own
+reading.
 
 ```text
 let deck = ["ace", "king"]
@@ -3208,6 +3294,8 @@ A function's result type comes from its `return` values, so callers keep it like
 ([§12](#12-variable-declarations)).
 [ADR 0021](../decisions/0021-static-types.md) rule 1.11 counts only the `return` values that may run here when #7492
 builds it.
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rules 1 and 5 replace that when #7927 builds them: each
+`return` counts by the text (their assistant's reading).
 A recursive call has that result type too: with
 `function countdown(n: integer) { if n == 0 { return 1 } return countdown(n - 1) }`, the result is an `integer`, so
 `countdown(3).length` is a compile error. Integers and numbers together give a `number`. The known returns that can
@@ -3263,7 +3351,12 @@ Using a possibly null value where its non-null type is required, such as `n + 1`
 error; a use with a check on every route that the compiler cannot keep compiles with a warning instead and is checked
 when the script runs ([§13](#type-tests-and-narrowing)).
 [ADR 0021](../decisions/0021-static-types.md) rule 1.9 makes it a warning and a check too, unless the value surely is
-`null`, when #7927 builds it (owner decision, 2026-12-29). The message names the check to write around the statement
+`null`, when #7927 builds it (owner decision, 2026-12-29).
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) goes before that when #7927 builds it: a compile error
+where a choice of the player leaves it `null` (rule 2), and a warning where it is only shown (rule 9). The compiler
+coordinator reads the same for a variable that the script empties later, and for a `null` that a `load` gives by its own
+default, as `n` below (#7927, comment 208662, points 5 and 10).
+The message names the check to write around the statement
 that uses `n`, inside which `n` is an `integer`, and a fallback ([below](#fallback-with-otherwise)):
 
 ```text
@@ -3830,6 +3923,8 @@ written, and a descriptor built earlier by the properties its type shows. When t
 within the type the compiler gave it; otherwise the form fails, and the error says to write `type:` where the field's
 starting object is created. A field the compiler can prove does not is a compile error with the same advice; one that
 may not gets a warning at the ask, and one that does needs none.
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 2 makes that warning a compile error where a choice
+of the player brings such a field, when #7927 builds it.
 
 ```text
 let access = askForm("Access?", fields: { enabled: { value: false, options: [{ value: false, text: "Off", background: "firebrick" }, { value: true, text: "On", background: "seagreen" }] } })
@@ -5623,6 +5718,8 @@ Static analysis should warn, but not necessarily fail compilation, when:
   a value there that does not fit a written type is a warning too, and the side of a test that no call can take is such
   code, both #7927; a fault in what a followed variable leaves out is a warning too, and following it brings no warning
   of its own that the code never runs, #7927);
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 5 makes a wrong kind there an error when #7927
+  builds it, but in what nothing starts yet;
 - an `exit` is declared but unreachable (`TSV066`);
 - a `wait` or timer has a length written in days or weeks, which counts only time while the Playroom is open (`TSV061`,
   [§27](#time));
@@ -5908,7 +6005,10 @@ if picture != null {
 Using a possibly null value without an explicit check, where its non-null type is required, is a compile error, and
 only a warning when #7927 builds [ADR 0021](../decisions/0021-static-types.md) rule 1.9, unless it surely is `null`
 ([§18](#18-null-and-optional-values)); a check on every route that the compiler cannot keep gives a compiler warning
-and a check when the script runs instead ([§13](#type-tests-and-narrowing)). Commands that accept `null` themselves,
+and a check when the script runs instead ([§13](#type-tests-and-narrowing)).
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rules 2 and 8 keep both a compile error where a choice of
+the player, or an interrupt, can make the value `null`, when #7927 builds them.
+Commands that accept `null` themselves,
 such as media commands, still take it; see the fallback below.
 
 Compatible built-ins may apply a safe fallback. For example, `showImage null` clears the Stage image, reports developer warning `TSW011` with the source location, and continues ([§22](#22-stage-image-audio-and-video)).
@@ -6067,7 +6167,10 @@ number before it that unit: `count s`, `(count / 2) min`, `randomInteger(5..=10)
 It binds tighter than `*` and `+`, so `a + b s` is `a + (b s)`, and `(a + b) s` gives the sum the unit. The value
 before a unit must be a number, or a range with an exact unit in a `wait` or timer length ([§27](#27-timers)): a value
 that can only be of another kind is a compile error, and one that may be gets a warning and is checked when the script
-runs. One duration has one unit: `5 s ms` and `1 h 30 min` are errors, and parts are added with `+`,
+runs.
+[ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 2 makes it a compile error where a choice of the
+player brings such a value, when #7927 builds it.
+One duration has one unit: `5 s ms` and `1 h 30 min` are errors, and parts are added with `+`,
 as in `1 h + 30 min`.
 
 Both long forms are accepted for any number: `1 seconds` and `2 day`. `month` and `year` (and `mo` and `y`) without
@@ -7467,6 +7570,8 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   is a compile error ([§13](#compile-errors-warnings-and-checks-when-the-script-runs)), as in `dict{ a: 1 }["b"]`. Where
   a key may be missing, check `contains(key)` first or read with `get`. `is`, `==`, `!=` and `switch` answer for a
   missing key instead ([§13](#type-tests-and-narrowing)).
+  [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) rule 11 makes a key that may be missing a compile error
+  where the compiler can show a choice of the player at which the play stops, when #7927 builds it.
   `get(key, default: value)` gives `value` for a missing key. As for a list ([§16](#reading-an-element-with-a-default)),
   its `default:` is required and has the value type or is `null`: on an `integer dict`, `default: 0` gives an `integer`
   and `default: null` an `integer?`, and on a `string[] dict`, `default: []` gives a `string[]`; `default: "none"` is a

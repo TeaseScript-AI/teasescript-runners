@@ -7,40 +7,123 @@ Read this for a change to the type checker, beside
 
 The faults that cost us the most while the first type checkers were built, each with what to do instead.
 
-1. **Not known is not fine: warn and check.** If the checker cannot tell whether a value fits, it warns the creator and
-   the run checks the value. Finding nothing wrong does not prove that it is right.
-2. **An error only where V30 gives one.** An error means that the code breaks a rule of the language, such as two types
-   in one variable. What the checker merely cannot follow compiles, with a warning and a check.
+1. **Not known is not fine: warn and check.** If the checker cannot tell whether the kind of a value fits, or whether it
+   is `null`, it warns the creator (on strict that is an error) and the run checks the value. Finding nothing wrong does
+   not prove that it is right.
+
+   One thing goes otherwise in the new checker, a value that is not there, such as a place in a list or a key of a dict
+   ([ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md), rule 11): no message, and the run checks. It is an
+   error where a way to the stop can be shown: a choice of the player, a chance, a fixed place such as `[1][1]`, or an
+   interrupt, also before the first wait (rule 8). From a save or from outside it is a warning, and an error on strict.
+   Wherever this page speaks of V30's warning and the check, it means this maxim.
+
+   A question that runs out of its own work counts as not known under this maxim; the whole compile's work limit still
+   refuses, with `TSC012`. And each set that the checker builds has an end: two prototypes hung, one on
+   lists in lists in lists, one on "everything but `null`" split into single kinds.
+2. **An error only where V30 gives one,** and V30 as ADR 0044 changes it. An error means that the code breaks a rule of
+   the language, such as two types in one variable. What the checker merely cannot follow goes as maxim 1 says.
+
+   An error also needs what the rule asks and no more. A wrong kind needs no play that comes to the line; a `null` or a
+   value that is not there needs one of the ways of maxim 1. A prototype that asked a play for both gave an error on 1
+   of 81 plain mistakes in a whole Tease, and without that demand on all 81.
 3. **A proof takes away the warning, never the check.** The compiler can be wrong, and then the script must stop there
-   instead of saving a wrong value without a word.
+   instead of saving a wrong value without a word. The seventh build left out the check of the item in `say [x, 2][0]`,
+   and one fault planted in the checker put a text on the screen where a number belongs (comment 207514 on #9472).
 4. **One question, one answer, one place.** What a value may be is worked out in one place, and everybody asks there.
-   Work it out twice and the two drift apart, until one of them is wrong.
+   Work it out twice and the two drift apart, until one of them is wrong. So no second walk: what a script did to a
+   list, a dict or a menu before a line is asked of the one place that follows it. Two pieces of #1111 built a walk of
+   their own in the old checker, and both were parked (comments 208472 on #9798 and 208501 on #9793).
 5. **One rule beats ten exceptions.** When a rule seems to need an exception, look for the rule that covers both cases.
    The old checker became too hard to change through exceptions that each looked small.
 6. **Judge what a value is, not how it is written.** `2.5`, a variable that holds 2.5 and a function that returns 2.5
    get the same answer, except where V30 itself looks at the spelling, as with `2` and `2.0`.
 7. **A fact holds until something can change it, no longer and no shorter.** Where `x != null` is true, `x` is not
-   `null` until a store, a call or a wait may change it. Believe it for longer and a wrong value gets in; forget it too
-   soon and right code gets an error.
+   `null` until a store, a call, a wait or the line that starts an interrupt (ADR 0044, rule 8) may change it. Believe
+   it for longer and a wrong value gets in; forget it too soon and right code gets an error. In `eat(x, clear())` the
+   seventh build took the check of the first argument for a fact about `x`, which `clear()` had emptied meanwhile, and
+   stopped a right play as a fault of the compiler (207514).
 8. **What one call brings says nothing about another call.** A function called once with a number and once with a text
-   is checked for each kind of call by itself. Joining them gave errors in right scripts and let wrong values through.
-9. **A proof must earn its place.** Begin with the warning and the check. Add a proof only when it takes away a warning
+   is checked for each kind of call by itself. Joining them gave errors in right scripts and let wrong values through,
+   and nearly all of the old checker's 948 warnings on a possible `null` in the converted Teases come from it. A line
+   that a call does not come to, since a test on the kind stands before it, says nothing for that call.
+9. **A proof must earn its place.** Begin with what maxim 1 gives. Add a proof only when it takes away a warning
    that creators really meet, and take it out when nothing changes without it.
 10. **When a fault returns, change the construction, not the script.** A second fault of the same kind means that the
     way it is built lets it happen. Find the other places with the same cause, and build it so that the fault cannot
-    happen.
+    happen. When one mend breaks another script, the rule is wrong. Three faults of one layer of the seventh build came
+    back after both design rounds (comment 207535 on #7927).
 11. **A forgotten place must not compile.** When you add a kind of value or statement, TypeScript must point out every
-    place that does not handle it yet. So no `default` branch that quietly takes the rest.
+    place that does not handle it yet. So no `default` branch that quietly takes the rest. A form that a piece does not
+    take yet is refused by name and counted, never guessed at, so that the count says what is still owed. (A prototype
+    may give it no message and count it; what lands may not.)
 12. **The checker cannot judge itself.** Write down what V30 says the answer is before you run the script, and let
     somebody who did not build it try to break it. What the old checker answers is only a hint.
+
+    The cases come before the first build: every rule at every kind of place, each property present and absent, each
+    collection empty, filled and with a member twice. One parked piece of the old checker got all its 2,671 listed
+    cases right, and the faults sat beside the list (208472).
+
+## Lessons of the earlier builds
+
+Seven builds of piece 0, the first piece of the new checker, and a row of prototypes were made up to 1 January 2027, and
+none landed. What they taught beside the maxims, each with the case that showed it. How a prototype was built is an
+example here and no accepted design.
+
+**The construction**
+
+- **The text decides the kind of a place, before anything asks what runs.** The one exception is a copy, which asks what
+  stands in its source at that line (ADR 0044, rules 1 and 10). That is a question of its own, asked before the kinds
+  and without knowing any: which lines that fill the source can have run before the copy. No other kind hangs on the
+  order of the work or of the script. All seven builds worked the kind out from what comes where, and most of their
+  faults came from there: one small script got its error in 34 of 44 orders of the work, and a plan in the other ten
+  (207514).
+- **A later step never changes what an earlier one said.** The prototype that came out best has three: the kinds, by the
+  text; what may stand at each line, rather too much than too little; and, only for what is then in doubt, whether the
+  player can bring it about. With the kinds fixed first, there is nothing to go round for.
+- **Ask one doubt at a time, with only the variables that it hangs on,** and first the cheap question. Two ways count as
+  one only when they agree in everything that can still matter: a prototype left out whether a button had been pressed,
+  and an error in ordinary scripts was gone. Keeping answers from one doubt for the next won it no time; keeping results
+  after one changed line in the editor can, which was measured and not built.
+- **What the seventh build's review left standing** is worth reading before you build the same part anew: one row for
+  each form of the language, the circles found from the text beforehand, what a call brings back, the separate look at
+  the finished plan, and the stop of its own (207514, "What stands"; 207535). It is what held there, before ADR 0044,
+  and no design to follow.
+
+**The tests**
+
+- **The judge stands beside the build from the first day:** a player that plays every answer, and every order of the
+  buttons and other interrupts, by today's rules, knows nothing of the checker, and is kept up with the rules. A
+  prototype that was good on every list had three faults that the judge found the same evening. Most faults that such
+  players reported of the checker were their own, by rules that had changed.
+- **Known scripts prove little.** Use fresh ones too, by writers who never saw the checker, scored once before anybody
+  tunes on them; random ones, also large; and all relatives of a fault, not the fault alone.
+- **All converted Teases on the first day, with the real parser.** The first hour of that gave two hangs, a crash and
+  five wrong answers that no list had.
+- **Shuffle every order that the source does not fix,** start once from nothing with the final kinds, and hold the
+  answer against the rules: the same answer in every order shows only that the order does not matter. 10,000 scripts in
+  many orders showed no difference in the seventh build, which had the 34 of 44 above.
+- **Plant mistakes in whole Teases and count how many get their error.** It is the one number that says what a creator
+  gets; the 1 of 81 above showed only there.
+
+**The way of working**
+
+- **The plan comes early.** The first review has a plan in it that was played on the real engine; a checker that only
+  gives messages is not judged. The prototypes gave messages only, so none shows how the plan serves one function that
+  is called with a text and with a number.
+- **The first review comes at a point named beforehand,** with the profile at an ordinary and at the largest size in it,
+  and the first full run is reported whatever it shows. One first build went on hardening itself for eleven hours
+  (comment 196631 on #7927), and one builder waited sixteen runs. Who leaves the plan says so the same hour.
+- **Play `main` before you write what `main` does.** A coordinator wrote, from the ADR, that a possible `null` is a
+  compile error; `main` warns at some places (#9801).
 
 ## The vision and the goal
 
 The owner's vision (V30, "Compile errors, warnings, and checks when the script runs"; #2512, owner, 2026-11-24): the
-compiler checks what it realistically can, and gives a compile error only where the code is certainly wrong. What it
-realistically cannot prove, or a rare edge case, compiles with V30's warning and is checked when the script runs. Easy
-and frequent cases belong in the checker, not in the runtime. A choice that shapes the language still comes to the
-owner when it arises.
+compiler checks what it realistically can, and gives a compile error only where the code is certainly wrong, which in
+the new checker includes code that goes wrong at one choice of the player (ADR 0044, rule 2). What it realistically
+cannot prove, or a rare edge case, compiles on normal with V30's warning and is checked when the script runs; maxim 1
+says what strict makes of it. Easy and frequent cases belong in the checker, not in the runtime. A choice that shapes
+the language still comes to the owner when it arises.
 
 The goal is a finished compiler: every V30 rule implemented. To the owner, V30 completely implemented and every
 converted Tease running are the same goal. A rule a Tease uses gets a slight priority, but a workable plan comes first,
@@ -119,7 +202,10 @@ it ends.
 
 In the new checker of [ADR 0033](../decisions/0033-one-place-knows-what-a-value-may-be.md), decision 6, also:
 
-- "Not worked out yet" is no answer, not even "not known": what is made of such a value waits too.
+- "Not worked out yet" is no answer, not even "not known": what is made of such a value waits too. So "nothing has come
+  yet" and "nothing comes" are two answers, and what each store brings stays apart until all of it is in. A prototype
+  judged a copy while the kind of its source was still on its way, and the error landed on the wrong line; the seventh
+  build joined the first few stores early and lost the rest (207514).
 - A check that the run has made counts as a test: after it, the value is known to fit.
 - A kind of call is what types the arguments have, whether they may be `null`, which are left out, and who the speaker
   is. What the script's own variables hold is no part of it (comments 190558 and 190792 on #7927).
@@ -131,20 +217,20 @@ In the new checker of [ADR 0033](../decisions/0033-one-place-knows-what-a-value-
 ## What blocks a type-checker change
 
 Until the switch of [ADR 0033](../decisions/0033-one-place-knows-what-a-value-may-be.md) decision 6 there are two type
-checkers, each with its own measure. V30 stands here with ADR 0021 and the owner's decisions on it.
+checkers, each with its own measure. V30 stands here with ADR 0021 and the owner's decisions on it; for the new one,
+where [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md) says otherwise, that record goes before both.
 
 - **The old one, which every compile asks,** is measured against V30 and its own answers at the change's base, never
   against another checker. The base is an alarm and not the judge: a difference that V30 asks for blocks nothing. Only
   what cannot wait is still repaired in it (agreed by the owner, 2026-12-25, comment 184731 on #7927).
-- **The new one** is measured against V30 alone, in every piece and at the switch. That it must agree with the old one
-  was never the owner's requirement and is off the table (owner, 2026-12-28, comment 189760 on #7927). So the points
-  below that name the base, and what the rest of this page says of a base's answers, are not for it. In their place, a
-  missing error that V30 asks for blocks it. A difference from the old one is a place to look, and a finding only with
-  the sentence of V30 that the new answer breaks (coordinator, same comment). A store or use of which the language asks
-  a type, and that has no check in the plan, blocks it too, proved or not (maxim 3; ADR 0033, decision 7). Its tests
-  name the sentence of V30 behind each expected answer, found by reading that section whole and what ADR 0021 rejected,
-  and set a wrong script beside each right one. The same answers in another order of work show only that the order
-  does not matter.
+- **The new one** is measured against V30 alone, as ADR 0044 changes it, in every piece and at the switch. That it must
+  agree with the old one was never the owner's requirement and is off the table (owner, 2026-12-28, comment 189760 on
+  #7927). So the points below that name the base, and what the rest of this page says of a base's answers, are not for
+  it. In their place, a missing error that V30 asks for blocks it. A difference from the old one is a place to look, and
+  a finding only with the sentence of V30 that the new answer breaks (coordinator, same comment). A store or use of
+  which the language asks a type, and that has no check in the plan, blocks it too, proved or not (maxim 3; ADR 0033,
+  decision 7). Its tests name the sentence of V30 behind each expected answer, found by reading that section whole and
+  what ADR 0021 rejected, and set a wrong script beside each right one.
 
 In both phases a change blocks only on:
 
