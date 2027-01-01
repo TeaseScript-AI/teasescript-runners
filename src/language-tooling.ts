@@ -310,14 +310,14 @@ const HELP: Readonly<Record<CompactCommand, LanguageContextHelp>> = Object.freez
   ),
   askChoice: help(
     "askChoice",
-    "Waits for one choice and returns the selected button's value. With only a question, as askChoice \"Ready?\", the buttons are Yes and No, which return true and false. Else each option is a button: the value written before ':' is its value, or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. A dict option gives one button per entry, which returns its key; the entry is the button's text or a { text, background? } object. The asking speaker says the optional message in the chat before the buttons open; it may also stand before the options. An optional prefill after the options preselects the button that returns its value.",
-    `[as speaker] [bubble(options)|prose(options)] [question | list | dict | ${CHOICE_BUTTONS}]`,
+    "Waits for one choice and returns the selected button's value. With only a question, as askChoice \"Ready?\", the buttons are Yes and No, which return true and false. Else each option is a button: the value written before ':' is its value, or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. The asking speaker says the optional message in the chat before the buttons open; it may also stand before the options. An optional prefill after the options preselects the button that returns its value.",
+    `[as speaker] [bubble(options)|prose(options)] [question | list | ${CHOICE_BUTTONS}]`,
     "value",
   ),
   askChoices: help(
     "askChoices",
     'Lets the player check any number of buttons, or none, and returns the list of the checked buttons\' values when they press Continue. Its options are written as those of askChoice; one button stands in a list, as in askChoices ["Rope"]. The asking speaker says the optional message in the chat before the buttons open; it may also stand before the options. An optional prefill after the options is a list of the values whose buttons are checked at first.',
-    `[as speaker] [bubble(options)|prose(options)] list | dict | ${CHOICE_BUTTONS}`,
+    `[as speaker] [bubble(options)|prose(options)] list | ${CHOICE_BUTTONS}`,
     "values",
   ),
   say: Object.freeze({

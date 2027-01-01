@@ -315,12 +315,11 @@ export type DiagnosticRule =
   | { readonly rule: "json"; readonly holder: ItemTag | null; readonly nested: boolean }
   /**
    * TSV029 (V30 §19): what a button returns, a choice value (`value`), an option of a choice ask (`option`), its only
-   * option (`only`, V30 §20), an element of a list or set option (`element`), an entry of a dict option (`entry`) or a
-   * dict behind a value and its `:` (`labelled`).
+   * option (`only`, V30 §20) or an element of a list or set option (`element`).
    */
   | {
       readonly rule: "choice";
-      readonly part: "value" | "option" | "only" | "element" | "entry" | "labelled";
+      readonly part: "value" | "option" | "only" | "element";
       /** The ask of an only option. */
       readonly ask?: ChoiceAsk;
       /** The ask of an only option has a `message:`. */

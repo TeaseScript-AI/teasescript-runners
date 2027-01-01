@@ -1390,7 +1390,7 @@ function played(plan: InstructionPlan, hostValue: SerializableRuntimeValue, wait
 
 /** Positions where outside data is an error, so that only a possible `null` or a type the analysis lost lifts there. */
 const OUTSIDE_ERRS: ReadonlySet<string> = new Set([
-  // ("the only option of askChoice is a list, set or dict …" and "an only option that brings null …" play it, V30 §20)
+  // ("the only option of askChoice is a list or set …" and "an only option that brings null …" play it, V30 §20)
   "interactionExpression askChoice.only",
 ]);
 

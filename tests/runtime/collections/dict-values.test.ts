@@ -911,6 +911,12 @@ test("objects have fixed properties instead of dict keys", () => {
   );
 });
 
+test("a dict cannot supply choices", () => {
+  assert.deepEqual(codes('let pick = askChoice dict{ a: "x" }\nexit'), [
+    ["TSV029", 'dict{ a: "x" }'],
+  ]);
+});
+
 test("dict is a protected name", () => {
   assert.deepEqual(codes("let dict = 1"), [["TSV001", "dict"]]);
 });
