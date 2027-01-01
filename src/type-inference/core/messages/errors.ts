@@ -1,11 +1,13 @@
 import type { Expression } from "../../../ast.js";
 import type { SourceSite } from "../../graph.js";
 import { ANGLE_ARITHMETIC_ROUTE, angleUnit } from "../../../angle.js";
+import type { ChoiceAsk } from "../../../ask-options.js";
 import { choiceValueFix } from "../../../choice-values.js";
 import { unwritableJsonMessage, WRITABLE_JSON_FIX } from "../../../conversions.js";
 import { DICT_METHODS, DICT_PROPERTIES, dictMethod } from "../../../dict-operations.js";
 import { elapsedDurationUnit } from "../../../duration.js";
 import { assignedTypeMessage, handleMemberMessage } from "../../../handle-members.js";
+import { ASK_NAMES } from "../../../language-facts.js";
 import { listMethod, listPropertyNames } from "../../../list-methods.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import {
@@ -653,7 +655,7 @@ function mixedSentence(
 }
 
 /**
- * An `askChoice` whose buttons return more than one type, stored where its type would be inferred (V30 §19, #1352):
+ * A choice ask whose buttons return more than one type, stored where its type would be inferred (V30 §19, #1352):
  * their union as the type for its root's declaration (`declaration`), as its elements' type where the choice is an
  * element of a collection, or as a function's result type, each beside buttons of one type; else buttons of one type in
  * words, where no written type holds the answer.
@@ -664,7 +666,10 @@ function mixedChoiceSentence(
   source: MessageSource,
   diagnosed: Diagnosed,
 ): string {
-  const first = `This askChoice returns ${described(kinds)}.`;
+  const first =
+    rule.ask === "choice"
+      ? `This ${ASK_NAMES.choice} returns ${described(kinds)}.`
+      : `The buttons of this ${ASK_NAMES.choices} return ${described(kinds)}.`;
   const one = "give every button a value of one type";
   const union = typeText(rule.type);
   const { root, steps } = rule;
@@ -1313,7 +1318,9 @@ export function errorSentence(
     }
     case "choice": {
       if (rule.part === "only" && source.ask(site)?.took != null)
-        return `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.` + GROUPED_ASK;
+        return (
+          `${operandRule(rule, text)}, but '${text}' is ${described(kinds)}.` + groupedAsk(rule.ask)
+        );
       if (kinds.includes("unknown"))
         return `${operandRule(rule, text)}, but the type of '${text}' is known only when the script runs.${choiceFix(rule, kinds, text)}`;
       return `${operandRule(rule, text)}, but ${choiceSubject(rule, text)} is ${described(kinds)}.${choiceFix(rule, kinds, text)}`;
@@ -1512,50 +1519,62 @@ export function choiceFix(
 }
 
 /**
- * The fix of an `askChoice` whose question took the condition written after it (V30 §20): the ask in parentheses. An
- * example, not the maker's own code: a question in a variable needs `message:`, and the answer is `true` or `false`.
+ * The fix of a choice ask that took the condition written after it (V30 §20): the ask in parentheses. An example, not
+ * the maker's own code: `askChoice`'s question in a variable needs `message:`, and its answer is `true` or `false`.
  */
-const GROUPED_ASK =
+const groupedAsk = (ask: ChoiceAsk = "choice"): string =>
   " An ask without parentheses takes the rest of the expression. Put the ask in parentheses, as in " +
-  `'(askChoice message: "Ready?") == true'.`;
+  (ask === "choice"
+    ? `'(${ASK_NAMES.choice} message: "Ready?") == true'.`
+    : `'(${ASK_NAMES.choices} "Rope", "Cane").length == 0'.`);
 
 /**
  * What a maker does about an only option that is not surely a list or set (V30 §20): a question, a pause, two buttons, a
  * test, or a list.
  */
 function onlyOptionFix(
-  { asked, elements }: Extract<DiagnosticRule, { rule: "choice" }>,
+  { asked, elements, ask = "choice" }: Extract<DiagnosticRule, { rule: "choice" }>,
   kinds: readonly ItemTag[],
   text: string,
 ): string {
+  const command = ASK_NAMES[ask];
   const listed = elements === undefined ? null : typeText(elements);
   const tests = [
     ...(kinds.includes("list")
       ? [
           listed === null
             ? "A list gives the buttons: test for a list of the type its elements have."
-            : `A list gives the buttons, as in 'if choices is ${collectionText("list", listed)} { askChoice choices }'.`,
+            : `A list gives the buttons, as in 'if choices is ${collectionText("list", listed)} { let picked = ${command} choices }'.`,
         ]
       : []),
     ...(kinds.includes("set")
-      ? ["A set gives the buttons, as in 'if choices is set { askChoice choices }'."]
+      ? [`A set gives the buttons, as in 'if choices is set { let picked = ${command} choices }'.`]
       : []),
   ];
+  // (without buttons `askChoice` asks yes or no, and `askChoices` is no ask)
+  const mayAsk = ask === "choice" && asked !== true;
   if (tests.length > 0)
     return (
       ` Check its type first. ${tests.join(" ")}` +
-      (asked || !(kinds.includes("string") || kinds.includes("unknown"))
+      (!mayAsk || !(kinds.includes("string") || kinds.includes("unknown"))
         ? ""
-        : ` Text is the question, as in 'if choices is string { askChoice message: choices }'.`)
+        : ` Text is the question, as in 'if choices is string { let answer = ${command} message: choices }'.`)
     );
   if (kinds.includes("unknown"))
     return (
-      (asked ? "" : ` If it is the question, write 'askChoice message: ${text}'.`) +
-      ` If it gives the buttons, write their type where you get them, as in 'let choices: string[] = ["Stay", "Go"]', and then 'askChoice choices'.`
+      (mayAsk ? ` If it is the question, write '${command} message: ${text}'.` : "") +
+      ` If it gives the buttons, write their type where you get them, as in 'let choices: string[] = ["Stay", "Go"]', and then '${command} choices'.`
+    );
+  if (ask === "choices")
+    return (
+      ` For one button, write it in a list, as in '${command} ["Rope"]'.` +
+      (asked || !kinds.includes("string")
+        ? ""
+        : ` If it is the question, write it after the buttons, as in '${command} "Rope", "Cane", message: "Which toys?"'.`)
     );
   return asked
     ? ` Remove it to show Yes and No, or give both buttons a text, as in 'true: "Sure!", false: "No, thanks"'.`
-    : ` To ask a yes or no question, write it after 'message:', as in 'askChoice message: "Ready?"'. For one button to go on, use showButton.`;
+    : ` To ask a yes or no question, write it after 'message:', as in '${command} message: "Ready?"'. For one button to go on, use showButton.`;
 }
 
 /**

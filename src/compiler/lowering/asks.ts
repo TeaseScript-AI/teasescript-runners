@@ -7,7 +7,7 @@ import type {
   PreparedInteractionUiPayload,
 } from "../../plan/model.js";
 import { preparedInteractionOperands } from "../../plan/temporary-uses.js";
-import { requestKey } from "../../ask-options.js";
+import { type ChoiceAsk, isChoiceAsk } from "../../ask-options.js";
 import { isBlankTextAnswer, numberAnswerText } from "../../interaction-answers.js";
 import { staticChoiceValue, staticVisibleText } from "../../static-evaluation.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
@@ -40,8 +40,8 @@ export function* lowerInteractionTask(
   compiler: InstructionCompiler,
   expression: InteractionExpression,
 ): CompileTask<LoweredExpression> {
-  if (expression.interactionKind === "form" || expression.interactionKind === "booleans")
-    return yield* compileChild(lowerFormTask(compiler, expression));
+  const kind = expression.interactionKind;
+  if (kind === "form") return yield* compileChild(lowerFormTask(compiler, expression));
   const ui = staticInteractionUi(expression);
   const staticQuestion =
     expression.question === null ? null : staticVisibleText(expression.question);
@@ -68,11 +68,11 @@ export function* lowerInteractionTask(
   const { options, hint, prefill } = yield* compileChild(
     lowerAskPartsTask(compiler, expression, speakerTemporary),
   );
-  const yesNo = expression.interactionKind === "boolean";
+  const yesNo = kind === "boolean";
   const preparedUi: ResultUi<PreparedInteractionUiPayload> =
-    yesNo || expression.interactionKind === "choice"
+    yesNo || isChoiceAsk(kind)
       ? {
-          kind: "choice",
+          kind: kind === "choices" ? kind : "choice",
           optionsTemporary: options ?? defaultButtons(compiler, expression.span),
           values: yesNo
             ? DEFAULT_CHOICE_BUTTONS.map(({ value }) => value)
@@ -81,9 +81,9 @@ export function* lowerInteractionTask(
               ),
           ...(prefill === null ? {} : { prefillTemporary: prefill }),
           ...(prefill !== null && yesNo ? { booleanPrefill: true as const } : {}),
-          accessibleName: { kind: "localizedDefault", key: "chooseOption" },
+          accessibleName: defaultName(kind === "choices" ? "answer" : "chooseOption"),
         }
-      : fieldUi(expression.interactionKind, {
+      : fieldUi(kind, {
           hintTemporary: hint,
           ...(prefill === null ? {} : { prefillTemporary: prefill }),
         });
@@ -114,7 +114,7 @@ function defaultButtons(compiler: InstructionCompiler, at: SourceSpan): number {
 }
 
 /**
- * The parts of a basic ask or an `askChoice`, each evaluated once at its written place, after the question's speaker and
+ * The parts of a basic ask or a choice ask, each evaluated once at its written place, after the question's speaker and
  * mode: the question to its text, the buttons to one list, `hint:` and `prefill:` to their values. Then the question is
  * said. The caller clears the temporaries it is given.
  */
@@ -173,10 +173,9 @@ export function* lowerAskPartsTask(
 }
 
 /**
- * `askForm` and `askBooleans`: after the requesting speaker, the question and the named arguments are evaluated once,
- * in written order, into one object that the form reads when it opens. Like a basic ask, it then says its question,
- * read from that object, and the form opens with the shape the type check found, or as a list of toggles for
- * `askBooleans`.
+ * `askForm`: after the requesting speaker, the question and the named arguments are evaluated once, in written order,
+ * into one object that the form reads when it opens. Like a basic ask, it then says its question, read from that
+ * object, and the form opens with the shape the type check found.
  */
 function* lowerFormTask(
   compiler: InstructionCompiler,
@@ -191,11 +190,8 @@ function* lowerFormTask(
     {
       kind: "form",
       requestTemporary,
-      shape:
-        expression.interactionKind === "booleans"
-          ? { kind: "booleanList" }
-          : (compiler.formShapes.get(expression) ?? { kind: "unknown" }),
-      accessibleName: { kind: "localizedDefault", key: "answer" },
+      shape: compiler.formShapes.get(expression) ?? { kind: "unknown" },
+      accessibleName: defaultName("answer"),
     },
     expression.span,
   );
@@ -203,7 +199,7 @@ function* lowerFormTask(
   return lowered;
 }
 
-/** The request of `askForm` or `askBooleans`: its question, as `message`, and its named arguments. */
+/** The request of `askForm`: its question, as `message`, and its named arguments. */
 function prepareAskRequestTask(
   compiler: InstructionCompiler,
   expression: InteractionExpression,
@@ -212,7 +208,7 @@ function prepareAskRequestTask(
     ...askingSpeaker(expression),
     presentation: expression.presentation,
     arguments: namedAskArguments(expression).map(({ name, value }) => ({
-      name: requestKey(expression.interactionKind, name),
+      name,
       value,
       span: value.span,
     })),
@@ -372,7 +368,7 @@ type AskKind = InteractionExpression["interactionKind"];
 
 /** The UI of a basic ask of `kind` with its hint and prefill, as their texts or the temporaries that hold them. */
 function fieldUi<Operands extends object>(
-  kind: Exclude<AskKind, "choice" | "boolean" | "form" | "booleans">,
+  kind: Exclude<AskKind, ChoiceAsk | "boolean" | "form">,
   operands: Operands,
 ) {
   switch (kind) {
@@ -403,7 +399,7 @@ function fieldUi<Operands extends object>(
   }
 }
 
-const defaultName = <Key extends "answer" | "number" | "password">(key: Key) =>
+const defaultName = <Key extends "answer" | "number" | "password" | "chooseOption">(key: Key) =>
   ({ kind: "localizedDefault", key }) as const;
 
 /** The speaker an ask names, and where. */
@@ -418,8 +414,8 @@ function askingSpeaker(expression: InteractionExpression): AskingSpeaker {
 function staticInteractionUi(
   expression: InteractionExpression,
 ): ResultUi<InteractionUiPayload> | undefined {
-  // A form reads its fields when it opens.
-  if (expression.interactionKind === "form" || expression.interactionKind === "booleans")
+  // A form reads its fields or its buttons when it opens.
+  if (expression.interactionKind === "form" || expression.interactionKind === "choices")
     return undefined;
   if (expression.interactionKind === "boolean") {
     // A literal `prefill:` preselects its button.

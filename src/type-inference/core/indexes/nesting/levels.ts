@@ -196,15 +196,15 @@ function rowLevel(c: OperationConstraint): number {
           ({ result }) => result,
         ),
       );
-    // (`askBooleans`' answer: a list of booleans, one level, as a dict of toggles' is; `askForm`'s, an object of scalar
+    // (`askChoices`' answer: a list of scalars, one level, as a dict of toggles' is; `askForm`'s, an object of scalar
     // fields, none)
-    case "toggles":
+    case "choices":
       return 1;
     case "form":
       return c.evidence?.kind === "toggleDict" ? 1 : 0;
     // (a parse's result is typed where it lands, a written place, or by its default's routes)
     case "parse":
-    case "options":
+    case "choice":
     // (these add no level of their own: what stands below them, such as a regression line's `r2`, is no collection)
     case "rows":
     case "weighted or line":

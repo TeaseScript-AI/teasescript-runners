@@ -374,13 +374,10 @@ test("knows an answer and a card again where they moved, and takes no look-alike
   ];
   const toys = (names: string) => [
     `let names = [${names}]`,
-    'let picks = askBooleans "Which?", texts: names, prefill: [false, false]',
+    'let picks = askChoices names, message: "Which?"',
     'let toy = ""',
-    "if picks[0] and not picks[1] {",
-    "  toy = names[0]",
-    "}",
-    "if picks[1] and not picks[0] {",
-    "  toy = names[1]",
+    "if picks.length == 1 {",
+    "  toy = picks[0]",
     "}",
   ];
   const start = (ready: boolean) => [

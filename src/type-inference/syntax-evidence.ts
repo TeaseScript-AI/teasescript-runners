@@ -1,6 +1,7 @@
 // The syntax evidence of an ask, built from the source alone.
 
 import type { CallExpression, DictLiteral, Expression, InteractionExpression } from "../ast.js";
+import { isChoiceAsk } from "../ask-options.js";
 import { staticText, unwrap } from "../expression-children.js";
 import type {
   PlaceId,
@@ -26,7 +27,7 @@ export function interactionEvidence(
     return toggleDict
       ? { kind: "toggleDict", cancellable: formCancellable(expression) }
       : formEvidence(expression, placeOf);
-  if (expression.interactionKind !== "choice") return undefined;
+  if (!isChoiceAsk(expression.interactionKind)) return undefined;
   const property = (
     literal: Extract<Expression, { kind: "objectLiteral" }>,
     key: string,

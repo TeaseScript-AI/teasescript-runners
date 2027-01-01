@@ -1,4 +1,5 @@
 import type { StoredCalendarDuration } from "../../duration.js";
+import type { ChoiceAsk } from "../../ask-options.js";
 import type { Expression, FunctionDeclaration, FunctionParameter, Statement } from "../../ast.js";
 import type { HandleKind } from "../../handle-members.js";
 import type { ConversionName } from "../../language-facts.js";
@@ -313,13 +314,15 @@ export type DiagnosticRule =
    */
   | { readonly rule: "json"; readonly holder: ItemTag | null; readonly nested: boolean }
   /**
-   * TSV029 (V30 §19): what a button returns, a choice value (`value`), an option of `askChoice` (`option`), its only
+   * TSV029 (V30 §19): what a button returns, a choice value (`value`), an option of a choice ask (`option`), its only
    * option (`only`, V30 §20) or an element of a list or set option (`element`).
    */
   | {
       readonly rule: "choice";
       readonly part: "value" | "option" | "only" | "element";
-      /** The `askChoice` of an only option has a `message:`. */
+      /** The ask of an only option. */
+      readonly ask?: ChoiceAsk;
+      /** The ask of an only option has a `message:`. */
       readonly asked?: true;
       /** The kinds of an only option's elements, where it may be a list of them. */
       readonly elements?: readonly ItemTag[];
@@ -432,12 +435,13 @@ export type DiagnosticRule =
       readonly options?: "field" | "descriptor";
     }
   /**
-   * V30 §19: an `askChoice` whose buttons return values of more than one type (the diagnostic's kinds), stored in
+   * V30 §19: a choice ask (`ask`) whose buttons return values of more than one type (the diagnostic's kinds), stored in
    * `into`, whose type would be inferred (#1352): its root, which a fix declares, the steps below it, the types `into`
    * takes (the union to declare), and whether a collection root holds null too.
    */
   | {
       readonly rule: "mixed-choice";
+      readonly ask: ChoiceAsk;
       readonly into: string;
       readonly root: StoreRoot | null;
       readonly steps: readonly StoreStep[];

@@ -251,6 +251,7 @@ const TEASESCRIPT_PROTECTED_ENGINE_NAMES = Object.freeze([
   "askText",
   "askNumber",
   "askChoice",
+  "askChoices",
   // The earlier name of `askChoice` stays reserved, so its use is a compile error that names the fix (#830).
   "choose",
   "showButton",
@@ -269,7 +270,6 @@ const TEASESCRIPT_PROTECTED_ENGINE_NAMES = Object.freeze([
   "importText",
   "notify",
   "askInteger",
-  "askBooleans",
   "askForm",
   "askDate",
   "askTime",
@@ -632,8 +632,8 @@ export const ASK_NAMES = {
   password: "askPassword",
   boolean: "askChoice",
   choice: "askChoice",
+  choices: "askChoices",
   form: "askForm",
-  booleans: "askBooleans",
 } as const satisfies Readonly<Record<InteractionExpression["interactionKind"], string>>;
 
 /**
@@ -684,8 +684,8 @@ export const COMMANDS = Object.freeze({
   [ASK_NAMES.datetime]: { value: true, interaction: "datetime" },
   [ASK_NAMES.password]: { value: true, interaction: "password" },
   [ASK_NAMES.form]: { value: true, interaction: "form" },
-  [ASK_NAMES.booleans]: { value: true, interaction: "booleans" },
   [ASK_NAMES.choice]: { value: true, interaction: "choice" },
+  [ASK_NAMES.choices]: { value: true, interaction: "choices" },
   // #830
   choose: { value: true, interaction: "choice", renamed: ASK_NAMES.choice },
 } as const satisfies Readonly<Record<string, CommandFacts>>);

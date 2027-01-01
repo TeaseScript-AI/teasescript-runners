@@ -130,23 +130,11 @@ test("a form that cannot open says what was written and what fits there", async 
       "askForm submit: A button object can only have 'text' and 'background', but this one has 'colour'. Did you mean 'background'?",
       'let go = { text: "Go", colour: "red" }',
     ],
+    [
+      "{ on: false }, cancel: back",
+      'askForm cancel: A button background must be an opaque CSS colour, such as "#336699", but this is text (string) "blu".',
+      'let back = { text: "Back", background: "blu" }',
+    ],
   ] as const)
     assert.equal(await stopped(form, prefix), message, form);
-});
-
-test("a wrong cancel button is named as its own ask's", async () => {
-  for (const [ask, form] of [
-    ["askBooleans", '"Which?", texts: ["A"], prefill: [false]'],
-    ["askForm", "fields: { on: false }"],
-    ["askForm", 'fields: dict { "on": false }'],
-  ] as const) {
-    const { session } = await started(
-      `let back = { text: "Back", background: "blu" }\nlet a = ${ask} ${form}, cancel: back\nexit`,
-    );
-    assert.equal(
-      session.view().failure?.message,
-      `${ask} cancel: A button background must be an opaque CSS colour, such as "#336699", but this is text (string) "blu".`,
-      form,
-    );
-  }
 });
