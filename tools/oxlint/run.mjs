@@ -114,12 +114,11 @@ const OWN = {
     (await import("./comments/check-comment-forecasts.mjs")).checkCommentForecasts,
   "comment-declarations": async () =>
     (await import("./comments/check-comment-declarations.mjs")).checkCommentDeclarations,
-  "expression-kinds": async () =>
-    (await import("./runtime/check-expression-kinds.mjs")).checkExpressionKinds,
   "message-words": async () =>
     (await import("./type-core/check-message-words.mjs")).checkMessageWords,
   "obligation-inventory": async () =>
     (await import("./type-core/check-obligation-inventory.mjs")).checkObligationInventory,
+  "plan-kinds": async () => (await import("./runtime/check-plan-kinds.mjs")).checkPlanKinds,
   recursion: async () => (await import("./type-core/check-recursion.mjs")).checkRecursion,
   "retained-state": async () =>
     (await import("./type-core/check-retained-state.mjs")).checkRetainedState,

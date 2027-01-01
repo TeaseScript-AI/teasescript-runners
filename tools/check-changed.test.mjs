@@ -802,7 +802,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     );
     assert.match(
       core.stdout,
-      /^FAIL own lint checks\n {2}comment-declarations expression-kinds waiting-overrides$/mu,
+      /^FAIL own lint checks\n {2}comment-declarations plan-kinds waiting-overrides$/mu,
     );
     assert.match(core.stdout, /^ok tsc /mu);
     assert.match(core.stdout, /^ok test:families /mu);

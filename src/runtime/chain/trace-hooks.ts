@@ -37,7 +37,7 @@ import type { ChainFrame } from "./chain.js";
 import { receiverKey } from "./debug-marks.js";
 import { tablePlace } from "./places.js";
 import type { PlanSourceLocation } from "../../plan/model.js";
-import { hasRole } from "../../plan/instruction-roles.js";
+import { callsFunction, hasRole } from "../../plan/instruction-roles.js";
 import type { Variable } from "../../plan/names.js";
 import type { ProgramFacts, ProgramSite, SiteOf } from "../../plan/program-facts.js";
 import { instructionOfPlace, type ResumePlace } from "../../plan/instruction-places.js";
@@ -216,9 +216,9 @@ export class TraceStage {
 function handedTemporary(site: ProgramSite, operand: HandedOperand): number | null {
   switch (operand) {
     case "text":
-      return site.kind === "say" ? site.text : null;
+      return "text" in site ? site.text : null;
     case "presentation":
-      return site.kind === "say" ? site.presentation : null;
+      return "presentation" in site ? site.presentation : null;
     case "index":
       return "index" in site ? site.index : null;
   }
@@ -496,10 +496,17 @@ export class GeneratedTrace implements EntryTrace {
    */
   public taken(resume: ResumePlace, value: NativeValue): void {
     const site = this.build.facts.sites[instructionOfPlace(resume)];
-    const id = site?.kind === "interaction" || site?.kind === "capture" ? site.destination : null;
-    if (id === null)
-      return this.#store.fail(`An answer was taken at ${resume}, where no ask or capture awaits.`);
-    this.temporary(id, undefined, value);
+    switch (site?.kind) {
+      case "interaction":
+      case "capture":
+        if (site.destination === null)
+          return this.#store.fail(`An answer was taken at ${resume}, whose ask keeps none.`);
+        this.temporary(site.destination, undefined, value);
+        return;
+      default:
+        // (it fails the trace, not the play: `guardedTrace`)
+        throw new Error(`An answer was taken at ${resume}, where no ask or capture awaits.`);
+    }
   }
 
   /** A supplied parameter's binding, which depends only on its argument (`suppliedParameter`). */
@@ -595,9 +602,9 @@ export class GeneratedTrace implements EntryTrace {
   public branch(place: PlaceId, value: boolean): boolean {
     const index = this.build.places[place]?.instruction;
     const site = index === undefined ? undefined : this.build.facts.sites[index];
-    if (site?.kind === "jumpIfFalse")
+    if (hasRole(site, "branch"))
       this.#store.branch(value, site.target, waysMeet(this.build.facts, site));
-    else if (site?.kind === "loopStart" && site.loopKind === "while") {
+    else if (site !== undefined && "loopKind" in site && site.loopKind === "while") {
       if (value) this.#store.loopRound(site.target);
     } else this.#store.fail(`A branch named place ${place}, which decides nothing.`);
     return value;
@@ -1142,7 +1149,7 @@ export class GeneratedTrace implements EntryTrace {
    */
   public called(callInstruction: number, values: readonly NativeValue[]): void {
     const call = this.build.facts.sites[callInstruction];
-    if (call?.kind !== "callFunction")
+    if (!callsFunction(call))
       return this.#store.fail("A call was installed at no call of the plan.");
     if (this.#visited !== callInstruction)
       return this.#store.fail("A call was installed that its instruction's visit did not start.");
@@ -1178,8 +1185,7 @@ export class GeneratedTrace implements EntryTrace {
    */
   public returned(callInstruction: number, value: NativeValue): void {
     const call = this.build.facts.sites[callInstruction];
-    if (call?.kind !== "callFunction")
-      return this.#store.fail("A return reached no call of the plan.");
+    if (!callsFunction(call)) return this.#store.fail("A return reached no call of the plan.");
     this.#store.writeTemporary(
       traceCallNumber(this.chain),
       call.destination,

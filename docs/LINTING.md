@@ -342,15 +342,21 @@ the solver's read chain), a call through a value (a parameter, a table, `.call`,
 recursion through files outside the two folders, and implicit calls (a getter, `toString`). So a green check does not
 mean no recursion: `inheritedAt` and `inheritedAtKey` call each other, a cycle it does not see (bounded today).
 
-## Kinds of expression in the runtime
+## Kinds of the plan in the runtime
 
-`tools/oxlint/runtime/check-expression-kinds.mjs` refuses, in `src/runtime/`, code that a new kind of expression passes
-through without a word (#9247). The `kind` of an expression of the plan is read there only as the subject of a `switch`
-that names every kind, without a `default`. Every other read is refused, also one that decides nothing, such as a label in
-an error. Refused? Ask a shared answer, such as `callTarget` or `temporaryRead`, or write the whole `switch`. Where every
-case returns, end it with `satisfies never`, as `methodReceiver` does, so that a new kind fails `tsc` too; where one goes on
-after the `switch`, that line would not type-check, and this check alone holds it. The check's header says what it cannot
-see.
+`tools/oxlint/runtime/check-plan-kinds.mjs` refuses, in `src/runtime/`, code that a new kind of expression or instruction
+passes through without a word (#9247, #9279). The `kind` of an expression of the plan, or of what a play's facts say of
+an instruction (`ProgramSite`), is read there only as the subject of a `switch` that names every kind, without a
+`default`. Every other read is refused, also one that decides nothing, such as a label in an error. Refused? Ask a shared
+answer, such as `callTarget`, `temporaryRead` or `hasRole`, or write the whole `switch`. Where every case returns, end it
+with `satisfies never`, as `methodReceiver` does, so that a new kind fails `tsc` too; where one goes on after the
+`switch`, that line would not type-check, and this check alone holds it.
+
+An instruction's kind may also be read where every other kind throws at once, as an entry does that checks that a place is
+its own: `if (site?.kind !== "lock" || …) throw …`, or a `switch` whose `default` throws. Such a place hears of a new kind
+only when a play reaches it. Do not turn a refused read into a test of another field (`"text" in site`) unless the place
+reads that field of whatever has it: the check does not see it, and a new kind with that field passes. The check's header
+says what else it cannot see.
 
 ## Evidence and exceptions
 
