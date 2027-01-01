@@ -7,7 +7,6 @@ import {
   carried,
   carriesUnknownNull,
   convertedDefault,
-  checkedList,
   choiceItems,
   conversionKind,
   annotationTags,
@@ -27,6 +26,7 @@ import {
   propertyOnly,
   REFERENCE,
   selectedFallback,
+  toggleItems,
   formAnswerItems,
   ineligible,
   knownText,
@@ -2627,26 +2627,22 @@ export class Values {
         (yield* knownText(c.arguments[0], (text) => contract.contractOfValueAt(text, [])));
       return [...(known ? items.map(ineligible) : items), ...emptyAt(rest)];
     }
+    if (row.kind === "toggles") return toggleItems(c, rest);
     if (row.kind === "form") return yield* formAnswerItems(contract, c, rest);
-    // V30 §19, §20: a choice ask's answer, per option its label, or each of its buttons' values
-    if (row.kind === "options" || row.kind === "choices") {
-      const { own, below } =
-        row.kind === "options" ? { own: [], below: rest } : checkedList(rest, EMPTY);
-      if (below === null) return [...own];
+    // V30 §19: askChoice's answer, per option its label, or each of its buttons' values
+    if (row.kind === "options") {
       const options = contract.choiceOptions(c, true);
       // (a wide choice's options as a tree of demands, `choiceRange`)
-      const given =
-        options.length > WIDE
-          ? yield* this.choiceRange(c, at, below, 0, options.length)
-          : yield* choiceItems(
-              c,
-              below,
-              this.#choiceRead(at),
-              contract.choiceKeysStored(),
-              options,
-              this.#choiceWide(c, at),
-            );
-      return [...given, ...own];
+      if (options.length > WIDE)
+        return [...(yield* this.choiceRange(c, at, rest, 0, options.length))];
+      return yield* choiceItems(
+        c,
+        rest,
+        this.#choiceRead(at),
+        contract.choiceKeysStored(),
+        options,
+        this.#choiceWide(c, at),
+      );
     }
     return row satisfies never;
   }

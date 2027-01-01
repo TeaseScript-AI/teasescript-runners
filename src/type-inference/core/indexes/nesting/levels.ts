@@ -196,9 +196,9 @@ function rowLevel(c: OperationConstraint): number {
           ({ result }) => result,
         ),
       );
-    // (`askChoices`' answer: a list of scalars, one level, as a dict of toggles' is; `askForm`'s, an object of scalar
+    // (`askBooleans`' answer: a list of booleans, one level, as a dict of toggles' is; `askForm`'s, an object of scalar
     // fields, none)
-    case "choices":
+    case "toggles":
       return 1;
     case "form":
       return c.evidence?.kind === "toggleDict" ? 1 : 0;

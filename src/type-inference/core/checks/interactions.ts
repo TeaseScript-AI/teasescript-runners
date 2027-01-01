@@ -2,7 +2,6 @@ import { VALUE_KIND_NAMES, VALUE_KINDS, type ValueKind } from "../../../values/v
 import type { ChoiceObjectEvidence, PlaceId } from "../../graph.js";
 import { isExternal, isOpaque, requiredKind } from "../admission.js";
 import { joinSteps } from "../budget.js";
-import { choiceAskOf } from "../contract.js";
 import type { Consumers } from "../consumers.js";
 import { error } from "../consumers/reports/diagnostics.js";
 import { domainItems, ownSpan, quietKinds } from "../consumers/names.js";
@@ -27,7 +26,7 @@ const OPTIONS: readonly ItemTag[] = [...CHOICE_VALUES, "object", "list", "set"];
 const ELEMENTS: readonly ItemTag[] = [...CHOICE_VALUES, "object"];
 
 /**
- * TSV029 (V30 §19): what each button of a choice ask returns, by its known kinds. All choice values, quiet; none, all
+ * TSV029 (V30 §19): what each button of an `askChoice` returns, by its known kinds. All choice values, quiet; none, all
  * definite and the button certain to exist and return that part, an error; else, an unknown value included, a warning
  * whose check the runtime makes as the choice opens (TSR052). Beside an unknown, the known misfit alone is told. A
  * labelled option's buttons return the label. The only option of a choice has its own answer first (`soleOption`).
@@ -122,7 +121,6 @@ export function choiceValues(
       {
         rule: "choice",
         part: "only",
-        command: choiceAskOf(c) === "choices" ? "askChoices" : "askChoice",
         ...(choice?.asked === undefined ? {} : { asked: true }),
         ...(elements.length === 0 || elements.includes("unknown") ? {} : { elements }),
       },

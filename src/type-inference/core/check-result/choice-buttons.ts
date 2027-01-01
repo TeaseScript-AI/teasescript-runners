@@ -1,5 +1,4 @@
 import type { Expression, InteractionExpression, SetLiteral } from "../../../ast.js";
-import { isChoiceAsk } from "../../../ask-options.js";
 import { EMPTY_CHOICE_MESSAGE, TOO_MANY_CHOICES_MESSAGE } from "../../../choice-rules.js";
 import { MAX_INTERACTION_OPTION_ENTRIES } from "../../../interaction-limits.js";
 import type { Answers } from "../answers.js";
@@ -9,14 +8,14 @@ import { collectionLiteralOf } from "../slice-syntax/button-operands.js";
 import { nodeOf, type SliceIndex } from "./slice-index.js";
 
 /**
- * V30 §19: TSV029 at each choice ask that the source shows gives no button, each of its options a list or set written
+ * V30 §19: TSV029 at each `askChoice` that the source shows gives no button, each of its options a list or set written
  * empty in place, or more buttons than a choice shows (`choiceButtons`), with the sentence the run stops with (TSR052).
  * A choice the source does not show so stays the run's: an empty variable, a computed collection.
  */
 export function choiceButtonErrors(answers: Answers, index: SliceIndex): StaticDiagnostic[] {
   const found: StaticDiagnostic[] = [];
   for (const ask of index.asks) {
-    if (!isChoiceAsk(ask.interactionKind)) continue;
+    if (ask.interactionKind !== "choice") continue;
     const message = ask.options.every(
       (option) => collectionLiteralOf(option.expression)?.elements.length === 0,
     )

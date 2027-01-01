@@ -65,11 +65,11 @@ test("a chain of calls of a helper that wraps its argument is cut one level belo
   assert.equal(cut("v2"), null);
 });
 
-test("an askChoices answer entering the chain brings its list's level", () => {
+test("an askBooleans answer entering the chain brings its list's level", () => {
   const { cut } = indexOf(
-    `${PART}let v0 = askChoices "a", "b"\nlet v1 = part(v0)\nlet v2 = part(v1)\n`,
+    `${PART}let v0 = askBooleans("q", texts: ["a"], prefill: [true])\nlet v1 = part(v0)\nlet v2 = part(v1)\n`,
   );
-  // M = 1 (a list of texts enters): known two levels deep
+  // M = 1 (a list of booleans enters): known two levels deep
   assert.equal(cut("part.value"), 2);
 });
 

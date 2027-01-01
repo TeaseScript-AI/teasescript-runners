@@ -181,16 +181,10 @@ test('a timed-out form settles to null with onTimeout: "cancel", and to its obje
   assert.deepEqual(partKinds(submitted), { n: "integer" });
 });
 
-test("askChoices settles to a list of its buttons' values, which may be empty", () => {
-  // fact `list<integer>`.
-  for (const [prefill, kinds] of [
-    ["[2]", ["integer"]],
-    ["[]", []],
-  ] as const) {
-    const value = answered(asked(`let r = askChoices 1, 2, prefill: ${prefill}\nexit`), "form", {
-      kind: "submit",
-    });
-    assert.ok(typeof value === "object" && value !== null && value.kind === "list");
-    assert.deepEqual(value.items.map(valueKindOf), kinds);
-  }
+test("a cancelled askBooleans settles to null", () => {
+  // fact `(list<boolean>|null)`.
+  const form = asked(
+    'let r = askBooleans("Q?", texts: ["A"], prefill: [false], cancel: "Back")\nexit',
+  );
+  assert.equal(valueKindOf(answered(form, "form", { kind: "cancel" })), "null");
 });

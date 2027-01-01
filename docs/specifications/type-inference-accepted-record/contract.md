@@ -1694,14 +1694,12 @@ only where its object is written let the same object through a variable plan and
 
 **Source.** #5749 (page 96891, look 96938, decision 96940; #6311's decisions 97199 and 97663), #6307, 2026-12-11.
 
-**Bounded by:** A label only its route proves text keeps TSV078 until phase 2 proves it at the use (#6319). A form's
-check stops at the ask, naming the option; a tag list's at its operand.
+**Bounded by:** `askBooleans`' message has no run check: a host value read directly is shown (#1111). A label only its
+route proves text keeps TSV078 until phase 2 proves it at the use (#6319). A form's check stops at the ask, naming the
+option; a tag list's at its operand.
 
 **Changed by [r4-551](admission.md#r4-551)** for an operand of outside data of a type nothing shows: it plans with the
 warning `TSV078`.
-
-**Changed by [r4-582](#r4-582)** for `askBooleans`: it is gone, and with it the one ask whose question took text alone;
-`askForm`'s arguments and a tag query's lists keep that entry.
 
 ### r4-508
 
@@ -2730,26 +2728,3 @@ also hold a list keeps the name's step under a test that proves an object, where
 outside such a test. A read that keeps the step of a `length`, a dict's `values` or `keys` or a declared member takes no
 test of its own path (#9652). A variable that takes such an unknown value without a written type has no type of its own,
 so a later store into it is not checked (#9695).
-
-### r4-582
-
-**`askChoices` takes the rows of `askChoice` for its buttons; its answer is a list of what they return, and its `prefill:`
-is a list, or `null`, of any values.**
-
-**Changes [r4-505](contract.md#r4-505)** for `askBooleans`: it is gone, and with it the one ask whose question took text
-alone; `askForm`'s arguments and a tag query's lists keep that entry.
-
-**Rule.** A button's text, value and background, and the option that stands alone, are judged at `askChoices` as at
-`askChoice`. The answer is a list whose element joins what the buttons return. Buttons that return values of more than
-one type are taken where `askChoice` takes them (the closed list of places with a written type, here a list's), and
-refused elsewhere. `prefill:` takes a list or `null`, judged by the shared argument-kind table; an element may be of any
-kind, as one that no button has checks none and is no fault of the run.
-
-**Reason.** V30 §20: the same option forms, and the list of checked values. One set of rows keeps the two asks' buttons
-from drifting apart (the owner's wish, 30 December 2026).
-
-**Source.** #1111 (the coordinator's answer 207682 on the builder's report), 2027-01-01.
-
-**Bounded by:** a loop straight over such an ask, or an object that holds it, keeps its refusal where its buttons return
-values of more than one type; a list of more than one type written in place as `prefill:` is refused as any list of more
-than one type without a written one.

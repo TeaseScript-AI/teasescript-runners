@@ -289,9 +289,7 @@ function validatePreparedInteractionUi(
   destinationTemporary: unknown,
   errors: PlanValidationError[],
 ): void {
-  // A form's UI is an `askForm`'s or an `askChoices`'s (`openedInteractionKind`).
-  const choices = isRecord(ui) && ui.kind === "choices";
-  if (!isRecord(ui) || (choices ? kind !== "form" : ui.kind !== kind)) {
+  if (!isRecord(ui) || ui.kind !== kind) {
     errors.push(
       planError("TSC002", "Prepared interaction UI payload does not match its kind.", path),
     );
@@ -317,7 +315,7 @@ function validatePreparedInteractionUi(
           ]
         : kind === "image"
           ? ["kind", "requestTemporary", "accessibleName"]
-          : kind === "form" && !choices
+          : kind === "form"
             ? ["kind", "requestTemporary", "shape", "accessibleName"]
             : kind === "popup"
               ? [
@@ -347,7 +345,7 @@ function validatePreparedInteractionUi(
                       "values",
                       "accessibleName",
                       ...("prefillTemporary" in ui ? ["prefillTemporary"] : []),
-                      ...("booleanPrefill" in ui && !choices ? ["booleanPrefill"] : []),
+                      ...("booleanPrefill" in ui ? ["booleanPrefill"] : []),
                     ];
   if (
     !hasExactKeys(ui, keys) ||
@@ -409,7 +407,7 @@ function validatePreparedInteractionUi(
     addTemporary(ui.requestTemporary, `${path}.requestTemporary`);
     return;
   }
-  if (kind === "form" && !choices) {
+  if (kind === "form") {
     addTemporary(ui.requestTemporary, `${path}.requestTemporary`);
     if (!validPreparedFormShape(ui.shape))
       errors.push(planError("TSC002", "Prepared form shape is invalid.", `${path}.shape`));
@@ -421,7 +419,7 @@ function validatePreparedInteractionUi(
       validateTypePlan(ui.shape.answer, `${path}.shape.answer`, errors);
     return;
   }
-  if (kind !== "choice" && !choices) return;
+  if (kind !== "choice") return;
   addTemporary(ui.optionsTemporary, `${path}.optionsTemporary`);
   if ("prefillTemporary" in ui) addTemporary(ui.prefillTemporary, `${path}.prefillTemporary`);
   if (
@@ -455,12 +453,13 @@ function validatePreparedInteractionUi(
 
 /**
  * An object form names each numeric field once by its unique name; a dict form has one numeric kind or `null`; an
- * unknown form has none.
+ * unknown form and a boolean list have none.
  */
 function validPreparedFormShape(value: unknown): value is PreparedFormShape {
   if (!isRecord(value)) return false;
   const numericKind = (kind: unknown) => kind === "integer" || kind === "number";
-  if (value.kind === "unknown") return hasExactKeys(value, ["kind"]);
+  if (value.kind === "booleanList" || value.kind === "unknown")
+    return hasExactKeys(value, ["kind"]);
   if (value.kind === "dict")
     return (
       hasExactKeys(value, ["kind", "numericKind", "answer"]) &&

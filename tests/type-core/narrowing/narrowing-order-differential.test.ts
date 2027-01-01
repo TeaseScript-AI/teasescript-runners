@@ -96,6 +96,14 @@ const CONSTRUCTS: readonly Construct[] = [
     line: ([a, b]) => `let a = askChoice message: "Q", ${a}, ${b}`,
   },
   {
+    name: "askBooleans' named arguments",
+    parts: [
+      named("texts", { clear: '[clearText(), "B"]', read: '["${x + 1}", "B"]' }),
+      named("prefill", { clear: "[clearInteger() > 0, true]", read: "[x > 0, true]" }),
+    ],
+    line: ([a, b]) => `let a = askBooleans "Q", ${a}, ${b}`,
+  },
+  {
     name: "askChoice's options",
     parts: [TEXT, TEXT],
     line: ([a, b]) => `let a = askChoice ${a}, ${b}`,
@@ -104,12 +112,6 @@ const CONSTRUCTS: readonly Construct[] = [
     name: "askChoice's options and prefill",
     parts: [TEXT, named("prefill", TEXT)],
     line: ([a, b]) => `let a = askChoice "a", ${a}, ${b}`,
-    fixed: true,
-  },
-  {
-    name: "askChoices' options and prefill",
-    parts: [TEXT, named("prefill", { clear: "[clearText()]", read: '["${x + 1}"]' })],
-    line: ([a, b]) => `let a = askChoices "a", ${a}, ${b}`,
     fixed: true,
   },
   {

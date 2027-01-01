@@ -163,7 +163,7 @@ test("the error needs no plan, so no gate that certifies one stands before it, a
     {
       path: "main.tease",
       source:
-        "function f(n) {\n    let x = n + false\n    let q = askChoice [n + false]\n}\nf(4)\nf(5)\nexit\n",
+        'function f(n) {\n    let x = n + false\n    let q = askBooleans(n + false, texts: ["A"], prefill: [true])\n}\nf(4)\nf(5)\nexit\n',
     },
   ];
   assert.equal(
