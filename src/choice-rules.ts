@@ -51,7 +51,8 @@ function buttonPropertyMessage(
     if (near !== "") return near;
     const example = buttonOptionExample(command, name);
     if (example !== undefined)
-      return ` Write '${name}:' after the button object, as in '${example}'.`;
+      // (the command may have it already, which the button's own properties do not show)
+      return ` Write '${name}:' once, after the button object, as in '${example}'. If it is already there, keep the value you want.`;
     return given.includes("text")
       ? " Remove it."
       : ` If '${shown}' holds the button's text, rename it to 'text'. If not, remove it and add 'text'.`;

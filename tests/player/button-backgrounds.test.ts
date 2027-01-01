@@ -369,25 +369,22 @@ test("the advice at a property that no button has keeps what the creator wrote, 
     // (the label before its ':' is the button's value already, and one 'text' is enough)
     ['let a = askChoice 1: { text: "Go", valeu: 1 }, 2: "Other"', "Remove it.", ""],
     ['showButton { text: "Go", txet: "Gone" }', "Remove it.", ""],
-    [
-      'showButton { text: "Go", color: "red" }',
-      "Did you mean 'background'?",
-      'showButton { text: "Go", background: "red" }',
-    ],
+    // (once followed, the first case's script)
+    ['showButton { text: "Go", color: "red" }', "Did you mean 'background'?", ""],
     ['showButton { text: "Go", background: "red", color: "red" }', "Remove it.", ""],
     [
-      'showButton { text: "Go", timeout: 5 s }',
-      "Write 'timeout:' after the button object, as in 'showButton { text: \"Continue\" }, timeout: 5 s'.",
+      'showButton { text: "Go", timeout: 5 s }, timeout: 3 s',
+      "Write 'timeout:' once, after the button object, as in 'showButton { text: \"Continue\" }, timeout: 5 s'. If it is already there, keep the value you want.",
       'showButton { text: "Go" }, timeout: 5 s',
     ],
     [
       stop('{ text: "Go", persist: true }'),
-      "Write 'persist:' after the button object, as in 'showPermanentButton { text: \"Stop\" }, persist: true { exit }'.",
+      "Write 'persist:' once, after the button object, as in 'showPermanentButton { text: \"Stop\" }, persist: true { exit }'. If it is already there, keep the value you want.",
       stop('{ text: "Go" }, persist: true'),
     ],
     [
       stop('{ text: "Go", priorityInterrupt: true }'),
-      "Write 'priorityInterrupt:' after the button object, as in 'showPermanentButton { text: \"Stop\" }, priorityInterrupt: true { exit }'.",
+      "Write 'priorityInterrupt:' once, after the button object, as in 'showPermanentButton { text: \"Stop\" }, priorityInterrupt: true { exit }'. If it is already there, keep the value you want.",
       stop('{ text: "Go" }, priorityInterrupt: true'),
     ],
   ];
