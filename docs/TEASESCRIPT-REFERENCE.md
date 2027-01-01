@@ -759,20 +759,19 @@ let start = askTime as mistress "When?", prefill: toTime("20:00")
 
 **Syntax:** `askChoice "yes/no question"` · `askChoice option, option, …, message: "question", prefill: value` ·
 `askChoice(…)` · `askChoice as speaker prose …`; an option is a value, `key: "Text"`, `5: "Five"`, `true: "Sure"`,
-`{ text: t, value: v, background: c }`, or a list, set or dict
+`{ text: t, value: v, background: c }`, or a list or set
 
 - **Takes:** options in one statement. An option without a key returns itself; `name: "Text"` returns `"name"`; a
-  choice object returns its `value`, else its `text`. A list or set gives one button per element. A dict gives one per
-  entry, text or `{ text: t, background: c }`, which returns its key. The optional `message:`, before or after the
-  options, asks the question; `bubble` or `prose` before the options shows it so.
+  choice object returns its `value`, else its `text`. A list or set gives one button per element. The optional
+  `message:`, before or after the options, asks the question; `bubble` or `prose` before the options shows it so.
   Without options the buttons are "Yes" and "No"; the question is then the one text, literal or with `${…}`, or
   `message:`.
 - **Gives:** the chosen value with its type, `true` or `false` for Yes and No; mixed types need a declared union.
   `prefill:` marks a button; it never answers by itself.
-- **Fails:** no buttons, as an empty list; one option that is no list, set or dict, or of an unclear type (`showButton`
-  is one button; `message:` asks a question); nested lists; a value before a dict; `bubble` or `prose` without a
-  question; `choose` (now `askChoice`).
-- **Status:** Partly built: `disabled:` is not built (#1111), nor is an entry of an enum or a
+- **Fails:** no buttons, as an empty list; one option that is no list or set, or of an unclear type (`showButton` is
+  one button; `message:` asks a question); nested lists; `bubble` or `prose` without a question; `choose` (now
+  `askChoice`).
+- **Status:** Partly built: `disabled:` and a dict as buttons are not built (#1111), nor is an entry of an enum or a
   thing of a class as a `value` ([ADR
   0018](decisions/0018-first-standard-library-poc-contract.md#askchoice)) ·
   [§19](specifications/accepted-syntaxes-v30.md#19-choices),
@@ -793,15 +792,14 @@ let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { te
   the question; `prefill:` is a list of the values to check at the start, or `null` for none.
 - **Gives:** the list of the checked buttons' values, in the buttons' order, after Continue; an empty list when none is
   checked. Mixed types need a list declared with a union.
-- **Fails:** no buttons; one option that is no list, set or dict (one button is `askChoices ["Rope"]`); a `prefill:`
-  other than a list or `null`.
-- **Status:** Partly built: `disabled:` is not built (#1111) ·
+- **Fails:** no buttons; one option that is no list or set (one button is `askChoices ["Rope"]`); a `prefill:` other
+  than a list or `null`.
+- **Status:** Partly built: `disabled:`, a list of values, and a dict as buttons are not built (#1111) ·
   [several answers](specifications/accepted-syntaxes-v30.md#several-answers-askchoices)
 
 ```tease
-let toys = dict{ "rope": "Rope", "cane": "Cane" }
-let picked = askChoices toys, message: "Which toys?", prefill: ["rope"]
-for id in picked { say "Get the ${toys[id]}." }
+let toys = askChoices rope: "Rope", cane: "Cane", message: "Which toys?", prefill: ["rope"]
+if toys.contains("cane") { say "Get the cane." }
 ```
 
 ### `askForm`

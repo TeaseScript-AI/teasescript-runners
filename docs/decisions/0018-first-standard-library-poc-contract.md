@@ -305,7 +305,7 @@ This compact syntax supersedes the V30 split between `{...}` choice bodies with 
 **Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29):** `askChoice` gains a question, default yes/no buttons
 and greyed-out buttons, and replaces the earlier `askBoolean`; `askChoices` replaces the earlier `askBooleans` ([V30
 §20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)). All but the
-greyed-out buttons is implemented.
+greyed-out buttons and a dict as buttons is implemented.
 
 **Amendment (owner, 30 December 2026), accepted and not yet implemented.** Dutch in quotation marks is the owner's own
 wording (speech to text); *(Told)* marks what their assistant told them.
