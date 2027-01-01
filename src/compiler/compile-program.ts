@@ -27,6 +27,7 @@ import { sourceSpanToPlanLocation } from "../plan/source-location.js";
 import {
   NO_CORE_CHECKS,
   type CoreRuntimeChecks,
+  type PlannedBodies,
   type RuntimeCheckSite,
 } from "../type-inference/backend.js";
 import {
@@ -70,7 +71,8 @@ export function compileStableProgram(
 /**
  * Lowers the validated AST of every project file: each file one block of instructions, its root statements, then its
  * functions and handlers. `main.tease`'s starts with the start values of every file's globals and speakers, in
- * session-start order. `images` is the validated image catalog, in path order.
+ * session-start order. `images` is the validated image catalog, in path order. `bodies` hold the checks of each body in
+ * place of `typeChecks` and `coreChecks`, and are held against the finished plan.
  */
 export function compileStableProject(
   projectFiles: readonly StableProjectFile[],
@@ -81,6 +83,7 @@ export function compileStableProject(
   storageTypes: readonly StorageTypePlan[] = [],
   trace: LoweringTrace | null = null,
   coreChecks: CoreRuntimeChecks | null = null,
+  bodies: PlannedBodies | null = null,
 ): InstructionPlan {
   const instructions: Instruction[] = [];
   const fixed = new FixedValues(
@@ -119,6 +122,7 @@ export function compileStableProject(
       formShapes,
       trace,
       coreChecks ?? NO_CORE_CHECKS,
+      bodies === null ? null : { file: bodies.files[fileIndex]!, functions: bodies.functions },
       fixed,
       missing,
     );
@@ -189,7 +193,7 @@ export function compileStableProject(
     }
     instructions[instruction] = { ...pending, destination: pick ? { pick: options } : options[0]! };
   }
-  return freezeInstructionPlan({
+  const plan = freezeInstructionPlan({
     format: INSTRUCTION_PLAN_FORMAT,
     version: INSTRUCTION_PLAN_VERSION,
     files,
@@ -204,6 +208,8 @@ export function compileStableProject(
     storageTypes: storageTypes.map((entry) => ({ key: entry.key, type: entry.type })),
     fixed: fixed.values,
   });
+  bodies?.holdAgainst(plan);
+  return plan;
 }
 
 /** The release that `main.tease`, the first file, gives. No script can save one (`TSV087`), so none updates by a save. */

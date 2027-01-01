@@ -152,6 +152,22 @@ const FILES = {
   "src/type-inference/core/check-result/reader.ts":
     'import type { Answers } from "../answers.js";\nimport { s } from "../solver.js";\nimport { m } from "../messages.js";\nexport const r: Answers = s + m;\n',
   "src/type-inference/core/consumers.ts": 'import { s } from "./solver.js";\nexport const c = s;\n',
+  // B9: the new type checker and the old one know nothing of each other, and no compile asks the new one; B10: inside
+  // it a file imports those before it in the list, the look at the plan none, and only the graph reads the syntax
+  "src/ast.ts": "export type Statement = number;\n",
+  "src/type-inference/checker/graph.ts":
+    'import type { Statement } from "../../ast.js";\nexport const g: Statement = 1;\n',
+  "src/type-inference/checker/walk.ts":
+    'import type { Statement } from "../../ast.js";\nimport { s } from "../core/solver.js";\nimport { g } from "./graph.js";\nexport const w: Statement = s + g;\n',
+  "src/type-inference/checker/judge.ts":
+    'import { b } from "./bodies.js";\nimport { w } from "./walk.js";\nexport const j = w + b;\n',
+  "src/type-inference/checker/plan-check.ts":
+    'import { w } from "./walk.js";\nexport const p = w;\n',
+  "src/type-inference/checker/bodies.ts":
+    'import { n } from "./new-part.js";\nexport const b = n;\n',
+  "src/type-inference/checker/new-part.ts": "export const n = 1;\n",
+  "src/compiler.ts":
+    'import { j } from "./type-inference/checker/judge.js";\nexport const c = j;\n',
   // a tracked file deleted from the working tree, without staging (the test deletes it)
   "src/deleted.ts": "export const d = 1;\n",
   // a crossing the waiting list holds
@@ -211,13 +227,13 @@ test(
       const result = spawnSync(process.execPath, [tool], { cwd: root, encoding: "utf8" });
       assert.equal(result.status, 1, result.stdout + result.stderr);
       const findings = result.stderr.trim().split("\n");
-      assert.equal(findings.pop(), "check:imports: 21 findings");
+      assert.equal(findings.pop(), "check:imports: 27 findings");
       // each finding once, by what it names, a crossing once per boundary it crosses: the Vue project's cruise reaching
       // player/adapter.ts adds nothing
       assert.deepEqual(
         findings
           .map((line) => {
-            const crossing = /^(\S+): (B\d) \(.*\): .*, but this imports '(.*)'$/u.exec(line);
+            const crossing = /^(\S+): (B\d+) \(.*\): .*, but this imports '(.*)'$/u.exec(line);
             if (crossing)
               return `${crossing[1]} ${crossing[2]} ${crossing[3].replace(/^.*node_modules\/([^/]+)\/.*$/u, "package $1")}`;
             const cycle = /without cycles\): (.*): break the cycle/u.exec(line);
@@ -239,6 +255,12 @@ test(
           "player/lookalike.ts B3 package colorjsXio",
           "src/parser/x.ts B6 src/static-evaluation.ts",
           "src/type-inference/core/check-result/reader.ts B8 src/type-inference/core/solver.ts",
+          "src/type-inference/checker/walk.ts B9 src/type-inference/core/solver.ts",
+          "src/compiler.ts B9 src/type-inference/checker/judge.ts",
+          "src/type-inference/checker/walk.ts B10 src/ast.ts",
+          "src/type-inference/checker/judge.ts B10 src/type-inference/checker/bodies.ts",
+          "src/type-inference/checker/plan-check.ts B10 src/type-inference/checker/walk.ts",
+          "src/type-inference/checker/bodies.ts B10 src/type-inference/checker/new-part.ts",
           "src/runtime/values/shared.ts B7 src/runtime/debug/limits.ts",
           "src/runtime/values/shared.ts B7 src/runtime/host-data/clock.ts",
           "imports-waiting.json lists src/crosses.ts importing 'player/gone.ts', which no longer crosses a boundary: remove the entry (the list only shrinks)",

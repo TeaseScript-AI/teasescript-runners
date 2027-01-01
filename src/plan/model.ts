@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 120; // #9630
+export const INSTRUCTION_PLAN_VERSION = 121; // #7927
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -141,6 +141,11 @@ export interface CompiledFunctionDefinition {
   /** For a media block of `let NAME = play... async`, the local name bound to its own handle on entry. */
   readonly selfHandle: string | null;
   readonly name: string;
+  /**
+   * The number of this body, from 2, of a function that has several: each is made for other kinds of call and follows
+   * the one before it, with the function's name and place in the source (ADR 0033, decision 11).
+   */
+  readonly body?: number;
   /** Of a user function, as {@link DeclareGlobalInstruction}'s. */
   readonly lastingId?: string;
   readonly declarationSpan: PlanSourceLocation;
@@ -1296,6 +1301,11 @@ export interface TypeCheckPlan {
   readonly type: TypePlan;
   /** The receiving place as the message names it, such as `'count'` or `an element of 'items'`. */
   readonly place: string;
+  /**
+   * On a check behind a proof of the compiler: a value that does not fit is the compiler's fault, not the script's, and
+   * stops the Tease with a code of its own (`TSR103`; ADR 0033, decision 7).
+   */
+  readonly proved?: true;
 }
 
 /**
