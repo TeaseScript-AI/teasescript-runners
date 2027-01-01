@@ -5,7 +5,11 @@ import {
   type ArgumentPart,
   type ArgumentKindRule,
 } from "../../../argument-kind-rules.js";
-import { booleansLengthProblem, EMPTY_FORM_MESSAGE } from "../../../ask-options.js";
+import {
+  booleansLengthProblem,
+  EMPTY_FORM_MESSAGE,
+  formButtonPrefix,
+} from "../../../ask-options.js";
 import { buttonProblem } from "../../../choice-rules.js";
 import {
   type Conversion,
@@ -87,6 +91,13 @@ type SourceSpan = RichSourceSpan | PlanSourceLocation;
 
 const DEFAULT_SUBMIT_TEXT = "OK";
 const LISTED_OPTIONS = 10;
+/** The ask that opens a form of each prepared shape. */
+const FORM_ASKS = {
+  booleanList: "booleans",
+  object: "form",
+  dict: "form",
+  unknown: "form",
+} as const satisfies Record<PreparedFormShape["kind"], "form" | "booleans">;
 
 function fault(message: string, span: SourceSpan): RuntimeFault {
   return new RuntimeFault("TSR052", message, copySpan(span));
@@ -161,24 +172,19 @@ export function materializeForm(
     else if (name === "outro")
       outro = argumentText(ARGUMENT_KIND_RULES["askForm.outro"], value, context, span);
     else if (name === "submit")
-      submit = formButton(
-        "askForm submit",
-        ARGUMENT_KIND_RULES["askForm.submit"],
-        value,
-        context,
-        span,
-      );
-    else if (name === "cancel")
+      submit = formButton("form", ARGUMENT_KIND_RULES["askForm.submit"], value, context, span);
+    else if (name === "cancel") {
+      const ask = FORM_ASKS[prepared.kind];
       cancel = formButton(
-        prepared.kind === "booleanList" ? "askBooleans cancel" : "askForm cancel",
-        prepared.kind === "booleanList"
+        ask,
+        ask === "booleans"
           ? ARGUMENT_KIND_RULES["askBooleans.cancel"]
           : ARGUMENT_KIND_RULES["askForm.cancel"],
         value,
         context,
         span,
       );
-    else if (name === "timeout") timeoutValue = value;
+    } else if (name === "timeout") timeoutValue = value;
     else if (name === "onTimeout") onTimeout = value;
     else throw ownFault("TSR053", "The prepared askForm request is malformed.", span);
   }
@@ -382,7 +388,7 @@ function formTimeout(
     throw fault(
       typeof value === "number"
         ? `An askForm timeout is a duration, but this is ${describeShownValue(value)}. Give the number a unit, such as '${describeShownValue(value)} s'.`
-        : timeoutLengthMessage("askForm", describeShownValue(value)),
+        : timeoutLengthMessage("form", describeShownValue(value)),
       span,
     );
   return { milliseconds, onTimeout };
@@ -672,15 +678,15 @@ function scalarStart(
 }
 
 function formButton(
-  /** The ask and its argument, as a message names them: `askForm submit`. */
-  subject: string,
+  ask: "form" | "booleans",
   rule: ArgumentKindRule,
   value: SerializableRuntimeValue,
   context: TemporalContext,
   span: SourceSpan,
 ): FormUi["submit"] {
   checkArgumentKind(rule, value, span);
-  const parts = buttonValues("askForm", value, undefined, span, { named: `${subject}: ` });
+  const named = formButtonPrefix(ask, rule.option);
+  const parts = buttonValues("askForm", value, undefined, span, { named });
   if (isObject(value)) checkArgumentKind(rule, parts.text, span, "text");
   return buttonFace(parts, span, context);
 }

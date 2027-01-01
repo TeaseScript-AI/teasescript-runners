@@ -110,9 +110,7 @@ export function checkResumed(
     // Only a button and a form have a timeout.
     else
       reachableTimeoutMs(
-        resumed.kind === "interaction" && resumed.interactionKind === "form"
-          ? "askForm"
-          : "showButton",
+        resumed.kind === "interaction" && resumed.interactionKind === "form" ? "form" : "button",
         lengthMs,
         at,
         span,

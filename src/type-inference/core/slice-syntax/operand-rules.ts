@@ -33,7 +33,7 @@ import {
   type KindCheckedOption,
   kindCheckedOptionProblem,
 } from "../../../message-presentation.js";
-import { CONVERSION_FUNCTIONS } from "../../../language-facts.js";
+import { ASK_NAMES, CONVERSION_FUNCTIONS } from "../../../language-facts.js";
 import {
   isListFunction,
   isStatistic,
@@ -1056,21 +1056,6 @@ function decided<K extends OperandRow>(
 /** A field text V30 asks for as text (§20) whose run shows any shown value, which `runCheckedPosition` holds (#6308). */
 const TEXT_FIELDS: ReadonlySet<string> = new Set(["askBooleans.question"]);
 
-/** An ask's name as a script writes it: `askText`, `askDateTime`. */
-export const ASK_NAMES = {
-  text: "askText",
-  number: "askNumber",
-  integer: "askInteger",
-  date: "askDate",
-  time: "askTime",
-  datetime: "askDateTime",
-  password: "askPassword",
-  boolean: "askChoice",
-  choice: "askChoice",
-  form: "askForm",
-  booleans: "askBooleans",
-} as const satisfies Readonly<Record<InteractionExpression["interactionKind"], string>>;
-
 /**
  * A statement's, an ask's or another expression's operands by the table's positions (`OPERAND_POSITIONS`), in source
  * order: at its row's positions, and an operand read by the source's own name (a popup's or
@@ -1308,11 +1293,11 @@ function callOperands(call: CallExpression) {
   });
 }
 
-const askAt = <A extends string, P extends string>(
-  ask: A,
+const askAt = <A extends InteractionExpression["interactionKind"], P extends string>(
+  kind: A,
   position: P,
   operand: Expression | null,
-) => (operand === null ? [] : [pair(`${ask}.${position}`, operand)]);
+) => (operand === null ? [] : [pair(`${ASK_NAMES[kind]}.${position}`, operand)]);
 
 function askOperandsByPosition(ask: InteractionExpression) {
   const options = presentationOperands(ask.presentation);
@@ -1321,15 +1306,15 @@ function askOperandsByPosition(ask: InteractionExpression) {
     return [
       ...options,
       ...askParts(ask).flatMap(({ name }) => [
-        ...(name === "message" ? askAt("askChoice", "question", ask.question) : []),
+        ...(name === "message" ? askAt("choice", "question", ask.question) : []),
         ...(name === "options"
           ? ask.options.flatMap((option) => choiceOperands(option, ask.options.length === 1))
           : []),
         // (the prefill of the default yes/no buttons alone: with options it may be any value, V30 §19)
-        ...(name === "prefill" ? askAt("askChoice", "prefill", computedPrefill(ask)) : []),
+        ...(name === "prefill" ? askAt("choice", "prefill", computedPrefill(ask)) : []),
       ]),
     ];
-  return [...options, ...otherAskOperands(ask, ASK_NAMES[ask.interactionKind])];
+  return [...options, ...otherAskOperands(ask, ask.interactionKind)];
 }
 
 /**
@@ -1338,16 +1323,16 @@ function askOperandsByPosition(ask: InteractionExpression) {
  */
 function formOperands(ask: InteractionExpression) {
   return [
-    ...askAt("askForm", "question", ask.question),
+    ...askAt("form", "question", ask.question),
     ...ask.formArguments.flatMap((argument) => {
       const name = argument.name.name;
       return [
         ...(name === "fields"
           ? fieldsOperands(argument.value)
           : name === "message"
-            ? askAt("askForm", "question", argument.value)
+            ? askAt("form", "question", argument.value)
             : isFormOption(name)
-              ? askAt("askForm", name, argument.value)
+              ? askAt("form", name, argument.value)
               : []),
       ];
     }),
@@ -1381,25 +1366,25 @@ function choiceOperands(option: InteractionExpression["options"][number], only: 
   ];
 }
 
-function otherAskOperands(ask: InteractionExpression, name: OtherAsk) {
+function otherAskOperands(ask: InteractionExpression, kind: OtherAsk) {
   const named = (argument: string) =>
     ask.formArguments.find((given) => given.name.name === argument)?.value ?? null;
   return [
-    ...askAt(name, "question", ask.question ?? named("message")),
-    ...(name === "askBooleans"
+    ...askAt(kind, "question", ask.question ?? named("message")),
+    ...(kind === "booleans"
       ? [
-          ...askAt(name, "texts", named("texts")),
-          ...askAt(name, "prefill", named("prefill")),
-          ...askAt(name, "cancel", named("cancel")),
+          ...askAt(kind, "texts", named("texts")),
+          ...askAt(kind, "prefill", named("prefill")),
+          ...askAt(kind, "cancel", named("cancel")),
         ]
       : [
-          ...askAt(name, "hint", ask.hint),
-          ...(name === "askPassword" ? [] : askAt(name, "prefill", computedPrefill(ask))),
+          ...askAt(kind, "hint", ask.hint),
+          ...(kind === "password" ? [] : askAt(kind, "prefill", computedPrefill(ask))),
         ]),
   ].sort((a, b) => a[1].span.start.offset - b[1].span.start.offset);
 }
 
-type OtherAsk = Exclude<(typeof ASK_NAMES)[keyof typeof ASK_NAMES], "askForm" | "askChoice">;
+type OtherAsk = Exclude<InteractionExpression["interactionKind"], "form" | "choice" | "boolean">;
 
 export function unwrapped(expression: Expression): Expression {
   let current = expression;

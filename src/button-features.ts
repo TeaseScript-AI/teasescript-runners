@@ -3,11 +3,17 @@ export type ButtonCommand = "askChoice" | "askForm" | "showButton" | "showPerman
 
 /**
  * Whether it is an option after the button's text, a property of an object given as the button, or why it is neither.
- * One that is an option alone has an `example` of it after an object, for a creator who writes it inside.
+ * One that is an option alone has an `example` of it after an object, for a creator who writes it inside, and one of it
+ * `unnamed` where the command takes its value without the name.
  */
 type Cell =
   | { readonly option: boolean; readonly property: true }
-  | { readonly option: true; readonly property: false; readonly example: string }
+  | {
+      readonly option: true;
+      readonly property: false;
+      readonly example: string;
+      readonly unnamed?: string;
+    }
   | { readonly absent: string };
 
 /**
@@ -28,6 +34,7 @@ const BUTTON_FEATURES = {
       option: true,
       property: false,
       example: 'showButton { text: "Continue" }, timeout: 5 s',
+      unnamed: 'showButton("Continue", 5 s)',
     },
     showPermanentButton: {
       absent:
@@ -127,11 +134,14 @@ export function buttonPropertyMeant(name: string): string | undefined {
   return OTHER_WORDS.get(name.toLowerCase());
 }
 
-/** How `name` is written after a button object of `command`, where it is an option alone. */
-export function buttonOptionExample(command: ButtonCommand, name: string): string | undefined {
+/** Examples of `name` after a button of `command`, where it is an option alone. */
+export function buttonOptionExamples(
+  command: ButtonCommand,
+  name: string,
+): { readonly example: string; readonly unnamed?: string } | undefined {
   if (!isButtonFeature(name)) return undefined;
   const cell = cellOf(name, command);
-  return "example" in cell ? cell.example : undefined;
+  return "example" in cell ? cell : undefined;
 }
 
 /** Why a button of `command` does not have `name`, which another command's may, or `undefined`. */

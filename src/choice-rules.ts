@@ -1,6 +1,6 @@
 import {
   type ButtonCommand,
-  buttonOptionExample,
+  buttonOptionExamples,
   buttonProperties,
   buttonPropertyMeant,
 } from "./button-features.js";
@@ -49,9 +49,13 @@ function buttonPropertyMessage(
     if (meant !== undefined && unused.includes(meant)) return ` Did you mean '${meant}'?`;
     const near = misspelledPropertyHint(name, unused);
     if (near !== "") return near;
-    const example = buttonOptionExample(command, name);
-    if (example !== undefined)
-      return ` Write '${name}:' after the button object, as in '${example}'.`;
+    const option = buttonOptionExamples(command, name);
+    if (option !== undefined) {
+      // (the command may have it already, which the button's own properties do not show)
+      const unnamed =
+        option.unnamed === undefined ? "" : `, also without its name as in '${option.unnamed}'`;
+      return ` Write '${name}:' once, after the button object, as in '${option.example}'. If it is already there${unnamed}, keep the value you want.`;
+    }
     return given.includes("text")
       ? " Remove it."
       : ` If '${shown}' holds the button's text, rename it to 'text'. If not, remove it and add 'text'.`;
