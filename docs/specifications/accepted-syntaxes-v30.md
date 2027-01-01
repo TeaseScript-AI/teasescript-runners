@@ -3486,7 +3486,7 @@ Rules:
   0018](../decisions/0018-first-standard-library-poc-contract.md#askchoice)).
 - A choice object has `text`, and optionally `value` and `background`. It has no `value` property when a value is
   written before its option's `:`, also as an element of a list or set option.
-- An empty list, set or dict contributes no buttons. An `askChoice` without any button is an error: a compile error when the
+- An empty list or set contributes no buttons. An `askChoice` without any button is an error: a compile error when the
   compiler can see it, such as `askChoice []`, and a runtime error otherwise. The accepted change is in
   [§20](#askchoice-questions-askchoices-and-greyed-out-buttons).
 - Buttons may repeat a value or a text: `askChoice win: "Open a door", lose: "Open a door", lose: "Open a door"` shows
@@ -3705,7 +3705,7 @@ otherwise a runtime error before the buttons open.
 
 **Status:** Accepted (Owner decisions, 2026-10-13 and 2026-11-29). Built: `message:` in `askChoice` and `askForm`, the
 modes with it, the parenthesized form of `askChoice`, its `true:` and `false:`, the default yes/no buttons, the error
-for one button by itself, `askChoices`, and a dict as buttons. The rest, `disabled:`, is not built: #1111.
+for one button by itself, and `askChoices`. The rest, `disabled:` and a dict as buttons, is not built: #1111.
 
 `askChoices` replaces the earlier `askBooleans`, and `askForm` the earlier `askNumbers` and `askIntegers`, with one
 field per value, each with its own name, type and start value, and no parallel lists. `askChoice` replaces the earlier
@@ -3734,16 +3734,7 @@ A question and yes/no buttons:
   one whose type is unclear, is a compile error that names `askChoice message: x`, so each line shows whether it asks a
   question or offers buttons. A list, set or dict that may be `null` offers buttons: it is checked for `null` first, as
   everywhere ([§13](#13-explicit-types)), and a run that brings `null` stops there.
-- A dict as buttons: the key is the value and the entry is the label. There is one button per entry, in entry order
-  ([§40](#40-dictionaries)), as if each were written as an option with its key before `:`. An entry may also be a button
-  object `{ text, background? }`, as every button may have a colour (owner decision 76, 2026-12-30); a `value` in it, or
-  a value written before the dict, is an error, since the key is the value. An entry is no list, set or dict:
-
-  ```text
-  let toys = dict{ "rope": { text: "Rope" }, "cane": { text: "Cane", background: "firebrick" } }
-  let toy = askChoice toys, message: "Which one?"   // "rope" or "cane"
-  ```
-
+- A dict as buttons: the key is the value and the entry is the label.
 - `askChoices` takes the same option forms as `askChoice` and shows each button as a toggle. Its `message:` is optional,
   `prefill:` is a list of values, the result is the list of checked values, and it ends with Continue
   ([below](#several-answers-askchoices)).
@@ -3787,7 +3778,7 @@ for toy in toys {
   one developer warning, `TSW017`, in Debug. The player can take back what was checked at the start.
 - Values of different types are kept only by a list declared with a union:
   `let picked: (integer | string)[] = askChoices 5, other: "Other"`.
-- One option by itself must be a list, set or dict of buttons, as for `askChoice`; one button is written
+- One option by itself must be a list or set of buttons, as for `askChoice`; one button is written
   `askChoices ["Rope"]`.
 - There is no `cancel:`, `hint:` or `timeout:`; `askForm` has them.
 
@@ -7497,9 +7488,9 @@ for name, toy in toys { ... }           // the keys with a copy of each value
 - **Text:** `say` shows a dict as `dict{ "collar": "leather collar" }` ([§16](#lists-in-text)). `${toys}` is an error
   that names the fix: select one value with `toys[key]`, or show every value with `toys.values.join()`.
   [ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same) replaces this when #9308 builds it:
-  `${toys}` shows what `say toys` shows. A dict is not a text field; it may be a set member ([§16](#16-lists)).
-- **Buttons:** a dict gives the buttons of `askChoice` and `askChoices`, one per entry
-  ([§20](#askchoice-questions-askchoices-and-greyed-out-buttons)).
+  `${toys}` shows what `say toys` shows. A dict is not a text field or, today, an `askChoice` option
+  (the accepted change is in
+  [§20](#askchoice-questions-askchoices-and-greyed-out-buttons)); it may be a set member ([§16](#16-lists)).
 - **Copies and storage:** dicts are copied like lists ([ADR 0014](../decisions/0014-core-runtime-value-semantics.md)),
   and `keys` and `values` are new lists. Storage ([§25](#25-persistent-storage-and-keys)) and checkpoints keep a dict
   with its entry order.
