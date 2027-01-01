@@ -4,8 +4,10 @@ import { MEDIA_REPEAT_COUNT_RULE } from "../../../handle-rules.js";
 import { parse } from "../../../parser.js";
 import {
   CHOICE_ELEMENT_RULE,
+  CHOICE_ENTRY_RULE,
   CHOICE_OPTION_RULE,
   CHOICE_VALUE_RULE,
+  LABELLED_DICT_RULE,
   onlyOptionRule,
 } from "../../../choice-rules.js";
 import { dictProperty } from "../../../dict-operations.js";
@@ -352,14 +354,16 @@ export function listCopyFix(text: string): string {
 
 /**
  * Whom a TSV029 sentence names: the operand, or the property a choice object it holds returns (`'w.value'`, the text
- * of an element of `'ws'`), never the object; an element of a list or set the operand holds.
+ * of an element of `'ws'`), never the object; an element of a list or set the operand holds, or an entry of a dict.
  */
 export function choiceSubject(
   rule: Extract<DiagnosticRule, { rule: "choice" }>,
   text: string,
 ): string {
   if (rule.member === undefined)
-    return rule.within === true ? `an element of '${text}'` : `'${text}'`;
+    return rule.within === true
+      ? `${rule.part === "entry" ? "an entry" : "an element"} of '${text}'`
+      : `'${text}'`;
   return rule.within === true
     ? `the ${rule.member} of an element of '${text}'`
     : `'${text}.${rule.member}'`;
@@ -409,7 +413,13 @@ const CHOICE_RULES: {
   readonly [
     P in Exclude<Extract<DiagnosticRule, { readonly rule: "choice" }>["part"], "only">
   ]: string;
-} = { value: CHOICE_VALUE_RULE, option: CHOICE_OPTION_RULE, element: CHOICE_ELEMENT_RULE };
+} = {
+  value: CHOICE_VALUE_RULE,
+  option: CHOICE_OPTION_RULE,
+  element: CHOICE_ELEMENT_RULE,
+  entry: CHOICE_ENTRY_RULE,
+  labelled: LABELLED_DICT_RULE,
+};
 
 /** The rules whose sentence begins with the rule an operand breaks (`operandRule`). */
 type OperandRuled = Extract<
