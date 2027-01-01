@@ -1,10 +1,11 @@
 // A job of `equal-plays.ts`: plays its part of the pairs, each on both checkouts, and compares the reports.
-//   node equal-plays-job.js PAIRS PACKAGES OUT BASE_CHECKOUT HEAD_CHECKOUT STEPS PART OF
-// PAIRS has a line `HASH-SEED` for each. OUT/pairs/HASH-SEED.json is a `Pair`, there as soon as that pair has ended;
-// what its plays left lies in OUT/plays, unless the reports are equal.
+//   node equal-plays-job.js PAIRS PACKS SET OUT BASE_CHECKOUT HEAD_CHECKOUT STEPS PART OF
+// PAIRS has a line `HASH-SEED` for each, and PACKS hold `SET/HASH`. OUT/pairs/HASH-SEED.json is a `Pair`, there as soon as
+// that pair has ended; what its plays left lies in OUT/plays, unless the reports are equal.
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { commandOf, isReport, outcomeOf, runNode } from "./both-sets.js";
+import { unpack } from "./new-teases.js";
 import { publish } from "./runs.js";
 
 /** No time passes for a play, so that none of its limits in time decides how far it goes or what it still tries. */
@@ -82,19 +83,24 @@ export function playPair(
 }
 
 if (import.meta.main) {
-  const [pairs, packages, out, base, head, steps, part, of] = process.argv.slice(2);
-  const options = ["--steps", steps!, "--cache", join(process.env.SX_SCRATCH ?? out!, "cache")];
+  const [pairs, packs, set, out, base, head, steps, part, of] = process.argv.slice(2);
+  const scratch = process.env.SX_SCRATCH ?? out!;
+  const options = ["--steps", steps!, "--cache", join(scratch, "cache")];
   const all = readFileSync(pairs!, "utf8").trim().split("\n");
   // The pairs of one package stand together, so that a job mostly compiles it once.
   const from = (index: number): number => Math.floor((index * all.length) / Number(of));
   const checkouts = { base: base!, head: head! };
-  for (const name of all.slice(from(Number(part)), from(Number(part) + 1))) {
-    const [hash, seed] = name.split("-");
+  const names = all.slice(from(Number(part)), from(Number(part) + 1));
+  const packages = join(scratch, "packages");
+  const hashes = names.map((name) => name.split("-")[0]!);
+  unpack(packs!, hashes, packages);
+  for (const [index, name] of names.entries()) {
+    const [, seed] = name.split("-");
     publish(
       out!,
       "pairs",
       name,
-      playPair(hash!, Number(seed), packages!, out!, checkouts, options),
+      playPair(hashes[index]!, Number(seed), join(packages, set!), out!, checkouts, options),
     );
   }
 }

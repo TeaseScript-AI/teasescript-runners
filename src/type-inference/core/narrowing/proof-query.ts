@@ -6,7 +6,7 @@ import type { FlowNode, NamingNode } from "../flow-graph.js";
 import type { ContextWord } from "../items.js";
 import type { Work } from "../solver.js";
 import { EVERY, tagBits, type Allowed } from "./kind-bits.js";
-import { peel, readsElement, selectionStoreKeys, type Narrowing } from "./narrowings.js";
+import { peel, readsElement, type Narrowing } from "./narrowings.js";
 import { NarrowingProofs } from "./proofs.js";
 
 /**
@@ -71,7 +71,7 @@ export function* provedThroughParts(
   number: boolean,
 ): Work<ProofParts> {
   pass.program.work.charge("eventSteps");
-  const { program, guards, lists } = pass;
+  const { program, guards } = pass;
   const index = guards.narrowing;
   const path = index.pathAt(read, rest);
   if (
@@ -79,8 +79,6 @@ export function* provedThroughParts(
     some(program.work, "eventSteps", path.steps, (step) => step.kind === "element")
   )
     return UNREAD;
-  for (const key of each(program.work, "eventSteps", selectionStoreKeys(path, program.work)))
-    if (lists.eventList(key).length > 0) return UNREAD;
   const store = yield* guards.narrowings(pass).events.reachingStore(path, read);
   if (store === null || store.word !== null) return NO_PART;
   const d = store.def;
@@ -123,8 +121,7 @@ export function* provedThroughParts(
 /**
  * #4440: the kinds the proof query allows a read's value (`provedRead`, `rest` below it): the parts that hold at the
  * read (`NarrowingProofs.partsAt`, `holds`, no store preserving) conjoined; `null` where none holds or a step reads an
- * element no step names (a computed index, `.random()`), or where a live store outside block code writes a
- * selection-named step as a property (`o.last = …`), which no event of the path's key holds (`provedFits`, #4960).
+ * element no step names (a computed index, `.random()`).
  */
 export function* provedAllowed(
   pass: CorePass,
@@ -148,7 +145,7 @@ export function* provedParts(
   at: FlowNode = read,
 ): Work<ProofParts> {
   pass.program.work.charge("eventSteps");
-  const { program, guards, lists } = pass;
+  const { program, guards } = pass;
   const index = guards.narrowing;
   const path = index.pathAt(read, rest);
   if (
@@ -156,8 +153,6 @@ export function* provedParts(
     some(program.work, "eventSteps", path.steps, (step) => step.kind === "element")
   )
     return UNREAD;
-  for (const key of each(program.work, "eventSteps", selectionStoreKeys(path, program.work)))
-    if (lists.eventList(key).length > 0) return UNREAD;
   return yield* heldParts(pass, read, rest, at, false);
 }
 

@@ -167,7 +167,7 @@ if hashText(way) == "never" {
   call "attic.tease"
   say "Back from the attic."
 }
-let door = askChoice "hall"
+let door = askChoice ["hall"]
 call (script("\${door}.tease"))
 say "Back through the door."`;
   /** The report's rows of finds, the first as it stands and the others in one order. Of two calls either can be named. */
@@ -188,7 +188,7 @@ say "Back through the door."`;
   assert.deepEqual(rowsOf(report), [crash, `  SCENE NOT THERE YET ${bed}`, hall]);
   // What comes after a `call` counts for nothing yet: of the one that no play came to, only the `call` itself.
   assert.equal(report.lines.reachable - report.lines.reached, 1);
-  const written = { "main.tease": main, "bed.tease": 'let next = askChoice "Sleep"\nexit' };
+  const written = { "main.tease": main, "bed.tease": 'let next = askChoice ["Sleep"]\nexit' };
   // As reports of before #9654 say it, one of them of before the file was there.
   const before = report.findings.map((each) => ({ ...each, kind: "crash" as const }));
   const missing = before.map((each) => ({

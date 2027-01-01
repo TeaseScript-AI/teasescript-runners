@@ -148,13 +148,14 @@ export function publishedWays(
   };
   const steps = new TestedSteps(answers, index, known, producerOf, added?.found);
   /**
-   * The kinds `items` give a tested read: `null` where its path may lead to nothing, and text where a built-in field may
-   * give its default.
+   * The kinds `items` give a tested read: `null` where its path may lead to nothing, text where a built-in field may give
+   * its default, and any where nothing is found of a receiver that may hold more than the core knows of it.
    */
   const testedTags = (node: Expression, items: readonly Item[], presence: Presence): ItemTag[] => {
     const present = withoutMissing(items);
     const tags = present.map((item) => item.tag).filter((tag) => tag !== "empty");
     if (steps.readsDefault(node)) tags.push("string");
+    if (present.length === 0 && steps.ofUnknown(node)) tags.push("unknown");
     if (present.length < items.length || (presence === "either" && tags.length > 0))
       tags.push("null");
     return tags;

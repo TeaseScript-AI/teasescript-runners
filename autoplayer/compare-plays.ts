@@ -44,7 +44,7 @@
 //
 // It runs without a build. What it prints holds no text of a Tease; `finds.md` does.
 import { spawnSync } from "node:child_process";
-import { extname, join } from "node:path";
+import { extname } from "node:path";
 import { parseArgs } from "node:util";
 import type { Play, Side, Unit } from "./compare-plays-job.js";
 import type { Came, Run } from "./runs.js";
@@ -500,9 +500,9 @@ function command(): void {
   const question = questionOf(folder, owner, "compare-plays", all);
   const run = values.read ? lastRun(question, commits.tool) : newRun(question, commits.tool);
   if (run !== null && !values.read) {
-    layOut(folder, hashes, { plays: packages });
-    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/compare-plays-job.js" ${folder}/set/plays "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${watch ?? "-"} ${seeds.join()} ${seconds} ${rounds} ${perJob} {i}`;
-    waitFor(submit(run, commits, join(folder, "set"), jobs, play), values.passive);
+    const packs = layOut(folder, hashes, { [set]: packages });
+    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/compare-plays-job.js" ${packs} ${set} "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${watch ?? "-"} ${seeds.join()} ${seconds} ${rounds} ${perJob} {i}`;
+    waitFor(submit(run, commits, packs, jobs, play), values.passive);
   }
   const asked: Asked = {
     packages: hashes.length,
