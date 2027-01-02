@@ -9,12 +9,10 @@ import {
   validateSpan,
   validInstructionBoundary,
 } from "../validation-support.js";
-import { validateOptionalLastingId } from "./lasting-ids.js";
 import { isStartupDeclaration } from "./startup-prefix.js";
 
 const FILE_FIELDS = [
   "path",
-  "lastingId",
   "sourceSpan",
   "startInstruction",
   "entryInstruction",
@@ -106,7 +104,6 @@ export function validatePlanFiles(
       return;
     }
     rejectUnknownFields(file, FILE_FIELDS, path, errors);
-    validateOptionalLastingId(file, path, errors);
     validateSpan(file.sourceSpan, `${path}.sourceSpan`, errors);
     if (
       typeof file.path !== "string" ||

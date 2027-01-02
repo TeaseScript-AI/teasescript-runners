@@ -15,7 +15,6 @@ import {
   MAIN_FILE_PATH,
   packagePathProblem,
   type UnreadablePackageFile,
-  unreadableKey,
 } from "../project-paths.js";
 import { knownReferenceFile, type ComputedTarget, type FileCall } from "../reachability.js";
 import { type FileSemanticResult } from "../semantic.js";
@@ -72,8 +71,8 @@ export function unusedUnreadable(
     unreadable.filter((file) =>
       file.folder === true
         ? !liesIn(MAIN_FILE_PATH, file) &&
-          started?.has(unreadableKey(file)) === false &&
-          media?.has(unreadableKey(file)) === false
+          started?.has(file.path) === false &&
+          media?.has(file.path) === false
         : packagePathProblem(file.path) === null && started?.has(file.path) === false,
     ),
   );

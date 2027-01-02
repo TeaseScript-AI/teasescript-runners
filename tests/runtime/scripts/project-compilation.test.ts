@@ -119,7 +119,7 @@ test("each diagnostic names its file, and an error in any file leaves no plan", 
   assert.ok(result.diagnostics.every((diagnostic) => diagnostic.path === "rooms/hall.tease"));
   assert.deepEqual(
     result.files[1]!.diagnostics,
-    result.diagnostics.map(({ path: _path, name: _name, ...rest }) => rest),
+    result.diagnostics.map(({ path: _path, ...rest }) => rest),
   );
 });
 

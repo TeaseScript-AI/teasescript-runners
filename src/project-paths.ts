@@ -1,5 +1,3 @@
-import { isLastingId } from "./lasting-id.js";
-
 /** The fixed entry file of every project (ADR 0022). */
 export const MAIN_FILE_PATH = "main.tease";
 
@@ -15,53 +13,6 @@ export interface UnreadablePackageFile {
 }
 
 const TEASE_EXTENSION = ".tease";
-
-/** A file or folder of the package: the host's path for it, and the path that a script calls it by. */
-export interface NamedPath {
-  readonly given: string;
-  readonly name: string;
-}
-
-/** A path of the host without its lasting IDs, and those that stood in it. */
-export interface ReadPath extends NamedPath {
-  /** The ID of the file or folder itself, which the last part of the path names. */
-  readonly lastingId?: string;
-  /** The file and the folders in the path that have an ID. */
-  readonly ids: readonly (NamedPath & { readonly id: string })[];
-}
-
-/** Reads the lasting IDs out of `given`, the path of a file or a `folder`. */
-export function readPackagePath(given: string, folder = false): ReadPath {
-  if (!given.includes("~")) return { given, name: given, ids: [] };
-  const parts = given.split("/");
-  const names: string[] = [];
-  const ids: (NamedPath & { readonly id: string })[] = [];
-  let lastingId: string | undefined;
-  for (const [index, part] of parts.entries()) {
-    const { name, id } = readPathPart(part, index === parts.length - 1 && !folder);
-    names.push(name);
-    if (id !== undefined)
-      ids.push({ id, given: parts.slice(0, index + 1).join("/"), name: names.join("/") });
-    lastingId = id;
-  }
-  return { given, name: names.join("/"), ids, ...(lastingId === undefined ? {} : { lastingId }) };
-}
-
-/**
- * Reads the lasting ID out of one file's or folder's name. It stands at the end of the name, in a file's before its
- * extension, behind a `~`; anything else there, such as `corner~9c2ex (1).tease`, belongs to the name.
- */
-export function readPathPart(
-  part: string,
-  isFile: boolean,
-): { readonly name: string; readonly id?: string } {
-  const dot = isFile ? part.lastIndexOf(".") : -1;
-  const stem = dot < 0 ? part : part.slice(0, dot);
-  const mark = stem.lastIndexOf("~");
-  const id = stem.slice(mark + 1);
-  if (mark < 1 || !isLastingId(id)) return { name: part };
-  return { name: stem.slice(0, mark) + part.slice(stem.length), id };
-}
 
 /**
  * Why `path` is not a package path, or `null` when it is one: a path relative to the package root that separates
@@ -117,11 +68,6 @@ export function packageGlobProblem(pattern: string): string | null {
   return packagePathProblem(pattern.replaceAll("*", "x"));
 }
 
-/** Whether `written` is a package path or a glob of them. */
-export function isPathOrGlob(written: string): boolean {
-  return (isPathGlob(written) ? packageGlobProblem(written) : packagePathProblem(written)) === null;
-}
-
 /** The paths a glob matches, in project order. */
 export function globMatches(pattern: string, paths: Iterable<string>): string[] {
   const segments = pattern.split("/");
@@ -141,11 +87,6 @@ export function liesIn(path: string, entry: UnreadablePackageFile): boolean {
   return entry.folder === true
     ? entry.path === "." || path.startsWith(`${entry.path}/`)
     : path === entry.path;
-}
-
-/** The name of the entry, a folder's with a `/` behind it, so that no file has it. */
-export function unreadableKey({ path, folder }: UnreadablePackageFile): string {
-  return folder === true ? `${path}/` : path;
 }
 
 /** Whether a glob matches the file the host could not load, or may match a path in the folder. */

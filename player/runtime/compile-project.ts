@@ -12,7 +12,6 @@ export function compilePlayerProject(script: string | PlayerProject): PlayerComp
     typeof script === "string" ? { files: [{ path: MAIN_FILE_PATH, source: script }] } : script;
   const compilation = compileProject(project.files, {
     ...(project.images === undefined ? {} : { images: project.images }),
-    ...(project.media === undefined ? {} : { media: project.media }),
     ...(project.unreadableFiles === undefined ? {} : { unreadableFiles: project.unreadableFiles }),
   });
   return Object.freeze({
@@ -20,8 +19,7 @@ export function compilePlayerProject(script: string | PlayerProject): PlayerComp
     diagnostics: Object.freeze(
       compilation.diagnostics.map((diagnostic) =>
         Object.freeze({
-          // (this one is for the player and the creator to read)
-          path: diagnostic.name,
+          path: diagnostic.path,
           line: diagnostic.span.start.line + 1,
           column: diagnostic.span.start.column + 1,
           severity: diagnostic.severity,

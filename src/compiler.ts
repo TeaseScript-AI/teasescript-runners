@@ -45,14 +45,11 @@ import {
   type TypeCheckPlan,
 } from "./plan/model.js";
 import { imageCatalog, type CatalogImage, type ProjectImageFile } from "./image-catalog.js";
-import { lastingIdOf } from "./lasting-id.js";
-import { type Named, type PackageNames, readPackage, unreadableAt } from "./package-names.js";
 import {
   compareProjectPaths,
+  liesIn,
   MAIN_FILE_PATH,
-  type NamedPath,
   packagePathProblem,
-  type ReadPath,
   type UnreadablePackageFile,
 } from "./project-paths.js";
 import { CORE_RUNTIME_BUILTINS, PROTECTED_NAME_CODE } from "./language-facts.js";
@@ -93,8 +90,6 @@ import {
 export interface CompileOptions extends SemanticValidationOptions {
   /** The package images and their XMP keywords, which tag queries search; none by default. */
   readonly images?: readonly ProjectImageFile[];
-  /** The paths of the package's sounds and videos, for the errors about their names and lasting IDs; none by default. */
-  readonly media?: readonly string[];
   /**
    * The type analysis's work limit, a positive whole number, which the creator may raise: past it the compilation is
    * refused with `TSC012` and no plan (ADR 0021 rule 1.10). Left out, 30,000,000 or 256 per syntax node, whichever is
@@ -129,23 +124,18 @@ export interface ProjectSourceFile {
   readonly source: string;
 }
 
-/** A diagnostic of one project file, at the host's `path` for it; `name` is what a script calls it, for a person to read. */
+/** A diagnostic of one project file. */
 export interface ProjectDiagnostic extends Diagnostic {
   readonly path: string;
-  readonly name: string;
 }
 
-/**
- * The compilation of one project file, by its path and name as in {@link ProjectDiagnostic}; `diagnostics` also holds
- * lowering diagnostics of this file.
- */
+/** The compilation of one project file; `diagnostics` also holds lowering diagnostics of this file. */
 export interface ProjectFileCompilation extends Omit<CompilationResult, "plan"> {
   readonly path: string;
-  readonly name: string;
 }
 
 export interface ProjectCompilationResult {
-  /** The files with a valid package path, one of each name: `main.tease` first, then the others by name. */
+  /** The files with a valid, unique package path: `main.tease` first, then the others by path. */
   readonly files: readonly ProjectFileCompilation[];
   /** Every diagnostic of the project, with the path of its file. */
   readonly diagnostics: readonly ProjectDiagnostic[];
@@ -209,8 +199,9 @@ function compileSingleSource(
     options,
     backend,
   );
-  const { path: _path, name: _name, ...file } = result.files[0]!;
-  // The diagnostics of the package name their file; the source's own follow them, as in the project.
+  const { path: _path, ...file } = result.files[0]!;
+  // The diagnostics of the image catalog and of the files the host could not load name their file; the source's own
+  // follow them, as in the project.
   return Object.freeze({
     ...file,
     diagnostics:
@@ -254,9 +245,9 @@ export function compileProjectUnasked(
 }
 
 /**
- * A project compilation, and the share of its diagnostics that is about the package and not in a source. The types are
- * analysed by `backend`, else by the production default. With `showsLines`, its errors tell their repairs where these
- * are proved.
+ * A project compilation, and the share of its diagnostics that the image catalog and the files the host could not load
+ * give. The types are analysed by `backend`, else by the production default. With `showsLines`, its errors tell their
+ * repairs where these are proved.
  */
 function compileProjectFiles(
   sources: readonly ProjectSourceFile[],
@@ -275,14 +266,13 @@ function compileProjectFiles(
     (typeof limit !== "number" || !Number.isSafeInteger(limit) || limit <= 0)
   )
     throw new RangeError("typeAnalysisWorkLimit must be a positive whole number.");
-  const { names, ...given } = readPackage(sources, options);
-  const { files, diagnostics, unreadableStart } = checkProjectFiles(given.sources, names);
-  const catalog = imageCatalog(given.images, names);
+  const unreadable = options.unreadableFiles ?? [];
+  const { files, diagnostics } = checkProjectFiles(sources, unreadable);
+  const catalog = imageCatalog(options.images ?? [], unreadable);
   const host: HostInput = {
-    listDiagnostics: [...diagnostics, ...given.diagnostics],
-    unreadableStart,
+    listDiagnostics: diagnostics,
     catalog,
-    names,
+    unreadable,
     // A host global or host function may give a script reference to any file (V30 §30).
     givesValues: (options.globals?.length ?? 0) > 0 || (options.builtins?.length ?? 0) > 0,
     options: {
@@ -297,24 +287,18 @@ function compileProjectFiles(
     backend,
     parseSource,
   };
-  return compileReadFiles(
-    files.map(({ path, file }) => ({ path, source: file.source })),
-    host,
-    showsLines,
-  );
+  return compileReadFiles(files, host, showsLines);
 }
 
 /**
  * What a compilation takes of the host beside its files, prepared once for both runs of `compileReadFiles`. The images are
- * read by then, but a list of the host's in `options` may be read again.
+ * read by then, but a list of the host's in `unreadable` or `options` may be read again.
  */
 interface HostInput {
-  /** The errors of the list of files and of their names. */
+  /** The errors of the list of files. */
   readonly listDiagnostics: readonly ProjectDiagnostic[];
-  /** What the host could not load that `main.tease` is or lies in, which `listDiagnostics` has. */
-  readonly unreadableStart: readonly UnreadablePackageFile[];
   readonly catalog: ReturnType<typeof imageCatalog>;
-  readonly names: PackageNames;
+  readonly unreadable: readonly UnreadablePackageFile[];
   readonly givesValues: boolean;
   readonly options: ProjectCheckOptions;
   readonly backend: TypeAnalysisBackend | undefined;
@@ -326,12 +310,11 @@ interface HostInput {
  * run read, since a host's file may read otherwise then.
  */
 function compileReadFiles(
-  sources: readonly Pick<CompiledProjectFile, "path" | "source">[],
+  sources: readonly ProjectSourceFile[],
   host: HostInput,
   showsLines: boolean,
 ): ReturnType<typeof compileProjectFiles> {
-  const { listDiagnostics, unreadableStart, catalog, names } = host;
-  const { unreadable } = names;
+  const { listDiagnostics, catalog, unreadable } = host;
   const files = sources.map(({ path, source }) => parseFile(path, source, host.parseSource));
   let plan: InstructionPlan | null = null;
   const checked = checkProject(
@@ -339,20 +322,21 @@ function compileReadFiles(
     {
       ...host.options,
       capturesTaggedPhotos: capturesTaggedPhotos(files.map((file) => file.result.program)),
-      scriptCatalog: files.map((file) => ({ path: file.path.name, tags: scriptTags(file.result) })),
+      scriptCatalog: files.map((file) => ({
+        path: file.result.path,
+        tags: scriptTags(file.result),
+      })),
     },
-    names,
     host.backend,
   );
-  const reported = new Set<UnreadablePackageFile>([
-    ...unreadableStart,
-    ...files.flatMap((file) => [...(file.unreadableNamed ?? [])]),
-  ]);
+  const named = new Set(files.flatMap((file) => [...(file.unreadableNamed ?? [])]));
+  // A missing `main.tease` reports the one it lies in, as an error of the inventory.
+  if (files[0]?.result.path !== MAIN_FILE_PATH)
+    for (const file of unreadable) if (liesIn(MAIN_FILE_PATH, file)) named.add(file.path);
   let unused: ReadonlySet<UnreadablePackageFile> = new Set();
   let reaches: SessionReaches | null = null;
-  // An error of the image catalog leaves no plan, but no way through the code depends on it, so what the checks of the
-  // plan find is told beside it. One can depend on a script file left out of the list, so these checks wait for a list
-  // without errors, of names and lasting IDs too.
+  // An image's error leaves no plan, but no way through the code depends on it, so what the checks of the plan find is
+  // told beside it. One can depend on a script file left out of the list, so these checks wait for the list.
   if (listDiagnostics.length === 0 && checked !== null) {
     const trace: LoweringTrace = { origins: new Map(), statements: new Map() };
     plan = lowerProject(
@@ -376,7 +360,7 @@ function compileReadFiles(
         trace,
         checked,
         host.givesValues,
-        unreadable.filter((file) => !reported.has(file)),
+        unreadable.filter((file) => !named.has(file.path)),
       ));
     if (lowered !== null && deep !== null) {
       reportTooDeep(files, lowered, deep);
@@ -388,34 +372,34 @@ function compileReadFiles(
       compiledPlans.set(plan, packedFacts(statementFacts(trace)));
   }
   const packageDiagnostics = [
-    ...listDiagnostics,
     ...catalog.diagnostics,
     // A path or glob that names one reports it there instead.
-    ...unreadable.flatMap((file) => {
-      if (reported.has(file)) return [];
-      const path = { given: file.given, name: file.path };
-      return [
-        unused.has(file)
-          ? packageFileDiagnostic(
-              path,
-              DiagnosticSeverity.Warning,
-              "TSV065",
-              // (the advice is about the very folder that could not be read, which may share its name with one in use)
-              unusedUnreadableMessage({ ...file, path: file.given }),
-            )
-          : packageFileDiagnostic(path, DiagnosticSeverity.Warning, "TSC011", file.reason),
-      ];
-    }),
+    ...unreadable.flatMap((file) =>
+      named.has(file.path)
+        ? []
+        : [
+            unused.has(file)
+              ? packageFileDiagnostic(
+                  file.path,
+                  DiagnosticSeverity.Warning,
+                  "TSV065",
+                  unusedUnreadableMessage(file),
+                )
+              : packageFileDiagnostic(file.path, DiagnosticSeverity.Warning, "TSC011", file.reason),
+          ],
+    ),
   ];
   // (an error of the list of files or of an image stays, whatever a line repairs; without one, `files` is the whole list)
-  if (showsLines && !hasErrors(packageDiagnostics)) showProvenLines(files, host);
+  if (showsLines && listDiagnostics.length === 0 && !hasErrors(packageDiagnostics))
+    showProvenLines(files, host);
   const results = files.map((file) => file.result);
   const result = Object.freeze({
     files: Object.freeze(results),
     diagnostics: Object.freeze([
+      ...listDiagnostics,
       ...packageDiagnostics,
-      ...results.flatMap(({ path, name, diagnostics }) =>
-        diagnostics.map((diagnostic) => Object.freeze({ ...diagnostic, path, name })),
+      ...results.flatMap((file) =>
+        file.diagnostics.map((diagnostic) => Object.freeze({ ...diagnostic, path: file.path })),
       ),
     ]),
     plan,
@@ -441,7 +425,6 @@ function compileReadFiles(
 }
 
 interface CompiledProjectFile {
-  readonly path: ReadPath;
   result: ProjectFileCompilation;
   /** `result.program` as the name pass gives it to the later stages (`FileSemanticResult.program`). */
   program: Program;
@@ -455,53 +438,61 @@ interface CompiledProjectFile {
   /** The missing scenes of the whole project, once the names are checked. */
   missingScenes?: FileSemanticResult["missingScenes"];
   /** The files the host could not load that a path or glob written out in the file names, once the names are checked. */
-  unreadableNamed?: FileSemanticResult["unreadableNamed"];
+  unreadableNamed?: ReadonlySet<string>;
   /** The variables each timer, media, or button block shares with the code that created it. */
   captures?: ReadonlyMap<Block, readonly string[]>;
 }
 
 /**
- * The files with a valid package path, one of each name, in plan order, and a `TSC009` diagnostic for an invalid path, a
- * path that is listed twice, or a missing main; `readPackage` reports two paths of one name. A main that the host could
- * not load, or that lies in a folder it could not read, is a `TSC011` with the host's reason.
+ * Valid, unique package paths in plan order, and a `TSC009` diagnostic for every other path or a missing main: a
+ * `TSC011` with the host's reason when the host could not load it.
  */
 function checkProjectFiles(
-  sources: readonly Named<ProjectSourceFile>[],
-  names: PackageNames,
+  sources: readonly ProjectSourceFile[],
+  unreadable: readonly UnreadablePackageFile[],
 ): {
-  readonly files: readonly Named<ProjectSourceFile>[];
+  readonly files: readonly ProjectSourceFile[];
   readonly diagnostics: readonly ProjectDiagnostic[];
-  readonly unreadableStart: readonly UnreadablePackageFile[];
 } {
   const diagnostics: ProjectDiagnostic[] = [];
-  const report = (path: NamedPath, message: string, code: "TSC009" | "TSC011" = "TSC009") =>
-    diagnostics.push(packageFileDiagnostic(path, DiagnosticSeverity.Error, code, message));
-  const byName = new Map<string, Named<ProjectSourceFile>>();
+  const byPath = new Map<string, ProjectSourceFile>();
   const reported = new Set<string>();
   for (const file of sources) {
-    const { given, name } = file.path;
-    const problem = packagePathProblem(name);
+    const problem = packagePathProblem(file.path);
     if (problem !== null) {
-      report(file.path, `'${given}' is not a package file path: ${problem}.`);
-    } else if (byName.has(name)) {
-      if (names.files.get(name)!.length === 1 && !reported.has(name)) {
-        reported.add(name);
-        report(file.path, `The project has more than one file '${given}'.`);
+      diagnostics.push(
+        projectDiagnostic(file.path, `'${file.path}' is not a package file path: ${problem}.`),
+      );
+    } else if (byPath.has(file.path)) {
+      if (!reported.has(file.path)) {
+        reported.add(file.path);
+        diagnostics.push(
+          projectDiagnostic(file.path, `The project has more than one file '${file.path}'.`),
+        );
       }
     } else {
-      byName.set(name, file);
+      byPath.set(file.path, file);
     }
   }
-  const unreadableStart = unreadableAt(names, MAIN_FILE_PATH);
-  const start = byName.get(MAIN_FILE_PATH)?.path ?? { given: MAIN_FILE_PATH, name: MAIN_FILE_PATH };
-  for (const { given, folder, reason } of unreadableStart)
-    report(folder === true ? start : { ...start, given }, reason, "TSC011");
-  if (unreadableStart.length === 0 && !byName.has(MAIN_FILE_PATH))
-    report(start, `The project has no ${MAIN_FILE_PATH}. Every session starts there.`);
-  const files = [...byName.values()].sort((left, right) =>
-    compareProjectPaths(left.path.name, right.path.name),
+  if (!byPath.has(MAIN_FILE_PATH)) {
+    const main = unreadable.find((file) => liesIn(MAIN_FILE_PATH, file));
+    diagnostics.push(
+      main === undefined
+        ? projectDiagnostic(
+            MAIN_FILE_PATH,
+            `The project has no ${MAIN_FILE_PATH}. Every session starts there.`,
+          )
+        : packageFileDiagnostic(MAIN_FILE_PATH, DiagnosticSeverity.Error, "TSC011", main.reason),
+    );
+  }
+  const files = [...byPath.values()].sort((left, right) =>
+    compareProjectPaths(left.path, right.path),
   );
-  return { files, diagnostics, unreadableStart };
+  return { files, diagnostics };
+}
+
+function projectDiagnostic(path: string, message: string): ProjectDiagnostic {
+  return packageFileDiagnostic(path, DiagnosticSeverity.Error, "TSC009", message);
 }
 
 /**
@@ -535,10 +526,10 @@ function showProvenLines(files: readonly CompiledProjectFile[], host: HostInput)
     repairs.values().some(({ standsAlone }) => standsAlone)
   )
     return;
-  if (others.size > 0 && namesStayWrong(files, repairs, others, host)) return;
-  const repaired = files.map(({ path, source }) => ({
+  if (others.size > 0 && namesStayWrong(files, repairs, others, host.options)) return;
+  const repaired = files.map(({ result: { path }, source }) => ({
     path,
-    source: repairs.get(path.given)?.source ?? source,
+    source: repairs.get(path)?.source ?? source,
   }));
   if (compileReadFiles(repaired, host, false).result.plan === null) return;
   for (const file of files) {
@@ -562,19 +553,15 @@ function namesStayWrong(
   files: readonly CompiledProjectFile[],
   repairs: ReadonlyMap<string, ScriptRepair>,
   others: ReadonlySet<string>,
-  { options, names }: HostInput,
+  options: ProjectCheckOptions,
 ): boolean {
   const read = files.map((file) => {
     const repair = repairs.get(file.result.path);
-    return (repair === undefined ? file : parseFile(file.path, repair.source)).result;
+    return (repair === undefined ? file : parseFile(file.result.path, repair.source)).result;
   });
   try {
-    return validateProjectSemantics(
-      read.map(namedFile),
-      options,
-      (index) => others.has(read[index]!.path),
-      undefined,
-      names,
+    return validateProjectSemantics(read.map(namedFile), options, (index) =>
+      others.has(read[index]!.path),
     ).some(({ diagnostics }) => hasErrors(diagnostics));
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
@@ -582,14 +569,14 @@ function namesStayWrong(
   }
 }
 
-function parseFile(path: ReadPath, source: string, parseSource = parse): CompiledProjectFile {
+function parseFile(path: string, source: string, parseSource = parse): CompiledProjectFile {
   let parsed: ReturnType<typeof parse>;
   try {
     parsed = parseSource(source);
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
     const result = stackExhaustionResult(path, source, null, null);
-    return { path, result, program: result.program, source, parsed: null };
+    return { result, program: result.program, source, parsed: null };
   }
   // The parser reports a protected declaration name where it reads it, since the name pass skips a file that does not
   // parse (`let timer = 5` before an unparsable `${timer}`). It is a problem of the names that leaves the syntax
@@ -603,10 +590,8 @@ function parseFile(path: ReadPath, source: string, parseSource = parse): Compile
     ...(hasErrors(parserDiagnostics) ? lastingIdFormErrors(parsed.program) : []),
   ]);
   return {
-    path,
     result: Object.freeze({
-      path: path.given,
-      name: path.name,
+      path,
       program: parsed.program,
       header: parsed.header,
       parserDiagnostics,
@@ -628,7 +613,6 @@ function parseFile(path: ReadPath, source: string, parseSource = parse): Compile
 function checkProject(
   files: CompiledProjectFile[],
   options: ProjectCheckOptions,
-  packaged: PackageNames,
   backend?: TypeAnalysisBackend,
 ): CheckedProject | null {
   let current = 0;
@@ -642,7 +626,6 @@ function checkProject(
       (index) =>
         files[index]!.parsed !== null && !hasErrors(files[index]!.result.parserDiagnostics),
       track,
-      packaged,
     );
     names.forEach((result, index) => {
       files[index]!.program = result.program;
@@ -664,7 +647,7 @@ function checkProject(
     const types = analyzeTypes(
       {
         files: files.map((file) => ({
-          path: file.path.name,
+          path: file.result.path,
           program: file.program,
           source: file.source,
           ...(file.picks === undefined ? {} : { picks: file.picks }),
@@ -747,7 +730,7 @@ function checkProject(
     if (!isNativeStackExhaustion(error)) throw error;
     const file = files[current]!;
     file.result = stackExhaustionResult(
-      file.path,
+      file.result.path,
       file.source,
       file.result.program,
       file.result.header,
@@ -936,7 +919,7 @@ function checkFlow(
     if (!isNativeStackExhaustion(error)) throw error;
     const main = files[0]!;
     main.result = stackExhaustionResult(
-      main.path,
+      main.result.path,
       main.source,
       main.result.program,
       main.result.header,
@@ -965,8 +948,7 @@ function lowerProject(
   try {
     const compiled = compileStableProject(
       files.map((file) => ({
-        path: file.path.name,
-        ...lastingIdOf(file.path),
+        path: file.result.path,
         program: file.program,
         ...(file.picks === undefined ? {} : { picks: file.picks }),
         ...(file.captures === undefined ? {} : { captures: file.captures }),
@@ -991,7 +973,7 @@ function lowerProject(
     if (!isNativeStackExhaustion(error)) throw error;
     const parsed = current.parsed!;
     current.result = stackExhaustionResult(
-      current.path,
+      current.result.path,
       "",
       parsed.program,
       parsed.header,
@@ -1000,7 +982,7 @@ function lowerProject(
     return null;
   }
   const { path, diagnostic } = failure;
-  const file = files.find((each) => each.path.name === path)!;
+  const file = files.find(({ result }) => result.path === path)!;
   file.result = withDiagnostic(file.result, diagnostic);
   return null;
 }
@@ -1028,7 +1010,7 @@ function reportTooDeep(
   instruction: number,
 ): void {
   const path = instructionSourcePath(plan, instruction);
-  const file = files.find((each) => each.path.name === path)!;
+  const file = files.find(({ result }) => result.path === path)!;
   file.result = withDiagnostic(
     file.result,
     createDiagnostic(
@@ -1066,7 +1048,7 @@ function refusalMessage(limit: AnalysisLimit, place: "function" | "file"): strin
 }
 
 function stackExhaustionResult(
-  { given, name }: NamedPath,
+  path: string,
   source: string,
   parsedProgram: Program | null,
   header: ScriptHeader | null,
@@ -1082,8 +1064,7 @@ function stackExhaustionResult(
   const frozenParserDiagnostics = Object.freeze([...parserDiagnostics]);
   const semanticDiagnostics = Object.freeze([]);
   return Object.freeze({
-    path: given,
-    name,
+    path,
     program:
       parsedProgram ??
       Object.freeze({
@@ -1166,7 +1147,7 @@ function hasErrors(diagnostics: readonly Diagnostic[]): boolean {
 
 function namedFile(file: ProjectFileCompilation): ProjectProgram {
   return {
-    path: file.name,
+    path: file.path,
     program: file.program,
     tags: scriptTags(file),
     version: file.header?.version ?? null,

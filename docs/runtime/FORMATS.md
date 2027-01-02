@@ -137,7 +137,7 @@ recognises the names, and a page takes them from the manifest.
 | `format`, `version` | `teasescript-manifest`, 3: the numbers go on from `published.json`, which held versions 1 and 2 |
 | `identity` | The title and author of `main.tease`'s header |
 | `build` | `code`, the identity a save names ([the envelope](#the-envelope)) with the plan's revision, which the table must be of; `needs`, what the Playroom arranges before a play; and `table`, `module` and `source`, each a file's `name`, `size` in bytes and whole `sha256` |
-| `scripts`, `images`, `media` | The Tease's files, each an object with its `path`, as the script names it; the scripts in the plan's order, as the source file has them. An image, sound or video stored under another path, with lasting IDs in it, has that as `file` |
+| `scripts`, `images`, `media` | The Tease's files, each an object with its `path`; the scripts in the plan's order, as the source file has them |
 | `errors`, `reason` | In place of `build` and the files: the errors, at least one, of a script that does not compile, or why the server has no build of it |
 
 `debug-manifest.json` has `format`, `version` and its own `build` or `reason`. The two are separate so that a start does
@@ -152,10 +152,10 @@ The code constants `INSTRUCTION_PLAN_VERSION`, `GENERATED_TABLE_VERSION`, `RUNTI
 
 | Format           | Current revision | Reason for current revision                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instruction plan |              123 | A file and an image have the `lastingId` of their name, and a `path` without it (#9806). |
-| Generated table  |               11 | A file and an image have the `lastingId` of their name (#9806); a table of version 9 is refused. A table that gives a name in a script a lasting ID has version 12, which the engine refuses until it reads them (#9513, #9512). |
+| Instruction plan |              122 | An `askChoices` has a prepared UI of the kind `choices`, and no form has the shape `booleanList` (#1111). |
+| Generated table  |                9 | `fixed` holds the places that the code of the plan's fixed values names (#9514); a table of version 7 is refused. A table that gives a name a lasting ID has version 10, which the engine refuses until it reads them (#9513, #9512). |
 | Runtime snapshot |              102 | A waiting or settled `askChoices` is a form of the shape `choices`, each field with the `value` its button returns; the shape `booleanList` is gone (#1111). The generated save's version is 12: its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
-| Checkpoint       |              154 | A checkpoint carries a revision 123 plan and a revision 102 snapshot (#9806). |
+| Checkpoint       |              153 | A checkpoint carries a revision 122 plan and a revision 102 snapshot (#1111). |
 
 Keep current numeric revisions only in this table. Other general documentation must link to this section instead of repeating the moving numbers; retain numeric revisions elsewhere only when they describe a clearly historical contract change or a separate independently versioned identifier.
 

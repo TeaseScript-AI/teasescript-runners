@@ -76,7 +76,6 @@ src/object-properties.ts
 src/operand-rules.ts
 src/operation-check-support.ts
 src/operation-checks.ts
-src/package-names.ts
 src/parse-continuation.ts
 src/parser.ts
 src/parser/accounted.ts
@@ -224,7 +223,6 @@ src/semantic/missing-scenes.ts
 src/semantic/nearest-file.ts
 src/semantic/open-url.ts
 src/semantic/owned-storage-key.ts
-src/semantic/path-ids.ts
 src/semantic/project-names.ts
 src/semantic/scope.ts
 src/semantic/start-values.ts

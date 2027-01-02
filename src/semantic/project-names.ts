@@ -20,13 +20,7 @@ import {
   setsDefaultSpeaker,
   someNode,
 } from "../project-globals.js";
-import type { PackageNames } from "../package-names.js";
-import {
-  textsMayName,
-  textsMayReach,
-  type UnreadablePackageFile,
-  unreadableKey,
-} from "../project-paths.js";
+import { textsMayName, textsMayReach, type UnreadablePackageFile } from "../project-paths.js";
 import type { ProjectProgram, SemanticValidationOptions } from "../semantic.js";
 import type { SourceSpan } from "../source.js";
 import { PLAYER } from "../speaker-terms.js";
@@ -123,14 +117,13 @@ export class ProjectNames {
   /**
    * The files that the script references the project makes may name: those of its `script(...)` calls and
    * `findScripts(...)` lists, also the files and folders the host could not load that such a call may name or reach
-   * into, by `unreadableKey`; `null` once one may name any file, as a `script(...)` of a path computed otherwise than in
-   * a text with `${...}`.
+   * into; `null` once one may name any file, as a `script(...)` of a path computed otherwise than in a text with `${...}`.
    */
   referencedScripts: Set<string> | null = new Set();
 
   /**
    * The files and folders the host could not load that a media or image file known only when the script runs may name
-   * or reach into, by `unreadableKey`: those a text with `${...}` may give; `null` once one may be any file.
+   * or reach into: those a text with `${...}` may give; `null` once one may be any file.
    */
   computedMedia: Set<string> | null = new Set();
 
@@ -153,7 +146,7 @@ export class ProjectNames {
 
   /**
    * The files that a text with `${...}` may name (see `textsMayName`), with the files and folders the host could not
-   * load that it may name or reach into, by `unreadableKey`. Each pattern is matched once.
+   * load that it may name or reach into. Each pattern is matched once.
    */
   public filesLike(texts: readonly string[]): readonly string[] {
     const key = JSON.stringify(texts);
@@ -161,7 +154,7 @@ export class ProjectNames {
     if (known !== undefined) return known;
     const files = [
       ...[...this.labels.keys()].filter((path) => textsMayName(texts, path)),
-      ...this.unreadable.filter((entry) => textsMayReach(texts, entry)).map(unreadableKey),
+      ...this.unreadable.flatMap((entry) => (textsMayReach(texts, entry) ? [entry.path] : [])),
     ];
     this.#patterns.set(key, files);
     return files;
@@ -178,7 +171,7 @@ export class ProjectNames {
       return;
     }
     for (const entry of this.unreadable)
-      if (textsMayReach(texts, entry)) this.computedMedia.add(unreadableKey(entry));
+      if (textsMayReach(texts, entry)) this.computedMedia.add(entry.path);
   }
 
   readonly diagnostics: Diagnostic[][];
@@ -191,11 +184,9 @@ export class ProjectNames {
   public constructor(
     readonly files: readonly ProjectProgram[],
     options: SemanticValidationOptions,
-    /** The names of the package's files, and the lasting IDs in them. */
-    readonly packaged: PackageNames,
   ) {
     this.diagnostics = files.map(() => []);
-    this.unreadable = packaged.unreadable;
+    this.unreadable = options.unreadableFiles ?? [];
     for (const { path, program } of files) {
       this.labels.set(
         path,

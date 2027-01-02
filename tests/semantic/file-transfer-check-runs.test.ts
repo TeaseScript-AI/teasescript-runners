@@ -732,7 +732,7 @@ test("a file target names no label, and a global function goes to no label of it
   for (const [main, message] of [
     [
       'goto "rooms/hall.tease" start',
-      `A 'goto' to 'rooms/hall.tease' starts it at its top, so it cannot go to label 'start'. Leave 'start' out to start at the top, or put the part after 'start' in a file of its own and 'goto' that file.`,
+      `A 'goto' to 'rooms/hall.tease' starts it at its top, so it cannot go to label 'start'. Write 'goto "rooms/hall.tease"', or put the part after 'start' in a file of its own and 'goto' that file.`,
     ],
     [
       'if false { call "rooms/hall.tease" start }\nexit',

@@ -27,8 +27,6 @@ export interface PublishedFile {
 /** A file of the Tease as its script names it; an object, so that a file can say more of itself later. */
 interface TeaseFile {
   readonly path: string;
-  /** The path it is stored under, where that is another one: with the lasting IDs of the file and its folders. */
-  readonly file?: string;
 }
 
 /** A form of the generated build, by the code it is and the files that hold it. */
@@ -159,12 +157,8 @@ function publishedFileOf(value: unknown): PublishedFile | null {
     : null;
 }
 
-function teaseFileOf(value: unknown): TeaseFile | null {
-  if (!isRecord(value) || typeof value.path !== "string") return null;
-  const { path, file } = value;
-  if (file === undefined) return { path };
-  return typeof file === "string" ? { path, file } : null;
-}
+const teaseFileOf = (value: unknown): TeaseFile | null =>
+  isRecord(value) && typeof value.path === "string" ? { path: value.path } : null;
 
 function errorOf(value: unknown): PlayerScriptDiagnostic | null {
   if (!isRecord(value)) return null;

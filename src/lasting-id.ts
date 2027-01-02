@@ -8,11 +8,6 @@ export const LASTING_ID_FORM_MESSAGE =
   "A lasting ID needs five signs after '~', each a digit or a small letter other than i, l, o and u. Put the original " +
   "ID back to keep the link to a save.";
 
-/** The error for the ID of `one`, which `other` has too, each in the words of a message. */
-export function lastingIdTwiceMessage(id: string, one: string, other: string): string {
-  return `'~${id}' stands on ${one} and on ${other}, and it can be of one thing only. What had this ID in your previous version? Leave it there and take it out of the other name.`;
-}
-
 export function isLastingId(text: unknown): boolean {
   return typeof text === "string" && LASTING_ID.test(text);
 }

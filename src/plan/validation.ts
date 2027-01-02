@@ -1,5 +1,4 @@
 import { packageAssetPathProblem } from "../project-paths.js";
-import { validateOptionalLastingId } from "./validation/lasting-ids.js";
 import { isOwnRelease } from "../release.js";
 import { normalizeTagName } from "../tags.js";
 import {
@@ -165,12 +164,10 @@ function validatePlanImages(value: unknown, errors: PlanValidationError[]): void
   for (let index = 0; index < value.length; index += 1) {
     const image: unknown = value[index];
     const path = `$.images[${index}]`;
-    if (!isRecord(image)) {
-      errors.push(planError("TSC002", "A plan image must be an object.", path));
+    if (!isRecord(image) || !hasExactKeys(image, ["path", "tags"])) {
+      errors.push(planError("TSC002", "A plan image has a path and tags.", path));
       continue;
     }
-    rejectUnknownFields(image, ["path", "lastingId", "tags"], path, errors);
-    validateOptionalLastingId(image, path, errors);
     if (typeof image.path !== "string" || packageAssetPathProblem(image.path) !== null) {
       errors.push(planError("TSC002", "A plan image path is a package path.", `${path}.path`));
     } else if (previousPath !== null && !(previousPath < image.path)) {

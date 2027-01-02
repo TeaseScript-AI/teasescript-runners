@@ -1,10 +1,8 @@
 import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import type { ProjectDiagnostic } from "./compiler.js";
 import { DiagnosticSeverity, packageFileDiagnostic } from "./diagnostics.js";
-import { lastingIdOf } from "./lasting-id.js";
-import type { Named, PackageNames } from "./package-names.js";
 import type { PlanImage } from "./plan/model.js";
-import { packageAssetPathProblem, type ReadPath } from "./project-paths.js";
+import { packageAssetPathProblem, type UnreadablePackageFile } from "./project-paths.js";
 import {
   addTag,
   CONFLICTING_TAG_CODE,
@@ -41,8 +39,8 @@ const imageDiagnosticCode = {
  * folder but a script, which may be or hold images.
  */
 export function imageCatalog(
-  images: readonly Named<ProjectImageFile>[],
-  { files, unreadable }: PackageNames,
+  images: readonly ProjectImageFile[],
+  unreadable: readonly UnreadablePackageFile[],
 ): {
   readonly images: readonly CatalogImage[];
   readonly leftOut: readonly CatalogImage[];
@@ -53,28 +51,25 @@ export function imageCatalog(
     .filter(({ path, folder }) => folder === true || !path.endsWith(".tease"))
     .map(({ path }) => ({ path, tags: [], tagsUnknown: true }));
   const byPath = new Map<string, CatalogImage>();
-  for (const { path, file: image } of images) {
-    const { given, name } = path;
-    const problem = packageAssetPathProblem(name);
-    if (problem !== null || byPath.has(name)) {
-      // (`readPackage` reports two paths of one name)
-      if (problem !== null || files.get(name)!.length === 1)
-        diagnostics.push(
-          packageFileDiagnostic(
-            path,
-            DiagnosticSeverity.Error,
-            imageDiagnosticCode.invalidPath,
-            problem === null
-              ? `The project has more than one image '${given}'.`
-              : `'${given}' is not a package image path: ${problem}.`,
-          ),
-        );
+  for (const image of images) {
+    const problem = packageAssetPathProblem(image.path);
+    if (problem !== null || byPath.has(image.path)) {
+      diagnostics.push(
+        packageFileDiagnostic(
+          image.path,
+          DiagnosticSeverity.Error,
+          imageDiagnosticCode.invalidPath,
+          problem === null
+            ? `The project has more than one image '${image.path}'.`
+            : `'${image.path}' is not a package image path: ${problem}.`,
+        ),
+      );
       const read = new Map<string, Tag>();
       for (const keyword of image.keywords) {
         const tag = readTagText(keyword);
         if (tag !== null) addTag(read, tag);
       }
-      leftOut.push(catalogImage(path, image, read));
+      leftOut.push(catalogImage(image, read));
       continue;
     }
     const tags = new Map<string, Tag>();
@@ -86,10 +81,10 @@ export function imageCatalog(
       } else if (addTag(tags, tag) === "conflict") {
         diagnostics.push(
           packageFileDiagnostic(
-            path,
+            image.path,
             DiagnosticSeverity.Error,
             imageDiagnosticCode.conflictingTagValue,
-            conflictingTagMessage(tags.get(tag.name)!, tag, name),
+            conflictingTagMessage(tags.get(tag.name)!, tag, image.path),
           ),
         );
       }
@@ -97,24 +92,24 @@ export function imageCatalog(
     if (image.tagsProblem !== undefined) {
       diagnostics.push(
         packageFileDiagnostic(
-          path,
+          image.path,
           DiagnosticSeverity.Warning,
           imageDiagnosticCode.unreadableTags,
-          `The tags of '${name}' could not be read, so 'findImages' and 'showImage tagged' do not find '${name}' by its tags. ${image.tagsProblem}`,
+          `The tags of '${image.path}' could not be read, so 'findImages' and 'showImage tagged' do not find '${image.path}' by its tags. ${image.tagsProblem}`,
         ),
       );
     }
     if (ignored.length > 0) {
       diagnostics.push(
         packageFileDiagnostic(
-          path,
+          image.path,
           DiagnosticSeverity.Warning,
           imageDiagnosticCode.ignoredKeywords,
-          `Keywords of '${name}' that are not tags are ignored: ${ignored.map((keyword) => `'${keyword}'`).join(", ")}. A tag uses lowercase letters a–z, digits, and hyphens, with an optional number, such as 'punishment: 4'.`,
+          `Keywords of '${image.path}' that are not tags are ignored: ${ignored.map((keyword) => `'${keyword}'`).join(", ")}. A tag uses lowercase letters a–z, digits, and hyphens, with an optional number, such as 'punishment: 4'.`,
         ),
       );
     }
-    byPath.set(name, catalogImage(path, image, tags));
+    byPath.set(image.path, catalogImage(image, tags));
   }
   return {
     images: [...byPath.values()].sort((left, right) => (left.path < right.path ? -1 : 1)),
@@ -124,13 +119,11 @@ export function imageCatalog(
 }
 
 function catalogImage(
-  path: ReadPath,
-  { tagsProblem }: ProjectImageFile,
+  { path, tagsProblem }: ProjectImageFile,
   tags: ReadonlyMap<string, Tag>,
 ): CatalogImage {
   return {
-    path: path.name,
-    ...lastingIdOf(path),
+    path,
     tags: [...tags.values()].sort((left, right) => (left.name < right.name ? -1 : 1)),
     tagsUnknown: tagsProblem !== undefined,
   };

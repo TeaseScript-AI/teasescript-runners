@@ -18,7 +18,6 @@ import { scriptIdentity } from "../player/runtime/script-identity.js";
 import { generateJavaScript } from "../src/compiler/javascript/generate.js";
 import { GenerationRefused } from "../src/compiler/javascript/refusal.js";
 import type { InstructionPlan } from "../src/plan/model.js";
-import { readPackagePath } from "../src/project-paths.js";
 import { createSourceDebugSidecar } from "../src/source-debug-sidecar.js";
 import type { PackageCatalog } from "./package-catalog.js";
 import type { PublicationStore } from "./publication-store.js";
@@ -110,15 +109,8 @@ export class PublishedTeases {
 const projectOf = (catalog: PackageCatalog) => ({
   files: catalog.sources,
   images: catalog.images,
-  media: catalog.media,
   unreadableFiles: catalog.unreadable,
 });
-
-/** The entry of the manifest for the file of the package at `file`. */
-function storedFile(file: string) {
-  const { name } = readPackagePath(file);
-  return name === file ? { path: name } : { path: name, file };
-}
 
 async function releasePublication(
   tease: string,
@@ -141,8 +133,8 @@ async function releasePublication(
   const listed = {
     // As the source file has them.
     scripts: plan.files.map(({ path }) => ({ path })),
-    images: catalog.images.map(({ path }) => storedFile(path)),
-    media: catalog.media.map(storedFile),
+    images: catalog.images.map(({ path }) => ({ path })),
+    media: catalog.media.map((path) => ({ path })),
   };
   return published("release", { identity, build: build.named, ...listed }, build, source);
 }
