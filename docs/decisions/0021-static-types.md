@@ -89,45 +89,41 @@ object, or type. The rules for closed shapes and declared `object` still govern 
 
 1. A variable, list or set element, dict value, object property, function parameter, and function result each keep one
    type: the written one, or else the type its declaration's start value settles, or else that of the earliest value
-   stored into it in source order (rule 1.6).
-   By [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 1 and 5, when #7927 builds them, that is the first value
-   in the text, also on a line that never runs.
-   `null`, a value the compiler cannot know, and the elements of an empty
-   collection settle nothing; for data from outside, rule 1.7 goes before this. Rule 2 widens an `integer` to a
-   `number` where no type is written. Storing a value of another type is a compile error at that store that names the
-   line that decided the type and suggests a written union (owner decision, 2026-11-25). The compiler ignores the
-   rejected value, so later uses are checked against the decided type and one mistake
-   gives one error. A property that reaches a place only through copies of whole objects is checked where the copy
-   meets the place, as a property of an object written there is, whether or not anything reads it: with
-   `let xs = [a, b]`, where `a.n` holds a number and `b.n` text, the error is at `b`, and after `let c = a` it is at the
-   store `c = b`. Where the other type reaches the place only through a cycle of copies that moves an object a level
-   deeper or higher each time, such as `a.inner = a` or `a = a.inner`, the property is checked at its first direct read
-   or store instead, and the error there names the copy that brought it: following such a cycle would make the
-   compiler's work grow faster than the script. So `a = a.inner` after `let a = {n: 1, inner: {n: "text"}}` is an
-   error (owner decision, 2026-11-29). A list, set, or dict that reaches a place through a cycle of copies,
-   arguments, returns, and stores that nests it one level deeper or more on each turn, such as a function that returns
-   its argument in a list and is called on its own result, is known one level deeper than what enters the cycle, also
-   where the place's written type leaves that level open; below that level, its elements and values are values the
-   compiler cannot know (rule 1.7). The decided type holds wherever the place is used, also before the value that
-   decided it, and a read inside an expression sees the value at that point of evaluation, as the runtime does.
+   stored into it in source order (rule 1.6). Whether a value on a line that never runs counts is asked of the owner
+   ([V30 §13](../specifications/accepted-syntaxes-v30.md#asked-of-the-owner)). `null`, a value the compiler cannot know,
+   and the elements of an empty collection settle nothing; for data from outside, rule 1.7 goes before this. Rule 2
+   widens an `integer` to a `number` where no type is written. Storing a value of another type is a compile error at
+   that store that names the line that decided the type and suggests a written union (owner decision, 2026-11-25). The
+   compiler ignores the rejected value, so later uses are checked against the decided type and one mistake gives one
+   error. A property that reaches a place only through copies of whole objects is checked where the copy meets the
+   place, as a property of an object written there is, whether or not anything reads it: with `let xs = [a, b]`, where
+   `a.n` holds a number and `b.n` text, the error is at `b`, and after `let c = a` it is at the store `c = b`. Where the
+   other type reaches the place only through a cycle of copies that moves an object a level deeper or higher each time,
+   such as `a.inner = a` or `a = a.inner`, the property is checked at its first direct read or store instead, and the
+   error there names the copy that brought it: following such a cycle would make the compiler's work grow faster than
+   the script. So `a = a.inner` after `let a = {n: 1, inner: {n: "text"}}` is an error (owner decision, 2026-11-29). A
+   list, set, or dict that reaches a place through a cycle of copies, arguments, returns, and stores that nests it one
+   level deeper or more on each turn, such as a function that returns its argument in a list and is called on its own
+   result, is known one level deeper than what enters the cycle, also where the place's written type leaves that level
+   open; below that level, its elements and values are values the compiler cannot know (rule 1.7). The decided type
+   holds wherever the place is used, also before the value that decided it, and a read inside an expression sees the
+   value at that point of evaluation, as the runtime does.
 2. `let x = null` without a type takes the type `T?` of the earliest non-null value stored into it. A different non-null
    type is an error that names both places. This is the ordinary rule applied to the first real value, not a general
-   union inference. Storing `null` later, where that store may run (rule 1.11), also makes a place optional: after
-   `let count = 1`, `count = null` makes `count` an `integer?`.
-   [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 1a and 1b replace "may run" here and in the next sentence
-   when #7927 builds them: the store counts by the text, also on a line that never runs.
-   A variable or parameter without a type annotation
-   (declared by `let`, as a loop variable, or as a function parameter) whose type is `integer` is likewise inferred from
-   all its assignments that may run: it is a `number` when any of them can store a non-whole number, wherever that
-   assignment is. A parameter's assignments also include its argument, or the default where a call leaves it out, for
-   each call by itself (rule 1.5). With `let speed = 1` and `speed = speed * 1.5`, `speed` is a
-   `number`; with `let count = 0` and `count += 1`, `count` stays an `integer`. The elements and properties inside such
-   a variable widen by the same rule: with `let prices = [1, 2]` and `prices.add(2.5)`, `prices` is a `number[]`, and
-   `hero.score = 2.5` after `let hero = { score: 0 }` is valid. A declared type stays strict, such as `integer`,
-   `integer[]`, or `integer set`. A read of a `number` place is a `number`, wherever the non-whole value comes from and
-   also before the store that brings it, unless a type test narrows it: a copy (`let j = i`), an operation (`i + 1`),
-   and an argument (`use(i)`) of it are `number`s. The owner's principle (2026-10-27): an integer becomes a number where
-   needed, once it is a number it is no longer an integer, and a copy copies what it is.
+   union inference. Storing `null` later, where that store may run (rule 1.11), also makes a place optional: after `let
+   count = 1`, `count = null` makes `count` an `integer?`. Whether a store on a line that never runs counts, here and in
+   the next sentence, is asked of the owner ([V30 §13](../specifications/accepted-syntaxes-v30.md#asked-of-the-owner)).
+   A variable or parameter without a type annotation (declared by `let`, as a loop variable, or as a function parameter)
+   whose type is `integer` is likewise inferred from all its assignments that may run: it is a `number` when any of them
+   can store a non-whole number, wherever that assignment is. A parameter's assignments also include its argument, or
+   the default where a call leaves it out, for each call by itself (rule 1.5). With `let speed = 1` and `speed = speed *
+   1.5`, `speed` is a `number`; with `let count = 0` and `count += 1`, `count` stays an `integer`. The elements and
+   properties inside such a variable widen by the same rule: with `let prices = [1, 2]` and `prices.add(2.5)`, `prices`
+   is a `number[]`, and `hero.score = 2.5` after `let hero = { score: 0 }` is valid. A declared type stays strict, such
+   as `integer`, `integer[]`, or `integer set`. A read of a `number` place is a `number`, wherever the non-whole value
+   comes from and also before the store that brings it, unless a type test narrows it: a copy (`let j = i`), an
+   operation (`i + 1`), and an argument (`use(i)`) of it are `number`s. The owner's principle (2026-10-27): an integer
+   becomes a number where needed, once it is a number it is no longer an integer, and a copy copies what it is.
 
    **Where a whole number is needed, the value of a `number` counts and not its type** (owner, 2026-12-29; rule 1.10).
    It replaces the end of their choice of 27 October, that a `number` there is always an error:
@@ -307,16 +303,15 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    error points to the literal or shape, or to a dict for names known only when the script runs. A speaker is such an
    object, which its block declares; only `player` takes a custom property from an assignment (V30 §37).
 5. A function's result type comes from its `return` values that may run (rule 1.11) by rule 1.1, also through a
-   recursive call; a return of another type is an error that names both.
-   By [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 1 and 5, when #7927 builds them, also a `return` on a line
-   that never runs (their assistant's reading).
-   A function that can end without returning a
-   value has an optional
-   result; where its written result type has no `null`, that is a compile error, on normal and on strict (owner,
-   2026-12-29; rule 1.10). Annotated parameters and result types, written `function f(x: T): R`, are checked. A
-   parameter without an annotation needs no type, also when it has a default: the compiler works out once, from the
-   body, what the function requires of it, returns, and changes, and checks every call against that. Each call types the
-   parameter from its argument, a `null` argument included, so `shake(0.5)` is valid for `function shake(times = 1)`.
+   recursive call; a return of another type is an error that names both. Whether a `return` on a line that never runs
+   counts, and whether what a function gives back is one place, is asked of the owner ([V30
+   §13](../specifications/accepted-syntaxes-v30.md#asked-of-the-owner)). A function that can end without returning a
+   value has an optional result; where its written result type has no `null`, that is a compile error, on normal and on
+   strict (owner, 2026-12-29; rule 1.10). Annotated parameters and result types, written `function f(x: T): R`, are
+   checked. A parameter without an annotation needs no type, also when it has a default: the compiler works out once,
+   from the body, what the function requires of it, returns, and changes, and checks every call against that. Each call
+   types the parameter from its argument, a `null` argument included, so `shake(0.5)` is valid for `function shake(times
+   = 1)`.
 
    **Each call counts by itself, also for halves** (owner, 2026-12-28): a half in one call makes the parameter a
    `number` in that call only. So with `repeat times {}` in the body, `shake()` and `shake(2)` are right, and only a
@@ -341,14 +336,12 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    `if r is integer { r += 1 }`, a text from outside passes without a warning, as that store never runs for it (the
    compiler coordinator's reading, #7927, comment 183398). Written parameter types retain their argument checks. A
    returned value of unknown type makes the result unknown; the known returned values must still agree.
-6. "Earliest" is source order among the stores that may run (rule 1.11): the files in project order, `main.tease`
-   first and then the others by path, each from top to bottom, wherever the store is, also in a function body or a
-   timer, media, or button block.
-   [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 1 and 5 replace "that may run" when #7927 builds them: the
-   first value in the text decides, also on a line that never runs.
-   A declaration's
-   start value comes before every other store into its place. Source order, never the order in which the compiler
-   meets the stores, decides, so the result is the same for every checking order.
+6. "Earliest" is source order among the stores that may run (rule 1.11): the files in project order, `main.tease` first
+   and then the others by path, each from top to bottom, wherever the store is, also in a function body or a timer,
+   media, or button block. Whether a value on a line that never runs decides is asked of the owner ([V30
+   §13](../specifications/accepted-syntaxes-v30.md#asked-of-the-owner)). A declaration's start value comes before every
+   other store into its place. Source order, never the order in which the compiler meets the stores, decides, so the
+   result is the same for every checking order.
 
    Two readings of the compiler coordinator (#7927). Where one store takes its values through a parameter, the calls
    count in source order: with `let prize = null` and `function award(what) { prize = what }`, `award("a kiss")`
@@ -435,10 +428,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    - **A store into a place that has a type is that place's check and no use,** an argument for a parameter with a
      written type included, and so is what a method such as `add` puts into a list with an element type (192370 on
      #9211). With `page` unknown, `f(page)` for `function f(n: integer)` compiles, with the warning and the check at the
-     call, as `let n: integer = page` does (192018, point 1).
-     [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 4 ends that warning when #7927 builds it: the written type
-     says what comes, so there is no message, on strict either, and the play checks (the compiler coordinator, #7927,
-     comment 208675, point 2).
+     call, as `let n: integer = page` does (192018, point 1). Whether [ADR 0044](0044-the-rules-of-the-type-checker.md)
+     rule 4 ends that warning is asked of the owner (V30 §13); until they answer, it stays.
 
    **A value from outside or from a save may stand in a sentence, `"${…}"`, without a test** (owner, 2026-12-29;
    #9308): "Ja, en laten we ook maar een regel toevoegen dan" (yes, and let us add a rule too then). That rule is
@@ -671,8 +662,8 @@ object, or type. The rules for closed shapes and declared `object` still govern 
       - Two conditions that belong together, as `if won` that fills `winner` and a second `if won` that uses it, and, by
         their assistant's reading, two that exclude each other (V30 §13): nothing, or a warning "zolang de compiler het
         verband niet ziet" (as long as the compiler does not see the connection). They want the type checker to be
-        strong there: "onze typechecker gewoon sterk moet zijn daarvoor". Rule 1.11 says how far it will see it.
-        [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 3 gives both nothing, never the warning, when
+        strong there: "onze typechecker gewoon sterk moet zijn daarvoor". Rule 1.11 says how far it will see it. [ADR
+        0044](0044-the-rules-of-the-type-checker.md) rule 3 gives the first nothing, never the warning, when
         #7927 builds it.
 
     They were told what it costs: a creator can read past a warning, and a player can then get stuck; and most languages
@@ -959,14 +950,12 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     variables and calculations, such as `10 / 2`, following them into calls, and the link between two variables. "Ja,
     dat is goed. Als dat werkt kan dat meegaan" (yes, that is good; if that works, it can go along).
 
-    They want it in from the start: "het lijkt me een stuk lastiger om het achteraf in te bouwen. Ik denk dat dit een
-    sterk onderdeel is van de kern" (it seems a good deal harder to me to build it in afterwards; I think this is a
-    strong part of the core). Where the type checker loses track, "wordt het gewoon een waarschuwing" (it simply becomes
-    a warning), and on strict an error (rule 1.10). Their assistant told them that they hear of a part that does not
-    work reliably, and that, if each part can be tested and taken out by itself, following values, also into calls, can
-    go in without the link, the hardest of the three.
-    [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 3 takes that condition away for two variables that belong
-    together when #7927 builds it: the checker follows them.
+    That following is designed in from the start is the agents' advice, not the owner's requirement (owner, 2027-01-01).
+    Where the type checker loses track, "wordt het gewoon een waarschuwing" (it simply becomes a warning), and on strict
+    an error (rule 1.10). Their assistant told them that they hear of a part that does not work reliably, and that, if
+    each part can be tested and taken out by itself, following values, also into calls, can go in without the link, the
+    hardest of the three. [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 3 has no such condition for its two
+    scripts; further the checker follows as far as it can, and warns where it cannot.
 
     - **Into calls.** They were shown this script, with "no message" as its answer where the call is followed:
 
@@ -1051,16 +1040,16 @@ object, or type. The rules for closed shapes and declared `object` still govern 
     point 1, from before that warning and before variables were followed).
 
     Only calls, stores, and returns that may run decide running types, widening, optionality, and checks, in source
-    order among them (rule 1.6); where rules 1.1, 1.2, and 1.5–1.7 count a call, store, or return, they count only
-    those that may run.
-    [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 1 and 5 replace this for types, widening and optionality
-    when #7927 builds them: there the text counts, also on a line that never runs.
-    So with `f(2)`, then `exit`, then `f(0.5)`, and `repeat p {}` in `function f(p)`, `p` stays an
-    `integer`, and `f(0.5)` gets a warning that the script stops compiling once that call runs. The warning (V30 §30,
-    `TSV065`) gives one explanation per cause, as in "This call is after exit. Moving it before exit would stop
-    compilation. 0.5 reaches 'repeat p' on line 2, which needs a whole number." Where the compiler cannot follow a
-    guard, the warning gives what the code needs without predicting a failure. The owner's concern, for the design to
-    meet: a big mistake may cause many warnings, and the warnings must keep adding value (comment 136056, point 6).
+    order among them (rule 1.6); where rules 1.1, 1.2, and 1.5–1.7 count a call, store, or return, they count only those
+    that may run. By [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 5 a wrong kind on a line that never runs is
+    an error at that line; whether it counts here too is asked of the owner ([V30
+    §13](../specifications/accepted-syntaxes-v30.md#asked-of-the-owner)). So with `f(2)`, then `exit`, then `f(0.5)`,
+    and `repeat p {}` in `function f(p)`, `p` stays an `integer`, and `f(0.5)` gets a warning that the script stops
+    compiling once that call runs. The warning (V30 §30, `TSV065`) gives one explanation per cause, as in "This call is
+    after exit. Moving it before exit would stop compilation. 0.5 reaches 'repeat p' on line 2, which needs a whole
+    number." Where the compiler cannot follow a guard, the warning gives what the code needs without predicting a
+    failure. The owner's concern, for the design to meet: a big mistake may cause many warnings, and the warnings must
+    keep adding value (comment 136056, point 6).
 
     What stays as it is, and a compile error, also in code that cannot run:
     - written types: one still says what its place holds. In code that cannot run, a value that does not fit it is a
@@ -1428,9 +1417,9 @@ object, or type. The rules for closed shapes and declared `object` still govern 
    So it is with `let isTask = what is string` and then `if isTask`. The owner was told that the answer goes along
    through a variable and through `return`, and nowhere else. The compiler follows variables, and, as far as that works
    reliably, into calls and between two variables that belong together, as a flag and what was stored with it (rule
-   1.11; owner, 2026-12-29; #9369). Where it does not see that, the use gets the warning (rule 1.10).
-   [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 3 has the checker follow two variables that belong together,
-   without that condition, when #7927 builds it.
+   1.11; owner, 2026-12-29; #9369). Where it does not see that, the use gets the warning (rule 1.10). [ADR
+   0044](0044-the-rules-of-the-type-checker.md) rule 3 has no such condition for its two scripts; further the checker
+   follows as far as it can, and warns where it cannot.
 
    **The long form is wanted on a condition, and is not settled:** `if what is string { return true }` and then
    `return false`. The choice was between an error that shows the short form (A) and that it works too (B). They prefer
