@@ -504,7 +504,15 @@ export const DIAGNOSTIC_CODES = {
     DOCS.values,
   ),
 
-  TST001: entry(["parser"], "error", "Invalid tag query", DOCS.tags),
+  TST001: {
+    ...entry(["parser", "compiler"], "error", "Invalid tag query", DOCS.tags),
+    shared: {
+      parts: [
+        "a tag query that does not read as one, among them a tag name in it with another sign",
+        "the same rule with the same text for a tag name in a list of `all:`, `none:` or `any:` that the script shows, and a number there",
+      ],
+    },
+  },
   TST002: entry(["type checker"], "warning", "Tag query that matches nothing", DOCS.tags),
   TST003: entry(["compiler"], "warning", "Image keywords that are not tags", DOCS.tags),
   TST004: {

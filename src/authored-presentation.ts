@@ -41,7 +41,7 @@ type Known = (expression: Expression) => KnownValue | undefined;
 /** Whether a store into the property may only reach speakers the type check names. */
 type Reaches = (target: PropertyAccessExpression) => boolean;
 /** Which places cannot run (`WayFacts.cannotRun`), and an error there as its warning (ADR 0021 rule 1.11). */
-interface DeadCode {
+export interface DeadCode {
   readonly cannotRun: (span: SourceSpan) => boolean;
   readonly parked: (error: Diagnostic) => Diagnostic;
 }
@@ -168,7 +168,7 @@ export function knownPresentationDiagnostics(
 }
 
 /** `errors`, each inside a part of `program` that cannot run as its warning. */
-function parkedWhereDead(
+export function parkedWhereDead(
   program: Program,
   errors: readonly Diagnostic[],
   { cannotRun, parked }: DeadCode,

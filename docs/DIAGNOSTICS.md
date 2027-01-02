@@ -604,7 +604,7 @@ field ends the list before that, also inside brackets.
 
 | Code | Title | Severity | Owner |
 | --- | --- | --- | --- |
-| `TST001` | Invalid tag query | error | parser |
+| `TST001` | Invalid tag query | error | parser, compiler |
 | `TST002` | Tag query that matches nothing | warning | type checker |
 | `TST003` | Image keywords that are not tags | warning | compiler |
 | `TST004` | Tag with two different numbers | error | parser, compiler, type checker |
@@ -692,6 +692,9 @@ list index that is not a whole number. Two problems need a code each.
 - `TSV084`
   - name pass: a name in a script whose ID another name has too, or a file or folder of the package
   - compiler: each file and folder of the package whose ID another file or folder has too
+- `TST001`
+  - parser: a tag query that does not read as one, among them a tag name in it with another sign
+  - compiler: the same rule with the same text for a tag name in a list of `all:`, `none:` or `any:` that the script shows, and a number there
 - `TST004`
   - parser: a tag that a file header gives two different numbers (`conflictingTagMessage`)
   - compiler: the same rule with the same text, naming the image, for the keywords of an image
