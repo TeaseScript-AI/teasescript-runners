@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { compileProject, languageProjectOverview } from "../../src/index.js";
 import { validateInstructionPlan } from "../../src/plan/validation.js";
+import { listedNumberRule } from "../../src/tag-query.js";
 import { playContinued } from "../helpers/runtime/emitted-play.js";
 import { firstStop, saidTexts } from "../helpers/type-core/emitted-build.js";
 
@@ -284,6 +285,11 @@ test("a tag query understands an ordinary text with an ID, with a warning where 
   ] as const) {
     const query = compiled(main, project);
     assert.deepEqual(query.codes, warned ? ["TST010 main.tease"] : [], main);
+    if (warned)
+      assert.match(
+        query.told[0]!.message,
+        /If the tag is fixed and its name has this ID everywhere in the Tease, write the same name and ID in the list right here, beside any other tags, to keep finding the tag after a rename\. Leave '~q4r8s' out only to find the tag by its name alone\.$/u,
+      );
     assert.deepEqual(said(query), ["1"], main);
   }
   // One that the compile does not know is judged in play, where another ID than the picture's is another tag.
@@ -295,9 +301,77 @@ test("a tag query understands an ordinary text with an ID, with a warning where 
     [failure!.code, failure!.message],
     [
       "TSR081",
-      "'bedroom~q4r8' is not a tag. A lasting ID needs five signs after '~', each a digit or a small letter other than i, l, o and u. Put the tag's own ID back, or leave out the '~' and what stands behind it: the tag then goes by its name.",
+      "'bedroom~q4r8' is not a tag. A lasting ID needs five signs after '~', each a digit or a small letter other than i, l, o and u. Put the tag's own ID back, or leave out just '~q4r8' to go by the name alone, which can match other tags.",
     ],
   );
+});
+
+test("what is said of a tag's ID keeps the number behind it, or says that a query compares a number in a condition", () => {
+  const wrongId = (signs: string) =>
+    `A lasting ID needs five signs after '~', each a digit or a small letter other than i, l, o and u. Put the tag's own ID back, or leave out just ${signs} to go by the name alone, which can match other tags.`;
+  const ordinary = (advice: string) =>
+    `'rating~a7k2p: 4' comes from an ordinary text, which shows the lasting ID wherever the script says it. ${advice}`;
+  const compare = (rule: string) =>
+    ordinary(
+      `${rule} If the name has this ID everywhere in the Tease, keep '~a7k2p' behind it there, to find the tag after a rename too. Leave '~a7k2p' out only to find the tag by its name alone.`,
+    );
+  // (the words of the rule stand in `image-tags.test.ts`)
+  const all = listedNumberRule({ select: "list" }, "all");
+  const any = listedNumberRule({ select: "list" }, "any");
+  const none = listedNumberRule({ select: "list" }, "none");
+  const wanted = 'const wanted = "rating~a7k2p: 4"';
+  const cases: readonly (readonly [string, Project, ...string[]])[] = [
+    ['say findImages(all: ["rating~bad: 4"])', {}, `TSV083 ${wrongId("'~bad'")} ${all}`],
+    [
+      'let level = 4\nshowImage tagged none: ["rating~bad: ${level}"]',
+      {},
+      `TSV083 ${wrongId("'~bad'")} ${listedNumberRule({ select: "random" }, "none")}`,
+    ],
+    ['say findImages(all: ["rating~bad"])', {}, `TSV083 ${wrongId("'~bad'")}`],
+    ['let photo = takePhoto(tags: ["rating~bad: 4"])', {}, `TSV083 ${wrongId("'~bad'")}`],
+    ["say 1", { header: "rating~bad: 4" }, `TSV083 ${wrongId("'~bad'")}`],
+    [
+      "say 1",
+      { keywords: ["rating~bad: 4", "night~", "dusk~bad"] },
+      `TST003 Keywords of 'a.jpg' that are not tags are ignored: 'rating~bad: 4', 'night~', 'dusk~bad'. A tag uses lowercase letters a–z, digits, and hyphens, with an optional number, such as 'punishment: 4'. ${wrongId("'~bad' and '~'")}`,
+    ],
+    [
+      `${wanted}\nlet photo = takePhoto(tags: [wanted])`,
+      {},
+      `TST010 ${ordinary("If the tag is fixed and its name has this ID everywhere in the Tease, write the same name, ID and number in 'tags:' right here, beside any other tags. The photo keeps the names and numbers.")}`,
+    ],
+    // Of several texts it speaks of the one with a number.
+    [
+      'let wanted = ["night~q4r8s", "rating~a7k2p: 4"]\nsay findImages(any: wanted)',
+      {},
+      `TST010 ${compare(any)}`,
+      `TSR081 'any:' holds 'rating~a7k2p: 4'. ${any}`,
+    ],
+    [
+      'say findImages(all: "corner time,rating~a7k2p: 4".split(","))',
+      {},
+      `TST010 ${compare(all)}`,
+      "TST001 'corner time' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
+    ],
+    // No other message says it where the brackets are forgotten.
+    ['say findImages(none: "rating~a7k2p: 4")', {}, `TST010 ${compare(none)}`],
+    [
+      'function f(tag) { return findImages(all: [tag]).length }\nsay f("rating~bad: 4")',
+      {},
+      `TSR081 'rating~bad: 4' is not a tag. ${wrongId("'~bad'")} ${all}`,
+    ],
+  ];
+  for (const [main, project, ...messages] of cases) {
+    const { told, plan } = compiled(main, project);
+    const failure = plan === null ? null : firstStop(plan).session.view().failure;
+    assert.deepEqual(
+      [...told, ...(failure ? [failure] : [])]
+        .filter(({ code }) => !["TSV043", "TSV078"].includes(code))
+        .map(({ code, message }) => `${code} ${message}`),
+      messages,
+      main,
+    );
+  }
 });
 
 test("a photo taken in play keeps the names and the number of its tags, and not their IDs", () => {

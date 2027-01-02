@@ -350,8 +350,17 @@ test("tag lists and bounds are checked for their types, and runtime values are v
 });
 
 test("a malformed tag query names the accepted form", () => {
+  const quotedNumber = `Write only the name in the quotes, with its ID if it has one, then '==' and the same number, as in '"speed~q4r8s" == 2'.`;
+  const wrongId =
+    "A lasting ID needs five signs after '~', each a digit or a small letter other than i, l, o and u. Put the tag's own ID back, or leave out just '~bad' to go by the name alone, which can match other tags.";
+  const comparedTwice = `has a number in its quotes, and a comparison stands behind it. The number goes outside the quotes. Which comparison did you mean? One is, for example, '"speed" == 2'.`;
+  const joins: Record<string, string> = {
+    all: "Join several comparisons with 'and'. Tags without a number stay in 'all:'.",
+    none: "Put 'not' before each comparison, and join several with 'and'. Tags without a number stay in 'none:'.",
+    any: "The condition replaces the whole list: join all its tags with 'or', also those without a number.",
+  };
   const general = (option: string, example: string) =>
-    `Only tag names go in '${option}:'. A condition can compare a tag's number. Tag names in a condition are written out in full, for example '${example}'.`;
+    `Only tag names go in '${option}:'. Compare a number in a condition, ${example.startsWith("where:") ? "in 'where:'" : "right behind 'tagged'"}: the tag's full name in quotes, with its ID if it has one, then '==' and the same number. ${joins[option]} If there is a condition already, put both in parentheses and join them with 'and'. If a name changes, a single fixed comparison cannot stand for it: write a condition for each name. A whole condition is, for example, '${example}'.`;
   const comparedAll = general(
     "all",
     'where: ("night" or "dusk") and ("rating" == 4 and "speed" == 2)',
@@ -375,7 +384,7 @@ test("a malformed tag query names the accepted form", () => {
     ],
     [
       'showImage tagged "room-${1}"',
-      "Write a tag name in a query out in full. For computed names, use all:, none:, or any: with a list.",
+      `Only a fixed tag name goes in a condition. A number can be worked out, outside the quotes, as in '"speed" == level'. The options all:, none: and any: take computed names, but test only whether the tag is there. To compare the number of a name that changes, write a condition for each name.`,
     ],
     [
       'showImage tagged "a" + "b"',
@@ -406,6 +415,25 @@ test("a malformed tag query names the accepted form", () => {
       'say findImages(from: "images/*")',
       "Unknown option 'from'. findImages takes where:, all:, none:, and any:.",
     ],
+    ['say findImages(where: "punishment~a7k2p: 4")', quotedNumber],
+    ['say findImages(where: "punishment~bad: 4")', `${wrongId} ${quotedNumber}`],
+    [
+      'say findImages(where: "corner time: 4")',
+      `'corner time' is not a tag name: use lowercase letters a–z, digits, and hyphens. ${quotedNumber}`,
+    ],
+    ['say findImages(where: "punishment: 4" > 2)', `'punishment: 4' ${comparedTwice}`],
+    [
+      'say findImages(where: "punishment~bad: 4" > 2)',
+      `${wrongId} 'punishment~bad: 4' ${comparedTwice}`,
+    ],
+    [
+      'say findImages(all: ["corner time~a7k2p"])',
+      "'corner time' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
+    ],
+    [
+      'say findImages(where: "mood: high")',
+      "'mood: high' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
+    ],
     [
       'say findImages(all: ["bedroom", "corner time"])',
       "'corner time' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
@@ -413,6 +441,10 @@ test("a malformed tag query names the accepted form", () => {
     [
       'say findImages(all: ["mood: high"])',
       "'mood: high' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
+    ],
+    [
+      'say findImages(all: ["corner time: 4"])',
+      `'corner time' is not a tag name: use lowercase letters a–z, digits, and hyphens. ${comparedAll}`,
     ],
     [
       'say findImages(any: set["corner " + "${1 + 1}"])',
@@ -450,7 +482,10 @@ test("a malformed tag query names the accepted form", () => {
       'say findImages(where: "bedroom", none: ["punishment: 4"])',
       general("none", 'where: ("night" or "dusk") and (not "rating" == 4 and not "speed" == 2)'),
     ],
-    ['let level = 4\nsay findImages(all: ["punishment: ${level}"])', comparedAll],
+    [
+      'let level = 4\nsay findImages(all: ["punishment: ${level}"])',
+      `If a number stands behind the ':', it has to be compared. ${comparedAll}`,
+    ],
     ['say findImages(all: ["punishment~a7k2p: 4"])', comparedAll],
     ['say findImages(all: ["punishment: 4", "bedroom~q4r8s"])', comparedAll],
     ['say findScripts(all: ["punishment: 4"], from: "main.tease")', comparedAll],
@@ -482,7 +517,7 @@ test("a malformed tag query names the accepted form", () => {
     [
       'all: ["punishment" + "~bad: 4"]',
       [
-        "'punishment~bad: 4' is not a tag name. A lasting ID needs five signs after '~', each a digit or a small letter other than i, l, o and u. A name with an ID looks like 'night~q4r8s'.",
+        `'punishment~bad: 4' is not a tag name. A lasting ID needs five signs after '~', each a digit or a small letter other than i, l, o and u. A name with an ID looks like 'night~q4r8s'. ${comparedAll}`,
       ],
     ],
     [

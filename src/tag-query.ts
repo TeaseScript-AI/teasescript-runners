@@ -7,15 +7,20 @@ import type {
   TagQueryStep,
 } from "./ast.js";
 import { staticText, unwrap } from "./expression-children.js";
+import { tagIdFormMessage } from "./lasting-id.js";
 import { isList, isSet } from "./values/value-predicates.js";
 import type { SourceSpan } from "./source.js";
 import type { KnownValue } from "./static-evaluation.js";
 import {
   type NamedTag,
   readTagName,
+  readTagText,
   type Tag,
   tagNameText,
   TagLookup,
+  tagNumberIn,
+  wrongIdIn,
+  wrongNameIn,
   writtenTagName,
   type WrittenTag,
 } from "./tags.js";
@@ -93,7 +98,7 @@ export function tagPredicateSteps(
         pending.push({ node: node.right, combine: false }, { node: node.left, combine: false });
       }
     } else if (node.kind === "stringLiteral") {
-      const tag = queryTagName(node, report, recovered);
+      const tag = queryTagName(node, false, report, recovered);
       if (tag === null) return null;
       steps.push({ kind: "tag", ...tag, span: node.span });
     } else if (node.kind === "binaryExpression" && isTagComparisonOperator(node.operator)) {
@@ -107,7 +112,7 @@ export function tagPredicateSteps(
         );
         return null;
       }
-      const named = queryTagName(tag, report, recovered);
+      const named = queryTagName(tag, true, report, recovered);
       if (named === null) return null;
       steps.push({
         kind: "tagCompare",
@@ -130,9 +135,13 @@ export function tagPredicateSteps(
   return steps;
 }
 
-/** The tag that a query names, its ID as it is written: the name pass reports a wrong one. */
+/**
+ * The tag that a query names, its ID as it is written: the name pass reports a wrong one. `isCompared` says that a
+ * comparison stands behind it.
+ */
 function queryTagName(
   literal: StringLiteral,
+  isCompared: boolean,
   report: (message: string, span: SourceSpan) => void,
   recovered: (literal: StringLiteral) => boolean,
 ): NamedTag | null {
@@ -141,26 +150,77 @@ function queryTagName(
   const text = literal.form === "singleLine" ? staticText(literal) : undefined;
   if (text === undefined) {
     report(
-      "Write a tag name in a query out in full. For computed names, use all:, none:, or any: with a list.",
+      `Only a fixed tag name goes in a condition. A number can be worked out, outside the quotes, as in '"speed" == level'. The options all:, none: and any: take computed names, but test only whether the tag is there. To compare the number of a name that changes, write a condition for each name.`,
       literal.span,
     );
     return null;
   }
-  const colon = text.indexOf(":");
-  if (colon !== -1) {
-    report(
-      `Compare the tag's number instead, such as "${text.slice(0, colon).trim()}" == ${text.slice(colon + 1).trim()}.`,
-      literal.span,
-    );
+  if (tagNumberIn(text) !== null) {
+    report(quotedNumberMessage(text, isCompared), literal.span);
     return null;
   }
-  const tag = writtenTagName(text);
-  if (tag === null) report(notATagNameMessage(text), literal.span);
+  const tag = text.includes(":") ? null : writtenTagName(text);
+  if (tag === null) report(notATagNameMessage(wrongNameIn(text) ?? text), literal.span);
   return tag;
+}
+
+/** What a tag with its number in the quotes, as in `"punishment: 4"`, is told in a condition. */
+function quotedNumberMessage(text: string, isCompared: boolean): string {
+  const tag = readTagText(text);
+  // (one with an ID may bring `TST008`, so it gets no line to paste)
+  if (!isCompared && tag !== null && tag.lastingId === undefined) {
+    const [name, number] = text.split(":").map((part) => part.trim());
+    return `Compare the tag's number instead, such as "${name}" == ${number}.`;
+  }
+  const id = wrongIdIn(text);
+  const wrong =
+    id !== undefined
+      ? [tagIdFormMessage([id])]
+      : tag === null
+        ? [notATagNameMessage(wrongNameIn(text) ?? text)]
+        : [];
+  const number = isCompared
+    ? `'${text}' has a number in its quotes, and a comparison stands behind it. The number goes outside the quotes. Which comparison did you mean? One is, for example, '"speed" == 2'.`
+    : `Write only the name in the quotes, with its ID if it has one, then '==' and the same number, as in '"speed~q4r8s" == 2'.`;
+  return [...wrong, number].join(" ");
 }
 
 export function notATagNameMessage(text: string): string {
   return `'${text}' is not a tag name: use lowercase letters a–z, digits, and hyphens.`;
+}
+
+/** What stands before the condition of a query. */
+export function conditionPlace({
+  select,
+}: Pick<TagQueryExpression, "select">): "where:" | "tagged" {
+  return select === "list" ? "where:" : "tagged";
+}
+
+/** How the comparisons in place of numbers in a list join, and an example of them. */
+const COMPARED_NUMBERS = {
+  all: {
+    join: "Join several comparisons with 'and'. Tags without a number stay in 'all:'.",
+    example: '"rating" == 4 and "speed" == 2',
+  },
+  none: {
+    join: "Put 'not' before each comparison, and join several with 'and'. Tags without a number stay in 'none:'.",
+    example: 'not "rating" == 4 and not "speed" == 2',
+  },
+  any: {
+    join: "The condition replaces the whole list: join all its tags with 'or', also those without a number.",
+    example: '"beach" or "rating" == 4',
+  },
+} as const satisfies Record<TagListOption, { readonly join: string; readonly example: string }>;
+
+/** Where the number goes of a text in a list of `query`, which takes names alone (V30 §41), with a general example. */
+export function listedNumberRule(
+  query: Pick<TagQueryExpression, "select">,
+  option: TagListOption,
+): string {
+  const place = conditionPlace(query);
+  const where = place === "where:" ? "in 'where:'" : "right behind 'tagged'";
+  const { join, example } = COMPARED_NUMBERS[option];
+  return `Only tag names go in '${option}:'. Compare a number in a condition, ${where}: the tag's full name in quotes, with its ID if it has one, then '==' and the same number. ${join} If there is a condition already, put both in parentheses and join them with 'and'. If a name changes, a single fixed comparison cannot stand for it: write a condition for each name. A whole condition is, for example, '${place} ("night" or "dusk") and (${example})'.`;
 }
 
 const candidates = new WeakMap<readonly Tag[], TagLookup>();
@@ -168,17 +228,21 @@ const NO_TAGS = new TagLookup([]);
 
 /**
  * The tag that an element of a list is written as, up to a number that may be worked out, as in
- * `"punishment~a7k2p: ${level}"`; `null` for one that only has a tag as its value.
+ * `"punishment~a7k2p: ${level}"`, and whether it has one; `null` for an element that only has a tag as its value.
  */
-export function tagInElement(element: Expression): WrittenTag | null {
+export function tagInElement(
+  element: Expression,
+): (WrittenTag & { readonly hasNumber: boolean }) | null {
   const literal = unwrap(element);
   if (literal.kind !== "stringLiteral") return null;
   const [start] = literal.parts;
   const text = start?.kind === "stringText" ? start.value : "";
   const colon = text.indexOf(":");
-  if (colon === -1 && literal.parts.length > 1) return null;
+  const isWorkedOut = literal.parts.length > 1;
+  if (colon === -1 && isWorkedOut) return null;
   const tag = writtenTagName(colon === -1 ? text : text.slice(0, colon));
-  return tag && { ...tag, span: literal.span };
+  const hasNumber = isWorkedOut || tagNumberIn(text) !== null;
+  return tag && { ...tag, span: literal.span, hasNumber };
 }
 
 /**
