@@ -141,15 +141,13 @@ export function outcomeOf(
 
 /**
  * Runs Node with `command`, and ends it where it took more processor time than `seconds`. What it waits for a processor
- * on a full machine does not count, so that a slow package fails there no sooner. The signal is then `SIGXCPU`, which
- * nothing else sends.
+ * on a full machine does not count, so that a slow package fails there no sooner.
  */
 export const runNode = (command: readonly string[], seconds = PLAY_SECONDS): Ended =>
-  spawnSync(
-    "prlimit",
-    [`--cpu=${seconds}:${seconds + 5}`, "--core=0", process.execPath, ...command],
-    { encoding: "utf8", maxBuffer: 2 ** 28 },
-  );
+  spawnSync("prlimit", [`--cpu=${seconds}`, process.execPath, ...command], {
+    encoding: "utf8",
+    maxBuffer: 2 ** 28,
+  });
 
 function play(checkout: string, path: string, out: string, given: readonly string[]): Outcome {
   return outcomeOf(path, out, runNode(commandOf(checkout, path, out, given)));

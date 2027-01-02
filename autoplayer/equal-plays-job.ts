@@ -1,11 +1,10 @@
-// A job of `equal-plays.ts`: plays its pairs, each on both checkouts, and compares the reports.
-//   node equal-plays-job.js JOBS PACKS SET OUT BASE_CHECKOUT HEAD_CHECKOUT STEPS PART
-// JOBS has a line of `HASH-SEED` for each job, and PACKS hold `SET/HASH`. OUT/pairs/HASH-SEED.json is a `Pair`, there as
-// soon as that pair begins; what its plays left lies in OUT/plays, unless the reports are equal.
+// A job of `equal-plays.ts`: plays its part of the pairs, each on both checkouts, and compares the reports.
+//   node equal-plays-job.js PAIRS PACKS SET OUT BASE_CHECKOUT HEAD_CHECKOUT STEPS PART OF
+// PAIRS has a line `HASH-SEED` for each, and PACKS hold `SET/HASH`. OUT/pairs/HASH-SEED.json is a `Pair`, there as soon as
+// that pair has ended; what its plays left lies in OUT/plays, unless the reports are equal.
 import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { commandOf, type Ended, isReport, outcomeOf, PLAY_SECONDS, runNode } from "./both-sets.js";
-import type { Report } from "./report.js";
+import { commandOf, isReport, outcomeOf, runNode } from "./both-sets.js";
 import { unpack } from "./new-teases.js";
 import { publish } from "./runs.js";
 
@@ -25,22 +24,13 @@ interface Difference {
   readonly head: string;
 }
 
-type Side = "base" | "head";
 /** `refused`: the package does not compile. `failed`: the play did not end well, whatever it left. */
 type End = "played" | "refused" | "failed";
-
-/** Why a side failed. `overran`: its play was ended at the limit of processor time. `cut`: the job ended before it did. */
-interface Failure {
-  readonly kind: "ended" | "overran" | "cut";
-  readonly why: string;
-}
 
 /** One package with one seed, played on both checkouts. */
 export interface Pair {
   readonly base: End;
   readonly head: End;
-  /** Of each side that failed; a result from before #9838 has none. */
-  readonly failures?: Readonly<Partial<Record<Side, Failure>>>;
   /** Where both played: how many values differ in each field of the report, and the first of them. */
   readonly fields: Readonly<Record<string, number>>;
   readonly first: readonly Difference[];
@@ -63,44 +53,6 @@ function* differencesOf(base: unknown, head: unknown, path = ""): Generator<Diff
   yield { path, base: text(base), head: text(head) };
 }
 
-/** How one side of a pair came out. */
-interface Played {
-  readonly end: End;
-  readonly failure?: Failure;
-  readonly report: Report | null;
-}
-const failed = (kind: Failure["kind"], why: string): Played => ({
-  end: "failed",
-  failure: { kind, why },
-  report: null,
-});
-const PLAYING = failed("cut", "its job ended during the play");
-const NOT_BEGUN = failed("cut", "not begun");
-
-/** How a play without a sound end came to it; what it printed can hold text of the Tease, and stays in OUT/plays. */
-const unsound = ({ status, signal }: Ended): Played =>
-  signal === "SIGXCPU"
-    ? failed("overran", `over ${PLAY_SECONDS} s of processor time`)
-    : failed("ended", signal ?? (status === 0 ? "no report" : `exit ${status}`));
-
-function pairOf(base: Played, head: Played): Pair {
-  const fields: Record<string, number> = {};
-  const first: Difference[] = [];
-  if (base.report !== null && head.report !== null)
-    for (const each of differencesOf(base.report, head.report)) {
-      const [field] = each.path.split(/[.[]/u);
-      fields[field!] = (fields[field!] ?? 0) + 1;
-      if (first.length < KEPT) first.push(each);
-    }
-  const failures = {
-    ...(base.failure && { base: base.failure }),
-    ...(head.failure && { head: head.failure }),
-  };
-  const ends = { base: base.end, head: head.end, fields, first };
-  return base.failure || head.failure ? { ...ends, failures } : ends;
-}
-
-/** Plays one pair and publishes what came of it: before each play what stands if the job ends during that. */
 export function playPair(
   hash: string,
   seed: number,
@@ -109,43 +61,46 @@ export function playPair(
   checkouts: Readonly<Record<"base" | "head", string>>,
   options: readonly string[],
 ): Pair {
-  const name = `${hash}-${seed}`;
-  const left = join(out, "plays", name);
-  const tell = (base: Played, head: Played): Pair => {
-    const pair = pairOf(base, head);
-    publish(out, "pairs", name, pair);
-    return pair;
-  };
-  const play = (side: Side): Played => {
+  const left = join(out, "plays", `${hash}-${seed}`);
+  const [base, head] = (["base", "head"] as const).map((side) => {
     const [path, to] = [join(packages, hash), join(left, side)];
-    const given = commandOf(checkouts[side], path, to, [...options, "--seed", String(seed)]);
-    const ended = runNode(["--import", STANDS_STILL, ...given]);
-    const outcome = outcomeOf(path, to, ended);
-    if (outcome === null) return unsound(ended);
-    return isReport(outcome)
-      ? { end: "played", report: outcome }
-      : { end: "refused", report: null };
-  };
-  tell(PLAYING, NOT_BEGUN);
-  const base = play("base");
-  tell(base, PLAYING);
-  const pair = tell(base, play("head"));
-  if (pair.base === "played" && pair.head === "played" && pair.first.length === 0)
-    rmSync(left, { recursive: true });
-  return pair;
+    const play = commandOf(checkouts[side], path, to, [...options, "--seed", String(seed)]);
+    const outcome = outcomeOf(path, to, runNode(["--import", STANDS_STILL, ...play]));
+    const end: End = isReport(outcome) ? "played" : outcome === null ? "failed" : "refused";
+    return { end, report: isReport(outcome) ? outcome : null };
+  });
+  const fields: Record<string, number> = {};
+  const first: Difference[] = [];
+  if (base!.report !== null && head!.report !== null) {
+    for (const each of differencesOf(base!.report, head!.report)) {
+      const [field] = each.path.split(/[.[]/u);
+      fields[field!] = (fields[field!] ?? 0) + 1;
+      if (first.length < KEPT) first.push(each);
+    }
+    if (first.length === 0) rmSync(left, { recursive: true });
+  }
+  return { base: base!.end, head: head!.end, fields, first };
 }
 
 if (import.meta.main) {
-  const [jobs, packs, set, out, base, head, steps, part] = process.argv.slice(2);
+  const [pairs, packs, set, out, base, head, steps, part, of] = process.argv.slice(2);
   const scratch = process.env.SX_SCRATCH ?? out!;
   const options = ["--steps", steps!, "--cache", join(scratch, "cache")];
-  const names = readFileSync(jobs!, "utf8").split("\n")[Number(part)]!.split(" ");
+  const all = readFileSync(pairs!, "utf8").trim().split("\n");
+  // The pairs of one package stand together, so that a job mostly compiles it once.
+  const from = (index: number): number => Math.floor((index * all.length) / Number(of));
   const checkouts = { base: base!, head: head! };
+  const names = all.slice(from(Number(part)), from(Number(part) + 1));
   const packages = join(scratch, "packages");
   const hashes = names.map((name) => name.split("-")[0]!);
   unpack(packs!, hashes, packages);
   for (const [index, name] of names.entries()) {
     const [, seed] = name.split("-");
-    playPair(hashes[index]!, Number(seed), join(packages, set!), out!, checkouts, options);
+    publish(
+      out!,
+      "pairs",
+      name,
+      playPair(hashes[index]!, Number(seed), join(packages, set!), out!, checkouts, options),
+    );
   }
 }

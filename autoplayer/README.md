@@ -123,14 +123,7 @@ node autoplayer/equal-plays.ts converted-SET --owner NAME --base COMMIT --steps 
 
 - **It asks each play for the same number of steps,** with both seeds and a clock that stands still, and compares the two
   reports field by field. Every pair of plays is told once: equal, different, not compiling, failed or without a result.
-  One that failed is told with its side and the reason: over its processor time, its exit or signal, no report, its job
-  ended during the play, or not begun. The command succeeds only if the run is whole, some pairs are equal, and the others compile on
-  neither side.
-- **A play that does not end costs no other pair its result.** Each pair that lacks a sound result has its turn in a call,
-  whatever it had before: what stood behind a play that ended the job is played again, and that play in a job of its own,
-  once. A call made again while an earlier call's job for one pair is still open may play that pair one time more than
-  needed; it never tells a wrong result. Where a call ends before a pair had its turn, as when its wait runs out, a
-  failure from before it is told as such.
+  The command succeeds only if the run is whole, some pairs are equal, and the others compile on neither side.
 - **It shows equal reports and nothing of time.** `compare-plays.ts` ends its plays by time, so that two versions of
   different speed play different stretches and their reports cannot be held against each other.
 - **The same command goes on where it stopped,** from a checkout at the same commit: it waits for its jobs that still run,
