@@ -176,22 +176,88 @@ test("an issue or pull request's own address settles only the entry Filed as #N 
     assert.deepEqual(await codes(text, address), ["address-unresolved"], address);
 });
 
-test("render.mjs prints the brief of fields that pass, each refusal of fields that do not, and stops at a silent forge", async () => {
-  const rendering = async (fields, forge = newForge(), token = FORGE_ENV.FORGEJO_TOKEN) => {
-    const stdout = output();
-    const stderr = output();
-    const env = { ...FORGE_ENV, FORGEJO_TOKEN: token, HOME };
-    const readText = () => JSON.stringify(fields);
-    const status = await run({
-      argv: ["f.json"],
-      env,
-      stdout,
-      stderr,
-      fetch: forge.fetch,
-      readText,
+/** `render.mjs`'s run on `fields` and the arguments `more`, with `files` (text by absolute path) beside them. */
+async function rendering(
+  fields,
+  { forge = newForge(), token = FORGE_ENV.FORGEJO_TOKEN, more = [], files = {} } = {},
+) {
+  const stdout = output();
+  const stderr = output();
+  const texts = { "f.json": JSON.stringify(fields), ...files };
+  const status = await run({
+    argv: ["f.json", ...more],
+    env: { ...FORGE_ENV, FORGEJO_TOKEN: token, HOME },
+    stdout,
+    stderr,
+    fetch: forge.fetch,
+    readText: (path) => {
+      if (!Object.hasOwn(texts, path)) throw new Error(`no such file: ${path}`);
+      return texts[path];
+    },
+  });
+  return { status, stdout: stdout.text, stderr: stderr.text };
+}
+
+test("a first review round and a final review start only with the builder's answer, which the brief never names", async () => {
+  const first = { ...FIELDS, role: "round reviewer", deliver: "review round comment" };
+  const last = { ...FIELDS, role: "final reviewer", deliver: "final review comment" };
+  const answer = `${HOME}/work/evidence/answer.md`;
+  const given = (text) => ({ more: ["--answer", answer], files: { [answer]: text } });
+  for (const [fields, text] of [
+    [first, "Nothing.\nProfile: none, it works on no input\n"],
+    [first, "Nothing.\n- **Profile:** /tmp/profile.txt\n"],
+    [last, "Nothing.\n"],
+    // (an evidence folder whose name the file's begins with)
+    [{ ...last, evidence: "~/work/evidence/answer" }, "Nothing.\n"],
+  ])
+    assert.deepEqual(await rendering(fields, given(text)), {
+      status: 0,
+      stdout: `${render(fields, config)}\n`,
+      stderr: "",
     });
-    return { status, stdout: stdout.text, stderr: stderr.text };
+  for (const [why, fields, call] of [
+    ["is missing", first],
+    ["is missing", last],
+    ["cannot be read", first, { more: ["--answer", answer] }],
+    ["is empty", last, given(" \n")],
+    ['no line "Profile:"', first, given("Nothing.\n**Profile:**\n")],
+    ["is in the evidence folder", last, { more: ["--answer", `${FIELDS.evidence}answer.md`] }],
+  ]) {
+    const { status, stdout, stderr } = await rendering(fields, call);
+    assert.deepEqual([status, stdout], [1, ""], why);
+    assert.match(stderr, /^answer: /u);
+    assert.ok(stderr.includes(why), stderr);
+    assert.ok(stderr.includes("With what you know now, if you had not started yet"), stderr);
+  }
+  for (const more of [["--answer"], ["answer.md"], ["--answer", answer, "x"]])
+    assert.equal((await rendering(first, { more })).status, 2, more.join(" "));
+  // (asked nothing: a later round, whether the earlier is a comment or a review; an issue; any other review)
+  const round = {
+    on: 7,
+    body: "Review round 1 (Opus 5.6, 0123456789): approve",
+    state: "COMMENT",
+    submitted_at: "2027-01-02T10:00:00Z",
   };
+  const pulls = [{ number: 7, title: "A pull" }];
+  for (const posted of [
+    {
+      comments: [
+        { id: 20000, on: 7, body: "x" },
+        { id: 20001, ...round },
+      ],
+    },
+    { comments: [{ id: 20000, on: 7, body: "x" }], reviews: [{ id: 905, ...round }] },
+  ])
+    assert.equal((await rendering(first, { forge: fakeForge({ pulls, ...posted }) })).status, 0);
+  for (const other of [
+    { item: 8 },
+    { deliver: "design report" },
+    { role: "test reviewer", deliver: "test review" },
+  ])
+    assert.equal((await rendering({ ...first, ...other })).status, 0, JSON.stringify(other));
+});
+
+test("render.mjs prints the brief of fields that pass, each refusal of fields that do not, and stops at a silent forge", async () => {
   assert.deepEqual(await rendering(FIELDS), {
     status: 0,
     stdout: `${render(FIELDS, config)}\n`,
@@ -219,9 +285,9 @@ test("render.mjs prints the brief of fields that pass, each refusal of fields th
     "item-unresolved",
   );
   const down = { fetch: async () => new Response("{}", { status: 503 }) };
-  assert.equal((await rendering(FIELDS, down)).status, 2);
+  assert.equal((await rendering(FIELDS, { forge: down })).status, 2);
   // (without the token: no brief, and a line saying why it needs one)
-  const noToken = await rendering(FIELDS, newForge(), "");
+  const noToken = await rendering(FIELDS, { token: "" });
   assert.deepEqual([noToken.status, noToken.stdout], [2, ""]);
   assert.match(
     noToken.stderr,

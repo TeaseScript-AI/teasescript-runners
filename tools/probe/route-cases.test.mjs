@@ -30,6 +30,16 @@ test("probe --route gives each compile a case's work limit, else --work-limit's,
   assert.deepEqual(compileOptionsFor(other, [{}], [], undefined), { globals: [] });
 });
 
+test("a case's advice has a regex with a group, a text to replace and a place for what the message says", () => {
+  const advice = { says: "such as (.*)", from: "a", to: "{}" };
+  const read = (given) =>
+    caseList(JSON.stringify([{ name: "a", source: "exit\n", advice: given }]), fail);
+  assert.deepEqual(read(advice)[0].advice, advice);
+  const says = ["such as", "(", "(a)?|\\"].map((each) => ({ says: each }));
+  for (const wrong of [...says, { from: "" }, { to: "b" }, { at: 1 }])
+    assert.throws(() => read({ ...advice, ...wrong }), /case 0: advice is \{ "says"/u);
+});
+
 test("probe --route refuses a work limit that is no whole number from 1, in a case or as --work-limit", () => {
   for (const workLimit of [0, 2.5, "100"])
     assert.throws(
