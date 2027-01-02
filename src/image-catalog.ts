@@ -1,7 +1,7 @@
 import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import type { ProjectDiagnostic } from "./compiler.js";
 import { DiagnosticSeverity, packageFileDiagnostic } from "./diagnostics.js";
-import { lastingIdOf, tagIdFormMessage } from "./lasting-id.js";
+import { lastingIdOf, TAG_ID_FORM_MESSAGE } from "./lasting-id.js";
 import type { Named, PackageNames } from "./package-names.js";
 import type { PlanImage } from "./plan/model.js";
 import { packageAssetPathProblem, type ReadPath } from "./project-paths.js";
@@ -10,9 +10,9 @@ import {
   collectTags,
   CONFLICTING_TAG_CODE,
   conflictingTagMessage,
+  isTagWithWrongId,
   readTagText,
   type Tag,
-  wrongIdIn,
 } from "./tags.js";
 
 /** A package image by its path, with the keywords a host read from its XMP metadata (ADR 0023). */
@@ -114,13 +114,12 @@ export function imageCatalog(
     }
     const ignored = read.flatMap(({ keyword, tag }) => (tag === null ? keyword : []));
     if (ignored.length > 0) {
-      const wrongIds = [...new Set(ignored.flatMap((keyword) => wrongIdIn(keyword) ?? []))];
       diagnostics.push(
         packageFileDiagnostic(
           path,
           DiagnosticSeverity.Warning,
           imageDiagnosticCode.ignoredKeywords,
-          `Keywords of '${name}' that are not tags are ignored: ${ignored.map((keyword) => `'${keyword}'`).join(", ")}. A tag uses lowercase letters a–z, digits, and hyphens, with an optional number, such as 'punishment: 4'.${wrongIds.length > 0 ? ` ${tagIdFormMessage(wrongIds)}` : ""}`,
+          `Keywords of '${name}' that are not tags are ignored: ${ignored.map((keyword) => `'${keyword}'`).join(", ")}. A tag uses lowercase letters a–z, digits, and hyphens, with an optional number, such as 'punishment: 4'.${ignored.some(isTagWithWrongId) ? ` ${TAG_ID_FORM_MESSAGE}` : ""}`,
         ),
       );
     }
