@@ -58,6 +58,17 @@ export function readTagName(text: string): NamedTag | null {
   return tag === null || hasWrongId(tag) ? null : tag;
 }
 
+/**
+ * Whether a text can be a tag name by the `parts` of it that are known, with any text for each `undefined`: no sign that no
+ * name has, no space between two known signs, and something before the `~`.
+ */
+export function mayBeTagName(parts: readonly (string | undefined)[]): boolean {
+  return (
+    /^[A-Za-z0-9-]*(?:~[0-9a-z]*)?$/u.test(parts.join("").trim()) &&
+    parts[0]?.trimStart().startsWith("~") !== true
+  );
+}
+
 /** A tag's name as a script writes it, with its ID. */
 export function tagNameText({ name, lastingId }: NamedTag): string {
   return lastingId === undefined ? name : `${name}~${lastingId}`;
