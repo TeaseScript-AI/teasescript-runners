@@ -673,7 +673,7 @@ test("the Stage images to load ahead are the script's image paths and its tag qu
         path: "main.tease",
         source: [
           'showImage "images/hall.jpg"',
-          'showImage tagged "bedroom", "punishment" > 3',
+          'showImage tagged "bedroom~q4r8s", "punishment" > 3',
           'let name = "images/" + "attic.jpg"',
           "showImage name",
           'showImage "images/hall.jpg"',
@@ -684,11 +684,12 @@ test("the Stage images to load ahead are the script's image paths and its tag qu
     ],
     images: [
       { path: "images/attic.jpg", keywords: [] },
-      { path: "images/bedroom-soft.jpg", keywords: ["bedroom", "punishment: 1"] },
+      { path: "images/bedroom-soft.jpg", keywords: ["boudoir~q4r8s", "punishment: 1"] },
       { path: "images/garden.jpg", keywords: ["outdoor"] },
       { path: "images/hall.jpg", keywords: ["hall"] },
     ],
   });
-  // The comparison is read when the script runs, so the soft bedroom may be the pick; the computed attic is not known.
+  // The comparison is read when the script runs, so the soft bedroom, which has the tag under another name, is loaded too;
+  // the computed attic is not known.
   assert.deepEqual(playerRuntimeStageImages(plan!), ["images/hall.jpg", "images/bedroom-soft.jpg"]);
 });

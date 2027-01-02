@@ -34,6 +34,7 @@ src/compiler/lowering/fixed-values.ts
 src/compiler/lowering/interactions.ts
 src/compiler/lowering/say.ts
 src/compiler/lowering/tested-paths.ts
+src/compiler/ordinary-tag-texts.ts
 src/compiler/project-flow.ts
 src/compiler/statement-facts.ts
 src/constant-rules.ts
@@ -228,6 +229,7 @@ src/semantic/path-ids.ts
 src/semantic/project-names.ts
 src/semantic/scope.ts
 src/semantic/start-values.ts
+src/semantic/tag-ids.ts
 src/semantic/transfers.ts
 src/semantic/unknown-names.ts
 src/short-circuit-warnings.ts

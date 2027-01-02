@@ -525,6 +525,30 @@ export const DIAGNOSTIC_CODES = {
   TST005: entry(["type checker"], "error", "Invalid tag", DOCS.tags),
   TST006: entry(["type checker"], "error", "Invalid `from:` of a tag query", DOCS.tags),
   TST007: entry(["compiler"], "warning", "Image tags that could not be read", DOCS.tags),
+  TST008: {
+    ...entry(["name pass", "compiler"], "error", "Two lasting IDs on tags of one name", DOCS.tags),
+    shared: {
+      parts: [
+        "a tag in a script whose name has another ID before it, in a script or a picture",
+        "the same rule with the same text, naming both pictures, for the keywords of an image",
+      ],
+    },
+  },
+  TST009: {
+    ...entry(
+      ["name pass", "compiler"],
+      "warning",
+      "One lasting ID on tags of two names",
+      DOCS.tags,
+    ),
+    shared: {
+      parts: [
+        "a tag in a script whose ID has another name before it, in a script or a picture",
+        "the same rule with the same text, naming both pictures, for the keywords of an image",
+      ],
+    },
+  },
+  TST010: entry(["compiler"], "warning", "Lasting ID of a tag in an ordinary text", DOCS.tags),
 
   TSC001: entry(["parser"], "error", "Literal that is not finite", DOCS.compiler),
   TSC002: entry(["plan validation"], "error", "Malformed instruction plan", DOCS.compiler),

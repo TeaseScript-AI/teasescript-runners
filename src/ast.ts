@@ -7,8 +7,8 @@ export interface Program {
   readonly kind: "program";
   readonly statements: readonly Statement[];
   /**
-   * What its text has behind a word and a `~`, right or not and in the header too, in the order of the text. Empty in a
-   * program that no text was parsed for.
+   * What its text has behind a word and a `~`, right or not and in the header too, but for the header's tags, in the
+   * order of the text. Empty in a program that no text was parsed for.
    */
   readonly lastingIds: readonly WrittenLastingId[];
   /** The enums of the file, absent where it has none. They run nothing and hold in the whole file, so no `Statement`. */
@@ -406,12 +406,19 @@ export interface TagQueryExpression {
 }
 
 export type TagQueryStep =
-  /** `"bedroom"`: whether the candidate has the tag. */
-  | { readonly kind: "tag"; readonly name: string; readonly span: SourceSpan }
+  /** `"bedroom"`: whether the candidate has the tag. `lastingId` is what stands behind its `~`, right or not. */
+  | {
+      readonly kind: "tag";
+      readonly name: string;
+      readonly lastingId?: string;
+      readonly span: SourceSpan;
+    }
   /** `"punishment" > minimum`: compares the tag's number; false when the candidate has no number for it. */
   | {
       readonly kind: "tagCompare";
       readonly name: string;
+      readonly lastingId?: string;
+      readonly nameSpan: SourceSpan;
       readonly operator: TagComparisonOperator;
       readonly bound: Expression;
       readonly span: SourceSpan;

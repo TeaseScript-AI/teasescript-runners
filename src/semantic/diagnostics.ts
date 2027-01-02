@@ -38,6 +38,7 @@ export const semanticCode = {
   lastingIdPlace: "TSV093",
   lastingIdForm: "TSV083",
   lastingIdTwice: "TSV084",
+  tagWithTwoIds: "TST008",
   unknownEntry: "TSV085",
   changingEnum: "TSV086",
   foreignForm: FOREIGN_FORM_CODE,

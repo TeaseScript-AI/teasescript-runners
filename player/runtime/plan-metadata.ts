@@ -1,5 +1,5 @@
 import type { InstructionPlan } from "../../src/plan/model.js";
-import { evaluateTagSteps } from "../../src/tag-query.js";
+import { candidateTags, evaluateTagSteps } from "../../src/tag-query.js";
 import type { PlayNeeds } from "./play-needs.js";
 
 export function playNeeds(plan: InstructionPlan): PlayNeeds {
@@ -23,9 +23,9 @@ export function playerRuntimeStageImages(plan: InstructionPlan): readonly string
     if (image.kind === "literal" && typeof image.value === "string") paths.add(image.value);
     if (image.kind !== "tagQuery" || image.catalog !== "images") continue;
     for (const candidate of plan.images) {
-      const tags = new Set(candidate.tags.map((tag) => tag.name));
+      const tags = candidateTags(candidate.tags);
       const picks = evaluateTagSteps(image.steps, (step) =>
-        step.kind === "tag" ? tags.has(step.name) : null,
+        step.kind === "tag" ? tags.find(step) !== undefined : null,
       );
       if (picks !== false) paths.add(candidate.path);
     }

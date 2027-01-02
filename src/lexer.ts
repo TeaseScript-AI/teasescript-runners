@@ -172,6 +172,10 @@ class Lexer implements HeaderLexer {
     return this.#tokens;
   }
 
+  public textAt({ start, end }: SourceSpan): string {
+    return this.source.slice(start.offset, end.offset);
+  }
+
   public token(index: number): Token {
     while (this.#tokens.length <= index && this.#tokens.at(-1)?.kind !== TokenKind.EndOfFile) {
       if (this.#isAtEnd()) this.#emitEmptyToken(TokenKind.EndOfFile);
