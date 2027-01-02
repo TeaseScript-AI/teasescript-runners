@@ -4,10 +4,9 @@
 // from `dist/tests/helpers/`, so that the tool and those tests share one definition.
 //
 // A case file is a JSON array of cases `{ "name", "source" | "files": [{ "path", "source" }], "images"?, "inputs"?,
-// "globals"?, "hostFunctions"?, "workLimit"?, "axes"?, "advice"? }`, a lone `source` being `main.tease`; `axes`, the
-// case's place on named axes, `{ AXIS: "value" }`, each name without `,` or `:`, which `probe.mjs --matrix` lays an
-// output out by (`probe/matrix.mjs`' header), and `advice`, how `probe.mjs --follow` puts a part of a line in
-// (`probe/follow.mjs`' header), neither of which the route reads; `globals`, host globals' names it declares
+// "globals"?, "hostFunctions"?, "workLimit"?, "axes"? }`, a lone `source` being `main.tease`; `axes`, the case's place on named axes,
+// `{ AXIS: "value" }`, each name without `,` or `:`, which `probe.mjs --matrix` lays an output out by
+// (`probe/matrix.mjs`' header) and the route does not read; `globals`, host globals' names it declares
 // without a value (as the listed run writes its cases, #6730); `images`, the package's images with their tags, `[{
 // "path", "keywords": ["bedroom", "punishment: 4"] }]` (the compiler's `ProjectImageFile`), is given to each compile;
 // `hostFunctions`, `{ NAME: "argument" | { "value": value } }`, host functions, each call of which returns its first

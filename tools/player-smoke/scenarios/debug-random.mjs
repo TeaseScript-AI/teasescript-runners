@@ -507,10 +507,8 @@ const DESCRIPTION = (dialog) =>
   `(() => { const id = ${query(dialog)}?.getAttribute('aria-describedby'); return (id && document.getElementById(id)?.textContent) ?? null; })()`;
 /** Unfolds and folds the path in `scope`, the dialog described by `description` as it is unfolded. */
 async function unfoldsAndFolds(cdp, scope, expected, description, what) {
-  // The path measures itself before it shows its reveal, which can be after the code under it shows (#9837).
-  await waitFor(cdp, shows(REVEAL(scope)), 4_000, `${what}'s reveal`);
   same(
-    await value(cdp, `${query(REVEAL(scope))}?.getAttribute('aria-label')`),
+    await value(cdp, `${query(REVEAL(scope))}?.getAttribute('aria-label') ?? null`),
     expected.join(" / "),
     `${what}: the reveal's name`,
   );
@@ -601,15 +599,6 @@ export async function debugRandomSitesScenario(cdp, origin) {
     await removeInitScript(cdp, recorder);
   }
 }
-/** The outcome that the Sites part says at its draw `turn`, once it has said it. */
-async function siteSaid(cdp, turn) {
-  const row = `${ROWS}.find((row) => row.includes('site ${turn}: '))`;
-  await waitFor(cdp, `!!${row}`, 8_000, `site ${turn}`);
-  const said = await value(cdp, row);
-  const outcome = /site \d+: (\d)/.exec(said)?.[1];
-  if (outcome === undefined) throw new Error(`Draw ${turn} said no outcome: ${said}`);
-  return outcome;
-}
 async function sitesDrawn(cdp, origin) {
   await debugRoom(cdp, origin);
   await chooseOutcomes(cdp);
@@ -621,8 +610,19 @@ async function sitesDrawn(cdp, origin) {
   const taken = [];
   for (const turn of [2, 3]) {
     await choose(cdp, "Again");
-    taken.push(await siteSaid(cdp, turn));
+    await waitFor(
+      cdp,
+      `${ROWS}.some((row) => row.includes('site ${turn}: '))`,
+      8_000,
+      `site ${turn}`,
+    );
     same(await value(cdp, shows(PICKER)), false, `Draw ${turn} asks nothing`);
+    taken.push(
+      await value(
+        cdp,
+        `/site ${turn}: (\\d)/.exec(${ROWS}.find((row) => row.includes('site ${turn}: ')))[1]`,
+      ),
+    );
   }
   same(taken.sort(), ["2", "3"], "Prefer untried takes the outcomes not taken yet");
   await openPanel(cdp);
@@ -670,7 +670,10 @@ async function sitesDrawn(cdp, origin) {
     "untried",
     "Least tried's request",
   );
-  const fifth = await siteSaid(cdp, 5);
+  const fifth = await value(
+    cdp,
+    `/site 5: (\\d)/.exec(${ROWS}.find((row) => row.includes('site 5: ')) ?? '')?.[1] ?? null`,
+  );
   if (fifth !== "2" && fifth !== "3") throw new Error(`Least tried took ${fifth}`);
   await choose(cdp, "Again");
   await picker(cdp, "randomInteger");
@@ -697,7 +700,7 @@ async function sitesDrawn(cdp, origin) {
   await setNext(cdp, "random");
   await answer(cdp, "natural");
   await choose(cdp, "Again");
-  await siteSaid(cdp, 7);
+  await waitFor(cdp, `${ROWS}.some((row) => row.includes('site 7: '))`, 8_000, "site 7");
   same(await value(cdp, shows(PICKER)), false, "Next time Random asks nothing");
   await openPanel(cdp);
   same(await value(cdp, SITES), ["main.tease:28:20 · Random"], "The sites' list");
