@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 123; // #9811
+export const INSTRUCTION_PLAN_VERSION = 122; // #9772
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -71,9 +71,8 @@ export interface StorageTypePlan {
  * and handlers. Locations inside the block are offsets in this file's source.
  */
 export interface PlanFile {
-  /** Path relative to the package root, with `/` between folders, as scripts write it: without lasting IDs. */
+  /** Path relative to the package root, with `/` between folders. */
   readonly path: string;
-  readonly lastingId?: string;
   readonly sourceSpan: PlanSourceLocation;
   readonly startInstruction: number;
   /** Where a `goto` or `call` that names the file without a label starts it. */
@@ -101,9 +100,8 @@ export interface PlanLabel {
 
 /** A package image and its tags, generated from the image's XMP keywords. */
 export interface PlanImage {
-  /** As {@link PlanFile.path}. */
+  /** Path relative to the package root, with `/` between folders. */
   readonly path: string;
-  readonly lastingId?: string;
   /** Each tag name once, in name order. */
   readonly tags: readonly PlanTag[];
 }

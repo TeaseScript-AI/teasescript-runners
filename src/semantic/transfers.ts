@@ -13,6 +13,7 @@ import {
   globMatches,
   globMayReach,
   isPathGlob,
+  liesIn,
   packageGlobProblem,
   packagePathProblem,
 } from "../project-paths.js";
@@ -22,9 +23,7 @@ import { staticNumber } from "../static-number.js";
 import { mayMatchTags } from "../tag-query.js";
 import { semanticCode } from "./diagnostics.js";
 import { staticText, unwrap } from "../expression-children.js";
-import { unreadableAt } from "../package-names.js";
 import { interpolatedTexts } from "./expressions.js";
-import { reportIdInFilePath } from "./path-ids.js";
 import type { SemanticScope } from "./scope.js";
 import {
   PART_THAT_COMES_BACK,
@@ -46,15 +45,14 @@ function fileLabelMessage(
 ): string {
   const named = label === null ? "a label" : `label '${label}'`;
   const after = label === null ? "the label" : `'${label}'`;
+  const transfer = keyword === "goto" ? "'goto'" : "call";
   if (keyword === null)
     return `A file is always entered at its top, so 'script(...)' takes no 'label:'. Put the part after ${after} in a file of its own and name that file in 'script(...)'.`;
-  if (path === null) {
-    const transfer = keyword === "goto" ? "'goto'" : "call";
+  if (path === null)
     return `A ${transfer} starts the file it picks at its top, so it cannot go to ${named}. Put the part after ${after} in a file of its own and ${transfer} that file.`;
-  }
   return keyword === "call"
     ? `A call starts '${path}' at its top, so it cannot go to ${named}. Put the part after ${after} in a file of its own and call that file, or in a global function.`
-    : `A 'goto' to '${path}' starts it at its top, so it cannot go to ${named}. Leave ${after} out to start at the top, or put the part after ${after} in a file of its own and 'goto' that file.`;
+    : `A 'goto' to '${path}' starts it at its top, so it cannot go to ${named}. Write 'goto "${path}"', or put the part after ${after} in a file of its own and 'goto' that file.`;
 }
 
 /**
@@ -115,8 +113,8 @@ export function validateTransferTarget(
     );
     return false;
   }
-  if (reportWrittenPath(validator, target.path, target.pathSpan)) return false;
   if (!validator.project.labels.has(target.path)) {
+    if (reportUnreadableFiles(validator, target.path, target.pathSpan)) return false;
     const asked = fileQuestion(validator, target.path, transfer);
     validator.missing.set(target, { what: "file", name: target.path, asked, target, statement });
     return false;
@@ -166,11 +164,12 @@ export function validateScriptReference(
   if (
     !isPathGlob(path) &&
     pathProblem === null &&
-    reportWrittenPath(validator, path, pathArgument.span)
+    !validator.project.labels.has(path) &&
+    reportUnreadableFiles(validator, path, pathArgument.span)
   )
     return;
   const problem = isPathGlob(path)
-    ? "A glob cannot be inside script(...), which takes the path of one file. To pick a random file, write the glob directly behind 'call' or 'goto', without script(...)."
+    ? `A glob cannot be inside script(...). To pick a random file, write ${transfer === "callFileStatement" ? "call" : "goto"} ${JSON.stringify(path)} directly.`
     : pathProblem !== null || !validator.project.labels.has(path)
       ? unknownFileMessage(validator, path, pathProblem, transfer, false)
       : transfer === "gotoStatement" && validator.project.declarationsOnly.has(path)
@@ -203,7 +202,8 @@ function validateGlobTarget(validator: SemanticValidator, target: FileTarget): b
     );
     return false;
   }
-  if (reportWrittenPath(validator, target.path, target.pathSpan)) return false;
+  // A file the host could not load would be skipped silently.
+  if (reportUnreadableFiles(validator, target.path, target.pathSpan)) return false;
   const matches = globMatches(target.path, validator.project.labels.keys());
   const runnable = matches.filter((path) => !validator.project.declarationsOnly.has(path));
   if (runnable.length > 0) {
@@ -221,19 +221,6 @@ function validateGlobTarget(validator: SemanticValidator, target: FileTarget): b
 }
 
 /**
- * Reports what is wrong with a path or glob of script files that is written out, whatever it finds: a file or folder in
- * its way that the host could not load, which may hold another file of the name, and a lasting ID. Returns whether it did.
- */
-export function reportWrittenPath(
-  validator: SemanticValidator,
-  path: string,
-  span: SourceSpan,
-): boolean {
-  const unreadable = reportUnreadableFiles(validator, path, span, isPathGlob(path));
-  return reportIdInFilePath(validator, path, span) || unreadable;
-}
-
-/**
  * Reports each file or folder that the host could not load which `path`, written out, names, or may name a file in
  * (TSC011, #595), as a glob when `glob`, with the host's reason as the message. Returns whether it named one.
  */
@@ -241,17 +228,16 @@ export function reportUnreadableFiles(
   validator: SemanticValidator,
   path: string,
   span: SourceSpan,
-  glob: boolean,
+  glob = isPathGlob(path),
 ): boolean {
-  const { packaged } = validator.project;
-  const files = glob
-    ? packaged.unreadable.filter((file) => globMayReach(path, file))
-    : unreadableAt(packaged, path);
-  for (const file of files) {
-    validator.unreadableNamed.add(file);
+  let named = false;
+  for (const file of validator.project.unreadable) {
+    if (!(glob ? globMayReach(path, file) : liesIn(path, file))) continue;
+    named = true;
+    validator.unreadableNamed.add(file.path);
     validator.report(semanticCode.unreadableFile, file.reason, span);
   }
-  return files.length > 0;
+  return named;
 }
 
 /**

@@ -85,14 +85,6 @@ async function played(
   return { script, report, wrong: wrongWays(report, script, sources, plays), plays };
 }
 
-test("a file with a lasting ID in its name is read by the name a script calls it", async () => {
-  const folder = mkdtempSync(join(root, "named-"));
-  writeFileSync(join(folder, "main.tease"), 'call "corner.tease"\nexit\n');
-  writeFileSync(join(folder, "corner~9c2ex.tease"), 'say "In the corner."\nend\n');
-  const { wording } = await loadScript(folder, join(root, "cache"));
-  assert.equal(wording.part("corner.tease", 4, 20), '"In the corner."');
-});
-
 /**
  * The report of the first play of `lines` that finds something: a watch looks only now and then, so luck decides. The
  * checker accepts it.

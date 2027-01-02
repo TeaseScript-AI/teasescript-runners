@@ -485,15 +485,7 @@ export const DIAGNOSTIC_CODES = {
   ),
   TSV082: entry(["name pass"], "warning", "Scene that is not there yet", DOCS.values),
   TSV083: entry(["name pass"], "error", "Signs behind `~` that are no lasting ID", DOCS.values),
-  TSV084: {
-    ...entry(["name pass", "compiler"], "error", "One lasting ID on two things", DOCS.values),
-    shared: {
-      parts: [
-        "a name in a script whose ID another name has too, or a file or folder of the package",
-        "each file and folder of the package whose ID another file or folder has too",
-      ],
-    },
-  },
+  TSV084: entry(["name pass"], "error", "One lasting ID on two things", DOCS.values),
   TSV085: entry(["name pass"], "error", "Unknown enum entry", DOCS.values),
   TSV086: entry(["name pass"], "error", "Enum data that is not fixed", DOCS.values),
   TSV087: entry(["name pass"], "error", "Storage key that the language keeps", DOCS.values),

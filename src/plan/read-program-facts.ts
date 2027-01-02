@@ -286,8 +286,7 @@ function fileRows(
 ): readonly FileFacts[] {
   let last = 0;
   return roots.map((root, at) => {
-    const file = table.files[at]!;
-    const { path, tags, functions, labels } = file;
+    const { path, tags, functions, labels } = table.files[at]!;
     last += functions.length;
     // (`main.tease` is entered after its declarations)
     const entry = at === 0 ? root.start + startup : root.start;
@@ -296,7 +295,6 @@ function fileRows(
       refuse(`.files[${at}].labels`, "must be in the file's own root, from its entry");
     return {
       path,
-      ...lastingIdOf(file),
       tags,
       startInstruction: root.start,
       entryInstruction: entry,

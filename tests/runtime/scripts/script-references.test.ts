@@ -274,7 +274,13 @@ test("a script(...) with literal text is checked like a file target, and a compu
   assert.deepEqual(check('let next = script("rooms/*.tease")\nexit'), [
     [
       "TSV057",
-      "A glob cannot be inside script(...), which takes the path of one file. To pick a random file, write the glob directly behind 'call' or 'goto', without script(...).",
+      'A glob cannot be inside script(...). To pick a random file, write goto "rooms/*.tease" directly.',
+    ],
+  ]);
+  assert.deepEqual(check('call script("rooms/*.tease")\nexit'), [
+    [
+      "TSV057",
+      'A glob cannot be inside script(...). To pick a random file, write call "rooms/*.tease" directly.',
     ],
   ]);
   // Going to a file of declarations only would end nowhere; calling it is fine, as for a literal target.

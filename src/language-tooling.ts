@@ -445,26 +445,24 @@ export function languageProjectOverview(
     options.images === undefined ? {} : { images: options.images },
   );
   const headers = new Map(result.files.map((file) => [file.path, file.header]));
-  // By the host's path. A project diagnostic may name one without a file, such as a missing main.tease, and a file that
-  // is not compiled has one.
-  const names = new Map(result.files.map(({ path, name }) => [path, name]));
   const diagnostics = new Map<string, LanguageDiagnostic[]>();
-  for (const { path, name, ...diagnostic } of result.diagnostics) {
-    names.set(path, name);
+  for (const { path, ...diagnostic } of result.diagnostics) {
     const list = diagnostics.get(path) ?? [];
     list.push(Object.freeze(diagnostic));
     diagnostics.set(path, list);
   }
+  // A project diagnostic may name a path without a file, such as a missing main.tease.
+  const paths = [...new Set([...files.map((file) => file.path), ...diagnostics.keys()])].sort(
+    compareProjectPaths,
+  );
   return Object.freeze(
-    [...names]
-      .sort(([, left], [, right]) => compareProjectPaths(left, right))
-      .map(([path]) =>
-        Object.freeze({
-          path,
-          header: headers.get(path) ?? null,
-          diagnostics: Object.freeze(diagnostics.get(path) ?? []),
-        }),
-      ),
+    paths.map((path) =>
+      Object.freeze({
+        path,
+        header: headers.get(path) ?? null,
+        diagnostics: Object.freeze(diagnostics.get(path) ?? []),
+      }),
+    ),
   );
 }
 

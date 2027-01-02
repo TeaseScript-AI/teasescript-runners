@@ -20,7 +20,6 @@ import {
   setsDefaultSpeaker,
   someNode,
 } from "../project-globals.js";
-import type { PackageNames } from "../package-names.js";
 import { textsMayName, textsMayReach, type UnreadablePackageFile } from "../project-paths.js";
 import type { ProjectProgram, SemanticValidationOptions } from "../semantic.js";
 import type { SourceSpan } from "../source.js";
@@ -185,11 +184,9 @@ export class ProjectNames {
   public constructor(
     readonly files: readonly ProjectProgram[],
     options: SemanticValidationOptions,
-    /** The names of the package's files, and the lasting IDs in them. */
-    readonly packaged: PackageNames,
   ) {
     this.diagnostics = files.map(() => []);
-    this.unreadable = packaged.unreadable;
+    this.unreadable = options.unreadableFiles ?? [];
     for (const { path, program } of files) {
       this.labels.set(
         path,

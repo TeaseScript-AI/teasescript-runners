@@ -3,7 +3,6 @@ import type { InstructionPlan } from "../src/plan/model.js";
 import {
   compareProjectPaths,
   MAIN_FILE_PATH,
-  readPackagePath,
   type UnreadablePackageFile,
 } from "../src/project-paths.js";
 import {
@@ -60,8 +59,6 @@ const packageId = new URLSearchParams(window.location.search).get("package");
 let packageFiles: Map<string, string> | null = null;
 /** The files and folders of that package that the server could not read, which compiling it reports. */
 let unreadableFiles: readonly UnreadablePackageFile[] = [];
-/** The paths of its sounds and videos. */
-let media: readonly string[] = [];
 /** The package file the source editor shows. */
 let activePath = MAIN_FILE_PATH;
 let plan: InstructionPlan | null = null;
@@ -138,18 +135,17 @@ async function openPackage(id: string): Promise<void> {
   }
   if (load !== loads) return;
   showCatalog(catalog, `package ${id}`);
-  const files = catalog.sources
-    .map(({ path, source }) => ({ path, name: readPackagePath(path).name, source }))
-    .sort((left, right) => compareProjectPaths(left.name, right.name));
+  const files = catalog.sources.toSorted((left, right) =>
+    compareProjectPaths(left.path, right.path),
+  );
   replaceSource("", "Package loaded.", label, false);
   packageFiles = new Map(files.map((file) => [file.path, file.source]));
   unreadableFiles = catalog.unreadable;
-  media = catalog.media;
   elements.fileSelect.replaceChildren(
     ...files.map((file) => {
       const option = document.createElement("option");
       option.value = file.path;
-      option.textContent = file.name;
+      option.textContent = file.path;
       return option;
     }),
   );
@@ -240,7 +236,7 @@ function compileCurrentSource(): void {
         ? compileWorkspaceSource(elements.source.value, options)
         : compileWorkspaceProject(
             [...packageFiles].map(([path, source]) => ({ path, source })),
-            { ...options, media, unreadableFiles },
+            { ...options, unreadableFiles },
           );
     compiledRevision = sourceRevision;
     applyResult(result);
@@ -330,7 +326,6 @@ async function refreshAutomationWorkspace(): Promise<void> {
 function renderDiagnostics(
   diagnostics: readonly {
     path: string;
-    name: string;
     code: string;
     message: string;
     line: number;
@@ -350,7 +345,7 @@ function renderDiagnostics(
   for (const diagnostic of diagnostics) {
     const button = document.createElement("button");
     button.className = "diagnostic-button";
-    button.textContent = `${diagnostic.code} ${diagnostic.name} (${diagnostic.line}:${diagnostic.column}) ${diagnostic.message}`;
+    button.textContent = `${diagnostic.code} ${diagnostic.path} (${diagnostic.line}:${diagnostic.column}) ${diagnostic.message}`;
     button.addEventListener("click", () => {
       // A diagnostic of another package file opens that file; one of an image has no source position.
       if (packageFiles?.has(diagnostic.path) === true) showPackageFile(diagnostic.path);

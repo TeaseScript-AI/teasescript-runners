@@ -3,7 +3,6 @@ import { classifyTokens } from "./language-tooling/token-classification.js";
 import { parse, type ParseResult } from "./parser.js";
 import type { InstructionPlan } from "./plan/model.js";
 import { validatedPlanSha256 } from "./plan/plan-hash.js";
-import { readPackagePath } from "./project-paths.js";
 import {
   SOURCE_DEBUG_SIDECAR_FORMAT,
   SOURCE_DEBUG_SIDECAR_VERSION,
@@ -49,7 +48,7 @@ export function createSourceDebugSidecar(
     throw new TypeError(captured.validation.errors[0]?.message ?? "Malformed instruction plan.");
   }
   const validPlan = captured.plan;
-  const sources = new Map(files.map((file) => [readPackagePath(file.path).name, file.source]));
+  const sources = new Map(files.map((file) => [file.path, file.source]));
   return JSON.stringify({
     format: SOURCE_DEBUG_SIDECAR_FORMAT,
     version: SOURCE_DEBUG_SIDECAR_VERSION,

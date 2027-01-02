@@ -10,7 +10,6 @@ import type { Look } from "../src/compiler/javascript/model.js";
 import { PlanControlFlow } from "../src/plan/control-flow.js";
 import { loadInstructionPlan } from "../src/plan/load.js";
 import type { InstructionPlan } from "../src/plan/model.js";
-import { readPackagePath } from "../src/project-paths.js";
 import {
   type GeneratedBuild,
   loadBuild,
@@ -126,15 +125,11 @@ function buildStamp(): string {
 /** Compiles `path`, a package folder or one `.tease` file, or takes the same compilation from `cache`. */
 export async function loadScript(path: string, cache: string): Promise<Script> {
   const started = performance.now();
-  const { sources, images, media } = statSync(path).isFile()
-    ? {
-        sources: [{ path: "main.tease", source: readFileSync(path, "utf8") }],
-        images: [],
-        media: [],
-      }
+  const { sources, images } = statSync(path).isFile()
+    ? { sources: [{ path: "main.tease", source: readFileSync(path, "utf8") }], images: [] }
     : await new PackageFolder(path).scan();
   const key = createHash("sha256")
-    .update(JSON.stringify([sources, images, media]))
+    .update(JSON.stringify([sources, images]))
     .update(buildStamp())
     .digest("hex")
     .slice(0, 24);
@@ -142,11 +137,11 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   const stored = join(cache, `${key}.json`);
   const code = join(cache, `${key}.mjs`);
   if (!existsSync(stored)) {
-    const { compiled, concluded } = compileConcluding(sources, { images, media });
+    const { compiled, concluded } = compileConcluding(sources, { images });
     if (compiled.plan === null) {
       const error = compiled.diagnostics.find(({ severity }) => severity === "error")!;
       throw new DoesNotCompile(
-        `${error.code} ${error.name}:${error.span.start.line + 1}: ${error.message}`,
+        `${error.code} ${error.path}:${error.span.start.line + 1}: ${error.message}`,
       );
     }
     const program = generateJavaScript(compiled.plan, { form: "counted" });
@@ -157,7 +152,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
       table: program.table,
       warnings: compiled.diagnostics.map((found) => ({
         code: found.code,
-        path: found.name,
+        path: found.path,
         line: found.span.start.line + 1,
         message: found.message,
       })),
@@ -188,9 +183,7 @@ export async function loadScript(path: string, cache: string): Promise<Script> {
   const knowledge = new Knowledge(plan, flow, build.calls);
   const risks = new Risks(plan, places, knowledge, flow);
   const kinds = new KindsWatch(plan, flow, places);
-  const wording = new Wording(
-    sources.map(({ path, source }) => ({ path: readPackagePath(path).name, source })),
-  );
+  const wording = new Wording(sources);
   const names = new NamesWatch(
     () => kinds.change !== null,
     (place) => {
