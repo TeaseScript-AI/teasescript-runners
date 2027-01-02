@@ -251,17 +251,14 @@ premise, correct it in the open.
   coordinator reads this as holding for every agent, and for that tool only: an issue or a comment at T3 Code's tracker
   still needs his yes.
 - Questions for the owner go to the owner's assistant (owner, 2026-11-15).
-- **The owner's rules are carried out as they stand.** A clear rule is never built otherwise, also not for the time
-  being. Is it hard to build, or does it turn out badly in a case, then come to the owner with that case and ask whether
-  the rule may be changed; until they answer, the rule stands (owner, 2027-01-02, after a warning was built where their
-  rule says an error: "je kunt niet een regel invullen met het […] tegenovergestelde van mijn regel. Dan kom jij bij mij
-  en vraagt je of de regel aangepast mag worden."). Where two of them clash, or one can be read in two ways, ask the
-  owner: the script, the rules that meet, and what each gives. Nobody puts one rule before another by themselves. Where
-  the work cannot wait on that answer, fill it in for the time being with what follows from the owner's own rules, and
-  send the question at once all the same. Such an answer is marked as not decided wherever it stands, and is never
-  recorded or passed on as the owner's, by a coordinator or by their assistant (owner, 2027-01-02, after a ruling in the
-  night had turned around a rule they had settled the evening before: "dan ga je mij […] vragen"; "hij mag dan […] zelf
-  kiezen zodat het project door kan gaan. Maar de […] vraag komt op mij hier te staan").
+- **The owner's rules are built as they stand, and nobody fills one in, also not for the time being.** Where a rule is
+  hard to build, turns out badly in a case, can be read in two ways or clashes with another, the owner hears it at once,
+  with the script and what each reading gives, and is asked what is meant or whether the rule may be changed. Until they
+  answer, nothing else is built in its place, and other work goes on. Otherwise they never learn which of their rules
+  work and which do not (owner, 2027-01-02, after a warning was built where their rule says an error: "je kunt niet een
+  regel invullen met het […] tegenovergestelde van mijn regel. Dan kom jij bij mij en vraagt je of de regel aangepast
+  mag worden."; "Als jij zelf […] regels gaat invullen, ja, kan ik toch nooit weten of de regels die ik bedacht heb niet
+  werken.").
 - A correction from the owner is fixed where the wrong idea came from. In the turn it arrives, find what led you to
   it, such as a document, a plan, your notes or a brief, and change that to his whole meaning, not its narrowest
   reading, so the correction survives a compaction. A note that he corrected you is no fix (owner, 2026-12-21: on

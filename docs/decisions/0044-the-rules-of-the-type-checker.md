@@ -28,10 +28,10 @@ They called the first seven points of their assistant's draft the starting point
 these are logical and can be built. They asked for the rules themselves, each with how wide it is meant.
 
 **This record goes before an older text that says otherwise, marked or not**, within what its rules say. Where the older
-sentence is a decision of the owner, or two rules here meet, the owner is asked; what an agent fills in meanwhile is
-told to them at once and never written down as theirs (owner, 2027-01-02). It goes before the texts of ADR 0021, ADR
-0033, V30, the [type inference's accepted record](../specifications/type-inference-accepted-record/README.md) and any
-other accepted text. V30 says the rules themselves since 2 January 2027 (owner: "Zorg ervoor dat V30 up-to-date is"), in
+sentence is a decision of the owner, or two rules here meet, the owner is asked at once, and nobody fills it in
+meanwhile (owner, 2027-01-02). It goes before the texts of ADR 0021, ADR 0033, V30, the [type inference's accepted
+record](../specifications/type-inference-accepted-record/README.md) and any other accepted text. V30 says the rules
+themselves since 2 January 2027 (owner: "Zorg ervoor dat V30 up-to-date is"), in
 [§13](../specifications/accepted-syntaxes-v30.md#the-rules-of-the-type-checker), without the older text beside them; in
 the other texts a line at a sentence names this record, and one found later is set right with the change that meets it.
 Today's compiler does not do all that they say until #7927 builds them. What no rule here speaks of stays as it is.
@@ -246,13 +246,12 @@ so that the Writer's Den can show the blocks that belong together; how that look
 
 ## Not decided
 
-Where two of these rules meet, or one can be read in two ways, the owner is asked; V30 §13 has
-[the open ones](../specifications/accepted-syntaxes-v30.md#asked-of-the-owner) with what holds until they answer. Smaller
-ones:
+Where two of these rules meet, or one can be read in two ways, the owner is asked; V30 §13 has [the open
+ones](../specifications/accepted-syntaxes-v30.md#asked-of-the-owner). Smaller ones:
 
-- **What the rules do not say, and how the compiler coordinator reads it** meanwhile. These readings are the
-  coordinator's and not the owner's, who has not answered them. They stand in one list (#7927, comment **208662**),
-  which counts where it differs from this summary:
+- **What the rules do not say, and how the compiler coordinator read it** before the owner ordered that nobody fills a
+  rule in (2027-01-02). These readings are the coordinator's and not the owner's, who has not answered them. They stand
+  in one list (#7927, comment **208662**), which counts where it differs from this summary:
   - a copy (rule 10) whose source is empty on one way and filled on another takes the kind along; where the compiler
     cannot tell, the copy's kind is not known: on normal a warning and a check, on strict an error (rule 12). The same
     where the source is a value of a dict or a place in a list and the text does not show what stands in it at that
@@ -261,7 +260,7 @@ ones:
   - a written type goes along with a copy together with its strictness (rule 10): after `let lives: integer = 3` and
     `let copy = lives`, `copy = 2.5` is an error, and so is storing `null` into a copy of a written `string`. On
     2026-11-28 the owner chose the opposite on this very script; their words of 2027-01-01 were given on empty lists.
-    Asked of them; V30 §13 says what holds meanwhile;
+    Asked of them (V30 §13);
   - a variable inside a function without types has one type for each kind of call (rules 1 and 6);
   - a `null` that a `load` with a written type, as `integer?`, gives by its own default is an error at a later use
     without a test (rules 2 and 4). Without a written type the value is unknown: a warning (told to the owner,
