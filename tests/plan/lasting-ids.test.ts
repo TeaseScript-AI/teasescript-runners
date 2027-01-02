@@ -90,27 +90,16 @@ test("a table has the lasting IDs of files and pictures, and a play takes it", (
 
 test("plan validation refuses a lasting ID of another form", () => {
   const wrong = <Owner>(owner: Owner) => [{ ...owner, lastingId: "A7K2P" }];
-  const tags = wrong({ name: "bedroom", value: null });
   const result = validateInstructionPlan({
     ...PLAN,
-    files: wrong({ ...PLAN.files[0], tags }),
-    images: wrong({ path: "a.jpg", tags }),
+    files: wrong(PLAN.files[0]),
+    images: wrong({ path: "a.jpg", tags: [] }),
     functions: wrong(PLAN.functions[0]),
   });
   assert.ok(!result.valid);
   assert.deepEqual(result.errors.map(({ path }) => path).toSorted(), [
     "$.files[0].lastingId",
-    "$.files[0].tags",
     "$.functions[0].lastingId",
     "$.images[0].lastingId",
-    "$.images[0].tags[0]",
   ]);
-  const { plan } = compileProject([
-    { path: "main.tease", source: 'say findImages(where: "a~a7k2p" or "b~q4r8s" > 1)\nexit\n' },
-  ]);
-  for (const id of ["a7k2p", "q4r8s"]) {
-    const text = JSON.stringify(plan).replace(`"${id}"`, '"A7K2P"');
-    const { errors } = validateInstructionPlan(JSON.parse(text));
-    assert.equal(errors[0]?.message, "Invalid tag query step.", id);
-  }
 });

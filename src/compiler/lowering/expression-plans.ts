@@ -30,7 +30,6 @@ import {
   isTakePhotoCall,
 } from "../../capture-call.js";
 import { durationLiteralValue, isStorableDuration } from "../../duration.js";
-import { lastingIdOf } from "../../lasting-id.js";
 import { type CoreRuntimeChecks, type RuntimeCheckSite } from "../../type-inference/backend.js";
 import { typeFromAnnotation } from "../../static-types/annotations.js";
 import { typePlan } from "../../type-plans.js";
@@ -425,9 +424,9 @@ export function tagQueryPlan(
     operands: [...operands],
     steps: expression.steps.map((step) =>
       step.kind === "tag"
-        ? { kind: "tag", name: step.name, ...lastingIdOf(step) }
+        ? { kind: "tag", name: step.name }
         : step.kind === "tagCompare"
-          ? { kind: "tagCompare", name: step.name, ...lastingIdOf(step), operator: step.operator }
+          ? { kind: "tagCompare", name: step.name, operator: step.operator }
           : step.kind === "tagList"
             ? { kind: "tagList", option: step.option }
             : { kind: step.kind },

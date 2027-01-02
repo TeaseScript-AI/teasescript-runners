@@ -7,7 +7,6 @@ import type {
   Program,
   SpeakerDeclaration,
   Statement,
-  TagQueryExpression,
 } from "./ast.js";
 import { isTakePhotoCall } from "./capture-call.js";
 import { isPlayerProfile, unwrap } from "./expression-children.js";
@@ -44,8 +43,8 @@ interface FileSurvey {
   /** Its first `player.copyFrom(playerProfile)` statement in walk order: its call. */
   readonly playerProfileCopy: CallExpression | undefined;
   readonly setsDefaultSpeaker: boolean;
-  /** Its tag queries, and its `takePhoto` calls with arguments, whose photos join the image catalog (ADR 0023). */
-  readonly tagSites: readonly (TagQueryExpression | CallExpression)[];
+  /** Whether it holds a `takePhoto` call with arguments, which joins the image catalog (ADR 0023). */
+  readonly takesTaggedPhotos: boolean;
 }
 
 /** The survey of each file, so a compile walks a file once for all its validations, checks, and its lowering. */
@@ -58,7 +57,7 @@ function fileSurvey(program: Program): FileSurvey {
   let namesPlayer = false;
   let copy: CallExpression | undefined;
   let setsDefault = false;
-  const tagSites: (TagQueryExpression | CallExpression)[] = [];
+  let takesPhotos = false;
   someNode(program, (node) => {
     if (node.kind === "globalStatement" || node.kind === "speakerDeclaration")
       // EVIDENCE: invariant: the parser gives these two kinds only to global and speaker declarations.
@@ -74,10 +73,8 @@ function fileSurvey(program: Program): FileSurvey {
     } else if (node.kind === "callExpression") {
       // EVIDENCE: invariant: the parser gives this kind only to calls.
       const call = node as CallExpression;
-      if (call.arguments.length > 0 && isTakePhotoCall(call)) tagSites.push(call);
-    } else if (node.kind === "tagQueryExpression")
-      // EVIDENCE: invariant: the parser gives this kind only to tag queries.
-      tagSites.push(node as TagQueryExpression);
+      takesPhotos ||= call.arguments.length > 0 && isTakePhotoCall(call);
+    }
     return false;
   });
   const isOfEnum = (each: GlobalStatement | SpeakerDeclaration): boolean =>
@@ -93,7 +90,7 @@ function fileSurvey(program: Program): FileSurvey {
     namesPlayer,
     playerProfileCopy: copy,
     setsDefaultSpeaker: setsDefault,
-    tagSites: Object.freeze(tagSites),
+    takesTaggedPhotos: takesPhotos,
   });
   surveys.set(program, survey);
   return survey;
@@ -166,14 +163,7 @@ export function setsDefaultSpeaker(programs: readonly Program[]): boolean {
 
 /** Whether a photo that the project takes may join the image catalog. */
 export function capturesTaggedPhotos(programs: readonly Program[]): boolean {
-  return programs.some((program) =>
-    fileSurvey(program).tagSites.some(({ kind }) => kind === "callExpression"),
-  );
-}
-
-/** The tag queries of `program`, and its `takePhoto` calls with arguments. */
-export function tagSites(program: Program): readonly (TagQueryExpression | CallExpression)[] {
-  return fileSurvey(program).tagSites;
+  return programs.some((program) => fileSurvey(program).takesTaggedPhotos);
 }
 
 /** Whether `test` holds for a record that {@link syntaxNodes} finds in `program`, which it asks until one does. */

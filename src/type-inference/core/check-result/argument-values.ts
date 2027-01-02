@@ -9,8 +9,7 @@ import { emptyImageFilterMessage, imageFilterTextProblem } from "../../../image-
 import { isBlankTextAnswer } from "../../../interaction-answers.js";
 import { blankPrefillMessage } from "../../../prefill-rules.js";
 import type { KnownValue } from "../../../static-evaluation.js";
-import { tagInElement } from "../../../tag-query.js";
-import { readPhotoTags } from "../../../tags.js";
+import { tagProblems } from "../../../tags.js";
 import { unwrap } from "./slice-index.js";
 
 // The values an argument's own rule refuses where the call shows them, written or folded from what is written there (V30
@@ -50,20 +49,8 @@ const textOf = (value: KnownValue | undefined): string | undefined =>
 
 function tagsFound(argument: Expression, written: WrittenValue): ValueProblem[] {
   const elements = elementsOf(argument, written) ?? [];
-  const isWritten = (position: number) => tagInElement(elements[position]!.at) !== null;
-  return (
-    readPhotoTags(elements.map(({ value }) => textOf(value)))
-      // (the name pass tells of two tags that are both written here: TST008)
-      .problems.filter(
-        ({ position, beside }) =>
-          beside === undefined || !isWritten(position) || !isWritten(beside),
-      )
-      .map(({ position, code, message }) => ({
-        code,
-        message,
-        argument,
-        at: elements[position]!.at,
-      }))
+  return tagProblems(elements.map(({ value }) => textOf(value))).map(
+    ({ position, code, message }) => ({ code, message, argument, at: elements[position]!.at }),
   );
 }
 

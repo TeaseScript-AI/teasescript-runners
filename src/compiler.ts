@@ -7,7 +7,6 @@ import type {
 } from "./ast.js";
 import { knownPresentationDiagnostics } from "./authored-presentation.js";
 import { dayWaitWarnings } from "./day-waits.js";
-import { ordinaryTagWarnings } from "./compiler/ordinary-tag-texts.js";
 import { shortCircuitWarnings } from "./short-circuit-warnings.js";
 import {
   createDiagnostic,
@@ -67,7 +66,6 @@ import {
 } from "./semantic.js";
 import { stopsTypeCheck } from "./semantic/diagnostics.js";
 import { lastingIdFormErrors } from "./semantic/lasting-ids.js";
-import { type TagIds, tagIdFormErrors, writtenTags } from "./semantic/tag-ids.js";
 import { speakerFlowDiagnostics } from "./speaker-flow.js";
 import {
   TypeAnalysisRefused,
@@ -344,7 +342,6 @@ function compileReadFiles(
       scriptCatalog: files.map((file) => ({ path: file.path.name, tags: scriptTags(file.result) })),
     },
     names,
-    catalog.tagIds,
     host.backend,
   );
   const reported = new Set<UnreadablePackageFile>([
@@ -565,20 +562,19 @@ function namesStayWrong(
   files: readonly CompiledProjectFile[],
   repairs: ReadonlyMap<string, ScriptRepair>,
   others: ReadonlySet<string>,
-  { options, names, catalog }: HostInput,
+  { options, names }: HostInput,
 ): boolean {
   const read = files.map((file) => {
     const repair = repairs.get(file.result.path);
-    return repair === undefined ? file : parseFile(file.path, repair.source);
+    return (repair === undefined ? file : parseFile(file.path, repair.source)).result;
   });
   try {
     return validateProjectSemantics(
       read.map(namedFile),
       options,
-      (index) => others.has(read[index]!.result.path),
+      (index) => others.has(read[index]!.path),
       undefined,
       names,
-      catalog.tagIds,
     ).some(({ diagnostics }) => hasErrors(diagnostics));
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
@@ -604,12 +600,7 @@ function parseFile(path: ReadPath, source: string, parseSource = parse): Compile
   // So does the form of a lasting ID, which the name pass checks in a file that parses.
   const semanticDiagnostics = Object.freeze([
     ...parsed.diagnostics.filter((diagnostic) => diagnostic.code === PROTECTED_NAME_CODE),
-    ...(hasErrors(parserDiagnostics)
-      ? [
-          ...lastingIdFormErrors(parsed.program),
-          ...tagIdFormErrors(writtenTags(parsed.program, parsed.headerTags)),
-        ]
-      : []),
+    ...(hasErrors(parserDiagnostics) ? lastingIdFormErrors(parsed.program) : []),
   ]);
   return {
     path,
@@ -638,7 +629,6 @@ function checkProject(
   files: CompiledProjectFile[],
   options: ProjectCheckOptions,
   packaged: PackageNames,
-  pictureTags: TagIds,
   backend?: TypeAnalysisBackend,
 ): CheckedProject | null {
   let current = 0;
@@ -647,13 +637,12 @@ function checkProject(
   };
   try {
     const names = validateProjectSemantics(
-      files.map(namedFile),
+      files.map((file) => namedFile(file.result)),
       options,
       (index) =>
         files[index]!.parsed !== null && !hasErrors(files[index]!.result.parserDiagnostics),
       track,
       packaged,
-      pictureTags,
     );
     names.forEach((result, index) => {
       files[index]!.program = result.program;
@@ -707,7 +696,6 @@ function checkProject(
       return [
         ...diagnostics,
         ...names[index]!.checkPictureStores(reaches),
-        ...ordinaryTagWarnings(program, types.known),
         ...knownPresentationDiagnostics(program, types.known, reaches, {
           cannotRun: (span) => types.ways.cannotRun.has(placeKey(index, span)),
           parked: parkedOf,
@@ -1178,12 +1166,11 @@ function hasErrors(diagnostics: readonly Diagnostic[]): boolean {
   return diagnostics.some((diagnostic) => diagnostic.severity === DiagnosticSeverity.Error);
 }
 
-function namedFile({ result: file, parsed }: CompiledProjectFile): ProjectProgram {
+function namedFile(file: ProjectFileCompilation): ProjectProgram {
   return {
     path: file.name,
     program: file.program,
     tags: scriptTags(file),
-    headerTags: parsed?.headerTags ?? [],
     version: file.header?.version ?? null,
   };
 }

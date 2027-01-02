@@ -565,11 +565,8 @@ query `q` is `"name"` or `"name" >= value`, joined with `and`, `or`, `not`
   Image tags come from XMP keywords and tagged photos.
   A `showImage tagged` that finds no image clears the Stage, and the script goes on; one that provably matches no
   image gives a compile warning.
-- **Lasting IDs:** a tag may have one behind its name at every use, as in `"punishment~a7k2p" > 3`, and then is found by it,
-  also under another name; where one of two tags has none, the names count. The tools are to write it; never make one up.
-  In an ordinary text, as in `let wanted = ["bedroom"]`, leave it out.
 - **Fails:** invalid tag names; a `goto tagged` or `call tagged` that finds no file, at compile time where that is
-  provable; one tag name with two IDs in the Tease.
+  provable.
 - **Status:** Partly built: a `goto tagged` or `call tagged` that provably finds no file still compiles and fails when
   it runs (#2720) · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
 

@@ -13,7 +13,6 @@ import type {
 } from "./parser/source-ranges.js";
 import { isStatementStart, Parser } from "./parser/statement-parser.js";
 import { readScriptHeader, type ScriptHeader } from "./script-header.js";
-import type { WrittenTag } from "./tags.js";
 import { TokenKind, type Token } from "./token.js";
 import { beforeComments } from "./parser/before-comments.js";
 import { repairLostBrace } from "./parser/blocks.js";
@@ -41,8 +40,6 @@ export interface ParseResult {
   readonly ownTokens: LexResult | null;
   /** The file's `---` header, or `null` when it has none. */
   readonly header: ScriptHeader | null;
-  /** The header's tags as they are written (`HeaderReading.tags`). */
-  readonly headerTags: readonly WrittenTag[];
   readonly diagnostics: readonly Diagnostic[];
   /** The script with its slips repaired, which the compiler tries before a message shows a line of it, or `null`. */
   readonly repair: ScriptRepair | null;
@@ -243,7 +240,9 @@ function parseSource(
     parser.shared.lexerErrors = new Set(lexerDiagnostics.map(({ span }) => span.start.offset));
     parser.shared.divisions = failed?.reading.divisions ?? null;
     parser.shared.wrongHeaderOpening = header.wrongOpening;
-    parser.shared.lastingIds = header.lastingIds;
+    parser.shared.lastingIds = Object.freeze(
+      lexed.tokens.flatMap(({ lastingId }) => lastingId ?? []),
+    );
     if (offers && asWritten === null) {
       const doubtful = doubtfulIds(source, parser.shared.lastingIds, parser.shared.lexerErrors);
       if (doubtful.size > 0) parser.shared.doubtfulIds = { doubtful, faults: new Map() };
@@ -273,7 +272,6 @@ function parseSource(
       regexStarts: new Set(regexStarts),
       ownTokens: ended ?? (idEnds === null ? null : lexed),
       header: header.header,
-      headerTags: header.tags,
       diagnostics: Object.freeze([
         ...header.diagnostics,
         ...withCapitals(others, smallLetters?.replaced ?? []),

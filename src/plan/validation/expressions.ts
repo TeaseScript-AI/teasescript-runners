@@ -7,7 +7,6 @@ import { dictMethod } from "../../dict-operations.js";
 import { listMethod, receiverChangingMethodNames } from "../../list-methods.js";
 import { compileRegex, isCanonicalRegexFlags } from "../../regex.js";
 import { isPathGlob, packageGlobProblem, packagePathProblem } from "../../project-paths.js";
-import { isLastingId } from "../../lasting-id.js";
 import { normalizeTagName } from "../../tags.js";
 import {
   type PlanValidationError,
@@ -642,13 +641,13 @@ function validateTagQuerySteps(
     if (isRecord(step)) {
       switch (step.kind) {
         case "tag":
-          valid = hasExactKeys(step, ["kind", ...tagNameKeys(step)]) && isCanonicalTagName(step);
+          valid = hasExactKeys(step, ["kind", "name"]) && isCanonicalTagName(step.name);
           depth += 1;
           break;
         case "tagCompare":
           valid =
-            hasExactKeys(step, ["kind", ...tagNameKeys(step), "operator"]) &&
-            isCanonicalTagName(step) &&
+            hasExactKeys(step, ["kind", "name", "operator"]) &&
+            isCanonicalTagName(step.name) &&
             isOneOf(step.operator, TAG_COMPARISON_OPERATORS);
           depth += 1;
           operands += 1;
@@ -703,20 +702,8 @@ export function reportRepeatedNames(
   });
 }
 
-type UncheckedStep = Readonly<Record<string, unknown>>;
-
-const tagNameKeys = (step: UncheckedStep) => [
-  "name",
-  ...("lastingId" in step ? ["lastingId"] : []),
-];
-
-function isCanonicalTagName(step: UncheckedStep): boolean {
-  const { name } = step;
-  return (
-    typeof name === "string" &&
-    normalizeTagName(name) === name &&
-    (!("lastingId" in step) || isLastingId(step.lastingId))
-  );
+function isCanonicalTagName(value: unknown): boolean {
+  return typeof value === "string" && normalizeTagName(value) === value;
 }
 
 function isScalar(value: unknown): boolean {

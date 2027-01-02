@@ -163,7 +163,7 @@ export function validatePlanFiles(
       errors.push(
         planError(
           "TSC002",
-          "A file's tags are null, or canonical names, each once, in name order, with a lasting ID or none and a finite number or null.",
+          "A file's tags are null, or canonical names, each once, in name order, with a finite number or null.",
           `${path}.tags`,
         ),
       );

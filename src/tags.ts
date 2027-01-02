@@ -1,22 +1,8 @@
-import { isLastingId, TAG_ID_FORM_MESSAGE } from "./lasting-id.js";
-import type { SourceSpan } from "./source.js";
-
-/** A tag as a script or a picture names it: by its canonical name, and by its lasting ID where it is written. */
-export interface NamedTag {
+/** A tag of a script or an image (ADR 0023): a canonical name and an optional number. */
+export interface Tag {
   readonly name: string;
-  /** The ID that says which tag it is, also after a rename (ADR 0040 §3). */
-  readonly lastingId?: string;
-}
-
-/** A tag of a script or an image (ADR 0023), with an optional number. */
-export interface Tag extends NamedTag {
   /** The tag's number, as in `punishment: 4`; `null` for a plain tag. */
   readonly value: number | null;
-}
-
-/** A tag where a file writes it, its ID as it stands there, right or not (`writtenTagName`). */
-export interface WrittenTag extends NamedTag {
-  readonly span: SourceSpan;
 }
 
 const TAG_NAME = /^[a-z0-9-]+$/u;
@@ -31,77 +17,41 @@ export function normalizeTagName(text: string): string | null {
   return TAG_NAME.test(name) ? name : null;
 }
 
-/**
- * The name written in `text`, as in `Bedroom` or `bedroom~q4r8s`, with what stands behind the `~` as its ID, right or
- * not (`isLastingId`): for what reports a wrong one. `null` where the name itself is none.
- */
-export function writtenTagName(text: string): NamedTag | null {
-  const written = text.trim();
-  const mark = written.indexOf("~");
-  if (mark === -1) {
-    const name = normalizeTagName(written);
-    return name === null ? null : { name };
-  }
-  const before = written.slice(0, mark);
-  const name = before.trimEnd() === before ? normalizeTagName(before) : null;
-  return name === null ? null : { name, lastingId: written.slice(mark + 1) };
-}
-
-/** Whether the signs behind the `~` of a written tag are no lasting ID. */
-export function hasWrongId({ lastingId }: NamedTag): boolean {
-  return lastingId !== undefined && !isLastingId(lastingId);
-}
-
-/** The name written in `text`, with its lasting ID where it has one; `null` where either is wrong. */
-export function readTagName(text: string): NamedTag | null {
-  const tag = writtenTagName(text);
-  return tag === null || hasWrongId(tag) ? null : tag;
-}
-
-/** A tag's name as a script writes it, with its ID. */
-export function tagNameText({ name, lastingId }: NamedTag): string {
-  return lastingId === undefined ? name : `${name}~${lastingId}`;
-}
-
 /** A finite number in a V30 decimal or scientific form with an optional sign, such as `4`, `-1.5`, or `2e3`. */
 const TAG_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/u;
 
 /**
  * Reads a tag written as text, as in an image keyword or a captured photo's tags: `"bedroom"` or `"punishment: 4"`,
- * with any spaces around the `:`. Returns `null` when the name or its ID is wrong or the number is not a finite number.
+ * with any spaces around the `:`. Returns `null` when the name is not a tag name or the number is not a finite number.
  */
 export function readTagText(text: string): Tag | null {
   const colon = text.indexOf(":");
-  const named = readTagName(colon === -1 ? text : text.slice(0, colon));
-  if (named === null) return null;
-  if (colon === -1) return { ...named, value: null };
+  const name = normalizeTagName(colon === -1 ? text : text.slice(0, colon));
+  if (name === null) return null;
+  if (colon === -1) return { name, value: null };
   const written = text.slice(colon + 1).trim();
   const value = Number(written);
-  return TAG_NUMBER.test(written) && Number.isFinite(value) ? { ...named, value } : null;
+  return TAG_NUMBER.test(written) && Number.isFinite(value) ? { name, value } : null;
 }
 
-/** Whether a value is a tag in canonical form: a canonical name, a lasting ID or none, and a finite number or `null`. */
-export function isCanonicalTag(tag: unknown): tag is Tag {
-  return (
-    typeof tag === "object" &&
-    tag !== null &&
-    "name" in tag &&
-    "value" in tag &&
-    Object.keys(tag).length === ("lastingId" in tag ? 3 : 2) &&
-    typeof tag.name === "string" &&
-    normalizeTagName(tag.name) === tag.name &&
-    (!("lastingId" in tag) || isLastingId(tag.lastingId)) &&
-    (tag.value === null || (typeof tag.value === "number" && Number.isFinite(tag.value)))
-  );
-}
-
-/** Whether a value is a list of tags in canonical form, each name once, in name order. */
+/** Whether a value is a list of tags in canonical form: each name canonical, once, in name order, with a finite number or `null`. */
 export function isCanonicalTagList(value: unknown): value is readonly Tag[] {
   if (!Array.isArray(value)) return false;
   let previous: string | null = null;
   const tags: readonly unknown[] = value;
   for (const tag of tags) {
-    if (!isCanonicalTag(tag) || (previous !== null && !(previous < tag.name))) return false;
+    if (
+      typeof tag !== "object" ||
+      tag === null ||
+      Object.keys(tag).length !== 2 ||
+      !("name" in tag) ||
+      !("value" in tag) ||
+      typeof tag.name !== "string" ||
+      normalizeTagName(tag.name) !== tag.name ||
+      (previous !== null && !(previous < tag.name)) ||
+      !(tag.value === null || (typeof tag.value === "number" && Number.isFinite(tag.value)))
+    )
+      return false;
     previous = tag.name;
   }
   return true;
@@ -110,155 +60,62 @@ export function isCanonicalTagList(value: unknown): value is readonly Tag[] {
 /** The code of a tag given two different numbers: in a file header, an image's keywords, or `takePhoto(tags: [...])`. */
 export const CONFLICTING_TAG_CODE = "TST004";
 
-/** The message for a conflict that `collectTags` found; an image's keywords name the image, which has no source line. */
-export function conflictingTagMessage({ tag, kept }: TagConflict<Tag>, image?: string): string {
+/**
+ * The message for `tag`, which `addTag` found with a number other than that of `kept`, the tag it keeps. An image's
+ * keywords name the image, which has no source line to point at.
+ */
+export function conflictingTagMessage(kept: Tag, tag: Tag, image?: string): string {
   const of = image === undefined ? "" : ` of the image '${image}'`;
-  return `The tag '${tag.name}'${of} has two different numbers, ${kept.value} and ${tag.value}. Keep one, such as '${tagNameText(kept)}: ${kept.value}'.`;
-}
-
-/** Whether a text that is not a tag has a wrong lasting ID behind a right name. */
-export function isTagWithWrongId(text: string): boolean {
-  const colon = text.indexOf(":");
-  const tag = writtenTagName(colon === -1 ? text : text.slice(0, colon));
-  return tag !== null && hasWrongId(tag);
-}
-
-/** What is wrong with the ID in a text that is not a tag, else `message`, which judges its name and number. */
-export function notATagReason(text: string, message: string): string {
-  return isTagWithWrongId(text) ? `'${text}' is not a tag. ${TAG_ID_FORM_MESSAGE}` : message;
-}
-
-/** What one name with two lasting IDs says, `other` being the second tag in the words of a message (ADR 0040). */
-export function twoIdsMessage(tag: NamedTag, other: string): string {
-  return `'${tagNameText(tag)}' and ${other} are two tags with one name. If they are one tag, write the same ID at both. If not, give one of them another name.`;
+  return `The tag '${tag.name}'${of} has two different numbers, ${kept.value} and ${tag.value}. Keep one, such as '${tag.name}: ${kept.value}'.`;
 }
 
 /** The message for a text of `takePhoto(tags: [...])` that is not a tag (`TST005`, and `TSR083` at runtime). */
-function notATagMessage(text: string): string {
-  return notATagReason(
-    text,
-    `'${text}' is not a tag: use lowercase letters a–z, digits, and hyphens, with an optional number, such as "punishment: 4".`,
-  );
-}
-
-/** A tag with another number than an earlier one of its list gives it: as it is written, and as it would be right. */
-interface TagConflict<Written extends Tag> {
-  readonly tag: Written;
-  readonly kept: Tag;
-}
-
-/** What a list of tags gives. */
-interface CollectedTags<Written extends Tag> {
-  /**
-   * Each written name once, so that a tag with two names is found by both, with the tag's number and lasting ID. A name
-   * with two IDs has neither of them here.
-   */
-  readonly tags: readonly Tag[];
-  readonly conflicts: readonly TagConflict<Written>[];
-  /** Each tag with another ID than `first`, the first one of its name that has an ID: an error wherever it stands. */
-  readonly twoIds: readonly { readonly tag: Written; readonly first: Written }[];
+export function notATagMessage(text: string): string {
+  return `'${text}' is not a tag: use lowercase letters a–z, digits, and hyphens, with an optional number, such as "punishment: 4".`;
 }
 
 /**
- * The tags of one script, picture or photo, from all that its list gives, in whatever order. An ID says which tag it
- * is. A name without one goes with the only ID that the list has for that name, and else stands for itself.
+ * Adds `tag` to `tags`, keyed by name. A repeated name is merged: a number wins over its absence. Two different numbers
+ * for one name conflict and leave the first.
  */
-export function collectTags<Written extends Tag>(
-  written: readonly Written[],
-): CollectedTags<Written> {
-  const marked = new Map<string, Written>();
-  const twoIds: { tag: Written; first: Written }[] = [];
-  for (const tag of written) {
-    if (tag.lastingId === undefined) continue;
-    const first = marked.get(tag.name);
-    if (first === undefined) marked.set(tag.name, tag);
-    else if (first.lastingId !== tag.lastingId) twoIds.push({ tag, first });
+export function addTag(tags: Map<string, Tag>, tag: Tag): "added" | "repeated" | "conflict" {
+  const existing = tags.get(tag.name);
+  if (existing === undefined) {
+    tags.set(tag.name, tag);
+    return "added";
   }
-  // From here on it has the names with one ID alone.
-  for (const { tag } of twoIds) marked.delete(tag.name);
-  const identified = ({ name, lastingId = marked.get(name)?.lastingId }: NamedTag): NamedTag =>
-    lastingId === undefined ? { name } : { name, lastingId };
-  // (no name has a `~`)
-  const key = (tag: NamedTag) => {
-    const { name, lastingId } = identified(tag);
-    return lastingId === undefined ? name : `~${lastingId}`;
-  };
-  const numbers = new Map<string, number>();
-  const conflicts: TagConflict<Written>[] = [];
-  for (const tag of written) {
-    if (tag.value === null) continue;
-    const value = numbers.get(key(tag));
-    if (value === undefined) numbers.set(key(tag), tag.value);
-    else if (value !== tag.value) conflicts.push({ tag, kept: { ...identified(tag), value } });
+  if (existing.value !== null && tag.value !== null && existing.value !== tag.value) {
+    return "conflict";
   }
-  const tags = [...new Set(written.map(({ name }) => name))].map((name) => ({
-    ...identified({ name }),
-    value: numbers.get(key({ name })) ?? null,
-  }));
-  return { tags, conflicts, twoIds };
+  if (existing.value === null && tag.value !== null) tags.set(tag.name, tag);
+  return "repeated";
 }
 
-/** What a query finds a candidate's collected tags by. */
-export class TagLookup {
-  readonly #byName = new Map<string, Tag>();
-  // (only where a tag has an ID: a package can have many thousands of pictures)
-  #byId: Map<string, Tag> | undefined;
-
-  public constructor(tags: readonly Tag[]) {
-    for (const tag of tags) {
-      this.#byName.set(tag.name, tag);
-      if (tag.lastingId !== undefined) (this.#byId ??= new Map()).set(tag.lastingId, tag);
-    }
-  }
-
-  /**
-   * The tag that is the same as `asked` (ADR 0040): by their IDs where both have one, else by their names. Where one tag
-   * has the ID and another only the name, the ID goes first.
-   */
-  public find({ name, lastingId }: NamedTag): Tag | undefined {
-    const named = this.#byName.get(name);
-    if (lastingId === undefined) return named;
-    return this.#byId?.get(lastingId) ?? (named?.lastingId === undefined ? named : undefined);
-  }
-}
-
-/** A problem of the text at `position` of a tag list, and with the one at `beside` where it takes two. */
+/** A problem of the text at `position` of a tag list. */
 interface TagProblem {
   readonly position: number;
-  readonly beside?: number;
   readonly code: "TST004" | "TST005";
   readonly message: string;
 }
 
 /**
- * The tags of `takePhoto(tags: ...)` (V30 §41 "Image tags") from its texts, `undefined` one that is not known, and the
- * problems of these. In the list's order, one that is no tag (`TST005`) and one that gives a tag a second number
- * (`TST004`); then one that gives a name a second ID (`TST005`), as a photo keeps its tags by their names.
+ * The problems of the texts of `takePhoto(tags: ...)` (V30 §41 "Image tags"), `undefined` one that is not known: one
+ * that is no tag (`TST005`), and one that gives a tag a second number (`TST004`), in the list's order.
  */
-export function readPhotoTags(texts: readonly (string | undefined)[]): {
-  readonly tags: readonly Tag[];
-  readonly problems: readonly TagProblem[];
-} {
-  const problems: TagProblem[] = [];
-  const written = texts.flatMap((text, position) => {
-    const tag = text === undefined ? undefined : readTagText(text);
-    if (tag === null) problems.push({ position, code: "TST005", message: notATagMessage(text!) });
-    return tag ? [{ ...tag, position }] : [];
+export function tagProblems(texts: readonly (string | undefined)[]): readonly TagProblem[] {
+  const seen = new Map<string, Tag>();
+  return texts.flatMap((text, position): TagProblem[] => {
+    if (text === undefined) return [];
+    const tag = readTagText(text);
+    if (tag === null) return [{ position, code: "TST005", message: notATagMessage(text) }];
+    if (addTag(seen, tag) === "conflict")
+      return [
+        {
+          position,
+          code: CONFLICTING_TAG_CODE,
+          message: conflictingTagMessage(seen.get(tag.name)!, tag),
+        },
+      ];
+    return [];
   });
-  const { tags, conflicts, twoIds } = collectTags(written);
-  for (const conflict of conflicts)
-    problems.push({
-      position: conflict.tag.position,
-      code: CONFLICTING_TAG_CODE,
-      message: conflictingTagMessage(conflict),
-    });
-  problems.sort((left, right) => left.position - right.position);
-  for (const { tag, first } of twoIds)
-    problems.push({
-      position: tag.position,
-      beside: first.position,
-      code: "TST005",
-      message: twoIdsMessage(tag, `'${tagNameText(first)}'`),
-    });
-  return { tags, problems };
 }

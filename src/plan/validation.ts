@@ -1,7 +1,7 @@
 import { packageAssetPathProblem } from "../project-paths.js";
 import { validateOptionalLastingId } from "./validation/lasting-ids.js";
 import { isOwnRelease } from "../release.js";
-import { isCanonicalTag } from "../tags.js";
+import { normalizeTagName } from "../tags.js";
 import {
   INSTRUCTION_PLAN_FORMAT,
   INSTRUCTION_PLAN_VERSION,
@@ -186,11 +186,18 @@ function validatePlanImages(value: unknown, errors: PlanValidationError[]): void
     for (let tagIndex = 0; tagIndex < image.tags.length; tagIndex += 1) {
       const tag: unknown = image.tags[tagIndex];
       const tagPath = `${path}.tags[${tagIndex}]`;
-      if (!isCanonicalTag(tag) || (previousName !== null && !(previousName < tag.name))) {
+      if (
+        !isRecord(tag) ||
+        !hasExactKeys(tag, ["name", "value"]) ||
+        typeof tag.name !== "string" ||
+        normalizeTagName(tag.name) !== tag.name ||
+        (previousName !== null && !(previousName < tag.name)) ||
+        !(tag.value === null || (typeof tag.value === "number" && Number.isFinite(tag.value)))
+      ) {
         errors.push(
           planError(
             "TSC002",
-            "An image tag has a canonical name, unique and in name order, a lasting ID or none, and a finite number or null.",
+            "An image tag has a canonical name, unique and in name order, and a finite number or null.",
             tagPath,
           ),
         );

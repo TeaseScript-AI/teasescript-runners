@@ -10,10 +10,9 @@ or showed them, and *(Record)* what this record adds.
 
 Built: the compiler reads an ID behind a name in the text (#9513;
 [V30 §14](../specifications/accepted-syntaxes-v30.md#lasting-ids)) and in the name of a file or folder (#9806;
-[V30 §29](../specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)), and a tag is found by the ID behind its
-name (#9808; [V30 §41](../specifications/accepted-syntaxes-v30.md#lasting-ids-of-tags)). Not built: an ID in a storage key
-(#9513) and #9512 (what a save, a file and a folder are found by). No issue builds it yet for the list of tags, for the
-things a player has or for their settings.
+[V30 §29](../specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)). Not built: an ID in a storage key
+(#9513) and #9512 (what a save, a file and a folder are found by). No issue builds it yet for tags, for the things a
+player has or for their settings.
 
 ## Context
 
@@ -117,7 +116,6 @@ but with the files and so on too.") The IDs are to work broadly, also for tags a
 - **Where the ID of a picture's tag stands.** *(Record)* Today such a tag is an open keyword in the file, which other
   programs read and write too ([ADR 0023](0023-tags-for-scripts-and-images.md)), so a keyword from a photo program comes
   in without an ID and from no list. The owner was not shown this with their choice of one list.
-  Built since (#9808): the ID stands behind the name in the keyword, and a keyword without one goes by its name.
 - *(Record)* **How a tag's ID differs from the others.** With one list of tags for everybody, one ID has to be the same
   in every Tease. The owner was told before that an ID need only be unique within a Tease, and that a script copied into
   another Tease gets new ones; for a tag neither can hold. A tag's name may hold no space and no `~` today.

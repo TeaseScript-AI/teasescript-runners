@@ -10,15 +10,7 @@ import { staticText, unwrap } from "./expression-children.js";
 import { isList, isSet } from "./values/value-predicates.js";
 import type { SourceSpan } from "./source.js";
 import type { KnownValue } from "./static-evaluation.js";
-import {
-  type NamedTag,
-  readTagName,
-  type Tag,
-  tagNameText,
-  TagLookup,
-  writtenTagName,
-  type WrittenTag,
-} from "./tags.js";
+import { normalizeTagName } from "./tags.js";
 
 const TAG_LIST_OPTIONS: readonly string[] = ["all", "none", "any"];
 const COMPARISON_OPERATORS: readonly string[] = ["==", "!=", "<", "<=", ">", ">="];
@@ -93,9 +85,9 @@ export function tagPredicateSteps(
         pending.push({ node: node.right, combine: false }, { node: node.left, combine: false });
       }
     } else if (node.kind === "stringLiteral") {
-      const tag = queryTagName(node, report, recovered);
-      if (tag === null) return null;
-      steps.push({ kind: "tag", ...tag, span: node.span });
+      const name = queryTagName(node, report, recovered);
+      if (name === null) return null;
+      steps.push({ kind: "tag", name, span: node.span });
     } else if (node.kind === "binaryExpression" && isTagComparisonOperator(node.operator)) {
       const tag = unwrap(node.left);
       if (tag.kind !== "stringLiteral") {
@@ -107,12 +99,11 @@ export function tagPredicateSteps(
         );
         return null;
       }
-      const named = queryTagName(tag, report, recovered);
-      if (named === null) return null;
+      const name = queryTagName(tag, report, recovered);
+      if (name === null) return null;
       steps.push({
         kind: "tagCompare",
-        ...named,
-        nameSpan: tag.span,
+        name,
         operator: node.operator,
         bound: node.right,
         span: node.span,
@@ -130,12 +121,11 @@ export function tagPredicateSteps(
   return steps;
 }
 
-/** The tag that a query names, its ID as it is written: the name pass reports a wrong one. */
 function queryTagName(
   literal: StringLiteral,
   report: (message: string, span: SourceSpan) => void,
   recovered: (literal: StringLiteral) => boolean,
-): NamedTag | null {
+): string | null {
   // The literal already reported an error inside an interpolation.
   if (recovered(literal)) return null;
   const text = literal.form === "singleLine" ? staticText(literal) : undefined;
@@ -154,46 +144,14 @@ function queryTagName(
     );
     return null;
   }
-  const tag = writtenTagName(text);
-  if (tag === null) {
+  const name = normalizeTagName(text);
+  if (name === null) {
     report(
       `'${text}' is not a tag name: use lowercase letters a–z, digits, and hyphens.`,
       literal.span,
     );
   }
-  return tag;
-}
-
-const candidates = new WeakMap<readonly Tag[], TagLookup>();
-const NO_TAGS = new TagLookup([]);
-
-/**
- * The tag that an element of a list is written as, up to a number that may be worked out, as in
- * `"punishment~a7k2p: ${level}"`; `null` for one that only has a tag as its value.
- */
-export function tagInElement(element: Expression): WrittenTag | null {
-  const literal = unwrap(element);
-  if (literal.kind !== "stringLiteral") return null;
-  const [start] = literal.parts;
-  const text = start?.kind === "stringText" ? start.value : "";
-  const colon = text.indexOf(":");
-  if (colon === -1 && literal.parts.length > 1) return null;
-  const tag = writtenTagName(colon === -1 ? text : text.slice(0, colon));
-  return tag && { ...tag, span: literal.span };
-}
-
-/**
- * What a query finds a candidate's tags by, for a file, a picture and a photo taken in play alike; made once for each
- * list of tags. `null` has none.
- */
-export function candidateTags(tags: readonly Tag[] | null): TagLookup {
-  if (tags === null || tags.length === 0) return NO_TAGS;
-  let found = candidates.get(tags);
-  if (found === undefined) {
-    found = new TagLookup(tags);
-    candidates.set(tags, found);
-  }
-  return found;
+  return name;
 }
 
 /**
@@ -237,7 +195,10 @@ export function evaluateTagSteps<Step extends { readonly kind: string }>(
 export function mayMatchTags(
   steps: readonly TagQueryStep[],
   bound?: (step: Extract<TagQueryStep, { kind: "tagCompare" }>) => number | undefined,
-): { readonly key: string; readonly mayMatch: (tags: TagLookup) => boolean } {
+): {
+  readonly key: string;
+  readonly mayMatch: (tags: ReadonlyMap<string, number | null>) => boolean;
+} {
   const facts: StepFacts = new Map();
   for (const step of steps)
     if (step.kind === "tagList") facts.set(step, literalTagNames(step.value));
@@ -255,7 +216,10 @@ export function mayMatchTags(
 export function matchesTags(
   steps: readonly TagQueryStep[],
   known: (expression: Expression) => KnownValue | undefined,
-): { readonly key: string; readonly matches: (tags: TagLookup) => boolean | null } {
+): {
+  readonly key: string;
+  readonly matches: (tags: ReadonlyMap<string, number | null>) => boolean | null;
+} {
   const facts: StepFacts = new Map();
   for (const step of steps)
     if (step.kind === "tagCompare") {
@@ -265,8 +229,8 @@ export function matchesTags(
   return tagMatcher(steps, facts, true);
 }
 
-/** What the steps read beyond a candidate's tags: each tag list's tags and each comparison's bound, `null` unknown. */
-type StepFacts = Map<TagQueryStep, number | readonly NamedTag[] | null>;
+/** What the steps read beyond a candidate's tags: each tag list's names and each comparison's bound, `null` unknown. */
+type StepFacts = Map<TagQueryStep, number | readonly string[] | null>;
 
 /**
  * Whether a candidate with these tags matches the steps, by their `facts`: `true` or `false` where they decide it, else
@@ -276,25 +240,28 @@ function tagMatcher(
   steps: readonly TagQueryStep[],
   facts: StepFacts,
   comparisons: boolean,
-): { readonly key: string; readonly matches: (tags: TagLookup) => boolean | null } {
+): {
+  readonly key: string;
+  readonly matches: (tags: ReadonlyMap<string, number | null>) => boolean | null;
+} {
   const key = JSON.stringify(
     steps.map((step) =>
       step.kind === "tag"
-        ? [tagNameText(step)]
+        ? [step.name]
         : step.kind === "tagCompare"
-          ? [tagNameText(step), step.operator, facts.get(step) ?? null]
+          ? [step.name, step.operator, facts.get(step) ?? null]
           : step.kind === "tagList"
             ? [step.option, facts.get(step) ?? null]
             : step.kind,
     ),
   );
-  const matches = (tags: TagLookup): boolean | null =>
+  const matches = (tags: ReadonlyMap<string, number | null>): boolean | null =>
     evaluateTagSteps(steps, (step) => {
-      if (step.kind === "tag") return tags.find(step) !== undefined;
+      if (step.kind === "tag") return tags.has(step.name);
       const fact = facts.get(step);
       if (step.kind === "tagCompare") {
         if (!comparisons) return null;
-        const value = tags.find(step)?.value;
+        const value = tags.get(step.name);
         if (value === undefined || value === null) return false;
         return typeof fact === "number" ? compareTagValue(value, step.operator, fact) : null;
       }
@@ -304,44 +271,43 @@ function tagMatcher(
   return { key, matches };
 }
 
-/** The tags of a list or set of tag names, as the runtime reads them, or `null` for any other value. */
-function knownTagNames(value: KnownValue | undefined): readonly NamedTag[] | null {
+/** The names of a list or set of tag names, as the runtime reads them, or `null` for any other value. */
+function knownTagNames(value: KnownValue | undefined): readonly string[] | null {
   if (value === undefined || (!isList(value) && !isSet(value))) return null;
-  const tags: NamedTag[] = [];
+  const names: string[] = [];
   for (const item of value.items) {
-    const tag = typeof item === "string" ? readTagName(item) : null;
-    if (tag === null) return null;
-    tags.push(tag);
+    const name = typeof item === "string" ? normalizeTagName(item) : null;
+    if (name === null) return null;
+    names.push(name);
   }
-  return tags;
+  return names;
 }
 
-/** The tags of a list or set literal of quoted names, or `null` for anything else. */
-function literalTagNames(written: Expression): readonly NamedTag[] | null {
+/** The tag names of a list or set literal of quoted names, or `null` for anything else. */
+function literalTagNames(written: Expression): readonly string[] | null {
   // Grouping changes nothing: `(["a"])` and `[("a")]` are literal lists too.
   const value = unwrap(written);
   if (value.kind !== "listLiteral" && value.kind !== "setLiteral") return null;
-  const tags: NamedTag[] = [];
+  const names: string[] = [];
   for (const item of value.elements) {
     const text = staticText(item);
     if (text === undefined) return null;
-    const tag = readTagName(text);
-    if (tag === null) return null;
-    tags.push(tag);
+    const name = normalizeTagName(text);
+    if (name === null) return null;
+    names.push(name);
   }
-  return tags;
+  return names;
 }
 
-/** Whether a candidate's tags pass a tag list option; an empty list passes every candidate. */
+/** Whether tags with these names and numbers pass a tag list option; an empty list passes every candidate. */
 export function passesTagList(
   option: TagListOption,
-  asked: readonly NamedTag[],
-  tags: TagLookup,
+  names: readonly string[],
+  tags: ReadonlyMap<string, number | null>,
 ): boolean {
-  const has = (tag: NamedTag) => tags.find(tag) !== undefined;
-  if (option === "all") return asked.every(has);
-  if (option === "none") return !asked.some(has);
-  return asked.length === 0 || asked.some(has);
+  if (option === "all") return names.every((name) => tags.has(name));
+  if (option === "none") return !names.some((name) => tags.has(name));
+  return names.length === 0 || names.some((name) => tags.has(name));
 }
 
 /** Compares a candidate's number for a tag with a bound; a missing tag or a tag without a number never passes. */
