@@ -94,11 +94,6 @@
 //   node tools/compiler-replay.mjs landing-cleanup <folder> [--voided <prefix>]... [--remote <remote>] [--dry]
 //     (--voided: a recorded replay voided or whose submit failed, cleaned up with no landing)
 //     e.g. node tools/compiler-replay.mjs landing-cleanup <folder> --remote forgejo --dry
-//   node tools/compiler-replay.mjs landing-compare <base> <head> [--recorded <folder>] [--out <folder>]
-//     (whether landing-read says the same at two commits, over every recorded landing replay under <folder>, else under
-//     ~/work/evidence, and over made-up reports: for a change to the landing read-out; it ends 1 at a difference, and
-//     --out keeps both read-outs of a replay that differs)
-//     e.g. node tools/compiler-replay.mjs landing-compare origin/main HEAD
 //
 // `CASES_JSON` is the corpus's cases file, the set `corpus`, `~/work/evidence/replay-corpus/cases.json`
 // (tests/families/README.md), which a refusal of it unset names: a JSON array of
@@ -156,8 +151,8 @@
 // `crossing.mjs` with its job's
 // `crossing-play.mjs`, and the evidence command for a change meant to keep behaviour, `evidence.mjs`,
 // `evidence-inputs.mjs` and `evidence-report.mjs`, with `package-messages.mjs`, `package-changes.mjs` and `told.mjs` for the
-// packages' errors and warnings, and the landing replay's, `landing.mjs` and, for a change to its read-out,
-// `landing-compare.mjs`, whose headers give their options and exit status); `plan-checks` remains here.
+// packages' errors and warnings, and the landing replay's, `landing.mjs`, whose headers give their
+// options and exit status); `plan-checks` remains here.
 //
 // `apart`, `apart-packages`, `messages`, `crossing` and `evidence-report --by-change` wait for their jobs up to 50 minutes.
 // Where some have not ended by then, or ended badly, the first line is `PARTIAL: N of M jobs read`, with how many of
@@ -191,7 +186,6 @@ import { messages } from "./compiler-replay/messages.mjs";
 import { crossing } from "./compiler-replay/crossing.mjs";
 import { packageMessages, packageMessagesCompile } from "./compiler-replay/package-messages.mjs";
 import { landingCleanup, landingRead, landingSubmit } from "./compiler-replay/landing.mjs";
-import { landingCompare } from "./compiler-replay/landing-compare.mjs";
 
 /** The options that may be given more than once, each a list. */
 const REPEATED = [
@@ -347,7 +341,6 @@ export const STEPS = {
     words: 1,
     takes: "--voided --remote --dry",
   },
-  "landing-compare": { run: landingCompare, words: 2, takes: "--recorded --out" },
 };
 
 if (import.meta.main) {

@@ -24,11 +24,8 @@
 // A script with a find is printed with its inputs, ready for `--cases` and `probe.mjs --play`; a random one is made smaller
 // first, with the values that showed the find. The same seed gives the same script on every tree, so the outputs of two
 // trees compare with `diff`. The last line counts what was armed, what a run reached and, as `missed`, each script not
-// played, or not whole, by its reason. A script at which the compiler, the play or this test throws is printed in the same
-// way with the message, its stack on stderr, and the run goes on; its printed inputs are the script's own or first ones, not
-// always those at which it threw. Exit 0: no find; 1: finds, or a script that throws; 2: a wrong use, or a run that proves
-// nothing, as it watched nothing or did not see one of the faults it plants in itself at every run
-// (`armed-test/faults.mjs`).
+// played, or not whole, by its reason. Exit 0: no find; 1: finds; 2: a wrong use, or a run that proves nothing, as it
+// watched nothing or did not see one of the faults it plants in itself at every run (`armed-test/faults.mjs`).
 //
 // What a script plays: its own inputs, then each kind of host value in every global and every key it loads by a written
 // name, mixed; a random script, five drawings of such values. A case may give `globals`, `storage`, `profile`, `clock`,
@@ -126,58 +123,41 @@ function givenScripts() {
     })
     .filter(inShard);
 }
-const listed = (find) => `${nameOf(find)} (#0)`;
 const filesOf = (script) => [{ path: "main.tease", source: sourceOf(script) }];
 
 const look = await lookOver(resolve(tree, "dist"));
-const THROWS = "it throws";
-/** `look`, where a script that throws is missed, as is one of a form the tree's runtime says it does not play yet. */
-function looked(files, inputs, options) {
-  try {
-    return look(files, inputs, options);
-  } catch (error) {
-    if (error.name === "GeneratedBuildRefused") return { finds: [], missed: [error.message] };
-    return { finds: [], missed: [THROWS], thrown: error };
-  }
-}
 const counts = newCounts();
 const missed = new Map();
 const tally = { store: 0, read: 0, untold: 0, "of a call's own type": 0 };
 
 for (const given of givenScripts()) {
-  const options = { counts, runs: given.runs };
-  const { finds, missed: why, thrown } = looked(given.files, given.inputs, options);
-  if (thrown) {
-    console.error(thrown);
-    const [message] = thrown.message.split("\n");
-    printCase(given.name, given.files, [`throws: ${message}`], given.inputs);
-  }
+  const { finds, missed: why } = look(given.files, given.inputs, { counts, runs: given.runs });
   for (const each of why) missed.set(each, (missed.get(each) ?? 0) + 1);
   for (const find of finds) tally[find.perCall ? "of a call's own type" : find.question] += 1;
   const own = finds.filter(({ perCall }) => !perCall);
   if (given.script === undefined) {
-    if (own.length > 0) printCase(given.name, given.files, own.map(listed), given.inputs);
+    if (own.length > 0) printCase(given.name, given.files, own, given.inputs);
   } else
     // (the first of each question: what follows from a wrong value is no find of its own)
     for (const question of ["store", "read", "untold"]) {
       const first = own.find((each) => each.question === question);
       if (first === undefined) continue;
       const { script, shown } = madeSmall(given.script, first, (less) => {
-        const { finds } = looked(filesOf(less), first.run, { runs: [first.run] });
+        const { finds } = look(filesOf(less), first.run, { runs: [first.run] });
         return finds.find((each) => each.question === question && !each.perCall);
       });
-      printCase(given.name, filesOf(script), [listed(shown)], first.run);
+      printCase(given.name, filesOf(script), [shown], first.run);
     }
 }
-const faults = [...unseenFaults(looked), ...unwatched(counts)];
+const faults = [...unseenFaults(look), ...unwatched(counts)];
 console.log(JSON.stringify({ finds: tally, missed: Object.fromEntries(missed), ...counts }));
 for (const fault of faults) console.log(fault);
-const found = tally.store + tally.read + tally.untold > 0 || missed.has(THROWS);
-process.exitCode = faults.length > 0 ? 2 : found ? 1 : 0;
+process.exitCode = faults.length > 0 ? 2 : tally.store + tally.read + tally.untold > 0 ? 1 : 0;
 
-/** A script with what it `shows` and the inputs whose runs show it, in the form `--cases` takes. */
-function printCase(name, files, shows, inputs) {
-  const lines = [`=== ${name}`, ...shows.map((each) => `@@ expect ${each}`)];
+/** A script with its finds and the inputs whose runs show them, in the form `--cases` takes. */
+function printCase(name, files, finds, inputs) {
+  const lines = [`=== ${name}`];
+  for (const find of finds) lines.push(`@@ expect ${nameOf(find)} (#0)`);
   for (const [word, value] of Object.entries(inputs))
     lines.push(`@@ ${word} ${typeof value === "string" ? value : JSON.stringify(value)}`);
   for (const [at, { path, source }] of files.entries())

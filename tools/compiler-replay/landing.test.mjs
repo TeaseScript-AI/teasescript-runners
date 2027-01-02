@@ -839,55 +839,6 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
   assert.equal(held.lines[left + 1], "copies g.mjs big@1024: needs 6,144 MB (#1)");
 });
 
-test("readOut puts each part of the reports that was not read in the remainder, and newly answered sources in a note", () => {
-  const { items, lines } = readOut({
-    replay,
-    changes: [],
-    digest: "d",
-    jobs: [],
-    batch: collectOf(
-      [],
-      {},
-      {
-        status: 3,
-        reasons: ["copies: 1 of 64 shards"],
-        set: { stalled: 1, uncharged: 2, differences: [] },
-        stalls: { unread: "no file", stalled: 1, candidate: 2, unknown: 3, unavailable: 4 },
-        unread: ["r1", "r2"],
-        facts: { copies: { without: 1, unread: 2, classes: {} } },
-        newly: { copies: { sources: 3 }, joins: { sources: 0 } },
-      },
-    ),
-    evidence: {
-      status: 3,
-      notRun: ["set: owed 16 of 17 listed"],
-      parts: { packages: { malformed: ["m"], unavailable: ["u", "v"] } },
-    },
-    ledgers: new Map(),
-    packageLedgers: new Map(),
-    sources: { ledger: new Map(), packages: new Map(), notes: new Map() },
-  });
-  assert.deepEqual(
-    items,
-    [
-      "short: copies: 1 of 64 shards",
-      "set: 1 stalled, 2 uncharged",
-      "stalls not judged: no file",
-      "stalls: 1 stalled",
-      "stalls: 2 candidate",
-      "stalls: 3 unknown",
-      "stalls: 4 unavailable",
-      "2 records whose differences are unread",
-      "copies: 1 differing sources without facts",
-      "copies: 2 fact lines unread",
-      'packages not run: "set: owed 16 of 17 listed"',
-      "packages: 1 malformed",
-      "packages: 2 unavailable",
-    ].map((text) => `no ledger can hold: ${text}`),
-  );
-  assert.deepEqual(lines.slice(lines.indexOf("Notes:") + 1), ["copies: 3 sources newly answered"]);
-});
-
 test("readOut holds a source at a size no ledger names by a ledger's largest smaller size of it in the same class, as a note, and lists one in another class (#5429)", () => {
   const at = (size, digit) => place("g.mjs", `grow@${size}`, digit.repeat(64));
   const ledger = collectOf(
@@ -1442,15 +1393,13 @@ test("landing-read told that a change is to change nothing ends 0 where the repl
         "#1, #2: no difference expected, none found where it could be read in copies, set; no packages were read",
       ],
     );
-    // (a row compared aside that differs is a difference that no ledger can hold, and a ledger is owed for it alone)
+    // (a row compared aside that differs is a difference that no ledger can hold)
     const aside = { part: "copies", place: A, mode: "src-on", planEqual: false, asideEqual: true };
-    const one = { "no-difference": ["#1"], notes: ["#2=/m.md"] };
-    assert.deepEqual((await read([], one, { aside: [aside] })).slice(0, 5), [
+    assert.deepEqual((await read([], both, { aside: [aside] })).slice(0, 4), [
       1,
       "- no ledger can hold: aside copies g.mjs a 111111111111 src-on apart",
-      "- given no ledger: #2: read their ledgers by hand",
       "",
-      "#1: no difference expected, but the remainder names some that no ledger holds",
+      "#1, #2: no difference expected, but the remainder names some that no ledger holds",
     ]);
     for (const [options, why] of [
       [{ "no-difference": ["#7"] }, /#7: LIST holds no such change/u],
@@ -1690,8 +1639,8 @@ test("readOut finds a package in a packages ledger by its input whatever its lab
   assert.deepEqual(reading.items, [
     "in no packages ledger: packages: forward: answers: 2: bbb; eee",
   ]);
-  // (a package apart alike in several modes is one item, in evidence not whole too, and a ledger is owed for it alone;
-  // the messages that its report counts stand below the remainder)
+  // (a package apart alike in several modes is one item, in evidence not whole too; the messages that its report counts
+  // stand below the remainder)
   const modes = ["forward", "reversed", "forward, unshared", "reversed, unshared"];
   const at = [{ change: null, new: { "warning T": 2 }, gone: {}, reworded: {}, ended: [] }];
   const messages = {
@@ -1703,7 +1652,7 @@ test("readOut finds a package in a packages ledger by its input whatever its lab
   };
   const { items, lines } = readOut({
     replay: { ...replay, evidence: "p-evidence" },
-    changes: [1],
+    changes: [],
     digest: "d",
     jobs: [],
     batch: collectOf([], {}),
@@ -1728,7 +1677,6 @@ test("readOut finds a package in a packages ledger by its input whatever its lab
     "no ledger can hold: packages: packages: differs: package aaa: all 4 modes: answers",
     "in no packages ledger: packages: all 4 modes compile: diagnostics: 1: aaa",
     "in no packages ledger: packages: forward and reversed: answers: 1: bbb",
-    "given no ledger: #1: read their ledgers by hand",
   ]);
   const command = "node tools/compiler-replay.mjs apart-packages p-evidence --owner <owner>";
   assert.ok(lines.includes(command));

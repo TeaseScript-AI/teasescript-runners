@@ -161,7 +161,7 @@ and "evidence" optional):
     "adopt": "<the landing replay's campaign, for cleanup's sx-fill adopt --campaign>",
     "changes": [ { "pull": N, "head": "<sha>", "approval": "<address of the approving comment or review on #N>",
                    "reviewed": "<the head the final review read, for check>",
-                  "replayed": "<the head the landing replay ran on, for check and cleanup>",
+                   "replayed": "<the head the landing replay ran on, for check>",
                    "evidence": "<absolute path of the change's evidence folder, holding SHA256SUMS, for check>" } ] }
 A pull request's base is main, or in a stack the branch of a pull request listed before it. Every change has its own
 pull request, which land closes; a branch without one has no place in LIST. The tool does not judge whether a comment
@@ -298,18 +298,18 @@ cleanup   once main holds the merge commit of the branch's pull request that lan
             (a capped store of that key counts, as a capped landing replay's adopted one or a carried one):
             sx-fill adopt --campaign ADOPT (SX_FILL, default sx-fill), its start and end printed; left without
             "adopt"; where the key's files differ in spacing and plain comments only, sx-fill carry of main's store
-            from that parent instead, with or without "adopt", and where they differ so from a commit LIST names as
-            "replayed" whose store is complete, of that store. An adoption that stored the replay under the key of
-            such a commit is carried over from there. One after which baseline-status still calls it
+            from that parent instead, with or without "adopt". An adoption that stored the replay under the key of a
+            commit LIST names as "replayed", which differs from the merge's in spacing and plain comments only, is
+            carried over from there. One after which baseline-status still calls it
             incomplete (an adopt whose tree build ran out of time, say) failed, and the last line names the landed
             main and that command;
           - each change's branch and the integration branch deleted on the forge: each only at the landed head, a
             change's branch only while its refs/pull/N/head still holds that head, and none while an open pull
-            request has the branch as its base or head; each deletion logged in LANDING_LOG_DIR
+            request is based on the branch; each deletion logged in LANDING_LOG_DIR
             (~/.local/state)/deleted-branches-<repository>-<date>.txt.
             In the clone LANDING_CLONE (default ~/src/wqaed401/teasescript-platform), each worktree on the branch is
             left, and named: worktrees are their owners'. The clone's branch is left, and named: Git cannot delete it
-            safely while a builder works in the clone. Each branch left is named with the open pull requests on it.
+            safely while a builder works in the clone.
           - tools/counters.mjs on the landed main against main before it, which the landing's report carries
             (docs/ORCHESTRATION.md "Structure and friction"), as a queue job (SX_JOB, default sx-job; owner
             landing-check, campaign landing-<branch>), named with the command that waits for it and prints its report;
@@ -2122,19 +2122,15 @@ async function check(ctx, list, changes) {
   // (cleanup's key: the merge's tree is the tip's, which build gives only for the whole list)
   const landedKey = built.tip === undefined ? undefined : compare(main, built.tip);
   const moves = landedKey !== undefined && landedKey.error === undefined && movesCode(landedKey);
-  const stored = moves ? storedReplay(ctx, list, built.tip) : undefined;
   if (landedKey === undefined) out("adoption: not judged: LIST does not build (above)");
   else if (landedKey.error !== undefined)
     out("adoption: not judged: the baseline key could not be compared (above)");
   else if (moves)
     out(
-      stored !== undefined
-        ? "adoption: none: the landing moves main's baseline key; where the landed baseline is incomplete, cleanup " +
-            `carries the store of the replayed ${short(stored)} over (sx-fill carry)`
-        : list.adopt === undefined
-          ? 'adoption: the landing moves main\'s baseline key and LIST names no "adopt" campaign; cleanup will leave ' +
+      list.adopt === undefined
+        ? 'adoption: the landing moves main\'s baseline key and LIST names no "adopt" campaign; cleanup will leave ' +
             "the adoption"
-          : `adoption: the landing moves main's baseline key; where the landed baseline is incomplete, cleanup runs ` +
+        : `adoption: the landing moves main's baseline key; where the landed baseline is incomplete, cleanup runs ` +
             `sx-fill adopt --campaign ${list.adopt}`,
     );
   else if (!keepsKey(landedKey))
@@ -2151,7 +2147,7 @@ async function check(ctx, list, changes) {
     else if (stores.held === 0 && stores.coming > 0) out(`head stores: none yet; ${coming}`);
     else if (stores.held === 0)
       out(
-        stored !== undefined
+        storedReplay(ctx, list, built.tip)
           ? "head stores: none to adopt: the replayed head's store is complete"
           : "no head store: the baseline will be filled, not adopted " +
               (stores.jobs === 0
@@ -2283,17 +2279,17 @@ const keepsKey = (compared) => compared.lines.length === 1;
 const movesCode = (compared) => compared.status !== 0;
 
 /**
- * The head LIST names as "replayed" whose store is complete already, and of the code of `tip`'s baseline key, if any:
+ * Whether the store of a head LIST names as "replayed" is complete already, and of the code of `tip`'s baseline key:
  * made on GitHub for the replay (`compiler-replay submit --github`), which leaves no job a head store to adopt. Where
  * spacing and plain comments part the two keys, cleanup carries the store over.
  */
 function storedReplay(ctx, list, tip) {
-  return list.changes.find(({ replayed }) => {
+  return list.changes.some(({ replayed }) => {
     if (replayed === undefined) return false;
     const key = baselineComparison(ctx)(replayed, tip);
     if (key.error !== undefined || movesCode(key)) return false;
     return sxFill(ctx.env, ["baseline-status", replayed, "--capped"]).status === 0;
-  })?.replayed;
+  });
 }
 
 /**
@@ -2308,7 +2304,7 @@ function unadoptable(ctx, list, main, tip) {
   if (key.error !== undefined || !movesCode(key)) return undefined;
   const stores = headStores(ctx.env, list.adopt);
   if (stores.error !== undefined || stores.held > 0 || stores.coming > 0) return undefined;
-  if (storedReplay(ctx, list, tip) !== undefined) return undefined;
+  if (storedReplay(ctx, list, tip)) return undefined;
   return (
     `the landing moves main's baseline key and no job of ${list.adopt} holds or will write a head store: cleanup ` +
     "cannot adopt one, and the landed baseline may need a full fill after the merge. Run the landing replay first " +
@@ -2635,54 +2631,51 @@ async function cleanup(ctx, list, changes) {
     // (--capped: after a capped landing replay main has its capped store only, #5857)
     const status = sxFill(ctx.env, ["baseline-status", merge, "--capped"]);
     const capped = (read) => (/capped at 256/u.test(read.said) ? ", capped at 256" : "");
-    const replays =
-      carries || status.status !== 1
-        ? []
-        : [...new Set(changes.map((change) => change.replayed))].filter(Boolean);
-    for (const sha of replays)
-      if (!present(ctx, sha))
-        ctx.spawn(["fetch", "-q", "--no-tags", "--no-write-fetch-head", ctx.remote, sha]);
-    // the commit whose complete store holds the same code's results: under the new key they need no fill (#8119), and
-    // an adoption of the replay that stored them would have nothing to do (#9734)
-    const storedAt = () => (carries ? parent : storedReplay(ctx, list, merge));
-    let stored = status.status === 1 ? storedAt() : undefined;
     if (status.status === 0)
       say("already", `${what}; the baseline of ${short(merge)} is complete${capped(status)}`);
     else if (status.status !== 1)
       say("failed", `${what}; sx-fill baseline-status ${merge} --capped: ${status.said}`);
-    else if (list.adopt === undefined && stored === undefined)
+    else if (list.adopt === undefined && !carries)
       say(
         "left",
         `${what}, and LIST names no "adopt" campaign: sx-fill want ${merge} fills its baseline, or after a landing ` +
           "replay sx-fill adopt --campaign '<the replay's>'",
       );
     else {
-      const ran = [];
-      let after;
-      // runs sx-fill with `words`, its start and end printed, and reads the landed baseline's status after it
+      // runs sx-fill with `words`, its start and end printed; its command and the landed baseline's status after it
       const store = (name, words) => {
         const command = [ctx.env.SX_FILL || "sx-fill", ...words].map(quote).join(" ");
         ctx.out.write(`${name}: ${command} starts at ${new Date().toISOString()}\n`);
-        const { status: exit, said } = sxFill(ctx.env, words);
+        const ran = sxFill(ctx.env, words);
         ctx.out.write(
-          `${name}: ended at ${new Date().toISOString()}, exit ${exit}:\n    ${said}\n`,
+          `${name}: ended at ${new Date().toISOString()}, exit ${ran.status}:\n    ${ran.said}\n`,
         );
-        ran.push({ name, command });
-        after = sxFill(ctx.env, ["baseline-status", merge, "--capped"]);
+        return { command, after: sxFill(ctx.env, ["baseline-status", merge, "--capped"]) };
       };
-      if (stored === undefined) {
-        store("adoption", ["adopt", "--campaign", list.adopt]);
-        // (it stores a replay under the key of the commit it ran on, which comments alone can part from the merge's)
-        if (after.status === 1) stored = storedAt();
-      }
-      if (stored !== undefined) store("carry", ["carry", stored, merge]);
-      const name = ran.map((each) => each.name).join(" and ");
-      const command = ran.map((each) => each.command).join("; ");
-      const done =
-        stored === undefined
-          ? "adopted"
-          : `carried over${carries ? "" : ` from the replayed ${short(stored)}`}`;
+      // (the store of the main it landed on holds the same code's results: under its new key it needs no fill, #8119)
+      let [name, done] = carries ? ["carry", "carried over"] : ["adoption", "adopted"];
+      let { command, after } = carries
+        ? store(name, ["carry", parent, merge])
+        : store(name, ["adopt", "--campaign", list.adopt]);
+      // (an adoption stores a replay under the key of the commit it ran on, which comments alone can part from the
+      // merge's: at #7976's landing the same adoption was advised again, and could not help)
+      const replays =
+        carries || after.status !== 1
+          ? []
+          : [...new Set(changes.map((change) => change.replayed))].filter(Boolean);
+      for (const sha of replays)
+        if (!present(ctx, sha))
+          ctx.spawn(["fetch", "-q", "--no-tags", "--no-write-fetch-head", ctx.remote, sha]);
       const lost = replays.filter((sha) => !present(ctx, sha));
+      // (each in turn, also after a failed adoption: it may have stored one replay of several, or an earlier run did)
+      for (const sha of replays) {
+        const moved = lost.includes(sha) ? { error: "not here" } : compare(sha, merge);
+        if (after.status !== 1 || moved.error !== undefined || movesCode(moved) || keepsKey(moved))
+          continue;
+        const carried = store("carry", ["carry", sha, merge]);
+        [name, done] = ["adoption and carry", `carried over from the replayed ${short(sha)}`];
+        [command, after] = [`${command}; ${carried.command}`, carried.after];
+      }
       if (after.status === 0)
         say(
           "done",
@@ -2767,26 +2760,19 @@ function remoteAt(ctx, ref) {
 
 /**
  * Retires the landed branch `name` at `tip`: deletes it on the forge, only at `tip`, when no open pull request is based
- * on it or comes from it and `kept` (a change's refs/pull/N/head) still holds `tip` there, and logs the deletion. The
- * clone's worktrees on it and its branch it only names: worktrees are their owners', and Git cannot delete the branch
- * safely while a builder works in the clone. Each branch it leaves it names with the open pull requests on it.
+ * on it and `kept` (a change's refs/pull/N/head) still holds `tip` there, and logs the deletion. The clone's worktrees
+ * on it and its branch it only names: worktrees are their owners', and Git cannot delete the branch safely while a
+ * builder works in the clone.
  */
 async function retire(ctx, { name, tip, key, kept }, { places, hasClone, say, step, open }) {
   if (typeof name !== "string" || name === "" || name === "main") {
     say("left", `${key}'s branch: the forge names none but ${JSON.stringify(name)}`);
     return;
   }
-  const on = open.flatMap(({ number, base, head }) =>
-    base?.ref === name
-      ? [`#${number}, based on it`]
-      : head?.ref === name
-        ? [`#${number}, whose branch it is`]
-        : [],
-  );
-  const stands = on.length > 0 ? `open on it: ${on.join("; ")}` : "no open pull request on it";
-  if (on.length > 0) {
-    say("left", `branch ${name} (${stands})`);
-    if (hasClone) inClone(ctx, places, name, tip, stands, say);
+  const based = open.filter((each) => each.base?.ref === name).map((each) => `#${each.number}`);
+  if (based.length > 0) {
+    say("left", `branch ${name} (open pull request ${based.join(", ")} is based on it)`);
+    if (hasClone) inClone(ctx, places, name, tip, say);
     return;
   }
   const onForge = remoteAt(ctx, `refs/heads/${name}`);
@@ -2795,13 +2781,13 @@ async function retire(ctx, { name, tip, key, kept }, { places, hasClone, say, st
   else if (onForge !== tip)
     say(
       "left",
-      `branch ${name} on the forge (its tip ${short(onForge)} is not the landed ${short(tip)}; ${stands})`,
+      `branch ${name} on the forge (its tip ${short(onForge)} is not the landed ${short(tip)})`,
     );
   else if (keeper !== tip)
     say(
       "left",
       `branch ${name} on the forge (${kept} is ${keeper === undefined ? "absent" : short(keeper)}, ` +
-        `not the landed ${short(tip)}, so no ref would keep it; ${stands})`,
+        `not the landed ${short(tip)}, so no ref would keep it)`,
     );
   else
     await step(`branch ${name} deleted on the forge`, () => {
@@ -2821,14 +2807,11 @@ async function retire(ctx, { name, tip, key, kept }, { places, hasClone, say, st
       }
     });
   if (!hasClone) return;
-  inClone(ctx, places, name, tip, stands, say);
+  inClone(ctx, places, name, tip, say);
 }
 
-/**
- * Names the clone's worktrees on branch `name` as left for their owners, and the branch, if any, for whoever lands, with
- * what `stands` says of the open pull requests on it.
- */
-function inClone(ctx, places, name, tip, stands, say) {
+/** Names the clone's worktrees on branch `name` as left for their owners, and the branch, if any, for whoever lands. */
+function inClone(ctx, places, name, tip, say) {
   for (const tree of worktreesOf(places.clone, ctx.env))
     if (tree.branch === name)
       say(
@@ -2845,7 +2828,6 @@ function inClone(ctx, places, name, tip, stands, say) {
       "left",
       `branch ${name} in the clone at ${short(local)}` +
         (local === tip ? "" : `, not the landed ${short(tip)}`) +
-        ` (${stands})` +
         ": delete it once no builder works in the clone",
     );
 }

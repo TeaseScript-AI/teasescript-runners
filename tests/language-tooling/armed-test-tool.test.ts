@@ -75,10 +75,6 @@ second("a")
 exit
 `;
 const right = `=== right\n@@ globals {"hostValue": 4}\n${RIGHT}`;
-// (a play of a profile of another form throws; no runtime reads a name's lasting ID yet, and no run stores an enum's data)
-const THROWS = `=== throws\n@@ profile {"name": 4}\nsay "x", instant\nexit\n`;
-const FORMS = `=== lasting ID\nlet score~k3x9m = 1\nexit
-=== enum\nenum Mood { calm { level: 1 } }\nsay "\${Mood.calm.level}", instant\nexit\n`;
 const heldText = (text: string): string[] => heldToList(look, "a list", text);
 const PLAIN = "=== plain\nlet x = 1\nsay x, instant\nexit\n";
 
@@ -130,27 +126,23 @@ test("a seed makes one script on every tree, and a find in it is made small", ()
   assert.match(sourceOf(small.script), /^f\d+\(.*hostA.*\)\nwait 9 ms\nexit\n$/);
 });
 
-test("the command prints a script with a find or a throw as a case it reads back, and goes on", (t) => {
+test("the command prints a script with a find as a case it reads back, and counts a call's own type apart", (t) => {
   const folder = mkdtempSync(join(tmpdir(), "armed-test-tool-"));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   const file = join(folder, "cases.txt");
   const other = `=== known\n@@ clock 2042-06-08T12:00:00Z\n@@ file other.tease\nexit\n@@ file main.tease\n`;
-  writeFileSync(file, THROWS + FORMS + other + STOPS + right + OF_CALLS + BUILT_IN);
+  writeFileSync(file, other + STOPS + right + OF_CALLS + BUILT_IN);
   const tool = fileURLToPath(new URL("../../../tools/armed-test.mjs", import.meta.url));
   const ran = spawnSync(process.execPath, [tool, "--cases", file], { encoding: "utf8" });
   assert.equal(ran.status, 1, ran.stderr);
   const [printed, counts] = ran.stdout.split(/^(?=\{)/m);
-  const { finds, missed } = JSON.parse(counts!);
+  const { finds } = JSON.parse(counts!);
   assert.deepEqual([finds.store, finds.untold], [2, 0]);
   assert.ok(finds["of a call's own type"] >= 2);
-  assert.equal(missed["it throws"], 1);
   assert.deepEqual(printed!.match(/^=== .*|^@@ clock.*/gm), [
-    "=== throws",
     "=== known",
     "@@ clock 2042-06-08T12:00:00Z",
     "=== built-in",
   ]);
-  const [first, cases] = printed!.split(/^(?==== known)/m);
-  assert.match(first!, /^@@ expect throws: .+\n@@ profile \{"name":4\}$/m);
-  assert.deepEqual(heldText(cases!), []);
+  assert.deepEqual(heldText(printed!), []);
 });
