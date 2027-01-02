@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 123; // #9811
+export const INSTRUCTION_PLAN_VERSION = 124; // #9824
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -110,6 +110,7 @@ export interface PlanImage {
 
 export interface PlanTag {
   readonly name: string;
+  readonly lastingId?: string;
   readonly value: number | null;
 }
 
@@ -1302,10 +1303,11 @@ export interface TagQueryExpressionPlan extends ExpressionPlanBase {
 }
 
 export type TagQueryStepPlan =
-  | { readonly kind: "tag"; readonly name: string }
+  | { readonly kind: "tag"; readonly name: string; readonly lastingId?: string }
   | {
       readonly kind: "tagCompare";
       readonly name: string;
+      readonly lastingId?: string;
       readonly operator: "==" | "!=" | "<" | "<=" | ">" | ">=";
     }
   | { readonly kind: "tagList"; readonly option: "all" | "none" | "any" }

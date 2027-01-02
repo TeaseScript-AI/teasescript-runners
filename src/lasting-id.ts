@@ -3,10 +3,14 @@
 
 const LASTING_ID = /^[0-9a-hjkmnp-tv-z]{5}$/u;
 
+const LASTING_ID_FORM =
+  "A lasting ID needs five signs after '~', each a digit or a small letter other than i, l, o and u.";
+
 /** What an error says to signs of another form. It names no signs to take out: where a damaged ID ends is a guess. */
-export const LASTING_ID_FORM_MESSAGE =
-  "A lasting ID needs five signs after '~', each a digit or a small letter other than i, l, o and u. Put the original " +
-  "ID back to keep the link to a save.";
+export const LASTING_ID_FORM_MESSAGE = `${LASTING_ID_FORM} Put the original ID back to keep the link to a save.`;
+
+/** The same behind a tag's name, which also stands without an ID. */
+export const TAG_ID_FORM_MESSAGE = `${LASTING_ID_FORM} Put the tag's own ID back, or leave out the '~' and what stands behind it: the tag then goes by its name.`;
 
 /** The error for the ID of `one`, which `other` has too, each in the words of a message. */
 export function lastingIdTwiceMessage(id: string, one: string, other: string): string {

@@ -2555,10 +2555,12 @@ praise()
 - **Where:** behind the name of a function, a speaker, a global, and a variable or constant at the top level of a file.
   Everywhere else, as at a use, a local variable, a parameter or a label, it is a compile error that says to leave it out.
   A file and a folder have theirs in their own name ([§29](#29-script-files-and-paths)).
+  A tag has its ID at every use, as it is made in no script ([§41](#tags)).
 - **Form:** five signs, each a digit or a small letter other than `i`, `l`, `o` and `u`, right behind the `~`, which stands
   right behind the name. Other signs there, also a sign that no name has, as in `score~k3x!m`, are a compile error that
   says to put the original ID back.
 - **One thing, one ID:** the same ID on two things of a package, files and folders included, is a compile error.
+  The IDs of tags are apart from these.
 - **The name is the part before the `~`.** The script uses that name, and messages show it. An ID changes nothing in how a
   script runs, and a name without one is as good.
 - TeaseScript's tools are to give the IDs, so a creator never types one.
@@ -7670,16 +7672,41 @@ exit
 
 ### Tags
 
-- [ADR 0040](../decisions/0040-lasting-ids-under-names.md), accepted and not yet built, puts a lasting ID behind a tag's
-  name, so that a tag can be renamed and several spellings can be one tag (owner decision, 2026-12-30). A creator then
-  chooses a tag from a list in the Writer's Den and does not write it
-  ([ADR 0023](../decisions/0023-tags-for-scripts-and-images.md) §2).
 - A tag name has lowercase ASCII letters `a`–`z`, digits, and hyphens, such as `corner-time`. Surrounding spaces are
   removed and uppercase letters lowered, so `"Punishment"` is `punishment`.
 - A tag may carry a number: `punishment: 4`. The number is finite, may be negative or a decimal, and uses the forms of
   [§3](#numeric-literal-forms) with an optional sign. A tag with a number also counts as present.
 - A tag listed more than once counts once, with a warning; a number wins over its absence. Two different numbers for
   one tag are an error.
+
+### Lasting IDs of tags
+
+A tag can have a lasting ID ([§14](#lasting-ids)) right behind its name, which says which tag it is, so that a tag can be
+renamed and every script and picture that says the old name still finds it (owner decisions 70, 73 and 77 of 2026-12-30,
+[ADR 0040](../decisions/0040-lasting-ids-under-names.md); #9808).
+
+```text
+showImage tagged "butt-plug~k3x9m", none: ["outdoor~w5n3c"]
+goto tagged "punishment~a7k2p" > 3
+```
+
+- **Where:** only where nothing but a tag can stand: in a header, also with a number, as `punishment~a7k2p: 4`; in a tag
+  query, and in a list or set written right there for `all:`, `none:`, `any:` or `takePhoto(tags:)`; and in a picture's
+  keyword.
+- **Two tags are the same** where their IDs are, and where one of the two has no ID, where their names are. So
+  `"bedroom"` finds a picture with `bedroom~q4r8s`, and the other way round.
+- **One name with two IDs** in a Tease, its pictures included, is a compile error that names both places. **One ID with two
+  names** is a warning that does so, for it is one tag that was renamed or a name with the ID of another tag.
+- A tag with and without its ID in one header or picture counts as listed twice, and keeps the ID.
+- **In an ordinary text** an ID is part of the text, and `say` shows it. Where such a text reaches a tag query or
+  `takePhoto(tags:)`, it finds the tag all the same, and the compiler warns where it knows the text.
+- Other signs behind the `~` than those of a lasting ID are a compile error in a script. A picture's keyword with such
+  signs is ignored with a warning, as any that is no tag, and a text that comes to a query when the script runs stops it.
+- A photo taken with `takePhoto(tags:)` keeps the name and the number of its tags, and not their IDs, until #9512.
+
+Not built: the list from which a creator chooses a tag, name and ID, in the Writer's Den and in the `tease` program, and
+what the compiler can say with that list at hand
+([ADR 0023](../decisions/0023-tags-for-scripts-and-images.md) §2).
 
 ### Tagged selection
 

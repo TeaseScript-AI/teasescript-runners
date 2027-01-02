@@ -30,10 +30,10 @@ import { TEXT_METHODS } from "../../src/text-operations.js";
 import { OPERAND_POSITIONS } from "../../src/type-inference/core/slice-syntax/operand-rules.js";
 
 /*
- * Every place where a script can write a text, or a part that holds one, as the syntax tree and the contracts have it,
- * split in two: a `*` stands before a place that takes the path of something in the package (V30 §29). Such a place has
- * an entry in `writtenPathSites` and sources in `PATHS`. A place with a new name fails here until it stands on one of the
- * two sides; a known place that comes to mean something else does not.
+ * Every place where a script can write a text, or a part that holds one, as the syntax tree and the contracts have it. A
+ * `*` marks one that takes a path of the package (V30 §29), with an entry in `writtenPathSites` and sources in `PATHS`, a
+ * `#` one that takes a tag (V30 §41), with sources in `TAGS`. A place with a new name fails here until it is listed; a
+ * known place that comes to mean something else does not.
  */
 
 type Member<T> = T extends null | undefined
@@ -67,7 +67,7 @@ type Words<
 > = S extends `${infer First} ${infer Rest}`
   ? Words<Rest, Found | Unmarked<First>>
   : Found | Unmarked<S>;
-type Unmarked<S extends string> = S extends `*${infer Path}` ? Path : S;
+type Unmarked<S extends string> = S extends `${"*" | "#"}${infer Place}` ? Place : S;
 type Listed<Table> = {
   [K in keyof Table & string]: Table[K] extends string ? `${K}.${Words<Table[K]>}` : never;
 }[keyof Table & string];
@@ -142,7 +142,7 @@ const SYNTAX = {
   typeTestExpression: "value type",
   block: "statements",
   positionalArgument: "*value",
-  namedArgument: "name value",
+  namedArgument: "name #value",
   times: "count",
   compact: "body",
   cues: "cues",
@@ -163,9 +163,9 @@ const SYNTAX = {
   stringInterpolation: "expression",
   dictEntry: "value key",
   interactionChoiceOption: "value expression",
-  tag: "name",
-  tagCompare: "name operator bound",
-  tagList: "value option",
+  tag: "#name lastingId",
+  tagCompare: "#name lastingId operator bound",
+  tagList: "#value option",
   at: "body offset",
   beforeEnd: "body offset",
   finish: "body offset",
@@ -217,7 +217,7 @@ const OPERANDS: Readonly<Record<string, string>> = {
     toDateTime.value toDateTime.date toDateTime.time toDateTime.default toAbsoluteDateTime.value
     toAbsoluteDateTime.default fromJson.text toRegex.text toRegex.default toJson.files
     fromJson.files fileFromBase64.text askImage.message askImage.hint askImage.allowCamera
-    askImage.allowFile askImage.allowSkip askImage.types askImage.mime takePhoto.tags
+    askImage.allowFile askImage.allowSkip askImage.types askImage.mime #takePhoto.tags
     decryptText.text decryptText.password decryptText.key decryptFile.file decryptFile.password
     decryptFile.key round.value round.decimals floor.value ceil.value sqrt.value pow.base
     pow.exponent ln.value sin.angle cos.angle sign.value exp.value log10.value tan.angle
@@ -233,7 +233,7 @@ const OPERANDS: Readonly<Record<string, string>> = {
   stringLiteral: "interpolation",
   unitExpression: "amount",
   angleExpression: "amount",
-  tagQueryExpression: "bound list",
+  tagQueryExpression: "bound #list",
 };
 
 /** The names of the contracts, by what they are, each with the names that the language has now. */
@@ -344,7 +344,9 @@ const STORES: Readonly<
 
 const words = (listed: string) => listed.split(/\s+/u).filter((word) => word !== "");
 const isMarked = (word: string) => word.startsWith("*");
-const nameOf = (word: string) => word.replace("*", "");
+const nameOf = (word: string) => word.replace(/^[*#]/u, "");
+const sideOf = (word: string) =>
+  isMarked(word) ? "path" : word.startsWith("#") ? "tag" : "neither";
 const pictureFields = ["speaker fields", "speaker terms", "speaker name lists"].flatMap((name) =>
   words(CONTRACTS[name]![0]).filter(isMarked).map(nameOf),
 );
@@ -413,7 +415,30 @@ const STANDS_AT: Readonly<Record<string, string>> = {
   "speaker fields.avatar": "speakerProperty.value",
 };
 
-test("every place where a script can write a text takes the path of a file, or is listed as one that does not", () => {
+const TAG_LISTS = ["all", "none", "any"].flatMap((option) => [
+  `say findImages(${option}: ["bedroom", @]).length`,
+  `say findScripts(${option}: (set[@])).length`,
+  `showImage tagged "bedroom", ${option}: [(@)]`,
+]);
+/** Each marked place of the syntax that takes a tag, with sources for it, `@` for the tag. */
+const TAGS: Readonly<Record<string, readonly string[]>> = {
+  "tag.name": [
+    "say findImages(where: @).length",
+    "if false { showImage tagged not (@) }",
+    'call tagged "room" or @',
+    'goto tagged "room" or @',
+  ],
+  "tagCompare.name": ["say findScripts(where: @ > 3).length", "say findImages(where: (@) != 1)"],
+  "tagList.value": TAG_LISTS,
+  "namedArgument.value": ["let photo = takePhoto(tags: [@])", "takePhoto(tags: set[(@)])"],
+};
+/** Each other name marked so, with the place of the syntax where its tag stands. */
+const TAG_STANDS_AT: Readonly<Record<string, string>> = {
+  "callExpression.takePhoto.tags": "namedArgument.value",
+  "tagQueryExpression.list": "tagList.value",
+};
+
+test("every place where a script can write a text takes the path of a file, a tag, or is listed as one that takes neither", () => {
   assert.equal(syntaxIsWhole, true);
   const now = Object.fromEntries([
     ...Object.entries(OPERAND_POSITIONS).map(([row, places]) => [row, Object.keys(places).sort()]),
@@ -427,15 +452,15 @@ test("every place where a script can write a text takes the path of a file, or i
     Object.fromEntries(listed.map(([row, names]) => [row, words(names).map(nameOf).sort()])),
     now,
   );
-  const sides = { path: new Set<string>(), none: new Set<string>() };
+  const sides = { path: new Set<string>(), tag: new Set<string>(), neither: new Set<string>() };
   for (const [row, names] of [...Object.entries(SYNTAX), ...listed]) {
     const own = words(names);
     assert.equal(new Set(own.map(nameOf)).size, own.length, `${row} has a name twice`);
-    for (const word of own) sides[isMarked(word) ? "path" : "none"].add(`${row}.${nameOf(word)}`);
+    for (const word of own) sides[sideOf(word)].add(`${row}.${nameOf(word)}`);
   }
   // (a place that the syntax and the operands both have is on the same side in both)
   assert.deepEqual(
-    [...sides.path].filter((place) => sides.none.has(place)),
+    [...sides.path, ...sides.tag].filter((place) => sides.neither.has(place)),
     [],
   );
   assert.deepEqual(
@@ -443,6 +468,11 @@ test("every place where a script can write a text takes the path of a file, or i
     [...Object.keys(PATHS), ...Object.keys(STANDS_AT)].sort(),
   );
   for (const place of Object.values(STANDS_AT)) assert.ok(place in PATHS, place);
+  assert.deepEqual(
+    [...sides.tag].sort(),
+    [...Object.keys(TAGS), ...Object.keys(TAG_STANDS_AT)].sort(),
+  );
+  for (const place of Object.values(TAG_STANDS_AT)) assert.ok(place in TAGS, place);
   const entries = new Set(Object.values(PATHS).map(([entry]) => entry));
   assert.deepEqual([...entries].sort(), Object.keys(writtenPathSites).sort());
 });
@@ -472,4 +502,31 @@ test("a lasting ID in a path is an error at every place that takes one, and the 
       assert.deepEqual(right, [], `${place}: ${source}`);
     }
   }
+});
+
+test("signs behind the ~ that are no lasting ID are an error at every place that takes a tag, and an ID is not", () => {
+  const room = '---\ntags: "room"\n---\nsay "A room."\nexit\n';
+  for (const [place, sources] of Object.entries(TAGS))
+    for (const source of sources) {
+      const [wrong, right] = ["punishment~a7k2", "punishment~a7k2p"].map((tag) => {
+        const main = `${source.replace("@", `"${tag}"`)}\nexit\n`;
+        const files = [
+          { path: "main.tease", source: main },
+          { path: "room.tease", source: room },
+        ];
+        const { diagnostics, plan } = compileProject(files);
+        const errors = diagnostics
+          .filter(({ severity }) => severity === "error")
+          .map(
+            ({ code, span: { start, end } }) => `${code} ${main.slice(start.offset, end.offset)}`,
+          );
+        return { errors, plan: plan !== null };
+      });
+      assert.deepEqual(
+        wrong,
+        { errors: ['TSV083 "punishment~a7k2"'], plan: false },
+        `${place}: ${source}`,
+      );
+      assert.deepEqual(right, { errors: [], plan: true }, `${place}: ${source}`);
+    }
 });

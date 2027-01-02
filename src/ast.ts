@@ -406,12 +406,19 @@ export interface TagQueryExpression {
 }
 
 export type TagQueryStep =
-  /** `"bedroom"`: whether the candidate has the tag. */
-  | { readonly kind: "tag"; readonly name: string; readonly span: SourceSpan }
+  /** `"bedroom"`: whether the candidate has the tag. `lastingId` is what stands behind its `~`, right or not. */
+  | {
+      readonly kind: "tag";
+      readonly name: string;
+      readonly lastingId?: string;
+      readonly span: SourceSpan;
+    }
   /** `"punishment" > minimum`: compares the tag's number; false when the candidate has no number for it. */
   | {
       readonly kind: "tagCompare";
       readonly name: string;
+      readonly lastingId?: string;
+      readonly nameSpan: SourceSpan;
       readonly operator: TagComparisonOperator;
       readonly bound: Expression;
       readonly span: SourceSpan;

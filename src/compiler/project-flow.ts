@@ -27,7 +27,8 @@ import type {
   TypeCheckResult,
 } from "../type-inference/backend.js";
 import { type WayFacts } from "../way-facts.js";
-import { matchesTags } from "../tag-query.js";
+import { candidateTags, matchesTags } from "../tag-query.js";
+import type { TagSet } from "../tags.js";
 
 /** What the checks of a project give the lowering and the checks that follow the plan. */
 export interface CheckedProject {
@@ -189,11 +190,9 @@ function mayHoldScript(type: TypePlan | null): boolean {
 }
 
 /**
- * Where each computed target of the plan may lead, by its transfer instruction (see `ComputedTarget`). A tagged pick may
- * start the files the name pass finds it may match, without those whose tags the known values of its bounds and tag
- * lists rule out (V30 §41), and each of them for certain when those values decide every one. Any other computed target
- * may start the files that its references may name (see `computedTargetFiles`), or those any reference of the project
- * may name, `referenced`. Targets that may start the same files share one list of them.
+ * Where each computed target of the plan may lead, by its transfer instruction. The known values of a tagged pick's
+ * bounds and lists narrow the files that the name pass finds (V30 §41), for certain when they decide every one. Any
+ * other may start the files its references may name, or those any of the project may (`referenced`).
  */
 export function computedTargets(
   plan: InstructionPlan,
@@ -210,9 +209,6 @@ export function computedTargets(
     lists.set(key, files);
     return files;
   };
-  const tags: (ReadonlyMap<string, number | null> | undefined)[] = [];
-  const tagsOf = (file: number): ReadonlyMap<string, number | null> =>
-    (tags[file] ??= new Map((plan.files[file]!.tags ?? []).map((tag) => [tag.name, tag.value])));
   // By the name pass's list of files, then by what decides the matches.
   const picked = new Map<readonly string[], Map<string, ComputedTarget>>();
   const filesOf = new Map<readonly string[], readonly number[]>();
@@ -242,7 +238,9 @@ export function computedTargets(
       picked.set(paths, byFacts);
       let target = byFacts.get(key);
       if (target === undefined) {
-        const found = planFiles(paths).map((file) => [file, matches(tagsOf(file))] as const);
+        const found = planFiles(paths).map(
+          (file) => [file, matches(candidateTags(plan.files[file]!.tags))] as const,
+        );
         target = {
           files: shared(found.flatMap(([file, match]) => (match === false ? [] : [file]))),
           certain: found.every(([, match]) => match !== null),
@@ -286,11 +284,9 @@ function transferOf(
 }
 
 /**
- * The `call`s of files by their transfer instruction, for the check of the running file (see
- * `Reachability.runningFileDiagnostics`). A file written out or a glob can start each file it names; a tagged pick each
- * file that the name pass finds it may match, as the known values of its bounds and tag lists decide (V30 §41); any
- * other computed target may start each file that its references may name (see `computedTargets`), which only the run
- * decides, unless they can name only one file: the target then names that file, as a path does.
+ * The `call`s of files by their transfer instruction, for `Reachability.runningFileDiagnostics`. A tagged pick can start
+ * the files that the known values of its bounds and lists leave it (V30 §41). Which file a computed target starts only
+ * the run decides, unless its references can name only one: the target then names that file, as a path does.
  */
 export function fileCalls(
   plan: InstructionPlan,
@@ -301,9 +297,6 @@ export function fileCalls(
   const calls = new Map<number, FileCall>();
   const indices = new Map(plan.files.map((file, index) => [file.path, index]));
   const shared = new Map<readonly string[], readonly number[]>();
-  const tags: (ReadonlyMap<string, number | null> | undefined)[] = [];
-  const tagsOf = (file: number): ReadonlyMap<string, number | null> =>
-    (tags[file] ??= new Map((plan.files[file]!.tags ?? []).map((tag) => [tag.name, tag.value])));
   for (const result of checked.names)
     for (const [statement, target] of result.fileCalls) {
       const index = transferOf(plan, trace, statement);
@@ -318,7 +311,7 @@ export function fileCalls(
         shared.set(target.paths!, files);
       }
       const query = target.query;
-      let matches: ((tags: ReadonlyMap<string, number | null>) => boolean | null) | undefined;
+      let matches: ((tags: TagSet) => boolean | null) | undefined;
       // A reference that can name only one file names it, as a path does.
       const form =
         target.form === "computed" && knownReferenceFile(files) !== undefined
@@ -334,7 +327,9 @@ export function fileCalls(
             : query === null
               ? () => true
               : (file) =>
-                  (matches ??= matchesTags(query.steps, checked.known).matches)(tagsOf(file)),
+                  (matches ??= matchesTags(query.steps, checked.known).matches)(
+                    candidateTags(plan.files[file]!.tags),
+                  ),
         span: target.span,
       });
     }

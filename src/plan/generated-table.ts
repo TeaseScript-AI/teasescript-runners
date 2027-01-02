@@ -29,9 +29,9 @@ import { isRecord } from "../values/records.js";
 // reads (`program-facts.ts`), and what the debug form's play reads beside them.
 
 export const GENERATED_TABLE_FORMAT = "teasescript-generated-table";
-export const GENERATED_TABLE_VERSION = 11; // #9811
+export const GENERATED_TABLE_VERSION = 13; // #9824
 /** The version of a table with a lasting ID that a script declares, which a play does not read yet and refuses (#9512). */
-export const LASTING_ID_TABLE_VERSION = 12; // #9811
+export const LASTING_ID_TABLE_VERSION = 14; // #9824
 
 const LEVEL = such(whole, (level) => level > 0, "must be a whole number from 1");
 
