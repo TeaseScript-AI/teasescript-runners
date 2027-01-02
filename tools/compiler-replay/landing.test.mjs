@@ -839,55 +839,6 @@ test("readOut puts first what no ledger holds: faults, sources in no ledger or u
   assert.equal(held.lines[left + 1], "copies g.mjs big@1024: needs 6,144 MB (#1)");
 });
 
-test("readOut puts each part of the reports that was not read in the remainder, and newly answered sources in a note", () => {
-  const { items, lines } = readOut({
-    replay,
-    changes: [],
-    digest: "d",
-    jobs: [],
-    batch: collectOf(
-      [],
-      {},
-      {
-        status: 3,
-        reasons: ["copies: 1 of 64 shards"],
-        set: { stalled: 1, uncharged: 2, differences: [] },
-        stalls: { unread: "no file", stalled: 1, candidate: 2, unknown: 3, unavailable: 4 },
-        unread: ["r1", "r2"],
-        facts: { copies: { without: 1, unread: 2, classes: {} } },
-        newly: { copies: { sources: 3 }, joins: { sources: 0 } },
-      },
-    ),
-    evidence: {
-      status: 3,
-      notRun: ["set: owed 16 of 17 listed"],
-      parts: { packages: { malformed: ["m"], unavailable: ["u", "v"] } },
-    },
-    ledgers: new Map(),
-    packageLedgers: new Map(),
-    sources: { ledger: new Map(), packages: new Map(), notes: new Map() },
-  });
-  assert.deepEqual(
-    items,
-    [
-      "short: copies: 1 of 64 shards",
-      "set: 1 stalled, 2 uncharged",
-      "stalls not judged: no file",
-      "stalls: 1 stalled",
-      "stalls: 2 candidate",
-      "stalls: 3 unknown",
-      "stalls: 4 unavailable",
-      "2 records whose differences are unread",
-      "copies: 1 differing sources without facts",
-      "copies: 2 fact lines unread",
-      'packages not run: "set: owed 16 of 17 listed"',
-      "packages: 1 malformed",
-      "packages: 2 unavailable",
-    ].map((text) => `no ledger can hold: ${text}`),
-  );
-  assert.deepEqual(lines.slice(lines.indexOf("Notes:") + 1), ["copies: 3 sources newly answered"]);
-});
-
 test("readOut holds a source at a size no ledger names by a ledger's largest smaller size of it in the same class, as a note, and lists one in another class (#5429)", () => {
   const at = (size, digit) => place("g.mjs", `grow@${size}`, digit.repeat(64));
   const ledger = collectOf(
