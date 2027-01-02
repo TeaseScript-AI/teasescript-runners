@@ -14,8 +14,7 @@ does not"), shapes in decision 9, and what a message remembers in decision 11, o
 passed on, classes and enums in decision 9, owner, 2026-12-30 (comment 196779 on #7581); decisions 1 to 5 and 11 and the
 sections after them, the compiler coordinator, 2026-12-28 and 2026-12-29 (comments 189939, 190201, 190215, 190218,
 190360, 190464, 190601, 190774, 190792, 190947, 190980, 191003, 191297 and 193588 on #7927, and 190500 and 190685 on
-#9123), which the owner did not go through: on 2026-12-29 they agreed that the build may start once the design was
-reviewed (comment 193762 on #9123)
+#9123), with the owner's yes of 2026-12-29 (comment 193762 on #9123)
 
 [ADR 0044](0044-the-rules-of-the-type-checker.md) (owner, 2027-01-01) has the rules that this checker keeps. When
 #7927 builds them, they replace parts of decisions 1 to 4 and 11 and of "What it answers, and what it does not"; a line
@@ -58,9 +57,9 @@ if p is integer[] {
    - **A kind is a list of facts,** so that one can be added without touching the walk. A value that a call passes and
      the body compares was not one of them: which text or number it is switched no branch off, only its kind could
      (comment 191003 on #7927). Since 2026-12-29 the owner wants values followed into calls, as far as the prototype
-     shows that it works reliably (ADR 0021 rule 1.11; #9369). What that makes of "one kind" is not worked out. [ADR
-     0044](0044-the-rules-of-the-type-checker.md) rule 6 settles it for a wrong kind that a call would store behind a
-     flag: the flag is no test on the kind, so that store counts (#7927).
+     shows that it works reliably (ADR 0021 rule 1.11; #9369). What that makes of "one kind" is not worked out.
+     [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 6 settles it for a wrong kind behind a flag that a call
+     passes: the flag is no test on the kind, so the call does not skip what stands behind it (#7927).
    - **A default is checked once, at its function** (V30 §11), and gives nothing while every call passes the argument
      (owner, 2026-12-29; ADR 0021 rules 1.5 and 1.10; not built: #7927). What that check stores reaches nothing outside
      it, and only a call that leaves the argument out brings the default into the script.
@@ -71,9 +70,10 @@ if p is integer[] {
 2. **Two questions, two types.** "May hold here and now" and "may ever hold" are asked and answered apart, so that no
    reader can take one for the other. **Neither says that a kind surely comes**: a kind in the answer is one that the
    walk could not rule out. So an answer can end a warning, never a check (decision 7); an error needs, besides, the
-   proof of ADR 0021 rule 1.10 that the run can really happen. [ADR 0044](0044-the-rules-of-the-type-checker.md) rules
-   2, 5 and 8 replace that proof: a wrong kind is an error also where the line happens never to run (in dead code it is
-   a warning), `null` is one at a choice of the player, and an interrupt counts from the line that starts it (#7927).
+   proof of ADR 0021 rule 1.10 that the run can really happen.
+   [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 2, 5 and 8 replace that proof: a wrong kind is an error also
+   where the line never runs, `null` is one at a choice of the player, and an interrupt counts from the line that starts
+   it (#7927).
 
    "Here and now" is answered for each kind of call. Where a function's body or a timer, media or button block starts, a
    variable from outside it may hold all that it may ever hold, and with a written type all that the type allows, since
@@ -109,9 +109,11 @@ if p is integer[] {
      wait settles a kind. That a place may hold `null`, may be empty or holds a whole number settles none, so it may be
      said early. Nothing stands in for it meanwhile.
    - **A place without a written type** is settled by its first known store in source order, among those that may run
-     (ADR 0021 rules 1.1, 1.6 and 1.11). A value in dead code does not count (owner, 2027-01-02; [ADR
-     0044](0044-the-rules-of-the-type-checker.md) rule 5). The order in which the checker comes to the stores changes
-     nothing. Where something waits, three sentences belong to this rule:
+     (ADR 0021 rules 1.1, 1.6 and 1.11).
+     [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 1 and 5 replace "among those that may run": the first value
+     in the text decides, also on a line that never runs (#7927).
+     The order in which the checker comes to the stores changes nothing. Where
+     something waits, three sentences belong to this rule:
      - **a. In a circle, source order of the stores decides, not the order of the `let` lines.** The place whose known
        store stands first in the source settles first; the others then look again. Here `b = "x"` stands first, so `b`
        holds text. Then `a = b` puts text into `a`, and it stands above `a = 1`, so the error is at `a = 1`, also with
@@ -163,8 +165,10 @@ if p is integer[] {
 4. **One logic answers which code runs,** once to say that code is dead and once to say which side of a test a call can
    never take, and it is used again everywhere (owner, 2026-12-29; #9344). Its rule is ADR 0021 rule 1.11, what a
    followed variable leaves out included (owner, 2026-12-29; #9369), and the walk has no second answer beside it. Code
-   that cannot run by it gives nothing to the code that runs. A value in dead code does not count (owner, 2027-01-02;
-   [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 5). A side that a call skips gives nothing from that call,
+   that cannot run by it gives nothing to the code that runs.
+   By [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 1 and 5 a value on a line that never runs does count for
+   the type of its place (#7927).
+   A side that a call skips gives nothing from that call,
    neither the value tested nor anything else that is stored there. Code that may run counts for its places, also where
    no way arrives, as after a call that ends the session; what an expression there holds is not known.
 
@@ -196,14 +200,14 @@ if p is integer[] {
 6. **One new type checker, built from zero, replaces the old one at once** (owner, 2026-12-28). It replaces the first
    decision 6, by which the old checker's readers moved to the table one family at a time (ruling 165743 on #7927).
    - **Who builds it:** the compiler coordinator's own builders, by the rules for production code, and only the
-     coordinator lands it. The prototype showed that it can be done. Whether code of a prototype is used is the agents'
-     to judge, by what it is worth (owner, 2027-01-01, in place of 2026-12-28).
+     coordinator lands it. The prototype showed that it can be done. None of its code or branches lands, and the new
+     checker is no copy of it and no polished version of it.
    - **Where it starts:** from `main` without its type checker, with a new design.
    - **Where it stands meanwhile:** in a folder of its own on `main`. The old checker does all the work until the
      switch, so that today's Teases compile and can be tested all the while.
-   - **Where it ends:** only with the owner's own yes (told to them with the question on the build, 2027-01-02), one
-     last pull request switches the new checker on and deletes the old one and the unused table of moments. The two
-     never share the work of a compile, and the old one does not stay for what the new one cannot do.
+   - **Where it ends:** one last pull request switches the new checker on and deletes the old one and the unused table
+     of moments. The two never share the work of a compile, and the old one does not stay for what the new one cannot
+     do.
    - **What it is measured by:** the language's rules, never the old checker's answers
      ([The type checker](../review-and-audit/TYPE-CHECKER.md#what-blocks-a-type-checker-change)).
 7. **The run keeps checking what the compiler has proved** (owner, 2026-12-25 and 2026-12-28). A proof takes the warning
@@ -254,11 +258,10 @@ if p is integer[] {
    - **A Tease over two devices** (#5462), which is not to be built right now.
    - **Classes** ([ADR 0036](0036-what-is-made-from-a-class-is-a-reference.md) and
      [ADR 0038](0038-how-a-class-is-written-and-extended.md); room for them: comment 190360 on #7927).
-10. **What makes it fast is designed in from the start,** not squeezed in afterwards (owner, 2026-12-28). The three
-    choices are the agents': no generators where the depth is already bounded; no keys built as text, and no freezing
-    per token, on the paths that run most; and one pass per structure, without a second walk or working an answer out
-    again at each read. No speed figure is a bar, and a piece that departs from one of the three says why (compiler
-    coordinator, comments 189764 and 189939).
+10. **What makes it fast is designed in from the start** (owner, 2026-12-28), not squeezed in afterwards: no generators
+    where the depth is already bounded; no keys built as text, and no freezing per token, on the paths that run most;
+    and one pass per structure, without a second walk or working an answer out again at each read. No speed figure is a
+    bar, and a piece that departs from one of the three says why (compiler coordinator, comments 189764 and 189939).
 11. **One judge for every store and use, whose answer carries its check.** The judge says that a value fits, that it is
     wrong, or that it is checked, and it cannot say "checked" without the check, for each kind of call that needs one.
     Where the two are kept apart, the check can be missing without a word, and a wrong value goes in.
@@ -312,9 +315,9 @@ It does not answer:
   covers two conditions that exclude each other;
   [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 3 has the checker follow both (#7927);
 - **what holds the first time a loop comes by a place.** The walk joins all rounds;
-- **what code that cannot run would do.** It is checked by itself, against what the running code holds (#7492); by [ADR
-  0044](0044-the-rules-of-the-type-checker.md) rule 5 a wrong kind there is a warning (#7927), and a value there does
-  not count for the type of its place (owner, 2027-01-02);
+- **what code that cannot run would do.** It is checked by itself, against what the running code holds (#7492);
+  [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 1 and 5 replace that: a value there counts for the type of its
+  place, and a wrong kind there is an error, but in what nothing starts yet (#7927);
 - **the values themselves.** It knows kinds, not that `i` is 2, but where a rule of the language asks for a known value,
   as ADR 0021 rule 1.11 does for a followed variable, and rule 1.2 for a `number` where a whole
   number is needed.

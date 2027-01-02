@@ -146,13 +146,11 @@ let missing = null
   (`null` leaves it open; `[]`, `set[]` and `dict{}` leave open what is in them); an `integer` variable that any
   assignment gives a fraction is a `number`, also before that assignment, and so are its copies, sums and arguments;
   where an integer is required, a `number` fails, even a whole one. Not built: its value counts there: a surely whole
-  one is right, and one that surely is not whole, or that a choice of the player makes not whole, fails, and where the
-  compiler cannot tell, it warns (#7927).
+  one is right, one that is perhaps not whole warns, and one that surely is not whole fails (#7927).
 - **Fails:** a missing start value; redeclaring a visible name; assigning an undeclared name or another type.
-- **Status:** Implemented; storing `null` later makes an inferred variable optional. Not built: another type fails also
-  where the line happens never to run, and only warns in dead code, such as the block of `if false` or a function that
-  nothing calls (#7927); for a value from outside, only the `let` line decides; after `let points = null` it stays
-  unknown, `points = 0` or not (#7927) · [§12](specifications/accepted-syntaxes-v30.md#12-variable-declarations)
+- **Status:** Implemented; storing `null` later makes an inferred variable optional. Not built: for a value from
+  outside, only the `let` line decides; after `let points = null` it stays unknown, `points = 0` or not (#7927) ·
+  [§12](specifications/accepted-syntaxes-v30.md#12-variable-declarations)
 
 ```tease
 let speed = 1
@@ -230,7 +228,7 @@ say "You have ${score} points."
   any depth hold several types (`boolean | (integer | string) dict`, #5758); a dict with a value union of several types
   inside a written union with `null` (#5684); and `number` beside a collection, one in a timer's or a permanent button's
   block, and the other positions and widths (#3965). Not built: an operation that only some types of a union support
-  fails where a choice of the player brings another type, and warns where the compiler cannot tell (#7927) ·
+  warns, and is checked when the script runs; it fails to compile only where the value surely has another type (#7927) ·
   [§13](specifications/accepted-syntaxes-v30.md#13-explicit-types), [ADR 0029](decisions/0029-collection-types.md)
   decision 1. Not built: `list[T]`, `set[T]` and `dict[K, V]`, which replace `T[]`, `T set` and `T dict` (#4762)
 
@@ -268,9 +266,8 @@ say task.note otherwise "No note."
   `a otherwise b + c` or `a otherwise b == c` (write `(a otherwise b) + c`); a chain of `otherwise` is fine.
   `otherwise` handles `null`, not errors.
 - **Status:** Implemented; a fallback of another type needs a declared union, as in
-  `let x: integer | string = a otherwise "none"`. Not built: a value that a choice of the player can leave
-  `null` fails where a value is required, one that goes well at every choice gets no message, and where the compiler
-  cannot tell it warns (#7927; [the rules](specifications/accepted-syntaxes-v30.md#the-rules-of-the-type-checker)) ·
+  `let x: integer | string = a otherwise "none"`. Not built: a possibly null value where a value is required warns, and
+  is checked when the script runs; only one that surely is `null` fails to compile (#7927) ·
   [§18](specifications/accepted-syntaxes-v30.md#18-null-and-optional-values)
 
 ```tease
@@ -498,9 +495,8 @@ say "${exercise.text}: level ${mine[exercise].level}"
 `goto (expression)`
 
 - **Takes:** a path from the root of the Tease; all files compile together. `*` matches within one folder.
-  `script(path)` is a value that can be stored and compared. A saved one with a lasting ID follows that ID across renames;
-  when no file has the ID, a `goto` or `call` to it fails, even where another file has the path. One without an ID goes
-  by its path, and fails there when no file has it.
+  `script(path)` is a value that can be stored and compared. A saved one keeps its path, also when a new version no
+  longer has that file; only a `goto` or `call` to it fails then.
 - **Lasting IDs:** `rooms~h2v7d/corner~9c2ex.tease` is `"rooms/corner.tease"` in every script; pictures and sounds alike.
   The check for an ID is of a path written out: the whole quoted path or pattern, without `${…}`, also a speaker's
   `avatar` in its block or set with `=` where the compiler can tell that it is a speaker's. For a picture, sound or
@@ -547,7 +543,7 @@ if askChoice "Stop now?" { exit }
   [ADR 0031](decisions/0031-data-across-teases-and-players.md) adds `teaseId:` and `authorId:` to `main.tease`'s header
   when #6350 builds them.
 - **Status:** Implemented. Not built: `check: "strict"` in `main.tease`'s header, which makes an error of a warning that
-  the compiler cannot tell ([the rules](specifications/accepted-syntaxes-v30.md#the-rules-of-the-type-checker), 12; #7927) ·
+  something may go wrong ([ADR 0021](decisions/0021-static-types.md) rule 1.10; #7927) ·
   [§41](specifications/accepted-syntaxes-v30.md#file-header)
 
 ```tease
@@ -1326,9 +1322,8 @@ Assigning, passing, returning or storing a list, set, dict or object makes a dee
 shared references.
 
 - **Fails:** changing a value no variable holds, such as `[1, 2][0] = 3`.
-- **Status:** Implemented. Not built: a copy starts with what its source holds at that line, something empty has no kind
-  yet, and only a type that the creator wrote goes along, a union included; now it takes the kind that the compiler
-  knows there, or else the first later store decides and the script can stop at the copy (#7927) ·
+- **Status:** Implemented. Not built: a copy of a written union keeps the whole union; now it takes the kind that the
+  compiler knows there, or else the first later store decides and the script can stop at the copy (#7927) ·
   [ADR 0014](decisions/0014-core-runtime-value-semantics.md)
 
 ```tease

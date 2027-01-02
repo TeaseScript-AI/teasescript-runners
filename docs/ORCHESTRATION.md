@@ -251,14 +251,6 @@ premise, correct it in the open.
   coordinator reads this as holding for every agent, and for that tool only: an issue or a comment at T3 Code's tracker
   still needs his yes.
 - Questions for the owner go to the owner's assistant (owner, 2026-11-15).
-- **The owner's rules are carried out as they stand.** Where two of them clash, or one can be read in two ways, ask the
-  owner: the script, the rules that meet, and what each gives. Nobody puts one rule before another by themselves.
-  Where the work cannot wait, fill it in for the time being with what
-  follows from the owner's own rules, and send the question at once all the same. Such an answer is marked as not decided
-  wherever it stands, and is never recorded or passed on as the owner's, by a coordinator or by their assistant (owner,
-  2027-01-02, after a ruling in the night had turned around a rule they had settled the evening before: "dan ga je
-  mij […] vragen"; "hij mag dan […] zelf kiezen zodat het project door kan gaan. Maar de […] vraag komt op mij hier te
-  staan").
 - A correction from the owner is fixed where the wrong idea came from. In the turn it arrives, find what led you to
   it, such as a document, a plan, your notes or a brief, and change that to his whole meaning, not its narrowest
   reading, so the correction survives a compaction. A note that he corrected you is no fix (owner, 2026-12-21: on

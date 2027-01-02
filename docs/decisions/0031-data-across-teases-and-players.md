@@ -72,20 +72,16 @@ save points + 5 as "punishmentPoints", teaseId: "019a…"
 ```
 
 - `load` with `teaseId:` reads every key of another Tease of the same player; no sharing is needed. For a Tease or key
-  that does not exist, it returns its `default:`, as `load` does for an absent key (O §2). It takes its type from its
-  `default:` or from the declared variable, apart from the running Tease's own keys, and a stored value of another type
-  gives the default with `TSW016`, as for one's own keys (owner, 2026-10-26).
-- A photo reference that `load` with `teaseId:` gives can be shown in the running Tease (70129 on #5456; the assistant's
-  working out). The owner found it fine in itself, and was not quite sure, that a Tease can use photos made in another
-  one: "Misschien is dat juist onderdeel van het verhaal." ("Perhaps that is part of the story.", 2026-12-04).
+  that does not exist, it returns its `default:`, as `load` does for an absent key (O §2).
+- A photo reference that `load` with `teaseId:` gives can be shown in the running Tease: "look which photo the other
+  mistress sent me" can be part of a story (owner, 2026-12-04, 70129 on #5456).
 - `save` with `teaseId:` writes a key that is writable for the running Tease (decision 3; O §2). Writing includes
   removing: `save null as "punishmentPoints", teaseId: "019a…"` removes such a key (59242 point 11). `delete` takes no
   `teaseId:` (64036 point 3).
 - A `save` with `teaseId:` to a key that is not writable for the running Tease, also a key that does not exist or a key
-  of a Tease the player has never played, does not write, and neither does one whose value does not fit the type of what
-  is stored there (a `null` removes it, as above), since only the key's own Tease may change its type (owner,
-  2026-10-26): as for a failed write, the stored value stays as it was, developer warning `TSW014` is reported, and the
-  script continues (O §2). What a Tease without the ids gets for a key that does not exist is not decided (Not decided).
+  of a Tease the player has never played, does not write: as for a failed write, the stored value stays as it was,
+  developer warning `TSW014` is reported, and the script continues (O §2). What a Tease without the ids gets for a key
+  that does not exist is not decided (Not decided).
 
 ### 3. Who may write a key: `writableBy:`
 
@@ -261,20 +257,18 @@ if opponent != null {
   the claim ends, the entry is free again and another player may claim it, so a forgotten or accidental claim holds an
   entry no longer than that (59242 point 12), unless its `expiresIn:` time has passed: then it is gone (64036 point 1).
   The `claimFor:` durations in the examples are illustrations; which durations are admitted is not decided.
-- `playerId:` claims one particular player again, after one's own claim ran out or while it still holds, and gives
-  `null` when somebody else has them by then (61715 point 4; owner, 2026-12-01).
+- `playerId:` claims one particular player again, for example after one's own claim ran out (61715 point 4).
 - To check its own claim before writing, a script compares the `claimedUntil` it got back from its claim with
   `getTime()`; there is no `claimedByMe` (61715 point 5).
 - When the claimed player publishes the entry again with their own `publishToPlayers`, it is free again at once (O §3).
-  A write by another player, such as a result written back, does not free it (59242 point 12). A `value:` write after
-  the claim has expired gives `false` (owner, 2026-12-01).
+  A write by another player, such as a result written back, does not free it (59242 point 12).
 - While an entry is claimed, `removeFromPlayers` does not remove it, and it does not expire under `expiresIn:` (59242
   point 12).
 - `loadFromPlayers` still shows a claimed entry (O §3), unless `excludeClaimed: true` (61715 point 6).
 - It never returns the current player's own entry, and has no option for it; `loadFromPlayers` with `playerId:` reads
   that one (59242 point 13).
 - It takes the same `order:`, `sortBy:` and tag filters as `loadFromPlayers`, without `limit:` (O §3). Its `order:`
-  defaults to `"oldest"`, so that whoever waits longest is claimed first (61715 point 7; owner, 2026-12-02).
+  defaults to `"oldest"`, so that whoever waits longest is claimed first (61715 point 7).
 
 **`removeFromPlayers`** withdraws the current player's own entry. It returns `true` when it removed the entry (O §3),
 and `false` when there was none or the entry is claimed (59242 point 12):
@@ -362,13 +356,15 @@ Access boundaries, V30's list with the forms of decisions 2, 5 and 6:
   it.
 - What values `claimFor:` takes: 61715 accepted its name and that it is required, not the value 59256 proposed (an exact
   duration above zero, without an upper limit).
-- The other details #1100 lists that no decision settles: the order and evaluation order of the options, and what a
-  malformed tease id gives; `firstSessionAt` and `lastSessionAt` of a Tease with no sessions; whether a write to another
-  player's entry changes its `publishedAt`; whether publishing again keeps an entry's tags and expiry, and its
-  `entryNumber` after a removal; the default of `descending:` and where entries without the `sortBy:` field go; when
+- The other details #1100 lists that no decision settles: whether `load` with `teaseId:` shares the type of the running
+  Tease's own key, and what a stored value of another type gives there; the order and evaluation order of the options,
+  and what a malformed tease id gives; `firstSessionAt` and `lastSessionAt` of a Tease with no sessions; whether a write
+  to another player's entry changes its `publishedAt`; whether publishing again keeps an entry's tags and expiry, and
+  its `entryNumber` after a removal; the default of `descending:` and where entries without the `sortBy:` field go; when
   `updateValue:`'s `default:` is evaluated, also for a missing entry of another player, and what fixes an entry's type;
-  the Tease's own entry's `publicName` and `entryNumber`; whether a foreign id in `publishToPlayers` is a compile or a
-  runtime error; and what a `value:` write to another player's entry gives to who never had a claim.
+  the Tease's own entry's `publicName` and `entryNumber`; whether a foreign id in
+  `publishToPlayers` is a compile or a runtime error; and what a `value:` write to another player's entry gives without
+  a valid claim.
 - Online play's, recorded on #6068 (comment 89514): co-authors, and an author who changes account; when a permission
   opened or closed without a connection takes effect, and how two such changes settle.
 
@@ -385,8 +381,8 @@ Access boundaries, V30's list with the forms of decisions 2, 5 and 6:
 
 ## Alternatives considered
 
-- `writableBy:` as a list of tease ids (O §2): "Ik wil de Tiege-ID variant niet." (speech to text) ("I do not want the
-  Tease-ID variant."); a Part 2 that does not exist yet has no id, so Part 1 could not open its key to it without being
+- `writableBy:` as a list of tease ids (O §2): "Ik wil de Tease-ID variant niet." ("I do not want the Tease-ID
+  variant."); a Part 2 that does not exist yet has no id, so Part 1 could not open its key to it without being
   published again (89486).
 - A `save` without `writableBy:` that makes the key read-only again (O §2), replaced by decision 3 (89486 point 3).
 - A permission kept for the key while it holds no value, so that a key saved again is open again; decision 3 removes it

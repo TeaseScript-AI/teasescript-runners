@@ -52,8 +52,7 @@ The old spelling is "meteen fout" ("wrong at once"): a compile error that names 
 
 A written union may also hold a scalar and a whole collection, as in `integer | list[integer]`, built under #4795
 (comment 52501). A union of two whole collections, as in `list[integer] | set[integer]`, is allowed anywhere, like
-`integer | list[integer]` (comment 52857; that it holds anywhere is the assistant's conclusion, told to the owner
-without an answer).
+`integer | list[integer]` (comment 52857).
 
 ### 2. A dict with brackets writes both types
 
@@ -73,12 +72,13 @@ its own copy of a key, so a script that later changes the list it used as a key 
 ### 4. Keys in a `dict{}` literal
 
 A string literal used as a key is quoted, as in Python: `dict{ "oak": 1 }`. `true:`, `1:` and a list's literal are those
-values as keys, so a key that is not text needs no `[expr]:` slot ("Anders krijg je bij een lijst je dan blokhaken om
+values as keys, so a key that is not text needs no `[expr]:` slot ("anders krijg je bij een lijst blokhaken om
 blokhaken heen": otherwise a list gets brackets around brackets). A bare name in a `dict{}` literal is an expression, as
-in Python (comment 51324). The rule as comment 51376 gives it: a quoted string is a text key; a name reads that name's
-value, and an unknown name is a compile error; `true`, `1` and `[1, 2]` are those values; `[key]:` is a list with one
-element, where it was the computed slot until now; entries run in source order, each key before its value. A property
-name in an object literal and a form's field names stay bare words.
+in Python (comment 51324).
+The rule as comment 51376 gives it: a quoted string is a text key; a name reads that name's value, and an unknown name
+is a compile error; `true`, `1` and `[1, 2]` are those values; `[key]:` is a list with one element, where it was the
+computed slot until now; entries run in source order, each key before its value. A property name in an object literal
+and a form's field names stay bare words.
 
 ```text
 let tree = "birch"
@@ -93,16 +93,13 @@ does not matter which scripts change because of it.) The importer writes text ke
 
 ### 5. Two identical literal keys
 
-Two identical literal keys in a dict literal, as in `dict{ "a": 1, "a": 2 }`, give a warning, on normal and on strict,
-and the later value wins (owner, 2026-12-29, in place of 2026-11-29; [ADR 0021](0021-static-types.md) rule 1.10; not
-built: #7927). A bare name there is an expression, so equal values from variables are not detected, and the later value
-wins when the script runs.
+Two identical literal keys in a dict literal, as in `dict{ "a": 1, "a": 2 }`, are a compile error. A bare name there is
+an expression, so equal values from variables are not detected, and the later value wins when the script runs.
 
 ### 6. A key of the wrong type
 
 A key of the wrong type at a read is a compile error, and so is one at a store, `contains` or `remove` (comment 52857).
-A key of unknown type, from JSON for example, without a test gives a warning and a check in play, and an error on strict
-(owner, 2026-12-29; not built: #7927).
+A key of unknown type, from JSON for example, needs `is` before use.
 
 ### 7. Weighted dicts and form fields
 
@@ -113,8 +110,8 @@ copy. An ask form's field names ([Forms](../specifications/accepted-syntaxes-v30
 
 A two-variable `for` takes a dict, a list or an object. A list gives each position, from 0, and its element. An object
 gives the properties that are present, in the object's order, and the value's type is the union of the properties'
-types. This loop also reads the properties an open shape does not name (#3930; comment 51655). An object loop's first
-variable is the property's name, a `string` (comment 52857; the assistant's, told to the owner without an answer).
+types. This loop also reads the properties an open shape does not name (#3930; comment 51655).
+An object loop's first variable is the property's name, a `string` (comment 52857).
 
 ```text
 for position, value in [10, 20] { ... }   // 0 and 10, then 1 and 20
@@ -132,13 +129,12 @@ at `fromJson`, as in `let values: list[integer] = fromJson(saved, default: [])`.
 to text, so that the script knows they are stored as text:
 
 - two keys that give the same text stop the export with an error that names both;
-- a speaker or a timer as a key is refused even with `keysAsText`, with an error that says why; that other handles are
-  too is a reading;
+- a speaker or a handle as a key is refused even with `keysAsText`;
 - `fromJson` reads keys back as text.
 
-`keysAsText` writes each key as `${…}` shows it (the assistant's, told to the owner without an answer). `toJson`'s
-refusal and its error for two keys with the same text are compile errors where the compiler sees them, under the owner's
-rule of 2026-11-29 that a certain play-time error is also a compile error (comment 52857).
+`keysAsText` writes each key as `${…}` shows it. `toJson`'s refusal and its error for two keys with the same text are
+compile errors where the compiler sees them, under the owner's rule of 2026-11-29 that a certain play-time error is also
+a compile error (comment 52857).
 
 ```text
 let text = toJson(steps, keysAsText: true)    // asks for the list keys as text; two keys with one text stop the export

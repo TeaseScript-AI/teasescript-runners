@@ -53,7 +53,7 @@ const SAMPLES = {
   messageHandle: { kind: "messageHandle", messageId: 1 },
   cameraView: { kind: "cameraView" },
   speakerReference: { kind: "speakerReference", speakerId: 0, identifier: "vera" },
-  script: { kind: "script", path: "other.tease", lastingId: "9c2ex" },
+  script: { kind: "script", path: "other.tease" },
   regex: { kind: "regex", source: "a+", flags: "i" },
 } satisfies { readonly [K in ValueRecord["kind"]]: Extract<ValueRecord, { kind: K }> };
 

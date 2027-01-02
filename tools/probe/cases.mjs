@@ -80,20 +80,6 @@ const isAxes = (value) =>
     ([name, place]) => /^[^,:]+$/u.test(name) && typeof place === "string",
   );
 
-/** Whether `value` is an `advice` field (`follow.mjs`' header). */
-function isAdvice(value) {
-  if (!isRecord(value) || Object.keys(value).sort().join() !== "from,says,to") return false;
-  const { says, from, to } = value;
-  if (![says, from, to].every((each) => typeof each === "string")) return false;
-  try {
-    // (by itself first: a `\` at its end would take the `|` that makes it match anything)
-    new RegExp(says, "u");
-    return from !== "" && to.includes("{}") && new RegExp(`${says}|`, "u").exec("").length > 1;
-  } catch {
-    return false;
-  }
-}
-
 /** The cases a case file's JSON `value` holds, or `fail`'s end, whose message quotes no text of a case. */
 export function casesOf(value, fail) {
   if (!Array.isArray(value)) fail("--cases: a case file is a JSON array of cases.");
@@ -115,10 +101,6 @@ export function casesOf(value, fail) {
       fail(`${at}: axes are a JSON object of names without "," or ":", each to a string.`);
     if (each.workLimit !== undefined && !isWorkLimit(each.workLimit))
       fail(`${at}: workLimit is a whole number from 1.`);
-    if (each.advice !== undefined && !isAdvice(each.advice))
-      fail(
-        `${at}: advice is { "says": a regex with a group, "from": a text, "to": a text with {} }, and no other field.`,
-      );
     const files =
       typeof each.source === "string" && each.files === undefined
         ? [{ path: "main.tease", source: each.source }]
@@ -139,7 +121,6 @@ export function casesOf(value, fail) {
       ...(each.inputs === undefined ? {} : { inputs: inputsOf(each.inputs, at, fail) }),
       ...(each.workLimit === undefined ? {} : { workLimit: each.workLimit }),
       ...(each.axes === undefined ? {} : { axes: each.axes }),
-      ...(each.advice === undefined ? {} : { advice: each.advice }),
     };
   });
 }

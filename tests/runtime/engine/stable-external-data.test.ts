@@ -203,7 +203,7 @@ test("serializable-value APIs reject accessors and consume stable proxy arrays",
     },
   });
 
-  assert.ok(admitExternalValue(unstable, null).failure?.startsWith("$.items "));
+  assert.ok(admitExternalValue(unstable).failure?.startsWith("$.items "));
   assert.throws(
     () => {
       // EVIDENCE: the accessor-bearing list deliberately violates the serializable-value input contract.

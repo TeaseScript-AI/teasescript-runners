@@ -86,10 +86,8 @@
 //     [--packages-ledger '#N'=<owner>/<prefix>|<evidence-report.json>]... [--notes '#N'=<markdown ledger>]...
 //     [--no-difference '#N']...
 //     (<folder>, here and for landing-cleanup: the --out of a landing-submit run without --dry, which writes its record)
-//     (a replay that shows no difference ends 0, and says for changes given no ledger where it found none, #9851.
-//     --notes: a ledger to read by hand, which the reading names and nothing is held against. --no-difference: that
-//     change is to change nothing, so it has no ledger: a replay that shows any that no ledger holds names it and ends
-//     1, #9656)
+//     (--no-difference: that change is to change nothing, so it has no ledger: a replay that shows no difference ends 0 and
+//     says so, one that shows any that no ledger holds names it and ends 1, #9656)
 //     e.g. node tools/compiler-replay.mjs landing-read <folder> --ledger '#4942'=o4-i2660/i2660-replay
 //   node tools/compiler-replay.mjs landing-cleanup <folder> [--voided <prefix>]... [--remote <remote>] [--dry]
 //     (--voided: a recorded replay voided or whose submit failed, cleaned up with no landing)

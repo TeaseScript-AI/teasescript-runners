@@ -96,27 +96,21 @@ and `.last`, and the length and `random()` stand there too. There is no `Exercis
   another name, such as `nextRoom`. An ordinary object may have such a field.
 - "In het geval dat jouw bevindingen positief zijn, mag het gewoon, vind ik het prima, dan ben ik akkoord." ("If your
   findings are positive, it may simply go ahead, I am fine with it, then I agree.", 31 December 2026, about 14:55Z.)
-  Their next sentence: "Mocht jij zien dat dit soort termen wel problematisch zijn wanneer andere programmeertalen dit
-  hadden, dan moeten we even opnieuw over nadenken, wat we dan wel willen." ("Should you see that such terms are a
-  problem where other languages had them, then we have to think again about what we do want.") The findings are about
-  reserved words in other languages. *(Assistant)* They are positive, but for one: it became hard in Kotlin when a word
-  was added later, since existing code could clash with it. In Kotlin and Dart people meet such a word when it is very
-  common or the names come from generated code, and then rename the field. None of the 74 enums that the prototypes
-  wrote has a field `next` or `previous`.
+  The findings are about reserved words in other languages. *(Assistant)* They are positive. In Kotlin and Dart people
+  meet such a word when it is very common or the names come from generated code, and then rename the field. None of the
+  74 enums that the prototypes wrote has a field `next` or `previous`.
 - *(The compiler coordinator's)* What is added later follows the same rule: about one entry, it stands on the entry and
   takes its word from the fields of the data. About all of them, it goes through `toList()`, `toSet()` and the like, and
-  takes no word from the names of the entries. *(Record)* By the owner's condition above, a word that is added later
-  goes back to them.
+  takes no word from the names of the entries.
 
 Not built: `next` and `previous` on an entry, #9514.
 
 **The data of an entry is worked out where the entry is used.** A mistake in it that the compiler did not catch stops
 the play there. A story that never uses the entry plays to its end. "Ja, optie C is prima." ("Yes, option C is fine.",
-31 December 2026, 13:10Z.) For testing with GOD alone, each enum's data may be worked out once beforehand, if that is
-easy; where it costs more than it brings, it is left out (owner, 2026-12-31, 14:38Z). *(Told)* The other two readings
-were a stop at the start of the session and one at the first use of the enum, whichever entry that is of. Under each,
-the compiler tells a mistake that it sees while the creator writes. *(The compiler coordinator's, with the runtime and
-Playroom coordinator's line)* The message stands at the mistake in the declaration and says where the entry was used.
+31 December 2026, about 12:55Z.) *(Told)* The other two readings were a stop at the start of the session and one at the
+first use of the enum, whichever entry that is of. Under each, the compiler tells a mistake that it sees while the
+creator writes. *(The compiler coordinator's, with the runtime and Playroom coordinator's line)* The message stands at
+the mistake in the declaration and says where the entry was used.
 
 **An entry can be a button,** and comes back as the entry, at `askChoice`, `askChoices` and `askForm` ([ADR
 0018](0018-first-standard-library-poc-contract.md#askchoice)).

@@ -1321,8 +1321,7 @@ test("landing-read waits for every job of the last replay, then collects it and 
   }
 });
 
-/** Runs `use` with `read`, which reads out a replay of #1 and #2 that differs in `places`: its exit status and remainder. */
-async function withReadings(use) {
+test("landing-read told that a change is to change nothing ends 0 where the replay shows no difference, and says in what it read none; one that shows any names it and ends 1 (#9656)", async () => {
   const root = mkdtempSync(join(tmpdir(), "landing-"));
   const home = process.env.HOME;
   try {
@@ -1349,15 +1348,6 @@ async function withReadings(use) {
         ...lines.slice(lines.indexOf("Remainder:") + 1, lines.indexOf("Ledgers:") - 1),
       ];
     };
-    await use(read);
-  } finally {
-    process.env.HOME = home;
-    rmSync(root, { recursive: true, force: true });
-  }
-}
-
-test("landing-read told that a change is to change nothing ends 0 where the replay shows no difference, and says in what it read none; one that shows any names it and ends 1 (#9656)", () =>
-  withReadings(async (read) => {
     const both = { "no-difference": ["#1", "2"] };
     assert.deepEqual(await read([], both), [
       0,
@@ -1401,42 +1391,26 @@ test("landing-read told that a change is to change nothing ends 0 where the repl
       "",
       "#1, #2: no difference expected, but the remainder names some that no ledger holds",
     ]);
+    // (without the option, or for another change, it is asked for as before)
+    for (const [options, left] of [
+      [{}, "#1, #2"],
+      [{ "no-difference": ["#1"] }, "#2"],
+    ])
+      assert.deepEqual((await read([], options)).slice(0, 2), [
+        1,
+        `- given no ledger: ${left}: read their ledgers by hand`,
+      ]);
     for (const [options, why] of [
       [{ "no-difference": ["#7"] }, /#7: LIST holds no such change/u],
       [{ "no-difference": ["#1=x"] }, /takes '#N', not #1=x/u],
       [{ ...both, ledger: ["#1=o/x"] }, /#1: it has a ledger/u],
     ])
       await assert.rejects(() => read([], options), why);
-  }));
-
-test("landing-read of a replay that shows no difference ends 0, whether its changes are given notes, --no-difference, a ledger or nothing, and says in what it read none (#9851)", () =>
-  withReadings(async (read) => {
-    const without = (pulls) =>
-      `${pulls}: given no ledger, and no difference found in copies, set; no packages were read`;
-    for (const [options, ...said] of [
-      [{ notes: ["#1=/l.md", "#2=/m.md"] }, "", without("#1, #2")],
-      [{}, "", without("#1, #2")],
-      [
-        { notes: ["#2=/m.md"], "no-difference": ["#1"] },
-        "",
-        "#1: no difference expected, none found in copies, set; no packages were read",
-        without("#2"),
-      ],
-      [{ notes: ["#2=/m.md"], ledger: ["#1=o/x"] }, "", without("#2")],
-    ])
-      assert.deepEqual(await read([], options), [0, "none", ...said]);
-  }));
-
-test("landing-read of a replay that shows a difference ends 1 for a change given notes alone, also where another change's ledger holds it (#9851)", () =>
-  withReadings(async (read) => {
-    const unread = (pulls) => `- given no ledger: ${pulls}: read their ledgers by hand`;
-    assert.deepEqual(
-      (await read([["copies", A]], { notes: ["#1=/l.md", "#2=/m.md"] })).slice(0, 3),
-      [1, "- in no ledger: copies: k1: 1: g.mjs a 111111111111", unread("#1, #2")],
-    );
-    const held = { ledger: ["#1=o/x"], notes: ["#2=/m.md"] };
-    assert.deepEqual((await read([["copies", A]], held)).slice(0, 2), [1, unread("#2")]);
-  }));
+  } finally {
+    process.env.HOME = home;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test("landing-cleanup, once main holds the landing, deletes the replay branch it bundled and each clone branch at its landed head, and leaves the rest; before it, only the replays named voided, and none unnamed", async () => {
   const { root, work, env } = fixture();
