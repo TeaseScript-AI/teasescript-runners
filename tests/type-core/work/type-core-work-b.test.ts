@@ -296,7 +296,7 @@ test("the composition of an operand's parts visits only its smaller part, its sh
 test("copies of a deep written type walk the type once, not once per copy (#1194)", () => {
   const measured = (k: number): { steps: number; nodes: number } => {
     const source = [
-      `let typed: ${"list[".repeat(k)}integer${"]".repeat(k)} = []`,
+      `let typed: integer${"[]".repeat(k)} = []`,
       "let out = typed",
       ...Array.from({ length: k }, () => "out = typed"),
       "exit",

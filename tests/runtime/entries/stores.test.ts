@@ -431,7 +431,7 @@ test("a join in place appends copies to the list a variable holds, itself includ
   }
   {
     // a typed list: an added list of its type joins in place, another value gives way to the join and its check
-    const w = new Written("let xs: list[integer] = [1]\nxs += hostValue\nsay xs, instant\nexit", {
+    const w = new Written("let xs: integer[] = [1]\nxs += hostValue\nsay xs, instant\nexit", {
       warnings: ["TSV041", "TSV043"],
     });
     const { index, instruction } = w.at("assign");

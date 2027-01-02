@@ -2,7 +2,7 @@
   "copies": {
     "1077-astra-cases.mjs": {
       "id": "collection-add-guards-and-return-copies.mjs",
-      "sources": "f49a2ac6c03522273e11cebdcd60696ff3ce3e471ede9fde0cfb2577ae520daf"
+      "sources": "21adbd6cfb4449dbf8637ced0b230817be69e2021875d180c3df7c6bc2595a57"
     },
     "1105-astra-make-cases.mjs": {
       "id": "conversion-defaults-and-copy-values.mjs",
@@ -22,7 +22,7 @@
     },
     "1188-astra-admission-matrix.mjs": {
       "id": "admission-diamonds-fans-and-opaque-matrix.mjs",
-      "sources": "9651124741f6853413a710d4d16846f3c5e199a5fda991c887c621e5da5b3b45"
+      "sources": "5c734606b3ad9343ee1104ac19793c6a001c4ed5bd2eabb73849c5d6143dd545"
     },
     "1188-astra-design-premise-cases.mjs": {
       "id": "rejected-child-and-store-through-copy.mjs",
@@ -114,15 +114,15 @@
     },
     "1196-astra-cases.mjs": {
       "id": "nested-host-leaves-and-global-ingress.mjs",
-      "sources": "48fdec034f1067f9369b86c91c3e64cb863cd81af336bba7fdaa6137707a19eb"
+      "sources": "ce0d5c4846bbfb5864c471ef92f0b82cf07c86dc4ed0fd21c283f19948fab1ba"
     },
     "1203-astra-counts.mjs": {
       "id": "host-load-default-classification-work.mjs",
-      "sources": "548dceea5b3859f6aa3034b9a8a0bbb96a4179df69997846b6f3b34fdeafcf52"
+      "sources": "471f23d68fea0b37b20c2753cf597048addc8e573416d20eb575dae17c66281c"
     },
     "1203-astra-semantics.mjs": {
       "id": "host-load-scalar-null-and-record-defaults.mjs",
-      "sources": "75987feb5c92a6fcaf6ac883da4fe42cc9fa5296db034bf3dbff77c9208dfbae"
+      "sources": "89f89fdea719412a9cc5f219dc9d2310e82cc9a14f8fcc09bf487e7a33bd944f"
     },
     "1210-astra-work.mjs": {
       "id": "host-list-wrapper-read-work.mjs",
@@ -138,7 +138,7 @@
     },
     "1223-astra-witness-source.mjs": {
       "id": "mixed-json-load-and-optional-ingress.mjs",
-      "sources": "7040c36822d8a796f6f9bf49308ea99fa917c246befa0a4070d8cff076657706"
+      "sources": "406a099380d51f6d122dbf622dacbe68f1f11d18f11949dc4d7efdb0d70287b9"
     },
     "1233-astra-option-families.mjs": {
       "id": "choice-option-ownership-and-residuals.mjs",
@@ -158,15 +158,15 @@
     },
     "1253-astra-runtime-shapes.mjs": {
       "id": "loaded-fallback-type-and-width-matrix.mjs",
-      "sources": "978ded8d94a149ef38eb683842995d2b308d8eedcce23280201386709daaccfc"
+      "sources": "0fd28fc444931fc71471b3ebb46dce9e30edd78decc658ae5bd9fb43532dcd91"
     },
     "1253-astra-union-selection-sourcecases.mjs": {
       "id": "nullable-dictionary-json-defaults.mjs",
-      "sources": "3767d6a96279e8f5dde765ad4751a83cfcd1f6f814f92553368999be99e85815"
+      "sources": "bf42ad28fcbfc4446c1cda2c035bd021c641f0fa14f7513f14266fbdc8fc149e"
     },
     "1272-astra-r2-runtime-joins.mjs": {
       "id": "open-null-and-inferred-runtime-joins.mjs",
-      "sources": "3ec160111781994448b2a3cfe6cd85c00b3be7bf00297af8eff7959fc59b650c"
+      "sources": "5b37557af3e81ffae09d5786e3db053160d71d030d1114b07005c739a47f36fd"
     },
     "1272-astra-r2-runtime-stores.mjs": {
       "id": "host-selection-property-stores.mjs",
@@ -214,11 +214,11 @@
     },
     "1303-astra-probes.mjs": {
       "id": "collection-selection-member-forms.mjs",
-      "sources": "c84eeb0876d0acef29d3a5e3ce9da526ab66ee82aac064e74b8cedcb0dc33517"
+      "sources": "b5ef4e6dca69380307ff9656c4c2f8439a12baf1fb14d256635947e032f7b605"
     },
     "1303-astra-runtime.mjs": {
       "id": "typed-nullable-and-copied-selection-values.mjs",
-      "sources": "b66c2d022415bca7efb7c041bb3bad03e4756336eee66912b8af9f7f88c9d055"
+      "sources": "788b93326913ec4337df974fd3e4dc4aeb9424ba09fda7e56d43a61a103cb7b4"
     },
     "1313-astra-composite-cases.mjs": {
       "id": "named-and-nested-composite-admission.mjs",
@@ -254,7 +254,7 @@
     },
     "1375-astra-choice-cases.mjs": {
       "id": "nested-choice-and-valued-choice-carriers.mjs",
-      "sources": "5252a9057d4d162a4c27e8a921e5bd2fc911f3b5deb288f7d6608e2c9c1b255f"
+      "sources": "b1d6e3678ce36e77960d4f3ea92cd5d7a7b9fb5742e44d49dcbda5527d7799eb"
     },
     "1375-astra-history-replay.mjs": {
       "id": "nested-selection-with-unrelated-prefixes.mjs",
@@ -282,23 +282,23 @@
     },
     "1375-g3-families.mjs": {
       "id": "nested-selection-choice-and-typed-empty-lists.mjs",
-      "sources": "39e93ce9e8ee30c1fcca0b2fe062b55d12cb52c392f1ae0d529aba322883672a"
+      "sources": "c0e42fbac4fa8183eec7502a5a8cd8bf973af15adff71554ab7226402e555291"
     },
     "1405-astra-wrapper-cases.mjs": {
       "id": "wrapper-path-depth-and-typed-leaf-cases.mjs",
-      "sources": "ffcc0a7afa51e1d3d50276afe2077f2eac2b0ca0f5d882f8dc6fa71372fa71a1"
+      "sources": "d5ecf10387b411df672ba4795855eb94cf101c084e3c68ace4d415bd8f535261"
     },
     "1405-astra-wrapper-growth.mjs": {
       "id": "wrapper-path-and-written-depth-work.mjs",
-      "sources": "f519c219348754eed78c956c52ef700db67d6a82a4f5c1b95b5b466151e9a4ec"
+      "sources": "6220d7f3d11904cd51e10d88ac7bf93c9c69bf6dd5dcbdab46abc40abe04259d"
     },
     "1405-retained-wrappers-series.mjs": {
       "id": "nested-choice-selection-and-written-list-growth.mjs",
-      "sources": "58b3cf96df391e50ae48f3412c84988db4d72e41c46b29c04ed32e63bd86b6ab"
+      "sources": "a3fe0c16480d06e1372fa5e0f117d63358670c7387c46090db8c1fedb6f3c83b"
     },
     "1405-retained-wrappers.mjs": {
       "id": "nested-choice-selection-and-written-list-stops.mjs",
-      "sources": "6d2aec906611272ee3ac76e1e5015df6e544aef5d14e53b53dd03bd5af093dae"
+      "sources": "a54dbda194f0b9f821ec87b4bc36f12c25768be90c4d6c705c2af00c34f59b6a"
     },
     "1405-written-projection.mjs": {
       "id": "repeated-host-stores-and-projected-repeat-demands.mjs",
@@ -306,7 +306,7 @@
     },
     "1428-landing-reporter.mjs": {
       "id": "landing-chain-narrow-read-work.mjs",
-      "sources": "9fd820e3a2e07e3de862b9248ff3d6ea46f635a3b314d8c410c1a72653010b1e"
+      "sources": "31d769c53e0b1d5d6d3d9efc3d9b5a9c96fc1dc744d13fc72630f9b290def8d5"
     },
     "3a-admission-controls.mjs": {
       "id": "ask-integer-admission-controls.mjs",
@@ -314,7 +314,7 @@
     },
     "3a-astra-r2-nested-empty-controls.mjs": {
       "id": "nested-empty-defaults-and-written-numeric-controls.mjs",
-      "sources": "3c40ae3869164e4de40a75fab0a78d11249cc72bf3c811c5583d652920dcb30b"
+      "sources": "e02db9298e1c445195d972dd5926e670b6f62c913d59067ffaa90ff9a58f4a80"
     },
     "3a-astra-r5-ledger-cases.mjs": {
       "id": "single-integer-declaration.mjs",
@@ -334,11 +334,11 @@
     },
     "3a-closing-alias-probes.mjs": {
       "id": "self-and-alias-dynamic-splits.mjs",
-      "sources": "32f8cfdd740b012cfe892da7cb62ff7a1c77a1f041c50e673115fc0b80e52ffc"
+      "sources": "9adbda1b4adac8a2babc00f96b4ee51e099ca49fffa9ea3d6e3d81558d98e710"
     },
     "3a-closing-bench.mjs": {
       "id": "collection-feedback-and-scalar-cap-work.mjs",
-      "sources": "fb5fc37698aab31ceb3ff4ffb57edbc4f8cbe5c017a2cbc55e94fc8c9566b14a"
+      "sources": "7147b9c0721d894f866fbe82ada5c9110dcc35ee26a2c187eab8a16a7b1a7b1f"
     },
     "3a-closing-declaration-init.mjs": {
       "id": "selected-list-hash-and-script-arguments.mjs",
@@ -358,7 +358,7 @@
     },
     "3a-collection-work-families.mjs": {
       "id": "collection-add-copy-and-work-growth.mjs",
-      "sources": "496f8d8452b31df54df43622e2e1d4abee6d7775ab2039f88d5ea474a35cd8e7"
+      "sources": "284f69b6ddabc6785fa9ebb343946c4fc9c0ed60b25128a5c14e71a0b3909ddf"
     },
     "3a-delta-grouped-measure.mjs": {
       "id": "distinct-record-property-grouping-work.mjs",
@@ -374,11 +374,11 @@
     },
     "3a-parser-snippets.mjs": {
       "id": "type-annotation-and-copy-source-forms.mjs",
-      "sources": "75538a4dc810df3980bc3891273358b2531497d9612ba11536a930f81e0266c4"
+      "sources": "4b9cbfb7081bf6d06ad64671d6ab512be7ffe0b63ffade411eec8bf068e913cf"
     },
     "3a-sol-delta3-varied-stores.mjs": {
       "id": "mixed-construct-store-work.mjs",
-      "sources": "c51133ea5e5cae1dde6272ba0c85640642de459fd167115bce561fc824448aa5"
+      "sources": "d532989f063bfc577899ba92da7d4f3cdd2f430548e2da181102cff3eac999d5"
     },
     "3a-spike10-aggregate.mjs": {
       "id": "seeded-collection-and-record-transfers.mjs",
@@ -458,23 +458,23 @@
     },
     "f1-r1-corpus.mjs": {
       "id": "written-copy-mutations-and-graph-corpus.mjs",
-      "sources": "3cbdc4eb6c4ccad26b4d69b03f748ad9d6dee0768afc7b9b867b2da4bb8e5737"
+      "sources": "64a4d8e82222a8d97d09b290613d7c2f6c1efb0e57e92a2e387f7af981308122"
     },
     "f1-r3-domains.mjs": {
       "id": "written-domain-carrier-and-topology-product.mjs",
-      "sources": "dc32e358c7cf092c425a4bc21cacb2f00673b603c47e79c60cc9ed1cd5547502"
+      "sources": "8341352aedb37fca70a9a1f542fe85cffa50dad3489ccd2bc5e54029dd67fd8b"
     },
     "f1-r3-new-corpus.mjs": {
       "id": "written-carrier-mutations-and-seeded-graphs.mjs",
-      "sources": "f688deb8b8848ddff140020e60ed5b4528aa245d2323c3ce8721323204c93627"
+      "sources": "88e73a77095b5821ff26980a29136fbbc2ace7ee284ce0664185bc2913dc2a3b"
     },
     "g3-p3-astra-clean-trace.mjs": {
       "id": "nested-wrapper-reads-stores-and-copy-chains.mjs",
-      "sources": "0557d096df1acfefa1af84cdddf04ae8d35f72f1c44d3f04bc2467dcc3350ada"
+      "sources": "7176a1686d1011f638372ab0bbb561a190e448282313dc238758c4fcee10f92a"
     },
     "g3-p3-astra-kept-oracle.mjs": {
       "id": "nested-wrapper-reads-and-rejected-depth-copies.mjs",
-      "sources": "dc048dc7111c95fe4022bab569cc0160c4f96e2e6d42e87876d29f03d86605c1"
+      "sources": "da06cc0bb7b834cd6c78f352d91ee132ab02c2879aecdf64a53a5856681d5fe8"
     },
     "s10-astra-default-helper-bound.mjs": {
       "id": "default-helper-whole-store-invalidation.mjs",
@@ -538,11 +538,11 @@
     },
     "s6c-astra-value-classes.mjs": {
       "id": "collection-value-class-and-alias-matrix.mjs",
-      "sources": "0c13bd5152cfeba98eed83a1427345ff59850d93aa9ad26f5486832075f96348"
+      "sources": "f52e965f586e8d1804dc2fdc81f010a2b3d3c604edbea17a8b96b464722c3a01"
     },
     "s8d-astra-r2-check-extra-collision.mjs": {
       "id": "selection-fix-temporary-name-collision.mjs",
-      "sources": "2a74c2e9c83a29f290d93479dad9635242e6b54dcee94d6e1b1ccd8b2cc24ab6"
+      "sources": "0d75fbf43748bc9c31f32f66df4c45bb45e690de906105e8fc6fe12e4d799da7"
     },
     "s8d-astra-r2-order-witness-source.mjs": {
       "id": "nullable-union-after-conditional-text-store.mjs",
@@ -550,11 +550,11 @@
     },
     "s8d-astra-r2-runtime-samples.mjs": {
       "id": "host-count-and-empty-selection-checks.mjs",
-      "sources": "00c973834d3a62894545bb0b42dea43529d376b35a5334a3e6f6c844b521523a"
+      "sources": "fab3c8d17accdaead42e3380acd85b147998e050500e86509cf49316d5d4de57"
     },
     "s8d-astra-r2-selection-witness.mjs": {
       "id": "random-selection-length-guard-and-capture.mjs",
-      "sources": "a41edd60e68ef1c6bac0f307c5dd2f2766cf01604f4d2cc80cab45263442078f"
+      "sources": "764403a82fc05bc8fdd28ae4d34229d052fcd03f884e6ed5307aad789e584fd5"
     },
     "s8d-astra-r3-applied.mjs": {
       "id": "selection-and-property-fixes-applied.mjs",
@@ -562,11 +562,11 @@
     },
     "s8d-astra-run-host.mjs": {
       "id": "typed-load-and-host-object-repairs.mjs",
-      "sources": "1734f177aabe3c1d857edb696cee565f7e38cf53b9e6c12c5877fae9f4d0d0b7"
+      "sources": "79121c92f628f5a248b587f78add2e9d0d36fc18f493e253dc82cf6d6e472cb2"
     },
     "s8d-astra-run-repairs-repairs.mjs": {
       "id": "union-null-and-display-replacements.mjs",
-      "sources": "7942e9b32d21d24b61d6b722f5efaf627eabfce5f2ab21a6ef0c3cdd99f25443"
+      "sources": "893293b2cbb0c079631abfbf81b8f567288984e634fe7e7001d53c55e9cdab8d"
     },
     "s8d-astra-verify-mutant-source.mjs": {
       "id": "fractional-property-integer-destination.mjs",
@@ -574,7 +574,7 @@
     },
     "s8d-r3-astra-cases-selectionprelude.mjs": {
       "id": "selection-property-diagnostic-matrix.mjs",
-      "sources": "4e1830c600c8ea3ceabe014dd3add180e3edcbba7fb7f3cef71ebe0a3bb98571"
+      "sources": "c3a30e0a5fdf4e299cd59505fe2ba890d7e71755b215d8ae28acda1be492b45f"
     },
     "s8d-r3-astra-fixture-delta-source.mjs": {
       "id": "nullable-union-arithmetic-after-call-choice.mjs",
@@ -590,7 +590,7 @@
     },
     "s8d-r4-astra-applied.mjs": {
       "id": "condition-fixes-applied-across-value-kinds.mjs",
-      "sources": "cca6bdcceb6c44f9fe3bcdb89dfa9b1e0b6748615980997cc9cfc5766bcd26d4"
+      "sources": "4004edd5c4b757a9011b67d3d4c4372750ef22bdd7938909c59289d0e009cfb2"
     },
     "s8d-r4-astra-fixture-tiesources.mjs": {
       "id": "nullable-union-arithmetic-and-condition-ties.mjs",
@@ -598,7 +598,7 @@
     },
     "s8d-r4-astra.mjs": {
       "id": "condition-subject-and-selection-diagnostics.mjs",
-      "sources": "6a8a03a4196af2b21b1b0e81597b9d3b0030717769947dc21d6a7c4938a7312e"
+      "sources": "4dbed822dc043318067cb3b74eb332b54f5e1cce975a480c5a809e569ea390e9"
     },
     "s9b-astra-compound-site.mjs": {
       "id": "calendar-duration-compound-versus-binary.mjs",
@@ -636,11 +636,11 @@
   "joins": {
     "1272-astra-joins.mjs": {
       "id": "join-landings-call-parameters-and-applied-fixes.mjs",
-      "sources": "1d202c972d2cd6174be9882e409a12d2d99eec53dd6c5482b13529230771a065"
+      "sources": "cb769eb23b88ad940504fa038e274d6e1e6a6e8fdc9f10ab4e59f5579b4064f3"
     },
     "1272-astra-r2-pair-focused.mjs": {
       "id": "returned-union-inline-versus-kept-joins.mjs",
-      "sources": "d1d6ec6b85e6d54daa28a508da7de74ce6f17fa4bd0f9bbbfbfcc6e876556b0d"
+      "sources": "8554d240e93ee38ddb0871ad9e388f36716d04baf282d81f995c1acdae50e9de"
     },
     "1297-wide-record-cases.mjs": {
       "id": "wide-record-and-host-field-reads.mjs",
@@ -652,7 +652,7 @@
     },
     "1310-astra-domains.mjs": {
       "id": "nullable-and-written-list-join-domains.mjs",
-      "sources": "5bbb1d6cdc2248b6d17a02cfe4ff4eb8c106496b3edc5918ed0ea8e67a4d1b47"
+      "sources": "e37929ae262480a931e21d7ac6ee33889be021a6a56cf6f36d95a08e742361ca"
     },
     "1310-astra-probe-stops.mjs": {
       "id": "selected-field-store-stop-allowances.mjs",
@@ -660,15 +660,15 @@
     },
     "1310-astra-probe.mjs": {
       "id": "inline-kept-join-operand-and-context-product.mjs",
-      "sources": "8c963914748a1285f498d4f0e5109b968adab0a70055bf9a3ae82e842fb03e8a"
+      "sources": "2c2851560fff8877e2bf7ef6756068055d8d03f0d92a1532d55b127d3d91442a"
     },
     "1310-call-union-sources.mjs": {
       "id": "written-union-return-versus-variable.mjs",
-      "sources": "75f084383d9b4a38b93bc2c138e857cc98847dd251dea4983b97a1acefbf14e4"
+      "sources": "6efa2c68adfe6e0685a8b853d98cc148d0188e092b1ec809737722d0f958ded5"
     },
     "1310-codex-r10-default-stops.mjs": {
       "id": "deep-default-copy-and-joined-scalar-stops.mjs",
-      "sources": "21f07e07573a61c28ec1ea21aa3b2d7b24f5aad36c8ba53c6186a289ebd950d3"
+      "sources": "1cbabb6908b2e203734c05511051f6d6ba230fd56be9ddd9b7d208a0ba9a22bf"
     },
     "1310-codex-r11-cost-n2.mjs": {
       "id": "replaced-selection-store-scan-work.mjs",
@@ -676,11 +676,11 @@
     },
     "1310-codex-r9-depth.mjs": {
       "id": "deep-empty-written-list-joins.mjs",
-      "sources": "01c5de4dcf1f26a8c7ccbe5096b1b18d58caaedf7f9d62c0998e7267019f72b1"
+      "sources": "50971e26bf3e50d3dd83c78971bfaf7ea836d7ac6968e6a3be7793197a0aa08d"
     },
     "1310-codex-r9-null-controls.mjs": {
       "id": "typed-null-list-join-order.mjs",
-      "sources": "63e86ec9da30541fecf9e85101574df25f972af6888c1943fc33f6f19db61f77"
+      "sources": "d99ebce7026290e1b223d2b56b39230e64099c6632f48239ccdd6697ae5e3f07"
     },
     "1310-early-join-growth.mjs": {
       "id": "mixed-join-run-and-own-store-growth.mjs",
@@ -688,11 +688,11 @@
     },
     "1310-extended-join-cases.mjs": {
       "id": "nested-kind-dict-and-set-join-elements.mjs",
-      "sources": "860c3b9e7efabd17fff63200600504a4beb96e3fc4cd5d885d4f2d75df3c6e4f"
+      "sources": "b7a8355b8e21c3057c59644df1a107aadf6de97edf27f03195f1e19c2326e04d"
     },
     "1310-join-family.mjs": {
       "id": "join-domain-position-store-and-kept-prefix-product.mjs",
-      "sources": "8b39cce8a96475f8f7b3af924ef3c3ecca8f75c26b2a0d44bf0659556a72d947"
+      "sources": "38ff2c8c75677017ab22d15a1ede7d3d37f3cf4aae567a0d6191bf9274814e04"
     },
     "1310-n1-source.mjs": {
       "id": "nested-inferred-mixed-list-join.mjs",
@@ -700,7 +700,7 @@
     },
     "1310-n1probe.mjs": {
       "id": "written-versus-inferred-nested-list-replacement.mjs",
-      "sources": "0cf8fb03749727a52347ac532f6af6b57c05196b38a9d07343eea98e9f1addc7"
+      "sources": "d8165efcf90375485d3a973c0f031ff723d981218bcf4605c7129dff68a8c17d"
     },
     "1310-n2-checks-fit-source.mjs": {
       "id": "host-replaced-nested-field-fitting-store.mjs",
@@ -712,11 +712,11 @@
     },
     "1310-paste.mjs": {
       "id": "join-repair-parameter-value-and-side-forms.mjs",
-      "sources": "814557b1f5b66b8bb5636dfb74c7c97602e02b17b761a15fcf014d4562c9a3f7"
+      "sources": "7b01c4aad155ed929d1dcc1b86711406e5ad5f1df17ead942c8adb546829d90e"
     },
     "1310-probe.mjs": {
       "id": "typed-open-list-kept-versus-inline-chain.mjs",
-      "sources": "546ff9d47980a71d87170bc33ebd1c0d14ee7fa2b813e7e92856e131b6ed260d"
+      "sources": "1494f171924a4ca8464122fe4712d510d425b5cbfe2ee7f1fd0105bcb0906f20"
     },
     "1310-r10-blocker-reproductions.mjs": {
       "id": "nested-store-bad-host-and-read-witnesses.mjs",
@@ -728,27 +728,27 @@
     },
     "1310-r3-join-family.mjs": {
       "id": "join-domain-and-prefix-before-deciding-store.mjs",
-      "sources": "4b0a077a3356903772a87e44376323a4db21ec9c61d82866d1fbd48671acf62b"
+      "sources": "46b647ceb0121dfc1b5da402c0a0425bfe0ca0dbb51ded69f4b1261bd6de5274"
     },
     "1310-r3-null-and-open-growth.mjs": {
       "id": "open-and-null-join-prefix-work.mjs",
-      "sources": "78d5037f899ed9825d094c46b2fb83f3d0527adfa2b0f7f0b895c389e1644e04"
+      "sources": "946c43556238e09453c2f4ce03eb5ac38f55fd388b7d3d1f0d1cbfdde9bc1bc6"
     },
     "1310-r8-join-prefix-growth.mjs": {
       "id": "left-and-right-nested-join-field-work.mjs",
-      "sources": "af0d4367a4e6bd5f809d1d5d5db0964e78b1cf32b3bce02486a4bc3a15406747"
+      "sources": "645eaa337c8525e37996efa9ec885dca5d068395e3b14246d51f01033468da22"
     },
     "1310-r9-join-cases.mjs": {
       "id": "binding-property-and-index-inline-kept-joins.mjs",
-      "sources": "d52e85b024c2178bc4bdc83333ad20e756b90b9cd7924f2155ee6e31afdbff65"
+      "sources": "f2c0e3de5a3a191bfa422e9b2d8eeb4e989d595134ee5e3fd5b99f954847f69d"
     },
     "1310-r9-open-crosses.mjs": {
       "id": "typed-open-list-read-and-add-crosses.mjs",
-      "sources": "502c4d46d1033afc6ffcacb314e6e77a5c84ac33a2d9b86e4fcfd2507f2712cc"
+      "sources": "6a423a10a45d88ea065c6fe95ec84d1b9ee81378cb7a3b06f60ccdc595abd56e"
     },
     "1310-r9-prefix-growth.mjs": {
       "id": "open-sibling-depth-and-prefix-width-work.mjs",
-      "sources": "06e93572dbe6e7f1b66373acdc86b177bed1802b564fdc4ff77943d69bbe667c"
+      "sources": "53e1418a69748560457d69db42468f69a1a25cd8f1c0ccf7e353e97f8f8fb23d"
     },
     "1310-selection-read-variants.mjs": {
       "id": "left-join-field-read-variants.mjs",
@@ -756,7 +756,7 @@
     },
     "1310-stopfam-sources.mjs": {
       "id": "nested-field-fitting-and-wrong-store-stops.mjs",
-      "sources": "fb319cd60de725c83edbcc473530120ca7d3dabde956f498fe792cc19cbd3d03"
+      "sources": "1dc1da8984aad28e8a9d7ba4586543590fc93badde9dc222abfd9d1a9dee8184"
     },
     "1310-sweep-b2.mjs": {
       "id": "nested-selection-store-sweep.mjs",
@@ -780,11 +780,11 @@
     },
     "1357-join-and-operation-shapes.mjs": {
       "id": "mixed-written-and-inferred-join-operations.mjs",
-      "sources": "86f6eacfa4428d36dc4eb1dc0eb5aeaf0bbe43494c8608cb420d9f2974550e3e"
+      "sources": "5a46c04f99b1ce9b9e33c833e374780e12962abf57b3878b11f7fee540d49d89"
     },
     "1357-join-gates.mjs": {
       "id": "conflicting-join-tail-and-wrapped-prefixes.mjs",
-      "sources": "ea5c1ef95c00a1cb595993637daf2871ffff11901ef30aad7a7fe43029982796"
+      "sources": "01f8bd75caab5b71f8d6a33928ec554e2a5746c77b6588bbef8df64d8adb9cec"
     },
     "1359-choice-leaf-peers.mjs": {
       "id": "choice-leaf-peers-with-literal-neighbours.mjs",
@@ -800,7 +800,7 @@
     },
     "1359-r1-bound-prefixes.mjs": {
       "id": "bound-host-and-projected-prefix-growth.mjs",
-      "sources": "f910a0f756f0e309e17e60a930e98428a52f36f133a050d55f9176e30e66ec08"
+      "sources": "aaff1185aab23e0cbe135721e396e4a2581f9dbc6825144017ae662984a80984"
     },
     "1359-r1-ordering-cases.mjs": {
       "id": "conflict-padding-and-third-peer-order.mjs",
@@ -812,7 +812,7 @@
     },
     "1359-r2-peer-writers.mjs": {
       "id": "peer-writers-shared-versus-separate-lists.mjs",
-      "sources": "9e1e906f26be6dd16342dccb51c7b8f4b7622c1b211c3d1357d123e35e8bce87"
+      "sources": "c8cb7fc665a76090e04e04ee78ee3048d80073be6fc91964f8ac125d7aab5614"
     },
     "1359-r3-leaf-writers.mjs": {
       "id": "wide-role-leaves-and-reversed-peers.mjs",
@@ -838,11 +838,11 @@
   "messages": {
     "1240-astra-control-sources.mjs": {
       "id": "nested-own-field-store-diagnostics.mjs",
-      "sources": "2fcaa909e8b02a9fde1e49af19d260d859716b3d19d04755bd447ac350a69c6d"
+      "sources": "2849079ee0f31d117a0994626641c6f342e67fa16699fcea545b3ae63f2f9323"
     },
     "1240-astra-own.mjs": {
       "id": "member-conversion-unit-advice-and-applied-fixes.mjs",
-      "sources": "d1de5c2c5a8d8d28beb25b4d2ab483a5ccdcea53881f350e41476a941cf44a50"
+      "sources": "33bae41510a1bb668664bdfdfec46ee9a49493ef4d3dd8c25680493f9219aa38"
     },
     "1240-astra-sol54-parity.mjs": {
       "id": "member-and-conversion-message-sibling-parity.mjs",
@@ -854,15 +854,15 @@
     },
     "1241-astra-own.mjs": {
       "id": "object-dictionary-and-nested-list-fix-cases.mjs",
-      "sources": "31642365bf77528ebbce30efadc2ec6be3b03dae83e6a37756478196cc3dea19"
+      "sources": "2d614d75b0778376ca54d0c3868cd505b4c99898279871d144a01fa1bab62157"
     },
     "1241-astra-paste.mjs": {
       "id": "conversion-member-and-list-fixes-applied.mjs",
-      "sources": "fe2eb5688f2135eca38183c2fd0b3551b97946f1da6f84321cb52869d5bcd3a5"
+      "sources": "4af104960f04ca2b446f2133b5bb3e31ad6893bd371fbd755a51c23858381768"
     },
     "1241-astra-r2-finding.mjs": {
       "id": "index-unit-and-list-fix-witnesses.mjs",
-      "sources": "88d0b71338a46c4c1cde9d0424075dc7d4fd04f653439f4cee74c2b72d7a7e91"
+      "sources": "e1b334f67a5014674c1db6294f66951c6c51ee7c439811206ddcb6a5f8a1f5aa"
     },
     "1241-astra-r2-growth.mjs": {
       "id": "independent-diagnostic-and-error-chain-growth.mjs",
@@ -870,15 +870,15 @@
     },
     "1241-astra-r2-interactions.mjs": {
       "id": "nullable-expression-fixes-in-ask-and-button.mjs",
-      "sources": "6fa6924ebf5e5dd3ae39f7e94c8fdf7ac6da13dbe70145094c796ae45af77bd8"
+      "sources": "3a2253a79a941477c086103bc117b6a50d01dcd376015dd07262bb4051447fa4"
     },
     "1241-astra-r2-own.mjs": {
       "id": "dictionary-key-and-member-fix-forms.mjs",
-      "sources": "9144c28b200d6dc53b7867a0e94e552e42a8fd5ef9ac0421fd172502ed25a7f0"
+      "sources": "6fde028c3da36b96036d47b200bb624de98f595ebc2bb90efffe76715615e221"
     },
     "1241-astra-r2-paste.mjs": {
       "id": "nullable-expression-fixes-across-use-sites.mjs",
-      "sources": "a19be106a1d6e5f7d977c1c88db191756232f6fc985f68ef1a5bc85d0d6e67e9"
+      "sources": "ac4d5dc834f6f724dfc00b54501556c612dfeedfda2d8e658c698c232d4498cf"
     },
     "1241-astra-r2-regression-test-setup.mjs": {
       "id": "nullable-object-member-and-unit-fix-setup.mjs",
@@ -898,7 +898,7 @@
     },
     "1241-astra-r3.mjs": {
       "id": "nested-null-duration-and-member-fixes.mjs",
-      "sources": "1f6f98ecd80ad9b264ec8740d34fbec2fdf512d53b09c1e327c518ebb61c6fe7"
+      "sources": "96f8237a8399cafad52d07b0d8fa37ae1159616141ef024b03e74c6bfcc4d5b3"
     },
     "1241-astra-r4-extra.mjs": {
       "id": "deep-external-selection-fix-limits.mjs",
@@ -906,7 +906,7 @@
     },
     "1241-astra-r4.mjs": {
       "id": "nested-nullable-arithmetic-and-conversion-fixes.mjs",
-      "sources": "4709f6f2ebc0c483de46e655a8a38ec3307d88b1aef6a69c9f51682b4e9a751c"
+      "sources": "a225669f3587e38f105f432a3e95145fe1a63e7623289af88b6dd7c924f4b94c"
     },
     "1241-astra-regression-test.mjs": {
       "id": "missing-dictionary-value-fixes.mjs",
@@ -914,19 +914,19 @@
     },
     "1268-astra-r3-explore.mjs": {
       "id": "invalid-set-initializer-diagnostic-placement.mjs",
-      "sources": "35e2ef714facdc6b02cd9ad41a8dacab80523522b6a0eafa861e1c3742fa02ee"
+      "sources": "da7b59ee691404c0dd5193e7eba7ee4282541fddd828a332604f2a635442ee82"
     },
     "1268-astra-r3-verify.mjs": {
       "id": "invalid-set-initializer-with-host-checks.mjs",
-      "sources": "4b6b7bec25ce34885bc69cd32ea5661d3d1085a7800f898971e7c5bc5d014d6c"
+      "sources": "188716bc8917e64c699fcb948458184a932ce3b8f856bb4ebce36d3d39c5341e"
     },
     "1268-astra-r4-cases.mjs": {
       "id": "call-index-and-dictionary-declaration-advice.mjs",
-      "sources": "e0464d86947e9b0075239e70d4b803fb1ce9a8abdc021bb25688d112a0d0353c"
+      "sources": "4d0efc2a4c5e7c6007a10acae8986ae5f542922c00e95a390a5da7d190513556"
     },
     "1268-astra-r4-extra.mjs": {
       "id": "guarded-call-index-and-dictionary-advice.mjs",
-      "sources": "e127dd6d9b6ee7a44efe9251da782b2cc69b4f6643f0ccde032bc235d3ebeccb"
+      "sources": "722deccbd76c826789a9de602c9e43fc596777567843eff41d44483363b59f44"
     },
     "1268-astra-r4-grid-probe-sources.mjs": {
       "id": "nullable-element-and-parameter-diagnostic-grid.mjs",
@@ -934,7 +934,7 @@
     },
     "1268-astra-r4-growth.mjs": {
       "id": "selection-store-and-object-index-diagnostic-work.mjs",
-      "sources": "b92e1e60d008fb68a4258f57cff557f9fcb0d2e8af2e297566096b8eae2d35ae"
+      "sources": "543f5a054b2a0af096e2ff7a1d43dc6fedc11bd1d8cc6e52ddfb5845f0817ac8"
     },
     "1268-astra-r4-paste-1273-errors.mjs": {
       "id": "nullable-use-and-declaration-fixes-applied.mjs",
@@ -950,11 +950,11 @@
     },
     "1272-astra-conversion-supplement.mjs": {
       "id": "join-conversion-and-operand-fix-product.mjs",
-      "sources": "d37e251f3428bc8f00f31e0b5f6e46b2ff6723b52912139550a1ffef88f90bf6"
+      "sources": "d054161a9642b95aaf12545b09229be54727a0f5ff29aef1bce80c1f8296c01c"
     },
     "1310-paste-family.mjs": {
       "id": "join-aware-conversion-and-null-fixes-applied.mjs",
-      "sources": "a21094a25ddbc2cdfaf1400583af7cf0e80f533bb2fa842711dbfb16dd2b16f1"
+      "sources": "b8007a61f06459e6c438dcfbc4b00e55502c1bfddba22c0b4c5f050c9e8fdcdf"
     },
     "1744-sol-v30-call-holes.mjs": {
       "id": "builtin-call-camera-and-tag-coverage.mjs",
@@ -962,11 +962,11 @@
     },
     "1765-mixed-family.mjs": {
       "id": "nested-mixed-list-null-and-position-product.mjs",
-      "sources": "6d734e8cfbd8ad8c4b4f7433a9ebd9f8d6b7e21ef7dde71a02a39b205aa0bec6"
+      "sources": "d65bfddfd0645d0fe99a29138d456df449b99aa174c0690ffc8eed9681512bce"
     },
     "1765-mixed-growth.mjs": {
       "id": "nested-mixed-list-composition-work.mjs",
-      "sources": "ebd21024a8c1c35bc9a24c01e62b4939771a9bc2d0b4c8a2246bb6d495ddb295"
+      "sources": "d4644bbf196a3be5981ba9f617d629852a30bdadaf6acf2cda23a21995403514"
     },
     "s10p2a-astra-unary-controls.mjs": {
       "id": "parenthesized-unary-switch-case-controls.mjs",
@@ -1046,11 +1046,11 @@
   "stops": {
     "1165-cascade.mjs": {
       "id": "copy-cascade-stop-propagation.mjs",
-      "sources": "9270bf9c5604b1c6e2bf7a829d6ff057982372ea02e48fd4decd3fd2b88bb12c"
+      "sources": "d3bb61f79373c9ab695fe90b477ede037708786e00dbf31d7435f0b8016a0fdb"
     },
     "1165-codex-r5-cases.mjs": {
       "id": "loss-default-and-settled-sibling-stops.mjs",
-      "sources": "1071921e6a501d4933bcaeede912b9dbb5d51c4c32abcc57f648a36236a8d27b"
+      "sources": "c638dda3ea0a4f178e2a1ce76d5321b0a7df287f97c98b3f1524327e533e5272"
     },
     "1165-family-b1-shapes.mjs": {
       "id": "scalar-list-object-reader-store-work.mjs",
@@ -1066,7 +1066,7 @@
     },
     "1165-matrix.mjs": {
       "id": "consumer-position-and-value-stop-product.mjs",
-      "sources": "c74f9f1db8e87ff080277a23c2581cf2a577d2f2daf6e44ea3b779edfbc99cf2"
+      "sources": "259d446de10eba89b1851397ebf23f870c26580c3e5301531898c5d75071042e"
     },
     "1165-mutation-smoke-source.mjs": {
       "id": "integer-and-boolean-host-stop-smoke.mjs",
@@ -1078,7 +1078,7 @@
     },
     "1165-probe9-matrix.mjs": {
       "id": "stopped-collection-check-witness-matrix.mjs",
-      "sources": "b18d4375438eed09c1a02ab90ccc1810ec03a011110c742379b3096e411a889f"
+      "sources": "497d3f8a2aa0f56d875d96f29cd4a70f4cebfb0723b0370acbb5df31ed435039"
     },
     "1249-astra-copy-and-cycle-cases.mjs": {
       "id": "copy-cycle-and-projection-stops.mjs",
@@ -1122,11 +1122,11 @@
     },
     "1268-astra-r4-stop-repair.mjs": {
       "id": "hidden-collection-errors-and-applied-repairs.mjs",
-      "sources": "b8b00d21fd8946804f6e5b472c73b0856211cbebd7b8081d6e7e2279e18f8d5a"
+      "sources": "6c14c25d69f3a9056ae3f91dd1ab0ebb44ae6bc3c5fc0f5871d7db5156f8f9b9"
     },
     "1268-astra-r4-stops.mjs": {
       "id": "hidden-set-list-and-dictionary-errors.mjs",
-      "sources": "6b149a1a95f992ea502c46dadc68a0bc4803f14e613e334ffd3b9dc450143346"
+      "sources": "352a1c96987d4d3804b50db1f888f3fdc384b096ec5c47f6e7a133fd57f26c6c"
     },
     "1375-astra-r2-stop-cache.mjs": {
       "id": "element-index-and-property-cache-stops.mjs",
@@ -1142,11 +1142,11 @@
     },
     "1405-settled-sweep-demand.mjs": {
       "id": "settled-scalar-record-error-and-proof-stops.mjs",
-      "sources": "e3fcb3520af78261a300ff3438d1fb8116befa6bcdbe69abba30ca04d3ee3ef9"
+      "sources": "248b52be1f56380baf566f19bc63c9334e78a0ca6e1d35353b94882dfc6c70ed"
     },
     "s8b-astra-fallback-repro-sources.mjs": {
       "id": "list-get-external-default-stops.mjs",
-      "sources": "faaa0ab2019ab3aed81a76a14ba42ae64887c9e6120603819513103031235354"
+      "sources": "00410bfd7ee9a860de73c08f2cf3c2e9f5c3668bcd667002bb833e2af2a844d1"
     },
     "s8b-astra-finishing-source.mjs": {
       "id": "literal-and-host-count-finishing.mjs",
@@ -1154,7 +1154,7 @@
     },
     "s8b-astra-r4-trace.mjs": {
       "id": "nested-list-and-consumer-stop-trace.mjs",
-      "sources": "f09c992477140709d031b787bef48c03341b1194e7e87158df895894138e4aba"
+      "sources": "775979addfb0844720e9bb153793dcd33fa45a4b40c36d7a987ef9572a2af3a8"
     },
     "s8b-astra-sweep.mjs": {
       "id": "record-quiet-and-invalid-consumer-stops.mjs",
@@ -1162,7 +1162,7 @@
     },
     "s8b-r3-astra-cases.mjs": {
       "id": "missing-and-null-property-store-stops.mjs",
-      "sources": "0c356a39406c04ffdcf491a38aa5c4037530700897bfe14098c721803a89de4f"
+      "sources": "e5747a469c2be632dc7322061cff9d9018dfcfa43c6179d450212b5729a61b17"
     },
     "s8b-r3-astra-guard-source.mjs": {
       "id": "fractional-count-before-host-boolean-check.mjs",
@@ -1186,7 +1186,7 @@
     },
     "s8b-r4-astra-cases.mjs": {
       "id": "record-values-in-set-list-and-dictionary-stops.mjs",
-      "sources": "838a7b142aef74e6073a341fb19fcf98bd62f7b5f10b7513ac4385e7c0d1153d"
+      "sources": "a329716a743708d7afc5cb98767c4dfce437029d6f15cd14f52228526c09d8ef"
     },
     "s8b-r4-astra-limits-programs.mjs": {
       "id": "wide-nested-and-read-chain-stops.mjs",
@@ -1202,11 +1202,11 @@
     },
     "s8b-r6-astra-edges.mjs": {
       "id": "named-json-and-load-boundary-stops.mjs",
-      "sources": "37b1e7bc3c2616ff269acd823b3692c208930868a2c71c19e3617c2103a22b53"
+      "sources": "28ba07d5f9e3a9f3c67a84b9bf7b5e331cbcc1a2896e914db58adc2489794cf1"
     },
     "s8b-r6-astra-matrix.mjs": {
       "id": "mixed-collection-position-stop-product.mjs",
-      "sources": "3abfc0689f5d47d4198f9abdaa32f8b2aec4cc4dea1149f20cbb5aded22af2d7"
+      "sources": "4e41bc6973609115bdfb69503c467f4c3e7f58a65e2c4a4cfecc5d42e2809829"
     },
     "s8b-r6-astra-quiet-reads.mjs": {
       "id": "fitting-numeric-and-union-read-stops.mjs",
@@ -1218,11 +1218,11 @@
     },
     "s8b-r7-astra-written-span-source.mjs": {
       "id": "fractional-store-into-written-integer-list.mjs",
-      "sources": "d20caf8f30bc70f2d7edd87749369122f20836439131d9aeaa00bd87e529f1ed"
+      "sources": "917789de8e4972597290c7f9dcf286835a8b81107b4f2caf74688eafdf0df0f6"
     },
     "s8b-r8-astra-cases.mjs": {
       "id": "deep-selected-child-set-and-dictionary-stops.mjs",
-      "sources": "8f2935767b752b0ead4d3c55bba9bf4cba0adc2ec80d4517f80d161230c28a4f"
+      "sources": "41062687a3b6739ab69838b369a84268f6e7a341b27171a51933d4be75640bbb"
     },
     "s8b-r8-astra-ingress.mjs": {
       "id": "json-default-shape-ingress-stops.mjs",
@@ -1266,11 +1266,11 @@
     },
     "s8c-astra-new-cases.mjs": {
       "id": "literal-grid-number-promotion-and-written-copy-stops.mjs",
-      "sources": "dfd6ee45afa627c3e65ab7e88629c30a7677aaf520fe696644525e7c3247ab00"
+      "sources": "d3159364823f6c001f74d008de583829dd6a5c742f8cad825e8d379079ba481e"
     },
     "s8c-astra-r2-deep.mjs": {
       "id": "deep-nullable-and-union-copy-stops.mjs",
-      "sources": "db4b98b5872a4d7461bce5e29cae52821e38ab8db8912619f27ca38c95d351c2"
+      "sources": "646284e01e5dfde97a95d06039af55a419f568052864128136f4fba47f55266e"
     },
     "s8c-astra-r2-followups.mjs": {
       "id": "stored-projection-and-guard-composition-stops.mjs",
@@ -1298,7 +1298,7 @@
     },
     "s8c-astra-repro-report.mjs": {
       "id": "wrong-store-and-nullable-list-stop-witnesses.mjs",
-      "sources": "73a3dca0552f2eec25b4b457f912c18a35f312fe74f99def48c2e4bb6b627cee"
+      "sources": "0d7c99490fbed1661062ad6da00ea1dc3d8a2450df8372a175f45408e85fb3d6"
     },
     "s8c-astra-runtime-read.mjs": {
       "id": "fractional-versus-integer-alias-chain-runtime-read.mjs",
@@ -1306,7 +1306,7 @@
     },
     "s8c-astra-shared-index.mjs": {
       "id": "guarded-nullable-alias-and-wrapped-read-stops.mjs",
-      "sources": "60123563e909e2af5d990fb40cc2d65e8606ec90be4836b9fee962a60a40d4c0"
+      "sources": "9a7abf971d1b40e8840c2fa79f93331c0960d0cd8957db1551a7e4dd14dc73f5"
     },
     "s8c-astra-top-level-forms.mjs": {
       "id": "top-level-call-and-mutation-stops.mjs",

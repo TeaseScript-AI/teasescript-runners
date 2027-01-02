@@ -46,7 +46,7 @@ const accepted: Readonly<Record<string, string | Readonly<Record<string, string>
   "a parameter default that calls":
     'function d { return 5 }\nfunction f(a, b = d()) { return a + b }\nlet r = f(1)\nsay "${r}"\nexit',
   "a temporary held across an ask in the root":
-    "function val { return 2 }\nlet a: list[integer | string] = [val(), askText]\nexit",
+    "function val { return 2 }\nlet a: (integer | string)[] = [val(), askText]\nexit",
   "a temporary held across an ask in a function":
     "function val { return 2 }\nfunction f { return [val(), askInteger] }\nlet a = f()\nexit",
   "a temporary held across an ask in a timer block":

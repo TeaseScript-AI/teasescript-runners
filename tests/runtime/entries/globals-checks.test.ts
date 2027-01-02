@@ -505,7 +505,7 @@ test("a join into a global appends to the list it holds, itself included, with i
     w.exit(),
   ];
   assert.equal(matched(await w.compare(body)), "halted");
-  const typed = new Written("global gs: list[integer] = [1]\ngs += hostValue\nexit", {
+  const typed = new Written("global gs: integer[] = [1]\ngs += hostValue\nexit", {
     warnings: ["TSV041", "TSV043"],
   });
   const typeCheck = typed.at("assign").instruction.typeCheck ?? null;
@@ -578,13 +578,13 @@ test("a join into a global in a call freezes a caller's pending reference rooted
 test("a fresh session refuses an item outside a typed global's list type wherever it could enter the list, as today's", async () => {
   // (each with V30 §13's warnings for outside data where it enters the list)
   for (const [form, h, warnings] of [
-    ["global gs: list[integer] = h", list("a"), ["TSV041", "TSV041"]],
-    ["global gs: list[integer] = [1]\ngs = h", list("a"), ["TSV041", "TSV041"]],
-    ["global gs: list[integer] = [1]\ngs += h", list("a"), ["TSV041", "TSV043"]],
-    ["global gs: list[integer] = [1]\ngs[0] = h", "a", ["TSV041"]],
-    ["global gs: list[integer] = [1]\ngs.add(h)", "a", ["TSV041"]],
+    ["global gs: integer[] = h", list("a"), ["TSV041", "TSV041"]],
+    ["global gs: integer[] = [1]\ngs = h", list("a"), ["TSV041", "TSV041"]],
+    ["global gs: integer[] = [1]\ngs += h", list("a"), ["TSV041", "TSV043"]],
+    ["global gs: integer[] = [1]\ngs[0] = h", "a", ["TSV041"]],
+    ["global gs: integer[] = [1]\ngs.add(h)", "a", ["TSV041"]],
     // (numeric text, whose whole value would take a toInteger hint: an element addAll adds takes none, #1683)
-    ["global gs: list[integer] = [1]\ngs.addAll(h)", list(2, "3"), ["TSV041"]],
+    ["global gs: integer[] = [1]\ngs.addAll(h)", list(2, "3"), ["TSV041"]],
   ] as const) {
     const source = `${form}\nsay gs, instant\nexit`;
     const plan = named(compileValidPlan(source, { globals: ["h"] }, warnings), source);

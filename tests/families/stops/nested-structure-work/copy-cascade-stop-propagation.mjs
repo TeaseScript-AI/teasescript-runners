@@ -3,7 +3,7 @@ export const cases = (() => {
   const nest = (k, leaf) => "[".repeat(k) + leaf + "]".repeat(k);
   const copies = (k) =>
     [
-      `let typed: ${"list[".repeat(k)}integer${"]".repeat(k)} = []`,
+      `let typed: integer${"[]".repeat(k)} = []`,
       "let out = typed",
       ...Array.from({ length: k }, () => "out = typed"),
       "exit",
@@ -29,5 +29,5 @@ export const recorded = {
     ],
   ],
   sources: 3,
-  sha256: "44b5eb5d94021d619842044bf033cabc650a9cc621250e79e4f0c90094041e5d",
+  sha256: "c1418f30aa792f137002abf8fd51cc2ebcb93c6307ac3e00139027f184dcbd80",
 };

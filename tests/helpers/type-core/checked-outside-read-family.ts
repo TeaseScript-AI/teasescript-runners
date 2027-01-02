@@ -154,9 +154,9 @@ function familyCase(axes: FamilyAxes): FamilyCase {
   if (axes.decider === "inherited copy") {
     const result =
       axes.form === "list element"
-        ? [`list[${scalar}]`, `[${seed}]`]
+        ? [`${scalar}[]`, `[${seed}]`]
         : axes.form === "dict element"
-          ? [`dict[string, ${scalar}]`, `dict{a: ${seed}}`]
+          ? [`${scalar} dict`, `dict{a: ${seed}}`]
           : [scalar, seed];
     lines.push(`function calc: ${result[0]} { return ${result[1]} }`);
     lines.push(axes.form.startsWith("record") ? "let p = {a: calc()}" : "let p = calc()");

@@ -284,7 +284,7 @@ const READERS: readonly (readonly [
 ])[] = [
   [
     "a stored list's element",
-    'let seed: list[object] = load("seed", default: [{n: 1}])',
+    'let seed: object[] = load("seed", default: [{n: 1}])',
     "seed[0]",
     "never",
     { stored: { kind: "list", items: [{ kind: "object", properties: [] }] } },
@@ -359,7 +359,7 @@ const READERS: readonly (readonly [
   ],
   [
     "a stored list's element whose default's records differ",
-    'let seed: list[object] = load("seed", default: [{n: 1}, {m: 2}])',
+    'let seed: object[] = load("seed", default: [{n: 1}, {m: 2}])',
     "seed[0]",
     "possible",
     { stored: { kind: "list", items: [{ kind: "object", properties: [] }] } },
@@ -367,7 +367,7 @@ const READERS: readonly (readonly [
   ],
   [
     "a stored dict's value where the default is a list",
-    'let seed: list[object] | dict[string, object] = load("seed", default: [{n: 1}])\nif seed is not dict { exit }',
+    'let seed: object[] | object dict = load("seed", default: [{n: 1}])\nif seed is not dict { exit }',
     'seed["a"]',
     "possible",
     {
@@ -392,7 +392,7 @@ const READERS: readonly (readonly [
   ],
   [
     "a JSON list's element",
-    "let seed: list[object] = fromJson(hostText, default: [{n: 1}])",
+    "let seed: object[] = fromJson(hostText, default: [{n: 1}])",
     "seed[0]",
     "never",
     { json: "[{}]" },
@@ -427,7 +427,7 @@ const READERS: readonly (readonly [
   ],
   [
     "a stored list's element, its default's property null",
-    'let seed: list[object] = load("seed", default: [{n: null}])',
+    'let seed: object[] = load("seed", default: [{n: null}])',
     "seed[0]",
     "never",
     { stored: { kind: "list", items: [{ kind: "object", properties: [] }] } },

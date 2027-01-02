@@ -672,7 +672,7 @@ test("a decided path past the decision index's first bound decides as the full s
     },
     {
       source: program(
-        ["let typed:list[integer]=[]"],
+        ["let typed:integer[]=[]"],
         ["a={p:[null]}", "a={p:typed}"],
         ["let b=a.p", "let c=b[0]", "repeat c {}"],
       ),

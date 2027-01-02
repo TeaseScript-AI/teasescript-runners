@@ -94,7 +94,7 @@ test("fromJson reads each record of a list or dict by field, the default's first
   const rows: readonly (readonly [string, string, string, string, readonly string[]])[] = [
     // #5087's script: the wrong field from the template, its sibling kept
     [
-      `let fallback: list[object] = [${R}]\n`,
+      `let fallback: object[] = [${R}]\n`,
       "fallback",
       '[{"amount":"new","keep":"kept"}]',
       '[{"amount":3,"keep":"kept"}]',
@@ -145,14 +145,14 @@ test("fromJson reads each record of a list or dict by field, the default's first
     ],
     // optional types: a permitted null stays null
     [
-      `let fallback: list[object?] = [${R}]\n`,
+      `let fallback: object?[] = [${R}]\n`,
       "fallback",
       '[{"amount":"x","keep":"k"},null]',
       '[{"amount":3,"keep":"k"},null]',
       ["[0].amount"],
     ],
     [
-      `let fallback: list[object]? = [${R}]\n`,
+      `let fallback: object[]? = [${R}]\n`,
       "fallback",
       '[{"amount":"x","keep":"k"}]',
       '[{"amount":3,"keep":"k"}]',
@@ -206,7 +206,7 @@ test("a default that runs instructions repairs after it ran, warning once at the
 
 test("the file store keeps the files of kept fields only, and those of a reading its default cannot repair", () => {
   const fallback = '[{pic: "", pics: ["x"], n: 0}]';
-  const nested = `let t: list[object]? = ${fallback}\nif hostValue != "" {\n  t = null\n}\nlet d = [{items: t, keep: "old"}]\n`;
+  const nested = `let t: object[]? = ${fallback}\nif hostValue != "" {\n  t = null\n}\nlet d = [{items: t, keep: "old"}]\n`;
   for (const [setup, json, defaultValue, said, warnings] of [
     // `pic` kept and stored; `pics` holds a number, so the template's, and its picture is never stored
     [

@@ -22,7 +22,7 @@ test("absoluteDateTime is a type name for annotations and type tests, and a prot
   assert.deepEqual(
     codes(
       [
-        "function latest(moments: list[absoluteDateTime], backup: absoluteDateTime?): absoluteDateTime? {",
+        "function latest(moments: absoluteDateTime[], backup: absoluteDateTime?): absoluteDateTime? {",
         "    return backup",
         "}",
         "function kind(value: date | time | datetime | absoluteDateTime): string {",
@@ -207,7 +207,7 @@ test("date and time values have read-only fields and methods by kind", () => {
         "    let both: integer = dinner.year + dinner.millisecond",
         "    let weeks: integer = day.weekNumber + day.weekYear + dinner.weekNumber + dinner.weekYear",
         "    let name: string = dinner.weekday",
-        "    let texts: list[string] = [day.toISO(), clock.formatTime(), dinner.formatDateTime(), started.formatDate()]",
+        "    let texts: string[] = [day.toISO(), clock.formatTime(), dinner.formatDateTime(), started.formatDate()]",
         "    let moment: absoluteDateTime = dinner.toAbsoluteDateTime()",
         "    let local: datetime = started.toDateTime()",
         "    let unix: integer = started.toSeconds() + started.toMilliseconds()",
@@ -379,9 +379,9 @@ test("date and time values show as text, give buttons, and are set elements", ()
         "    let answer = askText dinner",
         '    let pick: date = askChoice day, toDate("2026-10-05")',
         '    let moment = askChoice [{ text: "Now", value: started }, { text: "Later", value: started + 1 h }]',
-        '    let days: set[date] = set[day, toDate("2026-10-05")]',
-        "    let spans: set[duration] = set[1 h, 2 h]",
-        "    let mixed: set[time | absoluteDateTime] = set[]",
+        '    let days: date set = set[day, toDate("2026-10-05")]',
+        "    let spans: duration set = set[1 h, 2 h]",
+        "    let mixed: (time | absoluteDateTime) set = set[]",
         "}",
         "exit",
       ].join("\n"),

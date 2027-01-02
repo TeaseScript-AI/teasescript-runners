@@ -175,8 +175,8 @@ test("a written T?, its copies, a lookup's null default beside a known kind, a l
     `${PARSED}${optional('data.get("k", default: null)', "say c.length")}`,
     optional("load(hostValue, default: null)", "say c.length"),
     optional("fromJson(hostValue, default: null)", "let c2 = c\nsay c2.length"),
-    taken("let xs: list[string] = []", "xs.get(0, default: data)"),
-    taken("let d: dict[string, string] = dict{}", 'd.get("k", default: data)'),
+    taken("let xs: string[] = []", "xs.get(0, default: data)"),
+    taken("let d: string dict = dict{}", 'd.get("k", default: data)'),
     taken("let s: string? = null", "s otherwise data"),
     ...forms.flatMap(([setup, producer]) => [
       settled(setup, producer, "data"),

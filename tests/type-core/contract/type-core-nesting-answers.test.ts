@@ -120,10 +120,11 @@ test("a value put under one property and read from another keeps every level it 
 });
 
 /**
- * #1272: `v`, a growing component's result, is cut below its first element level, and the literal it is joined with
- * decides the levels below. Like an operand whose written type is open there (V30 §13, `list[list]`), it leaves the
- * join open, with no diagnostic and no check in the plan, whether or not the literal agrees with what `v` holds; only
- * its unknown's context differs (the cut's `unmodelled`).
+ * A cut level meeting a decided level in a join (#1272): `v`, a growing component's result, is cut below its first
+ * element level; the literal decides the levels below. An operand a written type leaves open there (`list[]`, V30 §13)
+ * leaves the join open: it holds the literal's kinds and an unknown at each level, with no diagnostic and no check in
+ * the plan. The cut operand gets the same, whether the literal disagrees with what `v` holds when the script runs or
+ * agrees; only its unknown's context differs (the cut's `unmodelled`), which no diagnostic shows here.
  */
 test("a join of a cut operand with a deeper literal answers as one with an open operand", () => {
   const levels = ["element.element", "element.element.element", "element.element.element.element"];
@@ -132,7 +133,7 @@ test("a join of a cut operand with a deeper literal answers as one with an open 
   for (const literal of ['[[[["x"]]]]', "[[1]]"]) {
     const forms = {
       cut: `function wrap(x) {\n  return [x]\n}\nlet v = wrap(wrap(1))\nlet b = v + ${literal}\nsay "done"\nexit\n`,
-      open: `let v: list[list] = [[1]]\nlet b = v + ${literal}\nsay "done"\nexit\n`,
+      open: `let v: list[] = [[1]]\nlet b = v + ${literal}\nsay "done"\nexit\n`,
     };
     const [cut, open] = Object.values(forms).map((source) => {
       const compiled = withTestAllowance(300_000, () =>
@@ -266,19 +267,20 @@ test("a wrapping chain of 4, 16 or 32 calls demands no contract key below the cu
 });
 
 /**
- * #2771, #2814: a recursive function that fills a written `dict` with its own result nests it without end, below an
- * open element and below a closed one (`dict[string, string]`), and `asList`, called on the elements of its own
- * result, reads one level deeper on each turn. The analysis settles in every mode, and `value` is unknown a level
- * below what the cut keeps.
+ * #2771: a recursive function that fills a written `dict` with its own result nests it without end below the `dict`'s
+ * level: below an open element the contract reads the stores, and below a closed one (`string dict`) a copy reads them
+ * too, since the store has a runtime check (#2814). `asList`, called on the elements of its own result, reads one level
+ * deeper on each turn. Before the written place took its routes, each level was a new key and the analysis ran to the
+ * allowance; now the analysis settles in every mode, and `value` is unknown a level below what the cut keeps.
  */
 regressionCase(
   "a recursive function filling a written dict with its own result, read a level deeper on each turn, settles (#2771)",
   { pr: 2794, atBase: /a recursive loader into a written dict: the analysis settles in .+/ },
   () => {
-    for (const written of ["dict", "dict[string, string]"]) {
+    for (const written of ["dict", "string dict"]) {
       const source =
         "function loadValue(key) {\n  let value = load key, default: null\n  if value == null {\n" +
-        `    let names: list[string] = []\n    if names.length > 0 {\n      let entries: ${written} = dict{}\n` +
+        `    let names: string[] = []\n    if names.length > 0 {\n      let entries: ${written} = dict{}\n` +
         '      for name in names {\n        entries[name] = loadValue("${key}.${name}")\n      }\n' +
         "      value = entries\n    }\n  }\n  return value\n}\n" +
         "function asList(value) {\n  return value otherwise []\n}\n" +

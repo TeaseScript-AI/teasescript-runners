@@ -316,7 +316,7 @@ test("a written parameter or global, which the candidate route declines, a chain
     },
     // (a written type read three steps down: the walk pays each step)
     {
-      text: "let fb: list[list[list[number]]] = [[[0]]]\n@",
+      text: "let fb: number[][][] = [[[0]]]\n@",
       rest: ["element", "element", "element"],
       built: 5,
       walked: 4,
@@ -372,8 +372,8 @@ test("a default's written type is none outside the forms the rule admits, the de
   // (a loop variable, a part of a written list and an `otherwise` are copies of a number: `number`, V30 §12, or none as
   // long as the rule does not reach them, #2307; no other type)
   for (const text of [
-    "let xs: list[number] = [0]\nfor fb in xs {\n  @\n}",
-    "let xs: list[number] = [0]\nlet fb = xs[0]\n@",
+    "let xs: number[] = [0]\nfor fb in xs {\n  @\n}",
+    "let xs: number[] = [0]\nlet fb = xs[0]\n@",
     "let w: number? = 0\nlet fb = w otherwise 1\n@",
   ])
     for (const reversed of [false, true]) {
@@ -393,10 +393,10 @@ test("where a default's written type says nothing about a level, an unwritten el
   const open = [`unknown reasons ${REASON.external}`];
   for (const [text, rest, parsed] of [
     ["let fb: list = [1]\n@", ["element"], open],
-    ["let fb: list[list] = [[1]]\n@", ["element", "element", "element"], open],
-    ["let fb: list[object] = [{n: 1}]\n@", ["element", "n"], null],
-    ['let fb: dict[string, object] = dict{"a": {n: [1]}}\n@', ["element", "n", "element"], null],
-    ["let fb: list[object | integer] = [{n: 1}]\n@", ["element", "n"], null],
+    ["let fb: list[] = [[1]]\n@", ["element", "element", "element"], open],
+    ["let fb: object[] = [{n: 1}]\n@", ["element", "n"], null],
+    ['let fb: object dict = dict{"a": {n: [1]}}\n@', ["element", "n", "element"], null],
+    ["let fb: (object | integer)[] = [{n: 1}]\n@", ["element", "n"], null],
   ] as const)
     for (const reversed of [false, true]) {
       const where = `${text} at ${rest.join(".")}`;

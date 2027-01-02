@@ -85,7 +85,7 @@ const INTEGER = "a whole number (integer)";
 /** The route's own store sentence and fix, at `at`, where a collection's element type needs one (ruling 55764 (c)). */
 const worded = (message: string, at: string): Outcome => ({ kind: "worded", message, at });
 const SEPARATE = "Use a separate variable for a value of another type.";
-const HOLDS = "'v' holds whole numbers (list[integer]), so it cannot contain text (string).";
+const HOLDS = "'v' holds whole numbers (integer[]), so it cannot contain text (string).";
 const ELEMENT_TEXT = `is declared as ${INTEGER}, so it cannot take text (string). Use a separate list for values of another type.`;
 const CHECKED_FIRST = `that 'hostValue' is ${INTEGER} first`;
 const testedIn = (code: string): string =>
@@ -249,21 +249,18 @@ export const TRANSFER_CELLS: readonly Cell[] = [
     ],
     [
       "text into a list of whole numbers",
-      "list[integer]",
+      "integer[]",
       '["a"]',
+      worded(`${HOLDS} To allow both, declare the parameter as 'v: (integer | string)[]'.`, '"a"'),
       worded(
-        `${HOLDS} To allow both, declare the parameter as 'v: list[integer | string]'.`,
-        '"a"',
-      ),
-      worded(
-        `${HOLDS} To allow both, declare the parameter as 'v: list[integer | string] = ["a"]'.`,
+        `${HOLDS} To allow both, declare the parameter as 'v: (integer | string)[] = ["a"]'.`,
         '"a"',
       ),
       worded(`An element of 'f()' ${ELEMENT_TEXT}`, '"a"'),
     ],
     [
       "text into a nested list",
-      "list[list[integer]]",
+      "integer[][]",
       '[["a"]]',
       worded(`An element of an element of 'v' ${ELEMENT_TEXT}`, '"a"'),
       worded(`An element of an element of 'v' ${ELEMENT_TEXT}`, '"a"'),
@@ -273,14 +270,14 @@ export const TRANSFER_CELLS: readonly Cell[] = [
     // (a fix that would declare a whole list beside text, which the route's fixes do not suggest, `collectionBeside`)
     [
       "text into a whole list",
-      "list[integer]",
+      "integer[]",
       '"a"',
       worded(
-        `'f' takes 'v' as a list (list[integer]), so it cannot take text (string). ${SEPARATE}`,
+        `'f' takes 'v' as a list (integer[]), so it cannot take text (string). ${SEPARATE}`,
         '"a"',
       ),
       worded(
-        `Parameter 'v' is declared as list[integer], so it cannot default to text (string). ${SEPARATE}`,
+        `Parameter 'v' is declared as integer[], so it cannot default to text (string). ${SEPARATE}`,
         '"a"',
       ),
       mismatch('"a"'),
@@ -384,17 +381,17 @@ export const COMPOSED_CELLS: readonly Cell[] = (
   [
     [
       "a list",
-      "list[integer]",
+      "integer[]",
       ["[1, 2]", "[hostValue]", "[u]"],
       [
-        warned("'v' holds whole numbers (list[integer])", testedIn("f([hostValue])"), ARGUMENT),
-        warned("'v' holds whole numbers (list[integer])", CHECKED_FIRST, ARGUMENT),
+        warned("'v' holds whole numbers (integer[])", testedIn("f([hostValue])"), ARGUMENT),
+        warned("'v' holds whole numbers (integer[])", CHECKED_FIRST, ARGUMENT),
         warned(`An element of 'f()' is declared as ${INTEGER}`, CHECKED_FIRST, RESULT),
       ],
     ],
     [
       "a nested list",
-      "list[list[integer]]",
+      "integer[][]",
       ["[[1]]", "[[hostValue]]", "[[u]]"],
       [
         warned(
@@ -416,15 +413,15 @@ export const COMPOSED_CELLS: readonly Cell[] = (
     ],
     [
       "a dict",
-      "dict[string, integer]",
+      "integer dict",
       ["dict{a: 1}", "dict{a: hostValue}", "dict{a: u}"],
       [
         warned(
-          "'v' holds whole numbers (dict[string, integer])",
+          "'v' holds whole numbers (integer dict)",
           testedIn("f(dict{a: hostValue})"),
           ARGUMENT,
         ),
-        warned("'v' holds whole numbers (dict[string, integer])", CHECKED_FIRST, ARGUMENT),
+        warned("'v' holds whole numbers (integer dict)", CHECKED_FIRST, ARGUMENT),
         warned(`A value of 'f()' is declared as ${INTEGER}`, CHECKED_FIRST, RESULT),
       ],
     ],
@@ -510,7 +507,7 @@ export const MARK_CELLS: readonly Cell[] = (
     ],
     [
       "a written list variable's element",
-      "function g(u) {\n  let xs: list[integer] = [u]\n  say xs[0] otherwise 0\n}\ng(1)\nexit\n",
+      "function g(u) {\n  let xs: integer[] = [u]\n  say xs[0] otherwise 0\n}\ng(1)\nexit\n",
       stated([UNUSED], "'xs'"),
     ],
     [
@@ -551,7 +548,7 @@ export const MARK_CELLS: readonly Cell[] = (
     ],
     [
       "a member of a written list of objects' element",
-      "function g(u) {\n  let xs: list[object] = [{n: u}]\n  say xs[0].n otherwise 0\n}\ng(1)\nexit\n",
+      "function g(u) {\n  let xs: object[] = [{n: u}]\n  say xs[0].n otherwise 0\n}\ng(1)\nexit\n",
       stated([], "'xs'"),
     ],
     [
@@ -674,7 +671,7 @@ export const PARAMETER_ROWS: readonly ParameterRow[] = (
       ["inspect(11)", "inspect()"],
       "spelled",
     ],
-    ["a list[integer?] element", "value: list[integer?]", "value[0]", ["inspect([11])"], "element"],
+    ["an integer?[] element", "value: integer?[]", "value[0]", ["inspect([11])"], "element"],
     ["an object's member", "value: object", "value.n", ["inspect({n: 11})"], "open"],
     ["an untyped list's element", "value: list", "value[0]", ["inspect([11])"], "open"],
   ] as const

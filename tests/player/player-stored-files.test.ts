@@ -424,7 +424,7 @@ test("saved text that only has the shape of a reference stays text in a later se
     context,
     [
       'let text: string = load("text", default: "")',
-      'let items: list[string] = load("list", default: [])',
+      'let items: string[] = load("list", default: [])',
       'let keyed = load("keyed", default: dict { "": 0 })',
       'let picture: string = load("picture", default: "")',
       "let json = toJson({ text: text, list: items, keys: keyed.keys, picture: picture })",

@@ -39,7 +39,7 @@ const ROWS: readonly Row[] = [
   // decided by a message's words, a check's label or an object's identity today
   {
     source:
-      'let matrix: list[list[integer]]? = left\nmatrix = null\nlet r = (matrix otherwise [[replacement]])[0][0]\nsay "${r}"\nexit\n',
+      'let matrix: integer[][]? = left\nmatrix = null\nlet r = (matrix otherwise [[replacement]])[0][0]\nsay "${r}"\nexit\n',
     globals: ["gate", "replacement", "left"],
     held: { step: "3a", labels: ["another plan"] },
   },
@@ -134,7 +134,7 @@ const ROWS: readonly Row[] = [
     globals: ["hostValue"],
   },
   {
-    source: "let seed: list[boolean] = [true]\nhostValue[0].p = seed otherwise [null]\n\nexit\n",
+    source: "let seed: boolean[] = [true]\nhostValue[0].p = seed otherwise [null]\n\nexit\n",
     globals: ["hostValue"],
   },
   {
@@ -198,7 +198,7 @@ const ROWS: readonly Row[] = [
       { path: "c.tease", source: 'show("text")\nexit\n' },
     ],
   },
-  { source: 'let xs: list[integer | string] = [1, "a"]\nxs.sort()\nexit\n' },
+  { source: 'let xs: (integer | string)[] = [1, "a"]\nxs.sort()\nexit\n' },
   { source: 'let n = 1\nn = 2.5\nlet r = askInteger("q", prefill: n)\nexit\n' },
   {
     source: 'global x: number = fromJson(t, default: 0)\nsay "${x}", instant\nexit\n',
@@ -221,8 +221,7 @@ const ROWS: readonly Row[] = [
     globals: ["hostValue"],
   },
   {
-    source:
-      "function g(u) {\n  let xs: list[integer] = [u]\n  say xs[0] otherwise 0\n}\ng(1)\nexit\n",
+    source: "function g(u) {\n  let xs: integer[] = [u]\n  say xs[0] otherwise 0\n}\ng(1)\nexit\n",
   },
   {
     source: 'let open: list = hostValue\nlet xs = [[1].union([2]), ["elm"], open]\nsay xs\nexit\n',
@@ -249,7 +248,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      "let xs: list[integer?] = [1, null]\nif xs[0] != null {\n  xs.sort()\n  say xs.random()\n}\nexit\n",
+      "let xs: integer?[] = [1, null]\nif xs[0] != null {\n  xs.sort()\n  say xs.random()\n}\nexit\n",
   },
   {
     source:
@@ -300,8 +299,7 @@ const ROWS: readonly Row[] = [
     source: 'let state = load("state")\nsay state.count\nstate.count = 3\nsay state.count\nexit\n',
   },
   {
-    source:
-      "let xs: list[integer] = [1]\nif hostValue is integer { xs += hostValue }\nsay xs\nexit\n",
+    source: "let xs: integer[] = [1]\nif hostValue is integer { xs += hostValue }\nsay xs\nexit\n",
     globals: ["hostValue"],
   },
   {
@@ -353,7 +351,7 @@ const ROWS: readonly Row[] = [
   { source: 'let joined = [1] + ["elm"]\nsay joined\nexit\n' },
   { source: 'let r = toDateTime(toDate("x"), getTime())\nexit\n' },
   { source: 'let p = "a"\np = h\nsay p.repeat(-2), instant\nexit\n', globals: ["h"] },
-  { source: 'function f: list[integer] {\n  return ["a"]\n}\nlet r = f()\nexit\n' },
+  { source: 'function f: integer[] {\n  return ["a"]\n}\nlet r = f()\nexit\n' },
   { source: "timer(async: true, duration: (0..3) s, repeat: true)\nexit\n" },
   {
     source: "let xs = hostValue\nxs.clear()\nfor v in xs {\n  say v\n}\nexit\n",
@@ -380,7 +378,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      'let x: list[object] = []\nx = x + [fromJson(t, default: {n: 1})]\nsay "${x[0].extra}", instant\nexit\n',
+      'let x: object[] = []\nx = x + [fromJson(t, default: {n: 1})]\nsay "${x[0].extra}", instant\nexit\n',
     globals: ["t"],
   },
   {
@@ -418,7 +416,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      'let typed:list[integer]=[1]\nlet num:integer=1\nlet text:string="x"\nlet root={f:typed,g:num}\nlet foreign={f:hostValue,g:text}\nlet a=root\nlet b=foreign\nlet c=root\nlet xs=[b]\nxs.add(a)\nc=xs[0]\na.q=b\nc=b\na.q=b\nlet out={p:c}\nexit\n',
+      'let typed:integer[]=[1]\nlet num:integer=1\nlet text:string="x"\nlet root={f:typed,g:num}\nlet foreign={f:hostValue,g:text}\nlet a=root\nlet b=foreign\nlet c=root\nlet xs=[b]\nxs.add(a)\nc=xs[0]\na.q=b\nc=b\na.q=b\nlet out={p:c}\nexit\n',
     globals: ["hostValue"],
   },
   { source: "wait -1 s\nexit\n" },
@@ -489,7 +487,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      "let n: number = 1\nlet xs: list[integer] = []\nxs.add([incoming,n][1])\nsay xs[0], instant\nexit\n",
+      "let n: number = 1\nlet xs: integer[] = []\nxs.add([incoming,n][1])\nsay xs[0], instant\nexit\n",
     globals: ["incoming"],
   },
   {
@@ -520,7 +518,7 @@ const ROWS: readonly Row[] = [
   },
   {
     source:
-      'let ys: list[number] = []\nif ys is list[integer] {\n  let r: integer | boolean = ys.get(9, default: true)\n  say "${r}"\n}\nexit\n',
+      'let ys: number[] = []\nif ys is integer[] {\n  let r: integer | boolean = ys.get(9, default: true)\n  say "${r}"\n}\nexit\n',
   },
   {
     source:

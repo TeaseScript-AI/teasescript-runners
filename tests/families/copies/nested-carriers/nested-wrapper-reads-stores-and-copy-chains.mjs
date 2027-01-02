@@ -18,5 +18,5 @@ export const globals = ["hostValue", "hostOther", "hostInit"];
 export const recorded = {
   commands: [["node clean-trace.mjs /stub/out", "R/astra-m4-g3-p3-review-evidence/README.md:16"]],
   sources: 133,
-  sha256: "d15973a793e3a25004dcb8dc28c5e675ef56f28f0f888616fea9b7260fda509b",
+  sha256: "b7f209c7763d12498fa8219d269544848a00af3443f174611cba0a339c36b9f5",
 };

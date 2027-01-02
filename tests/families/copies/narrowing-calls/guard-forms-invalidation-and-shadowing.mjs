@@ -159,17 +159,14 @@ export const cases = [
     "mutator/addAll([4])",
     "let xs = [null, 3]\nif xs[1] != null { xs.addAll([4])\nsay xs[1] }\nexit\n",
   ],
-  ["collection", "let xs = [null, 2]\nif xs is list[integer] { say xs[0] }\nexit\n"],
-  ["collection-negative", "let xs = [null, 2]\nif xs is not list[integer] { say xs[0] }\nexit\n"],
-  ["nested", "let xs = [[null, 1], [null, 2]]\nif xs[0] is list[integer] { say xs[0][0] }\nexit\n"],
+  ["collection", "let xs = [null, 2]\nif xs is integer[] { say xs[0] }\nexit\n"],
+  ["collection-negative", "let xs = [null, 2]\nif xs is not integer[] { say xs[0] }\nexit\n"],
+  ["nested", "let xs = [[null, 1], [null, 2]]\nif xs[0] is integer[] { say xs[0][0] }\nexit\n"],
   [
     "nested-sibling",
-    "let xs = [[null, 1], [null, 2]]\nif xs[0] is list[integer] { say xs[1][0] }\nexit\n",
+    "let xs = [[null, 1], [null, 2]]\nif xs[0] is integer[] { say xs[1][0] }\nexit\n",
   ],
-  [
-    "collection-union",
-    "let xs = [null, 2]\nif xs is list[integer] | list[string] { say xs[0] }\nexit\n",
-  ],
+  ["collection-union", "let xs = [null, 2]\nif xs is integer[] | string[] { say xs[0] }\nexit\n"],
   ["case/null", "let value = hostValue\nswitch value { case null { say value } }\nexit\n"],
   ["case/2", "let value = hostValue\nswitch value { case 2 { say value } }\nexit\n"],
   ["case/2.0", "let value = hostValue\nswitch value { case 2.0 { say value } }\nexit\n"],
@@ -371,7 +368,7 @@ export const cases = [
   ],
   [
     "collection-union-positive",
-    'let xs = [null, 2, "s"]\nif xs is list[integer] | list[string] { say xs[0] }\nexit\n',
+    'let xs = [null, 2, "s"]\nif xs is integer[] | string[] { say xs[0] }\nexit\n',
   ],
   [
     "boolean-literal",
@@ -676,7 +673,7 @@ export const recorded = {
     ],
   ],
   sources: 198,
-  sha256: "fe6ecfd67424b1fd99314442bec4cb47a9e138b7c5c26ff86c84438402fe12ac",
+  sha256: "5b23338d9e35d9e155d67c643d4cf4d01f8e96098a142e55552c3e2e5eba1b12",
   dropped: [
     [
       "66405dbb3af2d849163946ac799643e1ef32554fe3ce3ac4d2ba74a62c14f7c7",

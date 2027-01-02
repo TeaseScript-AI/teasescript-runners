@@ -455,7 +455,7 @@ regressionCase(
   () => {
     const loader =
       "function loadValue(key, fallback = null) {\n  let value = load key, default: null\n" +
-      "  if value == null {\n    let names: list[string] = []\n    let numbered = true\n" +
+      "  if value == null {\n    let names: string[] = []\n    let numbered = true\n" +
       "    if names.length > 0 and numbered {\n      let items: list = []\n      value = items\n" +
       "    } else if names.length > 0 {\n      let entries: dict = dict{}\n      for name in names {\n" +
       '        entries[name] = loadValue("${key}.${name}")\n      }\n      value = entries\n    }\n  }\n' +

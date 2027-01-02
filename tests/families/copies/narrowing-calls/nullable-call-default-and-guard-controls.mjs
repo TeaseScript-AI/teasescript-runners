@@ -46,7 +46,7 @@ const fixedCases = [
   ["inline-17", "let xs = [1, null]\nif xs[0] != null { xs.removeAt(0)\nrepeat xs[0] {} }\nexit\n"],
   [
     "inline-18",
-    'let xs: list[integer]? = [1]\nif askChoice "clear?" { xs = null }\nfor v in xs { say v }\nexit\n',
+    'let xs: integer[]? = [1]\nif askChoice "clear?" { xs = null }\nfor v in xs { say v }\nexit\n',
   ],
   [
     "inline-19",
@@ -76,5 +76,5 @@ export const recorded = {
     ],
   ],
   sources: 21,
-  sha256: "6e13496ba4819d67d3b0b048597a5d4de781a91d8dd9524834dbacee1f79ece4",
+  sha256: "23571482491d3be087194ac14e1402ea9667a1525a9b5978ca43a1d5345321f3",
 };

@@ -57,7 +57,7 @@ const WORDS: Readonly<Record<Kind, string>> = {
   text: "text (string)",
   readable: "text (string)",
   null: "null",
-  list: "a list (list[integer])",
+  list: "a list (integer[])",
   range: "a range",
   duration: "a duration",
   angle: "an angle",

@@ -98,7 +98,7 @@ const violations: readonly (readonly [string, string, string])[] = [
   ["an argument of text for a whole number", `${takesInteger}\nlet s = "bad"`, "take(s)"],
   [
     "an argument's element of text for whole numbers",
-    'function takeAll(counts: list[integer]) {\n  say counts\n}\ntakeAll([1])\nlet s = ["bad"]',
+    'function takeAll(counts: integer[]) {\n  say counts\n}\ntakeAll([1])\nlet s = ["bad"]',
     "takeAll(s)",
   ],
 ];
@@ -107,7 +107,7 @@ const hostArguments: readonly (readonly [string, string, string])[] = [
   ["host data for a whole number", takesInteger, "take(hostValue)"],
   [
     "host data in a list of whole numbers",
-    "function takeAll(counts: list[integer]) {\n  say counts\n}\ntakeAll([1])",
+    "function takeAll(counts: integer[]) {\n  say counts\n}\ntakeAll([1])",
     "takeAll([hostValue])",
   ],
 ];
@@ -143,7 +143,7 @@ const results: readonly (readonly [string, string, readonly string[]])[] = [
   ],
   [
     "numbers returned into whole numbers",
-    "global n = 2.0\nfunction f(x: list[number]) {\n  return x\n}\nlet out: list[integer] = f([2.5])",
+    "global n = 2.0\nfunction f(x: number[]) {\n  return x\n}\nlet out: integer[] = f([2.5])",
     ["if n is integer { f([n]) }"],
   ],
 ];
@@ -158,7 +158,7 @@ const guardedResults: readonly (readonly [string, string, string])[] = [
   ],
   [
     "an element of a result",
-    "global n = 2.0\nfunction f(x: list[number]) {\n  return x\n}\nlet seen = f([1.5])",
+    "global n = 2.0\nfunction f(x: number[]) {\n  return x\n}\nlet seen = f([1.5])",
     "if n is integer { repeat f([n]).first {} }",
   ],
 ];
@@ -172,13 +172,13 @@ const transfers: readonly (readonly [string, string, string])[] = [
   ],
   [
     "a length of a call's result",
-    "global ns = [2.0]\nfunction f(x: list[number]): list[number] {\n  return x\n}",
+    "global ns = [2.0]\nfunction f(x: number[]): number[] {\n  return x\n}",
     'if ns != null { let v = f(ns).length\nif v { say "yes" } }',
   ],
 ];
 // a written `number` destination, or a copy of one (V30 §12, #4262): an intrinsic error at the use whatever it holds
 // (#1173), the same in dead code
-const written = `global n = 2.0\nfunction f(x: number): number {\n  return x\n}\nfunction fs(x: list[number]): list[number] {\n  return x\n}`;
+const written = `global n = 2.0\nfunction f(x: number): number {\n  return x\n}\nfunction fs(x: number[]): number[] {\n  return x\n}`;
 const writtenNumbers: readonly (readonly [string, string, string])[] = [
   [
     "a written result",
@@ -186,21 +186,17 @@ const writtenNumbers: readonly (readonly [string, string, string])[] = [
     "if n is integer { repeat f(n) {} }",
   ],
   ["a written copy", written, "if n is integer { let v: number = f(n)\nrepeat v {} }"],
-  [
-    "a written list",
-    written,
-    "if n is integer { let v: list[number] = [f(n)]\nrepeat v.first {} }",
-  ],
+  ["a written list", written, "if n is integer { let v: number[] = [f(n)]\nrepeat v.first {} }"],
   [
     "a written list a call returns",
     written,
-    "if n is integer { let v: list[number] = fs([n])\nrepeat v.first {} }",
+    "if n is integer { let v: number[] = fs([n])\nrepeat v.first {} }",
   ],
   ["a written element", written, "if n is integer { let v: number = fs([n]).first\nrepeat v {} }"],
   [
     "a written nested list",
     written,
-    "if n is integer { let v: list[list[number]] = [[f(n)]]\nrepeat v.first.first {} }",
+    "if n is integer { let v: number[][] = [[f(n)]]\nrepeat v.first.first {} }",
   ],
   [
     "a store into a written place",

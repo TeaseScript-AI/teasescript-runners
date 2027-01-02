@@ -165,13 +165,10 @@ test("a change through a set member property is lost with its copy", () => {
 });
 
 test("a change through a set member does not widen its integer list", () => {
-  assert.deepEqual(
-    codes("let s = set[[1]]\ns.first.add(2.5)\nlet xs: list[integer] = s.first\nexit"),
-    [
-      ["TSV041", "2.5"],
-      ["TSV067", "s.first"],
-    ],
-  );
+  assert.deepEqual(codes("let s = set[[1]]\ns.first.add(2.5)\nlet xs: integer[] = s.first\nexit"), [
+    ["TSV041", "2.5"],
+    ["TSV067", "s.first"],
+  ]);
 });
 
 // A list element is a place, so changing it can decide or widen the list's element type.
@@ -180,10 +177,9 @@ test("an add through the first list element decides its type", () => {
 });
 
 test("an add through the first list element widens its type", () => {
-  assert.deepEqual(
-    codes("let l = [[1]]\nl.first.add(2.5)\nlet xs: list[integer] = l.first\nexit"),
-    [["TSV041", "l.first"]],
-  );
+  assert.deepEqual(codes("let l = [[1]]\nl.first.add(2.5)\nlet xs: integer[] = l.first\nexit"), [
+    ["TSV041", "l.first"],
+  ]);
 });
 
 test("collections nest in every direction", () => {
@@ -232,19 +228,16 @@ test("collections nest in every direction", () => {
 });
 
 test("element types of sets follow the list rules", () => {
-  assert.deepEqual(
-    codes("let groups: set[list[integer]] = set[[1], [2]]\ngroups.add([3])\nexit"),
-    [],
-  );
+  assert.deepEqual(codes("let groups: integer[] set = set[[1], [2]]\ngroups.add([3])\nexit"), []);
   // #6398: one warning for each level of the host value.
   assert.deepEqual(
     failure(
-      `let groups: set[list[integer]] = dynamic(set[["x"]])\nexit`,
+      `let groups: integer[] set = dynamic(set[["x"]])\nexit`,
       host("TSV041", "TSV041", "TSV041"),
     ),
     [
       "TSR058",
-      `'groups' holds a set (set[list[integer]]), so it cannot take a set with text (string) "x" at [0][0].`,
+      `'groups' holds a set (integer[] set), so it cannot take a set with text (string) "x" at [0][0].`,
     ],
   );
 });
@@ -263,7 +256,7 @@ test("an add of a list of text to a set of integer lists is a compile error", ()
 
 test("a member of a set of number lists cannot initialize an integer list", () => {
   // V30 §12 and ADR 0021 rule 1.2: a `number` where a whole number is required is a compile error.
-  const source = "let groups = set[[1], [2.5]]\nlet first: list[integer] = groups.first\nexit";
+  const source = "let groups = set[[1], [2.5]]\nlet first: integer[] = groups.first\nexit";
   assert.deepEqual(
     compileSource(source).diagnostics.map((diagnostic) => [
       diagnostic.severity,

@@ -200,8 +200,8 @@ for (const input of [
     "let xs = [1]\nfunction id(p) {\n  return p\n}\nlet w: string = id(1.5 + xs)\nsay w\nexit\n",
   ],
   [
-    "original/33/spot.jsonl/list of number + object at list[integer] declaration",
-    'let xs = [1.5]\nlet v: list[integer] = xs + {n: "x"}\nexit\n',
+    "original/33/spot.jsonl/list of number + object at integer[] declaration",
+    'let xs = [1.5]\nlet v: integer[] = xs + {n: "x"}\nexit\n',
   ],
   [
     "original/34/spot.jsonl/list of boolean + object at wait",
@@ -244,7 +244,7 @@ export const checks = ["publication", "stops"];
 export const recorded = {
   commands: [["node <evidence>/evidence/review.mjs", "R/astra-m4-i1241-review-r3/COMMANDS:4"]],
   sources: 83,
-  sha256: "8b689168872420c838e81d0762050d83177d62125312151b9a40295066f097cc",
+  sha256: "f61ef039c4e61950653e9bdcdd8714a21ae349d3d5f5cab1c78ae9a3d01d5c7f",
   dropped: [
     [
       "7ff727cde2c4f7d6dd9d90dd1d83569b9808c018809f1e9bc12c0e388eff9dd3",

@@ -75,7 +75,7 @@ export const cases = (() => {
     "method-copy-name",
     "let xs = [1]",
     pair("xs.toList()", "xs.toSet()"),
-    "let check: list[integer] = observed",
+    "let check: integer[] = observed",
   );
   add(
     "projection-step",
@@ -227,5 +227,5 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [["node review.mjs own", "R/astra-m4-s6c-review-evidence/own3.jsonl:1"]],
   sources: 144,
-  sha256: "9bb0105a97ed98078d37de06cf88604ca093756d9700217cd38d30083f075828",
+  sha256: "bf5746c394f9113fb16248fb1615aa59c156122ec86a5d85089273353ddadc49",
 };

@@ -19,73 +19,73 @@ test("a mixed element's type names its set layers as sets (#1825)", () => {
   const cases: readonly (readonly [source: string, message: string])[] = [
     [
       'let xs=[set[[1]],set[["x"]]]\nexit\n',
-      `This list mixes a set (set[list[integer]]) and a set (set[list[string]]). ${ONE}`,
+      `This list mixes a set (integer[] set) and a set (string[] set). ${ONE}`,
     ],
     [
       'let xs=[dict {k:set[[1]]},dict {k:set[["x"]]}]\nexit\n',
-      `This list mixes a dict (dict[string, set[list[integer]]]) and a dict (dict[string, set[list[string]]]). ${ONE}`,
+      `This list mixes a dict (integer[] set dict) and a dict (string[] set dict). ${ONE}`,
     ],
     [
       'let xs=[set[dict {k:1}],set[dict {k:"x"}]]\nexit\n',
-      `This list mixes a set (set[dict[string, integer]]) and a set (set[dict[string, string]]). ${ONE}`,
+      `This list mixes a set (integer dict set) and a set (string dict set). ${ONE}`,
     ],
     [
       'let xs=[[set[1]],[set["x"]]]\nexit\n',
-      `This list mixes a list (list[set[integer]]) and a list (list[set[string]]). ${ONE}`,
+      `This list mixes a list (integer set[]) and a list (string set[]). ${ONE}`,
     ],
     [
       'let xs=[set[[1]]]+[set[["x"]]]\nexit\n',
-      "'+' would mix a set (set[list[integer]]) and a set (set[list[string]]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
-        "as in ': list[set[list[integer | string]]]'.",
+      "'+' would mix a set (integer[] set) and a set (string[] set). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
+        "as in ': (integer | string)[] set[]'.",
     ],
     [
       'let xs=[set[1]]+[set["x"]]\nexit\n',
-      "'+' would mix a set (set[integer]) and a set (set[string]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
-        "as in ': list[set[integer | string]]'.",
+      "'+' would mix a set (integer set) and a set (string set). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
+        "as in ': (integer | string) set[]'.",
     ],
     [
       'let xs=[{f:set[[1]]},{f:set[["x"]]}]\nexit\n',
-      "This list mixes objects whose property 'f' holds a set (set[list[integer]]) in one and a set (set[list[string]]) in " +
+      "This list mixes objects whose property 'f' holds a set (integer[] set) in one and a set (string[] set) in " +
         "another. A list holds one type. Give 'f' one type in every element.",
     ],
     [
-      'let a:set[list[integer]]=set[[1]]\nlet b:set[list[string]]=set[["x"]]\nlet xs=[a,b]\nexit\n',
-      `This list mixes a set (set[list[integer]]) and a set (set[list[string]]). ${ONE}`,
+      'let a:integer[] set=set[[1]]\nlet b:string[] set=set[["x"]]\nlet xs=[a,b]\nexit\n',
+      `This list mixes a set (integer[] set) and a set (string[] set). ${ONE}`,
     ],
     [
-      'let n:set[list[integer]?]=set[[1]]\nlet xs=[n,set[["x"]]]\nexit\n',
-      `This list mixes a set (set[list[integer]?]) and a set (set[list[string]]). ${ONE}`,
+      'let n:integer[]? set=set[[1]]\nlet xs=[n,set[["x"]]]\nexit\n',
+      `This list mixes a set (integer[]? set) and a set (string[] set). ${ONE}`,
     ],
     [
       'let xs=[set[[1]],[["x"]]]\nexit\n',
-      `This list mixes a set (set[list[integer]]) and a list (list[list[string]]). ${ONE}`,
+      `This list mixes a set (integer[] set) and a list (string[][]). ${ONE}`,
     ],
     [
       'let xs=[[["x"]],set[[1]]]\nexit\n',
-      `This list mixes a list (list[list[string]]) and a set (set[list[integer]]). ${ONE}`,
+      `This list mixes a list (string[][]) and a set (integer[] set). ${ONE}`,
     ],
     // (an `otherwise` names the set its operand gives, its fallback only where the operand may be null)
     [
-      'let a:list[list[integer]]=[[1]]\nlet xs=[(a otherwise set[[2]]),set[["x"]]]\nexit\n',
-      `This list mixes a list (list[list[integer]]) and a set (set[list[string]]). ${ONE}`,
+      'let a:integer[][]=[[1]]\nlet xs=[(a otherwise set[[2]]),set[["x"]]]\nexit\n',
+      `This list mixes a list (integer[][]) and a set (string[] set). ${ONE}`,
     ],
     [
-      'let a:set[list[integer]]=set[[1]]\nlet xs=[(a otherwise [[2]]),[["x"]]]\nexit\n',
-      `This list mixes a set (set[list[integer]]) and a list (list[list[string]]). ${ONE}`,
+      'let a:integer[] set=set[[1]]\nlet xs=[(a otherwise [[2]]),[["x"]]]\nexit\n',
+      `This list mixes a set (integer[] set) and a list (string[][]). ${ONE}`,
     ],
     [
-      'let a:set[list[integer]]=set[[1]]\nlet xs=[{p:(a otherwise [[2]])},{p:set[["x"]]}]\nexit\n',
-      "This list mixes objects whose property 'p' holds a set (set[list[integer]]) in one and a set (set[list[string]]) in " +
+      'let a:integer[] set=set[[1]]\nlet xs=[{p:(a otherwise [[2]])},{p:set[["x"]]}]\nexit\n',
+      "This list mixes objects whose property 'p' holds a set (integer[] set) in one and a set (string[] set) in " +
         "another. A list holds one type. Give 'p' one type in every element.",
     ],
     // (controls: a nested list and a dict of lists)
     [
       'let xs=[[[1]],[["x"]]]\nexit\n',
-      `This list mixes a list (list[list[integer]]) and a list (list[list[string]]). ${ONE}`,
+      `This list mixes a list (integer[][]) and a list (string[][]). ${ONE}`,
     ],
     [
       'let xs=[dict {k:[1]},dict {k:["x"]}]\nexit\n',
-      `This list mixes a dict (dict[string, list[integer]]) and a dict (dict[string, list[string]]). ${ONE}`,
+      `This list mixes a dict (integer[] dict) and a dict (string[] dict). ${ONE}`,
     ],
   ];
   for (const mode of MODES)
@@ -118,11 +118,11 @@ test("a growing join names its set layers as sets in every sentence (#1825)", ()
   for (const [source, sides] of [
     [
       'let a=[set[1]]\nlet b=[set["x"]]\nlet xs=a+b+b\nexit\n',
-      "a set (set[integer]) and a set (set[string])",
+      "a set (integer set) and a set (string set)",
     ],
     [
       'let a=[set[[1]]]\nlet b=[set[["x"]]]\nlet xs=a+b+b\nexit\n',
-      "a set (set[list[integer]]) and a set (set[list[string]])",
+      "a set (integer[] set) and a set (string[] set)",
     ],
   ] as const)
     for (const mode of MODES) {
@@ -138,133 +138,133 @@ test("a growing join names its set layers as sets in every sentence (#1825)", ()
 const ONE = "A list holds one type. Use values of one type in it.";
 const cases: readonly (readonly [source: string, message: string])[] = [
   [
-    'let a:dict[string, list[integer?]]=dict {}\nlet xs=[a,dict {k: ["x"]}]\nexit\n',
-    `This list mixes a dict (dict[string, list[integer?]]) and a dict (dict[string, list[string]]). ${ONE}`,
+    'let a:integer?[] dict=dict {}\nlet xs=[a,dict {k: ["x"]}]\nexit\n',
+    `This list mixes a dict (integer?[] dict) and a dict (string[] dict). ${ONE}`,
   ],
   // (a written copy that may be null: a dict still)
   [
-    'let a:dict[string, list[integer]]?=dict {}\nlet xs=[a,dict {k: ["x"]}]\nexit\n',
-    `This list mixes a dict (dict[string, list[integer]]) and a dict (dict[string, list[string]]). ${ONE}`,
+    'let a:integer[] dict?=dict {}\nlet xs=[a,dict {k: ["x"]}]\nexit\n',
+    `This list mixes a dict (integer[] dict) and a dict (string[] dict). ${ONE}`,
   ],
   // (an `otherwise` whose dict fallback never runs is its operand, a list, both orders; #1814)
   [
     'let xs=[([[1]] otherwise dict {k:[2]}),[["x"]]]\nexit\n',
-    `This list mixes a list (list[list[integer]]) and a list (list[list[string]]). ${ONE}`,
+    `This list mixes a list (integer[][]) and a list (string[][]). ${ONE}`,
   ],
   [
     'let xs=[[["x"]],([[1]] otherwise dict {k:[2]})]\nexit\n',
-    `This list mixes a list (list[list[string]]) and a list (list[list[integer]]). ${ONE}`,
+    `This list mixes a list (string[][]) and a list (integer[][]). ${ONE}`,
   ],
   // (nor an operand proved null: the fallback is the value; #1814)
   [
-    'let a:dict[string, list[integer]]?=null\nlet xs=[(a otherwise [[1]]),[["x"]]]\nexit\n',
-    `This list mixes a list (list[list[integer]]) and a list (list[list[string]]). ${ONE}`,
+    'let a:integer[] dict?=null\nlet xs=[(a otherwise [[1]]),[["x"]]]\nexit\n',
+    `This list mixes a list (integer[][]) and a list (string[][]). ${ONE}`,
   ],
   [
-    'let a:dict[string, list[integer]]?=null\nlet xs=[[["x"]],(a otherwise [[1]])]\nexit\n',
-    `This list mixes a list (list[list[string]]) and a list (list[list[integer]]). ${ONE}`,
+    'let a:integer[] dict?=null\nlet xs=[[["x"]],(a otherwise [[1]])]\nexit\n',
+    `This list mixes a list (string[][]) and a list (integer[][]). ${ONE}`,
   ],
   // (nor below its own level: the dict a proved-null operand's written type has deeper is not followed either, both
   // orders, below a property, through a join; #1814)
   [
-    'let a:list[dict[string, integer]]?=null\nlet xs=[(a otherwise [[1]]),[["x"]]]\nexit\n',
-    `This list mixes a list (list[list[integer]]) and a list (list[list[string]]). ${ONE}`,
+    'let a:integer dict[]?=null\nlet xs=[(a otherwise [[1]]),[["x"]]]\nexit\n',
+    `This list mixes a list (integer[][]) and a list (string[][]). ${ONE}`,
   ],
   [
-    'let a:list[dict[string, integer]]?=null\nlet xs=[[["x"]],(a otherwise [[1]])]\nexit\n',
-    `This list mixes a list (list[list[string]]) and a list (list[list[integer]]). ${ONE}`,
+    'let a:integer dict[]?=null\nlet xs=[[["x"]],(a otherwise [[1]])]\nexit\n',
+    `This list mixes a list (string[][]) and a list (integer[][]). ${ONE}`,
   ],
   [
-    'let a:dict[string, dict[string, list[integer]]]?=null\nlet xs=[{f:(a otherwise [[[1]]])},{f:[[["x"]]]}]\nexit\n',
-    "This list mixes objects whose property 'f' holds a list (list[list[list[integer]]]) in one and a list (list[list[list[string]]]) in " +
+    'let a:integer[] dict dict?=null\nlet xs=[{f:(a otherwise [[[1]]])},{f:[[["x"]]]}]\nexit\n',
+    "This list mixes objects whose property 'f' holds a list (integer[][][]) in one and a list (string[][][]) in " +
       "another. A list holds one type. Give 'f' one type in every element.",
   ],
   [
     'let a=null\nlet xs=[(a otherwise [[[1]]])]+[[[["x"]]]]\nexit\n',
-    "'+' would mix a list (list[list[list[integer]]]) and a list (list[list[list[string]]]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
-      "as in ': list[list[list[list[integer | string]]]]'.",
+    "'+' would mix a list (integer[][][]) and a list (string[][][]). A list holds one type. To allow both, put the type of the list before '=' in the declaration, " +
+      "as in ': (integer | string)[][][][]'.",
   ],
   [
     'let xs=[dict {k: [1]},dict {k: ["x"]}]\nexit\n',
-    `This list mixes a dict (dict[string, list[integer]]) and a dict (dict[string, list[string]]). ${ONE}`,
+    `This list mixes a dict (integer[] dict) and a dict (string[] dict). ${ONE}`,
   ],
   [
-    'let a:dict[string, list[integer]]=dict {}\nlet xs=[[a],[dict {k: ["x"]}]]\nexit\n',
-    `This list mixes a list (list[dict[string, list[integer]]]) and a list (list[dict[string, list[string]]]). ${ONE}`,
+    'let a:integer[] dict=dict {}\nlet xs=[[a],[dict {k: ["x"]}]]\nexit\n',
+    `This list mixes a list (integer[] dict[]) and a list (string[] dict[]). ${ONE}`,
   ],
   [
     'let xs=[dict {k: dict {j: [1]}},dict {k: dict {j: ["x"]}}]\nexit\n',
-    `This list mixes a dict (dict[string, dict[string, list[integer]]]) and a dict (dict[string, dict[string, list[string]]]). ${ONE}`,
+    `This list mixes a dict (integer[] dict dict) and a dict (string[] dict dict). ${ONE}`,
   ],
   [
     'let xs=[{f: dict {k: [1]}},{f: dict {k: ["x"]}}]\nexit\n',
-    "This list mixes objects whose property 'f' holds a dict (dict[string, list[integer]]) in one and a dict (dict[string, list[string]]) in " +
+    "This list mixes objects whose property 'f' holds a dict (integer[] dict) in one and a dict (string[] dict) in " +
       "another. A list holds one type. Give 'f' one type in every element.",
   ],
   // (a list and a dict at one path: each side by its own values, #1814)
   [
     'let xs=[[[1]],dict {k:["x"]}]\nexit\n',
-    `This list mixes a list (list[list[integer]]) and a dict (dict[string, list[string]]). ${ONE}`,
+    `This list mixes a list (integer[][]) and a dict (string[] dict). ${ONE}`,
   ],
   [
     'let xs=[dict {k:[1]},[["x"]]]\nexit\n',
-    `This list mixes a dict (dict[string, list[integer]]) and a list (list[list[string]]). ${ONE}`,
+    `This list mixes a dict (integer[] dict) and a list (string[][]). ${ONE}`,
   ],
   [
-    'let a:list[list[integer]]=[[1]]\nlet xs=[a,dict {k:["x"]}]\nexit\n',
-    `This list mixes a list (list[list[integer]]) and a dict (dict[string, list[string]]). ${ONE}`,
+    'let a:integer[][]=[[1]]\nlet xs=[a,dict {k:["x"]}]\nexit\n',
+    `This list mixes a list (integer[][]) and a dict (string[] dict). ${ONE}`,
   ],
   [
     'let xs=[{f:[[1]]},{f:dict {k:["x"]}}]\nexit\n',
-    "This list mixes objects whose property 'f' holds a list (list[list[integer]]) in one and a dict (dict[string, list[string]]) in " +
+    "This list mixes objects whose property 'f' holds a list (integer[][]) in one and a dict (string[] dict) in " +
       "another. A list holds one type. Give 'f' one type in every element.",
   ],
   // (a host-assigned written dict carried through `otherwise`: its written dict, through the carrier, also below a
   // property and through an intermediate copy; #1814)
   [
-    'let a:dict[string, list[integer]]?=null\na=hostValue\nlet xs=[(a otherwise dict {}),dict {k:["x"]}]\nexit\n',
-    `This list mixes a dict (dict[string, list[integer]]) and a dict (dict[string, list[string]]). ${ONE}`,
+    'let a:integer[] dict?=null\na=hostValue\nlet xs=[(a otherwise dict {}),dict {k:["x"]}]\nexit\n',
+    `This list mixes a dict (integer[] dict) and a dict (string[] dict). ${ONE}`,
   ],
   [
-    'let a:dict[string, list[integer]]?=null\na=hostValue\nlet xs=[{f:(a otherwise dict {})},{f:dict {k:["x"]}}]\nexit\n',
-    "This list mixes objects whose property 'f' holds a dict (dict[string, list[integer]]) in one and a dict (dict[string, list[string]]) in " +
+    'let a:integer[] dict?=null\na=hostValue\nlet xs=[{f:(a otherwise dict {})},{f:dict {k:["x"]}}]\nexit\n',
+    "This list mixes objects whose property 'f' holds a dict (integer[] dict) in one and a dict (string[] dict) in " +
       "another. A list holds one type. Give 'f' one type in every element.",
   ],
   [
-    'let a:dict[string, list[integer]]?=null\na=hostValue\nlet b=a otherwise dict {}\nlet xs=[b,dict {k:["x"]}]\nexit\n',
-    `This list mixes a dict (dict[string, list[integer]]) and a dict (dict[string, list[string]]). ${ONE}`,
+    'let a:integer[] dict?=null\na=hostValue\nlet b=a otherwise dict {}\nlet xs=[b,dict {k:["x"]}]\nexit\n',
+    `This list mixes a dict (integer[] dict) and a dict (string[] dict). ${ONE}`,
   ],
   [
-    'let a:dict[string, list[integer]]?=null\na=hostValue\nlet xs=[a otherwise dict {k:[1]}]+[dict {k:["x"]}]\nexit\n',
-    "'+' would mix a dict (dict[string, list[integer]]) and a dict (dict[string, list[string]]). A list holds one type. Use values of one " +
+    'let a:integer[] dict?=null\na=hostValue\nlet xs=[a otherwise dict {k:[1]}]+[dict {k:["x"]}]\nexit\n',
+    "'+' would mix a dict (integer[] dict) and a dict (string[] dict). A list holds one type. Use values of one " +
       "type in both lists.",
   ],
   // (a host-assigned written dict through a default, its own read: a `load`'s, on either side and below a property,
   // and a `get`'s; #1814)
   [
-    'let a:dict[string, list[integer]]=dict {k:[1]}\na=hostValue\nlet xs=[load("key",default:a)]+[dict {k:["x"]}]\nexit\n',
-    "'+' would mix a dict (dict[string, list[integer]]) and a dict (dict[string, list[string]]). A list holds one type. Use values of one " +
+    'let a:integer[] dict=dict {k:[1]}\na=hostValue\nlet xs=[load("key",default:a)]+[dict {k:["x"]}]\nexit\n',
+    "'+' would mix a dict (integer[] dict) and a dict (string[] dict). A list holds one type. Use values of one " +
       "type in both lists.",
   ],
   [
-    'let a:dict[string, list[integer]]=dict {k:[1]}\na=hostValue\nlet xs=[dict {k:["x"]}]+[load("key",default:a)]\nexit\n',
-    "'+' would mix a dict (dict[string, list[string]]) and a dict (dict[string, list[integer]]). A list holds one type. Use values of one " +
+    'let a:integer[] dict=dict {k:[1]}\na=hostValue\nlet xs=[dict {k:["x"]}]+[load("key",default:a)]\nexit\n',
+    "'+' would mix a dict (string[] dict) and a dict (integer[] dict). A list holds one type. Use values of one " +
       "type in both lists.",
   ],
   [
-    'let a:dict[string, list[integer]]=dict {k:[1]}\na=hostValue\nlet xs=[{f:load("key",default:a)}]+[{f:dict {k:["x"]}}]\nexit\n',
-    "'+' would mix objects whose property 'f' holds a dict (dict[string, list[integer]]) in one and a dict (dict[string, list[string]]) in " +
+    'let a:integer[] dict=dict {k:[1]}\na=hostValue\nlet xs=[{f:load("key",default:a)}]+[{f:dict {k:["x"]}}]\nexit\n',
+    "'+' would mix objects whose property 'f' holds a dict (integer[] dict) in one and a dict (string[] dict) in " +
       "another. A list holds one type. Give 'f' one type in every element.",
   ],
   [
-    'let a:dict[string, list[integer]]=dict {k:[1]}\na=hostValue\nlet xs=[[].get(0,default:a)]+[dict {k:["x"]}]\nexit\n',
-    "'+' would mix a dict (dict[string, list[integer]]) and a dict (dict[string, list[string]]). A list holds one type. Use values of one " +
+    'let a:integer[] dict=dict {k:[1]}\na=hostValue\nlet xs=[[].get(0,default:a)]+[dict {k:["x"]}]\nexit\n',
+    "'+' would mix a dict (integer[] dict) and a dict (string[] dict). A list holds one type. Use values of one " +
       "type in both lists.",
   ],
   // (a list of dicts at the leaf: a list, as before)
   [
     'let xs=[[dict {k: 1}],[dict {k: "x"}]]\nexit\n',
-    `This list mixes a list (list[dict[string, integer]]) and a list (list[dict[string, string]]). ${ONE}`,
+    `This list mixes a list (integer dict[]) and a list (string dict[]). ${ONE}`,
   ],
 ];
 
@@ -285,14 +285,12 @@ test("a mixed element's type names its dict layers as dicts (#1762)", () => {
   for (const mode of MODES) {
     const [mixed] = inMode(mode, () =>
       reported(
-        main(
-          'let a:dict[string, list[integer]]?=dict {}\na=hostValue\nlet xs=[a,dict {k: ["x"]}]\nexit\n',
-        ),
+        main('let a:integer[] dict?=dict {}\na=hostValue\nlet xs=[a,dict {k: ["x"]}]\nexit\n'),
       ),
     ).filter((each) => each.code === "TSV044");
     assert.match(
       mixed?.message ?? "",
-      /^This list mixes a dict \(dict\[string, list\[integer\]\]\)/u,
+      /^This list mixes a dict \(integer\[\] dict\)/u,
       JSON.stringify(mode),
     );
   }
@@ -303,7 +301,7 @@ test("a mixed element's type names its dict layers as dicts (#1762)", () => {
     ).filter((each) => each.code === "TSV044");
     assert.match(
       mixed?.message ?? "",
-      /^'\+' would mix a dict \(dict\[string, list\[integer\]\]\) and a dict \(dict\[string, list\[string\]\]\)\. /u,
+      /^'\+' would mix a dict \(integer\[\] dict\) and a dict \(string\[\] dict\)\. /u,
       JSON.stringify(mode),
     );
   }

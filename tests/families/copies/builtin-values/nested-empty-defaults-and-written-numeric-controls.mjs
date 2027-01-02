@@ -15,7 +15,7 @@ let parsed = fromJson("{}", default: defaults)`,
     },
     {
       name: "deep-bound-and-direction-controls",
-      source: `let grid: list[list[integer]] = [[1]]
+      source: `let grid: integer[][] = [[1]]
 grid[0].add(2.5)
 function bad(x: integer): integer { return 2.5 }
 let widened = 1
@@ -26,8 +26,8 @@ let good = toNumber("2", default: 2)`,
     },
     {
       name: "member-union-groups",
-      source: `let left: list[integer | string] = [1]
-let right: list[integer | string] = ["two"]
+      source: `let left: (integer | string)[] = [1]
+let right: (integer | string)[] = ["two"]
 let joined = left + right
 let value = joined.first`,
     },
@@ -49,5 +49,5 @@ export const recorded = {
     ],
   ],
   sources: 5,
-  sha256: "b130524cc67e0905094172636a9b9eae3d6f9e17d3229c83148e7eaa9743a871",
+  sha256: "8bdb0c292750221ec7cf7936c2b7e1885f714321a324b3bd64fcd42641ec993f",
 };

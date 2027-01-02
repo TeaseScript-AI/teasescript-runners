@@ -60,11 +60,11 @@ const ORIGINS: readonly (readonly [
 ])[] = [
   ["object", "let w: object = {I}\n", "w", "", object],
   ["optional", "let w: object? = {I}\n", "w", "", object],
-  ["list-element", "let ws: list[object] = [{I}]\n", "ws[0]", "", object],
-  ["optional-element", "let ws: list[object?] = [{I}]\n", "ws[0]", "", object],
-  ["dict-value", "let wd: dict[string, object] = dict{k: {I}}\n", 'wd["k"]', "", object],
+  ["list-element", "let ws: object[] = [{I}]\n", "ws[0]", "", object],
+  ["optional-element", "let ws: object?[] = [{I}]\n", "ws[0]", "", object],
+  ["dict-value", "let wd: object dict = dict{k: {I}}\n", 'wd["k"]', "", object],
   ["parameter", "function f(w: object) {\n", "w", "}\nf({I})\n", object],
-  ["iteration", "let ws: list[object] = [{I}]\nfor w in ws {\n", "w", "}\n", object],
+  ["iteration", "let ws: object[] = [{I}]\nfor w in ws {\n", "w", "}\n", object],
   ["result", "function mk: object { return {I} }\n", "mk()", "", null],
 ];
 
@@ -217,7 +217,7 @@ function absenceRows(): OpenPartRow[] {
     ],
     [
       "a null element",
-      "let w: list[object?] = [{n: 1}]\nif hostFlag { w[0] = null }\n",
+      "let w: object?[] = [{n: 1}]\nif hostFlag { w[0] = null }\n",
       'let a = {p: w}\nlet b = {p: [{n: "text"}]}\nlet c = b\nc = a\n',
       "c = «a»",
     ],
@@ -234,29 +234,24 @@ function absenceRows(): OpenPartRow[] {
       // null can reach it (V30 §12, #4262); a written non-nullable element refuses the null route too)
       (
         [
-          [
-            "a written non-nullable element",
-            "let c: list[list[integer]] = [[1]]\n",
-            "c",
-            ["error"],
-          ],
+          ["a written non-nullable element", "let c: integer[][] = [[1]]\n", "c", ["error"]],
           [
             "a copied non-nullable element",
-            "let seed: list[list[integer]] = [[1]]\nlet c = seed\n",
+            "let seed: integer[][] = [[1]]\nlet c = seed\n",
             "c",
             ["refused"],
           ],
           [
             "a copied non-nullable element below a property",
-            "let seed: list[list[integer]] = [[1]]\nlet c = {a: seed}\n",
+            "let seed: integer[][] = [[1]]\nlet c = {a: seed}\n",
             "c.a",
             ["refused"],
           ],
-          ["a written nullable element", "let c: list[list[integer]?] = [[1]]\n", "c", ["refused"]],
+          ["a written nullable element", "let c: integer[]?[] = [[1]]\n", "c", ["refused"]],
         ] satisfies readonly (readonly [string, string, string, readonly OpenPartAnswer[]])[]
       ).map(([name, place, into, answers]) => ({
         name: `${name} below a null ancestor, by a branch`,
-        source: `let ws: list[string]? = ["t"]\nif hostFlag { ws = null }\n${place}${into} = [ws]\nexit\n`,
+        source: `let ws: string[]? = ["t"]\nif hostFlag { ws = null }\n${place}${into} = [ws]\nexit\n`,
         store: `${into} = «[ws]»`,
         answers,
         runs: [],
@@ -268,7 +263,7 @@ function absenceRows(): OpenPartRow[] {
         // the list beside the `null`)
         name: "only a null element's list, after a while exit",
         source:
-          "let c: list[integer]? = [1]\nlet a = [null]\nwhile a != null { a = null }\nc = a\nexit\n",
+          "let c: integer[]? = [1]\nlet a = [null]\nwhile a != null { a = null }\nc = a\nexit\n",
         store: "c = «a»",
         answers: ["refused"],
         runs: [],
@@ -277,7 +272,7 @@ function absenceRows(): OpenPartRow[] {
         // (the same into a type a copy keeps and that takes `null`: the kept type proves nothing)
         name: "only a null after a while exit, into a nullable type a copy keeps",
         source:
-          'let seed: list[integer]? = [1]\nlet dst = seed\nlet src: list[string]? = ["bad"]\nwhile src != null { src = null }\ndst = src\nexit\n',
+          'let seed: integer[]? = [1]\nlet dst = seed\nlet src: string[]? = ["bad"]\nwhile src != null { src = null }\ndst = src\nexit\n',
         store: "dst = «src»",
         answers: ["refused"],
         runs: [],
@@ -482,15 +477,14 @@ function numericRows(): OpenPartRow[] {
     {
       name: "a number below a null ancestor at an integer place, by a branch",
       source:
-        "let a: list[number]? = [2.0]\nif hostFlag { a = null }\nlet c: list[integer]? = [1]\nc = a\nexit\n",
+        "let a: number[]? = [2.0]\nif hostFlag { a = null }\nlet c: integer[]? = [1]\nc = a\nexit\n",
       store: "c = «a»",
       answers: ["refused"],
       runs: [],
     },
     {
       name: "a number list beside a null member at an integer place",
-      source:
-        "let a: list[list[number]?] = [null, [2.0]]\nlet c: list[list[integer]?] = [[1]]\nc = a\nexit\n",
+      source: "let a: number[]?[] = [null, [2.0]]\nlet c: integer[]?[] = [[1]]\nc = a\nexit\n",
       store: "c = «a»",
       answers: ["refused"],
       runs: [],
@@ -498,14 +492,14 @@ function numericRows(): OpenPartRow[] {
     {
       name: "a number below a null ancestor at an integer element, by index",
       source:
-        "let a: list[number]? = [2.0]\nif hostFlag { a = null }\nlet c: list[list[integer]?] = [[1]]\nc[0] = a\nexit\n",
+        "let a: number[]? = [2.0]\nif hostFlag { a = null }\nlet c: integer[]?[] = [[1]]\nc[0] = a\nexit\n",
       store: "c[0] = «a»",
       answers: ["refused"],
       runs: [],
     },
     {
       name: "an outside list at an integer place",
-      source: "let a: list = hostValue\nlet c: list[integer]? = [1]\nc = a\nexit\n",
+      source: "let a: list = hostValue\nlet c: integer[]? = [1]\nc = a\nexit\n",
       store: "c = «a»",
       answers: ["check"],
       runs: [

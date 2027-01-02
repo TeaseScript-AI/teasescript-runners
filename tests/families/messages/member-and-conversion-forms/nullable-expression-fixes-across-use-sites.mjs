@@ -469,35 +469,35 @@ export const cases = [
   ],
   [
     "3 into duration element/3 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: list[duration] = [1 s]\nps.add(3 s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: duration[] = [1 s]\nps.add(3 s)\nexit\n',
   ],
   [
     "n + 1 into duration element/(n + 1) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: list[duration] = [1 s]\nps.add((n + 1) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: duration[] = [1 s]\nps.add((n + 1) s)\nexit\n',
   ],
   [
     "-3 into duration element/(-3) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: list[duration] = [1 s]\nps.add((-3) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: duration[] = [1 s]\nps.add((-3) s)\nexit\n',
   ],
   [
     "1.5 into duration element/1.5 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: list[duration] = [1 s]\nps.add(1.5 s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: duration[] = [1 s]\nps.add(1.5 s)\nexit\n',
   ],
   [
     "({n: n}).n into duration element/({n: n}).n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: list[duration] = [1 s]\nps.add(({n: n}).n s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: duration[] = [1 s]\nps.add(({n: n}).n s)\nexit\n',
   ],
   [
     'askInteger("How many?") into duration element/(askInteger("How many?")) s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: list[duration] = [1 s]\nps.add((askInteger("How many?")) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: duration[] = [1 s]\nps.add((askInteger("How many?")) s)\nexit\n',
   ],
   [
     '[say("Strokes: 0", instant)].length into duration element/[say("Strokes: 0", instant)].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: list[duration] = [1 s]\nps.add([say("Strokes: 0", instant)].length s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: duration[] = [1 s]\nps.add([say("Strokes: 0", instant)].length s)\nexit\n',
   ],
   [
     '[(showButton "Continue")].length into duration element/[(showButton "Continue")].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: list[duration] = [1 s]\nps.add([(showButton "Continue")].length s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: duration[] = [1 s]\nps.add([(showButton "Continue")].length s)\nexit\n',
   ],
   [
     "3 into duration argument/3 s",
@@ -557,11 +557,11 @@ export const cases = [
   ],
   [
     "90 into angle element/90 deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: list[angle] = [1 deg]\nps.add(90 deg)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: angle[] = [1 deg]\nps.add(90 deg)\nexit\n',
   ],
   [
     "n into angle element/n deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: list[angle] = [1 deg]\nps.add(n deg)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet ps: angle[] = [1 deg]\nps.add(n deg)\nexit\n',
   ],
   [
     "90 into angle argument/90 deg",
@@ -633,5 +633,5 @@ export const recorded = {
     ],
   ],
   sources: 335,
-  sha256: "5a05f5b70f5d7ac6743d78caa591d9295be226f66deeccdd8a9142f439cd7585",
+  sha256: "dc2ed2d1afb0836a0f29a5298ffc17f43cb5ecb1f18ebdefa4e3ad9d2970cb49",
 };

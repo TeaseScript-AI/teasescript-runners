@@ -46,10 +46,10 @@ export interface SharedParse {
   /** The braces of the file, or `null` until a missing `}` asks for them. */
   braces: Braces | null;
   /**
-   * The `say` values, operands of `is` and statement blocks that a speculation read, by token position. Telling a value
-   * from a mode or skip word, a type or the bounded text of a `say` parses ahead, over every one nested there. Each is
-   * read once per form and context, and every later parse takes over what it left behind; read again at every level,
-   * nesting is exponential (see `Parser.parseOnce`).
+   * The `say` values and statement blocks that a speculation read, by token position. Telling a mode or skip word from
+   * a value, or the bounded text of a `say` statement from a grouped value, parses ahead, over every `say` and block
+   * nested there; a statement inside the value is in a block. Each is read once per form and context, and every later
+   * parse takes over what it left behind; read again at every level, nesting is exponential (see `Parser.parseOnce`).
    */
   readonly parsedParts: Map<number, ParsedPart[]>;
   /**
@@ -160,7 +160,7 @@ export interface SmallLetters {
  */
 export type PartForm = ValueForm | "block" | "mediaBlock";
 
-export type ValueForm = "sayValue" | "choice" | "lineValue" | "comparedValue";
+export type ValueForm = "sayValue" | "choice" | "lineValue";
 
 /**
  * What a line break means where the parser is (V30 §1). In a `statement` it ends an expression. In a `group`, which is

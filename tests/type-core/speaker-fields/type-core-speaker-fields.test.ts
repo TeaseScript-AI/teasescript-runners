@@ -604,7 +604,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a start value that copies a typed list with outside data, which the global checks, unlike a later store",
     source: [
-      "global prices: list[number] = [1, hostValue]",
+      "global prices: number[] = [1, hostValue]",
       "speaker shop { prices: prices }",
       "global copy = prices",
       "shop.prices = prices",

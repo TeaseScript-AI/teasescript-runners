@@ -53,8 +53,8 @@ test("a mixed-list error's work grows as its dimensions do (#1765)", async () =>
 
 /*
  * A list whose elements mix types the list cannot hold together is TSV044 (V30 §12, ADR 0021 rule 1.3): a nested list
- * of objects whose property holds a number in one and text in another, and a copy of a written `list[integer?]` beside
- * a list of text; every mode gives the same error. Lists of one type get none. A variable read again after a call that
+ * of objects whose property holds a number in one and text in another, and a copy of a written `integer?[]` beside a
+ * list of text; every mode gives the same error. Lists of one type get none. A variable read again after a call that
  * stored to it is another element, bare or in an object (#8072).
  */
 test("a mixed list gives one TSV044 at the conflicting value in every mode and a matching list plays", () => {
@@ -67,11 +67,11 @@ test("a mixed list gives one TSV044 at the conflicting value in every mode and a
   for (const [source, site, sentences] of [
     ['let xs = [[{count: 2}], [{count: "four"}]]\nexit\n', '"four"', mixes("count")],
     [
-      'let d: list[integer?] = [1]\nlet copy = d\nlet xs = [copy, ["word"]]\nexit\n',
+      'let d: integer?[] = [1]\nlet copy = d\nlet xs = [copy, ["word"]]\nexit\n',
       '"word"',
       // (the copy by its written type, or by the whole numbers it holds)
-      ["list[integer?]", "list[integer]"].map(
-        (copied) => `This list mixes a list (${copied}) and a list (list[string]). `,
+      ["integer?[]", "integer[]"].map(
+        (copied) => `This list mixes a list (${copied}) and a list (string[]). `,
       ),
     ],
     [stored('"text"', again[0]!), "box", mixes("n")],
@@ -99,7 +99,7 @@ test("a mixed list gives one TSV044 at the conflicting value in every mode and a
   }
   for (const source of [
     "let xs = [[{count: 2}], [{count: 4}]]\nexit\n",
-    "let d: list[integer?] = [1]\nlet copy = d\nlet xs = [copy, [2]]\nexit\n",
+    "let d: integer?[] = [1]\nlet copy = d\nlet xs = [copy, [2]]\nexit\n",
     ...again.map((list) => stored("5", list)),
   ]) {
     for (const mode of MODES) {
@@ -118,15 +118,15 @@ test("a later element without a definite kind is compared by its decider's writt
   ];
   const host = (type: string): string => `let atom: ${type} = hostValue\n`;
   const reported = [
-    ...orders("let d: list[list[integer]?] = [[1]]\nlet held = d + [[2]]\n", '[["x"]]', "held"),
-    ...orders("let d: list[integer?] = [1]\nlet held = d + [2]\n", '["x"]', "held"),
-    ...orders('let d: list[string] = ["a"]\nlet held = d + ["b"]\n', "[1]", "held"),
+    ...orders("let d: integer[]?[] = [[1]]\nlet held = d + [[2]]\n", '[["x"]]', "held"),
+    ...orders("let d: integer?[] = [1]\nlet held = d + [2]\n", '["x"]', "held"),
+    ...orders('let d: string[] = ["a"]\nlet held = d + ["b"]\n', "[1]", "held"),
     ...orders(host("string"), "1", "atom"),
     ...orders(`${host("string")}let h = {v: atom}\n`, "{v: 1}", "h"),
     ...orders(host("string"), "{v: 1}", "{v: atom}"),
     // (the later order alone: the earliest's own `or null` from the host is #1843's)
     `${host("integer?")}let xs = ["x", atom]\nexit\n`,
-    ...orders("let ys: list[string] = hostValue\n", "[1]", "ys"),
+    ...orders("let ys: string[] = hostValue\n", "[1]", "ys"),
     ...orders(host("boolean | string"), "1", "atom"),
     ...orders(host("boolean | string"), "{v: 1}", "{v: atom}"),
     `${host("string")}let xs = [1, atom, atom]\nexit\n`,

@@ -42,8 +42,8 @@ export function shownList(walk: Consumers, value: PlaceId, node: FlowNode, site:
     return;
   }
   const read = readKinds(walk, value, node, []);
-  // (a read that cannot be a list asks no proof; a whole-kind proof rules out a written `list[K]?`'s `null` or its list,
-  // as `is not list` does, and tells nothing of the list's elements)
+  // (a read that cannot be a list asks no proof; a whole-kind proof rules out a written `K[]?`'s `null` or its list, as
+  // `is not list` does, and tells nothing of the list's elements)
   if (!read.tags.includes("list")) return;
   const proof = proofOf(walk, value);
   const { tags } = within(read, proof, (tag) => LIST_OR_NULL.has(tag));

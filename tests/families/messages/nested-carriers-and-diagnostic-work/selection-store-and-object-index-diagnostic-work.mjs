@@ -52,7 +52,7 @@ export const shapes = (() => {
       `let ns = [1, null]\nlet n = ns[1]\nlet c = 1\nswitch c { ${Array.from({ length: k }, (_, i) => `case ${i} { say n + 1 }`).join(" ")} }\nexit\n`,
     declarations: (k) => `${lines(k, (i) => `let m${i} = ${i}\nm${i} = "x"`)}\nexit\n`,
     "type-tests": (k) =>
-      `let us: list[integer | string] = [1, "a"]\n${lines(k, (i) => `let u${i} = us[0]\nsay u${i} + 1`)}\nexit\n`,
+      `let us: (integer | string)[] = [1, "a"]\n${lines(k, (i) => `let u${i} = us[0]\nsay u${i} + 1`)}\nexit\n`,
     conditions: (k) => `let c = 1\n${lines(k, () => "if c { say 1 }")}\nexit\n`,
     "block-checks": (k) =>
       `let ns = [1, null]\nlet n = ns[1]\n${lines(k, () => "if true { say n + 1 }")}\nexit\n`,
@@ -80,5 +80,5 @@ export const recorded = {
     ],
   ],
   sources: 96,
-  sha256: "e21811267f8bc2001016eaeffd68c2e74dd7af9d437f2051808efe10b4ed85df",
+  sha256: "2bc670126d20fd9e5c8f4ce373174b71f9fee3a603d640a3efe10e756a1a27fe",
 };

@@ -20,7 +20,7 @@ export const cases = (() => {
     "say @",
     "let n: integer = @",
     "let text: string = @",
-    "let xs: list[integer] = @",
+    "let xs: integer[] = @",
     "say -(@ + 2)",
     "let result: string = -(@ + 2)",
     'say "answer=${@ + 2}"',
@@ -38,7 +38,7 @@ export const cases = (() => {
     "say @",
     "say (@).length",
     'say "${@}"',
-    "let xs: list[string] = @",
+    "let xs: string[] = @",
     "say (@).trim().length",
   ])
     add("trim:" + site, 'let txt = " a "', site, "txt.trim");
@@ -53,8 +53,8 @@ export const cases = (() => {
     add(name, setup, "say @", expr);
   for (const site of [
     "say @",
-    "let xs: list[integer] = @",
-    "let xs: list[string] = @",
+    "let xs: integer[] = @",
+    "let xs: string[] = @",
     "let text: string = @",
     "say (@).length",
     "say 1 + (@).length",
@@ -238,7 +238,7 @@ for (const input of [
   ["original/38/archived paste/txt.trim()", 'let txt = " a "\nsay txt.trim()\nexit\n'],
   [
     "original/39/archived paste/(4..6).toList()",
-    "let bag = [2]\nlet xs: list[integer] = bag + ((4..6).toList())\nexit\n",
+    "let bag = [2]\nlet xs: integer[] = bag + ((4..6).toList())\nexit\n",
   ],
   [
     "original/40/archived paste/(flags[1] otherwise false)",
@@ -279,5 +279,5 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [["node own.mjs head own-siblings.json", "R/astra-m4-i1241-review.md:66"]],
   sources: 122,
-  sha256: "8946d754c637a76c460a41911519b4e41e61bca79b3935415a0b1a3ae1b6f532",
+  sha256: "b339b30ab7b7191183c0022a2eba8bcf3dc7324a03bd98e0ad8d817b377e880d",
 };

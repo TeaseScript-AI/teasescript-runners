@@ -108,8 +108,8 @@ function sources(k: number): string[] {
     `let typed: integer | string = 1\nlet out = [typed, 2].get(${k + 3}, default: 3)\nsay "\${out}"\nexit\n`,
     `let typed: integer | string = 1\nlet out = [{p: typed}, {p: 1}].get(${k + 3}, default: {p: 2})\nsay "\${out.p}"\nexit\n`,
     `let typed: integer | string = 1\nlet flag = {p: 1}\nlet out = [${"(".repeat(k)}flag${" otherwise {p: typed})".repeat(k)}, {p: typed}][0]\nsay "\${out.p}"\nexit\n`,
-    `let typed: list[integer | string] = [1]\nlet xs = [2]\nlet out = ${"xs + ".repeat(k)}typed\nsay out.length\nexit\n`,
-    `function make: list[integer] | list[string] { return [9] }\nlet flag = [1]\nlet out = make() + (flag otherwise [2])\nsay "\${out[0]}"\nexit\n`,
+    `let typed: (integer | string)[] = [1]\nlet xs = [2]\nlet out = ${"xs + ".repeat(k)}typed\nsay out.length\nexit\n`,
+    `function make: integer[] | string[] { return [9] }\nlet flag = [1]\nlet out = make() + (flag otherwise [2])\nsay "\${out[0]}"\nexit\n`,
   );
   return out;
 }
@@ -120,7 +120,7 @@ function sources(k: number): string[] {
  * span too, as every question below), a copy cycle whose decision waits on itself.
  */
 const WITNESSES: readonly string[] = [
-  "let typed: list = [1]\nlet other: list[integer] = [2]\nlet out = other + typed\nsay out.length\nexit\n",
+  "let typed: list = [1]\nlet other: integer[] = [2]\nlet out = other + typed\nsay out.length\nexit\n",
   'let typed: integer | string = 1\nlet other: boolean | null = true\nlet out = askChoice [{text: "A", value: {p: typed, q: other}}, {text: "B", value: {p: 2, q: true}}]\nsay "${out.p}"\nexit\n',
   'let typed: integer | string = 1\nlet a = {p: typed}\nlet before = a.p\na.p = "s"\nlet out = [[{p: before}, {p: a.p}][0], {p: typed}][0]\nsay "${out.p}"\nexit\n',
   'let typed: integer | string = 1\nlet out = [{p: {q: typed}}, {p: {q: 2}}][0]\nsay "${out.p.q}"\nexit\n',
@@ -158,14 +158,14 @@ test("outside a decision the written decider's summary answers each question as 
  * level); each in both orders and as a join, beside a copy of a copy and a written copy read below its own level.
  */
 const OWN: readonly string[] = [
-  'let d: list[integer?] = [1]\nlet held = d + [2]\nlet xs = held + ["tail"]\nexit\n',
-  'let d: list[integer?] = [1]\nlet held = d + [2]\nlet xs = ["tail"] + held\nexit\n',
-  'let d: list[list[integer]?] = [[1]]\nlet held = d + [[2]]\nlet xs = [held, [["x"]]]\nexit\n',
+  'let d: integer?[] = [1]\nlet held = d + [2]\nlet xs = held + ["tail"]\nexit\n',
+  'let d: integer?[] = [1]\nlet held = d + [2]\nlet xs = ["tail"] + held\nexit\n',
+  'let d: integer[]?[] = [[1]]\nlet held = d + [[2]]\nlet xs = [held, [["x"]]]\nexit\n',
   'let atom: string? = "x"\nlet h = {v: atom}\nlet xs = [{v: 1}, h]\nexit\n',
   'let atom: string? = "x"\nlet h = {v: atom}\nlet xs = [h, {v: 1}]\nexit\n',
   'let atom: string? = "x"\nlet h = {v: atom}\nlet xs = [[1]] + [h]\nexit\n',
   'let atom: string? = "x"\nlet h = {v: atom}\nlet g = h\nlet xs = [{v: 1}, g]\nexit\n',
-  'let b: list[string?] = ["x"]\nlet xs = [[1], b]\nexit\n',
+  'let b: string?[] = ["x"]\nlet xs = [[1], b]\nexit\n',
 ];
 
 /**
@@ -276,7 +276,7 @@ const STOPS: readonly {
   {
     name: "a join's operand beside a written call",
     source:
-      'function make: list[integer] | list[string] { return [9] }\nlet flag = [1]\nlet out = make() + (flag otherwise [2])\nsay "${out[0]}"\nexit\n',
+      'function make: integer[] | string[] { return [9] }\nlet flag = [1]\nlet out = make() + (flag otherwise [2])\nsay "${out[0]}"\nexit\n',
     stop: "flag",
     path: "element",
   },

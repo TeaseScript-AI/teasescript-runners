@@ -150,7 +150,7 @@ const PRESENTATION_SOURCE = [
   "say ts",
   "say dt.formatDate()",
   "say dt.formatTime()",
-  'let mixed: list[date | time | datetime | absoluteDateTime] = [d, toTime("14:30"), dt, ts]',
+  'let mixed: (date | time | datetime | absoluteDateTime)[] = [d, toTime("14:30"), dt, ts]',
   "say mixed",
   "exit",
 ].join("\n");
@@ -292,7 +292,7 @@ test("sort, min, and max order date and time values of one kind", () => {
   );
   // #6372, case 28.3: the declared union permits a mixed list, so the warning names both types.
   const sorted = compileSource(
-    'let mixed: list[date | time] = [toDate("2026-10-04"), toTime("14:30")]\nmixed.sort()\nexit',
+    'let mixed: (date | time)[] = [toDate("2026-10-04"), toTime("14:30")]\nmixed.sort()\nexit',
   );
   assert.notEqual(sorted.plan, null);
   assert.deepEqual(

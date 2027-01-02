@@ -46,25 +46,25 @@ const ROWS: readonly Row[] = [
   // the join's check: `union` takes a list's `+` mixed-element check, `intersection` none
   row(
     "a union of booleans and text",
-    'let seed: list[boolean] = [true] | let xs = seed.union(["a"]) | say xs[0]',
+    'let seed: boolean[] = [true] | let xs = seed.union(["a"]) | say xs[0]',
     error("TSV044", "seed.union"),
   ),
   row(
     "an intersection of booleans and text",
-    'let seed: list[boolean] = [true] | let xs = seed.intersection(["a"]) | say xs.length',
+    'let seed: boolean[] = [true] | let xs = seed.intersection(["a"]) | say xs.length',
     plays("0"),
   ),
   // whole numbers from a written type joined with numbers (#4574): both orders, inferred and written controls, a
   // landing and a `+=`
   row(
     "a written list plus numbers",
-    "let seed: list[integer] = [1] | let xs = seed + [2.5] | say xs[1]",
+    "let seed: integer[] = [1] | let xs = seed + [2.5] | say xs[1]",
     plays("2.5"),
     WHOLE_WITH_NUMBERS,
   ),
   row(
     "numbers plus a written list",
-    "let seed: list[integer] = [1] | let xs = [2.5] + seed | say xs[1]",
+    "let seed: integer[] = [1] | let xs = [2.5] + seed | say xs[1]",
     plays("1"),
     WHOLE_WITH_NUMBERS,
   ),
@@ -72,22 +72,22 @@ const ROWS: readonly Row[] = [
   row("numbers plus inferred whole numbers", "let xs = [2.5] + [1] | say xs[1]", plays("1")),
   row(
     "written numbers plus written whole numbers",
-    "let seed: list[integer] = [1] | let ns: list[number] = [2.5] | let xs = ns + seed | say xs[1]",
+    "let seed: integer[] = [1] | let ns: number[] = [2.5] | let xs = ns + seed | say xs[1]",
     plays("1"),
   ),
   row(
     "written numbers' union with written whole numbers",
-    "let seed: list[integer] = [1] | let ns: list[number] = [2.5] | let xs = ns.union(seed) | say xs[1]",
+    "let seed: integer[] = [1] | let ns: number[] = [2.5] | let xs = ns.union(seed) | say xs[1]",
     plays("1"),
   ),
   row(
     "numbers plus a written list, into a written number list",
-    "let seed: list[integer] = [1] | let xs: list[number] = [2.5] + seed | say xs[1]",
+    "let seed: integer[] = [1] | let xs: number[] = [2.5] + seed | say xs[1]",
     plays("1"),
   ),
   row(
     "a fraction added onto a strict new list",
-    "let seed: list[integer] = [1] | let xs = seed + [] | xs += [2.5] | say xs[1]",
+    "let seed: integer[] = [1] | let xs = seed + [] | xs += [2.5] | say xs[1]",
     error("TSV041", "[2.5]", "TSV044"),
   ),
   // an operand of a list's `+` that reads a binding with a written type gives its elements that type
@@ -98,40 +98,40 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "whole numbers plus a written open list of a fraction, saved under a typed load",
-    'let a: list = [2.5] | let xs = [2] + a | let z: list[integer] = load("k", default: []) | save [xs[1]] as "k" | say "saved"',
-    plays("failed TSR058@88:95 after 0 []"),
+    'let a: list = [2.5] | let xs = [2] + a | let z: integer[] = load("k", default: []) | save [xs[1]] as "k" | say "saved"',
+    plays("failed TSR058@84:91 after 0 []"),
     "a saved value whose type the analysis did not settle",
   ),
   row(
     "a written nested list plus a literal, its element's element into an integer",
-    "let a: list[list[integer]] = [[1]] | let xs = a + [[2]] | let y: integer = xs[0][0] | say y",
+    "let a: integer[][] = [[1]] | let xs = a + [[2]] | let y: integer = xs[0][0] | say y",
     plays("1"),
   ),
   // a loop over a place, an element of one, a literal, a plus or a written dict's default (#4575), storing into its
   // loop variable, into another place, or reading
   row(
     "a loop over a plus, storing a fraction",
-    "let seed: list[integer] = [1] | for v in seed + [] { |   v = 2.5 |   say v | }",
+    "let seed: integer[] = [1] | for v in seed + [] { |   v = 2.5 |   say v | }",
     plays("2.5"),
   ),
   row(
     "a loop over a plus storing into another list's element",
-    "let seed: list[integer] = [1] | let ys = [0] | for v in seed + [2] { |   ys[0] = v | } | say ys[0]",
+    "let seed: integer[] = [1] | let ys = [0] | for v in seed + [2] { |   ys[0] = v | } | say ys[0]",
     plays("2"),
   ),
   row(
     "a loop over a plus, reading only, between stores of its name before and after it",
-    "let seed: list[integer] = [1] | if true { |   let v = 1 |   v = 2 |   say v | } | for v in seed + [2] { |   say v | } | let v = 5 | v = 6 | say v",
+    "let seed: integer[] = [1] | if true { |   let v = 1 |   v = 2 |   say v | } | for v in seed + [2] { |   say v | } | let v = 5 | v = 6 | say v",
     plays("2 | 1 | 2 | 6"),
   ),
   row(
     "a loop over a plus storing a fraction, after a store of its name in a block before it",
-    "let seed: list[integer] = [1] | if true { |   let v = 1 |   v = 2 | } | for v in seed + [] { |   v = 2.5 |   say v | }",
+    "let seed: integer[] = [1] | if true { |   let v = 1 |   v = 2 | } | for v in seed + [] { |   v = 2.5 |   say v | }",
     plays("2.5"),
   ),
   row(
     "a loop over a written dict's load default, a fraction into its value",
-    'let d: dict[string, integer] = dict{ a: 1 } | for k, v in load("k", default: d) { |   v = 2.5 |   say v | }',
+    'let d: integer dict = dict{ a: 1 } | for k, v in load("k", default: d) { |   v = 2.5 |   say v | }',
     plays("2.5"),
   ),
   // a loop over a value no variable holds (#5691): its variable has the element's type, as a copy
@@ -152,7 +152,7 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "a loop over an element of a written list, storing a fraction",
-    "let seed: list[list[integer]] = [[1]] | for v in seed[0] { |   v = 2.5 |   say v | }",
+    "let seed: integer[][] = [[1]] | for v in seed[0] { |   v = 2.5 |   say v | }",
     plays("2.5"),
   ),
   row(
@@ -168,7 +168,7 @@ const ROWS: readonly Row[] = [
   // a typed default of a list's `+`, read by a `get`: refused as at the base (#4575, #4576)
   row(
     "a store into a get of a typed load's plus default",
-    'let seed: list[integer] = [1] | let xs = load("k", default: seed + []) | let x = xs.get(0, default: 0) | x = 2.5 | say x',
+    'let seed: integer[] = [1] | let xs = load("k", default: seed + []) | let x = xs.get(0, default: 0) | x = 2.5 | say x',
     error("TSV041", "2.5"),
     ANY,
   ),
@@ -176,22 +176,22 @@ const ROWS: readonly Row[] = [
   // makes it a number (the owner's decision on #4575, comment 47725)
   row(
     "a loop over a literal of a union's first, through a variable",
-    "let seed: list[integer] = [1] | let ys = [seed.union([]).first] | for v in ys { |   v = 2.5 |   say v | }",
+    "let seed: integer[] = [1] | let ys = [seed.union([]).first] | for v in ys { |   v = 2.5 |   say v | }",
     plays("2.5"),
   ),
   row(
     "a loop over a literal of a union held in a literal's cell",
-    "let seed: list[integer] = [1] | for v in [[seed.union([])][0][0]] { |   v = 2.5 |   say v | }",
+    "let seed: integer[] = [1] | for v in [[seed.union([])][0][0]] { |   v = 2.5 |   say v | }",
     plays("2.5"),
   ),
   row(
     "a loop over a literal of a get of a variable holding a union",
-    "let seed: list[integer] = [1] | let xs = seed.union([]) | for v in [xs.get(0, default: 0)] { |   v = 2.5 |   say v | }",
+    "let seed: integer[] = [1] | let xs = seed.union([]) | for v in [xs.get(0, default: 0)] { |   v = 2.5 |   say v | }",
     plays("2.5"),
   ),
   row(
     "a store into a get of a variable holding a union",
-    "let seed: list[integer] = [1] | let xs = seed.union([]) | let x = xs.get(0, default: 0) | x = 2.5 | say x",
+    "let seed: integer[] = [1] | let xs = seed.union([]) | let x = xs.get(0, default: 0) | x = 2.5 | say x",
     plays("2.5"),
   ),
 ];

@@ -35,11 +35,11 @@ const TEMPORAL_VALUES: Readonly<Record<(typeof TEMPORAL_KINDS)[number], string>>
 
 const NULL_READ_FAMILIES: readonly Family[] = [
   { kind: "string", type: "string", value: '"ab"', members: ["length"] },
-  { kind: "list", type: "list[string]", value: '["a"]', members: Object.keys(LIST_PROPERTIES) },
-  { kind: "set", type: "set[string]", value: 'set["a"]', members: Object.keys(LIST_PROPERTIES) },
+  { kind: "list", type: "string[]", value: '["a"]', members: Object.keys(LIST_PROPERTIES) },
+  { kind: "set", type: "string set", value: 'set["a"]', members: Object.keys(LIST_PROPERTIES) },
   {
     kind: "dict",
-    type: "dict[string, integer]",
+    type: "integer dict",
     value: "dict{ a: 1 }",
     members: Object.keys(DICT_PROPERTIES),
   },

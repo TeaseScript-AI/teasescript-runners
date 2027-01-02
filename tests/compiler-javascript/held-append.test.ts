@@ -41,7 +41,7 @@ const blockDuringAsk = (join: string) => [
   "f()",
 ];
 const inFunction = (...lines: string[]) => [
-  "function f: list[integer] {",
+  "function f: integer[] {",
   ...lines.map((line) => `  ${line}`),
   "  return x",
   "}",
@@ -191,7 +191,7 @@ const ROWS: Record<string, readonly [readonly string[], readonly Expected[]]> = 
   ],
   "the idiom, local": [
     [
-      "function f: list[integer] {",
+      "function f: integer[] {",
       "  let x = [1]",
       "  let q = [7, 8]",
       "  x += [q.removeFirst()]",
@@ -251,7 +251,7 @@ const ROWS: Record<string, readonly [readonly string[], readonly Expected[]]> = 
   "a parameter bound to the target's list": [
     [
       "global out = [7, 8]",
-      "function f(q: list[integer]) {",
+      "function f(q: integer[]) {",
       "  out += [q.removeFirst()]",
       "}",
       "f(out)",
@@ -385,7 +385,7 @@ const ACROSS_CALLS: Record<string, AcrossCall> = {
   "a local, the call waiting": [
     [
       ...WAITING,
-      "function g: list[integer] {",
+      "function g: integer[] {",
       "  let xs = [1]",
       "  for i in [2, 3] {",
       "    xs += [f(i)]",
@@ -421,7 +421,7 @@ const ACROSS_CALLS: Record<string, AcrossCall> = {
     [
       "let other = [0]",
       ...TIMER_BLOCK("other.removeFirst()"),
-      "function g: list[integer] {",
+      "function g: integer[] {",
       "  let xs = [1]",
       '  xs += [askInteger "n?"]',
       "  return xs",
@@ -472,7 +472,7 @@ const ACROSS_CALLS: Record<string, AcrossCall> = {
     [
       "global gs = [1]",
       'gs += [(say "a", instant).text.length]',
-      "function g(xs: list[integer]): list[integer] {",
+      "function g(xs: integer[]): integer[] {",
       '  xs += [(say "b", instant).text.length]',
       "  return xs",
       "}",
@@ -481,7 +481,7 @@ const ACROSS_CALLS: Record<string, AcrossCall> = {
       '  ys += [(say "c", instant).text.length]',
       "  say ys, instant",
       "}",
-      "function h: list[integer] {",
+      "function h: integer[] {",
       "  let zs = [4]",
       '  zs += [(say "d", instant).text.length]',
       "  return zs",
@@ -500,7 +500,7 @@ const ACROSS_CALLS: Record<string, AcrossCall> = {
       "  xs.removeFirst()",
       "  return i",
       "}",
-      "function g(ys: list[integer]): list[integer] {",
+      "function g(ys: integer[]): integer[] {",
       "  ys += [f(2)]",
       "  return ys",
       "}",
@@ -530,7 +530,7 @@ const ACROSS_CALLS: Record<string, AcrossCall> = {
   ],
   "a parameter passed down to the recursion of the call": [
     [
-      "function walk(xs: list[integer], depth: integer): integer {",
+      "function walk(xs: integer[], depth: integer): integer {",
       "  if depth == 0 {",
       "    wait 1 s",
       "    return 2",
@@ -811,7 +811,7 @@ const TAKING_ITEMS: Record<string, AcrossCall> = {
   "a local, from its own list in the call's argument": [
     [
       ...F,
-      "function g: list[integer] {",
+      "function g: integer[] {",
       "  let xs = [7, 8]",
       "  xs += [f(xs.removeFirst())]",
       "  return xs",

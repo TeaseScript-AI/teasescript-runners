@@ -80,8 +80,7 @@ add a new grammar form.
 
 - `()` (expression grouping and call/parameter lists): grouped expressions, function-call arguments, and function
   parameter lists.
-- `[]` (list syntax and positional access): list literals, what a collection type holds, such as `list[string]`, and
-  indexing.
+- `[]` (list syntax and positional access): list literals, list type suffixes such as `string[]`, and indexing.
 - `{}` (structured bodies and records): executable blocks, structured declaration bodies such as
   `global speaker mistressVera { ... }`, and object literals.
 - `${...}`: the reserved string-interpolation form. It is distinct from an ordinary `{}` structured body; normal
@@ -920,7 +919,7 @@ say toString(7).padStart(3, "0")          // 007
 | `text.indexOf(part)`, `text.lastIndexOf(part)`             | the position of the first or last occurrence of `part`, or `null` when `part` does not occur                                      |
 | `text.count(part)`                                         | how many times `part` occurs, counted from the start without overlap: `"banana".count("ana")` is `1` (owner decision, 2026-10-15) |
 | `text.substring(start)`, `text.substring(start, end)`      | the characters from `start` up to, but not including, `end`; without `end`, up to the end of the text                             |
-| `text.split(separator)`                                    | a `list[string]` of the parts between separators, keeping empty parts; `split("")` returns the single characters                      |
+| `text.split(separator)`                                    | a `string[]` of the parts between separators, keeping empty parts; `split("")` returns the single characters                      |
 | `text.replace(search, replacement)`                        | the text with every occurrence of `search` replaced                                                                               |
 | `text.trim()`, `text.trimStart()`, `text.trimEnd()`        | the text without whitespace at both ends, at the start, or at the end                                                             |
 | `text.uppercase()`, `text.lowercase()`                     | the text in upper or lower case                                                                                                   |
@@ -999,12 +998,12 @@ These text operations take a regex:
 | `text.matches(regex)`              | `true` when the regex matches the whole text                                                                                                                                                                    |
 | `text.contains(regex)`             | `true` when the regex matches somewhere in the text                                                                                                                                                             |
 | `text.find(regex)`                 | the text of the first match, or `null`                                                                                                                                                                          |
-| `text.capture(regex)`              | a `list[string?]?`: `null` without a match, otherwise the whole match at index 0 followed by each group in the order of its opening parenthesis; a group that did not take part is `null`, and an empty one is `""` |
+| `text.capture(regex)`              | a `string?[]?`: `null` without a match, otherwise the whole match at index 0 followed by each group in the order of its opening parenthesis; a group that did not take part is `null`, and an empty one is `""` |
 | `text.indexOf(regex)`              | the position of the first match, or `null`                                                                                                                                                                      |
-| `text.findAll(regex)`              | a `list[string]` of every match, or `[]`                                                                                                                                                                            |
+| `text.findAll(regex)`              | a `string[]` of every match, or `[]`                                                                                                                                                                            |
 | `text.count(regex)`                | the number of matches, as `text.findAll(regex).length` (owner decision, 2026-10-15)                                                                                                                             |
 | `text.lastIndexOf(regex)`          | the position of the last match, or `null`                                                                                                                                                                       |
-| `text.split(regex)`                | a `list[string]` of the parts between matches                                                                                                                                                                       |
+| `text.split(regex)`                | a `string[]` of the parts between matches                                                                                                                                                                       |
 | `text.replace(regex, replacement)` | the text with every match replaced                                                                                                                                                                              |
 
 - The first match is the leftmost one, and of alternatives the first that matches there: `"ab".find(/a|ab/)` is
@@ -1282,9 +1281,9 @@ let best = null       // best takes the type of its first non-null value
 best = "Ada"          // best is now string?
 best = 5              // compile error: best holds text (string) since line 2
 
-let picks = []      // picks takes its element type from its first element
-picks.add(3)        // picks is now list[integer]
-picks.add("three")  // compile error
+let picks = []        // picks takes its element type from its first element
+picks.add(3)          // picks is now integer[]
+picks.add("three")    // compile error
 ```
 
 - A variable that starts as `null` takes the type of its first non-null value and may still hold `null`. Storing `null`
@@ -1300,13 +1299,13 @@ picks.add("three")  // compile error
   store a non-whole number, wherever that assignment is ([rule 1b](#the-rules-of-the-type-checker); one in dead code
   does not count). A parameter without a type follows each call by itself ([§11](#11-function-definitions)). The
   elements and properties inside such a variable widen by the same rule. A declared type, such as `integer`,
-  `list[integer]`, or `set[integer]`, stays strict. A read of a `number` place is a `number`, wherever the non-whole
-  value comes from and also before the store that brings it (owner decision, 2026-10-27): a copy (`let j = i`), an
-  operation (`i + 1`), and an argument (`use(i)`) of it are `number`s. Where a whole number is required, the value of a
-  `number` counts (owner decision, 2026-12-29; that it holds for every place below is their assistant's reading): one
-  that surely is whole is right, and one that surely is not, or that a choice of the player makes not whole, is a
-  compile error ([rule 2](#the-rules-of-the-type-checker)). Where the compiler cannot tell, it is a warning, and a check
-  when the script runs. An integer is required by:
+  `integer[]`, or `integer set`, stays strict. A read of a `number` place is a `number`, wherever the non-whole value
+  comes from and also before the store that brings it (owner decision, 2026-10-27): a copy (`let j = i`), an operation
+  (`i + 1`), and an argument (`use(i)`) of it are `number`s. Where a whole number is required, the value of a `number`
+  counts (owner decision, 2026-12-29; that it holds for every place below is their assistant's reading): one that surely
+  is whole is right, and one that surely is not, or that a choice of the player makes not whole, is a compile error
+  ([rule 2](#the-rules-of-the-type-checker)). Where the compiler cannot tell, it is a warning, and a check when the
+  script runs. An integer is required by:
 
   - a repeat count, and the count of media `repeat: n times` ([§22](#audio-and-video));
   - a list index, the index of a list's `get`, the position of `removeAt`, and the count of `take` and `takeLast`;
@@ -1316,7 +1315,7 @@ picks.add("three")  // compile error
   - a range bound in `for`, `randomInteger`, `toList`, `wait`, and `timer` ([§6](#6-range-semantics));
   - the `askInteger` prefill, and the start of an `integer` field of `askForm`;
   - a written `integer` place that a value is stored into: a variable, parameter, or result with a written `integer`
-    type, an element of a written `list[integer]` or `set[integer]`, or a value of a written `dict[string, integer]`.
+    type, an element of a written `integer[]` or `integer set`, or a value of a written `integer dict`.
 
   The compile error names the line that makes the place a `number`. `floor`, `round`, `ceil`, or `toInteger` makes a
   value whole, a separate variable can keep the non-whole value, and a type test such as `if n is integer` narrows the
@@ -1339,12 +1338,12 @@ picks.add("three")  // compile error
   n = 3                        // n stays a number
   repeat n { say "Again" }     // right: n is 3 here
   let prices = [1, 2]
-  prices.add(2.5)              // prices is a list[number]
+  prices.add(2.5)              // prices is a number[]
   ```
 
 - An empty list or set takes its element type from the first element added or assigned. A method's result whose table
   gives its element type has that type also when it holds no element: after `let hits = "abc".findAll(/\d/)`, `hits`
-  is a `list[string]`. A copy of something empty has no kind yet ([rule 10](#the-rules-of-the-type-checker)).
+  is a `string[]`. A copy of something empty has no kind yet ([rule 10](#the-rules-of-the-type-checker)).
   A list or set literal takes
   the type that all its elements fit, in any order: integers and numbers together are numbers, also where an integer
   comes from a declared variable, so `[lives, 2.5]` and `[2.5, lives]` are both lists of numbers; `null` elements make
@@ -1385,7 +1384,7 @@ picks.add("three")  // compile error
     `let b = a`, both `b.add(1)` and `a.add("s")` are right. So does the copy of a variable that is still `null`, and of
     a list that was emptied.
   - Only a type that the creator wrote goes along, a union and an optional type included: after
-    `let xs: list[integer] = []` and `let ys = xs`, `ys.add("s")` is a compile error. After `let a: integer? = 4` and
+    `let xs: integer[] = []` and `let ys = xs`, `ys.add("s")` is a compile error. After `let a: integer? = 4` and
     `let b = a`, `b` is an `integer?`, and after `let u: integer | string = 1` and `let v = u`, `v = "text"` is right.
     Whether the strictness of the written type goes along is asked of the owner ([below](#asked-of-the-owner)).
   - The copy is a variable of its own: what is stored into it later does not change the source. It widens by rules 1a and
@@ -1396,7 +1395,7 @@ picks.add("three")  // compile error
     `seen = 3` is a compile error ([rule 2](#the-rules-of-the-type-checker); owner decision for a list, 2026-11-29).
 
   A copy of an object, a list or a dict whose written type leaves its parts open (`object`, a bare `list` or `dict`) is
-  typed as if its value were written there. After `let items: list[object] = [{price: 1}]` and `let item = items[0]`,
+  typed as if its value were written there. After `let items: object[] = [{price: 1}]` and `let item = items[0]`,
   `item.price` is an `integer`, `item.price = 2.5` makes it a `number`, and `item.price = "free"` is a compile error
   that advises `let item: object = items[0]`. A part whose value the compiler cannot know, such as one read from outside
   data, decides nothing, as in any variable without a written type.
@@ -1613,53 +1612,51 @@ data from outside they stay unknown ([ADR 0021](../decisions/0021-static-types.m
 A type is a type name or one of these forms ([ADR 0021](../decisions/0021-static-types.md)):
 
 ```text
-list[integer]           // a list of integers
-set[integer]            // a set of integers
-dict[string, integer]   // a dict of integers by text key (§40)
-integer?                // an integer or null: integer | null
-integer | string        // an integer or text
-list[integer | string]  // a list whose elements are integers or text
-list[integer?]          // a list of integers or nulls
-list[integer]?          // a list of integers, or null
+integer[]            // a list of integers
+integer set          // a set of integers
+integer dict         // a dict of integers by text key (§40)
+integer?             // an integer or null: integer | null
+integer | string     // an integer or text
+(integer | string)[] // a list whose elements are integers or text
+integer?[]           // a list of integers or nulls
+integer[]?           // a list of integers, or null
 ```
 
-What a collection holds stands in brackets after its name, and a union goes inside the brackets. Brackets on a dict
-always hold two types, of its keys and of its values ([ADR 0029](../decisions/0029-collection-types.md) decisions 1 and
-2). The keys are text, so the first type is `string`; decision 3 of that record, accepted and not yet built (#4762),
-allows others, which are an error until then. The earlier spelling, `integer[]`, `integer set` and `integer dict`, is a
-compile error that names the new form.
+[ADR 0029](../decisions/0029-collection-types.md) decisions 1 and 2, accepted and not yet built (#4762), replace how a
+collection type is written: `list[integer]`, `set[integer]` and `dict[string, integer]`, where brackets on a dict always
+hold both types. `integer[]`, `integer set` and `integer dict` are then a compile error that names the new form.
 
 [ADR 0021](../decisions/0021-static-types.md) rules 3.6 to 3.8, accepted and not yet built (#3930), add a type that
 names an object's properties, such as `{ text: string, note?: string }`. It is closed unless it ends in `...`.
 `shape Task { text: string, note?: string }` gives one a name, `Task`, which then stands where a type does (owner
 decision, 2026-12-29); where that name is seen is open.
 
-`?` follows a type and binds tighter than `|`; parentheses group. A set may hold any value a list may hold, so
-`set[list[integer]]` is a set of lists of integers ([§16](#16-lists)).
+`[]`, `set`, `dict`, and `?` follow a type and bind tighter than `|`; parentheses group. A set may hold any value a list
+may hold, so `integer[] set` is a set of lists of integers ([§16](#16-lists)).
 
 A union may hold a whole list, set, or dict beside a scalar type or beside another whole list, set, or dict
-([ADR 0029](../decisions/0029-collection-types.md) decision 1): `integer | list[integer]` holds one whole number or a
-list of them. A whole list, set, or dict beside `object` or a program-control type is an error, whose suggestion writes
-the union inside the collection: the error for `object | list[string]` suggests `list[object | string]`. An optional
-collection, such as `list[integer]?`, is a collection or `null`. The rule holds in every place a type is written:
-variables, parameters, results, list and set elements, and dict values, also inside another type:
+([ADR 0029](../decisions/0029-collection-types.md) decision 1): `integer | integer[]` holds one whole number or a list
+of them. A whole list, set, or dict beside `object` or a program-control type is an error, whose suggestion writes the
+union inside the collection: the error for `object | string[]` suggests `(object | string)[]`. An optional collection,
+such as `integer[]?`, is a collection or `null`. The rule holds in every place a type is written: variables,
+parameters, results, list and set elements, and dict values, also inside another type:
 
 ```text
-let a: list[integer | string] = [1, "two"]           // valid: a union inside a list
-let b: set[integer | string] = set[1, "two"]         // valid
-let c: dict[string, integer | string] = dict{}       // valid
-let d: list[integer?] = [1, null]                    // valid
-let e: list[integer]? = null                         // valid: a list of integers, or null
-let f: list[integer] | list[string] = []             // valid: a list of whole numbers or a list of texts
-let g: list[string] | string = "a"                   // valid: a list of texts or one text
-let h: integer | list[string] = 1                    // valid
-let i: set[integer] | dict[string, string] = set[]   // valid
-let l: list | integer = []                           // valid
-let m: list[list[integer] | list[string]] = []       // valid: also inside another list
-let n: object | list[string] = ["a"]                 // compile error that suggests list[object | string]
-let o: dict[string, range | list[integer]] = dict{}  // compile error: also as a dict's value type
-function p(x: list[integer] | speaker) { }           // compile error: also for a parameter
-function q: list[integer] | object { return [] }     // compile error: also for a result
+let a: (integer | string)[] = [1, "two"]       // valid: a union inside a list
+let b: (integer | string) set = set[1, "two"]  // valid
+let c: (integer | string) dict = dict{}        // valid
+let d: integer?[] = [1, null]                  // valid
+let e: integer[]? = null                       // valid: a list of integers, or null
+let f: integer[] | string[] = []               // valid: a list of whole numbers or a list of texts
+let g: string[] | string = "a"                 // valid: a list of texts or one text
+let h: integer | string[] = 1                  // valid
+let i: integer set | string dict = set[]       // valid
+let l: list | integer = []                     // valid
+let m: (integer[] | string[])[] = []           // valid: also inside another list
+let n: object | string[] = ["a"]               // compile error that suggests (object | string)[]
+let o: (range | integer[]) dict = dict{}       // compile error: also as a dict's value type
+function p(x: integer[] | speaker) { }         // compile error: also for a parameter
+function q: integer[] | object { return [] }   // compile error: also for a result
 ```
 
 ### Union types
@@ -1671,9 +1668,9 @@ the union form:
 
 ```text
 let reward: integer | string = 10
-reward = "a long break"                           // valid
-let values: list[string | number] = ["Level", 2]  // valid
-let mixed = ["Level", 2]                          // compile error: declare list[string | number]
+reward = "a long break"                        // valid
+let values: (string | number)[] = ["Level", 2]  // valid
+let mixed = ["Level", 2]                       // compile error: declare (string | number)[]
 ```
 
 An operation on a union is allowed when every member supports it with a compatible result. `==`, `!=`, and storing into
@@ -1703,7 +1700,7 @@ if reward is integer {
 
 - `x is T` is true exactly when the value may be stored in a place of type `T`. `is number` is also true for integers,
   and `is integer` is true for any whole number, including `2.0`. A collection test with an element type checks every
-  element; `[] is list[integer]` is true. `is date`, `is time`, and `is datetime` test the date and time values of
+  element; `[] is integer[]` is true. `is date`, `is time`, and `is datetime` test the date and time values of
   [§35](#35-date-time-and-durations).
 - A test works on every value, including untyped storage, host data, and parameters without a type. The operand is
   evaluated once, and the test has no side effects.
@@ -1924,7 +1921,7 @@ not right; only rule 8 also gives one on right code.
     | --- | --- |
     | `let bag = []`, `let mine = bag`, and text into `bag` below it | right |
     | `let bag = ["apple"]`, `let mine = bag` | a compile error |
-    | `let bag: list[string] = []`, `let mine = bag` | a compile error |
+    | `let bag: string[] = []`, `let mine = bag` | a compile error |
 
 11. **The type is right but the value is not there: a compile error where the compiler can show a choice of the player,
     or a chance, at which the play stops.** The message names that choice. It is about a place in a list, `.first`,
@@ -2323,13 +2320,12 @@ default; a property of the wrong type is repaired ([ADR 0021](../decisions/0021-
 decision on #5087, 2026-12-08; #6033 holds the proof for them).
 
 ADR 0021 rule 2.6 replaces the whole default for JSON that is wrong only in part when #9359 builds it (owner decision,
-2026-12-29): only the odd part is lost or replaced, so `[12, "DNS", 11]` read as a `list[integer]` with `default: []`
-gives `[12, 11]`. With a written type and `default: null` it stays all or nothing. A list that fits neither side of a
-written union, as `[1, "two"]` with `list[integer] | list[string]`, gives the whole default (owner decision,
-2026-12-30).
+2026-12-29): only the odd part is lost or replaced, so `[12, "DNS", 11]` read as an `integer[]` with `default: []` gives
+`[12, 11]`. With a written type and `default: null` it stays all or nothing. A list that fits neither side of a written
+union, as `[1, "two"]` with `integer[] | string[]`, gives the whole default (owner decision, 2026-12-30).
 
 ```text
-let tasks: list[string] = fromJson(saved, default: [])  // a list[string]; JSON that is not a list of text gives []
+let tasks: string[] = fromJson(saved, default: [])      // a string[]; JSON that is not a list of text gives []
 let count = fromJson(text, default: 0)                  // an integer
 let preset = fromJson(text, default: null)              // unknown: test it with is
 if preset is dict {                                     // after #8964: is object
@@ -2975,7 +2971,7 @@ say "Wait ${waits}"  // for example "Wait 1 minute 30 seconds"
 A list that holds values of different types needs a declared union element type ([§13](#13-explicit-types)):
 
 ```text
-let values: list[string | number | duration] = ["Level", 2, 3.5, 90 seconds]
+let values: (string | number | duration)[] = ["Level", 2, 3.5, 90 seconds]
 
 say "Current: ${values}"  // for example "Current: 1 minute 30 seconds"
 ```
@@ -2984,7 +2980,8 @@ The whole list is checked before the selection, so a list that also contains a l
 resource reference is rejected whichever element would have been selected. This stays a compile error (owner decision,
 2026-11-29).
 [ADR 0011](../decisions/0011-say-string-literals.md#say-x-and-x-show-the-same) replaces this when #9308 builds it: a
-sentence shows every value.
+sentence shows every value. The example is written in the spelling of
+[ADR 0029](../decisions/0029-collection-types.md), accepted and not yet built (#4762):
 
 ```text
 let picks: list[string | object] = ["Ada", {n: 1}]
@@ -3205,7 +3202,7 @@ and any other count that is not a whole number of at least 0 fails at runtime wi
 the newest values:
 
 ```text
-let recent: list[integer] = load("pushups", default: [])
+let recent: integer[] = load("pushups", default: [])
 recent.add(count)
 save recent.takeLast(20) as "pushups"
 ```
@@ -3245,10 +3242,10 @@ that is negative or past the end. `items[index]` still raises its runtime error 
 no default is given. An index that is no whole number is a type error, never a missing position: the value of a
 `number` counts ([§12](#12-variable-declarations)). An index whose type is unknown gives a warning and is checked to be
 whole when the script runs; a non-whole value fails with `TSR024`. The `default:` is required and has the element type or is `null`, as every
-`default:` ([§18](#defaults-follow-the-same-rule)): for a `list[string]`, `default: "none"` gives a `string` and
-`default: null` a `string?`, and for a `list[list[integer]]`, `default: []` gives a `list[integer]`; `default: 0` is a
-compile error unless the value lands directly in a place with a written union that holds both. The default types only
-the result, never the list: after `let ys = []`, `let v = ys.get(0, default: 0)` makes `v` an `integer` and leaves the
+`default:` ([§18](#defaults-follow-the-same-rule)): for a `string[]`, `default: "none"` gives a `string` and
+`default: null` a `string?`, and for an `integer[][]`, `default: []` gives an `integer[]`; `default: 0` is a compile
+error unless the value lands directly in a place with a written union that holds both. The default types only the
+result, never the list: after `let ys = []`, `let v = ys.get(0, default: 0)` makes `v` an `integer` and leaves the
 element type of `ys` open. The default is evaluated only when it is used, when the list has no such position (owner
 decision, 2026-10-16).
 On unknown contents of data from outside, `get` also gives the default where a value of another kind stands, when #7927
@@ -3309,7 +3306,7 @@ A fair target is one the player reaches in most attempts. `percentile(recent, 10
 attempts reached or beat, so a target there is met about nine times out of ten:
 
 ```text
-let recent: list[integer] = load("pushups", default: [])
+let recent: integer[] = load("pushups", default: [])
 if recent.length > 0 {
     let target = round(percentile(recent, 10))
     say "Today: at least ${target} push-ups. You managed that nine times out of ten."
@@ -3560,11 +3557,11 @@ result type (#4182). At these places the written type also reaches the elements 
 ones included. It does not reach through a function without types, an operator such as `+`, or `${...}`: a written type
 at a caller does not reach into the body of a function without types. The right side of `+=` and `-=` on a place with a
 written type is read by that type, as `addAll`'s argument is, because the result lands in the place, accepted and not
-yet implemented (owner decision, 2026-11-29; #4182): with `let scores: list[number] = [1]` and the text `"[1.5]"` in
-`t`, `scores += fromJson(t, default: [0])` gives `[1, 1.5]`, and with `let x: number = 1` and the text `"1.5"` in `t`,
+yet implemented (owner decision, 2026-11-29; #4182): with `let scores: number[] = [1]` and the text `"[1.5]"` in `t`,
+`scores += fromJson(t, default: [0])` gives `[1, 1.5]`, and with `let x: number = 1` and the text `"1.5"` in `t`,
 `x += fromJson(t, default: 0)` gives `2.5`. A plain `+` inside an expression stays an operator, and where the place has
-no written type nothing changes. On `let scores: list[integer] = [1]`, the rule reads `"[1.5]"` as a `list[integer]`,
-takes the default, and gives `[1, 0]`.
+no written type nothing changes. On `let scores: integer[] = [1]`, the rule reads `"[1.5]"` as an `integer[]`, takes the
+default, and gives `[1, 0]`.
 
 ```text
 let names = ["Ada", "Bo"]
@@ -3572,12 +3569,12 @@ let n = names.get(5, default: "none")                       // text
 let m = names.get(5, default: null)                         // text or null
 let k = names.get(5, default: 0)                            // compile error: names holds text
 let c: string | integer = names.get(5, default: 0)          // valid: the written union holds both
-let r: list[string | integer] = [names.get(5, default: 0)]  // valid: the written type reaches the literal's elements
+let r: (string | integer)[] = [names.get(5, default: 0)]    // valid: the written type reaches the literal's elements
 say "${names.get(5, default: 0)}"                           // compile error: no written union here
 function helper(i) {
     return names.get(i, default: 0)    // compile error; the message suggests helper(i): string | integer
 }
-let counts: dict[string, integer] = dict{}
+let counts: integer dict = dict{}
 let a = counts.get("x", default: 0)                         // an integer
 let b = counts.get("x", default: "none")                    // compile error
 let nickname: string? = null
@@ -3961,7 +3958,7 @@ for toy in toys {
   ([§19](#preselected-button)); `null` in place of the list checks none. Values that no button has check none and report
   one developer warning, `TSW017`, in Debug. The player can take back what was checked at the start.
 - Values of different types are kept only by a list declared with a union:
-  `let picked: list[integer | string] = askChoices 5, other: "Other"`.
+  `let picked: (integer | string)[] = askChoices 5, other: "Other"`.
 - One option by itself must be a list or set of buttons, as for `askChoice`; one button is written
   `askChoices ["Rope"]`.
 - There is no `cancel:`, `hint:` or `timeout:`; `askForm` has them.
@@ -4071,19 +4068,19 @@ for id in toyIds {
     let owned: boolean = load("toys.${id}", default: false)
     toys[id] = { value: owned, text: toyNames[id] }
 }
-let selected = askForm "Which toys do you own?", fields: toys   // a dict[string, boolean]
+let selected = askForm "Which toys do you own?", fields: toys   // a boolean dict
 for id in selected { save selected[id] as "toys.${id}" }
 ```
 
 A dict written where the form is asked combines the answer types its entries prove. For a computed dict, when its value
 type proves one kind, from a `value:` known where its values are created, the result is a dict of that answer
-type, such as a `dict[string, integer]`, or a `dict[string, integer?]` when a field may be `optional:`. Otherwise, as
-for a `dict[string, object]` of descriptors of different kinds with explicit `type:`, the result is a
-`dict[string, boolean | number | string | date | time | datetime | duration | calendarDuration | angle | absoluteDateTime | null]`
+type, such as an `integer dict`, or an `integer? dict` when a field may be `optional:`. Otherwise, as for an
+`object dict` of descriptors of different kinds with explicit `type:`, the result is a
+`(boolean | number | string | date | time | datetime | duration | calendarDuration | angle | absoluteDateTime | null) dict`
 (a cycle may return any choice value); read an answer into a local and narrow it with `is` ([§13](#13-explicit-types)):
 
 ```text
-let menu: dict[string, object] = dict {}
+let menu: object dict = dict {}
 menu["impact"] = { type: "number", value: 2.5, min: 1, max: 10 }
 menu["day"] = { type: "date", optional: true }
 let answers = askForm "Adjust", fields: menu
@@ -4247,7 +4244,7 @@ let files = askFiles(
 )
 ```
 
-`askFiles(...)` returns engine-managed file references as `list[string]`.
+`askFiles(...)` returns engine-managed file references as `string[]`.
 
 ### Folder input
 
@@ -4382,7 +4379,7 @@ variable that is always `false` keeps it `string` too (owner decision, 2026-12-2
 `false` is a compile error where the compiler sees it, and otherwise a runtime error when the request opens. An answer
 stays an engine-managed reference (`string`), not a handle.
 
-`askFiles` takes `allowSkip:` as well. A skip returns `null`, so its result is `list[string]?`, as for `askFile` and
+`askFiles` takes `allowSkip:` as well. A skip returns `null`, so its result is `string[]?`, as for `askFile` and
 `askFolder`.
 
 ### Invalid input handling
@@ -4952,7 +4949,7 @@ change what the loop visits. Each iteration has its own loop variable, which a b
 ([§14](#variables-in-timer-media-and-button-blocks)).
 
 A loop variable takes no written type: its type follows from the source, and for JSON the type goes at `fromJson`, as
-in `let values: list[integer] = fromJson(text, default: [])` before `for value in values` (owner decision, 2026-11-29).
+in `let values: integer[] = fromJson(text, default: [])` before `for value in values` (owner decision, 2026-11-29).
 
 With two variables, `for` goes through the entries of a dict, giving each key and its value:
 
@@ -6911,10 +6908,10 @@ player.monopolyScore = 1500
 This allows state to remain attached to the character it describes instead of requiring unrelated global variables.
 
 Built-in dynamic terms, name lists, presentation fields, and custom properties may all be changed by the running script,
-also through a constant that holds the speaker ([§12](#constants)). A term holds text and a name list is a
-`list[string]`, also before a copy of the player profile gives them: `player.heShe = 3` and `player.petNames = [1]` are
-compile errors. They do not take a type from their first assignment, as a custom property of `player` does (owner
-decision on #2819, 2026-11-15).
+also through a constant that holds the speaker ([§12](#constants)). A term holds text and a name list is a `string[]`,
+also before a copy of the player profile gives them: `player.heShe = 3` and `player.petNames = [1]` are compile errors.
+They do not take a type from their first assignment, as a custom property of `player` does (owner decision on #2819,
+2026-11-15).
 `gender` holds text in the same way, since every value it gives a meaning to is text, so `player.gender = 3` is a
 compile error: V30's rule for a value certainly wrong for its place, not a decision of its own (#7690).
 
@@ -7631,7 +7628,7 @@ A dict is a lookup table from text keys to values of one type, for names known o
 ```text
 let spare = "spare"
 let toys = dict{ collar: "leather collar", "soft cuffs": "wrist cuffs", [spare]: "spare gag" }
-let counts: dict[string, integer] = dict{}
+let counts: integer dict = dict{}
 
 say toys[name]                          // a missing key is an error
 toys[name] = "ball gag"                 // adds the key, or replaces its value in place
@@ -7659,9 +7656,9 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   2026-11-29).
 - **Order:** entries keep insertion order. Assigning to an existing key keeps its position; a new key comes last.
 - **Value type:** values share one type by the rules for list elements ([§12](#12-variable-declarations)), so integers
-  and numbers together are numbers, an empty dict takes the type of its first value, and a dict of integers without a
-  written type widens to numbers. Values of different types need a declared union, such as
-  `dict[string, integer | string]`. `dict` alone holds any values ([§13](#13-explicit-types)).
+  and numbers together are numbers, an empty dict takes the type of its first value, and an integer dict without a
+  written type widens to numbers. Values of different types need a declared union, such as `(integer | string) dict`.
+  `T dict` is written like `T[]` and `T set`, and `dict` alone holds any values ([§13](#13-explicit-types)).
 - **Missing keys:** reading or removing a key that the dict does not have is runtime error `TSR061`, which names the
   check and, for most reads, `get`, such as `Dictionary has no key "collar". Check toys.contains(name) first, or give it
   a value for when it is missing, with toys.get(name, default: …).` A missing key that the compiler can prove is missing
@@ -7671,13 +7668,13 @@ for name, toy in toys { ... }           // the keys with a copy of each value
   A key that a choice of the player makes missing is a compile error too
   ([rule 11](#the-rules-of-the-type-checker)).
   `get(key, default: value)` gives `value` for a missing key. As for a list ([§16](#reading-an-element-with-a-default)),
-  its `default:` is required and has the value type or is `null`: on a `dict[string, integer]`, `default: 0` gives an
-  `integer` and `default: null` an `integer?`, and on a `dict[string, list[string]]`, `default: []` gives a
-  `list[string]`; `default: "none"` is a compile error unless the value lands directly in a place with a written union
-  that holds both ([§18](#defaults-follow-the-same-rule)). The default types only the result, never the dict: after
-  `let counts = dict{}`, `counts[name] = counts.get(name, default: 0) + 1` makes `counts` a `dict[string, integer]`
-  through the store of the integer. The default is evaluated only when it is used, for a missing key. On unknown
-  contents of data from outside, `get` changes as [§16](#reading-an-element-with-a-default) says (#7927).
+  its `default:` is required and has the value type or is `null`: on an `integer dict`, `default: 0` gives an `integer`
+  and `default: null` an `integer?`, and on a `string[] dict`, `default: []` gives a `string[]`; `default: "none"` is a
+  compile error unless the value lands directly in a place with a written union that holds both
+  ([§18](#defaults-follow-the-same-rule)). The default types only the result, never the dict: after
+  `let counts = dict{}`, `counts[name] = counts.get(name, default: 0) + 1` makes `counts` an `integer dict` through the
+  store of the integer. The default is evaluated only when it is used, for a missing key. On unknown contents of data
+  from outside, `get` changes as [§16](#reading-an-element-with-a-default) says (#7927).
 - **A key that no line adds** (owner decision, 2026-12-30, #7927): the compiler knows every key that the dict of a
   variable can hold where the variable starts with a dict literal, each line that gives it a whole new dict writes a
   literal, and it knows each key those lines and the assignments write. Another key is surely missing. `is`, `==`, `!=`,
@@ -7701,7 +7698,7 @@ for name, toy in toys { ... }           // the keys with a copy of each value
 - **Copies and storage:** dicts are copied like lists ([ADR 0014](../decisions/0014-core-runtime-value-semantics.md)),
   and `keys` and `values` are new lists. Storage ([§25](#25-persistent-storage-and-keys)) and checkpoints keep a dict
   with its entry order.
-- **Type tests:** `is dict` and `is dict[string, T]` test the value; `is dict[string, T]` checks every value.
+- **Type tests:** `is dict` and `is T dict` test the value; `is T dict` checks every value.
 
 Deferred: keys other than text, merging dicts, and sorted dicts.
 [ADR 0029](../decisions/0029-collection-types.md) decision 3, accepted and not yet built (#4762), replaces the first:
@@ -7825,7 +7822,7 @@ if pool.length > 0 { goto (pool.random()) } else { goto "fallback.tease" }
   independently as any text, including empty. If no filling gives a tag name, this check reports an error where the code
   can run and a warning where it cannot. Other values are checked when the script runs.
 - `findImages` takes the same parts as named arguments `where:`, `all:`, `none:`, and `any:`, and returns all matching
-  images as a `list[string]`, which may be empty: each package image by its path and each photo by its reference, in the
+  images as a `string[]`, which may be empty: each package image by its path and each photo by its reference, in the
   order that tag queries search them ([Image tags](#image-tags)). Without arguments it returns every image.
 - `goto tagged` and `call tagged` pick a file of the project by the tags of its header ([File header](#file-header))
   and enter it at its top, as `goto (reference)` does ([§29](#29-script-files-and-paths)). Every file that runs
@@ -7838,7 +7835,7 @@ if pool.length > 0 { goto (pool.random()) } else { goto "fallback.tease" }
   match (below). Accepted and not yet implemented (owner decision, 2026-11-29; #4794): a `findScripts` `from:` glob that
   matches no file is a compile warning instead, and the result is an empty list. `findScripts` takes `where:`, `all:`,
   `none:`, `any:`, and `from:` as named arguments and returns `script` references to all matching candidates in path
-  order, as a `list[script]`. A pick, too, chooses among the candidates in path order.
+  order, as a `script[]`. A pick, too, chooses among the candidates in path order.
 - Comparison bounds and tag lists are evaluated once, in written order, before any candidate is matched. Matching draws
   no random number. A pick (`showImage tagged`, `goto tagged`, `call tagged`) that finds a candidate draws once from
   the session random generator, and restoring a checkpoint never draws again.

@@ -64,10 +64,10 @@ function withMembers(mode: Mode, analyse: () => Answers): { answers: Answers; ke
  */
 test("a self-store joining its own list keeps its components and its one error in the four modes (#1572)", () => {
   for (const [type, start, misfit] of [
-    ["list[integer]", "[1]", '["bad"]'],
-    ["list[integer?]", "[1]", '["bad"]'],
-    ["list[list[integer]]", "[[1]]", '[["bad"]]'],
-    ["list[list[integer?]]", "[[1]]", '[["bad"]]'],
+    ["integer[]", "[1]", '["bad"]'],
+    ["integer?[]", "[1]", '["bad"]'],
+    ["integer[][]", "[[1]]", '[["bad"]]'],
+    ["integer?[][]", "[[1]]", '[["bad"]]'],
   ] as const) {
     const source = `let d: ${type} = ${start}\nd = (d + ${misfit}) + []\nsay d.length\nexit\n`;
     for (const mode of MODES) {
@@ -96,7 +96,7 @@ test("a self-store joining its own list keeps its components and its one error i
  */
 test("a self-store of a join of k lists grows with k in the four modes (#1572)", () => {
   const source = (k: number): string =>
-    `let d: list[integer] = [1]\nd = d + ${many(k, (i) => `[${i}]`, " + ")}\nsay d.length\nexit\n`;
+    `let d: integer[] = [1]\nd = d + ${many(k, (i) => `[${i}]`, " + ")}\nsay d.length\nexit\n`;
   for (const mode of MODES) {
     const sizes = [16, 32, 64].map((k) => {
       const { answers, keys } = withMembers(mode, () => analyseCore(request(source(k))));

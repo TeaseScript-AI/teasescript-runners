@@ -116,12 +116,12 @@ export const cases = [
   ],
   ...sample(FIRST_HALF, SECOND_HALF),
   [
-    'list of text + text at list[string] declaration/xs + ["a"]',
-    'let xs = ["a"]\nlet v: list[string] = xs + ["a"]\nexit\n',
+    'list of text + text at string[] declaration/xs + ["a"]',
+    'let xs = ["a"]\nlet v: string[] = xs + ["a"]\nexit\n',
   ],
   [
-    'list of text + text at list[string] declaration/xs.add("a")',
-    'let xs = ["a"]\nxs.add("a")\nlet v: list[string] = xs\nexit\n',
+    'list of text + text at string[] declaration/xs.add("a")',
+    'let xs = ["a"]\nxs.add("a")\nlet v: string[] = xs\nexit\n',
   ],
   ["integer + list of integer at say/[1] + xs", "let xs = [1]\nsay [1] + xs\nexit\n"],
   [
@@ -233,15 +233,15 @@ export const cases = [
   ],
   [
     "1.5 into duration element/1.5 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add(1.5 s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add(1.5 s)\nexit\n',
   ],
   [
     "({n: n}).n into duration element/({n: n}).n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add(({n: n}).n s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add(({n: n}).n s)\nexit\n',
   ],
   [
     '"${n}".length into duration element/"${n}".length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add("${n}".length s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add("${n}".length s)\nexit\n',
   ],
   [
     "3 into duration argument/3 s",
@@ -269,7 +269,7 @@ export const cases = [
   ],
   [
     "n into angle element/n deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[angle] = [1 deg]\nps.add(n deg)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: angle[] = [1 deg]\nps.add(n deg)\nexit\n',
   ],
   [
     "n into angle argument/n deg",
@@ -399,12 +399,12 @@ export const cases = [
     'let xs = ["a"]\nfunction show(p) {\n  say p\n}\nxs.add("a")\nshow(xs)\nexit\n',
   ],
   [
-    "list of integer + integer at list[integer] declaration/xs + [1]",
-    "let xs = [1]\nlet v: list[integer] = xs + [1]\nexit\n",
+    "list of integer + integer at integer[] declaration/xs + [1]",
+    "let xs = [1]\nlet v: integer[] = xs + [1]\nexit\n",
   ],
   [
-    "list of integer + integer at list[integer] declaration/xs.add(1)",
-    "let xs = [1]\nxs.add(1)\nlet v: list[integer] = xs\nexit\n",
+    "list of integer + integer at integer[] declaration/xs.add(1)",
+    "let xs = [1]\nxs.add(1)\nlet v: integer[] = xs\nexit\n",
   ],
   [
     "list of integer + integer at untyped argument/xs + [1]",
@@ -443,8 +443,8 @@ export const cases = [
     "let xs = [1.5]\nlet v = [1.5] + xs\nsay v\nexit\n",
   ],
   [
-    "list + range at list[integer] declaration/(1..3).toList()",
-    "let xs = [1]\nlet v: list[integer] = xs + ((1..3).toList())\nexit\n",
+    "list + range at integer[] declaration/(1..3).toList()",
+    "let xs = [1]\nlet v: integer[] = xs + ((1..3).toList())\nexit\n",
   ],
   [
     "list + range at untyped argument/(1..3).toList()",
@@ -511,52 +511,52 @@ export const cases = [
     'let d = dict{"...": "alpha", b: null}\nfunction count(p: integer) {\n  say p\n}\ncount((d["..."] otherwise "").length)\nexit\n',
   ],
   [
-    "list of text + [1] at declaration/let v: list[string | integer] = xs + [1]",
-    'let xs = ["a"]\nlet v: list[string | integer] = xs + [1]\nsay v\nexit\n',
+    "list of text + [1] at declaration/let v: (string | integer)[] = xs + [1]",
+    'let xs = ["a"]\nlet v: (string | integer)[] = xs + [1]\nsay v\nexit\n',
   ],
   [
-    "[1] + list of text at declaration/let v: list[integer | string] = [1] + xs",
-    'let xs = ["a"]\nlet v: list[integer | string] = [1] + xs\nsay v\nexit\n',
+    "[1] + list of text at declaration/let v: (integer | string)[] = [1] + xs",
+    'let xs = ["a"]\nlet v: (integer | string)[] = [1] + xs\nsay v\nexit\n',
   ],
   [
-    'list of integer + ["x"] at declaration/let v: list[integer | string] = xs + ["x"]',
-    'let xs = [1]\nlet v: list[integer | string] = xs + ["x"]\nsay v\nexit\n',
+    'list of integer + ["x"] at declaration/let v: (integer | string)[] = xs + ["x"]',
+    'let xs = [1]\nlet v: (integer | string)[] = xs + ["x"]\nsay v\nexit\n',
   ],
   [
-    '["x"] + list of integer at declaration/let v: list[string | integer] = ["x"] + xs',
-    'let xs = [1]\nlet v: list[string | integer] = ["x"] + xs\nsay v\nexit\n',
+    '["x"] + list of integer at declaration/let v: (string | integer)[] = ["x"] + xs',
+    'let xs = [1]\nlet v: (string | integer)[] = ["x"] + xs\nsay v\nexit\n',
   ],
   [
-    'list of number + ["x"] at declaration/let v: list[number | string] = xs + ["x"]',
-    'let xs = [1.5]\nlet v: list[number | string] = xs + ["x"]\nsay v\nexit\n',
+    'list of number + ["x"] at declaration/let v: (number | string)[] = xs + ["x"]',
+    'let xs = [1.5]\nlet v: (number | string)[] = xs + ["x"]\nsay v\nexit\n',
   ],
   [
-    '["x"] + list of number at declaration/let v: list[string | number] = ["x"] + xs',
-    'let xs = [1.5]\nlet v: list[string | number] = ["x"] + xs\nsay v\nexit\n',
+    '["x"] + list of number at declaration/let v: (string | number)[] = ["x"] + xs',
+    'let xs = [1.5]\nlet v: (string | number)[] = ["x"] + xs\nsay v\nexit\n',
   ],
   [
-    'list of boolean + ["x"] at declaration/let v: list[boolean | string] = xs + ["x"]',
-    'let xs = [true]\nlet v: list[boolean | string] = xs + ["x"]\nsay v\nexit\n',
+    'list of boolean + ["x"] at declaration/let v: (boolean | string)[] = xs + ["x"]',
+    'let xs = [true]\nlet v: (boolean | string)[] = xs + ["x"]\nsay v\nexit\n',
   ],
   [
-    '["x"] + list of boolean at declaration/let v: list[string | boolean] = ["x"] + xs',
-    'let xs = [true]\nlet v: list[string | boolean] = ["x"] + xs\nsay v\nexit\n',
+    '["x"] + list of boolean at declaration/let v: (string | boolean)[] = ["x"] + xs',
+    'let xs = [true]\nlet v: (string | boolean)[] = ["x"] + xs\nsay v\nexit\n',
   ],
   [
-    'list of duration + ["x"] at declaration/let v: list[duration | string] = xs + ["x"]',
-    'let xs = [1 s]\nlet v: list[duration | string] = xs + ["x"]\nsay v\nexit\n',
+    'list of duration + ["x"] at declaration/let v: (duration | string)[] = xs + ["x"]',
+    'let xs = [1 s]\nlet v: (duration | string)[] = xs + ["x"]\nsay v\nexit\n',
   ],
   [
-    '["x"] + list of duration at declaration/let v: list[string | duration] = ["x"] + xs',
-    'let xs = [1 s]\nlet v: list[string | duration] = ["x"] + xs\nsay v\nexit\n',
+    '["x"] + list of duration at declaration/let v: (string | duration)[] = ["x"] + xs',
+    'let xs = [1 s]\nlet v: (string | duration)[] = ["x"] + xs\nsay v\nexit\n',
   ],
   [
-    'list of object + ["x"] at declaration/let v: list[object | string] = xs + ["x"]',
-    'let xs = [{n: 1}]\nlet v: list[object | string] = xs + ["x"]\nsay v\nexit\n',
+    'list of object + ["x"] at declaration/let v: (object | string)[] = xs + ["x"]',
+    'let xs = [{n: 1}]\nlet v: (object | string)[] = xs + ["x"]\nsay v\nexit\n',
   ],
   [
-    '["x"] + list of object at declaration/let v: list[string | object] = ["x"] + xs',
-    'let xs = [{n: 1}]\nlet v: list[string | object] = ["x"] + xs\nsay v\nexit\n',
+    '["x"] + list of object at declaration/let v: (string | object)[] = ["x"] + xs',
+    'let xs = [{n: 1}]\nlet v: (string | object)[] = ["x"] + xs\nsay v\nexit\n',
   ],
   [
     "n + 1 into duration declaration/(n + 1) s",
@@ -596,15 +596,15 @@ export const cases = [
   ],
   [
     "3 into duration element/3 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add(3 s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add(3 s)\nexit\n',
   ],
   [
     "fine.n into duration element/fine.n s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add(fine.n s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add(fine.n s)\nexit\n',
   ],
   [
     '[say("Strokes: 0", instant)].length into duration element/[say("Strokes: 0", instant)].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add([say("Strokes: 0", instant)].length s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add([say("Strokes: 0", instant)].length s)\nexit\n',
   ],
   [
     "n + 1 into duration argument/(n + 1) s",
@@ -815,28 +815,28 @@ export const cases = [
     'let d = dict{"...": "alpha", b: null}\nrepeat (d["..."] otherwise "").length {\n  say "x"\n}\nexit\n',
   ],
   [
-    "list of text + [1] at list[string] declaration/let v: list[string | integer] = xs + [1]",
-    'let xs = ["a"]\nlet v: list[string | integer] = xs + [1]\nexit\n',
+    "list of text + [1] at string[] declaration/let v: (string | integer)[] = xs + [1]",
+    'let xs = ["a"]\nlet v: (string | integer)[] = xs + [1]\nexit\n',
   ],
   [
-    '["x"] + list of integer at list[string] declaration/let v: list[string | integer] = ["x"] + xs',
-    'let xs = [1]\nlet v: list[string | integer] = ["x"] + xs\nexit\n',
+    '["x"] + list of integer at string[] declaration/let v: (string | integer)[] = ["x"] + xs',
+    'let xs = [1]\nlet v: (string | integer)[] = ["x"] + xs\nexit\n',
   ],
   [
-    '["x"] + list of number at list[string] declaration/let v: list[string | number] = ["x"] + xs',
-    'let xs = [1.5]\nlet v: list[string | number] = ["x"] + xs\nexit\n',
+    '["x"] + list of number at string[] declaration/let v: (string | number)[] = ["x"] + xs',
+    'let xs = [1.5]\nlet v: (string | number)[] = ["x"] + xs\nexit\n',
   ],
   [
-    '["x"] + list of boolean at list[string] declaration/let v: list[string | boolean] = ["x"] + xs',
-    'let xs = [true]\nlet v: list[string | boolean] = ["x"] + xs\nexit\n',
+    '["x"] + list of boolean at string[] declaration/let v: (string | boolean)[] = ["x"] + xs',
+    'let xs = [true]\nlet v: (string | boolean)[] = ["x"] + xs\nexit\n',
   ],
   [
-    '["x"] + list of duration at list[string] declaration/let v: list[string | duration] = ["x"] + xs',
-    'let xs = [1 s]\nlet v: list[string | duration] = ["x"] + xs\nexit\n',
+    '["x"] + list of duration at string[] declaration/let v: (string | duration)[] = ["x"] + xs',
+    'let xs = [1 s]\nlet v: (string | duration)[] = ["x"] + xs\nexit\n',
   ],
   [
-    '["x"] + list of object at list[string] declaration/let v: list[string | object] = ["x"] + xs',
-    'let xs = [{n: 1}]\nlet v: list[string | object] = ["x"] + xs\nexit\n',
+    '["x"] + list of object at string[] declaration/let v: (string | object)[] = ["x"] + xs',
+    'let xs = [{n: 1}]\nlet v: (string | object)[] = ["x"] + xs\nexit\n',
   ],
   [
     "-3 into duration declaration/(-3) s",
@@ -880,11 +880,11 @@ export const cases = [
   ],
   [
     "n + 1 into duration element/(n + 1) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add((n + 1) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add((n + 1) s)\nexit\n',
   ],
   [
     "2 * (n * 3) into duration element/(2 * (n * 3)) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add((2 * (n * 3)) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add((2 * (n * 3)) s)\nexit\n',
   ],
   [
     "-3 into duration argument/(-3) s",
@@ -989,12 +989,12 @@ export const cases = [
     'let fine = {n: 2, text: "hello", items: [1]}\nlet pressed = showButton "${fine.text.length + 1}"\nexit\n',
   ],
   [
-    "object's items + element at list[integer] declaration/fine.items + [2]",
-    'let fine = {n: 2, text: "hello", items: [1]}\nlet v: list[integer] = fine.items + [2]\nexit\n',
+    "object's items + element at integer[] declaration/fine.items + [2]",
+    'let fine = {n: 2, text: "hello", items: [1]}\nlet v: integer[] = fine.items + [2]\nexit\n',
   ],
   [
-    "object's items + element at list[integer] declaration/fine.items.add(2)",
-    'let fine = {n: 2, text: "hello", items: [1]}\nfine.items.add(2)\nlet v: list[integer] = fine.items\nexit\n',
+    "object's items + element at integer[] declaration/fine.items.add(2)",
+    'let fine = {n: 2, text: "hello", items: [1]}\nfine.items.add(2)\nlet v: integer[] = fine.items\nexit\n',
   ],
   [
     "object's items + element at untyped argument/fine.items + [2]",
@@ -1022,8 +1022,8 @@ export const cases = [
     "let xs = [1]\nxs.add(1)\nlet v = xs\nsay v\nexit\n",
   ],
   [
-    "integer + list of integer at list[integer] declaration/[1] + xs",
-    "let xs = [1]\nlet v: list[integer] = [1] + xs\nexit\n",
+    "integer + list of integer at integer[] declaration/[1] + xs",
+    "let xs = [1]\nlet v: integer[] = [1] + xs\nexit\n",
   ],
   [
     "integer + list of integer at untyped argument/[1] + xs",
@@ -1058,8 +1058,8 @@ export const cases = [
     "let xs = [1]\nlet v = xs + ((1..3).toList())\nsay v\nexit\n",
   ],
   [
-    "range + list at list[integer] declaration/(1..3).toList()",
-    "let xs = [1]\nlet v: list[integer] = ((1..3).toList()) + xs\nexit\n",
+    "range + list at integer[] declaration/(1..3).toList()",
+    "let xs = [1]\nlet v: integer[] = ((1..3).toList()) + xs\nexit\n",
   ],
   [
     "range + list at untyped argument/(1..3).toList()",
@@ -1126,12 +1126,12 @@ export const cases = [
     'let d = dict{"...": "alpha", b: null}\nfunction show(p) {\n  say p\n}\nshow((d["..."] otherwise "").length)\nexit\n',
   ],
   [
-    "[1] + list of text at list[integer] declaration/let v: list[integer | string] = [1] + xs",
-    'let xs = ["a"]\nlet v: list[integer | string] = [1] + xs\nexit\n',
+    "[1] + list of text at integer[] declaration/let v: (integer | string)[] = [1] + xs",
+    'let xs = ["a"]\nlet v: (integer | string)[] = [1] + xs\nexit\n',
   ],
   [
-    'list of integer + ["x"] at list[integer] declaration/let v: list[integer | string] = xs + ["x"]',
-    'let xs = [1]\nlet v: list[integer | string] = xs + ["x"]\nexit\n',
+    'list of integer + ["x"] at integer[] declaration/let v: (integer | string)[] = xs + ["x"]',
+    'let xs = [1]\nlet v: (integer | string)[] = xs + ["x"]\nexit\n',
   ],
   [
     "1.5 into duration declaration/1.5 s",
@@ -1167,19 +1167,19 @@ export const cases = [
   ],
   [
     "-3 into duration element/(-3) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add((-3) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add((-3) s)\nexit\n',
   ],
   [
     "({v: n + 1}).v into duration element/({v: n + 1}).v s",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add(({v: n + 1}).v s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add(({v: n + 1}).v s)\nexit\n',
   ],
   [
     'askInteger("How many?") into duration element/(askInteger("How many?")) s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add((askInteger("How many?")) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add((askInteger("How many?")) s)\nexit\n',
   ],
   [
     '[(showButton "Continue")].length into duration element/[(showButton "Continue")].length s',
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[duration] = [1 s]\nps.add([(showButton "Continue")].length s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: duration[] = [1 s]\nps.add([(showButton "Continue")].length s)\nexit\n',
   ],
   [
     "1.5 into duration argument/1.5 s",
@@ -1207,7 +1207,7 @@ export const cases = [
   ],
   [
     "90 into angle element/90 deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: list[angle] = [1 deg]\nps.add(90 deg)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet d = dict{found: 2}\nlet ns = [2]\nlet boxes = [{n: 2}, null]\nlet maybe = boxes[1]\nlet held = dict{a: {n: 2}, b: null}.values.random()\nlet outer = {inner: boxes[1]}\nlet fine = {n: 2}\nlet maybeN = [2, null].random()\nlet ps: angle[] = [1 deg]\nps.add(90 deg)\nexit\n',
   ],
   [
     "90 into angle argument/90 deg",
@@ -1311,5 +1311,5 @@ export const recorded = {
     ],
   ],
   sources: 451,
-  sha256: "3573a59219865a43506dcc2299e0943a9466dc628691e86cc865572d88d4a622",
+  sha256: "453c915e15651919b062f6850b62a92e067e7cc1207126906125642647663fa8",
 };

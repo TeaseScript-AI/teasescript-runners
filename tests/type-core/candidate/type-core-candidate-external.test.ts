@@ -59,10 +59,10 @@ test("C1's copy check and C9's boundary check run where external data enters a w
   assertRuns(compiled.plan, source, ["picked", "turn", "turn"], [[1.5, "TSR058@23:32"]]);
 
   // the literal's element check against the written element type, `null` admitted, at its cell (r4-509)
-  const pool = candidate("let pool: list[integer?] = [hostValue, null, 7]\nexit\n");
-  assert.deepEqual(sited(pool), ["warning TSV041@28"]);
+  const pool = candidate("let pool: integer?[] = [hostValue, null, 7]\nexit\n");
+  assert.deepEqual(sited(pool), ["warning TSV041@24"]);
   assert.ok(pool.plan !== null);
-  assert.deepEqual(checksOf(pool.plan), ["0:47 list<integer|null>"]);
+  assert.deepEqual(checksOf(pool.plan), ["0:43 list<integer|null>"]);
   assertRuns(
     pool.plan,
     "pool",
@@ -70,27 +70,24 @@ test("C1's copy check and C9's boundary check run where external data enters a w
     [
       [null, null],
       [3, null],
-      ["x", "TSR058@28:37"],
+      ["x", "TSR058@24:33"],
     ],
   );
 
   // in the core's record, one boundary check per ingress, where it lands: the whole value's place, not each place below
   // it (C9; these whole-collection shapes are outside the slice, the literal's element inside it)
   for (const [shape, ...boundaries] of [
-    ["let pool: list[integer] = hostValue\nexit\n", 'pool ["list"] @26'],
-    ["let xs: list[list[integer]] = [hostValue]\nexit\n", 'xs.element ["list"] @31'],
-    [
-      "let pool: list[integer?] = [hostValue, null, 7]\nexit\n",
-      'pool.element ["integer","null"] @28',
-    ],
+    ["let pool: integer[] = hostValue\nexit\n", 'pool ["list"] @22'],
+    ["let xs: integer[][] = [hostValue]\nexit\n", 'xs.element ["list"] @23'],
+    ["let pool: integer?[] = [hostValue, null, 7]\nexit\n", 'pool.element ["integer","null"] @24'],
     // two ingresses in one literal brought by one store: one check for the store, at the first (C9: one per
     // ingress store)
-    ["let n: list[integer] = [hostValue, hostValue]\nexit\n", 'n.element ["integer"] @24'],
+    ["let n: integer[] = [hostValue, hostValue]\nexit\n", 'n.element ["integer"] @20'],
     // two stores, two checks
     [
-      "let n: list[integer] = [hostValue]\nn = [hostValue]\nexit\n",
-      'n.element ["integer"] @24',
-      'n.element ["integer"] @40',
+      "let n: integer[] = [hostValue]\nn = [hostValue]\nexit\n",
+      'n.element ["integer"] @20',
+      'n.element ["integer"] @36',
     ],
   ] as const) {
     const request = coreRequest([{ path: "main.tease", source: shape }]);
@@ -126,7 +123,7 @@ test("admission's decided types and C9's boundary checks compile and run on the 
     // A6: a definite contribution that does not fit is an error at the store
     ['let n = 1\nn = "x"\nexit\n', ["error TSV041@14"], null, []],
     // A4 and A8: a copy of a written binding is decided by its type, a literal's element checked against it
-    ['let a: list[integer] = []\nlet b = a\nb = ["bad"]\nexit\n', ["error TSV041@41"], null, []],
+    ['let a: integer[] = []\nlet b = a\nb = ["bad"]\nexit\n', ["error TSV041@37"], null, []],
     ["let b = 1\nlet a: integer = 2\nb = a\nexit\n", [], [], []],
     // C9: external data in an inferred collection, checked at its store against the elements' admitted type, at any
     // depth, never by an element check of no type; a reserved cell (#4551) reads as its written twin, `[1, 2]`, so
@@ -170,19 +167,19 @@ test("admission's decided types and C9's boundary checks compile and run on the 
     // V30 §12: a copy of a written list widens its elements by its own store, and a whole host value is checked
     // against the widened type
     [
-      'let typed: list[integer] = [1]\nlet copy = typed\ncopy = [[1], [2.5]][1]\nsay "after store"\nexit\n',
+      'let typed: integer[] = [1]\nlet copy = typed\ncopy = [[1], [2.5]][1]\nsay "after store"\nexit\n',
       [],
       [],
       [[null, null]],
     ],
     [
-      'let typed: list[integer] = [1]\nlet copy = typed\ncopy = [[1], [2.5]][0]\ncopy = hostValue\nsay "after store"\nexit\n',
-      ["warning TSV041@78", "warning TSV041@78"],
-      ["71:87 list<number>"],
+      'let typed: integer[] = [1]\nlet copy = typed\ncopy = [[1], [2.5]][0]\ncopy = hostValue\nsay "after store"\nexit\n',
+      ["warning TSV041@74", "warning TSV041@74"],
+      ["67:83 list<number>"],
       [
         [list(1), null],
         [list(2.5), null],
-        [list("x"), "TSR058@78:87"],
+        [list("x"), "TSR058@74:83"],
       ],
     ],
     // A2, A4, A8: the earliest element decides a literal's elements, a later copy of a written integer fitting a number
@@ -207,13 +204,13 @@ test("admission's decided types and C9's boundary checks compile and run on the 
     ['let a = [1]\nlet b = [2.5]\nlet xs = [a, b]\nsay "after"\nexit\n', [], [], [[2, null]]],
     // C9: external data stored whole into a written collection, checked there with its elements
     [
-      "let pool: list[integer] = hostValue\nexit\n",
-      ["warning TSV041@26", "warning TSV041@26"],
-      ["0:35 list<integer>"],
+      "let pool: integer[] = hostValue\nexit\n",
+      ["warning TSV041@22", "warning TSV041@22"],
+      ["0:31 list<integer>"],
       [
         [list(1, 2), null],
-        [list("x"), "TSR058@26:35"],
-        ["x", "TSR058@26:35"],
+        [list("x"), "TSR058@22:31"],
+        ["x", "TSR058@22:31"],
       ],
     ],
     // C9: a host value a consumer reads directly is checked at the read, the runtime's own validation; C2 at the use
@@ -413,11 +410,11 @@ test("C1 warns where some kind of the stored value fits and errs only where none
   assert.ok(fractional.plan !== null);
   assert.deepEqual(checksOf(fractional.plan), ["0:33 integer"]);
   assertRuns(fractional.plan, "the fractional element", ["selected"], [[null, "TSR058@22:33"]]);
-  // no kind fits: still the error, also for a literal's element written as `list[integer]` (A8)
+  // no kind fits: still the error, also for a literal's element written as `integer[]` (A8)
   for (const [source, error] of [
     ["let result: integer = [2.5, 3.5][0]\nexit\n", "error TSV041@22"],
     ["let result: integer = 2.5\nexit\n", "error TSV041@22"],
-    ["let xs: list[integer] = [2, 2.5]\nexit\n", "error TSV041@28"],
+    ["let xs: integer[] = [2, 2.5]\nexit\n", "error TSV041@24"],
   ] as const) {
     const compiled = inBothOrders(() => {
       const result = candidate(source);
@@ -549,7 +546,7 @@ test("a dead store of host data into a written place is checked against its writ
     [
       "a written list",
       "out",
-      "let out: list[integer] = [1]\nout = [hostValue]",
+      "let out: integer[] = [1]\nout = [hostValue]",
       [["list"], ["integer"]],
       "out = [hostValue]",
       "list<integer>",
@@ -557,7 +554,7 @@ test("a dead store of host data into a written place is checked against its writ
     [
       "a written list of lists",
       "out",
-      "let out: list[list[integer]] = [[1]]\nout = [[hostValue]]",
+      "let out: integer[][] = [[1]]\nout = [[hostValue]]",
       [["list"], ["list"], ["integer"]],
       "out = [[hostValue]]",
       "list<list<integer>>",
@@ -565,7 +562,7 @@ test("a dead store of host data into a written place is checked against its writ
     [
       "a copy of a written list",
       "copy",
-      "let typed: list[integer] = [1]\nlet copy = typed\ncopy = [hostValue]",
+      "let typed: integer[] = [1]\nlet copy = typed\ncopy = [hostValue]",
       [["list"], ["integer"]],
       "copy = [hostValue]",
       "list<integer>",
@@ -673,7 +670,7 @@ test("a sample of the slice's cells checks host data in the plan and stops a bad
     ],
     [
       "written list element, inline",
-      "let xs: list[integer] = [hostValue]",
+      "let xs: integer[] = [hostValue]",
       "",
       "list<integer>",
       2,
@@ -682,7 +679,7 @@ test("a sample of the slice's cells checks host data in the plan and stops a bad
     ],
     [
       "written list element, named",
-      "let raw = hostValue\nlet xs: list[integer] = [raw]",
+      "let raw = hostValue\nlet xs: integer[] = [raw]",
       "let xs",
       "list<integer>",
       2,

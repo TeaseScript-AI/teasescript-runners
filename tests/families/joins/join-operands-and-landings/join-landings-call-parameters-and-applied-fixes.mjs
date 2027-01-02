@@ -45,7 +45,7 @@ const SELECTION_STORES = ["first", "last", "random"].flatMap((k) => [
 const reviewed = [
   [
     "diff-landing-union",
-    'let left = [3]\nlet result: list[integer | string] = left + ["a"]\nsay result.length\nexit\n',
+    'let left = [3]\nlet result: (integer | string)[] = left + ["a"]\nsay result.length\nexit\n',
   ],
   [
     "diff-call-parameters",
@@ -59,7 +59,7 @@ const reviewed = [
   ],
   [
     "diff-right-written",
-    'let tail: list[integer | string] = [3]\nlet result = [4] + (tail + ["a"])\nsay result.length\nexit\n',
+    'let tail: (integer | string)[] = [3]\nlet result = [4] + (tail + ["a"])\nsay result.length\nexit\n',
   ],
   [
     "diff-later-null",
@@ -118,15 +118,15 @@ const reviewed = [
   ["join-empty-control", "let result = [] + [false] + []\nsay result.length\nexit\n"],
   [
     "join-right-union-control",
-    'let right: list[integer | string] = ["a"]\nlet result = [3] + right\nsay result.length\nexit\n',
+    'let right: (integer | string)[] = ["a"]\nlet result = [3] + right\nsay result.length\nexit\n',
   ],
   [
     "join-left-union-control",
-    'let left: list[integer | string] = [3]\nlet result = left + ["a"]\nsay result.length\nexit\n',
+    'let left: (integer | string)[] = [3]\nlet result = left + ["a"]\nsay result.length\nexit\n',
   ],
   [
     "join-return-union",
-    'function provide: list[integer | boolean] { return [true] }\nlet result = provide() + ["a"]\nsay result.length\nexit\n',
+    'function provide: (integer | boolean)[] { return [true] }\nlet result = provide() + ["a"]\nsay result.length\nexit\n',
   ],
   [
     "join-own-compound",
@@ -216,11 +216,11 @@ const reviewed = [
   ],
   [
     "advice-nullable",
-    'let start: list[integer?] = [3]\nlet result = start + ["a"]\nstart.add(null)\nsay result.length\nexit\n',
+    'let start: integer?[] = [3]\nlet result = start + ["a"]\nstart.add(null)\nsay result.length\nexit\n',
   ],
   [
     "advice-union",
-    'let start: list[integer | boolean] = [3]\nlet result = start + ["a"]\nstart.add(false)\nsay result.length\nexit\n',
+    'let start: (integer | boolean)[] = [3]\nlet result = start + ["a"]\nstart.add(false)\nsay result.length\nexit\n',
   ],
   [
     "advice-later-number",
@@ -258,171 +258,171 @@ export const checks = ["publication"];
 const captured = [
   [
     "source-00130",
-    'function merge(a: list[integer | string], b) { return a + b }\nlet result = merge([3], ["a"])\nsay result.length\nexit\n',
+    'function merge(a: (integer | string)[], b) { return a + b }\nlet result = merge([3], ["a"])\nsay result.length\nexit\n',
   ],
   [
     "source-00131",
-    'let result: list[integer | string] = [3, hostValue] + ["a"] + [4]\nsay result.length\nexit\n',
+    'let result: (integer | string)[] = [3, hostValue] + ["a"] + [4]\nsay result.length\nexit\n',
   ],
   [
     "source-00132",
-    'let result: list[integer | string] = [3] + (["a"] + [4])\nsay result[0] + 2\nexit\n',
+    'let result: (integer | string)[] = [3] + (["a"] + [4])\nsay result[0] + 2\nexit\n',
   ],
   [
     "source-00133",
-    'let tail = [3]\nlet result: list[integer | string] = [4] + (tail + ["a"])\nsay result.length\nexit\n',
+    'let tail = [3]\nlet result: (integer | string)[] = [4] + (tail + ["a"])\nsay result.length\nexit\n',
   ],
   [
     "source-00134",
-    'let tail: list[integer | string] = [3]\nlet result: list[integer | string] = [4] + (tail + ["a"])\nsay result.length\nexit\n',
+    'let tail: (integer | string)[] = [3]\nlet result: (integer | string)[] = [4] + (tail + ["a"])\nsay result.length\nexit\n',
   ],
   [
     "source-00135",
-    'let left: list[integer | string | null] = [3]\nlet result = left + ["a"] + [null]\nsay result.length\nexit\n',
+    'let left: (integer | string | null)[] = [3]\nlet result = left + ["a"] + [null]\nsay result.length\nexit\n',
   ],
   [
     "source-00136",
-    'let left: list[number | duration | calendarDuration | angle | string] = [3, hostValue / 2]\nlet result = left + ["a"]\nsay result.length\nexit\n',
+    'let left: (number | duration | calendarDuration | angle | string)[] = [3, hostValue / 2]\nlet result = left + ["a"]\nsay result.length\nexit\n',
   ],
   [
     "source-00137",
-    'let left: list[list[integer | string]] = [[3]]\nlet result = left + [["a"]]\nsay result.length\nexit\n',
+    'let left: (integer | string)[][] = [[3]]\nlet result = left + [["a"]]\nsay result.length\nexit\n',
   ],
   [
     "source-00138",
-    'let result: list[boolean | string] = [false] + ["word"]\nsay result.length\nexit\n',
+    'let result: (boolean | string)[] = [false] + ["word"]\nsay result.length\nexit\n',
   ],
   [
     "source-00139",
-    'let original = [false]\nlet copy: list[boolean | string] = original\nlet result = copy + ["word"]\nsay result.length\nexit\n',
+    'let original = [false]\nlet copy: (boolean | string)[] = original\nlet result = copy + ["word"]\nsay result.length\nexit\n',
   ],
   [
     "source-00140",
-    'let left: list[boolean | string] = [false]\nleft += ["word"]\nsay left.length\nexit\n',
+    'let left: (boolean | string)[] = [false]\nleft += ["word"]\nsay left.length\nexit\n',
   ],
   [
     "source-00141",
-    'let left: list[integer | string] = [3]\nlet result = left + ["a"]\nsay result[0] + 2\nexit\n',
+    'let left: (integer | string)[] = [3]\nlet result = left + ["a"]\nsay result[0] + 2\nexit\n',
   ],
   [
     "source-00142",
-    'let left: list[integer | string] = [3]\nleft = left + ["a"]\nsay left[0] + 2\nexit\n',
+    'let left: (integer | string)[] = [3]\nleft = left + ["a"]\nsay left[0] + 2\nexit\n',
   ],
   [
     "source-00143",
-    'let left: list[integer | string] = [3]\nlet result = left + ["a"]\nlet check: string = result[0]\nlet wrong: integer = "second"\nexit\n',
+    'let left: (integer | string)[] = [3]\nlet result = left + ["a"]\nlet check: string = result[0]\nlet wrong: integer = "second"\nexit\n',
   ],
   [
     "source-00144",
-    'let left: list[integer | string] = [3]\nlet result = left + ["a"]\nresult[0] = false\nexit\n',
+    'let left: (integer | string)[] = [3]\nlet result = left + ["a"]\nresult[0] = false\nexit\n',
   ],
   [
     "source-00145",
-    'let left: list[list[integer | string]] = [[3]]\nlet result = left + [["a"]]\nsay result[0][0] + 2\nexit\n',
+    'let left: (integer | string)[][] = [[3]]\nlet result = left + [["a"]]\nsay result[0][0] + 2\nexit\n',
   ],
   [
     "source-00146",
-    'let result: list[integer | string | boolean] = [3] + ["a"] + [false]\nlet wrong: integer = "later"\nexit\n',
+    'let result: (integer | string | boolean)[] = [3] + ["a"] + [false]\nlet wrong: integer = "later"\nexit\n',
   ],
   [
     "source-00147",
-    'let result: list[integer | string | boolean] = [3] + (["a"] + [false])\nlet wrong: integer = "later"\nexit\n',
+    'let result: (integer | string | boolean)[] = [3] + (["a"] + [false])\nlet wrong: integer = "later"\nexit\n',
   ],
   [
     "source-00148",
-    'function provide: list[integer | boolean] { return [true] }\nlet result: list[integer | boolean | string] = provide() + ["a"]\nsay result.length\nexit\n',
+    'function provide: (integer | boolean)[] { return [true] }\nlet result: (integer | boolean | string)[] = provide() + ["a"]\nsay result.length\nexit\n',
   ],
   [
     "source-00149",
-    'let start: list[integer | string] = [3]\nlet result = start + ["a"]\nsay result.length\nexit\n',
+    'let start: (integer | string)[] = [3]\nlet result = start + ["a"]\nsay result.length\nexit\n',
   ],
   [
     "source-00150",
-    'function mix(start: list[integer | string] = [3]) { return start + ["a"] }\nsay mix().length\nexit\n',
+    'function mix(start: (integer | string)[] = [3]) { return start + ["a"] }\nsay mix().length\nexit\n',
   ],
   [
     "source-00151",
-    "let start: list[boolean | number] = [true]\nlet result = start + [2.5]\nsay result.length\nexit\n",
+    "let start: (boolean | number)[] = [true]\nlet result = start + [2.5]\nsay result.length\nexit\n",
   ],
   [
     "source-00152",
-    "function mix(start: list[boolean | number] = [true]) { return start + [2.5] }\nsay mix().length\nexit\n",
+    "function mix(start: (boolean | number)[] = [true]) { return start + [2.5] }\nsay mix().length\nexit\n",
   ],
   [
     "source-00153",
-    'let start: list[duration | string] = [1 s]\nlet result = start + ["a"]\nsay result.length\nexit\n',
+    'let start: (duration | string)[] = [1 s]\nlet result = start + ["a"]\nsay result.length\nexit\n',
   ],
   [
     "source-00154",
-    'function mix(start: list[duration | string] = [1 s]) { return start + ["a"] }\nsay mix().length\nexit\n',
+    'function mix(start: (duration | string)[] = [1 s]) { return start + ["a"] }\nsay mix().length\nexit\n',
   ],
   [
     "source-00155",
-    "let start: list[angle | boolean] = [45 deg]\nlet result = start + [true]\nsay result.length\nexit\n",
+    "let start: (angle | boolean)[] = [45 deg]\nlet result = start + [true]\nsay result.length\nexit\n",
   ],
   [
     "source-00156",
-    "function mix(start: list[angle | boolean] = [45 deg]) { return start + [true] }\nsay mix().length\nexit\n",
+    "function mix(start: (angle | boolean)[] = [45 deg]) { return start + [true] }\nsay mix().length\nexit\n",
   ],
   [
     "source-00157",
-    'let start: list[object | string] = [{n:1}]\nlet result = start + ["a"]\nsay result.length\nexit\n',
+    'let start: (object | string)[] = [{n:1}]\nlet result = start + ["a"]\nsay result.length\nexit\n',
   ],
   [
     "source-00158",
-    'function mix(start: list[object | string] = [{n:1}]) { return start + ["a"] }\nsay mix().length\nexit\n',
+    'function mix(start: (object | string)[] = [{n:1}]) { return start + ["a"] }\nsay mix().length\nexit\n',
   ],
   [
     "source-00159",
-    'let start: list[list[integer | string]?] = [[3], null]\nlet result = start + [["a"]]\nsay result.length\nexit\n',
+    'let start: ((integer | string)[]?)[] = [[3], null]\nlet result = start + [["a"]]\nsay result.length\nexit\n',
   ],
   [
     "source-00160",
-    'function mix(start: list[list[integer | string]?] = [[3], null]) { return start + [["a"]] }\nsay mix().length\nexit\n',
+    'function mix(start: ((integer | string)[]?)[] = [[3], null]) { return start + [["a"]] }\nsay mix().length\nexit\n',
   ],
   [
     "source-00161",
-    'let start: list[list[list[integer | string]?]?] = [[[3]], [null], null]\nlet result = start + [[["a"]]]\nsay result.length\nexit\n',
+    'let start: (((integer | string)[]?)[]?)[] = [[[3]], [null], null]\nlet result = start + [[["a"]]]\nsay result.length\nexit\n',
   ],
   [
     "source-00162",
-    'function mix(start: list[list[list[integer | string]?]?] = [[[3]], [null], null]) { return start + [[["a"]]] }\nsay mix().length\nexit\n',
+    'function mix(start: (((integer | string)[]?)[]?)[] = [[[3]], [null], null]) { return start + [[["a"]]] }\nsay mix().length\nexit\n',
   ],
   [
     "source-00163",
-    'let start: list[number | duration | calendarDuration | angle | string] = [3, hostValue / 2]\nlet result = start + ["a"]\nsay result.length\nexit\n',
+    'let start: (number | duration | calendarDuration | angle | string)[] = [3, hostValue / 2]\nlet result = start + ["a"]\nsay result.length\nexit\n',
   ],
   [
     "source-00164",
-    'function mix(start: list[number | duration | calendarDuration | angle | string] = [3, hostValue / 2]) { return start + ["a"] }\nsay mix().length\nexit\n',
+    'function mix(start: (number | duration | calendarDuration | angle | string)[] = [3, hostValue / 2]) { return start + ["a"] }\nsay mix().length\nexit\n',
   ],
   [
     "source-00165",
-    'let start: list[list[number | duration | calendarDuration | angle | string]] = [[3, hostValue / 2]]\nlet result = start + [["a"]]\nsay result.length\nexit\n',
+    'let start: (number | duration | calendarDuration | angle | string)[][] = [[3, hostValue / 2]]\nlet result = start + [["a"]]\nsay result.length\nexit\n',
   ],
   [
     "source-00166",
-    'function mix(start: list[list[number | duration | calendarDuration | angle | string]] = [[3, hostValue / 2]]) { return start + [["a"]] }\nsay mix().length\nexit\n',
+    'function mix(start: (number | duration | calendarDuration | angle | string)[][] = [[3, hostValue / 2]]) { return start + [["a"]] }\nsay mix().length\nexit\n',
   ],
   [
     "source-00167",
-    'let start: list[integer | string | null] = [3]\nlet result = start + ["a"]\nstart.add(null)\nsay result.length\nexit\n',
+    'let start: (integer | string | null)[] = [3]\nlet result = start + ["a"]\nstart.add(null)\nsay result.length\nexit\n',
   ],
   [
     "source-00168",
-    'let start: list[integer | boolean | string] = [3]\nlet result = start + ["a"]\nstart.add(false)\nsay result.length\nexit\n',
+    'let start: (integer | boolean | string)[] = [3]\nlet result = start + ["a"]\nstart.add(false)\nsay result.length\nexit\n',
   ],
   [
     "source-00169",
-    'let start: list[number | string] = [3]\nlet result = start + ["a"]\nstart.add(2.5)\nsay result.length\nexit\n',
+    'let start: (number | string)[] = [3]\nlet result = start + ["a"]\nstart.add(2.5)\nsay result.length\nexit\n',
   ],
   [
     "source-00170",
-    'let start: list[integer | string | null] = [3]\nlet result = start + ["a"]\nresult.add(null)\nsay result.length\nexit\n',
+    'let start: (integer | string | null)[] = [3]\nlet result = start + ["a"]\nresult.add(null)\nsay result.length\nexit\n',
   ],
   [
     "source-00171",
-    'let start: list[number | string] = [3]\nlet result = start + ["a"]\nresult.add(2.5)\nsay result.length\nexit\n',
+    'let start: (number | string)[] = [3]\nlet result = start + ["a"]\nresult.add(2.5)\nsay result.length\nexit\n',
   ],
 ];
 export const cases = [...reviewed, ...captured];
@@ -438,7 +438,7 @@ export const recorded = {
     ["node review.mjs growth", "R/astra-m4-i1272-review/run-growth.sh:4"],
   ],
   sources: 174,
-  sha256: "069ab796137b7e0e8f25bf371eca33e0727dbadeeea939187bae7408a11f22bd",
+  sha256: "b00384e6a2c1c05befd6f352c1e50e49b6228a6b19b6ca231abdf05d1dc4a3e8",
   dropped: [
     [
       "8f7eef8342525556df13e59dce385c1e5632c0633cf302a5fdab107462fffc52",

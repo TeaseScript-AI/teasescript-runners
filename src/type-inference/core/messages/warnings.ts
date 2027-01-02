@@ -18,7 +18,6 @@ import {
 } from "../../../object-properties.js";
 import { PERSON_FIELDS, PLAYER, SPEAKER_FIELD_DOMAINS } from "../../../speaker-terms.js";
 import { isTemporalKind } from "../../../temporal-builtins.js";
-import { annotationText, collectionTypeText } from "../../../values/type-text.js";
 import { hasIdentity, VALUE_KIND_NAMES, VALUE_KINDS } from "../../../values/value-kinds.js";
 import { EMPTY_DEFAULT, originOf } from "../consumers/reports/origins.js";
 import { REFERENCE } from "../contract.js";
@@ -36,6 +35,7 @@ import {
   argumentFixOf,
   capitalized,
   choiceSubject,
+  collectionText,
   described,
   isLiteral,
   namesSpeaker,
@@ -680,7 +680,7 @@ function receivingType(
  * The fix of a load or a `fromJson` given whole to a variable whose other lines decide what its elements are (#8849):
  * that type written on the variable, by which the value is then read (`readByType`). `null` where that would bring an
  * error the loaded value does not deserve (`takesType`), below a collection inside the variable, whose `?` the rule does
- * not carry, and for objects, which no `add` to a written `list[object]` takes yet (#3706).
+ * not carry, and for objects, which no `add` to a written `object[]` takes yet (#3706).
  */
 function readTypeFix(
   rule: StoreRule,
@@ -697,12 +697,51 @@ function readTypeFix(
   if (parsed === null || readByType(parsed.expression) === undefined || !source.takesType(root))
     return null;
   const element = typeText(type);
-  const written = element === null ? null : collectionTypeText(step.collection, element);
+  const written = element === null ? null : collectionText(step.collection, element);
   const declared =
     written === null ? null : declaration(root, written, source, diagnosed, `'${root.name}'`);
   return declared === null
     ? null
     : `${capitalized(declared)}: a value of another type then gives the default.`;
+}
+
+/** A written type as code (V30 §13): `integer[]?[]`, `(integer | string) dict`. */
+function annotationText(type: TypeAnnotation): string {
+  let text = "";
+  const pending: (string | TypeAnnotation)[] = [type];
+  const operand = (inner: TypeAnnotation, after: string): void => {
+    if (inner.kind === "unionType") pending.push(after, ")", inner, "(");
+    else pending.push(after, inner);
+  };
+  for (let at = pending.pop(); at !== undefined; at = pending.pop()) {
+    if (typeof at === "string") {
+      text += at;
+      continue;
+    }
+    switch (at.kind) {
+      case "namedType":
+        text += at.name;
+        break;
+      case "optionalType":
+        operand(at.value, "?");
+        break;
+      case "listType":
+        operand(at.element, "[]");
+        break;
+      case "setType":
+        operand(at.element, " set");
+        break;
+      case "dictType":
+        operand(at.element, " dict");
+        break;
+      case "unionType":
+        for (let index = at.members.length - 1; index >= 0; index -= 1) {
+          pending.push(at.members[index]!);
+          if (index > 0) pending.push(" | ");
+        }
+    }
+  }
+  return text;
 }
 
 const WRITTEN_DEFAULTS: Partial<Record<ItemTag, string>> = {

@@ -68,8 +68,8 @@ const row = (name: string, lines: string, answer: Answer): Row => ({
   source: `${lines.split(" | ").join("\n")}\nexit\n`,
   answer,
 });
-/** A helper whose result is written `list[string]` (#6305), in a row's lines. */
-const KEEP = "function keep(items: list[string]): list[string] { | return items | }";
+/** A helper whose result is written `string[]` (#6305), in a row's lines. */
+const KEEP = "function keep(items: string[]): string[] { | return items | }";
 
 // The plan's table (V30, ADR 0021 rules 1.1 to 1.8): the brief's first rows (a check lost at an insertion, a later
 // decider), known operands, placements, then the controls that stay refused, a lifted add whose inferred element holds
@@ -276,12 +276,12 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "C1 typed copy (#4214)",
-    "let t: list[integer] = [1] | let xs = t | xs.add(2.5) | say xs[1], instant | say t.length, instant",
+    "let t: integer[] = [1] | let xs = t | xs.add(2.5) | say xs[1], instant | say t.length, instant",
     plays(NONE, ["2.5", "1"]),
   ),
   row(
     "C3 operation through an earlier add (#4309)",
-    "let seed: list[integer] = [1] | let xs = [] | xs.addAll(seed.difference([9])) | xs.add(hostValue) | say xs[1], instant",
+    "let seed: integer[] = [1] | let xs = [] | xs.addAll(seed.difference([9])) | xs.add(hostValue) | say xs[1], instant",
     plays(ONE, ["2"], ["TSR058"], ["TSR058"]),
   ),
   row(
@@ -289,7 +289,7 @@ const ROWS: readonly Row[] = [
     "let xs = [1] | xs.add(2.5) | say xs[1], instant",
     plays(NONE, ["2.5"]),
   ),
-  row("C5 written receiver (#4214)", "let xs: list[integer] = [] | xs.add(2.5)", error("TSV041")),
+  row("C5 written receiver (#4214)", "let xs: integer[] = [] | xs.add(2.5)", error("TSV041")),
   row(
     // (a receiver whose every store is a list or set literal: its element is its own place's, whatever else changes it
     // in place, so its settled element's check stands at its adds in any body, #3706)
@@ -337,17 +337,17 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "V2 a value add of another kind into a written list (r4-517)",
-    "let xs: list[integer] = [1] | say xs.add(2.5) == null, instant",
+    "let xs: integer[] = [1] | say xs.add(2.5) == null, instant",
     error("TSV041"),
   ),
   row(
     "V3 a value add in a function's body, after a handler in an earlier operand, on its written parameter (r4-517)",
-    'function f(b: list[integer]) { | let o = { t: timer async 30 s { | say "e", instant | }, r: b.add(hostValue) } | say o.r == null, instant | say b.length, instant | } | f([1])',
+    'function f(b: integer[]) { | let o = { t: timer async 30 s { | say "e", instant | }, r: b.add(hostValue) } | say o.r == null, instant | say b.length, instant | } | f([1])',
     plays(ONE, ["true", "2"], ["TSR058"], ["TSR058"]),
   ),
   row(
     "V4 a value add in a parameter's default (r4-517)",
-    "function d(xs: list[integer], r = xs.add(4)) { | say r == null, instant | say xs.length, instant | } | d([1]) | d([1], 5)",
+    "function d(xs: integer[], r = xs.add(4)) { | say r == null, instant | say xs.length, instant | } | d([1]) | d([1], 5)",
     plays(NONE, ["true", "2", "false", "1"]),
   ),
   row(
@@ -377,7 +377,7 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "R3 a part through a set's member: refused, never widening the set's element (#6567, r4-514)",
-    "let s = set[[1]] | s.first.add(2.5) | let xs: list[integer] = s.first",
+    "let s = set[[1]] | s.first.add(2.5) | let xs: integer[] = s.first",
     refused(RECEIVER),
   ),
   row(
@@ -387,7 +387,7 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "R4 a part of a copy whose destination outside data leaves unsettled: refused (r4-514)",
-    'let pool: dict[string, number|string] = hostValue | let base = [[5]] | let out = base | out[0].add(pool["a"])',
+    'let pool: (number|string) dict = hostValue | let base = [[5]] | let out = base | out[0].add(pool["a"])',
     refused(RECEIVER),
   ),
   row(
@@ -454,7 +454,7 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "C19 a set operation's result below the element, through a copy (#4309)",
-    "let seed: list[integer] = [1] | let xs = [] | let o = {p: seed.difference([9])} | xs.add(o) | xs.add({p: [hostValue]}) | say xs.length, instant",
+    "let seed: integer[] = [1] | let xs = [] | let o = {p: seed.difference([9])} | xs.add(o) | xs.add({p: [hostValue]}) | say xs.length, instant",
     refused(ELEMENT),
   ),
   row(
@@ -594,7 +594,7 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "N2 an outside fallback after a guarded left (#7438)",
-    "let word: string? = null | if word != null { exit } | let xs: list[integer|string] = [] | xs.add(word otherwise hostValue) | say xs.length, instant",
+    "let word: string? = null | if word != null { exit } | let xs: (integer|string)[] = [] | xs.add(word otherwise hostValue) | say xs.length, instant",
     plays([{ hostValue: "b" }, { hostValue: true }], ["1"], ["TSR058"]),
   ),
   // a set `set[]` starts keeps the first of equal members; it has no addAll (V30 §16)
@@ -614,7 +614,7 @@ const ROWS: readonly Row[] = [
   row("T6 a set literal (#4142)", "set[1].add(2)", error("TSV067")),
   row(
     "T7 a function's result (#4142)",
-    "function pick: list[integer] { | return [1] | } | pick().addAll([2])",
+    "function pick: integer[] { | return [1] | } | pick().addAll([2])",
     error("TSV067"),
   ),
   row("T8 text, after a save (#4142)", 'save 7 as "count" | "abc".add(2)', error("TSV043")),
@@ -628,12 +628,12 @@ const ROWS: readonly Row[] = [
   // where the receiver's element is fully written)
   row(
     "X1 the check after an argument that waits (#3706)",
-    "function later(n: integer): integer { | wait 1 ms | return n | } | let xs: list[integer] = [2] | xs.add(hostValue otherwise later(8)) | say xs.length, instant",
+    "function later(n: integer): integer { | wait 1 ms | return n | } | let xs: integer[] = [2] | xs.add(hostValue otherwise later(8)) | say xs.length, instant",
     plays([{ hostValue: null }, { hostValue: 5 }, { hostValue: "x" }], ["2"], ["2"], ["TSR058"]),
   ),
   row(
     "X2 an all-literal argument (#3706)",
-    "let xs: list[integer] = [] | xs.add(2) | xs.addAll([3, 4]) | say xs.length, instant",
+    "let xs: integer[] = [] | xs.add(2) | xs.addAll([3, 4]) | say xs.length, instant",
     plays(NONE, ["3"]),
   ),
   row(
@@ -659,7 +659,7 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "X6 an addAll of known text to a written list (#3706)",
-    'let xs: list[string] = [] | xs.addAll("x") | say xs.length, instant',
+    'let xs: string[] = [] | xs.addAll("x") | say xs.length, instant',
     refused(RECEIVER),
   ),
   // (a receiver's element that holds its own copy nests its own type, so its gates stay: through a `let` too)
@@ -670,22 +670,22 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "X9 a copy with a written type as the receiver (#3706)",
-    "let bag = [1] | let xs: list[integer] = bag | xs.add(2) | say xs.length, instant",
+    "let bag = [1] | let xs: integer[] = bag | xs.add(2) | say xs.length, instant",
     plays(NONE, ["2"]),
   ),
   row(
     "X10 a typed parse as a fallback's value (#5771)",
-    "let xs: list[number] = [3] | xs.add(null otherwise fromJson(hostValue, default: 0)) | say xs[1], instant",
+    "let xs: number[] = [3] | xs.add(null otherwise fromJson(hostValue, default: 0)) | say xs[1], instant",
     plays([{ hostValue: "1.5" }, { hostValue: "x" }], ["1.5"], ["0"]),
   ),
   row(
     "X14 a typed parse in a batch, and in a list of lists (#5771)",
-    "let xs: list[list[number]] = [] | xs.add([fromJson(hostValue, default: 0)]) | xs[0].addAll([fromJson(hostValue, default: 0)]) | say toJson(xs), instant",
+    "let xs: number[][] = [] | xs.add([fromJson(hostValue, default: 0)]) | xs[0].addAll([fromJson(hostValue, default: 0)]) | say toJson(xs), instant",
     plays([{ hostValue: "1.5" }], ["[[1.5,1.5]]"]),
   ),
   row(
     "X15 a load in a list literal, and one in a parse's default (#5771)",
-    'let xs: list[number] = [] | xs.addAll([load("k", default: 0), fromJson(hostValue, default: load("j", default: 2))]) | say toJson(xs), instant',
+    'let xs: number[] = [] | xs.addAll([load("k", default: 0), fromJson(hostValue, default: load("j", default: 2))]) | say toJson(xs), instant',
     plays([{ hostValue: "x" }], ["[0,2]"]),
   ),
   row(
@@ -702,24 +702,24 @@ const ROWS: readonly Row[] = [
   // member before it appends any, #3706 design round 1)
   row(
     "X12 a written nested element, addAll of outside data (#3706)",
-    "let xs: list[list[integer]] = [[3]] | xs.addAll(hostValue) | say xs.length, instant",
+    "let xs: integer[][] = [[3]] | xs.addAll(hostValue) | say xs.length, instant",
     plays([{ hostValue: list(list(2)) }, { hostValue: list(list("a")) }], ["2"], ["TSR058"]),
   ),
   row(
     "X13 a bad later member of an addAll (#3706)",
-    "let xs: list[integer] = [3] | xs.addAll(hostValue) | say xs.length, instant",
+    "let xs: integer[] = [3] | xs.addAll(hostValue) | say xs.length, instant",
     plays([{ hostValue: list(2) }, { hostValue: list(2, "a") }], ["2"], ["TSR058"]),
   ),
   // (round 3: a written receiver's proof is its own, never lent through an equal check to an inferred receiver; an
   // optional receiver's fully written element is its written domain, its `null` arm taking no element)
   row(
     "X14 an inferred receiver beside a written one of the same check (#3706)",
-    "let primed: list[list[integer]] = [[3]] | primed.add(hostOther) | let xs = [[3]] | xs.add(hostValue)",
+    "let primed: integer[][] = [[3]] | primed.add(hostOther) | let xs = [[3]] | xs.add(hostValue)",
     refused(RECEIVER),
   ),
   row(
     "X15 an optional receiver with a fully written element (#3706)",
-    'let xs: list[list[integer]]? = [[3]] | xs.add(hostValue) | say "added", instant',
+    'let xs: integer[][]? = [[3]] | xs.add(hostValue) | say "added", instant',
     plays([{ hostValue: list(2) }, { hostValue: list("a") }], ["added"], ["TSR058"]),
   ),
   // (#5780: an inferred element with no list, set or dict at any depth, at an add outside every function body, carries
@@ -742,7 +742,7 @@ const ROWS: readonly Row[] = [
   // (#5780 round 1: a written element of optional lists nested 25 deep, its domain compared once a node pair)
   row(
     "X19 a written element of nested optional lists (#5780)",
-    `let xs: list[${Array.from({ length: 25 }).reduce<string>((type) => `(list[${type}]?)`, "integer")}] = [] | xs.add([]) | xs.add(hostValue) | say xs.length, instant`,
+    `let xs: ${Array.from({ length: 25 }).reduce<string>((type) => `(${type}[]?)`, "integer")}[] = [] | xs.add([]) | xs.add(hostValue) | say xs.length, instant`,
     plays([{ hostValue: list() }, { hostValue: 2 }], ["2"], ["TSR058"]),
   ),
   // (#3706 design round 2: a `let` that `[]` starts in a function, never stored again, takes its element in each run
@@ -888,7 +888,7 @@ const ROWS: readonly Row[] = [
   // (r4-516: a receiver whose element settles over all writes and calls, a store from a written result's call (#6305,
   // ruling 97886) or any other; outside data each store or index write brings is checked where it lands, V30 §12)
   row(
-    "Y1 a receiver stored back from a call whose result is written list[string] (#6305)",
+    "Y1 a receiver stored back from a call whose result is written string[] (#6305)",
     `${KEEP} | let shelf = ["oak"] | shelf = keep(shelf) | wait 1 s | shelf.add(hostValue) | say shelf.join(","), instant`,
     plays([{ hostValue: "pine" }, { hostValue: 23 }], ["oak,pine"], ["TSR058"]),
   ),
@@ -908,8 +908,8 @@ const ROWS: readonly Row[] = [
     plays([{ hostValue: "pine" }, { hostValue: 23 }], ["pine,end"], ["TSR058"]),
   ),
   row(
-    "Y8 a result written list[integer] (r4-516)",
-    "function counts(n: integer): list[integer] { | return [n] | } | let shelf = counts(2) | shelf.add(3) | say shelf.length, instant",
+    "Y8 a result written integer[] (r4-516)",
+    "function counts(n: integer): integer[] { | return [n] | } | let shelf = counts(2) | shelf.add(3) | say shelf.length, instant",
     plays(NONE, ["2"]),
   ),
   row(
@@ -920,12 +920,12 @@ const ROWS: readonly Row[] = [
   // (r4-516: a parameter and a global as the receiver, its declaration theirs; a written place strict, V30 §§11-12)
   row(
     "P1 a written parameter as the receiver (r4-516)",
-    "function f(b: list[integer]) { | b.add(2) | say b.length, instant | } | f([1])",
+    "function f(b: integer[]) { | b.add(2) | say b.length, instant | } | f([1])",
     plays(NONE, ["2"]),
   ),
   row(
     "P2 a fraction into a written parameter (r4-516)",
-    "function f(b: list[integer]) { | b.add(2.5) | } | f([1])",
+    "function f(b: integer[]) { | b.add(2.5) | } | f([1])",
     error("TSV041"),
   ),
   row(
@@ -935,19 +935,19 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "P4 a written union receiver whose items come through a call (r4-516)",
-    'function g { | return [1] | } | let b: list[integer|string] = g() | b.add("x") | say b.join(","), instant',
+    'function g { | return [1] | } | let b: (integer|string)[] = g() | b.add("x") | say b.join(","), instant',
     plays(NONE, ["1,x"]),
   ),
   // (a block shares the parameters and loop variables of the code that creates it, V30 §14; a parameter without a
   // written type there owes each call's own element, #2768, #6660)
   row(
     "BP1 a written parameter as the receiver in a timer's block",
-    "function f(b: list[integer]) { | timer async 1 ms { | b.add(2) | } | wait 2 ms | say b.length, instant | } | f([1])",
+    "function f(b: integer[]) { | timer async 1 ms { | b.add(2) | } | wait 2 ms | say b.length, instant | } | f([1])",
     plays(NONE, ["2"]),
   ),
   row(
     "BP2 a text into a written parameter in a permanent button's block",
-    'function f(b: list[integer]) { | showPermanentButton "B" { | b.add("x") | } | } | f([1])',
+    'function f(b: integer[]) { | showPermanentButton "B" { | b.add("x") | } | } | f([1])',
     error("TSV041"),
   ),
   row(
@@ -1033,8 +1033,8 @@ test("the plan's table: each row as V30 states it, or refused by the sentence of
 // (#3706 round 3: X12's and X13's adds carry their receiver's written element check; an `addAll` judges each member at
 // its argument before it appends any, so a bad later member stops there with the receiver as it was, V30 §16)
 test("a lifted addAll carries its element check and judges every member before it appends one", () => {
-  const nested = "let xs: list[list[integer]] = [[3]]\nxs.addAll(hostValue)\nexit\n";
-  const flat = "let xs: list[integer] = [3]\nwait 1 ms\nxs.addAll(hostValue)\nexit\n";
+  const nested = "let xs: integer[][] = [[3]]\nxs.addAll(hostValue)\nexit\n";
+  const flat = "let xs: integer[] = [3]\nwait 1 ms\nxs.addAll(hostValue)\nexit\n";
   for (const mode of MODES)
     for (const [source, check] of [
       [nested, "an element of 'xs' list"],
@@ -1124,7 +1124,7 @@ test("a lifted add carries its element check, and its value one warning, the ana
     ["let xs = [1]\nxs.add(2)\nexit\n", [ELEMENT_INTEGER], []],
     // (X2's all-literal adds: each carries the integer check, though its value fits)
     [
-      "let xs: list[integer] = []\nxs.add(2)\nxs.addAll([3, 4])\nexit\n",
+      "let xs: integer[] = []\nxs.add(2)\nxs.addAll([3, 4])\nexit\n",
       [ELEMENT_INTEGER, ELEMENT_INTEGER],
       [],
     ],

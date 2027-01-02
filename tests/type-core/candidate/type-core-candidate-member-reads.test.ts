@@ -74,7 +74,7 @@ test("a member every kind of its receiver has plans and runs", () => {
 });
 
 test("a selection of a tested outside list or set compiles without an error, and an empty one stops at the read", () => {
-  for (const kind of ["list[integer]", "set"]) {
+  for (const kind of ["integer[]", "set"]) {
     const source = `if hostValue is ${kind} {\nsay hostValue.first\n}`;
     const at = source.indexOf("hostValue.first");
     const { plan, answer } = route(source);
@@ -107,7 +107,7 @@ test("a member its receiver lacks, a selection of a list proved empty and a memb
 test("a member one of the receiver's kinds lacks plans beside the checker's warning there and stops at the read when it runs (ruling 81957)", () => {
   // (a value of `integer` or `string`, whose `integer` has no `length`: ADR 0021 rule 1.8, checked when it runs)
   const source =
-    'let d: dict[string, integer | string] = dict{ a: 1, b: "xy" }\nlet u = d["a"]\nsay u.length';
+    'let d: (integer | string) dict = dict{ a: 1, b: "xy" }\nlet u = d["a"]\nsay u.length';
   const { plan, answer } = route(source);
   assert.ok(plan !== null, source);
   assert.deepEqual(
@@ -129,7 +129,7 @@ test("outside data stored into a place that a tested outside value's member read
   ] as const) {
     const store = guard === "" ? "x = hostOther" : `if ${guard} {\nx = hostOther\n}`;
     const element = read.endsWith("first") && guard !== "" ? "string" : "integer";
-    const source = `if hostValue is list[${element}] {\nlet x = ${read}\n${store}\nsay x\n}`;
+    const source = `if hostValue is ${element}[] {\nlet x = ${read}\n${store}\nsay x\n}`;
     const { plan, answer } = route(source);
     if (answer === null || !answer.plan) continue;
     const at = source.indexOf("hostOther", source.indexOf("x = "));
@@ -329,7 +329,7 @@ test("a field's V30 type decides its place, and a tested outside value's field i
     );
     assert.deepEqual(ran(plan, { hostValue: host, hostOther: fits }), [said], source);
   }
-  const tested = "if hostValue is list[date] {\nsay hostValue.first.hour\n}";
+  const tested = "if hostValue is date[] {\nsay hostValue.first.hour\n}";
   assert.ok(
     route(tested).answer?.diagnostics.includes(
       `error TSV043@${tested.indexOf("hostValue.first.hour")}`,
@@ -402,7 +402,7 @@ test("a missing member of an element that may be absent plans beside the analysi
   // (the analysis warns there, where V30 §35 and ADR 0021 rule 1.8 give an error: #4223; ruling 81957 passes the gate
   // beside that warning, and the read's run-time check stops the script; an error elsewhere keeps the plan back)
   const filled = (type: string, literal: string, read: string, body = `say ${read}`) =>
-    `let xs: list[${type}] = []\nif randomInteger(1..=2) == 1 {\nxs = [${literal}]\n}\n${body}`;
+    `let xs: ${type}[] = []\nif randomInteger(1..=2) == 1 {\nxs = [${literal}]\n}\n${body}`;
   for (const [source, read] of [
     [filled("date", 'toDate("2026-10-04")', "xs.first.hour"), "xs.first.hour"],
     [

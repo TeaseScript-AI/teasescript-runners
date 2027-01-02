@@ -89,7 +89,7 @@ test("each call, iteration, and loop-body let has its own variable; one declared
 
   const loops = await playContinued(
     [
-      "function show(names: list[string]) {",
+      "function show(names: string[]) {",
       "    let clicks = 0",
       "    for name in names {",
       "        showPermanentButton name {",

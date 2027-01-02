@@ -3,24 +3,24 @@ export const cases = (() => {
   const DOMAINS = [
     ["concrete", 1, "let d = [1]\n"],
     ["open", 1, "let d: list = [1]\n"],
-    ["null-only", 1, "let d: list[null] = [null]\n"],
-    ["nullable-written", 1, "let d: list[integer?] = [1]\n"],
-    ["written-union", 1, "let d: list[integer | string] = [1]\n"],
+    ["null-only", 1, "let d: null[] = [null]\n"],
+    ["nullable-written", 1, "let d: integer?[] = [1]\n"],
+    ["written-union", 1, "let d: (integer | string)[] = [1]\n"],
     ["two-concrete", 2, "let d = [[1]]\n"],
-    ["two-open", 2, "let d: list[list] = [[1]]\n"],
-    ["two-open-empty", 2, "let d: list[list] = []\n"],
-    ["two-null-only", 2, "let d: list[list[null]] = [[null]]\n"],
-    ["two-written-union", 2, "let d: list[list[integer | string]] = [[1]]\n"],
+    ["two-open", 2, "let d: list[] = [[1]]\n"],
+    ["two-open-empty", 2, "let d: list[] = []\n"],
+    ["two-null-only", 2, "let d: null[][] = [[null]]\n"],
+    ["two-written-union", 2, "let d: (integer | string)[][] = [[1]]\n"],
   ];
   const TYPES = {
     open: "list",
-    "null-only": "list[null]",
-    "nullable-written": "list[integer?]",
-    "written-union": "list[integer | string]",
-    "two-open": "list[list]",
-    "two-open-empty": "list[list]",
-    "two-null-only": "list[list[null]]",
-    "two-written-union": "list[list[integer | string]]",
+    "null-only": "null[]",
+    "nullable-written": "integer?[]",
+    "written-union": "(integer | string)[]",
+    "two-open": "list[]",
+    "two-open-empty": "list[]",
+    "two-null-only": "null[][]",
+    "two-written-union": "(integer | string)[][]",
   };
   const forms = (domain) => {
     const out = [
@@ -76,49 +76,44 @@ export const cases = (() => {
     domain: "null-only",
     form: "strict",
     position: "landing",
-    inline:
-      "let d: list[null] = [null]\nlet result: list[integer] = [1] + d\nsay result.length\nexit\n",
+    inline: "let d: null[] = [null]\nlet result: integer[] = [1] + d\nsay result.length\nexit\n",
   });
   cases.push({
     domain: "null-only",
     form: "strict",
     position: "compound",
-    inline: "let d: list[null] = [null]\nd += [1]\nsay d.length\nexit\n",
+    inline: "let d: null[] = [null]\nd += [1]\nsay d.length\nexit\n",
   });
   cases.push({
     domain: "open",
     form: "strict",
     position: "landing",
-    inline:
-      'let d: list = [1]\nlet result: list[integer] = d + ["tail"]\nsay result.length\nexit\n',
+    inline: 'let d: list = [1]\nlet result: integer[] = d + ["tail"]\nsay result.length\nexit\n',
   });
   for (const [position, inline] of [
-    ["assigned-left", "let d: list[null] = [null]\nd = d + [1]\nsay d.length\nexit\n"],
-    ["assigned-right", "let d: list[null] = [null]\nd = [1] + d\nsay d.length\nexit\n"],
+    ["assigned-left", "let d: null[] = [null]\nd = d + [1]\nsay d.length\nexit\n"],
+    ["assigned-right", "let d: null[] = [null]\nd = [1] + d\nsay d.length\nexit\n"],
     [
       "landing-null",
-      "let d: list[null] = [null]\nlet result: list[null] = d + [1]\nsay result.length\nexit\n",
+      "let d: null[] = [null]\nlet result: null[] = d + [1]\nsay result.length\nexit\n",
     ],
     [
       "compound-into-strict",
-      "let d: list[null] = [null]\nlet xs: list[integer] = [1]\nxs += d\nsay xs.length\nexit\n",
+      "let d: null[] = [null]\nlet xs: integer[] = [1]\nxs += d\nsay xs.length\nexit\n",
     ],
     [
       "compound-nullable",
-      "let d: list[null] = [null]\nlet xs: list[integer?] = [1]\nxs += d\nsay xs.length\nexit\n",
+      "let d: null[] = [null]\nlet xs: integer?[] = [1]\nxs += d\nsay xs.length\nexit\n",
     ],
-    [
-      "compound-inferred",
-      "let d: list[null] = [null]\nlet xs = [1]\nxs += d\nsay xs.length\nexit\n",
-    ],
-    ["two-compound", "let d: list[list[null]] = [[null]]\nd += [[1]]\nsay d.length\nexit\n"],
+    ["compound-inferred", "let d: null[] = [null]\nlet xs = [1]\nxs += d\nsay xs.length\nexit\n"],
+    ["two-compound", "let d: null[][] = [[null]]\nd += [[1]]\nsay d.length\nexit\n"],
   ])
     cases.push({ domain: "null-only", form: "strict", position, inline });
   for (const [position, inline] of [
     ["compound", 'let d: list = [1]\nd += ["tail"]\nsay d.length\nexit\n'],
     [
       "compound-into-strict",
-      "let d: list = [1]\nlet xs: list[integer] = [1]\nxs += d\nsay xs.length\nexit\n",
+      "let d: list = [1]\nlet xs: integer[] = [1]\nxs += d\nsay xs.length\nexit\n",
     ],
   ])
     cases.push({ domain: "open", form: "strict", position, inline });
@@ -146,5 +141,5 @@ export const recorded = {
     ],
   ],
   sources: 2976,
-  sha256: "8be90791dd14945b0697ba8a70a8c7c25bac25f5fece4aca9b2508bc86fa4599",
+  sha256: "278002c6cee4532393674a2d94e4454708ef1bf341504e9f06ded7776ba9dded",
 };

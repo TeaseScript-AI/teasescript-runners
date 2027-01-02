@@ -519,7 +519,7 @@ export interface WrittenTypeError {
   readonly site: SourceSite;
   /** The offending union, the first in source order. */
   readonly union: SourceSite;
-  /** The type V30 suggests in the union's place (`list[object | string]` for `object | list[string]`), or `null`. */
+  /** The type V30 suggests in the union's place (`(integer | string)[]` for `integer | string[]`), or `null`. */
   readonly suggestion: string | null;
 }
 

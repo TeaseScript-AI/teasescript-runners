@@ -31,7 +31,7 @@ shapes["deep-wrapper-reads"] = (n) =>
 for (const variant of ["empty", "empty-copy", "literal", "literal-copy-read", "unwritten-literal"])
   shapes["typed-" + variant] = (n) =>
     lines(
-      `let typed${variant === "unwritten-literal" ? "" : ":" + "list[".repeat(n) + "integer" + "]".repeat(n)}=${variant.startsWith("empty") ? "[]" : "[".repeat(n) + "1" + "]".repeat(n)}`,
+      `let typed${variant === "unwritten-literal" ? "" : ":integer" + "[]".repeat(n)}=${variant.startsWith("empty") ? "[]" : "[".repeat(n) + "1" + "]".repeat(n)}`,
       variant === "empty-copy" || variant === "literal-copy-read" ? "let out=typed" : "",
       variant === "literal-copy-read" ? `let got=out${"[0]".repeat(n)}` : "",
     );
@@ -54,5 +54,5 @@ export const recorded = {
     ],
   ],
   sources: 90,
-  sha256: "68a9550b9ffc9046d471bc2bbd124d416e67baf5dfaecfca3b12147bcf413677",
+  sha256: "1e52b62459c8992815f90ede30ff738fc4bb40ce3335165155f4f9a0d5ef056d",
 };

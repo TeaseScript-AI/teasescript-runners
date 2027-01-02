@@ -10,7 +10,7 @@ export const cases = [
   ],
   [
     "written-copy",
-    "let original: list[list[integer]] = [[8]]\nlet box = {rows: original}\nsay box.rows.first.get(hostOther, default: hostValue)",
+    "let original: integer[][] = [[8]]\nlet box = {rows: original}\nsay box.rows.first.get(hostOther, default: hostValue)",
   ],
   [
     "inferred-copy",
@@ -46,7 +46,7 @@ export const cases = [
   ],
   [
     "parse-copy-default",
-    "let seed: list[integer] = [8]\nlet box = fromJson(hostValue, default: {rows: [seed]})\nsay box.rows.get(hostOther, default: [0])[0]",
+    "let seed: integer[] = [8]\nlet box = fromJson(hostValue, default: {rows: [seed]})\nsay box.rows.get(hostOther, default: [0])[0]",
   ],
   [
     "load-inferred-default",
@@ -56,17 +56,14 @@ export const cases = [
     "parse-load-chain",
     'let box = fromJson(hostValue, default: load("memo", default: {rows: [[8]]}))\nsay box.rows.get(hostOther, default: [0])[0]',
   ],
-  [
-    "written-unknown-cell",
-    "let seed = hostValue\nlet groups: list[list[integer]] = [[seed]]\nsay groups",
-  ],
+  ["written-unknown-cell", "let seed = hostValue\nlet groups: integer[][] = [[seed]]\nsay groups"],
   [
     "written-mixed-cell",
-    'let seed = hostValue\nlet groups: list[list[integer]] = [[seed, "wrong"]]\nsay groups',
+    'let seed = hostValue\nlet groups: integer[][] = [[seed, "wrong"]]\nsay groups',
   ],
   [
     "call-copy-result",
-    "function build(p: list[integer]) { return {rows: [p]} }\nlet box = build([6])\nsay box.rows.get(hostOther, default: [0])[0]",
+    "function build(p: integer[]) { return {rows: [p]} }\nlet box = build([6])\nsay box.rows.get(hostOther, default: [0])[0]",
   ],
   [
     "literal-selected-copy",
@@ -121,5 +118,5 @@ export const recorded = {
     ],
   ],
   sources: 24,
-  sha256: "f16648b1175a2513196139a267ba1bfb7a04e1d3423fb4a3fc2a35246034fb9b",
+  sha256: "b83d8b5a9d491330f70c5c151a6553b69d0b7a29c5f45985d44d43bde7c4c30d",
 };

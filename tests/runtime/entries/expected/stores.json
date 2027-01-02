@@ -1,5 +1,5 @@
 {
-"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/stores.test.js, after a build","commit":"edbdee8e48e2d4a8d3ad14011b5d52e9b05dd8f2","start":{"format":"teasescript-runtime-snapshot","version":103,"globals":[{"name":"hostValue","value":2}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/stores.test.js, after a build","commit":"2390e5941616f186aeeeb53f3b8b202659e70302","start":{"format":"teasescript-runtime-snapshot","version":103,"globals":[{"name":"hostValue","value":2}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
 "tests": {
 "a property store through a prepared reference stores a copy, as today's": [
 {"source": "let o = { x: 1 }\no.x = hostValue\nsay o, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":2}}, "ending": "halted", "operations": [
@@ -1214,64 +1214,64 @@
 "status": "halted"
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":[1,2,1,2]}}]},
-{"source": "let xs: list[integer] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[2,3]}}}, "ending": "halted", "operations": [
+{"source": "let xs: integer[] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[2,3]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1, 2, 3]","spans":[],"ending":""}]}],"visibleText":"[1, 2, 3]"},"text":"[1, 2, 3]","span":{"start":{"offset":44,"line":2,"column":0},"end":{"offset":59,"line":2,"column":15}}},
-{"kind":"exit","sequence":2,"span":{"start":{"offset":60,"line":3,"column":0},"end":{"offset":64,"line":3,"column":4}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1, 2, 3]","spans":[],"ending":""}]}],"visibleText":"[1, 2, 3]"},"text":"[1, 2, 3]","span":{"start":{"offset":40,"line":2,"column":0},"end":{"offset":55,"line":2,"column":15}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":56,"line":3,"column":0},"end":{"offset":60,"line":3,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[2,3]}}],
 "nextEventSequence": 3,
 "status": "halted"
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":[1,2,3]}}]},
-{"source": "let xs: list[integer] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "halted", "operations": [
+{"source": "let xs: integer[] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1]","spans":[],"ending":""}]}],"visibleText":"[1]"},"text":"[1]","span":{"start":{"offset":44,"line":2,"column":0},"end":{"offset":59,"line":2,"column":15}}},
-{"kind":"exit","sequence":2,"span":{"start":{"offset":60,"line":3,"column":0},"end":{"offset":64,"line":3,"column":4}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1]","spans":[],"ending":""}]}],"visibleText":"[1]"},"text":"[1]","span":{"start":{"offset":40,"line":2,"column":0},"end":{"offset":55,"line":2,"column":15}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":56,"line":3,"column":0},"end":{"offset":60,"line":3,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[]}}],
 "nextEventSequence": 3,
 "status": "halted"
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":[1]}}]},
-{"source": "let xs: list[integer] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":["a"]}}}, "ending": "failed", "operations": [
+{"source": "let xs: integer[] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":["a"]}}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"'xs' holds a list (list[integer]), so it cannot take a list with text (string) \"a\" at [1].","path":"main.tease","span":{"start":{"offset":28,"line":1,"column":0},"end":{"offset":43,"line":1,"column":15}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"'xs' holds a list (integer[]), so it cannot take a list with text (string) \"a\" at [1].","path":"main.tease","span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":39,"line":1,"column":15}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":["a"]}}],
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR058","message":"'xs' holds a list (list[integer]), so it cannot take a list with text (string) \"a\" at [1].","path":"main.tease","span":{"start":{"offset":28,"line":1,"column":0},"end":{"offset":43,"line":1,"column":15}}}
+"failure": {"code":"TSR058","message":"'xs' holds a list (integer[]), so it cannot take a list with text (string) \"a\" at [1].","path":"main.tease","span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":39,"line":1,"column":15}}}
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":[1]}}]},
-{"source": "let xs: list[integer] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1.5]}}}, "ending": "failed", "operations": [
+{"source": "let xs: integer[] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":{"kind":"list","items":[1.5]}}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"'xs' holds a list (list[integer]), so it cannot take a list with a number 1.5 at [1].","path":"main.tease","span":{"start":{"offset":28,"line":1,"column":0},"end":{"offset":43,"line":1,"column":15}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"'xs' holds a list (integer[]), so it cannot take a list with a number 1.5 at [1].","path":"main.tease","span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":39,"line":1,"column":15}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":{"kind":"list","items":[1.5]}}],
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR058","message":"'xs' holds a list (list[integer]), so it cannot take a list with a number 1.5 at [1].","path":"main.tease","span":{"start":{"offset":28,"line":1,"column":0},"end":{"offset":43,"line":1,"column":15}}}
+"failure": {"code":"TSR058","message":"'xs' holds a list (integer[]), so it cannot take a list with a number 1.5 at [1].","path":"main.tease","span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":39,"line":1,"column":15}}}
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":[1]}}]},
-{"source": "let xs: list[integer] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":5}}, "ending": "failed", "operations": [
+{"source": "let xs: integer[] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":5}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR009","message":"'+' joins two texts or two lists and adds numbers or durations, but these are a list and a whole number (integer). To add one element, put the element in brackets for a new list, or call the add method on a line of its own.","path":"main.tease","span":{"start":{"offset":28,"line":1,"column":0},"end":{"offset":43,"line":1,"column":15}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR009","message":"'+' joins two texts or two lists and adds numbers or durations, but these are a list and a whole number (integer). To add one element, put the element in brackets for a new list, or call the add method on a line of its own.","path":"main.tease","span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":39,"line":1,"column":15}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":5}],
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR009","message":"'+' joins two texts or two lists and adds numbers or durations, but these are a list and a whole number (integer). To add one element, put the element in brackets for a new list, or call the add method on a line of its own.","path":"main.tease","span":{"start":{"offset":28,"line":1,"column":0},"end":{"offset":43,"line":1,"column":15}}}
+"failure": {"code":"TSR009","message":"'+' joins two texts or two lists and adds numbers or durations, but these are a list and a whole number (integer). To add one element, put the element in brackets for a new list, or call the add method on a line of its own.","path":"main.tease","span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":39,"line":1,"column":15}}}
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":[1]}}]},
-{"source": "let xs: list[integer] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"text"}}, "ending": "failed", "operations": [
+{"source": "let xs: integer[] = [1]\nxs += hostValue\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostValue":"text"}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR009","message":"'+' joins two texts or two lists and adds numbers or durations, but these are a list and text (string). To add one element, put the element in brackets for a new list, or call the add method on a line of its own.","path":"main.tease","span":{"start":{"offset":28,"line":1,"column":0},"end":{"offset":43,"line":1,"column":15}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR009","message":"'+' joins two texts or two lists and adds numbers or durations, but these are a list and text (string). To add one element, put the element in brackets for a new list, or call the add method on a line of its own.","path":"main.tease","span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":39,"line":1,"column":15}}}
 ], "changed": {
 "globals": [{"name":"hostValue","value":"text"}],
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR009","message":"'+' joins two texts or two lists and adds numbers or durations, but these are a list and text (string). To add one element, put the element in brackets for a new list, or call the add method on a line of its own.","path":"main.tease","span":{"start":{"offset":28,"line":1,"column":0},"end":{"offset":43,"line":1,"column":15}}}
+"failure": {"code":"TSR009","message":"'+' joins two texts or two lists and adds numbers or durations, but these are a list and text (string). To add one element, put the element in brackets for a new list, or call the add method on a line of its own.","path":"main.tease","span":{"start":{"offset":24,"line":1,"column":0},"end":{"offset":39,"line":1,"column":15}}}
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":[1]}}]},
 {"source": "let s = \"a\"\ns += \"b\"\nsay s, instant\nexit", "fresh": {"seed":7,"globals":{}}, "ending": "halted", "operations": [

@@ -38,7 +38,7 @@ test("the null a cancel gives is a compile error at a use that takes text only, 
 test("add and addAll of an import plan for a list of text that takes `null` (V30 §16, ADR 0021 rule 1.3)", () => {
   assert.equal(
     answer(
-      "let notes: list[string?] = []\nnotes.add(importText())\nnotes.addAll([importText()])\nsay notes[0]\nexit\n",
+      "let notes: string?[] = []\nnotes.add(importText())\nnotes.addAll([importText()])\nsay notes[0]\nexit\n",
     ),
     "plan",
   );

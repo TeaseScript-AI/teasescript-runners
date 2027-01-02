@@ -120,7 +120,7 @@ test("representative members of the closed list give their errors where every va
       ["TSV043", "s", "not text (string). Convert the text with the toNumber function."],
     ],
     ["let n = toNumber(true)", ["TSV043", "true", "not true or false (boolean)."]],
-    ["let n = toInteger(([1]))", ["TSV043", "([1])", "not a list (list[integer])."]],
+    ["let n = toInteger(([1]))", ["TSV043", "([1])", "not a list (integer[])."]],
     [
       'let v = decryptText(3, default: "", key: "k")',
       ["TSV043", "3", "not a whole number (integer)."],
@@ -135,11 +135,8 @@ test("representative members of the closed list give their errors where every va
       'let b: boolean? = null\nlet p = askImage("Q", allowCamera: b)',
       ["TSV043", "b", "this is null."],
     ],
-    ["let x: list[string]? = null\ntakePhoto(tags: x)", ["TSV043", "x", "this is null."]],
-    [
-      'let x: list[string]? = ["a"]\nx = null\ntakePhoto(tags: x)',
-      ["TSV043", "x", "this is null."],
-    ],
+    ["let x: string[]? = null\ntakePhoto(tags: x)", ["TSV043", "x", "this is null."]],
+    ['let x: string[]? = ["a"]\nx = null\ntakePhoto(tags: x)', ["TSV043", "x", "this is null."]],
     [
       'let s: string? = null\nlet r = decryptText(s, default: "", key: "k")',
       ["TSV043", "s", "not null."],
@@ -147,11 +144,11 @@ test("representative members of the closed list give their errors where every va
     // a dict written in place: the sentence names its elements
     [
       "let p = askImage(dict{ a: 1 })",
-      ["TSV042", "dict{ a: 1 }", "An ask question cannot be a dict (dict[string, integer])."],
+      ["TSV042", "dict{ a: 1 }", "An ask question cannot be a dict (integer dict)."],
     ],
     [
       'let p = askImage("Q", hint: dict{ a: 1 })',
-      ["TSV042", "dict{ a: 1 }", "An input hint cannot be a dict (dict[string, integer])."],
+      ["TSV042", "dict{ a: 1 }", "An input hint cannot be a dict (integer dict)."],
     ],
   ];
   for (const [body, ...stated] of rows) {

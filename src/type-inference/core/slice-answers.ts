@@ -1258,7 +1258,7 @@ function fromOutside(
   return { check: "outside", value: operand };
 }
 
-/** Whether a variable's nearest type test, as `v is list[string]`, proves the values `steps` below it of `takes`' kinds. */
+/** Whether a variable's nearest type test proves the values `steps` below it of kinds `takes` holds (`v is string[]`, V30 §13). */
 function testedBelow(
   answers: Answers,
   index: SliceIndex,

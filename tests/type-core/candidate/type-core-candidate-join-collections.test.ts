@@ -50,7 +50,7 @@ function answerOf(
 const literal = (kind: Kind, element: string): string =>
   `${kind === "set" ? "set" : ""}[${element}]`;
 const typeOf = (kind: Kind): string =>
-  kind === "set" ? "set[integer | string]" : "list[integer | string]";
+  kind === "set" ? "(integer | string) set" : "(integer | string)[]";
 
 interface Member {
   readonly name: string;
@@ -75,7 +75,7 @@ function matrix(): Member[] {
             // (a fitting join lands in the collection it makes, a `union` its receiver's kind, so a wrong kind errs)
             const landing =
               elements === "fitting" && joinable
-                ? `: ${op === "union" && left === "set" ? "set" : "list"}[integer]`
+                ? `: integer${op === "union" && left === "set" ? " set" : "[]"}`
                 : "";
             const join =
               op === "+="
@@ -123,7 +123,7 @@ test("a written whole-number side met by a fraction answers as the base, a union
         for (const side of ["left", "right"] as const) {
           const [whole, fraction] = side === "left" ? [left, right] : [right, left];
           const [l, r] = side === "left" ? ["w", "f"] : ["f", "w"];
-          const written = whole === "set" ? "set[integer]" : "list[integer]";
+          const written = whole === "set" ? "integer set" : "integer[]";
           // (a `+=` whose written side is the left one writes it on its target: an inferred copy widens by its stores)
           const join =
             op === "+="
@@ -159,7 +159,7 @@ const CHAINS: readonly (readonly [string, Answer])[] = (
         "union() would mix",
         "A set holds",
         "put the type of the list before '='",
-        "as in ': list[integer | string]'",
+        "as in ': (integer | string)[]'",
       ],
     ],
     [
@@ -168,7 +168,7 @@ const CHAINS: readonly (readonly [string, Answer])[] = (
         "'+' would mix",
         "A list holds",
         "put the type of the set before '='",
-        "as in ': set[integer | string]'",
+        "as in ': (integer | string) set'",
       ],
     ],
     [
@@ -177,7 +177,7 @@ const CHAINS: readonly (readonly [string, Answer])[] = (
         "union() would mix",
         "A list holds",
         "put the type of the set before '='",
-        "as in ': set[integer | string]'",
+        "as in ': (integer | string) set'",
       ],
     ],
     [
@@ -186,7 +186,7 @@ const CHAINS: readonly (readonly [string, Answer])[] = (
         "'+' would mix",
         "A list holds",
         "put the type of the list before '='",
-        "as in ': list[integer | string]'",
+        "as in ': (integer | string)[]'",
       ],
     ],
     [
@@ -194,7 +194,7 @@ const CHAINS: readonly (readonly [string, Answer])[] = (
       [
         "union() would mix",
         "put the type of the set before '='",
-        "as in ': set[set[integer | string]]'",
+        "as in ': (integer | string) set set'",
       ],
     ],
     [
@@ -202,7 +202,7 @@ const CHAINS: readonly (readonly [string, Answer])[] = (
       [
         "union() would mix",
         "put the type of the set before '='",
-        "as in ': set[list[integer | string]]'",
+        "as in ': (integer | string)[] set'",
       ],
     ],
     [
@@ -210,7 +210,7 @@ const CHAINS: readonly (readonly [string, Answer])[] = (
       [
         "union() would mix",
         "put the type of the list before '='",
-        "as in ': list[set[integer | string]]'",
+        "as in ': (integer | string) set[]'",
       ],
     ],
   ] as const
@@ -227,7 +227,7 @@ test("a chain of joins declares its whole result's collection, the error the kin
       'say [1].union(set[2].union(["elm"]))\nexit\n',
       {
         codes: ["TSV044"],
-        holds: ["A set holds", "declare the list with the type 'list[integer | string]'"],
+        holds: ["A set holds", "declare the list with the type '(integer | string)[]'"],
       },
     ] as const,
   ])

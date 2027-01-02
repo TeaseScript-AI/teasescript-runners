@@ -68,10 +68,7 @@ export const cases = [
   ["18-own-historical-36", 'let txt = " a "\nsay (txt.trim()).length\nexit\n'],
   ["18-own-historical-38", 'let txt = " a "\nsay "${txt.trim()}"\nexit\n'],
   ["18-own-historical-48", "let bag = [2]\nsay bag + ((4..6).toList())\nexit\n"],
-  [
-    "18-own-historical-50",
-    "let bag = [2]\nlet xs: list[integer] = bag + ((4..6).toList())\nexit\n",
-  ],
+  ["18-own-historical-50", "let bag = [2]\nlet xs: integer[] = bag + ((4..6).toList())\nexit\n"],
   ["18-own-historical-54", "let bag = [2]\nsay (bag + ((4..6).toList())).length\nexit\n"],
   ["18-own-historical-56", "let bag = [2]\nsay 1 + (bag + ((4..6).toList())).length\nexit\n"],
   ["18-own-historical-58", "\nlet v: duration = (-2) s\nsay v\nexit\n"],
@@ -158,10 +155,10 @@ export const cases = [
   ["index-present:trim", 'let labels = ["hi"]\nsay labels[0].trim\nexit\n'],
   ["index-present:length()", 'let labels = ["hi"]\nsay labels[0].length()\nexit\n'],
   ...nullableReads("18-own-historical", 183, [
-    ["index-null", "let ns: list[integer?] = [2, null]", "ns[1]", "pasted"],
-    ["key-null", "let ns: dict[string, integer?] = dict{ok: null}", 'ns["ok"]'],
-    ["index-absent", "let ns: list[integer?] = [2, null]", "ns[9]", "uncompiled"],
-    ["key-absent", "let ns: dict[string, integer?] = dict{ok: null}", 'ns["gone"]'],
+    ["index-null", "let ns: integer?[] = [2, null]", "ns[1]", "pasted"],
+    ["key-null", "let ns: integer? dict = dict{ok: null}", 'ns["ok"]'],
+    ["index-absent", "let ns: integer?[] = [2, null]", "ns[9]", "uncompiled"],
+    ["key-absent", "let ns: integer? dict = dict{ok: null}", 'ns["gone"]'],
   ]),
   [
     "null-property",
@@ -229,13 +226,8 @@ export const cases = [
     '\nlet converted: duration = [(showButton "Go")].length s\nsay converted\nexit\n',
   ],
   ...nullableReads("18-keys-corrected", 1, [
-    ["key-null", "let ns: dict[string, integer?] = dict{ok: null, other: 2}", 'ns["ok"]', "pasted"],
-    [
-      "key-absent",
-      "let ns: dict[string, integer?] = dict{ok: null, other: 2}",
-      'ns["gone"]',
-      "uncompiled",
-    ],
+    ["key-null", "let ns: integer? dict = dict{ok: null, other: 2}", 'ns["ok"]', "pasted"],
+    ["key-absent", "let ns: integer? dict = dict{ok: null, other: 2}", 'ns["gone"]', "uncompiled"],
   ]),
 ];
 
@@ -260,5 +252,5 @@ export const recorded = {
     ],
   ],
   sources: 202,
-  sha256: "285ade7d70dbf94732a537f1f14838500deeb6de620969bd1c6c199f91b656be",
+  sha256: "e9a5366a95582362c88e7ea681e31b27990d25d8bbb7e24efa78897f5c2eeec2",
 };

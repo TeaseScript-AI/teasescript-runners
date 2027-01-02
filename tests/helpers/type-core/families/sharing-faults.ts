@@ -100,7 +100,7 @@ export const ORACLE_PROGRAMS: readonly {
           source: [
             `let raw = [${nested ? "[hostValue]" : "hostValue"}]`,
             "let a = raw",
-            `let b: ${nested ? "list[list[integer]]" : "list[integer]"} = raw`,
+            `let b: integer[]${nested ? "[]" : ""} = raw`,
             `let out = ${first}`,
             `out = ${second}`,
             `out = [${nested ? "[hostValue]" : "hostValue"}]`,
@@ -159,8 +159,8 @@ export const DIRECT_INGRESS_PROGRAMS: readonly {
     [
       "written: parses landing in a written list beside unwritten ones",
       "let seed = [1]",
-      `let ws: list[list[number]] = [${parsed("hostValue")}, ${parsed("hostValue")}]`,
-      `let w: list[number] = ${parsed("hostValue")}`,
+      `let ws: number[][] = [${parsed("hostValue")}, ${parsed("hostValue")}]`,
+      `let w: number[] = ${parsed("hostValue")}`,
       `let box = [${parsed("hostValue")}, ws[0], w, ${parsed("hostValue")}]`,
       "let n: integer = box[0][0]",
     ],

@@ -1,10 +1,10 @@
 // #1310: the joins action's inline and kept joins over twelve operand forms, both sides, both ends and four contexts,
 // and its seven extras; the growth action's four families at k and 2k for the recorded k = 4 and 32.
 const operandForms = [
-  ["written", "let u: list[boolean | string] = [true]\n", "u", "[false]", '["tail"]', "[2]"],
+  ["written", "let u: (boolean | string)[] = [true]\n", "u", "[false]", '["tail"]', "[2]"],
   [
     "written-copy",
-    "let u: list[boolean | string] = [true]\nlet clone = u\n",
+    "let u: (boolean | string)[] = [true]\nlet clone = u\n",
     "clone",
     "[false]",
     '["tail"]',
@@ -12,7 +12,7 @@ const operandForms = [
   ],
   [
     "written-call",
-    "function make: list[boolean | string] { return [true] }\n",
+    "function make: (boolean | string)[] { return [true] }\n",
     "make()",
     "[false]",
     '["tail"]',
@@ -20,7 +20,7 @@ const operandForms = [
   ],
   [
     "inferred-call",
-    "let u: list[boolean | string] = [true]\nfunction make { return u }\n",
+    "let u: (boolean | string)[] = [true]\nfunction make { return u }\n",
     "make()",
     "[false]",
     '["tail"]',
@@ -37,23 +37,16 @@ const operandForms = [
   ["indexed-read", "let box = [[1]]\n", "box[0]", "[2]", "[3]", '["tail"]'],
   [
     "nulls",
-    "let u: list[integer | string | null] = [null]\n",
+    "let u: (integer | string | null)[] = [null]\n",
     "u",
     "[1,null]",
     '["tail",null]',
     "[true,null]",
   ],
-  [
-    "nested",
-    "let u: list[list[boolean | string]] = [[true]]\n",
-    "u",
-    "[[false]]",
-    '[["tail"]]',
-    "[[2]]",
-  ],
+  ["nested", "let u: (boolean | string)[][] = [[true]]\n", "u", "[[false]]", '[["tail"]]', "[[2]]"],
   [
     "nested-null",
-    "let u: list[list[boolean | string | null]?] = [[true],null]\n",
+    "let u: ((boolean | string | null)[]?)[] = [[true],null]\n",
     "u",
     "[[false],null]",
     '[["tail",null]]',
@@ -86,7 +79,7 @@ for (const [name, start, u, fit, beside, bad] of operandForms)
 const extras = [
   [
     "overlap-copy",
-    "let a: list[integer | string] = [1]\nlet b: list[integer | boolean] = [1]\nlet x = a\nlet y = b\nlet z = (x + y) + [true]\nexit\n",
+    "let a: (integer | string)[] = [1]\nlet b: (integer | boolean)[] = [1]\nlet x = a\nlet y = b\nlet z = (x + y) + [true]\nexit\n",
   ],
   [
     "own-compound",
@@ -101,7 +94,7 @@ const extras = [
   ["nullable-diagnostic", 'let xs = [[null, 1], null]\nxs += [["bad",null]]\nexit\n'],
   [
     "join-recovery",
-    "let u: list[boolean | string] = [true]\nlet result = ([false] + u) + [2]\nresult[0] = 3\nexit\n",
+    "let u: (boolean | string)[] = [true]\nlet result = ([false] + u) + [2]\nresult[0] = 3\nexit\n",
   ],
 ];
 cases.push(...extras);
@@ -142,5 +135,5 @@ export const recorded = {
     ["node probe.mjs <dir> growth 4", "R/astra-m4-i1272-review-r2/commands.md:20"],
   ],
   sources: 407,
-  sha256: "f895d165e739e072eab7cb53c5a2014ae464a5938c6ec1586d488dc781071cdf",
+  sha256: "9554e9f8e6bdcefeb008111132e86132afb6e83cbc66e93ad9ca7fd7be9e91d1",
 };

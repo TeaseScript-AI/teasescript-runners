@@ -455,7 +455,7 @@ test("a deep path's events are its prefixes' and collections' that hold one, whe
     ...rows,
     `if rows[0][0][1] != null { ${body}\n repeat rows[0][0][1] {} }`,
   ];
-  const lists = "let m: list[list[integer?]] = [[1]]";
+  const lists = "let m: integer?[][] = [[1]]";
   check(
     [
       ["held", test("say 1"), "repeat rows[0][0][1]", 7, "non-null: holds"],
@@ -544,7 +544,7 @@ test("a deep path's events are its prefixes' and collections' that hold one, whe
       ],
       [
         "a positive collection test's element step",
-        [lists, "if m is list[list[integer]] { m[0].reverse()\n repeat m[0][0] {} }"],
+        [lists, "if m is integer[][] { m[0].reverse()\n repeat m[0][0] {} }"],
         "repeat m[0][0]",
         7,
         "is integer element: member",

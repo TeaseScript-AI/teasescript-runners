@@ -26,7 +26,7 @@ type Answer =
 type Run = readonly [hostText: string, failure: string | null, says: readonly string[]];
 
 /** A loop over records of which the first holds `hostText`, in a list whose written type names no field. */
-const OPEN = "let rows: list[object] = [{ name: hostText }]\nfor entry in rows {\n";
+const OPEN = "let rows: object[] = [{ name: hostText }]\nfor entry in rows {\n";
 
 const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, run?: Run]>> = {
   "a parse at exportText": [
@@ -77,7 +77,7 @@ const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, r
     "exportText([hostValue][0])",
     { warns: ["TSV078 [hostValue][0]"] },
   ],
-  // (r4-569: a part `list[object]` leaves open, #5691)
+  // (r4-569: a part `object[]` leaves open, #5691)
   "a field of a written open record at a built-in the run checks": [
     `${OPEN}say escapeMarkup(entry.name)\n}`,
     { warns: ["TSV078 entry.name"] },
@@ -88,7 +88,7 @@ const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, r
     { warns: ["TSV078 entry.name"] },
   ],
   "an element of a written list of another kind at the same operand": [
-    'let rows: list[integer] = load("rows", default: [])\nfor entry in rows {\nlet a = encryptText(entry, password: "pw", publicKey: false, timeLock: false)\n}',
+    'let rows: integer[] = load("rows", default: [])\nfor entry in rows {\nlet a = encryptText(entry, password: "pw", publicKey: false, timeLock: false)\n}',
     { refused: "an argument that its built-in checks" },
   ],
   // (r4-569: a test a timer or a store at another index may have undone, V30 §13; the one that holds, no warning)
@@ -97,7 +97,7 @@ const CASES: Readonly<Record<string, readonly [source: string, answer: Answer, r
     { warns: ["TSV078 o.n"] },
   ],
   "a tested field of a written open record that a loop's index may change": [
-    "let rows: list[object] = [{ name: hostText }]\nif rows[0].name is string {\nfor i in 0..1 { rows[i].name = hostValue }\nsay escapeMarkup(rows[0].name)\n}",
+    "let rows: object[] = [{ name: hostText }]\nif rows[0].name is string {\nfor i in 0..1 { rows[i].name = hostValue }\nsay escapeMarkup(rows[0].name)\n}",
     { warns: ["TSV078 rows[0].name"] },
   ],
   "a tested field of a written open record whose test holds": [

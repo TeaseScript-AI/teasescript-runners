@@ -210,10 +210,10 @@ const CHOSEN = script(
 const FALLBACKS = script(
   "let n: number? = null\nsay n otherwise h\nlet t: string? = null\nsay t otherwise k",
 );
-const DEFAULT = script("let xs: list[number] = [1.5]\nsay xs.get(9, default: h)");
+const DEFAULT = script("let xs: number[] = [1.5]\nsay xs.get(9, default: h)");
 const HOLDERS = script("let o = h\no.n = 1\no.m = 2", "h");
 const INDEXES = script(
-  "let xs: list[integer] = [1]\nsay xs.get(h + k, default: 1)\nsay xs.get(k, default: 1)",
+  "let xs: integer[] = [1]\nsay xs.get(h + k, default: 1)\nsay xs.get(k, default: 1)",
 );
 const PARSE = script("let o = fromJson(h, default: {n: 1.5})\nsay o.n", "h");
 const WRITES = script(

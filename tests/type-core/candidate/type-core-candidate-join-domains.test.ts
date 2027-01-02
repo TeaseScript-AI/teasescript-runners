@@ -81,12 +81,12 @@ const ROWS: readonly Row[] = [
   row(
     "a join of a whole number and a fraction, first",
     'let xs = [[4] + [1.5], ["birch"]] ; say xs',
-    error(1, "(list[number])"),
+    error(1, "(number[])"),
   ),
   row(
     "a join of a fraction and a whole number, last",
     'let xs = [["birch"], [1.5] + [4]] ; say xs',
-    error(1, "(list[number])"),
+    error(1, "(number[])"),
   ),
   // a join of lists holding only `null` decides nothing beside text
   row(
@@ -95,7 +95,7 @@ const ROWS: readonly Row[] = [
     runs([{}, '[[null], ["cedar"]]']),
   ),
   // `union` takes a set's elements as a list's, widened alike (V30 §16)
-  ...both("a union with a set", "", "[1].union(set[2.5])", '["cedar"]', error(1, "(list[number])")),
+  ...both("a union with a set", "", "[1].union(set[2.5])", '["cedar"]', error(1, "(number[])")),
   // a `load`'s `union` default: beside text an error; beside whole numbers what is stored, text by the default (V30 §25)
   ...both(
     "a load's union default",
@@ -155,12 +155,12 @@ const ROWS: readonly Row[] = [
   row(
     "a union of a set and text",
     'let joined = set[1].union(["elm"]) ; say joined',
-    error(1, "set[integer | string]"),
+    error(1, "(integer | string) set"),
   ),
   row(
     "a union of a list and a set of text",
     'let joined = [1].union(set["elm"]) ; say joined',
-    error(1, "list[integer | string]"),
+    error(1, "(integer | string)[]"),
   ),
   row("a union of two sets", 'say set[1].union(set["elm"])', error(1, "union() would mix")),
   row(

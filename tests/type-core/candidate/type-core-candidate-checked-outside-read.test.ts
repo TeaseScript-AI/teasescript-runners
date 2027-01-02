@@ -405,7 +405,7 @@ const STEP_NAME_SHAPES: readonly {
   {
     shape: "a list's element",
     seed: (field) => `[${field}]`,
-    type: "list[object]",
+    type: "object[]",
     read: (name) => `p[0].${name}`,
     steps: ["element"],
     wrap: (at) => ({ kind: "list", items: [at] }),

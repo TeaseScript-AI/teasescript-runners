@@ -64,7 +64,7 @@ test("names a place that the compiler let another kind into, with the lines that
     // Against a written type, also where no other line ever brings what belongs there.
     ["let n: integer = 4242\nsay n\nexit", "compiler n: string 1"],
     [
-      "let rows: list[integer] = [1, 4243]\nsay rows.length\nexit",
+      "let rows: integer[] = [1, 4243]\nsay rows.length\nexit",
       "compiler rows[]: number that is not whole 1",
     ],
   ] as const;

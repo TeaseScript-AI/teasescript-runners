@@ -100,13 +100,13 @@ test("a store's check, a parse's expected type and a fallback's check keep the s
   // nullable as written: the core's own answer at the call (its kinds possible, F18)
   for (const [source, json, expected, said] of [
     [
-      "let xs: list[number] = [fromJson(hostValue, default: 0, files: false)]\nsay xs[0]\nexit\n",
+      "let xs: number[] = [fromJson(hostValue, default: 0, files: false)]\nsay xs[0]\nexit\n",
       "1.5",
       "number",
       "1.5",
     ],
     [
-      "let a: list[number] = [[1].get(2, default: fromJson(hostValue, default: 0, files: false))]\nsay a[0]\nexit\n",
+      "let a: number[] = [[1].get(2, default: fromJson(hostValue, default: 0, files: false))]\nsay a[0]\nexit\n",
       "1.5",
       "number",
       "1.5",
@@ -360,11 +360,11 @@ test("a parse or load into a written object keeps extra keys and repairs named f
         ],
       ],
     ],
-    // `object?` reads its object member so, `null` as it is; `list[object]` keeps each element's keys, and an element's
+    // `object?` reads its object member so, `null` as it is; `object[]` keeps each element's keys, and an element's
     // field that does not fit is the default's first element's (#5087)
     ["object?", "{n: 0}", '"DONE"', [['{"n": "text", "m": 1}', { n: 0, m: 1 }, ["DONE"], ["n"]]]],
     [
-      "list[object]",
+      "object[]",
       "[{n: 0}]",
       '"DONE"',
       [
@@ -433,7 +433,7 @@ test("a known `null` reads as the `null` type, an unknown stays open, and each r
   for (const files of ["", ", files: false"])
     for (const [written, fallback] of [
       ["null", "null"],
-      ["list[null]", "[null]"],
+      ["null[]", "[null]"],
     ] as const) {
       const source = `let p: ${written} = fromJson(hostValue, default: ${fallback}${files})\nsay ${written === "null" ? "p" : "p[0]"}\nsay "AFTER"\nexit\n`;
       const parse = at(source, `fromJson(hostValue, default: ${fallback}${files})`);

@@ -51,15 +51,16 @@ export const collection = (kind: Collection, of: Form): Form => ({
 
 /** The form as the source writes it. */
 export function formText(form: Form): string {
+  const grouped = (of: Form): string => (of.kind === "union" ? `(${formText(of)})` : formText(of));
   switch (form.kind) {
     case "name":
       return form.name;
     case "optional":
-      return form.of.kind === "union" ? `(${formText(form.of)})?` : `${formText(form.of)}?`;
+      return `${grouped(form.of)}?`;
     case "union":
       return form.members.map(formText).join(" | ");
     case "collection":
-      return `${form.collection}[${form.collection === "dict" ? "string, " : ""}${formText(form.of)}]`;
+      return `${grouped(form.of)}${form.collection === "list" ? "[]" : ` ${form.collection}`}`;
   }
 }
 
@@ -206,8 +207,8 @@ const KIND_SAMPLES: readonly SerializableRuntimeValue[] = [
 
 /**
  * The values a run adds where none of `HOST_VALUES` fits every checked store: each kind's value bare and in
- * lists nested to depth four (a `list[list[list[list]]]`'s whole value), then in every nesting of lists and sets to
- * depth four that holds a set (a `set[list[integer]]`'s), the first that fits.
+ * lists nested to depth four (a `list[][][]`'s whole value), then in every nesting of lists and sets to depth four
+ * that holds a set (an `integer[] set`'s), the first that fits.
  */
 export const FITTING_POOL: readonly SerializableRuntimeValue[] = (() => {
   const out: SerializableRuntimeValue[] = [];

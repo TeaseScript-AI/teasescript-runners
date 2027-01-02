@@ -22,7 +22,7 @@ const KINDS: Readonly<Record<string, Kind>> = {
   integer: { literal: "4", written: "integer", converts: ["toString", "toNumber", "toInteger"] },
   boolean: { literal: "true", written: "boolean", converts: ["toString", "toBoolean"] },
   date: { literal: 'toDate("2026-01-02")', written: "date", converts: ["toString", "toDate"] },
-  list: { literal: "[4]", written: "list[integer]", converts: [] },
+  list: { literal: "[4]", written: "integer[]", converts: [] },
 };
 
 /** `null` converts only to text (V30 §13: `toString` converts `null`). */

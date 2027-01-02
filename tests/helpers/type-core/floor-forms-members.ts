@@ -99,17 +99,16 @@ type Refused = { [R in ReadRole]: (typeof READS)[R] extends false ? R : never }[
 const REFUSED = {
   element: {
     source:
-      "let a = w\nif a is dict[string, string] {\nlet b = a\nfor key, x in b {\nlet c = x\nc = v\nsay c\n}\n}\nexit\n",
+      "let a = w\nif a is string dict {\nlet b = a\nfor key, x in b {\nlet c = x\nc = v\nsay c\n}\n}\nexit\n",
     value: DICT({ k: "seed" }),
   },
   iteration: {
     source:
-      "let a = w\nif a is list[string] {\nlet b = a\nfor x in b {\nlet c = x\nc = v\nsay c\n}\n}\nexit\n",
+      "let a = w\nif a is string[] {\nlet b = a\nfor x in b {\nlet c = x\nc = v\nsay c\n}\n}\nexit\n",
     value: LIST("seed"),
   },
   length: {
-    source:
-      "let a = w\nif a is list[string] {\nlet b = a\nlet c = b.length\nc = v\nsay c\n}\nexit\n",
+    source: "let a = w\nif a is string[] {\nlet b = a\nlet c = b.length\nc = v\nsay c\n}\nexit\n",
     value: LIST("seed"),
   },
 } satisfies Record<Refused, { readonly source: string; readonly value: SerializableRuntimeValue }>;

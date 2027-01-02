@@ -208,7 +208,7 @@ test("takePhoto plans as today's, with today's checks and runs, for each operand
   );
   // #6358 tracks the extra warning for the list at the same store.
   const warnings = ["warning TSV041 «hostValue»", "warning TSV041 «hostValue»"];
-  rows([["let t: list[string] = hostValue\ntakePhoto(tags: t)", warnings, warnings]]);
+  rows([["let t: string[] = hostValue\ntakePhoto(tags: t)", warnings, warnings]]);
 });
 
 test("takePhoto's answer is text or null: today's error where it does not fit, at the call or at its use", () => {
@@ -290,13 +290,9 @@ test("takePhoto rejects known invalid tags (V30 §41)", () => {
 test("a takePhoto tags: operand none of whose values it takes is today's error (V30 §41); one it does not take otherwise is refused at the operand", () => {
   rows([
     // Only the guard or fallback establishes that the tags fit (#3728).
+    ["let t: string[]? = hostValue\nif t != null {\n  takePhoto(tags: t)\n}", [], `${TAKEN} «t»`],
     [
-      "let t: list[string]? = hostValue\nif t != null {\n  takePhoto(tags: t)\n}",
-      [],
-      `${TAKEN} «t»`,
-    ],
-    [
-      'let t: list[string]? = hostValue\ntakePhoto(tags: t otherwise ["room"])',
+      'let t: string[]? = hostValue\ntakePhoto(tags: t otherwise ["room"])',
       [],
       `${TAKEN} «t otherwise ["room"]»`,
     ],
@@ -307,14 +303,14 @@ test("a tags: list read from a place is judged by the place's element kinds, emp
   rows([
     // (a place whose elements are no texts, or not only texts: refused at the operand, where today errs)
     ["let t = [1]\nt = []\ntakePhoto(tags: t)", ["error TSV043 «t»"], `${TAKEN} «t»`],
-    ["let t: list[integer] = []\ntakePhoto(tags: t)", ["error TSV043 «t»"], `${TAKEN} «t»`],
+    ["let t: integer[] = []\ntakePhoto(tags: t)", ["error TSV043 «t»"], `${TAKEN} «t»`],
     [
-      'let t: list[string?] = []\nt = ["room"]\ntakePhoto(tags: t)',
+      'let t: string?[] = []\nt = ["room"]\ntakePhoto(tags: t)',
       ["error TSV043 «t»"],
       `${TAKEN} «t»`,
     ],
     [
-      "let t: list[integer] = [1]\nt = hostValue\ntakePhoto(tags: t)",
+      "let t: integer[] = [1]\nt = hostValue\ntakePhoto(tags: t)",
       ["error TSV043 «t»"],
       `${TAKEN} «t»`,
     ],
@@ -325,17 +321,17 @@ test("a tags: list read from a place is judged by the place's element kinds, emp
       `${TAKEN} «o.t»`,
     ],
     [
-      "let t: list[integer] = hostValue\nlet u = t\ntakePhoto(tags: u)",
+      "let t: integer[] = hostValue\nlet u = t\ntakePhoto(tags: u)",
       ["error TSV043 «u»"],
       `${TAKEN} «u»`,
     ],
     [
-      "let h: list[integer] = hostValue\nlet l = [h]\ntakePhoto(tags: l[0])",
+      "let h: integer[] = hostValue\nlet l = [h]\ntakePhoto(tags: l[0])",
       ["error TSV043 «l[0]»"],
       `${TAKEN} «l[0]»`,
     ],
     [
-      "let h: list[list[integer]] = hostValue\nfor t in h {\n  takePhoto(tags: t)\n}",
+      "let h: integer[][] = hostValue\nfor t in h {\n  takePhoto(tags: t)\n}",
       ["error TSV043 «t»"],
       `${TAKEN} «t»`,
     ],
@@ -345,10 +341,10 @@ test("a tags: list read from a place is judged by the place's element kinds, emp
 test("takePhoto accepts tags from text lists and empty untyped lists", () => {
   rows(
     [
-      "let t: list[string] = []\ntakePhoto(tags: t)",
+      "let t: string[] = []\ntakePhoto(tags: t)",
       "let t = []\ntakePhoto(tags: t)",
       'let t = ["a"]\nt = []\ntakePhoto(tags: t)',
-      'let t: list[string] = ["a"]\nlet u = t\ntakePhoto(tags: u)',
+      'let t: string[] = ["a"]\nlet u = t\ntakePhoto(tags: u)',
       'let o = { t: ["a"] }\ntakePhoto(tags: o.t)',
     ].map(plans),
   );
@@ -381,7 +377,7 @@ test("askImage plans as today's, with today's checks and runs, for each argument
       'let p = askImage("Q", types: [".png", ".jpg"])',
       'let p = askImage("Q", types: [".png"], mime: ["image/png"])',
       'let t = [".png"]\nlet p = askImage("Q", types: t)',
-      'let t: list[string] = []\nlet p = askImage("Q", types: t)',
+      'let t: string[] = []\nlet p = askImage("Q", types: t)',
       warns('let p = askImage("Q", types: hostValue)'),
       warns('let p = askImage("Q", mime: hostValue)'),
       warns('let p = askImage("Q", types: [hostValue, ".png"])', '[hostValue, ".png"]'),
@@ -429,7 +425,7 @@ test("askImage checks optional answers, stored values and presentation arguments
     // The answer decides the place checked at the later store (#3844).
     ['let p = askImage("Q")\np = hostValue\nshowImage p', warned, warned],
     [
-      'let pics: list[string] = ["a"]\npics[0] = askImage("Q", allowSkip: true)',
+      'let pics: string[] = ["a"]\npics[0] = askImage("Q", allowSkip: true)',
       ['error TSV041 «askImage("Q", allowSkip: true)»'],
       ['error TSV041 «askImage("Q", allowSkip: true)»'],
     ],
@@ -447,11 +443,11 @@ test("askImage's answer is text, or also null unless allowSkip: is left out or w
   // the route warns and checks the store.
   const call = 'askImage("Q", allowSkip: true)';
   for (const [body, at] of [
-    [`let pics: list[string] = [${call}]`, call],
-    [`let pics: list[string] = []\npics = [${call}]`, call],
-    [`let pics: list[list[string]] = [[${call}]]`, call],
-    [`let pics: dict[string, string] = dict{ "pic": ${call} }`, call],
-    [`let pic = ${call}\nlet pics: list[string] = [pic]`, "[«pic»]"],
+    [`let pics: string[] = [${call}]`, call],
+    [`let pics: string[] = []\npics = [${call}]`, call],
+    [`let pics: string[][] = [[${call}]]`, call],
+    [`let pics: string dict = dict{ "pic": ${call} }`, call],
+    [`let pic = ${call}\nlet pics: string[] = [pic]`, "[«pic»]"],
   ]) {
     const source = `${body}\nexit\n`;
     answers(source, { plan: false, diagnostics: sitedIn(source, `error TSV041 ${at}`) });
