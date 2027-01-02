@@ -222,7 +222,7 @@ const EFFECT_ROWS: readonly EffectRow[] = [
   },
   {
     name: "a checked store on a typed parameter",
-    source: "function f(xs: integer[]) {\n  xs[0] = hostValue\n  say xs[0]\n}\nf([8])",
+    source: "function f(xs: list[integer]) {\n  xs[0] = hostValue\n  say xs[0]\n}\nf([8])",
     ...CHECKED(2, "an element of 'xs'"),
   },
   {
@@ -398,7 +398,7 @@ const EFFECT_ROWS: readonly EffectRow[] = [
   {
     name: "an element store into a loop variable, nested in the loop's body",
     source:
-      'let rows: integer[][] = [[1]]\nfor row in rows {\n  if hostOther {\n    say "no"\n  } else if true {\n    row[0] = hostValue\n  }\n  say row.join()\n}',
+      'let rows: list[list[integer]] = [[1]]\nfor row in rows {\n  if hostOther {\n    say "no"\n  } else if true {\n    row[0] = hostValue\n  }\n  say row.join()\n}',
     checks: ["typeCheck@6 integer an element of 'row'"],
     runs: [
       [{ hostOther: false, hostValue: 2 }, { says: ["2"] }],

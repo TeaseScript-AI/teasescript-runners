@@ -42,13 +42,13 @@ const CASE_FORMS: ReadonlyMap<string, CaseForm> = new Map([
     "integer",
     "number",
     "string",
-    "integer[]",
-    "number[]",
-    "integer?[]",
-    "string[]",
+    "list[integer]",
+    "list[number]",
+    "list[integer?]",
+    "list[string]",
     "list",
   ].flatMap((type): [string, CaseForm][] => {
-    const list = /\[\]|list/.test(type) ? ({ list: true } as const) : {};
+    const list = type.startsWith("list") ? ({ list: true } as const) : {};
     return [
       [`is ${type}`, { head: `is ${type}`, test: (s) => `${s} is ${type}`, ...list }],
       [`is not ${type}`, { head: `is not ${type}`, test: (s) => `${s} is not ${type}`, ...list }],

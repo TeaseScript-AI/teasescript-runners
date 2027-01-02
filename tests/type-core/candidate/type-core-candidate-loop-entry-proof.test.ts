@@ -145,12 +145,12 @@ test("the walk goes back from the read to the proof: a store on a way that leave
 
 test("a store into another fixed list index leaves the read's cell as it was, in a nested list or between two loops too; the same index, the whole list or an index in a variable drop it (#4251)", () => {
   const cell = (store: string): string =>
-    `let xs: number[] = [2, 2.5]\nlet i = 1\nif xs[0] is integer {\nrepeat 2 {\nrepeat xs[0] { ${READ} }\nrepeat 2 {\n${store}\nbreak\n}\n}\n}\nexit\n`;
+    `let xs: list[number] = [2, 2.5]\nlet i = 1\nif xs[0] is integer {\nrepeat 2 {\nrepeat xs[0] { ${READ} }\nrepeat 2 {\n${store}\nbreak\n}\n}\n}\nexit\n`;
   const nested = (store: string): string =>
-    `let xs: number[][] = [[2], [1.5]]\nif xs[0][0] is integer {\nrepeat 2 {\nrepeat xs[0][0] { ${READ} }\nrepeat 2 {\n${store}\nbreak\n}\n}\n}\nexit\n`;
+    `let xs: list[list[number]] = [[2], [1.5]]\nif xs[0][0] is integer {\nrepeat 2 {\nrepeat xs[0][0] { ${READ} }\nrepeat 2 {\n${store}\nbreak\n}\n}\n}\nexit\n`;
   // (the store in no loop: the query selects it by its place between the proof and the read)
   const between = (store: string): string =>
-    `let xs: number[] = [2, 2.5]\nlet i = 0\nif xs[0] is integer {\nrepeat 1 { ${READ} }\n${store}\nrepeat xs[0] { ${READ} }\n}\nexit\n`;
+    `let xs: list[number] = [2, 2.5]\nlet i = 0\nif xs[0] is integer {\nrepeat 1 { ${READ} }\n${store}\nrepeat xs[0] { ${READ} }\n}\nexit\n`;
   const four = ["read", "read", "read", "read"];
   check([
     ["another fixed index", cell("xs[1] = 0.5"), [], [[true, four]]],

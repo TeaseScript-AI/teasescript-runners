@@ -5,8 +5,8 @@ export const cases = (() => {
     cases.push({ name, files: [{ path: "main.tease", source: source + "\nexit\n" }] });
   const dynamic = "let r = [2.75, hostValue].last\n";
   for (const [container, type, init, read] of [
-    ["list", "number[]", "[7.25]", "xs.last"],
-    ["set", "number set", "set[7.25]", "xs.first"],
+    ["list", "list[number]", "[7.25]", "xs.last"],
+    ["set", "set[number]", "set[7.25]", "xs.first"],
   ]) {
     for (const written of [false, true])
       for (const mode of ["add", "addAll"]) {
@@ -32,11 +32,11 @@ export const cases = (() => {
       }
   }
   for (const [type, wrap, read] of [
-    ["number[]", (x) => `[${x}]`, "selected.last"],
-    ["number set", (x) => `set[${x}]`, "selected.first"],
-    ["number dict", (x) => `dict{oak: ${x}}`, 'selected["oak"]'],
-    ["number[][]", (x) => `[[${x}]]`, "selected.last.last"],
-    ["number[] dict", (x) => `dict{oak: [${x}]}`, 'selected["oak"].last'],
+    ["list[number]", (x) => `[${x}]`, "selected.last"],
+    ["set[number]", (x) => `set[${x}]`, "selected.first"],
+    ["dict[string, number]", (x) => `dict{oak: ${x}}`, 'selected["oak"]'],
+    ["list[list[number]]", (x) => `[[${x}]]`, "selected.last.last"],
+    ["dict[string, list[number]]", (x) => `dict{oak: [${x}]}`, 'selected["oak"].last'],
   ])
     for (const guard of [false, true])
       add(
@@ -45,9 +45,9 @@ export const cases = (() => {
           `let parcel = ${wrap("r")}\nfunction selectParcel(which): ${type} {\nif which == 0 {\n${guard ? "if r != null {\nreturn parcel\n}\n" : "return parcel\n"}}\nif which == 1 {\nreturn parcel\n}\nreturn parcel\n}\nlet selected = selectParcel(2)\nrepeat ${read} {}`,
       );
   for (const [source, type] of [
-    ['"wrong"', "integer[]"],
-    ['["wrong",hostValue].last', "integer[]"],
-    ["[null,hostValue].last", "number[]"],
+    ['"wrong"', "list[integer]"],
+    ['["wrong",hostValue].last', "list[integer]"],
+    ["[null,hostValue].last", "list[number]"],
   ])
     add(
       `A6/${source}`,
@@ -55,7 +55,7 @@ export const cases = (() => {
     );
   add(
     "A6/projected-string",
-    'let r = {n:"wrong"}\nlet xs: integer[] = [2]\nxs.add(r.n)\nxs.add(r.n)\nxs.add(r.n)\nrepeat xs.last {}',
+    'let r = {n:"wrong"}\nlet xs: list[integer] = [2]\nxs.add(r.n)\nxs.add(r.n)\nxs.add(r.n)\nrepeat xs.last {}',
   );
   add(
     "A6/mutual-copies",
@@ -91,7 +91,7 @@ export const cases = (() => {
         dynamic +
         "let a = r\nlet b = a\nlet c = b\nlet xs = [2.5]\nxs.add(a)\nxs.add(b)\nxs.add(c)\nrepeat xs.last {}",
       "written-domain":
-        "let raw = [hostValue]\nlet a: number[] = raw\nlet b: integer?[] = raw\nlet xs: number[] = [2.5]\nxs.addAll(a)\nxs.addAll(b)\nxs.addAll(a)\nxs.addAll(b)\nrepeat xs.last {}",
+        "let raw = [hostValue]\nlet a: list[number] = raw\nlet b: list[integer?] = raw\nlet xs: list[number] = [2.5]\nxs.addAll(a)\nxs.addAll(b)\nxs.addAll(a)\nxs.addAll(b)\nrepeat xs.last {}",
       "source-mutation":
         dynamic +
         "let xs = [2.5]\nxs.add(r)\nxs.add(r)\nr = 9.75\nxs.add(r)\nxs.add(r)\nrepeat xs.last {}",
@@ -100,7 +100,7 @@ export const cases = (() => {
         "let alias = r\nlet xs = [2.5]\nxs.add(r)\nxs.add(alias)\nalias = 9.75\nxs.add(r)\nxs.add(alias)\nxs.add(r)\nrepeat xs.last {}",
       "two-targets":
         dynamic +
-        "let xs = [2.5]\nlet ys: integer[] = [2]\nxs.add(r)\nys.add(r)\nxs.add(r)\nys.add(r)\nxs.add(r)\nys.add(r)\nrepeat xs.last {}\nrepeat ys.last {}",
+        "let xs = [2.5]\nlet ys: list[integer] = [2]\nxs.add(r)\nys.add(r)\nxs.add(r)\nys.add(r)\nxs.add(r)\nys.add(r)\nrepeat xs.last {}\nrepeat ys.last {}",
       "mixed-adds":
         dynamic +
         "let more = [r]\nlet xs = [2.5]\nxs.add(r)\nxs.addAll(more)\nxs.add(r)\nxs.addAll(more)\nxs.add(r)\nrepeat xs.last {}",
@@ -115,12 +115,12 @@ export const cases = (() => {
   add(
     "dict/whole-stores",
     dynamic +
-      'let parcel = dict{oak:r}\nlet xs: number dict = dict{oak:2.5}\nxs = parcel\nif r != null { xs = parcel }\nxs = parcel\nrepeat xs["oak"] {}',
+      'let parcel = dict{oak:r}\nlet xs: dict[string, number] = dict{oak:2.5}\nxs = parcel\nif r != null { xs = parcel }\nxs = parcel\nrepeat xs["oak"] {}',
   );
   add(
     "dict/value-stores",
     dynamic +
-      'let xs: number dict = dict{oak:2.5}\nxs["a"] = r\nif r != null { xs["b"] = r }\nxs["c"] = r\nrepeat xs["a"] {}',
+      'let xs: dict[string, number] = dict{oak:2.5}\nxs["a"] = r\nif r != null { xs["b"] = r }\nxs["c"] = r\nrepeat xs["a"] {}',
   );
   add(
     "whole/guarded-copy",
@@ -130,16 +130,16 @@ export const cases = (() => {
   add(
     "default/same-source",
     dynamic +
-      "let parcel = [r]\nlet xs: number[] = [3.5]\nxs = parcel.get(7, default: parcel)\nxs = parcel.get(8, default: parcel)\nxs = parcel.get(9, default: parcel)\nrepeat xs.last {}",
+      "let parcel = [r]\nlet xs: list[number] = [3.5]\nxs = parcel.get(7, default: parcel)\nxs = parcel.get(8, default: parcel)\nxs = parcel.get(9, default: parcel)\nrepeat xs.last {}",
   );
   add(
     "typed-return-null",
-    "let raw = [null,hostValue].last\nlet parcel = [raw]\nfunction selectParcel(which): integer?[] {\nif which == 0 { return parcel }\nif which == 1 { return parcel }\nreturn parcel\n}\nlet xs = selectParcel(2)\nxs = [null]\nrepeat xs.last {}",
+    "let raw = [null,hostValue].last\nlet parcel = [raw]\nfunction selectParcel(which): list[integer?] {\nif which == 0 { return parcel }\nif which == 1 { return parcel }\nreturn parcel\n}\nlet xs = selectParcel(2)\nxs = [null]\nrepeat xs.last {}",
   );
   add(
     "argument-sites",
     dynamic +
-      "let parcel = [r]\nfunction use(xs: integer[]) { repeat xs.last {} }\nuse(parcel)\nif r != null { use(parcel) }\nuse(parcel)",
+      "let parcel = [r]\nfunction use(xs: list[integer]) { repeat xs.last {} }\nuse(parcel)\nif r != null { use(parcel) }\nuse(parcel)",
   );
   return cases.map((c, i) => [c.name ?? c.id ?? String(i), c.files]);
 })();
@@ -157,5 +157,5 @@ export const recorded = {
     ],
   ],
   sources: 65,
-  sha256: "c403f4501ca5fa074d6e5d84fc520fedd90f33c98c0c9ae0b1b9007787ef7ad4",
+  sha256: "12a67def0eb6113ac6743ab331c02f491b77448f37783a2f642d9ff36716d5d5",
 };

@@ -536,7 +536,7 @@ function plainLiteral(value: Expression): boolean {
  * The first kind with an identity the written type of a read in a load's default or a saved value holds, else `null`:
  * over the value and its literal parts, each other part that reads a place with a written type and holds a collection,
  * by its written kinds at each element level (`levelWalk`). The read's own level is its narrowed value's (V30 §13),
- * which `sessionKind` reads: a `messageHandle?` holding `null` holds no handle; a `messageHandle[]` `[]` does.
+ * which `sessionKind` reads: a `messageHandle?` holding `null` holds no handle; a `list[messageHandle]` `[]` does.
  */
 function writtenKind(
   answers: Answers,

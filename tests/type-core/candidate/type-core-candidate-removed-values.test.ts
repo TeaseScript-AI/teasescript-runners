@@ -40,7 +40,7 @@ const ROWS: readonly Row[] = [
   // a later store of another kind the written element type takes is valid
   row(
     "a union dict's holder takes an integer",
-    'let d: (integer | string) dict = dict{ a: "x" } ¦ let v = @R ¦ v = 2 ¦ say "${v}"',
+    'let d: dict[string, integer | string] = dict{ a: "x" } ¦ let v = @R ¦ v = 2 ¦ say "${v}"',
     'd.remove("a")',
     'd["a"]',
   ),
@@ -71,7 +71,7 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "a union dict's holder after a store of the other member",
-    'let d: (integer | string) dict = dict{ a: "x" } ¦ d["a"] = 2 ¦ let v = @R ¦ v = "s" ¦ say "${v}"',
+    'let d: dict[string, integer | string] = dict{ a: "x" } ¦ d["a"] = 2 ¦ let v = @R ¦ v = "s" ¦ say "${v}"',
     'd.remove("a")',
     'd["a"]',
   ),
@@ -83,14 +83,14 @@ const ROWS: readonly Row[] = [
   ),
   row(
     "a holder in a function of a written parameter",
-    'function f(e: (integer | string) dict) { ¦ let v = @R ¦ v = 2 ¦ say "${v}" ¦ } ¦ f(dict{ a: "x" })',
+    'function f(e: dict[string, integer | string]) { ¦ let v = @R ¦ v = 2 ¦ say "${v}" ¦ } ¦ f(dict{ a: "x" })',
     'e.remove("a")',
     'e["a"]',
   ),
   // (a written integer list's holder widens to a number by its own store, V30 §12, #4262)
   row(
     "an integer list's holder widens to a number",
-    "let xs: integer[] = [1] ¦ let v = @R ¦ v = 2.5",
+    "let xs: list[integer] = [1] ¦ let v = @R ¦ v = 2.5",
     "xs.removeFirst()",
     "xs[0]",
   ),

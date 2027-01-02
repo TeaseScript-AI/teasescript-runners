@@ -148,7 +148,7 @@ test("closing exportText publishes its completion without a player transcript ev
 test("the text, title, and file name are evaluated once, in written order, and the text may be longer than an interaction's text", async () => {
   const long = "x".repeat(MAX_INTERACTION_AGGREGATE_UTF8_BYTES + 1);
   const { build, session } = started(
-    `let order: string[] = []\nfunction part(value: string): string {\n  order.add(value)\n  return value\n}\nlet count = 3\nexportText(part("data"), fileName: part("data.txt"), title: part("Title"))\nexportText("${long}", title: count)\nlet after = order\nexit`,
+    `let order: list[string] = []\nfunction part(value: string): string {\n  order.add(value)\n  return value\n}\nlet count = 3\nexportText(part("data"), fileName: part("data.txt"), title: part("Title"))\nexportText("${long}", title: count)\nlet after = order\nexit`,
   );
   assert.deepEqual(pendingExport(session).ui, {
     kind: "export",

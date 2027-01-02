@@ -163,7 +163,12 @@ export const cases = (() => {
           "let read=ys.first.f",
         ]);
       }
-  for (const domain of ["integer[]", "number[]", "(integer | string)[]", "integer?[]"])
+  for (const domain of [
+    "list[integer]",
+    "list[number]",
+    "list[integer | string]",
+    "list[integer?]",
+  ])
     for (const body of ["[1]", '["bad"]', "hostValue", "[1.5]"])
       for (const projected of [false, true]) {
         add(`written-${domain}-${body}-${projected}`, [
@@ -198,5 +203,5 @@ export const recorded = {
     ],
   ],
   sources: 148,
-  sha256: "4db1ec844f26bc74129bfc98e9faf71e29b204585d8b0377e754eea3aee2ffc1",
+  sha256: "8a71a275882de1182e40c300ffa5464c5ac6c5da4803288a27c4983585e7525c",
 };

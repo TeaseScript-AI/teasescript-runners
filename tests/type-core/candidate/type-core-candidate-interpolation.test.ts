@@ -92,7 +92,7 @@ test("a host list with an item `${…}` cannot show stops the run at its read, n
 // (C11's TSV042 for a list of objects a function returns: every kind its calls give offends, so the error stands over
 // all calls, #2768 comment 59200)
 test("a list of objects a function's transfer gives at `${…}` is V30's error there (#3144, #2768)", () => {
-  const source = 'function echo(x: object[]) {\n  return x\n}\nsay "${echo([{a: 1}])}"\nexit\n';
+  const source = 'function echo(x: list[object]) {\n  return x\n}\nsay "${echo([{a: 1}])}"\nexit\n';
   const answer = inBothOrders(() => {
     try {
       return sited(candidate(source));
@@ -101,5 +101,5 @@ test("a list of objects a function's transfer gives at `${…}` is V30's error t
       throw error;
     }
   });
-  assert.deepEqual(answer, ["error TSV042@49"]);
+  assert.deepEqual(answer, ["error TSV042@53"]);
 });

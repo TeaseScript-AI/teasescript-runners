@@ -85,7 +85,7 @@ test("the eligibility index makes each prefix key once, its shared build quadrat
     return builds;
   };
   const source = (depth: number) =>
-    `let typed:integer${"[]".repeat(depth)}=hostValue\nlet out=typed\nout=typed\nout=hostValue\nexit\n`;
+    `let typed:${"list[".repeat(depth)}integer${"]".repeat(depth)}=hostValue\nlet out=typed\nout=typed\nout=hostValue\nexit\n`;
   for (const mode of MODES.filter((each) => !each.unshared)) {
     const units = [16, 32, 64].map((depth) => {
       const request = coreRequest([{ path: "main.tease", source: source(depth) }], GLOBALS)!;
@@ -319,7 +319,7 @@ test("a group's missing writer is read once per class of alike reads, linear in 
 test("a read's signature cuts only its source's prefixes with definitions, tagged by depth: it parts two reads of one source exactly where every prefix's cut does (#1822)", () => {
   // (a typed k-deep literal read through a copy, as the set's `typed-literal-copy-read`: each read's class asks the
   // signature of its source, a deep key whose prefixes but one have no definition)
-  const head = "let typed:integer[][][][]=[[[[1]]]]\nlet out=typed";
+  const head = "let typed:list[list[list[list[integer]]]]=[[[[1]]]]\nlet out=typed";
   const read = (name: string) => `let ${name}=out[0][0][0][0]`;
   const programs = [
     [head, read("a"), read("b")],

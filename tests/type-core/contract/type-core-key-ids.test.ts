@@ -1077,7 +1077,7 @@ const COPYING_READS = [
   [", s: tag, l: items", "let xs = [0]\nxs.add(a0.q.f)\nxs.addAll(a0.q.l)"],
 ].map(
   ([fields, reads]) =>
-    `let seed: integer = 1\nlet tag = "t"\nlet items: integer[] = [1]\nlet root = {f: seed${fields}}\nlet a0 = {q: root}\n${reads}\nexit\n`,
+    `let seed: integer = 1\nlet tag = "t"\nlet items: list[integer] = [1]\nlet root = {f: seed${fields}}\nlet a0 = {q: root}\n${reads}\nexit\n`,
 );
 
 test("a record's steps leave it as an array only at the listed sites, each a charged copy (`toArray`), over the wrappers, the member chains to 16 levels and the family's copying reads in every mode", () => {

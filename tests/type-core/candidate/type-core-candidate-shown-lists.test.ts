@@ -40,23 +40,26 @@ const CLAIM: Readonly<Record<string, (t: string) => Member>> = {
     source: `${host(t)}say "\${([h, h])}"`,
     sites: [at("[h", 1), at(" h]", 1)],
   }),
-  held: (t) => ({ source: `${host(`(${t})[]`)}say "\${h}"`, sites: [at("${h}", 2)] }),
+  held: (t) => ({ source: `${host(`list[${t}]`)}say "\${h}"`, sites: [at("${h}", 2)] }),
   // (today reports a value that is no literal at the part's expression, its parentheses included)
   "held in parentheses": (t) => ({
-    source: `${host(`(${t})[]`)}say "\${(h)}"`,
+    source: `${host(`list[${t}]`)}say "\${(h)}"`,
     sites: [at("(h)")],
   }),
-  inner: (t) => ({ source: `${host(`(${t})[][]`)}say "\${h[0]}"`, sites: [at("h[0]")] }),
+  inner: (t) => ({ source: `${host(`list[list[${t}]]`)}say "\${h[0]}"`, sites: [at("h[0]")] }),
   inferred: (t) => ({ source: `${host(t)}let l = [h]\nsay "\${l}"`, sites: [at("${l}", 2)] }),
   fromJson: (t) => ({
-    source: `let s: string = hostValue\nlet h: (${t})[] = fromJson(s, default: [])\nsay "\${h}"`,
+    source: `let s: string = hostValue\nlet h: list[${t}] = fromJson(s, default: [])\nsay "\${h}"`,
     sites: [at("${h}", 2)],
   }),
   load: (t) => ({
-    source: `let h: (${t})[] = load("k", default: [])\nsay "\${h}"`,
+    source: `let h: list[${t}] = load("k", default: [])\nsay "\${h}"`,
     sites: [at("${h}", 2)],
   }),
-  "written empty": (t) => ({ source: `let h: (${t})[] = []\nsay "\${h}"`, sites: [at("${h}", 2)] }),
+  "written empty": (t) => ({
+    source: `let h: list[${t}] = []\nsay "\${h}"`,
+    sites: [at("${h}", 2)],
+  }),
 };
 
 /**
@@ -71,13 +74,14 @@ const PARTLY: Readonly<
     (t: string) => Member & { readonly code: string; readonly warnings: readonly string[] }
   >
 > = {
-  "optional element": (t) => mayBe(`${host(`(${t})?[]`)}say "\${h}"`, at("${h}", 2)),
-  "optional element in parentheses": (t) => mayBe(`${host(`(${t})?[]`)}say "\${(h)}"`, at("(h)")),
-  "optional list": (t) => mayBe(`${host(`(${t})[]?`)}say "\${h}"`, at("${h}", 2)),
+  "optional element": (t) => mayBe(`${host(`list[(${t})?]`)}say "\${h}"`, at("${h}", 2)),
+  "optional element in parentheses": (t) =>
+    mayBe(`${host(`list[(${t})?]`)}say "\${(h)}"`, at("(h)")),
+  "optional list": (t) => mayBe(`${host(`list[${t}]?`)}say "\${h}"`, at("${h}", 2)),
   "optional parameter": (t) =>
-    mayBe(`function show(h: (${t})?[]) {\n  say "\${h}"\n}\nshow(hostValue)`, at("${h}", 2)),
+    mayBe(`function show(h: list[(${t})?]) {\n  say "\${h}"\n}\nshow(hostValue)`, at("${h}", 2)),
   "optional inner": (t) =>
-    mayBe(`${host(`(${t})?[][]`)}say "\${(h[0])}"`, at("(h[0])"), [store, store, store]),
+    mayBe(`${host(`list[list[(${t})?]]`)}say "\${(h[0])}"`, at("(h[0])"), [store, store, store]),
   "inline optional": (t) => unshown(`${host(`(${t})?`)}say "\${[h]}"`, at("[h]", 1)),
   "inline optional first": (t) => unshown(`${host(`(${t})?`)}say "\${[h, null]}"`, at("[h", 1)),
   "inline optional last": (t) => unshown(`${host(`(${t})?`)}say "\${[null, h]}"`, at(" h]", 1)),
@@ -95,9 +99,9 @@ function unshown(source: string, site: readonly [string, number]) {
 
 /** A spelling of each written kind; one without fails the family, so a kind added to `VALUE_KINDS` cannot go untested. */
 const SPELLINGS: Partial<Record<ValueKind, string>> = {
-  list: "integer[]",
-  set: "integer set",
-  dict: "integer dict",
+  list: "list[integer]",
+  set: "set[integer]",
+  dict: "dict[string, integer]",
 };
 const KINDS = VALUE_KIND_NAMES.filter((kind) => VALUE_KINDS[kind].written && kind !== "null");
 const spelled = (kind: ValueKind): string => SPELLINGS[kind] ?? kind;
@@ -219,7 +223,7 @@ type Decided = "plan" | Sited | { readonly refused: string; readonly at: At; rea
 const DECIDING: readonly (readonly [string, string, Decided])[] = [
   [
     "early exit keeps proof",
-    'let h: object[]? = hostValue\nif h == null { exit }\nsay "${h}"',
+    'let h: list[object]? = hostValue\nif h == null { exit }\nsay "${h}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -228,7 +232,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "parentheses keep proof",
-    'let h: object[]? = hostValue\nif (h) != null { say "${(( h ))}" }',
+    'let h: list[object]? = hostValue\nif (h) != null { say "${(( h ))}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["(( h ))", 1],
@@ -237,7 +241,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "branch join loses proof",
-    'let h: object[]? = hostValue\nif h != null { say "present" }\nsay "${h}"',
+    'let h: list[object]? = hostValue\nif h != null { say "present" }\nsay "${h}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -246,7 +250,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "whole store loses proof",
-    'let h: object[]? = hostValue\nif h != null {\n  h = hostValue\n  say "${h}"\n}',
+    'let h: list[object]? = hostValue\nif h != null {\n  h = hostValue\n  say "${h}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -255,7 +259,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "wrong binding has no proof",
-    'let h: object[]? = hostValue\nlet other: object[]? = hostValue\nif other != null { say "${h}" }',
+    'let h: list[object]? = hostValue\nlet other: list[object]? = hostValue\nif other != null { say "${h}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -264,7 +268,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "fixed index keeps proof",
-    'let xs: object[]?[] = hostValue\nif xs[0] != null { say "${xs[0]}" }',
+    'let xs: list[list[object]?] = hostValue\nif xs[0] != null { say "${xs[0]}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["xs[0]", 1],
@@ -273,7 +277,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "unrelated index write keeps proof",
-    'let xs: object[]?[] = hostValue\nif xs[0] != null {\n  xs[1] = null\n  say "${xs[0]}"\n}',
+    'let xs: list[list[object]?] = hostValue\nif xs[0] != null {\n  xs[1] = null\n  say "${xs[0]}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["xs[0]", 1],
@@ -282,7 +286,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "index variable write loses proof",
-    'let xs: object[]?[] = hostValue\nlet i: integer = 0\nif xs[i] != null {\n  i = 1\n  say "${xs[i]}"\n}',
+    'let xs: list[list[object]?] = hostValue\nlet i: integer = 0\nif xs[i] != null {\n  i = 1\n  say "${xs[i]}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["xs[i]", 1],
@@ -291,7 +295,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "computed index has no stable proof",
-    'let xs: object[]?[] = hostValue\nlet i: integer = 0\nif xs[i + 1] != null { say "${xs[i + 1]}" }',
+    'let xs: list[list[object]?] = hostValue\nlet i: integer = 0\nif xs[i + 1] != null { say "${xs[i + 1]}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["xs[i + 1]", 1],
@@ -300,7 +304,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "narrow the element, not just outer null",
-    'let h: object?[]? = hostValue\nif h != null { say "${h}" }',
+    'let h: list[object?]? = hostValue\nif h != null { say "${h}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -309,7 +313,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "type test removes optional elements",
-    'let h: integer[]?[] = hostValue\nif h is integer[][] { say "${h}" }',
+    'let h: list[list[integer]?] = hostValue\nif h is list[list[integer]] { say "${h}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -318,7 +322,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "held list with nested typed dict union",
-    'let h: ((string | integer) dict)?[] = hostValue\nsay "${h}"',
+    'let h: list[(dict[string, string | integer])?] = hostValue\nsay "${h}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -327,7 +331,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "held list with mixed nested collections",
-    'let h: (integer?[] dict set)?[] = hostValue\nsay "${h}"',
+    'let h: list[(set[dict[string, list[integer?]]])?] = hostValue\nsay "${h}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -336,7 +340,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "held list with bare nested collection",
-    'let h: list?[] = hostValue\nsay "${h}"',
+    'let h: list[list?] = hostValue\nsay "${h}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -345,7 +349,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "root optional collection under flat parentheses",
-    'let h: object[]? = hostValue\nsay "${( h )}"',
+    'let h: list[object]? = hostValue\nsay "${( h )}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["( h )", 1],
@@ -354,7 +358,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "root optional collection under nested parentheses",
-    'let h: object[]? = hostValue\nsay "${( (h) )}"',
+    'let h: list[object]? = hostValue\nsay "${( (h) )}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["( (h) )", 1],
@@ -363,7 +367,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "root optional collection with comment in group",
-    'let h: object[]? = hostValue\nsay "${( /* choices */ h )}"',
+    'let h: list[object]? = hostValue\nsay "${( /* choices */ h )}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["( /* choices */ h )", 1],
@@ -372,14 +376,18 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "nested optional from typed literal null",
-    'let h: object?[] = [null]\nsay "${h}"',
+    'let h: list[object?] = [null]\nsay "${h}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
       c11: [["partly", "h", 1]],
     },
   ],
-  ["guarded shown control", 'let h: string[]? = hostValue\nif h != null { say "${h}" }', "plan"],
+  [
+    "guarded shown control",
+    'let h: list[string]? = hostValue\nif h != null { say "${h}" }',
+    "plan",
+  ],
   ["unknown shown control", 'let h = [hostValue]\nsay "${h}"', "plan"],
   [
     "open beside unshown",
@@ -392,7 +400,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "transfer gate control",
-    'function show(h: object?[]) { say "${h}" }\nshow(hostValue)',
+    'function show(h: list[object?]) { say "${h}" }\nshow(hostValue)',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -401,7 +409,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "null-only type test screen control",
-    'let h: object?[] = hostValue\nif h is null[] { say "${h}" }',
+    'let h: list[object?] = hostValue\nif h is list[null] { say "${h}" }',
     { refused: "this written type", at: ["null", 0], c11: [] },
   ],
   [
@@ -411,7 +419,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "whole type test allows only null in else",
-    'let h: object[]? = hostValue\nif h is not object[] { say "${h}" }',
+    'let h: list[object]? = hostValue\nif h is not list[object] { say "${h}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -420,7 +428,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "element type test cannot exclude mixed lists",
-    'let h: object?[] = hostValue\nif h is not object[] { say "${h}" }',
+    'let h: list[object?] = hostValue\nif h is not list[object] { say "${h}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -429,7 +437,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "typed copy inside its source guard",
-    'let h: object[]? = hostValue\nif h != null {\n  let copy: object[]? = h\n  say "${(copy)}"\n}',
+    'let h: list[object]? = hostValue\nif h != null {\n  let copy: list[object]? = h\n  say "${(copy)}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["(copy)", 1],
@@ -438,7 +446,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "dict values with shown and unshown elements",
-    'let d: (string | object) dict = hostValue\nsay "${d.values}"',
+    'let d: dict[string, string | object] = hostValue\nsay "${d.values}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["d.values", 1],
@@ -447,7 +455,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "dict lookup inside a literal with shown and unshown kinds",
-    'let d: (string | object) dict = hostValue\nsay "${[d["key"]]}"',
+    'let d: dict[string, string | object] = hostValue\nsay "${[d["key"]]}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ['d["key"]', 1],
@@ -456,7 +464,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "inline nested collection obtained from dict lookup",
-    'let d: integer[]? dict = hostValue\nsay "${[d["key"]]}"',
+    'let d: dict[string, list[integer]?] = hostValue\nsay "${[d["key"]]}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ['d["key"]', 1],
@@ -465,7 +473,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "held list with spoken numbers and objects derived from dict",
-    'let d: (integer | object) dict = hostValue\nlet xs = d.values\nsay "${xs}"',
+    'let d: dict[string, integer | object] = hostValue\nlet xs = d.values\nsay "${xs}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["xs", 1],
@@ -474,7 +482,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "dict values with two shown kinds",
-    'let d: (string | integer | object) dict = hostValue\nsay "${d.values}"',
+    'let d: dict[string, string | integer | object] = hostValue\nsay "${d.values}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["d.values", 1],
@@ -483,12 +491,12 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "whole bare-list test allows only null in negative branch",
-    'let h: object[]? = hostValue\nif h is not list { say "${h}" }',
+    'let h: list[object]? = hostValue\nif h is not list { say "${h}" }',
     "plan",
   ],
   [
     "same typed list in positive and negative branches",
-    'let h: object[]? = hostValue\nif h is object[] {\n  say "${h}"\n} else {\n  say "${h}"\n}',
+    'let h: list[object]? = hostValue\nif h is list[object] {\n  say "${h}"\n} else {\n  say "${h}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -500,7 +508,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "same typed list in negative branch after early exit",
-    'let h: object[]? = hostValue\nif h is object[] { exit }\nsay "${h}"',
+    'let h: list[object]? = hostValue\nif h is list[object] { exit }\nsay "${h}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -509,22 +517,22 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "explicit equality to null remains a control",
-    'let h: object[]? = hostValue\nif h == null { say "${h}" }',
+    'let h: list[object]? = hostValue\nif h == null { say "${h}" }',
     "plan",
   ],
   [
     "literal decisive bare test",
-    'let h: object[]? = hostValue\nif h is not list { say "${[(h)]}" }',
+    'let h: list[object]? = hostValue\nif h is not list { say "${[(h)]}" }',
     "plan",
   ],
   [
     "same fixed cell",
-    'let xs: object[]?[] = hostValue\nif xs[0] is not list { say "${[xs[0]]}" }',
+    'let xs: list[list[object]?] = hostValue\nif xs[0] is not list { say "${[xs[0]]}" }',
     "plan",
   ],
   [
     "different fixed cell",
-    'let xs: object[]?[] = hostValue\nif xs[0] is not list { say "${[xs[1]]}" }',
+    'let xs: list[list[object]?] = hostValue\nif xs[0] is not list { say "${[xs[1]]}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["xs[1]", 1],
@@ -533,12 +541,12 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "same stable key",
-    'let d: object[]? dict = hostValue\nif d["a"] is not list { say "${[d["a"]]}" }',
+    'let d: dict[string, list[object]?] = hostValue\nif d["a"] is not list { say "${[d["a"]]}" }',
     "plan",
   ],
   [
     "different stable key",
-    'let d: object[]? dict = hostValue\nif d["a"] is not list { say "${[d["b"]]}" }',
+    'let d: dict[string, list[object]?] = hostValue\nif d["a"] is not list { say "${[d["b"]]}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ['d["b"]', 1],
@@ -547,7 +555,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "fresh store, known list",
-    'let h: object[]? = hostValue\nif h is not list {\n  h = [{n: 1}]\nsay "${[h]}"\n}',
+    'let h: list[object]? = hostValue\nif h is not list {\n  h = [{n: 1}]\nsay "${[h]}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -556,7 +564,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "fresh store, different optional cell",
-    'let xs: object[]?[] = hostValue\nlet h: object[]? = xs[0]\nif h is not list {\n  h = xs[1]\nsay "${[h]}"\n}',
+    'let xs: list[list[object]?] = hostValue\nlet h: list[object]? = xs[0]\nif h is not list {\n  h = xs[1]\nsay "${[h]}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -565,7 +573,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "fresh host store",
-    'let h: object[]? = hostValue\nif h is not list {\n  h = hostValue\nsay "${[h]}"\n}',
+    'let h: list[object]? = hostValue\nif h is not list {\n  h = hostValue\nsay "${[h]}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -574,7 +582,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "same input, guard and join",
-    'let h: object[]? = hostValue\nif h is not list { say "skip" }\nsay "${h}"',
+    'let h: list[object]? = hostValue\nif h is not list { say "skip" }\nsay "${h}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -583,7 +591,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "fixed projection from a temporary with guard",
-    'let h: object[]? = hostValue\nif h is not list { say "${[[h]][0]}" }',
+    'let h: list[object]? = hostValue\nif h is not list { say "${[[h]][0]}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["[[h]][0]", 1],
@@ -592,7 +600,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "fixed projection from a temporary without guard",
-    'let h: object[]? = hostValue\nsay "${[[h]][0]}"',
+    'let h: list[object]? = hostValue\nsay "${[[h]][0]}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["[[h]][0]", 1],
@@ -601,7 +609,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "nested list is an unshown selected value",
-    'let h: object[]? = hostValue\nif h is not list { say "${[[h]]}" }',
+    'let h: list[object]? = hostValue\nif h is not list { say "${[[h]]}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["[h]", 1],
@@ -610,7 +618,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "fallback with guard",
-    'let h: object[]? = hostValue\nif h is not list { say "${[(h otherwise null)]}" }',
+    'let h: list[object]? = hostValue\nif h is not list { say "${[(h otherwise null)]}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["(h otherwise null)", 1],
@@ -619,7 +627,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "fallback without guard",
-    'let h: object[]? = hostValue\nsay "${[(h otherwise null)]}"',
+    'let h: list[object]? = hostValue\nsay "${[(h otherwise null)]}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["(h otherwise null)", 1],
@@ -628,7 +636,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "inferred list with guarded producer",
-    'let h: object[]? = hostValue\nif h is not list {\n  let saved = [h]\nsay "${saved}"\n}',
+    'let h: list[object]? = hostValue\nif h is not list {\n  let saved = [h]\nsay "${saved}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["saved", 1],
@@ -637,7 +645,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "inferred list after replacing guarded producer",
-    'let h: object[]? = hostValue\nif h is not list {\n  let saved = [h]\n  h = [{n: 1}]\nsay "${saved}"\n}',
+    'let h: list[object]? = hostValue\nif h is not list {\n  let saved = [h]\n  h = [{n: 1}]\nsay "${saved}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["saved", 1],
@@ -646,7 +654,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "inferred list with unrelated condition",
-    'let h: object[]? = hostValue\nlet flag: boolean = true\nif flag {\n  let saved = [h]\nsay "${saved}"\n}',
+    'let h: list[object]? = hostValue\nlet flag: boolean = true\nif flag {\n  let saved = [h]\nsay "${saved}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["saved", 1],
@@ -655,7 +663,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "view under unrelated condition",
-    'let d: (string | object) dict = hostValue\nlet flag: boolean = true\nif flag { say "${d.values}" }',
+    'let d: dict[string, string | object] = hostValue\nlet flag: boolean = true\nif flag { say "${d.values}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["d.values", 1],
@@ -664,7 +672,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "view under bare dict test",
-    'let d: (string | object) dict = hostValue\nif d is dict { say "${d.values}" }',
+    'let d: dict[string, string | object] = hostValue\nif d is dict { say "${d.values}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["d.values", 1],
@@ -673,7 +681,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "view under positive parameterized test",
-    'let d: (string | object) dict = hostValue\nif d is string dict { say "${d.values}" }',
+    'let d: dict[string, string | object] = hostValue\nif d is dict[string, string] { say "${d.values}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["d.values", 1],
@@ -682,7 +690,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "view under negative parameterized test",
-    'let d: (string | object) dict = hostValue\nif d is not string dict { say "${d.values}" }',
+    'let d: dict[string, string | object] = hostValue\nif d is not dict[string, string] { say "${d.values}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["d.values", 1],
@@ -691,7 +699,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "stored view under bare dict test",
-    'let d: (string | object) dict = hostValue\nif d is dict {\n  let saved = d.values\nsay "${saved}"\n}',
+    'let d: dict[string, string | object] = hostValue\nif d is dict {\n  let saved = d.values\nsay "${saved}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["saved", 1],
@@ -700,7 +708,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "stored view under positive parameterized test",
-    'let d: (string | object) dict = hostValue\nif d is string dict {\n  let saved = d.values\nsay "${saved}"\n}',
+    'let d: dict[string, string | object] = hostValue\nif d is dict[string, string] {\n  let saved = d.values\nsay "${saved}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["saved", 1],
@@ -709,7 +717,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "nonoptional list negative parameterized test",
-    'let h: object[] = hostValue\nif h is not object[] { say "${h}" }',
+    'let h: list[object] = hostValue\nif h is not list[object] { say "${h}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -718,7 +726,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "collection proof supplies elements",
-    'let h: object?[] = hostValue\nif h is object[] { say "${h}" }',
+    'let h: list[object?] = hostValue\nif h is list[object] { say "${h}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -727,7 +735,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "held distinct stable projection",
-    'let xs: object[]?[] = hostValue\nif xs[0] is not list { say "${(xs[1])}" }',
+    'let xs: list[list[object]?] = hostValue\nif xs[0] is not list { say "${(xs[1])}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["(xs[1])", 1],
@@ -736,7 +744,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "literal scalar whose list query is skipped",
-    'let d: (string | object) dict = hostValue\nif d["a"] is not object { say "${[d["a"]]}" }',
+    'let d: dict[string, string | object] = hostValue\nif d["a"] is not object { say "${[d["a"]]}" }',
     "plan",
   ],
   [
@@ -746,7 +754,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "view after replacing guarded receiver",
-    'let d: (string | object) dict = hostValue\nif d is string dict {\n  d = dict{a: {n: 1}}\nsay "${d.values}"\n}',
+    'let d: dict[string, string | object] = hostValue\nif d is dict[string, string] {\n  d = dict{a: {n: 1}}\nsay "${d.values}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["d.values", 1],
@@ -755,7 +763,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "typed optional holder of guarded fallback",
-    'let h: object[]? = hostValue\nif h is not list {\n  let saved: object[]? = (h otherwise null)\nsay "${saved}"\n}',
+    'let h: list[object]? = hostValue\nif h is not list {\n  let saved: list[object]? = (h otherwise null)\nsay "${saved}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["saved", 1],
@@ -764,7 +772,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "inferred optional holder of guarded fallback",
-    'let h: object[]? = hostValue\nif h is not list {\n  let saved = (h otherwise null)\nsay "${saved}"\n}',
+    'let h: list[object]? = hostValue\nif h is not list {\n  let saved = (h otherwise null)\nsay "${saved}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["saved", 1],
@@ -773,7 +781,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "same cell replacement drops exact exclusion",
-    'let xs: object[]?[] = hostValue\nif xs[0] is not list {\n  xs[0] = [{n: 1}]\nsay "${[xs[0]]}"\n}',
+    'let xs: list[list[object]?] = hostValue\nif xs[0] is not list {\n  xs[0] = [{n: 1}]\nsay "${[xs[0]]}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["xs[0]", 1],
@@ -782,7 +790,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "conjoined outer mask and unresolved exclusion",
-    'let h: object[]? = hostValue\nif h is list and h is not object[] { say "${h}" }',
+    'let h: list[object]? = hostValue\nif h is list and h is not list[object] { say "${h}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -791,7 +799,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "conjoined outer mask and a reachable unshown list",
-    'let h: object[]? = hostValue\nif h is list and h is not string[] { say "${h}" }',
+    'let h: list[object]? = hostValue\nif h is list and h is not list[string] { say "${h}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -800,7 +808,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "outer null comparison and unresolved exclusion",
-    'let h: object[]? = hostValue\nif h != null and h is not object[] { say "${h}" }',
+    'let h: list[object]? = hostValue\nif h != null and h is not list[object] { say "${h}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -809,7 +817,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "unresolved exclusion before outer null comparison",
-    'let h: object[]? = hostValue\nif h is not object[] and h != null { say "${h}" }',
+    'let h: list[object]? = hostValue\nif h is not list[object] and h != null { say "${h}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -818,7 +826,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "conjoined proof at scalar cell",
-    'let d: (string | object) dict = hostValue\nif d["a"] is string and d["a"] is not object { say "${[d["a"]]}" }',
+    'let d: dict[string, string | object] = hostValue\nif d["a"] is string and d["a"] is not object { say "${[d["a"]]}" }',
     {
       refused: "a literal cell whose complete type is not established",
       at: ['d["a"]', 1],
@@ -827,7 +835,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "guarded return supplies a selected value",
-    'function pick(h: object[]?) {\n  if h is not list { return h }\n  return null\n}\nsay "${[pick(hostValue)]}"',
+    'function pick(h: list[object]?) {\n  if h is not list { return h }\n  return null\n}\nsay "${[pick(hostValue)]}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["pick(hostValue)", 1],
@@ -836,7 +844,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "written alias of derived root with surviving proof",
-    'let h: object[]? = hostValue\nif h is not list {\n  let saved: object[]? = [[h]][0][0]\nsay "${saved}"\n}',
+    'let h: list[object]? = hostValue\nif h is not list {\n  let saved: list[object]? = [[h]][0][0]\nsay "${saved}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["saved", 1],
@@ -845,7 +853,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "computed index tests a path candidate cannot name",
-    'let xs: object[]?[] = hostValue\nlet i: integer = 0\nif xs[i + 1] is not list { say "${[xs[i + 1]]}" }',
+    'let xs: list[list[object]?] = hostValue\nlet i: integer = 0\nif xs[i + 1] is not list { say "${[xs[i + 1]]}" }',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["xs[i + 1]", 1],
@@ -854,7 +862,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "conditional copy of a decisive source, held",
-    'let x: object[]? = hostValue\nlet b: boolean = hostValue\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n  say "${y}"\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = hostValue\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n  say "${y}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -863,7 +871,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "conditional copy of a decisive source, literal",
-    'let x: object[]? = hostValue\nlet b: boolean = hostValue\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n  say "${[y]}"\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = hostValue\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n  say "${[y]}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -872,7 +880,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "copy or null on both branches",
-    'let x: object[]? = hostValue\nlet b: boolean = hostValue\nif x is not list {\n  let y: object[]? = [{n: 1}]\n  if b { y = x } else { y = null }\n  say "${y}"\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = hostValue\nif x is not list {\n  let y: list[object]? = [{n: 1}]\n  if b { y = x } else { y = null }\n  say "${y}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -881,7 +889,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "conditional store of external data",
-    'let x: object[]? = hostValue\nlet b: boolean = hostValue\nlet y: object[]? = null\nif b { y = x }\nsay "${y}"',
+    'let x: list[object]? = hostValue\nlet b: boolean = hostValue\nlet y: list[object]? = null\nif b { y = x }\nsay "${y}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -890,7 +898,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "view whose known entry comes later in the written order",
-    'let d: (string | object | range) dict = dict{a: 1..3}\nsay "${d.values}"',
+    'let d: dict[string, string | object | range] = dict{a: 1..3}\nsay "${d.values}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["d.values", 1],
@@ -899,7 +907,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "stored view whose known entry comes later in the written order",
-    'let d: (string | object | range) dict = dict{a: 1..3}\nlet v = d.values\nsay "${v}"',
+    'let d: dict[string, string | object | range] = dict{a: 1..3}\nlet v = d.values\nsay "${v}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["v", 1],
@@ -908,7 +916,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "copy/held/no part",
-    'let x: object[]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n    say "${y}"\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n    say "${y}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -917,7 +925,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "copy/held/negative string",
-    'let x: object[]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n  if y is not string {\n    say "${y}"\n  }\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n  if y is not string {\n    say "${y}"\n  }\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -926,7 +934,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "copy/held/exactly written type",
-    'let x: object[]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n  if y is object[]? {\n    say "${y}"\n  }\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n  if y is list[object]? {\n    say "${y}"\n  }\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -935,7 +943,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "copy/held/nonnull",
-    'let x: object[]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n  if y != null {\n    say "${y}"\n  }\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n  if y != null {\n    say "${y}"\n  }\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -944,12 +952,12 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "copy/held/null",
-    'let x: object[]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n  if y == null {\n    say "${y}"\n  }\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n  if y == null {\n    say "${y}"\n  }\n}',
     "plan",
   ],
   [
     "copy/literal/no part",
-    'let x: object[]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n    say "${[y]}"\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n    say "${[y]}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -958,7 +966,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "copy/literal/negative string",
-    'let x: object[]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n  if y is not string {\n    say "${[y]}"\n  }\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n  if y is not string {\n    say "${[y]}"\n  }\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -967,7 +975,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "copy/literal/exactly written type",
-    'let x: object[]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n  if y is object[]? {\n    say "${[y]}"\n  }\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n  if y is list[object]? {\n    say "${[y]}"\n  }\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -976,7 +984,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "copy/literal/nonnull",
-    'let x: object[]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n  if y != null {\n    say "${[y]}"\n  }\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n  if y != null {\n    say "${[y]}"\n  }\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["y", 1],
@@ -985,12 +993,12 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "copy/literal/null",
-    'let x: object[]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: object[]? = null\n  if b { y = x }\n  if y == null {\n    say "${[y]}"\n  }\n}',
+    'let x: list[object]? = hostValue\nlet b: boolean = true\nif x is not list {\n  let y: list[object]? = null\n  if b { y = x }\n  if y == null {\n    say "${[y]}"\n  }\n}',
     { refused: "a literal cell whose complete type is not established", at: ["y", 1], c11: [] },
   ],
   [
     "dict view with 1 object properties named values",
-    'let d: (string | object) dict = dict{a: "yes"}\nlet o = {values: d}\nsay "${o.values.values}"',
+    'let d: dict[string, string | object] = dict{a: "yes"}\nlet o = {values: d}\nsay "${o.values.values}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["o.values.values", 1],
@@ -999,7 +1007,7 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
   ],
   [
     "dict view with 5 object properties named values",
-    'let d: (string | object) dict = dict{a: "yes"}\nlet o = {values: {values: {values: {values: {values: d}}}}}\nsay "${o.values.values.values.values.values.values}"',
+    'let d: dict[string, string | object] = dict{a: "yes"}\nlet o = {values: {values: {values: {values: {values: d}}}}}\nsay "${o.values.values.values.values.values.values}"',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["o.values.values.values.values.values.values", 1],
@@ -1012,10 +1020,14 @@ const DECIDING: readonly (readonly [string, string, Decided])[] = [
     "plan",
   ],
   ['control: let e: object? = null say "${[e]}"', 'let e: object? = null\nsay "${[e]}"', "plan"],
-  ['control: let h: object[]? = null say "${h}"', 'let h: object[]? = null\nsay "${h}"', "plan"],
   [
-    'narrowed: let h: object[]? = hostValue if h != null { say "${h}" }',
-    'let h: object[]? = hostValue\nif h != null {\n  say "${h}"\n}',
+    'control: let h: list[object]? = null say "${h}"',
+    'let h: list[object]? = null\nsay "${h}"',
+    "plan",
+  ],
+  [
+    'narrowed: let h: list[object]? = hostValue if h != null { say "${h}" }',
+    'let h: list[object]? = hostValue\nif h != null {\n  say "${h}"\n}',
     {
       refused: "a list at ${…} of which only some kinds can be shown",
       at: ["h", 1],
@@ -1077,7 +1089,7 @@ test("the deciding sources get their answers at each occurrence in both orders (
 /** Round 3's chain of object properties named `values` (comment 61966): each step is walked as a dict's view would be. */
 test("a dict's view read through eight object properties named `values` plans (#5107)", () => {
   const source = [
-    'let d: (string | object) dict = dict{a: "yes"}',
+    'let d: dict[string, string | object] = dict{a: "yes"}',
     "let o0 = d",
     ...Array.from({ length: 8 }, (_, i) => `let o${i + 1} = {values: o${i}}`),
     `say "\${o8${".values".repeat(9)}}"`,
@@ -1101,25 +1113,25 @@ const TESTED = (test: string) => (say: string) => `  let y = x\n  if ${test} { $
  * such read is refused by #5107's name, whether today's checker reports one there or not (#5134, #5140).
  */
 const UNPROVED: readonly string[] = [
-  'let h: object[] = hostValue\nif h is not object[] { say "${h}" }',
-  'let h: object[] = hostValue\nif h is not object[] { say "${[h]}" }',
-  'let h: object?[] = hostValue\nif h is not object[] { say "${[h]}" }',
-  'let h: object[]? = hostValue\nif h is list and h is not object[] { say "${h}" }',
-  'let h: object[]? = hostValue\nif h is list and h is not string[] { say "${h}" }',
-  ...copied("object[]", "x is not object[]", COPY),
-  ...copied("object[]", "x is list and x is not object[]", COPY),
-  copied("object[]", "x is not object[]", TESTED("y is list"))[0]!,
-  ...copied("object[]", "x is not object[]", TESTED("y is not string")),
-  ...copied("object[]", "x is not object[]", SECOND),
-  'let x: object[] = hostValue\nif x is not object[]? { say "${x}" }',
-  'let x: object[] = hostValue\nif x is not object[]? { say "${[x]}" }',
-  ...copied("object[]", "x is not object[]?", SECOND),
-  'let x: object?[]? = hostValue\nif x == null {\n  let y = x otherwise [null]\n  say "${y}"\n}',
-  'let x: object?[]? = hostValue\nwhile x is not list {\n  let y = x otherwise [null]\n  say "${y}"\n  break\n}',
-  'let c: string?[] = hostValue\nif c[0] is object[] { say "${[c[0]]}" }',
-  'let c: string?[] = hostValue\nif c[0] is object { say "${[c[0]]}" }',
-  'let v: string? = hostValue\nlet c = { cell: v }\nif c.cell is object[] { say "${[c.cell]}" }',
-  'let c: string? dict = hostValue\nif c["key"] is object[] { say "${[c["key"]]}" }',
+  'let h: list[object] = hostValue\nif h is not list[object] { say "${h}" }',
+  'let h: list[object] = hostValue\nif h is not list[object] { say "${[h]}" }',
+  'let h: list[object?] = hostValue\nif h is not list[object] { say "${[h]}" }',
+  'let h: list[object]? = hostValue\nif h is list and h is not list[object] { say "${h}" }',
+  'let h: list[object]? = hostValue\nif h is list and h is not list[string] { say "${h}" }',
+  ...copied("list[object]", "x is not list[object]", COPY),
+  ...copied("list[object]", "x is list and x is not list[object]", COPY),
+  copied("list[object]", "x is not list[object]", TESTED("y is list"))[0]!,
+  ...copied("list[object]", "x is not list[object]", TESTED("y is not string")),
+  ...copied("list[object]", "x is not list[object]", SECOND),
+  'let x: list[object] = hostValue\nif x is not list[object]? { say "${x}" }',
+  'let x: list[object] = hostValue\nif x is not list[object]? { say "${[x]}" }',
+  ...copied("list[object]", "x is not list[object]?", SECOND),
+  'let x: list[object?]? = hostValue\nif x == null {\n  let y = x otherwise [null]\n  say "${y}"\n}',
+  'let x: list[object?]? = hostValue\nwhile x is not list {\n  let y = x otherwise [null]\n  say "${y}"\n  break\n}',
+  'let c: list[string?] = hostValue\nif c[0] is list[object] { say "${[c[0]]}" }',
+  'let c: list[string?] = hostValue\nif c[0] is object { say "${[c[0]]}" }',
+  'let v: string? = hostValue\nlet c = { cell: v }\nif c.cell is list[object] { say "${[c.cell]}" }',
+  'let c: dict[string, string?] = hostValue\nif c["key"] is list[object] { say "${[c["key"]]}" }',
 ];
 
 test("a list of kinds `${…}` cannot show, in a program that makes a type or null test, is refused by #5107's name (#3144)", () => {
@@ -1139,8 +1151,8 @@ test("a list of kinds `${…}` cannot show, in a program that makes a type or nu
  * an unknown value or of one that cannot hold a list too; a condition that tests neither type nor null leaves TSV042.
  */
 test("a type or null test refuses a list `${…}` cannot show from anywhere in the program (#3144)", () => {
-  const read = 'let h: object[] = hostValue\nsay "${h}"\n';
-  const check = 'function check(k: object[]) {\n  if k is not object[] { say "k" }\n}\n';
+  const read = 'let h: list[object] = hostValue\nsay "${h}"\n';
+  const check = 'function check(k: list[object]) {\n  if k is not list[object] { say "k" }\n}\n';
   const control = `${read}let n = 0\nif n > 0 { say "n" }\nexit\n`;
   const refused = "a list at ${…} of which only some kinds can be shown";
   const answer = (files: readonly string[]) =>
@@ -1157,11 +1169,14 @@ test("a type or null test refuses a list `${…}` cannot show from anywhere in t
       }
     });
   const projects: readonly (readonly [readonly string[], string | readonly string[]])[] = [
-    [[`${read}let k: object[] = hostValue\nif k is not object[] { say "k" }\nexit\n`], refused],
-    [[`${read}let k: object[] = hostValue\nwhile k is object[] { exit }\nexit\n`], refused],
+    [
+      [`${read}let k: list[object] = hostValue\nif k is not list[object] { say "k" }\nexit\n`],
+      refused,
+    ],
+    [[`${read}let k: list[object] = hostValue\nwhile k is list[object] { exit }\nexit\n`], refused],
     [
       [
-        `${read}let k: object[] = hostValue\nlet n = 0\nwhile n > 0 or k is object[] { exit }\nexit\n`,
+        `${read}let k: list[object] = hostValue\nlet n = 0\nwhile n > 0 or k is list[object] { exit }\nexit\n`,
       ],
       refused,
     ],
@@ -1169,9 +1184,9 @@ test("a type or null test refuses a list `${…}` cannot show from anywhere in t
     [[`${check}${read}check(h)\nexit\n`], refused],
     [[`${check}${read}exit\n`], refused],
     [[`${read}exit\n`, check], refused],
-    [[`${read}let k: object[]? = hostValue\nif k != null { say "k" }\nexit\n`], refused],
+    [[`${read}let k: list[object]? = hostValue\nif k != null { say "k" }\nexit\n`], refused],
     [[`${read}let k: string? = hostValue\nif k != null { say "k" }\nexit\n`], refused],
-    [[`${read}let e: object?[] = hostValue\nif e[0] != null { say "e" }\nexit\n`], refused],
+    [[`${read}let e: list[object?] = hostValue\nif e[0] != null { say "e" }\nexit\n`], refused],
     [[control], errors(sited(compileSource(control, OPTIONS)))],
   ];
   const wrong = projects.filter(

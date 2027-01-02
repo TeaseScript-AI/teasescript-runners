@@ -24,7 +24,7 @@ const WIDE_FAMILIES = [
 const FIXED_FAMILIES = [
   ["any", "object", () => "{open:null,bad:0}"],
   ["nullable-list", "object", () => "{xs:[null,[0]],bad:0}"],
-  ["object-list", "object[]", () => "[{score:0}]"],
+  ["object-list", "list[object]", () => "[{score:0}]"],
 ];
 // each default read by fromJson or loaded
 const fallbacks = (families, widths) =>
@@ -64,5 +64,5 @@ export const recorded = {
     ],
   ],
   sources: 54,
-  sha256: "81c0675a12633f21c27c452db5edb37a933bcac5c5b79307e61eb89607c92393",
+  sha256: "6f22a69b6464ee40381766bba6857eab1ae1d97e76517dc2f59cd02bbb4f7307",
 };

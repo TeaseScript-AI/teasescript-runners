@@ -190,7 +190,7 @@ test("recovery from a typing mistake keeps the closers and statements around it"
     // Commands whose skip stops at any `}`, also outside a counted brace, as on main.
     ["let v = [playAudio }, 4]", ["TSP012"], [4], ["let", "exit"]],
     [
-      'let v: (media | integer)[] = [playVideo(async: true, file: "v"}, 4]',
+      'let v: list[media | integer] = [playVideo(async: true, file: "v"}, 4]',
       ["TSP017"],
       [4],
       ["let", "exit"],

@@ -169,10 +169,11 @@ family, which calls the rules of statements in `src/runtime/statement-rules/` an
 `src/runtime/expression-rules/`.
 `src/values/` holds what a value is, which the compiler, the runtime and the Playroom read alike: the shapes a snapshot
 holds values in (`value-shapes.ts`), the small shared value-narrowing seam (`value-predicates.ts`), the table of kinds
-(`value-kinds.ts`) and the two record predicates plan validation shares (`records.ts`). No chain of its imports reaches
-`src/runtime/` (Owner decision, 2026-11-19, #3220). The import check enforces this as a closed set: the files of
-`src/values/` and the shared modules it lists import only each other, in the forms and under the TypeScript, Node ESM
-and Playroom resolution its header states (`tools/repository-checks/imports.mjs`, B4).
+(`value-kinds.ts`), the spelling of a collection's type (`type-text.ts`) and the two record predicates plan validation
+shares (`records.ts`). No chain of its imports reaches `src/runtime/` (Owner decision, 2026-11-19, #3220). The import
+check enforces this as a closed set: the files of `src/values/` and the shared modules it lists import only each other,
+in the forms and under the TypeScript, Node ESM and Playroom resolution its header states
+(`tools/repository-checks/imports.mjs`, B4).
 Shared value code in `src/runtime/values/`, which constant folding runs too, imports nothing from the debugger
 (`src/runtime/debug/`) or the host's data (`src/runtime/host-data/`).
 `src/values/value-kinds.ts` has one entry per kind of value: its type name and description, its runtime predicate and

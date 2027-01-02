@@ -2,14 +2,14 @@
 export const cases = (() => {
   const sources = {
     "written-result":
-      'function make: (integer | boolean)[] { return [1] }\nlet both = make() + ["x"]\nexit\n',
-    "variable-control": 'let xs: (integer | boolean)[] = [1]\nlet both = xs + ["x"]\nexit\n',
+      'function make: list[integer | boolean] { return [1] }\nlet both = make() + ["x"]\nexit\n',
+    "variable-control": 'let xs: list[integer | boolean] = [1]\nlet both = xs + ["x"]\nexit\n',
     "matching-result-control":
-      "function make: (integer | boolean)[] { return [1] }\nlet both = make() + [true]\nexit\n",
+      "function make: list[integer | boolean] { return [1] }\nlet both = make() + [true]\nexit\n",
     "written-result-fixed":
-      'function make: (integer | boolean | string)[] { return [1] }\nlet both = make() + ["x"]\nexit\n',
+      'function make: list[integer | boolean | string] { return [1] }\nlet both = make() + ["x"]\nexit\n',
     "admitted-result-copy":
-      'function make: (integer | boolean)[] { return [1] }\nlet xs = make()\nlet both = xs + ["x"]\nexit\n',
+      'function make: list[integer | boolean] { return [1] }\nlet xs = make()\nlet both = xs + ["x"]\nexit\n',
   };
   return Object.entries(sources);
 })();
@@ -27,5 +27,5 @@ export const recorded = {
     ],
   ],
   sources: 5,
-  sha256: "0656b91a4fd0ada0ffd2b5b524b9ff1885b8638874ec8d3c1f9f4726a611e927",
+  sha256: "4be20c62be80a843dca9077c279d22c1b9f162d9f52e841dc73022e086fe1952",
 };

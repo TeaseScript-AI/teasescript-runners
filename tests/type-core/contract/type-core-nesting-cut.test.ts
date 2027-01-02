@@ -107,7 +107,7 @@ test("#2763's variants are cut one level below what enters them", () => {
       2,
     ],
     ['let a = [[1]]\na = a + [a]\na = a + [["x"]]\n', "a", 3],
-    ['let u: list[][][] = []\nlet r = u + [[[[1]]], [[["x"]]]]\n', "u", null],
+    ['let u: list[list[list[list]]] = []\nlet r = u + [[[[1]]], [[["x"]]]]\n', "u", null],
   ];
   for (const [source, name, cut] of cases) assert.equal(indexOf(source).cut(name), cut, source);
 });
@@ -171,7 +171,7 @@ test("a value whose kind declares its elements enters a cycle with that level", 
     "let r: range = 1..3\nlet a0 = r.toList()",
     "function numbers(r: range) {\n  return r.toList()\n}\nlet a0 = numbers(1..3)",
     "function span(n): range {\n  return 1..n\n}\nlet a0 = span(3).toList()",
-    "let rs: range[] = [1..3]\nlet a0 = rs[0].toList()",
+    "let rs: list[range] = [1..3]\nlet a0 = rs[0].toList()",
     // a loop's value, wrapped once: a range's number, a dict's key (a loop over an empty literal never runs)
     "let r: range = 1..3\nlet a0 = []\nfor value in r {\n  a0 = [value]\n}",
     FILL + "let a0 = fill(dict{})",
@@ -215,7 +215,7 @@ test("a written place in a growing cycle is cut just below its written levels, n
     ["range", 1],
   ] as const)
     for (let lists = 1; lists <= 3; lists += 1) {
-      const type = `${base}${"[]".repeat(lists)}`;
+      const type = `${"list[".repeat(lists)}${base}${"]".repeat(lists)}`;
       for (const grow of ["a = [a]", "a = a + [a]"])
         assert.equal(
           indexOf(`let a: ${type} = []\n${grow}\n`).cut("a"),
@@ -226,10 +226,10 @@ test("a written place in a growing cycle is cut just below its written levels, n
   // a recursive loader that stores its own result into a closed written dict: the dict's text is its written level
   const loader = (type: string): string =>
     `function loadValue(key) {\n  let value = load key, default: null\n  if value == null {\n` +
-    `    let names: string[] = []\n    if names.length > 0 {\n      let a: ${type} = dict{}\n` +
+    `    let names: list[string] = []\n    if names.length > 0 {\n      let a: ${type} = dict{}\n` +
     `      for name in names {\n        a[name] = loadValue("\${key}.\${name}")\n      }\n      value = a\n` +
     `    }\n  }\n  return value\n}\nlet r = loadValue("x")\n`;
-  assert.equal(indexOf(loader("string dict")).cut("a"), 2);
+  assert.equal(indexOf(loader("dict[string, string]")).cut("a"), 2);
   assert.equal(indexOf(loader("dict")).cut("a"), 1);
 });
 

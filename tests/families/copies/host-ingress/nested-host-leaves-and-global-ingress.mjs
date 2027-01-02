@@ -71,8 +71,8 @@ add("guarded-siblings", [
   "}",
 ]);
 add("written-list-landings", [
-  `let a: number[][] = [${parse("hostValue", "[1]")}, ${parse("hostValue", "[1]")}]`,
-  `let b: integer[][] = [${parse("hostValue", "[1]")}, ${parse("otherHost", "[1]")}]`,
+  `let a: list[list[number]] = [${parse("hostValue", "[1]")}, ${parse("hostValue", "[1]")}]`,
+  `let b: list[list[integer]] = [${parse("hostValue", "[1]")}, ${parse("otherHost", "[1]")}]`,
   "let n: integer = a[0][0]",
   "repeat b[0][0] {}",
 ]);
@@ -282,5 +282,5 @@ export const recorded = {
     ],
   ],
   sources: 81,
-  sha256: "5ef2db8e40812fb8af4b4860789f913c1c2bd30ba91a33888cf895e993767792",
+  sha256: "a228a67a059373b322ea885a9633854c16a0219aea371c11a12c417f824b8aca",
 };

@@ -28,7 +28,7 @@ import { blockAhead, findBlock, reportOpenAtEnd, type AtFollower } from "./block
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { copySpan, isExpressionStart, isWord, spanFrom, withSmallLetter } from "./tokens.js";
 import { parseTaggedQuery } from "./tag-queries.js";
-import { notAType, parseTypeTask } from "./types.js";
+import { isTypeWord, notAType, parseTypeTask } from "./types.js";
 import { parseStringLiteral } from "./literals.js";
 import { emptyAfterCaseIs, isEmptyWord, rangeAfterCaseIs } from "./value-after-is.js";
 
@@ -360,6 +360,13 @@ const AFTER_CASE_OPERAND: ReadonlySet<TokenKind> = new Set([
   TokenKind.Colon,
 ]);
 
+function atCaseOperandEnd(parser: Parser): boolean {
+  const closer = parser.check(TokenKind.LeftBrace) ? parser.closerOf(parser.current) : undefined;
+  // With a block behind them, as in `dict{} {`, braces are a part of the operand.
+  if (closer !== undefined && parser.tokens[closer + 1]?.kind === TokenKind.LeftBrace) return false;
+  return AFTER_CASE_OPERAND.has(parser.peek().kind);
+}
+
 /** The operator of a range of two numbers or names that is the whole operand of a case, as in `(-2..high) {`. */
 function rangeOperatorAhead(parser: Parser): TokenKind | null {
   let offset = 0;
@@ -390,7 +397,7 @@ function* parseCaseTypeTestTask(
   parser.skipContinuationNewlines();
   const negated = parser.matchNot();
   parser.skipContinuationNewlines();
-  if (parser.atComparedValue()) {
+  if (yield* parseChild(parser.atComparedValue("typeTest", atCaseOperandEnd))) {
     const test = negated ? "is not" : "is";
     const word = parser.peek();
     const range = rangeOperatorAhead(parser);
@@ -403,6 +410,7 @@ function* parseCaseTypeTestTask(
     const after = parser.peek(1).kind;
     const alone =
       word.kind === TokenKind.Identifier &&
+      !isTypeWord(word) &&
       (AFTER_CASE_OPERAND.has(after) || after === TokenKind.KeywordOr);
     if (alone && isEmptyWord(word.lexeme)) {
       parser.reportToken(
@@ -418,6 +426,10 @@ function* parseCaseTypeTestTask(
       ? `To leave out one text, number or variable, use 'if' and '!=' in place of the 'switch', as in 'if mood != "happy"' or 'if mood != favourite'.`
       : `To compare with a fixed value, such as a text or a number, write it after 'case', or several with commas, as in 'case "open", "closed"'. To compare with a variable or a computed value, use 'if' and '=='.`;
     parser.reportToken(parserDiagnosticCode.invalidType, `${subject} ${advice}`, word);
+    // Past a value that reads whole, so that no brace in it is taken for the block of the case.
+    const ahead = parser.speculation(parser.current);
+    yield* parseChild(ahead.readComparedValue());
+    if (atCaseOperandEnd(ahead)) parser.current = ahead.current;
     return null;
   }
   const type = yield* parseChild(parseTypeTask(parser, "typeTest"));

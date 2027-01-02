@@ -26,6 +26,7 @@ export const ALLOWED_SOURCE: readonly {
       "src/runtime/values/value-text.ts",
       "src/runtime/values/value-types.ts",
       "src/values/records.ts",
+      "src/values/type-text.ts",
       "src/values/value-kinds.ts",
       "src/values/value-predicates.ts",
     ],

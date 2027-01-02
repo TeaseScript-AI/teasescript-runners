@@ -133,7 +133,7 @@ const RECEIVERS: Readonly<
     known: '"abc"',
     fallback: `, as in '(p otherwise "")'`,
   },
-  list: { type: "string[]", test: "list", known: '["a"]' },
+  list: { type: "list[string]", test: "list", known: '["a"]' },
   absoluteDateTime: {
     type: "absoluteDateTime",
     test: "absoluteDateTime",

@@ -219,7 +219,7 @@ test("allowSkip: true lets the player skip, which answers null, and a skippable 
 
 test("askImage evaluates computed arguments once, in source order, before it asks", async () => {
   const { session } = await started(
-    'let order: string[] = []\nfunction flag(value: boolean): boolean {\n  order.add("file")\n  return value\n}\nfunction text(value: string): string {\n  order.add("message")\n  return value\n}\nfunction kinds(value: string[]): string[] {\n  order.add("types")\n  return value\n}\nlet pick = askImage(allowFile: flag(true), message: text("Photo ${1 + 1}"), types: kinds([".png"]), hint: "Pick")\nlet after = order\nexit',
+    'let order: list[string] = []\nfunction flag(value: boolean): boolean {\n  order.add("file")\n  return value\n}\nfunction text(value: string): string {\n  order.add("message")\n  return value\n}\nfunction kinds(value: list[string]): list[string] {\n  order.add("types")\n  return value\n}\nlet pick = askImage(allowFile: flag(true), message: text("Photo ${1 + 1}"), types: kinds([".png"]), hint: "Pick")\nlet after = order\nexit',
   );
   assert.deepEqual(binding(session, "order"), {
     kind: "list",

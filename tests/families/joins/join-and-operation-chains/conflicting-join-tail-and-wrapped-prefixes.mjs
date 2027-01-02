@@ -4,7 +4,7 @@ const corpus = (() => {
   const shapes = {
     "join-run-ending-in-another-type": (k) =>
       [
-        "let xs: (integer | string)[] = [0]",
+        "let xs: list[integer | string] = [0]",
         `let s = xs + ${many(k, (i) => `[${i + 1}]`, " + ")} + ["x"]`,
         "say s.length",
         "exit",
@@ -13,7 +13,7 @@ const corpus = (() => {
       let joined = "xs";
       for (let i = 0; i < k; i += 1) joined = `({n: ${joined} + [${i}]}).n`;
       return [
-        "let xs: (integer | string)[] = [0]",
+        "let xs: list[integer | string] = [0]",
         `let s = ${joined} + ["x"]`,
         "say s.length",
         "exit",
@@ -51,5 +51,5 @@ export const recorded = {
     ],
   ],
   sources: 18,
-  sha256: "6369c67e3e7e77dbe0e88924ddf9d3d398f5ec8f363c1a512cebcc5b49e6b9d8",
+  sha256: "76b39d18e6e2f062569550fc86788ff923e33d08177ab8dac462be5960899d2e",
 };

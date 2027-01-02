@@ -66,7 +66,7 @@ function copiedChain(depth: number, leaf: string, use: string, breaker: string):
     guarded: [`if w${middle}.q is object {`, `  say "here"`, `}`],
   };
   return lines(
-    "let typed: integer[][] = [[1]]",
+    "let typed: list[list[integer]] = [[1]]",
     `let a = {f: ${leaf}}`,
     rows(depth, (i) => `let w${i} = {q: ${i === 0 ? "a" : `w${i - 1}`}}`),
     `let b = w${depth - 1}`,

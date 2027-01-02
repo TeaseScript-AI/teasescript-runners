@@ -14,7 +14,7 @@ const generated = [
     "{toString: 4, constructor: 5, valueOf: true, __proto__: 6}",
     "say parcel.toString\nsay parcel.constructor",
   ],
-  ["list-object", ": object[]", "[{score: 4}]", "say parcel[0].score"],
+  ["list-object", ": list[object]", "[{score: 4}]", "say parcel[0].score"],
   [
     "nested-list",
     ": object",
@@ -66,5 +66,5 @@ export const recorded = {
     ],
   ],
   sources: 18,
-  sha256: "d3af860d24254354429d5331610073b344ea6b7c4b59145bd1725db406f9c7eb",
+  sha256: "5a6f863e29fad11c8c5ecfe23473e585294f1bc3d3ddebbd1b1bfbc63ad7388d",
 };

@@ -1,7 +1,7 @@
-// integer[] copy, list<integer> copy and related fixed cases.
+// list[integer] copy, list<integer> copy and related fixed cases.
 export const cases = (() => {
   const snippets = {
-    "integer[] copy": `let source = [1]\nlet local: integer[] = source`,
+    "list[integer] copy": `let source = [1]\nlet local: list[integer] = source`,
     "list<integer> copy": `let source = [1]\nlet local: list<integer> = source`,
     "nullable integer": `let n: integer? = null`,
     "number type": `let i: number = 1`,
@@ -30,5 +30,5 @@ export const recorded = {
     ],
   ],
   sources: 7,
-  sha256: "f6cb0ec70ea6de69fb068021fc5fa6e11ba50d58e6a230c73f950a66e130665d",
+  sha256: "1439ff2e389619056c9b4e327d7beb25baa7870f7f5ff119eb3f9b881c99f41a",
 };

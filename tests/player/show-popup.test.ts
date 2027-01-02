@@ -245,7 +245,7 @@ test("closing a popup publishes its completion without a player transcript event
 
 test("a computed message and button text are evaluated once, in written order, and shown as text", async () => {
   const { held, runner } = await started(
-    'let order: string[] = []\nfunction part(value: string): string {\n  order.add(value)\n  return value\n}\nlet count = 3\nshowPopup(buttonText: part("Go"), message: part("Done ${count}"))\nshowPopup count\nlet after = order\nexit',
+    'let order: list[string] = []\nfunction part(value: string): string {\n  order.add(value)\n  return value\n}\nlet count = 3\nshowPopup(buttonText: part("Go"), message: part("Done ${count}"))\nshowPopup count\nlet after = order\nexit',
   );
   assert.deepEqual(pendingPopup(runner).ui, {
     kind: "popup",

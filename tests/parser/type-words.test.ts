@@ -16,14 +16,14 @@ const CASE = (test: string) =>
   `let x = "sad"\nswitch x {\n    case ${test} { say "yes" }\n    default { say "no" }\n}\nexit`;
 
 const SOME_TYPE =
-  "Use a type such as string, integer, number, boolean, duration, or a list type such as string[].";
+  "Use a type such as string, integer, number, boolean, duration, or a list type such as list[string].";
 
 test("a word that is no type hears in a declaration which type was meant", () => {
   for (const [word, advice] of [
     ["str", "Use 'string'."],
     ["Int", "Use 'integer'."],
     ["timeOfDay", "Use 'time'."],
-    ["array", "Use 'list', or a list type such as string[]."],
+    ["array", "Use 'list', or a list type such as list[string]."],
     [
       "None",
       "Use 'is null' for a missing value and 'is not null' for a present one, and write '?' after the type of a value that may be null, as in 'string?'.",
@@ -41,7 +41,7 @@ test("a word that is no type hears in a declaration which type was meant", () =>
     );
   // What follows the word gets no second error.
   assert.deepEqual(errors("let a: array<string> = []\nexit"), [
-    "1:8 'array' is not a type. Use 'list', or a list type such as string[].",
+    "1:8 'array' is not a type. Use 'list', or a list type such as list[string].",
   ]);
 });
 
@@ -56,7 +56,7 @@ test("a word alone after 'is' may be a type or a value, and hears the likelier f
     ],
     [
       TESTED("is not happy"),
-      `2:13 'is not' checks a type, and 'happy' is not one. To compare, ${differ} For a type, use one such as string, integer, number, boolean, duration, or a list type such as string[].`,
+      `2:13 'is not' checks a type, and 'happy' is not one. To compare, ${differ} For a type, use one such as string, integer, number, boolean, duration, or a list type such as list[string].`,
     ],
     [
       'let x = "sad"\nlet same = x is text\nexit',

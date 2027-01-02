@@ -708,7 +708,7 @@ const wstack = (k, variant) => {
     );
   return L(
     "let xs = [1, null]",
-    rows(k, () => "if xs is not integer[] { exit }"),
+    rows(k, () => "if xs is not list[integer] { exit }"),
     rows(k, () => "repeat xs[0] {}"),
     "exit",
   );
@@ -1489,9 +1489,12 @@ export const cases = [
   ],
   [
     "targeted/admission-several-destinations",
-    'let src = [1]\nlet a = src\nlet b: number[] = src\na.add("x")',
+    'let src = [1]\nlet a = src\nlet b: list[number] = src\na.add("x")',
   ],
-  ["targeted/admission-rejected-destination", "let src = [1]\nlet a: string[] = src\nsrc.add(2)"],
+  [
+    "targeted/admission-rejected-destination",
+    "let src = [1]\nlet a: list[string] = src\nsrc.add(2)",
+  ],
   [
     "targeted/two-external-ingresses-and-opaque",
     'speaker g { v: "t" }\nlet x = hostValue\nif hostFlag { x = hostList }\nif hostFlag { x = g.v }\nlet n: integer = x',
@@ -1614,5 +1617,5 @@ export const recorded = {
     ],
   ],
   sources: 1280,
-  sha256: "e0f298a5d20d95e223908a503d8bcb8fb9f5d9ad19daba2dd9a70ca5cb627108",
+  sha256: "2dfffa2ea26880ac0aac972193d7aafe32f7566da6c2f9cba2d2f7332ac876f3",
 };

@@ -141,7 +141,7 @@ const NOT_TAKEN = "an operand its instruction does not take";
 test("a cancelled form answers `null` in every shape, a dict of toggles too, so a required store is an error (V30 §20)", () => {
   for (const ending of ['cancel: "Stop"', 'timeout: 1 s, onTimeout: "cancel"'])
     errsAt(
-      `let fields = dict {}\nfields["rope"] = { value: false, text: "Rope" }\nlet answers = askForm fields: fields, ${ending}\nlet b: boolean dict = answers\nexit\n`,
+      `let fields = dict {}\nfields["rope"] = { value: false, text: "Rope" }\nlet answers = askForm fields: fields, ${ending}\nlet b: dict[string, boolean] = answers\nexit\n`,
       "answers",
     );
 });
@@ -195,7 +195,7 @@ test("a field's start gives its kind, a number's by its type where it is evaluat
     ["let n: number = 5", "n"],
     ["let n = 5\nn = 2.5", "n"],
     ["let n: number = 5\nlet m = n", "m * 2"],
-    ["let d: number dict = dict { n: 5 }", 'd["n"]'],
+    ["let d: dict[string, number] = dict { n: 5 }", 'd["n"]'],
     ["function f(x: number): number {\n  return x\n}", "f(1)"],
     ["let n: number = 5", "5.0"],
   ]) {
@@ -336,7 +336,7 @@ test("a cycle answers its options' checked kinds, whole numbers beside numbers a
   );
   // (options held by a name, durations, and an answer that is an option of the next round)
   for (const source of [
-    'let ns: number[] = [1, 2]\nlet a = askForm "q", fields: { n: ns, d: [1 s, 2 s] }\nsay a.d + 1 s\nlet b = askForm "q", fields: { n: { value: a.n, min: 0.5 } }\nsay b.n + 1\nexit\n',
+    'let ns: list[number] = [1, 2]\nlet a = askForm "q", fields: { n: ns, d: [1 s, 2 s] }\nsay a.d + 1 s\nlet b = askForm "q", fields: { n: { value: a.n, min: 0.5 } }\nsay b.n + 1\nexit\n',
     'let v = 5\nrepeat 2 {\n  let o = [v, 10]\n  let a = askForm "q", fields: { n: o }\n  v = a.n\n}\nsay v + 1\nexit\n',
   ])
     assert.deepEqual(plansAndRuns(source).warnings, [], source);

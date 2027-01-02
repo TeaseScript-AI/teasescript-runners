@@ -40,7 +40,7 @@ test("a variable keeps its declared or inferred type", () => {
 });
 
 test("compound assignment keeps the variable's type", () => {
-  // #6410: the fraction errors omit the alternatives number and number[].
+  // #6410: the fraction errors omit the alternatives number and list[number].
   assert.deepEqual(mismatches("let count = 1\ncount += 2\ncount -= 1\nexit"), []);
   assert.deepEqual(mismatches("let count: integer = 1\ncount += 0.5\nexit"), [
     [
@@ -51,8 +51,8 @@ test("compound assignment keeps the variable's type", () => {
   ]);
   assert.deepEqual(mismatches("let pause = 5 s\npause -= 2 s\nexit"), []);
   assert.deepEqual(
-    mismatches("let items: integer[] = [1]\nitems[0] += 0.5\nexit")[0]?.[1],
-    "'items' holds whole numbers (integer[]), so it cannot contain a number. Round the number with the floor, round or ceil function first.",
+    mismatches("let items: list[integer] = [1]\nitems[0] += 0.5\nexit")[0]?.[1],
+    "'items' holds whole numbers (list[integer]), so it cannot contain a number. Round the number with the floor, round or ceil function first.",
   );
 });
 
@@ -84,7 +84,7 @@ for (const [target, operator] of [
     test(`an invalid operand of ${target} ${operator} is identified for ${operand}`, () => {
       assert.deepEqual(
         mismatches(
-          `let count = 1\nlet items = [1]\nlet extra: integer[]? = [2]\n${target} ${operator} ${operand}\nexit`,
+          `let count = 1\nlet items = [1]\nlet extra: list[integer]? = [2]\n${target} ${operator} ${operand}\nexit`,
         ).map(([code, , text]) => [code, text]),
         [
           [
@@ -123,22 +123,22 @@ test("lists keep their element type, and loop variables take it", () => {
   assert.deepEqual(mismatches('let scores = [1, 2]\nscores.add("x")\nscores[0] = "y"\nexit'), [
     [
       "TSV041",
-      "'scores' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+      "'scores' holds whole numbers (list[integer]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
       '"x"',
     ],
     [
       "TSV041",
-      "'scores' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+      "'scores' holds whole numbers (list[integer]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
       '"y"',
     ],
   ]);
   assert.deepEqual(mismatches("let ratios = [1, 2.5]\nratios.add(3)\nexit"), []);
   assert.deepEqual(
-    mismatches('let names: string set = set[]\nnames.add("Ada")\nnames.add(1)\nexit'),
+    mismatches('let names: set[string] = set[]\nnames.add("Ada")\nnames.add(1)\nexit'),
     [
       [
         "TSV041",
-        "'names' holds texts (string set), so it cannot contain a whole number (integer). To allow both, put the type before '=' in the declaration, as in ': (string | integer) set'.",
+        "'names' holds texts (set[string]), so it cannot contain a whole number (integer). To allow both, put the type before '=' in the declaration, as in ': set[string | integer]'.",
         "1",
       ],
     ],
@@ -165,24 +165,24 @@ test("suggestions for typed parameters and globals name the declaration", () => 
         '    m = askChoice 1, "c"',
         "}",
         "f()",
-        "function g(xs: integer[], a = 1, k: integer = 2) {",
+        "function g(xs: list[integer], a = 1, k: integer = 2) {",
         "    k = 2.5",
         "}",
         'g(["d"])',
         "g([1], 1, 3.5)",
-        'global gs: integer[] = ["e"]',
+        'global gs: list[integer] = ["e"]',
         "exit",
       ].join("\n"),
     ),
     [
       [
         "TSV041",
-        "'gs' holds integer values (integer[]), so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+        "'gs' holds integer values (list[integer]), so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
         '"e"',
       ],
       [
         "TSV041",
-        "'xs' holds integer values (integer[]), so it cannot contain text (string). To allow both, declare the parameter as 'xs: (integer | string)[] = ...'.",
+        "'xs' holds integer values (list[integer]), so it cannot contain text (string). To allow both, declare the parameter as 'xs: list[integer | string] = ...'.",
         '"a"',
       ],
       [
@@ -192,7 +192,7 @@ test("suggestions for typed parameters and globals name the declaration", () => 
       ],
       [
         "TSV044",
-        "'+' would mix a whole number (integer) and text (string). A list holds one type. To keep both, declare the parameter as 'xs: (integer | string)[] = ...'.",
+        "'+' would mix a whole number (integer) and text (string). A list holds one type. To keep both, declare the parameter as 'xs: list[integer | string] = ...'.",
         'xs + ["b"]',
       ],
       [
@@ -207,7 +207,7 @@ test("suggestions for typed parameters and globals name the declaration", () => 
       ],
       [
         "TSV041",
-        "'xs' holds integer values (integer[]), so it cannot contain text (string). To allow both, declare the parameter as 'xs: (integer | string)[]'.",
+        "'xs' holds integer values (list[integer]), so it cannot contain text (string). To allow both, declare the parameter as 'xs: list[integer | string]'.",
         '"d"',
       ],
       [
@@ -223,19 +223,19 @@ test("the suggested parameter and global declarations compile", () => {
   assert.deepEqual(
     codes(
       [
-        'function f(xs: (integer | string)[] = [1], n: integer? = 1, m: integer | string = "") {',
+        'function f(xs: list[integer | string] = [1], n: integer? = 1, m: integer | string = "") {',
         '    xs.add("a")',
         "    n = null",
         '    xs = xs + ["b"]',
         '    m = askChoice 1, "c"',
         "}",
         "f()",
-        "function g(xs: (integer | string)[], a = 1, k: number = 2) {",
+        "function g(xs: list[integer | string], a = 1, k: number = 2) {",
         "    k = 2.5",
         "}",
         'g(["d"])',
         "g([1], 1, 3.5)",
-        'global gs: (integer | string)[] = ["e"]',
+        'global gs: list[integer | string] = ["e"]',
         "exit",
       ].join("\n"),
     ),
@@ -268,22 +268,22 @@ test("properties, loop variables, computed lists and media handles get fixes wit
     [
       [
         "TSV041",
-        "'door.keys' holds integer values (integer[]), so it cannot contain text (string). To allow both, give 'door.keys' a first value of type (integer | string)[], such as a variable declared with that type.",
+        "'door.keys' holds integer values (list[integer]), so it cannot contain text (string). To allow both, give 'door.keys' a first value of type list[integer | string], such as a variable declared with that type.",
         '"x"',
       ],
       [
         "TSV041",
-        "'vera.items' holds integer values (integer[]), so it cannot contain text (string). To allow both, give 'vera.items' a first value of type (integer | string)[], such as a variable declared with that type.",
+        "'vera.items' holds integer values (list[integer]), so it cannot contain text (string). To allow both, give 'vera.items' a first value of type list[integer | string], such as a variable declared with that type.",
         '"x"',
       ],
       [
         "TSV041",
-        "'xs' holds integer values (integer[]), so it cannot contain text (string). Use a separate list for values of another type.",
+        "'xs' holds integer values (list[integer]), so it cannot contain text (string). Use a separate list for values of another type.",
         '"y"',
       ],
       [
         "TSV041",
-        "'d.keys' holds string values (string[]), so it cannot contain a whole number (integer). Use a separate list for values of another type.",
+        "'d.keys' holds string values (list[string]), so it cannot contain a whole number (integer). Use a separate list for values of another type.",
         "2",
       ],
       [
@@ -304,10 +304,10 @@ test("a property with a typed first value takes both element types", () => {
   assert.deepEqual(
     sayTexts(
       [
-        "let keys: (integer | string)[] = [1]",
+        "let keys: list[integer | string] = [1]",
         "let door = { keys: keys }",
         'door.keys.add("x")',
-        "global items: (integer | string)[] = [1]",
+        "global items: list[integer | string] = [1]",
         "speaker vera { items: items }",
         'vera.items.add("x")',
         'say "${door.keys.length} ${vera.items.length}"',
@@ -362,20 +362,23 @@ test("a load into a list element marks the load its default types (V30 §18)", (
 });
 
 test("a list or set literal is checked element by element against a known element type", () => {
-  assert.deepEqual(mismatches('let names: string[] = ["a", 1]\nexit'), [
+  assert.deepEqual(mismatches('let names: list[string] = ["a", 1]\nexit'), [
     [
       "TSV041",
-      "'names' holds texts (string[]), so it cannot contain a whole number (integer). To allow both, put the type before '=' in the declaration, as in ': (string | integer)[]'.",
+      "'names' holds texts (list[string]), so it cannot contain a whole number (integer). To allow both, put the type before '=' in the declaration, as in ': list[string | integer]'.",
       "1",
     ],
   ]);
   assert.deepEqual(mismatches('let scores = [1, 2]\nscores = ["a", 3]\nexit')[0]?.[2], '"a"');
-  assert.deepEqual(mismatches('let tags: string set = set["a", 2]\nexit')[0]?.[2], "2");
-  assert.deepEqual(mismatches("let ratios: number[] = [1, 2.5]\nlet marks = [null, 1]\nexit"), []);
+  assert.deepEqual(mismatches('let tags: set[string] = set["a", 2]\nexit')[0]?.[2], "2");
+  assert.deepEqual(
+    mismatches("let ratios: list[number] = [1, 2.5]\nlet marks = [null, 1]\nexit"),
+    [],
+  );
 });
 
 test("optional types keep their non-null type in arithmetic, elements and calls", () => {
-  // #6410: the fraction errors omit the alternatives number? and number[]?.
+  // #6410: the fraction errors omit the alternatives number? and list[number]?.
   assert.deepEqual(mismatches("let count: integer? = 1\ncount += 0.5\nexit"), [
     [
       "TSV041",
@@ -384,8 +387,8 @@ test("optional types keep their non-null type in arithmetic, elements and calls"
     ],
   ]);
   assert.deepEqual(
-    mismatches("let items: integer[]? = [1]\nitems.add(2.5)\nexit")[0]?.[1],
-    "'items' holds whole numbers (integer[]), so it cannot contain a number. Round the number with the floor, round or ceil function first.",
+    mismatches("let items: list[integer]? = [1]\nitems.add(2.5)\nexit")[0]?.[1],
+    "'items' holds whole numbers (list[integer]), so it cannot contain a number. Round the number with the floor, round or ceil function first.",
   );
   assert.deepEqual(codes('let t: string? = "a"\nlet r = round(t)\nexit'), [["TSV043", "t"]]);
 });
@@ -393,7 +396,7 @@ test("optional types keep their non-null type in arithmetic, elements and calls"
 test("an optional list keeps its element type through a loop", () => {
   assert.deepEqual(
     mismatches(
-      'let items: integer[]? = [1]\nitems.add("bad")\nitems[0] += "x"\nfor item in items {\n    item = "x"\n}\nexit',
+      'let items: list[integer]? = [1]\nitems.add("bad")\nitems[0] += "x"\nfor item in items {\n    item = "x"\n}\nexit',
     ).map(([code]) => code),
     ["TSV041", "TSV041", "TSV041"],
   );
@@ -558,7 +561,7 @@ test("a null store makes an empty or an integer list optional (V30 §12)", () =>
 });
 
 test("an error inside a stored literal is reported once", () => {
-  assert.deepEqual(codes('let xs: integer[] = [1 + "a"]\nexit'), [["TSV043", '1 + "a"']]);
+  assert.deepEqual(codes('let xs: list[integer] = [1 + "a"]\nexit'), [["TSV043", '1 + "a"']]);
 });
 
 test("an error inside a typed load default is reported once", () => {
@@ -571,7 +574,7 @@ test("a list mixing text and numbers names the literal", () => {
   assert.deepEqual(mismatches('let values = ["Level", 2, 3.5]\nexit'), [
     [
       "TSV044",
-      "This list mixes text (string) and a whole number (integer). A list holds one type. To keep both, declare a union type, as in 'let values: (string | number)[] = ...'.",
+      "This list mixes text (string) and a whole number (integer). A list holds one type. To keep both, declare a union type, as in 'let values: list[string | number] = ...'.",
       '["Level", 2, 3.5]',
     ],
   ]);

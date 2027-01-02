@@ -33,7 +33,7 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
   letStatement: [
     "let x: integer = hostValue",
     "let x = hostValue",
-    "let xs: integer[] = hostValue",
+    "let xs: list[integer] = hostValue",
     "let x: integer? = hostValue",
   ],
   // (representative destinations of a store of `hostValue` in a global its start value of literals decided, in its file
@@ -111,11 +111,11 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
   numberLiteral: ["let n: number = 1.5"],
   stringLiteral: ['let t: string = "a"', 'let n = 2\nlet t: string = "a ${n} ${"b ${hostValue}"}"'],
   regexLiteral: ["let r = /a+/"],
-  listLiteral: ["let xs: integer[] = [1, hostValue]"],
-  setLiteral: ["let xs: integer set = set[1, hostValue]"],
+  listLiteral: ["let xs: list[integer] = [1, hostValue]"],
+  setLiteral: ["let xs: set[integer] = set[1, hostValue]"],
   dictLiteral: [
-    "let d: integer dict = dict{a: 1, b: hostValue}",
-    "let d: integer dict = dict{[hostValue]: 1}",
+    "let d: dict[string, integer] = dict{a: 1, b: hostValue}",
+    "let d: dict[string, integer] = dict{[hostValue]: 1}",
   ],
   objectLiteral: ["let o = {n: hostValue}"],
   parenthesizedExpression: ["let x: integer = (hostValue)"],
@@ -205,11 +205,11 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
     "function f(x: integer) {\n  say x\n}\nf((hostValue))",
     'function f(x: integer, y: string = "a") {\n  say y\n}\nf(y: hostValue, x: 1)',
     "function f(x: integer = hostValue) {\n  say x\n}\nf(1)\nf()",
-    "function f(xs: integer?[] = [hostValue, null, 7]) {\n  for x in xs {\n    say x\n  }\n}\nf()",
+    "function f(xs: list[integer?] = [hostValue, null, 7]) {\n  for x in xs {\n    say x\n  }\n}\nf()",
     'function shown(v) {\n  say v\n}\nshown(1)\nshown("x")',
     "function f(p: object) {\n  p.n = hostValue\n  say p.n\n}\nf({n: 1})",
     "function f(p: object) {\n  p.a.n = hostValue\n  say p.a.n\n}\nf({a: {n: 1}})",
-    "function f(p: object[]) {\n  p[0].n = hostValue\n  say p[0].n\n}\nf([{n: 1}])",
+    "function f(p: list[object]) {\n  p[0].n = hostValue\n  say p[0].n\n}\nf([{n: 1}])",
     "function f(p: object = {n: 1}) {\n  (p).n = hostValue\n  say p.n\n}\nf()",
     "function f(p: object) {\n  p.n = null otherwise hostValue\n  say p.n\n}\nf({n: 1})",
     "function f(x: integer = hostValue) {\n  let y: integer = x\n}\nf()",
@@ -217,7 +217,7 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
   // a value returned into a written result, also a list holding the host value and a bare `return`; an untyped result
   returnStatement: [
     "function f: integer {\n  return hostValue\n}\nsay f()",
-    "function f: integer[] {\n  return [hostValue]\n}\nfor x in f() {\n  say x\n}",
+    "function f: list[integer] {\n  return [hostValue]\n}\nfor x in f() {\n  say x\n}",
     "function f: integer? {\n  if hostValue == null {\n    return\n  }\n  return 1\n}\nsay f()",
     "function f(x) {\n  return x\n}\nlet n: integer = f(hostValue)",
     "function f(v) {\n  if v == null {\n    return 1\n  }\n  return hostValue\n}\nsay f(null)\nsay f(2)",
@@ -229,8 +229,8 @@ const BASE_TEMPLATES: Readonly<Partial<Record<SyntaxKind, readonly Template[]>>>
   // (a list query of each catalog: its result in a written place, its length and a loop; its bound and list
   // positions are `EXPRESSION_OPERANDS`')
   tagQueryExpression: [
-    'let r: string[] = findImages(where: ("a" or "b") and not "c")',
-    'let r: script[] = findScripts(all: ["a"], none: [], any: ["b"])',
+    'let r: list[string] = findImages(where: ("a" or "b") and not "c")',
+    'let r: list[script] = findScripts(all: ["a"], none: [], any: ["b"])',
     "let n: integer = findImages().length",
     'for s in findScripts(where: "a" >= 2) {\n  let t: script = s\n}',
   ],

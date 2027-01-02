@@ -189,23 +189,23 @@ test("parses dict literals with written, quoted, and computed keys, and reports 
   }
 });
 
-test("parses type names, unions, grouping, and postfix list, set, dict, and optional types in source order", () => {
+test("parses type names, unions, grouping, and list, set, dict, and optional types in source order", () => {
   const types = [
     "number",
-    "string[]",
+    "list[string]",
     "string?",
-    "integer set",
-    "integer dict?",
-    "(integer | string) dict",
-    "integer[] dict",
-    "integer dict[]",
-    "integer | string[]",
-    "(integer | string)[]",
-    "integer? set",
-    "integer set?",
-    "integer?[]",
-    "integer[]?",
-    "integer[][]",
+    "set[integer]",
+    "dict[string, integer]?",
+    "dict[string, integer | string]",
+    "dict[string, list[integer]]",
+    "list[dict[string, integer]]",
+    "integer | list[string]",
+    "list[integer | string]",
+    "set[integer?]",
+    "set[integer]?",
+    "list[integer?]",
+    "list[integer]?",
+    "list[list[integer]]",
     "list | set | dict | object | null",
     "range | speaker | timer | media",
     "(integer |\n    string)?",
@@ -221,27 +221,27 @@ test("parses type names, unions, grouping, and postfix list, set, dict, and opti
     ),
     [
       "number",
-      "string[]",
+      "list[string]",
       "string?",
-      "integer set",
-      "integer dict?",
-      "(integer | string) dict",
-      "integer[] dict",
-      "integer dict[]",
-      "(integer | string[])",
-      "(integer | string)[]",
-      "integer? set",
-      "integer set?",
-      "integer?[]",
-      "integer[]?",
-      "integer[][]",
+      "set[integer]",
+      "dict[string, integer]?",
+      "dict[string, (integer | string)]",
+      "dict[string, list[integer]]",
+      "list[dict[string, integer]]",
+      "(integer | list[string])",
+      "list[(integer | string)]",
+      "set[integer?]",
+      "set[integer]?",
+      "list[integer?]",
+      "list[integer]?",
+      "list[list[integer]]",
       "(list | set | dict | object | null)",
       "(range | speaker | timer | media)",
       "(integer | string)?",
     ],
   );
   const signature = parse(
-    "function f(p: (integer | string)[] = []): integer | null {\n    return null\n}",
+    "function f(p: list[integer | string] = []): integer | null {\n    return null\n}",
   );
   assert.deepEqual(signature.diagnostics, []);
   const declaration = signature.program.statements[0];
@@ -250,14 +250,14 @@ test("parses type names, unions, grouping, and postfix list, set, dict, and opti
     [declaration.parameters[0]?.typeAnnotation, declaration.returnTypeAnnotation].map((type) =>
       type === null || type === undefined ? null : writtenType(type),
     ),
-    ["(integer | string)[]", "(integer | null)"],
+    ["list[(integer | string)]", "(integer | null)"],
   );
 });
 
 test("a union spans its parentheses when its first or last member is a group", () => {
   for (const type of [
-    "(integer | boolean) | string set",
-    "string set | (integer | boolean)",
+    "(integer | boolean) | set[string]",
+    "set[string] | (integer | boolean)",
     "((integer)) | (string |\n  null)",
   ]) {
     const source = `let v: ${type} = null`;
@@ -306,16 +306,15 @@ test("reports a missing or unknown type part at its location", () => {
     [
       "let x: foo = 1",
       "TSP021",
-      "'foo' is not a type. Use a type such as string, integer, number, boolean, duration, or a list type such as string[].",
+      "'foo' is not a type. Use a type such as string, integer, number, boolean, duration, or a list type such as list[string].",
       7,
       10,
     ],
     ["let x: (integer = 1", "TSP017", "Expected ')' after the grouped type.", 16, 16],
-    ["let x: integer[ = 1", "TSP017", "Expected ']' in the list type.", 16, 16],
     [
       "let x: integer | = 1",
       "TSP021",
-      "Expected a type such as string, integer, number, boolean, duration, or a list type such as string[].",
+      "Expected a type such as string, integer, number, boolean, duration, or a list type such as list[string].",
       17,
       18,
     ],
@@ -336,7 +335,7 @@ test("reports a missing or unknown type part at its location", () => {
 
 test("deeply grouped types parse without native recursion", () => {
   const depth = 20_000;
-  const result = parse(`let x: ${"(".repeat(depth)}integer${")".repeat(depth)}[] = []`);
+  const result = parse(`let x: list[${"(".repeat(depth)}integer${")".repeat(depth)}] = []`);
   assert.deepEqual(result.diagnostics, []);
   const [declaration] = result.program.statements;
   assert.ok(declaration?.kind === "letStatement");
@@ -447,11 +446,11 @@ function writtenType(type: TypeAnnotation): string {
     case "namedType":
       return type.name;
     case "listType":
-      return `${writtenType(type.element)}[]`;
+      return `list[${writtenType(type.element)}]`;
     case "setType":
-      return `${writtenType(type.element)} set`;
+      return `set[${writtenType(type.element)}]`;
     case "dictType":
-      return `${writtenType(type.element)} dict`;
+      return `dict[string, ${writtenType(type.element)}]`;
     case "optionalType":
       return `${writtenType(type.value)}?`;
     case "unionType":

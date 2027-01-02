@@ -53,7 +53,7 @@ const SHAPES: readonly (readonly [condition: string, shape: string])[] = [
     [`${tested} != null`, `not null: ${tested}`] as const,
     [`null == ${tested}`, `null: ${tested}`] as const,
     [`null != ${tested}`, `not null: ${tested}`] as const,
-    ...["integer", "integer?", "null", "integer | string", "integer[]"].flatMap((type) => [
+    ...["integer", "integer?", "null", "integer | string", "list[integer]"].flatMap((type) => [
       [`${tested} is ${type}`, `type ${type}: ${tested}`] as const,
       [`${tested} is not ${type}`, `not type ${type}: ${tested}`] as const,
     ]),

@@ -7,7 +7,7 @@ export const cases = (() => {
     nullable: "let leaf: integer? = null",
     union: "let leaf: integer | string = 3",
     host: "let leaf = hostValue",
-    list: "let leaf: integer[] = [3]",
+    list: "let leaf: list[integer] = [3]",
     reference: "let leaf = dict {one: 3}",
   };
   for (const [kind, init] of Object.entries(leaves)) {
@@ -108,5 +108,5 @@ export const globals = ["hostValue", "hostOther", "hostInit"];
 export const recorded = {
   commands: [["node review.mjs diff diff.jsonl", "R/astra-m4-g3-p3-review-evidence/queue.sh:2"]],
   sources: 132,
-  sha256: "acd5669a3aa683b6ca85f66dc6f2ae2aef99c7b900a1a6a306bf3a0b0a21830c",
+  sha256: "25186f4ea748ec15280457bdc2dcb26fb3dcb6c83bf6bdc0f111f3668cc446ae",
 };

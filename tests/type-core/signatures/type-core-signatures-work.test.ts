@@ -75,7 +75,7 @@ const SIGNATURE_FAMILIES: readonly {
   {
     name: "k content checks of written host lists",
     program: (k) =>
-      `${Array.from({ length: k }, (_, i) => `let x${i}: object[] = hostValue\nsay x${i}.join()\nsay toJson(x${i})`).join("\n")}\nexit\n`,
+      `${Array.from({ length: k }, (_, i) => `let x${i}: list[object] = hostValue\nsay x${i}.join()\nsay toJson(x${i})`).join("\n")}\nexit\n`,
   },
   {
     name: "k choices of written choice objects",

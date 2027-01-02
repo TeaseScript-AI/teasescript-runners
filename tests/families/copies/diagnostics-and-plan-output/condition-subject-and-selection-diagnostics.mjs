@@ -42,10 +42,10 @@ export const cases = (() => {
   }
   add("number-key", 'let keys = [19]\nlet names = dict{"19": "Iris"}\nsay names[keys.random()]');
   add("string-store", "let keys = [19]\nlet placard: string = keys.random()");
-  add("null-comment", "let leaves: integer?[] = [null, 19]\nsay (leaves[ /* select */ 0]) * 3");
+  add("null-comment", "let leaves: list[integer?] = [null, 19]\nsay (leaves[ /* select */ 0]) * 3");
   add(
     "selection-comment",
-    "let baskets: integer[][] = [[], [19]]\nsay (baskets[ /* select */ 0]).first",
+    "let baskets: list[list[integer]] = [[], [19]]\nsay (baskets[ /* select */ 0]).first",
   );
   add(
     "absolute-calendar",
@@ -100,5 +100,5 @@ export const recorded = {
     ["node review.mjs ROOT 1", "R/astra-m4-s8d-r4-evidence/review-1.log:1"],
   ],
   sources: 83,
-  sha256: "7ae5d7cc221fb01252327c5a1d0f4c1c145f5eeffa286d1383414134f0668a83",
+  sha256: "2ca3f9692709ca8faff03f37c3720a46cdada0f6d89863dccbc55fbcb28e6458",
 };

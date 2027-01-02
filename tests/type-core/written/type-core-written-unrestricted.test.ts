@@ -162,7 +162,7 @@ const rows: readonly {
     stores: [["out = hostValue", "out", "null,object", "null|{}"]],
   },
   {
-    lines: "let typed: object[] = [{n: 1}]\nlet out = typed\nout = hostValue",
+    lines: "let typed: list[object] = [{n: 1}]\nlet out = typed\nout = hostValue",
     levels: [
       ["out", "copied list"],
       ["out.[]", "copied object"],
@@ -376,14 +376,14 @@ test("a value read from an unrestricted written list owes each receiving consume
     },
     {
       // the complete written type, its element included
-      lines: "let result: integer[] = carrier[0][0]\nsay result.length",
-      receiving: "let result: integer[] = carrier[0][0]",
+      lines: "let result: list[integer] = carrier[0][0]\nsay result.length",
+      receiving: "let result: list[integer] = carrier[0][0]",
       warned: [
         ["TSV041", "carrier[0][0]"],
         ["TSV041", "carrier[0][0]"],
       ],
       stores: [
-        ["result", "let result: integer[] = carrier[0][0]", "carrier[0][0]", "list<integer>"],
+        ["result", "let result: list[integer] = carrier[0][0]", "carrier[0][0]", "list<integer>"],
       ],
       content: [],
       fitting: [list(2, 4), list()],
@@ -405,7 +405,7 @@ test("a value read from an unrestricted written list owes each receiving consume
     },
     {
       // a default that stands in for a number, a copy of the value
-      lines: "let v = carrier[0][0]\nlet fixed: number[] = [1.5]\nsay fixed.get(9, default: v)",
+      lines: "let v = carrier[0][0]\nlet fixed: list[number] = [1.5]\nsay fixed.get(9, default: v)",
       receiving: "say fixed.get(9, default: v)",
       warned: [["TSV041", "v"]],
       stores: [],

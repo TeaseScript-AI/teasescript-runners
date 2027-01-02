@@ -195,7 +195,7 @@ say "\${a} and \${a}", instant
 say a, instant
 exit`,
   logic: `let a = [1]
-let b: integer[]? = null
+let b: list[integer]? = null
 let c = b otherwise a
 c.add(2)
 say a, instant
@@ -207,7 +207,7 @@ function g(q) {
   q.add(2)
   return true
 }
-let r: (boolean | integer)[] = [a.length == 1 and g(a), a.length]
+let r: list[boolean | integer] = [a.length == 1 and g(a), a.length]
 say r, instant
 say a, instant
 exit`,
@@ -486,7 +486,7 @@ exit`,
   return 0
 }
 let a = [3, 1, 2]
-function three(x: number[], y: number, w: number[]) {
+function three(x: list[number], y: number, w: list[number]) {
   return "\${x} \${y} \${w}"
 }
 say three(a, z() + a.removeAt(0), a), instant

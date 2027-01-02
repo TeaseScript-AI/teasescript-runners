@@ -138,8 +138,8 @@ function mayHoldNull(
       ? operandNull(admission, at, from)
       : occurrenceNull(admission, at, from);
   const decided = holdsSource(admission, at) ? joinDecider(admission, at, from, steps) : null;
-  // (a copy's term where the deciding copy stands above the layer, which lies below its own level: `b: string?[]` in
-  // `[[1],b]`, `d`'s element in `held = d + [2]`; where the layer is the deciding copy's own level, `atom` in
+  // (a copy's term where the deciding copy stands above the layer, which lies below its own level: `b: list[string?]`
+  // in `[[1],b]`, `d`'s element in `held = d + [2]`; where the layer is the deciding copy's own level, `atom` in
   // `{v:atom}`, as it is read there, narrowed: #1819, #1901)
   if (decided !== null && decided.term !== null)
     return decided.own === true

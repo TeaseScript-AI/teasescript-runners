@@ -487,13 +487,13 @@ test("a number that is no position of a list stays a number, so its index messag
 test("a value with unknown parts is checked part by part", () => {
   for (const [statements, message] of [
     [
-      "let values: integer[] = [pick(1), pick(true)]",
+      "let values: list[integer] = [pick(1), pick(true)]",
       // The literal's cell is checked where the literal is built (#5758), before the store.
       "This literal cell holds a whole number (integer), so it cannot take true (boolean).",
     ],
     [
       'let grid = [[1]]\ngrid = pick([[1], [2, pick("x")]])',
-      `'grid' holds a list (integer[][]), so it cannot take a list with text (string) "x" at [1][1].`,
+      `'grid' holds a list (list[list[integer]]), so it cannot take a list with text (string) "x" at [1][1].`,
     ],
     [
       'let door = { locked: true, code: 1 }\ndoor = pick({ code: 2, locked: "no" })',
@@ -647,7 +647,7 @@ test("a host object inside a new list is checked against the known properties of
   storedObject(
     "let os = [{ v: 0 }]",
     "os = [x]",
-    `'os' holds a list (object[]), so it cannot take a list with text (string) "bad" at [0].v.`,
+    `'os' holds a list (list[object]), so it cannot take a list with text (string) "bad" at [0].v.`,
     "[x]",
   );
 });
@@ -776,7 +776,7 @@ test("values that fit their place pass the runtime check unchanged", () => {
       // A whole number is an integer however it was written; an integer is also a number.
       "let count: integer = pick(2.0)",
       "let ratio: number = pick(3)",
-      "let none: integer[] = pick([])",
+      "let none: list[integer] = pick([])",
       "let maybe: integer? = pick(null)",
       // An object type checks only the properties the value has.
       "let door = { locked: true }",
@@ -969,7 +969,7 @@ test("deep values and types are checked without exhausting the native stack", as
   const depth = 2048;
   // A deep written type, where a literal this deep is past the analysis limit (TSC012, V30 §13); the store of a value
   // of unknown type there gets its warning and is checked when the script runs.
-  const source = `let value: integer${"[]".repeat(depth)} = []\nvalue = load "k" + "", default: value\nexit`;
+  const source = `let value: ${"list[".repeat(depth)}integer${"]".repeat(depth)} = []\nvalue = load "k" + "", default: value\nexit`;
   const moduleUrl = new URL("../../helpers/runtime/emitted-play.js", import.meta.url).href;
   const script = `
     import assert from 'node:assert/strict';

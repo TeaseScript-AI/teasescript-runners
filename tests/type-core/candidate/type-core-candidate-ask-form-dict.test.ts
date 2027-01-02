@@ -128,7 +128,7 @@ const ROWS: readonly Row[] = [
   },
   {
     id: "r1 a typed let",
-    source: plain(T("a")).replace("let f = dict{}", "let f: object dict = dict{}"),
+    source: plain(T("a")).replace("let f = dict{}", "let f: dict[string, object] = dict{}"),
     expect: "other",
   },
   {
@@ -492,19 +492,19 @@ const USES: readonly string[] = [
   `if r.contains("rope") {\n    say "yes"\n}`,
   `say "\${r.length}"`,
   `for k in r {\n    r[k] = true\n}\nsay "\${r.length}"`,
-  `save r as "all"\nlet back: boolean dict = load("all", default: dict{})\nsay "\${back.length}"`,
+  `save r as "all"\nlet back: dict[string, boolean] = load("all", default: dict{})\nsay "\${back.length}"`,
   `let c = r\nfor k in c {\n    say "\${c[k]}"\n}`,
   `for k in r {\n    if r[k] {\n        break\n    }\n    say k\n}`,
   `for k in r {\n    if not r[k] {\n        continue\n    }\n    say k\n}`,
   `for k in r {\n    if r[k] {\n        exit\n    }\n}\nsay "end"`,
-  `let q: boolean dict = r\nsay "\${q.length}"`,
+  `let q: dict[string, boolean] = r\nsay "\${q.length}"`,
 ];
 /** Misfits of the answer, each today's compile error on the route too. */
 const MISFITS: readonly (readonly [string, string])[] = [
   [`for k in r {\n    let x: integer = r[k]\n    say "\${x}"\n}`, "TSV041"],
   [`for k in r {\n    say "\${r[k] + 1}"\n}`, "TSV043"],
   [`for k in r {\n    r[k] = 5\n}`, "TSV041"],
-  [`let q: integer dict = r\nsay "\${q.length}"`, "TSV041"],
+  [`let q: dict[string, integer] = r\nsay "\${q.length}"`, "TSV041"],
   [`let q: object = r\nsay "x"`, "TSV041"],
 ];
 

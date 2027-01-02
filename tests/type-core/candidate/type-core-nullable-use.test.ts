@@ -330,9 +330,9 @@ test("no error where a check narrows the value, a test of it elsewhere or a bloc
     "let n: integer = hostValue\nrepeat n {}\nexit\n",
     // (a place that takes null itself; a fallback's left operand, whose null the fallback takes for its written target;
     // a copy into a place its store decides, which takes the null, the element check of its value aside)
-    "let base: integer[]? = hostValue\nlet copy = base\nexit\n",
+    "let base: list[integer]? = hostValue\nlet copy = base\nexit\n",
     // (a written container type that takes null, whose elements' check is the one owed)
-    'let n: integer[]? = hostValue\nlet target: integer[]? = n\nsay "AFTER", instant\nexit\n',
+    'let n: list[integer]? = hostValue\nlet target: list[integer]? = n\nsay "AFTER", instant\nexit\n',
     "let a: integer? = hostValue\nlet r: integer = a otherwise 5\nsay r\nexit\n",
     "let n: integer? = hostValue\nlet m: integer? = n\nexit\n",
   ])
@@ -351,13 +351,13 @@ test("no error where a check narrows the value, a test of it elsewhere or a bloc
 test("external data where a null is taken, or a block or a jump may keep it from the use, keeps no error (the core's analysis: these are outside the slice)", () => {
   for (const source of [
     // (an argument that takes null; a fallback's value, whose null the next link takes)
-    "let xs: integer?[] = [1]\nlet n: integer? = hostValue\nxs.add(n)\nexit\n",
+    "let xs: list[integer?] = [1]\nlet n: integer? = hostValue\nxs.add(n)\nexit\n",
     "let a: integer? = hostValue\nlet b: string? = hostValue\nlet result = a otherwise b otherwise true\nsay result\nexit\n",
     // (a store into a place no written type declares, which takes null by widening: no written target's null)
     "let n: integer? = hostValue\nlet m = 1\nm = n\nsay m\nexit\n",
     "let n: integer? = hostValue\nlet xs = [1, 2]\nxs[0] = n\nsay xs[0]\nexit\n",
     // (a fallback's value in a list whose element type its stores decide, which takes the null: no written target)
-    'let c: integer[][]? = hostValue\nlet xs = [(c otherwise null)] + [[["x"]]]\nexit\n',
+    'let c: list[list[integer]]? = hostValue\nlet xs = [(c otherwise null)] + [[["x"]]]\nexit\n',
     // (a timer's block that ends the script on null before the use; a jump past the use on null)
     "let n: integer? = hostValue\ntimer async 1 s {\nif hostValue == null {\nexit\n}\n}\nwait 2 s\nrepeat n {}\nexit\n",
     "let n: integer? = hostValue\nif hostValue == null {\ngoto skip\n}\nrepeat n {}\nlabel skip\nexit\n",
@@ -367,9 +367,9 @@ test("external data where a null is taken, or a block or a jump may keep it from
     "global g: integer? = 2\nfunction f(n: integer?) {\ng = n\nwait 2 s\nlet h: integer = n\nsay h, instant\n}\ntimer async 1 s {\nif g == null {\nexit\n}\n}\nf(hostValue)\nexit\n",
     "global valid = true\nfunction f(n: integer?) {\nvalid = n != null\nwait 2 s\nrepeat n {}\n}\ntimer async 1 s {\nif not valid {\nexit\n}\n}\nf(hostValue)\nexit\n",
     // (a nullable container into a written nullable parameter, a dict entry and a global)
-    'function f(t: integer[]?) {\nsay "in"\n}\nlet n: integer[]? = hostValue\nf(n)\nexit\n',
-    'let n: integer[]? = hostValue\nlet target: integer[]? dict = dict{}\ntarget["a"] = n\nexit\n',
-    "global target: integer[]? = [1]\nlet n: integer[]? = hostValue\ntarget = n\nexit\n",
+    'function f(t: list[integer]?) {\nsay "in"\n}\nlet n: list[integer]? = hostValue\nf(n)\nexit\n',
+    'let n: list[integer]? = hostValue\nlet target: dict[string, list[integer]?] = dict{}\ntarget["a"] = n\nexit\n',
+    "global target: list[integer]? = [1]\nlet n: list[integer]? = hostValue\ntarget = n\nexit\n",
     // (in code no run reaches, a block registered before the store that may store at the `wait`)
     "exit\nlet n: integer? = 1\ntimer async 1 s {\nn = 2\n}\nn = null\nwait 2 s\nrepeat n {}\n",
     // (another function's parameter copied into a global the use reads: only the use's own function's parameters)
@@ -389,11 +389,14 @@ test("a written type's null added to a written collection that takes none is the
   // (#2888: an add lands one step below its receiver, an `addAll`'s operand takes no null)
   for (const [source, read] of [
     [
-      'let n: integer? = hostValue\nlet xs: integer[] = []\nxs.add(n)\nsay "AFTER", instant\nexit\n',
+      'let n: integer? = hostValue\nlet xs: list[integer] = []\nxs.add(n)\nsay "AFTER", instant\nexit\n',
       "add(n",
     ],
-    ["let n: integer? = hostValue\nlet xs: integer set = set[]\nxs.add(n)\nexit\n", "add(n"],
-    ["let n: integer[]? = hostValue\nlet xs: integer[] = []\nxs.addAll(n)\nexit\n", "addAll(n"],
+    ["let n: integer? = hostValue\nlet xs: set[integer] = set[]\nxs.add(n)\nexit\n", "add(n"],
+    [
+      "let n: list[integer]? = hostValue\nlet xs: list[integer] = []\nxs.addAll(n)\nexit\n",
+      "addAll(n",
+    ],
   ] as const) {
     const request = coreRequest([{ path: "main.tease", source }], ["hostValue"]);
     assert.ok(request !== null, source);

@@ -33,7 +33,7 @@ export const cases = [
   ],
   ["index-selected", "let basket = [[2, 4], [6, 8]]\nsay {outer: [basket[0][1]]}\nexit"],
   ["get-selected", "let basket = [2, 4]\nsay {outer: [basket.get(0, default: 6)]}\nexit"],
-  ["typed-selected", "let basket: integer[] = [2, 4]\nsay dict{left: basket.first}\nexit"],
+  ["typed-selected", "let basket: list[integer] = [2, 4]\nsay dict{left: basket.first}\nexit"],
   ["host-sibling", "let basket = [2, 4]\nsay {outer: [basket.first, hostValue]}\nexit"],
   [
     "check-and-selection",
@@ -58,5 +58,5 @@ export const recorded = {
     ],
   ],
   sources: 16,
-  sha256: "21d88a6d2c6c97d4c548c74cc3c01c23d1f0555715fbb7032cf39399de234d06",
+  sha256: "95906e380211c723f50b0a1d3e0808fb3779fe46e061ce48765bb176be0ade0a",
 };

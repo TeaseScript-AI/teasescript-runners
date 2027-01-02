@@ -392,14 +392,14 @@ const SOURCES: Readonly<Record<string, Source>> = {
     wrong: "bad input",
   },
   list: {
-    wrap: (k, body) => ["let a = input", ...block(`if a is ${k}[]`, ["let v = a[0]", ...body])],
+    wrap: (k, body) => ["let a = input", ...block(`if a is list[${k}]`, ["let v = a[0]", ...body])],
     host: (n) => list(n),
     wrong: list("bad"),
   },
   dict: {
     wrap: (k, body) => [
       "let a = input",
-      ...block(`if a is ${k} dict`, ['let v = a["a"]', ...body]),
+      ...block(`if a is dict[string, ${k}]`, ['let v = a["a"]', ...body]),
     ],
     host: (n) => dict(n),
     wrong: dict("bad"),
@@ -418,7 +418,7 @@ const SOURCES: Readonly<Record<string, Source>> = {
   loop: {
     wrap: (k, body) => [
       "let a = input",
-      ...block(`if a is ${k}[]`, block("for item in a", ["let v = item", ...body])),
+      ...block(`if a is list[${k}]`, block("for item in a", ["let v = item", ...body])),
     ],
     host: (n) => list(n),
     wrong: list("bad"),
@@ -426,7 +426,10 @@ const SOURCES: Readonly<Record<string, Source>> = {
   pairLoop: {
     wrap: (k, body) => [
       "let a = input",
-      ...block(`if a is ${k} dict`, block("for key, item in a", ["let v = item", ...body])),
+      ...block(
+        `if a is dict[string, ${k}]`,
+        block("for key, item in a", ["let v = item", ...body]),
+      ),
     ],
     host: (n) => dict(n),
     wrong: dict("bad"),
@@ -450,7 +453,7 @@ const SOURCES: Readonly<Record<string, Source>> = {
   negative: {
     wrap: (k, body) => [
       "let a = input",
-      ...block(`if a is not ${k} dict`, ["exit"]),
+      ...block(`if a is not dict[string, ${k}]`, ["exit"]),
       'let v = a["a"]',
       ...body,
     ],
@@ -537,7 +540,7 @@ function landing(t: Tuple): WrittenProofRow {
 interface Feedback {
   readonly declare: (p: string, result: string) => string[];
   readonly feed: string[];
-  readonly suffix?: string;
+  readonly gives?: "list" | "optional";
   /** The line holding `f`'s result, whose written type a store there checks. */
   readonly result: string;
   readonly value: (n: number, gate: boolean) => number;
@@ -561,7 +564,7 @@ const FEEDBACKS: Readonly<Record<string, Feedback>> = {
   selected: {
     declare: (p, r) => [`function f(${p})${r} { return [n + 1] }`],
     feed: ["v = f(v)[0]"],
-    suffix: "[]",
+    gives: "list",
     result: "",
     value: (n) => n + 1,
   },
@@ -574,7 +577,7 @@ const FEEDBACKS: Readonly<Record<string, Feedback>> = {
   optional: {
     declare: (p, r) => block(`function f(${p})${r}`, ["if gate { return null }", "return n + 1"]),
     feed: ["v = f(v) otherwise v"],
-    suffix: "?",
+    gives: "optional",
     result: "return n + 1",
     value: (n, gate) => (gate ? n : n + 1),
     condition: "if gate { return null }",
@@ -592,8 +595,8 @@ const FEEDBACKS: Readonly<Record<string, Feedback>> = {
 };
 
 /** The type a written result of `kind` checks, as `planText` spells it. */
-function resultType(kind: Kind, suffix: string | undefined): string {
-  return suffix === "[]" ? `list<${kind}>` : suffix === "?" ? `${kind}|null` : kind;
+function resultType(kind: Kind, gives: Feedback["gives"]): string {
+  return gives === "list" ? `list<${kind}>` : gives === "optional" ? `${kind}|null` : kind;
 }
 
 interface After {
@@ -613,7 +616,9 @@ function viaDict(
   const feedback = FEEDBACKS[t.feedback]!;
   const use = USES[t.use]!;
   const declared = resultKind(t.written, t.kind);
-  const written = t.result === "written" ? `: ${declared}${feedback.suffix ?? ""}` : "";
+  const given = { list: `list[${declared}]`, optional: `${declared}?` };
+  const result = feedback.gives === undefined ? declared : given[feedback.gives];
+  const written = t.result === "written" ? `: ${result}` : "";
   const declaration = feedback.declare(parameter(t.written), written);
   const source = sourceOf([
     ...declaration,
@@ -647,7 +652,7 @@ function viaDict(
           checkAt(
             source,
             feedback.result === "" ? declaration[0]! : feedback.result,
-            resultType(declared, feedback.suffix),
+            resultType(declared, feedback.gives),
             "the result of 'f'",
           ),
         ]

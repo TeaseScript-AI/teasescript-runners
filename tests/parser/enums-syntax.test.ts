@@ -209,9 +209,9 @@ test("an enum as a type is told apart from a word that is no type", () => {
 
 test("an enum in a longer type is one error, at its name", () => {
   for (const use of [
-    "let moods: Mood[] = []",
+    "let moods: list[Mood] = []",
     "if 1 is Mood? { }",
-    "if 1 is (Mood | string)[] { }",
+    "if 1 is list[Mood | string] { }",
     "switch 1 { case is not string | Mood { } }",
   ])
     assert.deepEqual(errors(`${use}\nenum Mood { calm }\nexit`), [

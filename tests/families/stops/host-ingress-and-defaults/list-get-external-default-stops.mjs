@@ -3,7 +3,7 @@ export const cases = (() => {
   const sources = {
     get: 'let items = [2, 3]\nsay items.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
     written:
-      'let items: integer[] = [2, 3]\nsay items.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
+      'let items: list[integer] = [2, 3]\nsay items.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
     otherwise: 'let item: integer? = hostOther\nsay item otherwise hostValue\nsay "AFTER"\nexit\n',
     paired:
       "let anchor = 4\nlet value = anchor otherwise hostValue\nlet items = [2, 3]\nsay items.get(hostOther, default: hostValue)\nsay value\nexit\n",
@@ -24,5 +24,5 @@ export const recorded = {
     ],
   ],
   sources: 4,
-  sha256: "b43c5782f4aa042e15d2aa5bad44fc0a7e2985903d9c8b31f6ae5cc9e9b2e334",
+  sha256: "6d674725f5651d6c64db1a783197d7ad7b64295303482556868463533d93dce5",
 };

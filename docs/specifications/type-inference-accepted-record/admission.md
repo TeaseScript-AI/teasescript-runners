@@ -1196,7 +1196,7 @@ warning `TSV078`.
 3. The sentence says what to do: "Check its type first", in a new variable where the operand is not one. It names no
    type, as another argument or a test around it may rule that type out (#7983). A conversion without a `default:` keeps
    the sentence that suggests one, and an operand that warned before keeps its sentence.
-4. A list operand's element test (`v is string[]`) admits the operand, as the test of a whole value does.
+4. A list operand's element test (`v is list[string]`) admits the operand, as the test of a whole value does.
 
 This changes [r4-505](contract.md#r4-505), [r4-525](#r4-525) and [r4-531](#r4-531), whose reads planned without a word.
 
@@ -1349,7 +1349,7 @@ test of it still holds.**
 it open.
 
 **Rule.** This extends [r4-552](#r4-552) from a value with no place of its own to a part whose type `object`, a bare
-`list` or `dict`, or a list or dict of one of them leaves open: a field of an `object[]`'s element, an element of a
+`list` or `dict`, or a list or dict of one of them leaves open: a field of a `list[object]`'s element, an element of a
 `list`, and the same part of a copy or a loop variable, which has the type it was copied with (V30 §12). Such a type
 says nothing of the part, so it does not refuse the operand. The value is still admitted only where its unknown has
 outside data for its only reason, with [r4-551](#r4-551)'s warning or the one that stands there. A type test takes that
@@ -1360,7 +1360,7 @@ prefill and a form field's start keep their own rule for the place read.
 
 **Reason.** V30 §12 has a value whose type the compiler cannot know "not rejected at compile time", and a written
 `object` tells no more of a field than no type does: `for entry in rows { say escapeMarkup(entry.name) }` planned after
-`let rows = load("s", default: [])` and was refused after `let rows: object[] = load("s", default: [])`.
+`let rows = load("s", default: [])` and was refused after `let rows: list[object] = load("s", default: [])`.
 
 **Source.** #5691 (the first reading, comment 168642, section 2, and the coordinator's decision 168664), 2026-12-23; the
 lost test, the coordinator's ruling 172328 on #8572, 2026-12-24.
@@ -1403,10 +1403,10 @@ checked is not checked again there, where the kinds that type allows all fit the
 
 **Rule.** This changes [r4-472](#r4-472) for the value that a speaker's block gives a custom property, at each part of
 it: where the kinds that the written types on the value's way allow there all fit the property, the property owes that
-part no check and no warning. After `global prices: number[] = [1, hostValue]`, `speaker shop { prices: prices }` plays
-with the one warning at `hostValue`. Outside data that no written type has checked leaves the property without a type of
-its own, as before, except in a literal that [r4-564](#r4-564) admits, and a store into the property later in the story
-keeps its check.
+part no check and no warning. After `global prices: list[number] = [1, hostValue]`, `speaker shop { prices: prices }`
+plays with the one warning at `hostValue`. Outside data that no written type has checked leaves the property without a
+type of its own, as before, except in a literal that [r4-564](#r4-564) admits, and a store into the property later in
+the story keeps its check.
 
 **Reason.** V30 §12 checks outside data against a global's type when the session starts, and a speaker is set up with the
 globals, in their order (§37), so nothing changes the global between its check and the copy. The plan has no place for a

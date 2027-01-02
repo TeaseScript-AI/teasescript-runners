@@ -184,7 +184,7 @@ async function wrongOf(
 const PROGRAMS: readonly Row[] = [
   // A top-level variable's elements: a checked store, then a `-=` at a key from the host, also out of range.
   [
-    "let x: integer[] = [1, 2]\nx[1] = h\nx[h] -= 1\nsay x, instant",
+    "let x: list[integer] = [1, 2]\nx[1] = h\nx[h] -= 1\nsay x, instant",
     [0, says("[0, 0]")],
     [5, [failed("TSR025", "key", "x[«h»]", "'x[h]'")]],
     ["s", [failed("TSR058", "store", "= «h»", "'x'")]],
@@ -445,7 +445,7 @@ const CHANGING_RIGHT =
 const PROPERTY_JOIN =
   "let a = [1]\nlet o = { items: a }\no.items += o.items\nwait 1 s\no.items += [h]\nsay a, instant\nsay o, instant";
 const ELEMENT_JOIN =
-  "let a = [1]\nlet rows: integer[][] = [[0], a]\nrows[1] += rows[1]\nwait 1 s\nrows[1] += [h]\nsay a, instant\nsay rows, instant";
+  "let a = [1]\nlet rows: list[list[integer]] = [[0], a]\nrows[1] += rows[1]\nwait 1 s\nrows[1] += [h]\nsay a, instant\nsay rows, instant";
 const DICT_JOIN =
   'let a = [1]\nlet d = dict{ "a": a }\nd["a"] += d["a"]\nwait 1 s\nd["a"] += [h]\nsay a, instant\nsay d, instant';
 const GLOBAL_JOIN =
@@ -510,7 +510,7 @@ const JOINS: readonly Row[] = [
   ],
   // A typed loop variable given a value outside its type.
   [
-    "let xs: integer[][] = [[1]]\nfor x in xs {\n  x += [h]\n  say x, instant\n}",
+    "let xs: list[list[integer]] = [[1]]\nfor x in xs {\n  x += [h]\n  say x, instant\n}",
     [3, says("[1, 3]")],
     ["s", [failed("TSR058", "join", "x += [h]", "'x'")]],
   ],
@@ -525,7 +525,7 @@ const JOINS: readonly Row[] = [
   ],
   // A typed list, the added one passing its check or not; a text; a host's value, a list or not.
   [
-    "let xs: integer[] = [1]\nxs += [h]\nwait 1 s\nsay xs, instant",
+    "let xs: list[integer] = [1]\nxs += [h]\nwait 1 s\nsay xs, instant",
     [3, [...waitIn(1000), ...says("[1, 3]")]],
     ["s", [failed("TSR058", "join", "xs += [h]", "'xs'")]],
   ],
@@ -560,7 +560,7 @@ const JOINS: readonly Row[] = [
     ["s", [failed("TSR058", "join", "o.items += [h]", "'o.items'")]],
   ],
   [
-    "let rows: integer[][] = [[1]]\nrows[0] += [h]\nsay rows, instant",
+    "let rows: list[list[integer]] = [[1]]\nrows[0] += [h]\nsay rows, instant",
     ["s", [failed("TSR058", "join", "rows[0] += [h]", "'rows'")]],
   ],
   [KEY_CHANGING, [3, says("[[1], [2, 3]]", "[0]")]],
@@ -577,7 +577,7 @@ const JOINS: readonly Row[] = [
     [3, says("0", "[{ items: [1, 3] }]")],
   ],
   [
-    "global gs: integer[] = [1]\ngs += [h]\nsay gs, instant",
+    "global gs: list[integer] = [1]\ngs += [h]\nsay gs, instant",
     ["s", [failed("TSR058", "join", "gs += [h]", "'gs'")]],
   ],
   [OTHER_PATH, [3, says("{ items: [2, 3], other: [2] }")]],
@@ -1442,14 +1442,14 @@ const JOINS_ACROSS_CALLS: readonly Row[] = [
 const JOINS_LEFT_BY_EXIT: readonly Row[] = [
   // An operand `+` would refuse, and a speaker, the copy anchored there.
   [
-    'function rhs: integer[] {\n  say "rhs", instant\n  wait 1 s\n  exit\n}\nh.n += rhs()',
+    'function rhs: list[integer] {\n  say "rhs", instant\n  wait 1 s\n  exit\n}\nh.n += rhs()',
     [
       object({ n: hostDict({ k: 10 }) }),
       [...says("rhs"), ...waitIn(1000, ["rhs", "rhs()"]), exit("«exit»\n}")],
     ],
   ],
   [
-    "speaker lead { n: 1 }\nfunction prepare {\n  h.n = lead\n}\nfunction rhs: integer[] {\n  wait 1 s\n  exit\n}\nprepare()\nh.n += rhs()",
+    "speaker lead { n: 1 }\nfunction prepare {\n  h.n = lead\n}\nfunction rhs: list[integer] {\n  wait 1 s\n  exit\n}\nprepare()\nh.n += rhs()",
     [object({ n: null }), [...waitIn(1000, ["rhs", "rhs()"]), exit("«exit»\n}")]],
   ],
 ];

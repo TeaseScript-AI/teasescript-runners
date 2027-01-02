@@ -858,7 +858,7 @@ export function decidingRows(): Row[] {
     decided(
       "relay-written-list",
       [[[], true, null]],
-      'function sink(q: integer[]) {\n  say "list"\n}\nfunction route(p) {\n  sink(p)\n}\nroute(hostValue)\nexit\n',
+      'function sink(q: list[integer]) {\n  say "list"\n}\nfunction route(p) {\n  sink(p)\n}\nroute(hostValue)\nexit\n',
       [3],
     ),
     // V30 §11: the use's calls in source order, their origins the other way round (the first, line 10's, is

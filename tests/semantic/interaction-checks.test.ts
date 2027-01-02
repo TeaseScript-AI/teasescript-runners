@@ -192,12 +192,12 @@ test("a text field rejects other values it cannot show when the compiler can see
     ["showButton 1..2\nexit", "A button label cannot be a range.", "1..2"],
     [
       "let answer = askText set[1]\nexit",
-      "An ask question cannot be a set (integer set).",
+      "An ask question cannot be a set (set[integer]).",
       "set[1]",
     ],
     [
       'let answer = askText "Name?", hint: set[1]\nexit',
-      "An input hint cannot be a set (integer set).",
+      "An input hint cannot be a set (set[integer]).",
       "set[1]",
     ],
   ] as const;

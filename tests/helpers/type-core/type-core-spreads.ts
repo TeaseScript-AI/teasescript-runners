@@ -16,7 +16,7 @@ export const SPREAD_CASES: Readonly<Record<string, SpreadCase>> = {
   // a literal's stores at a step (`Admission.literalChildren`): a literal of k elements beside a host value
   literal: {
     source: (size) =>
-      `let xs: integer[] = [${Array.from({ length: size }, () => "1").join(",")}, hostValue]\nexit`,
+      `let xs: list[integer] = [${Array.from({ length: size }, () => "1").join(",")}, hostValue]\nexit`,
   },
   // a key's definitions below another (`DefinitionLists`): stores to one property
   stores: {

@@ -37,16 +37,16 @@ const FALLBACKS: Readonly<Record<string, string>> = {
 
 /** The collection written types, by the kind of their value. */
 const COLLECTIONS: Readonly<Record<string, string>> = {
-  list: "integer[]",
-  set: "integer set",
-  dict: "integer dict",
+  list: "list[integer]",
+  set: "set[integer]",
+  dict: "dict[string, integer]",
 };
 
 /** The left forms, each a source whose last line is `let r = <left> otherwise <fallback>`. */
 const WRITTEN_FORMS: Readonly<Record<string, (type: string) => string>> = {
   binding: (type) => `let n: ${type}? = left\nlet r = n otherwise`,
   element: (type) =>
-    `let xs: ${type}?[] = [null]\nif gate {\n  xs = [null, null]\n}\nlet r = xs[0] otherwise`,
+    `let xs: list[${type}?] = [null]\nif gate {\n  xs = [null, null]\n}\nlet r = xs[0] otherwise`,
   result: (type) => `function pick: ${type}? {\n  return left\n}\nlet r = pick() otherwise`,
 };
 
@@ -124,7 +124,7 @@ test("every pair of a left's type and a fallback's kind is taken by type after a
 });
 
 const IDENTITY = "function copy(x) { return x }\n";
-const LIST = "let xs: integer?[] = [inlet]\n";
+const LIST = "let xs: list[integer?] = [inlet]\n";
 const NAMED = "let n: integer? = inlet\n";
 
 /**

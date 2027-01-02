@@ -109,12 +109,12 @@ const review = [
   ["original-27", "let n = [2, null].random()\nlet d = 1 s\nd = 2 * (n + 1)\nsay d\nexit\n"],
   ["original-28", "let x: integer | number = 3\nsay x\nexit\n"],
   ["original-29", 'let xs = [1]\nsay xs + "x"\nexit\n'],
-  ["original-30", 'let xs: integer set = set["wrong"]\nexit\n'],
+  ["original-30", 'let xs: set[integer] = set["wrong"]\nexit\n'],
   ["original-31", 'let v = dict{a: 1}.get(hostOther, default: "wrong")\nsay v\nexit\n'],
-  ["original-32", 'let rows: integer[] = ["one", "two"]\nexit\n'],
+  ["original-32", 'let rows: list[integer] = ["one", "two"]\nexit\n'],
   [
     "original-33",
-    'let entries: integer[] dict = dict{a: [hostValue, "wrong"]}\nsay entries\nexit\n',
+    'let entries: dict[string, list[integer]] = dict{a: [hostValue, "wrong"]}\nsay entries\nexit\n',
   ],
   [
     "original-34",
@@ -317,5 +317,5 @@ export const recorded = {
     ["review.mjs growth", "R/astra-m4-i1241-review-r4/COMMANDS:10"],
   ],
   sources: 118,
-  sha256: "26f8e17ed080fbf5560932f44b8d05893ad19bc51cc33ad3ab6998b9192a0c83",
+  sha256: "89ab6e0e32613e5d3c692d8b60ef913f7432ceffb62f07a3a46e71a25f1de41e",
 };

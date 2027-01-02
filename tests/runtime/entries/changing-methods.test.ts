@@ -832,7 +832,7 @@ test("a variable alone passed as it is equals preparing it with no step, for a g
 
 test("an added value's TSR058 falls at its argument, and addAll checks a later item, as today's", async () => {
   for (const method of ["add", "addAll"]) {
-    const source = `let xs: integer[] = [1]\nxs.${method}(hostValue)\nsay xs, instant\nexit`;
+    const source = `let xs: list[integer] = [1]\nxs.${method}(hostValue)\nsay xs, instant\nexit`;
     const good = method === "add" ? 8 : list(8, 9);
     assert.equal(await compared(source, good, null, {}, ["TSV041"]), "halted", method);
     const bad = method === "add" ? "bad" : list(8, "bad");
@@ -843,7 +843,7 @@ test("an added value's TSR058 falls at its argument, and addAll checks a later i
 /** The library of a fresh session, and a method's constant for `name` with one positional argument. */
 function library() {
   const plan = compileValidPlan(
-    "let xs: integer[] = [1]\nxs.addAll(hostValue)\nexit",
+    "let xs: list[integer] = [1]\nxs.addAll(hostValue)\nexit",
     { globals: ["hostValue"] },
     ["TSV041"],
   );

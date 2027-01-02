@@ -353,7 +353,7 @@ test("blocking interactions resume through ordinary expression contexts and para
     assert.equal(validateInstructionPlan(defaultResult.plan).valid, true);
   }
 
-  const pair = await played("let pair: (string | number)[] = [askText, askNumber]\nexit", [
+  const pair = await played("let pair: list[string | number] = [askText, askNumber]\nexit", [
     RUN,
     answer("text", submitted("alpha")),
     RUN,

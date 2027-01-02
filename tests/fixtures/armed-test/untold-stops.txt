@@ -284,7 +284,7 @@ exit
 === 8089 untold 7
 @@ expect untold 9 (#8089)
 @@ globals {"hostValue": 4}
-let v: integer[]? = [4]
+let v: list[integer]? = [4]
 if hostValue == true {
   v = null
 }
@@ -313,7 +313,7 @@ exit
 === 8089 untold 10
 @@ expect untold 3 (#8089)
 @@ globals {"hostValue": true}
-let x: integer[]? = null
+let x: list[integer]? = null
 if hostValue == true { x = [2] }
 say toString(x otherwise null)
 exit
@@ -335,7 +335,7 @@ exit
 === 8089 untold 14
 @@ expect untold 1 (#8089)
 @@ globals {"h": "red"}
-if [h, 7] is integer[] { say "numbers", instant } else { say "mixed", instant }
+if [h, 7] is list[integer] { say "numbers", instant } else { say "mixed", instant }
 exit
 === 8089 untold 16
 @@ expect untold 2 (#8089)
@@ -419,7 +419,7 @@ exit
 === 8089 untold 30
 @@ expect untold 2 (#8089)
 @@ globals {"hostValue": "red"}
-let typed: integer[] = [1]
+let typed: list[integer] = [1]
 let xs = [[hostValue]].get(0, default: typed)
 exit
 === 8091 untold 1
@@ -433,14 +433,14 @@ function second(a, b) {
     return b
 }
 if x is integer {
-    let n: integer[] = load("none", default: [swap(), x])
+    let n: list[integer] = load("none", default: [swap(), x])
     say "got ${n}"
     say n.last + 1
 }
 exit
 === 8091 untold 2
 @@ expect untold 4 (#8091)
-let xs: integer?[] = [1, null]
+let xs: list[integer?] = [1, null]
 let n = 0
 if xs[0] != null {
   n = (xs.removeFirst() otherwise 0) + xs[0]
@@ -449,7 +449,7 @@ if xs[0] != null {
 exit
 === 8091 untold 3
 @@ expect untold 7 (#8091)
-let names: string[]? = ["a"]
+let names: list[string]? = ["a"]
 function pick: integer {
     names = null
     return 0
@@ -460,7 +460,7 @@ if names != null {
 exit
 === 8091 untold 4
 @@ expect untold 7 (#8091)
-let rows: integer?[] = [1, 2]
+let rows: list[integer?] = [1, 2]
 function pick: integer {
     timer async hidden 1 s { rows[0] = null }
     wait 2 s
@@ -470,14 +470,14 @@ say "${rows[pick()] + 1}", instant
 exit
 === 8091 untold 5
 @@ expect untold 3 (#8091)
-let xs: integer?[] = [1, null]
+let xs: list[integer?] = [1, null]
 if xs[0] != null {
   say "${xs.removeFirst()} then ${xs[0] + 1}"
 }
 exit
 === 8091 untold 6
 @@ expect untold 8 (#8091)
-let xs: integer?[] = [1, 1]
+let xs: list[integer?] = [1, 1]
 function pick {
   timer async hidden 1 s { xs[0] = null }
   wait 2 s
@@ -491,7 +491,7 @@ exit
 === 8091 untold 7
 @@ expect untold 4 (#8091)
 let xs = [0, 1]
-let n: number[] = [0, 2.5]
+let n: list[number] = [0, 2.5]
 if n[0] is integer {
   say "got ${[n.removeFirst(), xs[n[0]]]}"
 }
@@ -511,7 +511,7 @@ if name != null {
 exit
 === 8091 untold 9
 @@ expect untold 7 (#8091)
-let xs: integer?[] = [1, 1]
+let xs: list[integer?] = [1, 1]
 function swap {
   xs = [null, 1]
   return 0
@@ -524,7 +524,7 @@ exit
 === 8091 untold 10
 @@ expect untold 1 (#8091)
 function show(a, n: integer) { say "n is ${n + 1}" }
-let xs: integer?[] = [1, null]
+let xs: list[integer?] = [1, null]
 if xs[0] != null {
   show(xs.removeFirst(), xs[0])
 }
@@ -545,14 +545,14 @@ exit
 === 8091 untold 12
 @@ expect untold 1 (#8091)
 function show(a, n: integer) { say "n is ${n + 1}" }
-let xs: integer?[] = [1, null]
+let xs: list[integer?] = [1, null]
 if xs[0] != null {
   show(xs.reverse(), xs[0])
 }
 exit
 === 8091 untold 13
 @@ expect untold 7 (#8091)
-let names: string[]? = ["a"]
+let names: list[string]? = ["a"]
 function drop: string {
     names = null
     return "a"

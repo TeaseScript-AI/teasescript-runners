@@ -5,7 +5,7 @@ export const cases = (() => {
     for (const t of ["integer?", "(integer | string)"]) {
       const name = `copies-${t === "integer?" ? "nullable" : "union"}-${k}`;
       const source = [
-        `let typed: ${t}${"[]".repeat(k)} = []`,
+        `let typed: ${"list[".repeat(k)}${t}${"]".repeat(k)} = []`,
         "let one = typed",
         "let two = typed",
         ...Array.from({ length: k }, (_, i) => `${i % 2 ? "one" : "two"} = typed`),
@@ -41,5 +41,5 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [["node worker/deep.mjs", "R/astra-m4-s8c-review-r2-evidence/worker/run-deep.sh:3"]],
   sources: 12,
-  sha256: "76eac9bcf8fb806fcd44ba46c3172160c94775b7e2a195247185252999c89e7a",
+  sha256: "6d56c5688dc0f4079ce3495b9e108a14ae05a27993152f70b0bd82f2d92c86d6",
 };

@@ -1,8 +1,9 @@
-// captured let parcel: integer dict? = fromJson(hostValue, default: null, files: false) say "complete" exit; #1253.
+// captured let parcel: dict[string, integer]? = fromJson(hostValue, default: null, files: false) say "complete" exit;
+// #1253.
 export const cases = [
   [
     "original-1",
-    'let parcel: integer dict? = fromJson(hostValue, default: null, files: false)\nsay "complete"\nexit',
+    'let parcel: dict[string, integer]? = fromJson(hostValue, default: null, files: false)\nsay "complete"\nexit',
   ],
   [
     "original-2",
@@ -24,5 +25,5 @@ export const recorded = {
     ],
   ],
   sources: 2,
-  sha256: "280567ecdc98bc80a8d0f55fa680ce34d55f47a3e0cac4ac10c392bf56d5b8d9",
+  sha256: "627ad9a2b158b4cac294b13954c16238066bc7a80d6f94329b71a5a83e9a4f6d",
 };

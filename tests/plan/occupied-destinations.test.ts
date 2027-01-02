@@ -124,7 +124,7 @@ const accepted: Readonly<Record<string, string | Readonly<Record<string, string>
   "a recursive call":
     "function fib(n) { if n < 2 { return n }\nreturn fib(n - 1) + fib(n - 2) }\nlet r = fib(5)\nexit",
   "a call beside an ask":
-    "function val { return 2 }\nlet a: (integer | string)[] = [val(), askText]\nexit",
+    "function val { return 2 }\nlet a: list[integer | string] = [val(), askText]\nexit",
 };
 
 test("no call is reported in compiled shapes", () => {

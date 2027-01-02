@@ -75,7 +75,7 @@ export const cases = (() => {
         name: `written-load-${n}`,
         source: [
           pre,
-          `let wide: object[] = [${many(n, () => 'load("k", default: hostValue)', ", ")}]`,
+          `let wide: list[object] = [${many(n, () => 'load("k", default: hostValue)', ", ")}]`,
           reads(3, "wide[0]", true),
           "exit",
         ].join("\n"),
@@ -122,5 +122,5 @@ export const recorded = {
     ["node family1297.mjs <tree> <out>", "<evidence>/1417/a0abf39f0/tools/queue-evidence.sh:29"],
   ],
   sources: 270,
-  sha256: "40e642ea1a17ec7b1269abd81fd78fc73c14237ce7ba2bd60605ca8e04380efb",
+  sha256: "88babffa9f3833dde1b97dc6a9144b64e3a63433f7c9b0e25c52f2bc9a57041c",
 };

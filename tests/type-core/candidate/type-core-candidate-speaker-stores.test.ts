@@ -48,8 +48,14 @@ const VALUES: readonly {
   { name: "a whole number", before: [], value: "3", kind: "integer", shown: '"3"' },
   { name: "a boolean", before: [], value: "true", kind: "boolean", shown: '"true"' },
   { name: "null", before: [], value: "null", kind: "null" },
-  { name: "a list of text", before: [], value: '["Ann"]', kind: "string[]", shown: "a list" },
-  { name: "a list of whole numbers", before: [], value: "[3]", kind: "integer[]", shown: "a list" },
+  { name: "a list of text", before: [], value: '["Ann"]', kind: "list[string]", shown: "a list" },
+  {
+    name: "a list of whole numbers",
+    before: [],
+    value: "[3]",
+    kind: "list[integer]",
+    shown: "a list",
+  },
   { name: "an object", before: [], value: "{a: 1}", kind: "object" },
   { name: "a host value", before: [], value: "hostValue", kind: "unknown" },
   {
@@ -93,7 +99,7 @@ function judged(field: string, kind: string): "fits" | "today's error" | "takes"
         alias: ["string"],
         gender: ["string"],
         heShe: ["string"],
-        petNames: ["string[]"],
+        petNames: ["list[string]"],
         bubble: ["object", "null"],
       }[field];
       if (kind === "unknown") return "checked";
@@ -110,8 +116,8 @@ const CORE_WORDS: Readonly<Record<string, string>> = {
   integer: "a whole number (integer)",
   boolean: "true or false (boolean)",
   null: "null",
-  "string[]": "a list",
-  "integer[]": "a list",
+  "list[string]": "a list",
+  "list[integer]": "a list",
   object: "an object",
 };
 const OUTSIDE =
@@ -127,7 +133,7 @@ const CHECKED: Readonly<Record<string, string>> = {
   alias: checkedAt("The speaker's alias takes text (string)"),
   gender: checkedAt("The speaker's gender takes text (string)"),
   heShe: checkedAt("The speaker's heShe takes text (string)"),
-  petNames: checkedAt("The speaker's petNames is a list of text (string[])"),
+  petNames: checkedAt("The speaker's petNames is a list of text (list[string])"),
   bubble: checkedAt("The speaker's bubble takes an object or null"),
 };
 
@@ -136,7 +142,7 @@ const CHECKED: Readonly<Record<string, string>> = {
  * (`at`), in `words`.
  */
 function textOrSkipError(field: string, kind: string, at: string, words = CORE_WORDS): Written[] {
-  if (field === "firstName" && kind.endsWith("[]"))
+  if (field === "firstName" && kind.startsWith("list["))
     return [
       [
         "error",
@@ -163,12 +169,12 @@ function textOrSkipError(field: string, kind: string, at: string, words = CORE_W
 function takesOther(field: string, kind: string): string {
   const rule =
     field === "petNames"
-      ? "The speaker's petNames is a list of text (string[])"
+      ? "The speaker's petNames is a list of text (list[string])"
       : field === "bubble"
         ? "The speaker's bubble takes an object or null"
         : `The speaker's ${field} takes text (string)`;
   // (a name list's error names its elements where they are known; a term's names the list)
-  return kind === "integer[]" && field === "petNames"
+  return kind === "list[integer]" && field === "petNames"
     ? `${rule}, but its elements are whole numbers.`
     : `${rule}, but this is ${CORE_WORDS[kind]!}.${field === "alias" && kind === "null" ? ' Use text, or "" for no alias.' : ""}`;
 }

@@ -1,6 +1,6 @@
 // #1310: default stops over deep copies, deep field copies and a joined scalar, the own value first or last, at k = 16,
 // 32 and 64.
-const typed = (k) => `let typed: integer${"[]".repeat(k)} = []`;
+const typed = (k) => `let typed: ${"list[".repeat(k)}integer${"]".repeat(k)} = []`;
 const lines = (...parts) => [...parts, 'say "DONE"', "exit", ""].join("\n");
 export const cases = [16, 32, 64]
   .flatMap((k) =>
@@ -18,7 +18,7 @@ export const cases = [16, 32, 64]
         `box.${key}.n = "bad"`,
       ),
       lines(
-        "let w: integer[] = [1]",
+        "let w: list[integer] = [1]",
         `let box = {${key}: {xs: ${Array(k).fill("w").join(" + ")}}}`,
         `box.${key}.xs[0] = "bad"`,
       ),
@@ -46,5 +46,5 @@ export const recorded = {
     ],
   ],
   sources: 18,
-  sha256: "4d5413ee9ac7bc9d70de2997eabe24af7c3df94ea8701049767487c575682272",
+  sha256: "7a89eb8b9b1dde277b05f52dd797a7f8f66ebea687a558f5d667f2679ffba0dc",
 };

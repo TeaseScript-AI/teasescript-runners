@@ -234,7 +234,7 @@ test("possibly null lists and values of list functions need a check first", () =
   assert.deepEqual(
     diagnostics(
       [
-        "function measure(samples: integer[]?, share: number?) {",
+        "function measure(samples: list[integer]?, share: number?) {",
         "    let result: integer = sum(samples)",
         "    say percentile([1, 2], share)",
         "    return result",
@@ -246,7 +246,7 @@ test("possibly null lists and values of list functions need a check first", () =
     [
       [
         "TSV043",
-        "'samples' must be checked for null before it is used here: its type is 'integer[]?' (line 1). Check it first: if samples != null { ... }, or give a fallback: samples otherwise ...",
+        "'samples' must be checked for null before it is used here: its type is 'list[integer]?' (line 1). Check it first: if samples != null { ... }, or give a fallback: samples otherwise ...",
         "samples",
       ],
       [
@@ -256,12 +256,12 @@ test("possibly null lists and values of list functions need a check first", () =
       ],
     ],
   );
-  assert.deepEqual(diagnostics("let samples: integer?[] = [1, null]\nsay sum(samples)\nexit"), [
+  assert.deepEqual(diagnostics("let samples: list[integer?] = [1, null]\nsay sum(samples)\nexit"), [
     ["TSV043", "sum(...) needs numbers, durations, or angles, not null.", "samples"],
   ]);
   // Known elements and a known property name are checked also where the property's type stays unknown.
   assert.deepEqual(
-    diagnostics('let samples: object?[] = [null]\nsay sum(samples, by: "n")\nexit'),
+    diagnostics('let samples: list[object?] = [null]\nsay sum(samples, by: "n")\nexit'),
     [
       [
         "TSV043",
@@ -271,7 +271,7 @@ test("possibly null lists and values of list functions need a check first", () =
     ],
   );
   assert.deepEqual(
-    diagnostics('let samples: (object | integer)[] = [1]\nsay sum(samples, by: "n")\nexit'),
+    diagnostics('let samples: list[object | integer] = [1]\nsay sum(samples, by: "n")\nexit'),
     [
       [
         "TSV043",
@@ -336,7 +336,7 @@ test("take and takeLast return a new list of the first or last elements", () => 
     ),
     ["1, 2 | 4, 5, 6 | 1, 2, 3, 4, 5 | 0 | 1, 2, 3, 4, 5"],
   );
-  assert.deepEqual(diagnostics("let kept: integer[] = [1, 2].take(1)\nexit"), []);
+  assert.deepEqual(diagnostics("let kept: list[integer] = [1, 2].take(1)\nexit"), []);
   assert.deepEqual(diagnostics("say [1, 2].take(-1)\nexit"), [
     ["TSV043", "take() needs a whole number of at least 0, not -1.", "-1"],
   ]);
@@ -557,9 +557,15 @@ test("a get's default types the element of an inner empty list", () => {
 test("a get on a written union of a list and a dict needs a test of which it is", () => {
   assert.deepEqual(
     diagnostics(
-      'function pick(c: string[] | string dict) {\n    say c.get(0, default: "")\n}\nexit',
+      'function pick(c: list[string] | dict[string, string]) {\n    say c.get(0, default: "")\n}\nexit',
     ),
-    [["TSV043", "'c' may be a dict (string dict). Check it first: if c is string[] { ... }", "c"]],
+    [
+      [
+        "TSV043",
+        "'c' may be a dict (dict[string, string]). Check it first: if c is list[string] { ... }",
+        "c",
+      ],
+    ],
   );
 });
 
@@ -671,7 +677,7 @@ test("get decides the element type of an empty list from its default, as a first
   assert.deepEqual(diagnostics('let l = []\nsay l.get(0, default: 0)\nl.add("x")\nexit'), [
     [
       "TSV041",
-      "'l' holds integer values (integer[]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+      "'l' holds integer values (list[integer]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
       '"x"',
     ],
   ]);
@@ -684,7 +690,7 @@ test("get decides the element type of an empty list from its default, as a first
       ),
       [
         "TSR058",
-        `An element of 'xs' holds a list (integer?[]), so it cannot take a list with text (string) "y" at [0].`,
+        `An element of 'xs' holds a list (list[integer?]), so it cannot take a list with text (string) "y" at [0].`,
       ],
       before,
     );
@@ -692,8 +698,8 @@ test("get decides the element type of an empty list from its default, as a first
 
 test("get with a null default gives the element type or null for lists of values, lists, and objects", () => {
   const lists = [
-    "let scores: integer[] = [10, 20]",
-    "let rows: integer[][] = [[1, 2], [3]]",
+    "let scores: list[integer] = [10, 20]",
+    "let rows: list[list[integer]] = [[1, 2], [3]]",
     'let people = [{ name: "Ann", age: 30 }]',
     "",
   ].join("\n");
@@ -731,7 +737,7 @@ test("get with a null default gives the element type or null for lists of values
       ],
     ],
     [
-      `${lists}let row: integer[] = rows.get(0, default: null)\nexit`,
+      `${lists}let row: list[integer] = rows.get(0, default: null)\nexit`,
       [
         [
           "TSV041",
@@ -752,7 +758,7 @@ test("get with a null default gives the element type or null for lists of values
     ],
     // An element type that already holds null stays as written.
     [
-      "let maybe: (null | integer)[] = [null, 1]\nlet n: integer = maybe.get(1, default: null)\nexit",
+      "let maybe: list[null | integer] = [null, 1]\nlet n: integer = maybe.get(1, default: null)\nexit",
       [
         [
           "TSV041",
@@ -1000,9 +1006,9 @@ test("a domain of a list function's numbers fails alike when the compiler can se
 
 test("values of another kind, or of several kinds, fail alike when the compiler can see them and at runtime", () => {
   const lists = [
-    'let xs: (integer | string)[] = [1, "a"]',
-    "let xs: (integer | duration)[] = [1, 2 s]",
-    "let xs: (calendarDuration | duration)[] = [1 calendar month, 2 s]",
+    'let xs: list[integer | string] = [1, "a"]',
+    "let xs: list[integer | duration] = [1, 2 s]",
+    "let xs: list[calendarDuration | duration] = [1 calendar month, 2 s]",
   ];
   for (const name of LIST_FUNCTIONS) {
     const contract: ListFunction = LIST_FUNCTION_CONTRACTS[name];

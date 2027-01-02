@@ -63,7 +63,13 @@ import {
   numberWithCommaMessage,
   statementEndMessage,
 } from "./statement-end.js";
-import { atComparedValue, finishCall, matchNot, parseOr } from "./expressions.js";
+import {
+  atComparedValue,
+  finishCall,
+  matchNot,
+  parseOr,
+  readComparedValue,
+} from "./expressions.js";
 import {
   type CommandComma,
   type NameTaker,
@@ -80,6 +86,7 @@ import {
   type ParsedPart,
   sharedParse,
 } from "./shared-parse.js";
+import type { TypeContext } from "./types.js";
 import { type FixPaste, type FixOffer, settleFixOffers } from "./fix-offers.js";
 import { parseStatement, parseAssignmentOrExpressionStatement } from "./statements.js";
 
@@ -101,7 +108,12 @@ export interface ParseMark {
   readonly unclosedLiterals: number;
   readonly missingPacings: number;
 }
-const VALUE_FORMS: ReadonlySet<PartForm> = new Set<ValueForm>(["sayValue", "choice", "lineValue"]);
+const VALUE_FORMS: ReadonlySet<PartForm> = new Set<ValueForm>([
+  "sayValue",
+  "choice",
+  "lineValue",
+  "comparedValue",
+]);
 /**
  * Whether two sets of storage delimiters hold the same ones: a compact `load` makes a new set each time it is read, so a
  * part read again inside one is the same context (see `Parser.parseOnce`).
@@ -1007,8 +1019,15 @@ export class Parser {
     return finishCall(this, callee, left);
   }
 
-  public atComparedValue(): boolean {
-    return atComparedValue(this);
+  public atComparedValue(
+    context: TypeContext,
+    atEnd: (parser: Parser) => boolean,
+  ): ParseTask<boolean> {
+    return atComparedValue(this, context, atEnd);
+  }
+
+  public readComparedValue(): ParseTask<Expression | null> {
+    return readComparedValue(this);
   }
 
   public matchNot(): boolean {

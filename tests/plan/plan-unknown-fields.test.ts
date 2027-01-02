@@ -29,7 +29,7 @@ const REPRESENTATIVE_SOURCE = [
   "record.nested[0] = helper()",
   'let table = dict{ a: helper(), ["b"]: 2 }',
   "table[capture(7)] = capture(8)",
-  "let typedTable: integer dict = capture(9)",
+  "let typedTable: dict[string, integer] = capture(9)",
   "let maybe: integer? = capture(3)",
   "record = capture(4)",
   "tags.add(capture(5))",

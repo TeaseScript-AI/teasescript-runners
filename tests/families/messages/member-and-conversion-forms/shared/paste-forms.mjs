@@ -9,8 +9,8 @@ const USES = {
   "integer declaration": "let v: integer = @\nexit\n",
   "number declaration": "let v: number = @\nexit\n",
   "boolean declaration": "let v: boolean = @\nexit\n",
-  "string[] declaration": "let v: string[] = @\nexit\n",
-  "integer[] declaration": "let v: integer[] = @\nexit\n",
+  "list[string] declaration": "let v: list[string] = @\nexit\n",
+  "list[integer] declaration": "let v: list[integer] = @\nexit\n",
   "text store": 'let v = "x"\nv = @\nexit\n',
   "text join": 'say "a" + @\nexit\n',
   "text argument": "function show(p: string) {\n  say p\n}\nshow(@)\nexit\n",
@@ -50,8 +50,8 @@ const UNCOMPILED = new Set([
   "integer declaration",
   "number declaration",
   "boolean declaration",
-  "string[] declaration",
-  "integer[] declaration",
+  "list[string] declaration",
+  "list[integer] declaration",
   "text store",
   "sum",
   "product",
@@ -110,15 +110,15 @@ const range = "((1..3).toList())";
 export const additions = (uses, mutant = false) =>
   [
     // [subject, the list's item, the operation, its add form, a declared type that takes it]
-    ["list of text + text", '"a"', 'xs + ["a"]', 'xs.add("a")', "string[]"],
-    ["list of integer + integer", "1", "xs + [1]", "xs.add(1)", "integer[]"],
-    ["integer + list of integer", "1", "[1] + xs", null, "integer[]"],
+    ["list of text + text", '"a"', 'xs + ["a"]', 'xs.add("a")', "list[string]"],
+    ["list of integer + integer", "1", "xs + [1]", "xs.add(1)", "list[integer]"],
+    ["integer + list of integer", "1", "[1] + xs", null, "list[integer]"],
     ["list of number + integer", "1.5", "xs + [1]", "xs.add(1)", null],
     ["integer + list of number", "1.5", "[1] + xs", null, null],
     ["list of number + number", "1.5", "xs + [1.5]", "xs.add(1.5)", null],
     ["number + list of number", "1.5", "[1.5] + xs", null, null],
-    ["list + range", "1", `xs + ${range}`, null, "integer[]"],
-    ["range + list", "1", `${range} + xs`, null, "integer[]"],
+    ["list + range", "1", `xs + ${range}`, null, "list[integer]"],
+    ["range + list", "1", `${range} + xs`, null, "list[integer]"],
   ].flatMap(([subject, item, operation, add, typed]) =>
     uses(typed).flatMap((use) => {
       const template = PARENTHESIZED[use] ?? USES[use];

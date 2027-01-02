@@ -36,7 +36,7 @@ test("a parenthesized list add checks its argument", () => {
   assert.deepEqual(mismatches('let items = [1]\n(items.add)("x")\nexit'), [
     [
       "TSV041",
-      "'items' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+      "'items' holds whole numbers (list[integer]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
       '"x"',
     ],
   ]);

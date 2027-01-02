@@ -20,7 +20,7 @@ const PRODUCERS = { split: '"a b".split(" ")', findAll: '"a1 b2".findAll(/[a-z]/
 const TRAVELS = {
   direct: "let xs = {P}\n{R}",
   copy: "let first = {P}\nlet xs = first\n{R}",
-  fallback: "let none: string[]? = null\nlet xs = none otherwise {P}\n{R}",
+  fallback: "let none: list[string]? = null\nlet xs = none otherwise {P}\n{R}",
   "get default": "let h = []\nlet xs = h.get(0, default: {P})\n{R}",
   "load default": 'let xs = load("k", default: {P})\n{R}',
   return: "function make {\n  return {P}\n}\nlet xs = make()\n{R}",
