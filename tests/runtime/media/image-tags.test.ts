@@ -399,42 +399,6 @@ test("a malformed tag query names the accepted form", () => {
       'say findImages(from: "images/*")',
       "Unknown option 'from'. findImages takes where:, all:, none:, and any:.",
     ],
-    [
-      'say findImages(all: ["bedroom", "corner time"])',
-      "'corner time' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'say findImages(all: ["mood: high"])',
-      "'mood: high' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'say findImages(any: set["corner " + "${1 + 1}"])',
-      "'corner 2' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'let kind = "time"\nsay findImages(all: [("corner ${kind} day")])',
-      "'corner ${kind} day' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'let kind = "time"\nsay findImages(all: ["corner_" + kind])',
-      "'\"corner_\" + kind' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'showImage tagged none: ["punishment~a7k2p: 4", "bedroom"]',
-      "Take 'punishment~a7k2p: 4' out of the list, and compare its number with tagged not \"punishment~a7k2p\" == 4.",
-    ],
-    [
-      'say findImages(where: "bedroom", none: ["punishment: 4"])',
-      "A tag in a list has no number. Compare a number in 'where:' instead, for example where: not \"rating\" == 4.",
-    ],
-    [
-      'let level = 4\nsay findImages(all: ["punishment: ${level}"])',
-      "A tag in a list has no number. Compare a number in 'where:' instead, for example where: \"rating\" == 4.",
-    ],
-    [
-      'showImage tagged any: ["bedroom", "punishment: 4"]',
-      "A tag in a list has no number. Compare a number right behind 'tagged' instead, with 'or' between all the alternatives, for example tagged \"beach\" or \"rating\" == 4.",
-    ],
   ];
   for (const [line, message] of cases) {
     const diagnostics = compileSource(`${line}\nexit`, options).diagnostics;
@@ -444,8 +408,6 @@ test("a malformed tag query names the accepted form", () => {
       line,
     );
   }
-  // (with an empty `rest` this is a tag name)
-  compiled('let rest = ""\nsay findImages(all: ["corner ${rest}"])\nexit');
   assert.deepEqual(
     compileSource("let tagged = 1\nexit").diagnostics.length > 0 &&
       compileSource("function findImages { }\nexit").diagnostics.length > 0,

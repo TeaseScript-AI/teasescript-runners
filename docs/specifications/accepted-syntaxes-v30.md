@@ -7738,8 +7738,6 @@ if pool.length > 0 { goto (pool.random()) } else { goto "fallback.tease" }
 - In `tagged`, commas join complete predicates with `and`. The options `all:`, `none:`, and `any:` follow them, each at
   most once, with a list or set of tag names that a candidate must have all of, none of, or at least one of; an empty
   one passes every candidate. They join with `and` too, and take computed names: `findImages(all: wanted)`.
-  A text in the list that the script itself shows to be no tag name, such as `"corner time"`, `"punishment: 4"` or
-  `"corner_${kind}"`, is a compile error. One that only the run brings there stops the script.
 - `findImages` takes the same parts as named arguments `where:`, `all:`, `none:`, and `any:`, and returns all matching
   images as a `string[]`, which may be empty: each package image by its path and each photo by its reference, in the
   order that tag queries search them ([Image tags](#image-tags)). Without arguments it returns every image.
