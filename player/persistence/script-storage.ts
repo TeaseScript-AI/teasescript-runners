@@ -54,6 +54,11 @@ const HEAD_PREFIX = "player-storage-head:";
 const GENERATION_PREFIX = "player-storage-generation:";
 const MARKER_PREFIX = "player-storage-import:";
 const PAYLOAD_VERSION = 1;
+/**
+ * The version of the head of a scope that may hold a script reference with a lasting ID (#9832). A page from before
+ * takes such a value for an absent one and writes over it, but refuses the whole scope at a head it does not know.
+ */
+const LASTING_IDS_HEAD_VERSION = 2;
 const GENERATION_PATTERN = /^[0-9a-f]{32}$/u;
 
 /** Browser storage layout and replacement rules: docs/DATA-AND-API.md#script-storage-in-the-browser. */
@@ -74,10 +79,16 @@ export function createLocalScriptStorage(
     },
     write: async (key, value) => {
       const store = usable(storage);
-      const name = itemName(scope, head(store, scope), key);
+      const generation = head(store, scope);
+      const name = itemName(scope, generation, key);
       // A quota or denial error rejects, so the runtime keeps the previous value.
-      if (value === null) store.removeItem(name);
-      else store.setItem(name, payload(value));
+      if (value === null) {
+        store.removeItem(name);
+        return;
+      }
+      const text = payload(value);
+      if (holdsLastingId(text)) store.setItem(headName(scope), headText(generation, true));
+      store.setItem(name, text);
     },
     replace: async (entries) =>
       replaceAt(usable(storage), scope, randomGeneration(), entries, false),
@@ -155,7 +166,7 @@ function head(store: Storage, scope: string): string | null {
   const raw = store.getItem(headName(scope));
   if (raw === null) return null;
   const generation = parseHead(raw);
-  if (generation === null) throw new Error("The saved script data is unreadable.");
+  if (generation === undefined) throw new Error("The saved script data is unreadable.");
   return generation;
 }
 
@@ -201,16 +212,19 @@ function replaceAt(
   }
   const staged: string[] = [];
   try {
+    let withIds = false;
     for (const { key, value } of entries) {
       const name = itemName(scope, generation, key);
-      store.setItem(name, payload(value));
+      const text = payload(value);
+      withIds ||= holdsLastingId(text);
+      store.setItem(name, text);
       staged.push(name);
     }
     if (marked) {
       store.setItem(markerName(scope, generation), "1");
       staged.push(markerName(scope, generation));
     }
-    store.setItem(headName(scope), JSON.stringify({ v: PAYLOAD_VERSION, generation }));
+    store.setItem(headName(scope), headText(generation, withIds));
   } catch (error) {
     // Nothing refers to an unpublished generation, so removing it cannot affect any reader.
     for (const name of staged) store.removeItem(name);
@@ -262,13 +276,22 @@ function randomGeneration(): string {
     .join("");
 }
 
-/** The generation a head item names, or `null` when it is unreadable. */
-function parseHead(raw: string): string | null {
+/** Whether an item's text holds a lasting ID: as a key it stands in bare quotes, which a text in the value never has. */
+function holdsLastingId(text: string): boolean {
+  return text.includes('"lastingId":');
+}
+
+function headText(generation: string | null, withIds: boolean): string {
+  return JSON.stringify({ v: withIds ? LASTING_IDS_HEAD_VERSION : PAYLOAD_VERSION, generation });
+}
+
+/** The generation a head item names, `null` for the original layout, or `undefined` when it is unreadable. */
+function parseHead(raw: string): string | null | undefined {
   let head: unknown;
   try {
     head = JSON.parse(raw);
   } catch {
-    return null;
+    return undefined;
   }
   if (
     typeof head !== "object" ||
@@ -278,14 +301,13 @@ function parseHead(raw: string): string | null {
     !Object.hasOwn(head, "v") ||
     !Object.hasOwn(head, "generation")
   )
-    return null;
+    return undefined;
   // EVIDENCE: validation: the guard above proved a plain object with exactly own v and generation fields.
   const { v, generation } = head as { v: unknown; generation: unknown };
-  return v === PAYLOAD_VERSION &&
-    typeof generation === "string" &&
-    GENERATION_PATTERN.test(generation)
+  if (v === LASTING_IDS_HEAD_VERSION && generation === null) return null;
+  return (v === PAYLOAD_VERSION || v === LASTING_IDS_HEAD_VERSION) && isGeneration(generation)
     ? generation
-    : null;
+    : undefined;
 }
 
 function parseItemName(

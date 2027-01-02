@@ -14,6 +14,7 @@ export const ALLOWED_SOURCE: readonly {
       "src/conversions.ts",
       "src/deterministic-math.ts",
       "src/duration.ts",
+      "src/lasting-id.ts",
       "src/color-text.ts",
       "src/named-colors.ts",
       "src/numeric-functions.ts",

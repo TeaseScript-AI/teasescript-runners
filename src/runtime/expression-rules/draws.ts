@@ -36,6 +36,7 @@ import {
   type RandomSupport,
 } from "../random/random-control.js";
 import { callNumbers } from "../values/pure-operations.js";
+import { scriptFiles } from "../values/script-files.js";
 import { emptyRangeProblem, rangeLength } from "../../range-checks.js";
 import { cloneCapturedSerializableValue } from "../values/serializable-values.js";
 import type {
@@ -126,7 +127,8 @@ export function matchTagQuery(
     }
     // Plan files start with main.tease; picks and lists see path order, as for images.
     paths.sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
-    for (const path of paths) found.push({ kind: "script", path });
+    const { known } = scriptFiles(catalogs.files);
+    for (const path of paths) found.push(known({ kind: "script", path }));
   } else {
     // The package images in path order, then the photos taken with tags in capture order.
     for (const image of catalogs.images) if (matches(image.tags)) found.push(image.path);

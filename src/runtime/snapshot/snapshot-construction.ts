@@ -28,6 +28,7 @@ import { playerProfileFromInput } from "../host-data/player-profile.js";
 import { addStoredFiles } from "../host-data/stored-files.js";
 import { frozenTemporalCaptures } from "../host-data/temporal-captures.js";
 import { admitCapturedValue, containsRuntimeIdentity } from "../values/serializable-values.js";
+import { scriptFiles } from "../values/script-files.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
 import { createXorShift32State, DEFAULT_PLAYGROUND_SEED } from "../random/random.js";
 import { DEFAULT_CHAT_PACING_SETTINGS, type ChatPacingSettings } from "../../chat-pacing.js";
@@ -57,6 +58,7 @@ export function createFreshGeneratedState(
   }
   const hostGlobals: RuntimeBindingSnapshot[] = [];
   const scriptGlobals = new Set(facts.startup);
+  const files = scriptFiles(facts.files);
   const maxCallDepthValue = capturedOptions.maxCallDepth;
   const initialSessionTimeMs = capturedOptions.initialSessionTimeMs ?? 0;
   const chatPacingSettings = captureChatPacingSettings(capturedOptions);
@@ -91,7 +93,7 @@ export function createFreshGeneratedState(
   }
   const scriptStorage =
     capturedOptions.scriptStorage === undefined ? [] : capturedOptions.scriptStorage;
-  const scriptStorageFailure = admitScriptStorageEntries(scriptStorage, "scriptStorage");
+  const scriptStorageFailure = admitScriptStorageEntries(scriptStorage, "scriptStorage", files);
   if (scriptStorageFailure !== null) throw new TypeError(scriptStorageFailure);
   const persistentScriptStorage =
     capturedOptions.persistentScriptStorage === undefined
@@ -113,9 +115,9 @@ export function createFreshGeneratedState(
     if (name.length === 0) throw new TypeError("Global binding names must not be empty.");
     if (scriptGlobals.has(name))
       throw new TypeError(`globals.${name} has the name of a global or speaker of the script.`);
-    const failure = admitCapturedValue(value, `globals.${name}`).failure;
+    const failure = admitCapturedValue(value, files, `globals.${name}`).failure;
     if (failure !== null) throw new TypeError(failure);
-    // EVIDENCE: validation: admitCapturedValue accepted this captured global value above and made it whole in place.
+    // EVIDENCE: validation: admitCapturedValue accepted this captured global value above and changed it in place.
     const valid = value as SerializableRuntimeValue;
     if (containsRuntimeIdentity(valid)) {
       throw new TypeError(
@@ -163,7 +165,7 @@ export function createFreshGeneratedState(
     stageImage: null,
     capturedImages: [],
     storedFiles: knownFiles,
-    // EVIDENCE: validation: admitScriptStorageEntries accepted these captured entries above and made them whole in place.
+    // EVIDENCE: validation: admitScriptStorageEntries accepted these captured entries above and changed them in place.
     scriptStorage: sortScriptStorage(scriptStorage as RuntimeScriptStorageEntrySnapshot[]),
     scriptStoragePersistent: persistentScriptStorage,
     settledMedia: [],

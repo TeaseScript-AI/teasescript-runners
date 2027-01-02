@@ -44,10 +44,9 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    never draws again.
 4. `script(path)` returns a script reference, of type `script`. Plain text is not a jump target. References can be
    stored in lists, dicts, and globals. A bare variable as a target is grouped: `goto (next)`. A missing file is a
-   compile error when known, until #9564 builds §4.5 for it, and else stops the play. A reference names its file by path,
-   so it keeps its meaning when saved; a transfer checks it when it runs. When #9512 builds
-   [ADR 0040](0040-lasting-ids-under-names.md), a saved one finds its file by a lasting ID, also after a rename (owner,
-   2026-12-30).
+   compile error when known, until #9564 builds §4.5 for it, and else stops the play. A transfer checks the reference
+   when it runs. One with a lasting ID follows that ID across renames, and the transfer stops where no file has the ID;
+   one without goes by its path ([ADR 0040](0040-lasting-ids-under-names.md), #9832; owner, 2026-12-30).
 5. `run` is removed. There is no automatic rotation or category selection; composition logic is visible in the script.
 
 ### 3. Labels, file-local names, global functions, and speakers

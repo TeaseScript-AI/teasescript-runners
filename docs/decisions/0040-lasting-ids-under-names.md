@@ -10,9 +10,10 @@ or showed them, and *(Record)* what this record adds.
 
 Built: the compiler reads an ID behind a name in the text (#9513;
 [V30 §14](../specifications/accepted-syntaxes-v30.md#lasting-ids)) and in the name of a file or folder (#9806;
-[V30 §29](../specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)), and a tag is found by the ID behind its
-name (#9808; [V30 §41](../specifications/accepted-syntaxes-v30.md#lasting-ids-of-tags)). Not built: an ID in a storage key
-(#9513) and #9512 (what a save, a file and a folder are found by). No issue builds it yet for the list of tags, for the
+[V30 §29](../specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)), a tag is found by the ID behind its
+name (#9808; [V30 §41](../specifications/accepted-syntaxes-v30.md#lasting-ids-of-tags)), and a saved script reference by
+its file's ID (#9832; [V30 §29](../specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)). Not built: an ID in
+a storage key (#9513) and the rest of what a save finds (#9512). No issue builds it yet for the list of tags, for the
 things a player has or for their settings.
 
 ## Context

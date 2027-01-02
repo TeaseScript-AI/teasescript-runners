@@ -2568,8 +2568,8 @@ praise()
 Not built (#9513, #9512): an ID in the text of a storage key ([§25](#25-persistent-storage-and-keys)), where
 `"points~k3x9m"` is still a key of its own, and what a save does with an ID. Until it does, the compiler carries the IDs
 to the generated code, and the Playroom refuses to play a script that gives one to a function, a speaker, a global or a
-variable. It plays a package with IDs at its tags and in the names of its files and folders, and a save still keeps a file
-by its path.
+variable. It plays a package with IDs at its tags and in the names of its files and folders, and a saved script reference
+finds its file by the ID ([§29](#29-script-files-and-paths)).
 
 ### Variables in timer, media, and button blocks
 
@@ -5095,7 +5095,8 @@ Rules:
   Until that is built, a `save`, `load` or `delete` that names it in quotes is a compile error (`TSV087`).
 - What is stored is found by a lasting ID, with its name as an alias, so that a rename loses nothing, when #9512 and
   #9513 build [ADR 0040](../decisions/0040-lasting-ids-under-names.md) (owner decision, 2026-12-30): a key written as
-  text, a file, a function, a class and the fields it keeps, a speaker, and a variable that saves itself. For a key
+  text, a file (built for a script reference, [§29](#29-script-files-and-paths)), a function, a class and the fields it
+  keeps, a speaker, and a variable that saves itself. For a key
   worked out in play it is not decided.
 - In a class, not built (#9459), a key such as `"total"` belongs to each thing of the class by itself
   ([ADR 0038](../decisions/0038-how-a-class-is-written-and-extended.md) decision 5; owner decision, 2026-12-30).
@@ -5642,19 +5643,23 @@ Rules:
 - Each time a glob target runs, one draw from the session random generator picks the file. Restoring a checkpoint never
   draws again.
 - `script(path)` returns a `script` reference to a file; the path is text. Plain text is not a jump target. A reference
-  is a value: it can be stored in variables, lists, dicts, sets, and globals, saved with `save`, and compared with `==`
-  by path. It shows as the call that makes it, such as `script("rooms/hall.tease")`, has no properties or methods, and
-  is not an `askChoice` value. A computed target, a `script(...)` call or a grouped expression such as `goto (next)`,
+  is a value: it can be stored in variables, lists, dicts, sets, and globals, saved with `save`, and compared with `==`:
+  two are equal when they name one file. It shows as the call that makes it, such as `script("rooms/hall.tease")`, has
+  no properties or methods, and is not an `askChoice` value. A computed target, a `script(...)` call or a grouped expression such as `goto (next)`,
   must be a reference.
 - A `script(...)` whose path is literal, quoted text without `${...}`, is checked like a file target: a path that leaves
   the package, a missing file, a glob, and a `goto` to a file of declarations only are compile errors, also for another
   reference whose target the compiler can see. Any other reference is checked when a transfer uses it: at a missing
   file, or a `goto` to a file of declarations only, the play stops with a message that names it (`TSR073`), and a `goto`
   that may lead to a file of declarations only is a warning (`TSV074`). A reference read back from storage is such a
-  reference: it keeps the path it was saved with, also
-  when a later version of the package has no file at that path, and its file is checked only when a transfer uses it.
-  [ADR 0040](../decisions/0040-lasting-ids-under-names.md) has a renamed file found by a lasting ID when #9512 builds it
-  (owner decision, 2026-12-30).
+  reference: its file is checked only when a transfer uses it.
+- A saved reference to a file with a lasting ID finds that file by the ID, also after the file or its folder was renamed,
+  and then shows its new name (owner decision, 2026-12-30,
+  [ADR 0040](../decisions/0040-lasting-ids-under-names.md), #9832). It never goes to another file that took the old path:
+  where no file has the ID any more, a transfer stops the play with a message that names the file as it was called
+  (`TSR073`). One that was saved without an ID goes by its path: the first play that meets it in a version where the file
+  at that path has an ID gives it that ID, by which it goes from then on. Not built: #9832, keeping the ID where the
+  script does not save the value again.
 - Reading or assigning a variable of the file whose `let` has not run in this entry into the file, as in a function
   called before the `let`, is a runtime error. It is a compile error where the compiler can prove that the `let` has
   not run when the use runs.

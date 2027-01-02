@@ -9,6 +9,7 @@ import { type DrawRecorder, sampleDraw } from "../debug/debug-trace.js";
 import { nextXorShift32, type XorShift32State } from "../random/random.js";
 import { ForcedMark, type RandomControl } from "../random/random-control.js";
 import { isScriptReference } from "../../values/value-predicates.js";
+import { scriptFiles } from "../values/script-files.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
 import { assertEventSequenceCapacity } from "./support.js";
 import {
@@ -83,9 +84,21 @@ export function missingScene({ what, name }: PlanMissing, span: PlanSourceLocati
 }
 
 /**
+ * `TSR073` at `span`: a reference that was kept with a lasting ID no file of this release has (ADR 0040), whose last
+ * name was `path`. Another file may have that path by now, and an older release may have the file without the ID.
+ */
+function goneScene(path: string, span: PlanSourceLocation): RuntimeFault {
+  return new RuntimeFault(
+    "TSR073",
+    `Here comes the file that was called '${messageText(path)}'. This version of the Tease does not have it.`,
+    copySpan(span),
+  );
+}
+
+/**
  * The destination of a computed target, checked against the plan's files each time it runs (ADR 0022 §2.4): the entry
- * of the file the script reference `value` names, `TSR058` when `value` is no script reference; `TSR073` when the
- * project has no file of its path or, for a `goto`, that file runs nothing; a `call` of a file that runs nothing is
+ * of the file of the script reference `value` (`ScriptFiles.indexOf`), `TSR058` when `value` is no script reference;
+ * `TSR073` when the project lacks that file or, for a `goto`, it runs nothing; a `call` of a file that runs nothing is
  * accepted and returns at its closing `end`.
  */
 export function resolveDestination(
@@ -101,9 +114,12 @@ export function resolveDestination(
       copySpan(span),
     );
   }
-  const { path } = value;
-  const file = catalog.files.findIndex((candidate) => candidate.path === path);
-  if (file < 0) throw missingScene({ what: "file", name: path }, span);
+  const { path, lastingId } = value;
+  const file = scriptFiles(catalog.files).indexOf(value);
+  if (file === undefined)
+    throw lastingId === undefined
+      ? missingScene({ what: "file", name: path }, span)
+      : goneScene(path, span);
   if (keyword === "goto" && runsNothing(catalog, file))
     throw missingScene({ what: "empty", name: path }, span);
   return { file, target: catalog.files[file]!.entryInstruction };
