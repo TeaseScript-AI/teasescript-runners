@@ -22,8 +22,6 @@ src/compiler.ts
 src/compiler/compile-program.ts
 src/compiler/errors.ts
 src/compiler/javascript/structure-depth.ts
-src/compiler/listed-number-advice.ts
-src/compiler/listed-tag-names.ts
 src/compiler/lowering/ask-question.ts
 src/compiler/lowering/asks.ts
 src/compiler/lowering/background.ts

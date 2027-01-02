@@ -310,7 +310,6 @@ test("a known value's fault is a warning where code cannot run and an error wher
     ["a dict key written twice", "TSV007", 'let d = dict{"a": 1, "a": 2}'],
     ["a list from: no file", "TST006", 'let found = findScripts(from: "attic/*.tease")'],
     ["a written tag", "TST004", 'let photo = takePhoto(tags: ["level: 1", "level: 2"])'],
-    ["a tag name in a query's list", "TST001", 'showImage tagged all: ["corner time"]'],
     ["a step without a result", "TSV050", "say 1e308 * 10, instant"],
     ["a calendar amount that is not whole", "TSV043", "let d = 1.5 calendar months"],
     ["a calendar amount too long to represent", "TSV050", "let d = 1e300 calendar months"],
