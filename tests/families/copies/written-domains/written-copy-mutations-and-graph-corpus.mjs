@@ -85,8 +85,8 @@ export const cases = (() => {
     ["integer?", "null"],
     ["null", "null"],
     ["list", "[1]"],
-    ["list[integer]", "[1]"],
-    ["list[integer?]", "[null]"],
+    ["integer[]", "[1]"],
+    ["integer?[]", "[null]"],
     ["object", "{p:1}"],
     ["string", '"s"'],
   ];
@@ -191,5 +191,5 @@ export const globals = ["hostValue", "hostInit"];
 export const recorded = {
   commands: [["node probe.mjs diff", "<evidence>/review/r1/report.md:139"]],
   sources: 1300,
-  sha256: "fcf78ab842ba6058efdfeb6028dcfac5bd6c85f5ce63bca00924d16764bb44f8",
+  sha256: "391387ea5ece03f0fc0ffd05311071d156e4218939345e7aa0ed96d16bb50671",
 };

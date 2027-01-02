@@ -201,7 +201,7 @@ test("`switch` answers alike in every mode: each literal kind, a range, a type t
       ),
       one(
         "a type test of a list type",
-        "switch hostValue {\n  case is list[integer] {\n    exit\n  }\n}\nexit\n",
+        "switch hostValue {\n  case is integer[] {\n    exit\n  }\n}\nexit\n",
       ),
       one(
         "case null narrows",

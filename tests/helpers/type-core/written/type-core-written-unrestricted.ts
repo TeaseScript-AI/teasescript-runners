@@ -68,8 +68,7 @@ export const UNRESTRICTED_COLLECTION_MATRIX: readonly UnrestrictedCase[] = (() =
           "copy of a copy",
           "copy of a copy of a copy",
         ] as const) {
-          const type =
-            shape === "plain" ? kind : shape === "optional" ? `${kind}?` : `list[${kind}]`;
+          const type = shape === "plain" ? kind : shape === "optional" ? `${kind}?` : `${kind}[]`;
           const known = (inner: string): string =>
             shape === "nested" ? `[${shell(kind, inner)}]` : shell(kind, inner);
           const blank = shape === "nested" ? "[]" : empty(kind);

@@ -103,7 +103,7 @@ test("host-acknowledged saves seed a new session without losing stored value typ
       'save "Ada" as "name"',
       'save 2.5 as "score"',
       'save false as "enabled"',
-      'let savedList: list[integer | string | null] = [1, null, "two"]',
+      'let savedList: (integer | string | null)[] = [1, null, "two"]',
       'save savedList as "list"',
       'save { nested: [true, null] } as "object"',
       'save set["a", "b"] as "set"',
@@ -735,12 +735,12 @@ test("a declared load ignores a stored value of another type and uses its defaul
     ["number", "2.5", "stored", 'is text (string) "stored"'],
     ["integer", "7", 1.5, "is a number 1.5"],
     [
-      "list[string]",
+      "string[]",
       '["fallback"]',
       { kind: "list", items: ["a", 1] },
       "has a whole number (integer) 1 at [1]",
     ],
-    ["set[integer]", "set[7]", { kind: "set", items: [1, 1.5] }, "has a number 1.5 at [1]"],
+    ["integer set", "set[7]", { kind: "set", items: [1, 1.5] }, "has a number 1.5 at [1]"],
     ["date", 'toDate("2026-01-01")', "2026-10-02", 'is text (string) "2026-10-02"'],
     ["time", 'toTime("18:45")', "12:00", 'is text (string) "12:00"'],
     [
@@ -778,8 +778,8 @@ test("typed load initializers accept matching scalars, collections, integers, an
     ["number", "0", 1.5],
     ["integer", "0", 2],
     ["duration", "0 s", wholeDuration(1_500)],
-    ["list[string]", "[]", { kind: "list", items: ["a", "b"] }],
-    ["set[integer]", "set[]", { kind: "set", items: [1, 2] }],
+    ["string[]", "[]", { kind: "list", items: ["a", "b"] }],
+    ["integer set", "set[]", { kind: "set", items: [1, 2] }],
     ["number?", "null", 3],
   ] satisfies readonly (readonly [string, string, SerializableRuntimeValue])[]) {
     const result = playValid(`let value: ${type} = load "k", default: ${fallback}\nexit`, {

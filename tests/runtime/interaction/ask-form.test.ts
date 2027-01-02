@@ -209,7 +209,7 @@ test("askForm says its question, then its descriptions and outro as prose, and r
 
 test("the compact and parenthesized forms mean the same, and evaluate their arguments once in written order", async () => {
   const source = (form: string) =>
-    `${SPEAKER}let order: list[string] = []\nfunction mark(name: string): string {\n  order.add(name)\n  return name\n}\nlet answers = ${form}\nexit`;
+    `${SPEAKER}let order: string[] = []\nfunction mark(name: string): string {\n  order.add(name)\n  return name\n}\nlet answers = ${form}\nexit`;
   const compact = await compiled(
     source(
       `askForm as mistress mark("Question"), submit: mark("Go"), fields: { on: mark("x") == "x" }, hint: mark("Help")`,
@@ -678,7 +678,7 @@ test("fields the compiler cannot know open the form with the shape of their valu
 test("a dict of fields of different kinds says each type, and answers in the union to narrow", async () => {
   const menu = [
     'let settingId = "impact"',
-    "let menu: dict[string, object] = dict {}",
+    "let menu: object dict = dict {}",
     'menu[settingId] = { type: "number", value: 2.5, min: 1, max: 10 }',
     'menu["enabled"] = { type: "boolean", value: false, text: "Enabled" }',
     'menu["intensity"] = { type: "cycle", options: ["Low", "High"] }',

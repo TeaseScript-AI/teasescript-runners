@@ -34,12 +34,12 @@ const chain = (n, written) => {
   let first = "1";
   let second = '"x"';
   for (let at = 0; at < n + 1; at += 1) {
-    type = `list[${type}?]`;
+    type = `${type}?[]`;
     first = `[${first},null]`;
     second = `[${second}]`;
   }
   for (let at = 0; at < n; at += 1) {
-    type = `list[${type}]`;
+    type += "[]";
     first = `[${first}]`;
   }
   const bind = written ? `let c:${type}=hostValue` : `let c=${first}`;
@@ -72,7 +72,7 @@ export const shapes = {
     `let xs=[[${Array.from({ length: 4 * size }, (_, at) => `dict {k:[${at}]}`).join(",")}],${Array.from({ length: 4 * size }, (_, at) => `[dict {k:["s${at}"]}]`).join(",")}]\nexit\n`,
   // the left-nested otherwise chain
   "otherwise-chain": (size) =>
-    `let n:list[list[integer]]?=[[1]]\nif hostValue == 1 { n=null }\nlet xs=[${"(".repeat(8 * size)}n${") otherwise null".repeat(8 * size)},[["x"]]]\nexit\n`,
+    `let n:integer[][]?=[[1]]\nif hostValue == 1 { n=null }\nlet xs=[${"(".repeat(8 * size)}n${") otherwise null".repeat(8 * size)},[["x"]]]\nexit\n`,
   // index-chain length at a written and an inferred copy
   "index-chain:written": (size) => chain(size / 2, true),
   "index-chain:inferred": (size) => chain(size / 2, false),
@@ -116,5 +116,5 @@ export const inherited = {
 export const recorded = {
   commands: [],
   sources: 93,
-  sha256: "943c60f182876bf2df73a3227201263303cc4fc000506a6288041525a861fffb",
+  sha256: "50b044126c0de7832fe2aac323b550fcee9e28ac3cb22fd0433920e4ce4f0366",
 };

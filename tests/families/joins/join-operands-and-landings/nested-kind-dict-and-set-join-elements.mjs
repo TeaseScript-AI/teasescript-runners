@@ -54,14 +54,14 @@ const generated = (() => {
   ])
     add(name, `let xs = ${left}\nlet both = xs + ${right}`, ["let xs = ", "let xs: TYPE = "]);
   for (const [name, type, value, right] of [
-    ["written-union", "list[integer | boolean]", "[1]", '["x"]'],
-    ["written-other-value", "list[integer | boolean]", "[true]", '["x"]'],
-    ["written-union-null", "list[integer | boolean | null]", "[1]", '["x"]'],
-    ["written-nested-union", "list[list[integer | boolean]]", "[[1]]", '[["x"]]'],
-    ["written-optional-union", "list[list[integer | boolean]?]", "[[1]]", '[["x"]]'],
-    ["written-number-union", "list[number | boolean]", "[1]", '["x"]'],
-    ["written-number-copy", "list[number]", "[1]", '["x"]'],
-    ["written-object-union", "list[object | integer]", "[1]", '["x"]'],
+    ["written-union", "(integer | boolean)[]", "[1]", '["x"]'],
+    ["written-other-value", "(integer | boolean)[]", "[true]", '["x"]'],
+    ["written-union-null", "(integer | boolean | null)[]", "[1]", '["x"]'],
+    ["written-nested-union", "(integer | boolean)[][]", "[[1]]", '[["x"]]'],
+    ["written-optional-union", "((integer | boolean)[]?)[]", "[[1]]", '[["x"]]'],
+    ["written-number-union", "(number | boolean)[]", "[1]", '["x"]'],
+    ["written-number-copy", "number[]", "[1]", '["x"]'],
+    ["written-object-union", "(object | integer)[]", "[1]", '["x"]'],
   ]) {
     add(name, `let xs: ${type} = ${value}\nlet both = xs + ${right}`, [
       new RegExp("let xs: [^=]+ = "),
@@ -122,7 +122,7 @@ const generated = (() => {
     ["object-multi", "let xs = [[{n: {a: 1}}, null], null]\nlet both = xs + [[true]]"],
     [
       "own-written-union",
-      'let typed: list[integer | boolean | null] = [1]\nlet box = {first: {items: typed}}\nbox.first.items += ["x"]',
+      'let typed: (integer | boolean | null)[] = [1]\nlet box = {first: {items: typed}}\nbox.first.items += ["x"]',
     ],
     [
       "narrowed-external",
@@ -171,7 +171,7 @@ const captured = [
     const [other, otherType] = i === 2 ? ["1", "integer"] : ['"x"', "string"];
     return [0, 1, 2].flatMap((depth) => {
       const nest = (x) => "[".repeat(depth + 1) + x + "]".repeat(depth + 1);
-      const typed = `${"list[".repeat(depth + 1)}${type} | ${otherType}${"]".repeat(depth + 1)}`;
+      const typed = `(${type} | ${otherType})${"[]".repeat(depth + 1)}`;
       return [
         [
           `kinds-${i}-depth-${depth}/pasted`,
@@ -186,343 +186,343 @@ const captured = [
   }),
   [
     "external-nested-number/pasted",
-    'let xs: list[list[list[number | duration | calendarDuration | angle | string]?]?] = [[[1, hostValue / 2], null], null]\nlet both = xs + [[["x"]]]\nexit\n',
+    'let xs: (((number | duration | calendarDuration | angle | string)[]?)[]?)[] = [[[1, hostValue / 2], null], null]\nlet both = xs + [[["x"]]]\nexit\n',
   ],
   [
     "external-nested-plain/pasted",
-    'let xs: list[list[integer | string]?] = [[1, hostValue], null]\nlet both = xs + [["x"]]\nexit\n',
+    'let xs: ((integer | string)[]?)[] = [[1, hostValue], null]\nlet both = xs + [["x"]]\nexit\n',
   ],
   [
     "external-nested-string/pasted",
-    'let xs: list[list[integer | string]?] = [[1, toString(hostValue)], null]\nlet both = xs + [["x"]]\nexit\n',
+    'let xs: ((integer | string)[]?)[] = [[1, toString(hostValue)], null]\nlet both = xs + [["x"]]\nexit\n',
   ],
   [
     "external-only-tail/pasted",
-    'let xs: list[integer | string] = [1]\nlet both = xs + ["x"] + [hostValue]\nexit\n',
+    'let xs: (integer | string)[] = [1]\nlet both = xs + ["x"] + [hostValue]\nexit\n',
   ],
   [
     "external-typed-tail/pasted",
-    'let xs: list[integer | string | date] = [1]\nlet both = xs + ["x"] + [toDate(hostValue)]\nexit\n',
+    'let xs: (integer | string | date)[] = [1]\nlet both = xs + ["x"] + [toDate(hostValue)]\nexit\n',
   ],
   [
     "ext-list-level/pasted",
-    'let xs: list[list[integer | string]] = [[1], hostValue]\nlet both = xs + [["x"]]\nexit\n',
+    'let xs: (integer | string)[][] = [[1], hostValue]\nlet both = xs + [["x"]]\nexit\n',
   ],
   [
     "ext-before-known/pasted",
-    'let xs: list[integer | string] = [hostValue, 1]\nlet both = xs + ["x"]\nexit\n',
+    'let xs: (integer | string)[] = [hostValue, 1]\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "ext-call/pasted",
-    'let xs: list[number | string] = [1, toNumber(hostValue)]\nlet both = xs + ["x"]\nexit\n',
+    'let xs: (number | string)[] = [1, toNumber(hostValue)]\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-union/pasted",
-    'let xs: list[integer | boolean | string] = [1]\nlet both = xs + ["x"]\nexit\n',
+    'let xs: (integer | boolean | string)[] = [1]\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-union-copy/pasted",
-    'let source: list[integer | boolean] = [1]\nlet xs: list[integer | boolean | string] = source\nlet both = xs + ["x"]\nexit\n',
+    'let source: (integer | boolean)[] = [1]\nlet xs: (integer | boolean | string)[] = source\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-union-call/pasted",
-    'function make: list[integer | boolean] { return [1] }\nlet xs: list[integer | boolean | string] = make()\nlet both = xs + ["x"]\nexit\n',
+    'function make: (integer | boolean)[] { return [1] }\nlet xs: (integer | boolean | string)[] = make()\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-union-call-direct/pasted",
-    'function make: list[integer | boolean] { return [1] }\nlet both: list[integer | boolean | string] = make() + ["x"]\nexit\n',
+    'function make: (integer | boolean)[] { return [1] }\nlet both: (integer | boolean | string)[] = make() + ["x"]\nexit\n',
   ],
   [
     "written-other-value/pasted",
-    'let xs: list[integer | boolean | string] = [true]\nlet both = xs + ["x"]\nexit\n',
+    'let xs: (integer | boolean | string)[] = [true]\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-other-value-copy/pasted",
-    'let source: list[integer | boolean] = [true]\nlet xs: list[integer | boolean | string] = source\nlet both = xs + ["x"]\nexit\n',
+    'let source: (integer | boolean)[] = [true]\nlet xs: (integer | boolean | string)[] = source\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-other-value-call/pasted",
-    'function make: list[integer | boolean] { return [true] }\nlet xs: list[integer | boolean | string] = make()\nlet both = xs + ["x"]\nexit\n',
+    'function make: (integer | boolean)[] { return [true] }\nlet xs: (integer | boolean | string)[] = make()\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-other-value-call-direct/pasted",
-    'function make: list[integer | boolean] { return [true] }\nlet both: list[integer | boolean | string] = make() + ["x"]\nexit\n',
+    'function make: (integer | boolean)[] { return [true] }\nlet both: (integer | boolean | string)[] = make() + ["x"]\nexit\n',
   ],
   [
     "written-union-null/pasted",
-    'let xs: list[integer | boolean | string | null] = [1]\nlet both = xs + ["x"]\nexit\n',
+    'let xs: (integer | boolean | string | null)[] = [1]\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-union-null-copy/pasted",
-    'let source: list[integer | boolean | null] = [1]\nlet xs: list[integer | boolean | string | null] = source\nlet both = xs + ["x"]\nexit\n',
+    'let source: (integer | boolean | null)[] = [1]\nlet xs: (integer | boolean | string | null)[] = source\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-union-null-call/pasted",
-    'function make: list[integer | boolean | null] { return [1] }\nlet xs: list[integer | boolean | string | null] = make()\nlet both = xs + ["x"]\nexit\n',
+    'function make: (integer | boolean | null)[] { return [1] }\nlet xs: (integer | boolean | string | null)[] = make()\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-union-null-call-direct/pasted",
-    'function make: list[integer | boolean | null] { return [1] }\nlet both: list[integer | boolean | string | null] = make() + ["x"]\nexit\n',
+    'function make: (integer | boolean | null)[] { return [1] }\nlet both: (integer | boolean | string | null)[] = make() + ["x"]\nexit\n',
   ],
   [
     "written-nested-union/pasted",
-    'let xs: list[list[integer | boolean | string]] = [[1]]\nlet both = xs + [["x"]]\nexit\n',
+    'let xs: (integer | boolean | string)[][] = [[1]]\nlet both = xs + [["x"]]\nexit\n',
   ],
   [
     "written-nested-union-copy/pasted",
-    'let source: list[list[integer | boolean]] = [[1]]\nlet xs: list[list[integer | boolean | string]] = source\nlet both = xs + [["x"]]\nexit\n',
+    'let source: (integer | boolean)[][] = [[1]]\nlet xs: (integer | boolean | string)[][] = source\nlet both = xs + [["x"]]\nexit\n',
   ],
   [
     "written-nested-union-call/pasted",
-    'function make: list[list[integer | boolean]] { return [[1]] }\nlet xs: list[list[integer | boolean | string]] = make()\nlet both = xs + [["x"]]\nexit\n',
+    'function make: (integer | boolean)[][] { return [[1]] }\nlet xs: (integer | boolean | string)[][] = make()\nlet both = xs + [["x"]]\nexit\n',
   ],
   [
     "written-nested-union-call-direct/pasted",
-    'function make: list[list[integer | boolean]] { return [[1]] }\nlet both: list[list[integer | boolean | string]] = make() + [["x"]]\nexit\n',
+    'function make: (integer | boolean)[][] { return [[1]] }\nlet both: (integer | boolean | string)[][] = make() + [["x"]]\nexit\n',
   ],
   [
     "written-optional-union/pasted",
-    'let xs: list[list[integer | boolean | string]?] = [[1]]\nlet both = xs + [["x"]]\nexit\n',
+    'let xs: ((integer | boolean | string)[]?)[] = [[1]]\nlet both = xs + [["x"]]\nexit\n',
   ],
   [
     "written-optional-union-copy/pasted",
-    'let source: list[list[integer | boolean]?] = [[1]]\nlet xs: list[list[integer | boolean | string]?] = source\nlet both = xs + [["x"]]\nexit\n',
+    'let source: ((integer | boolean)[]?)[] = [[1]]\nlet xs: ((integer | boolean | string)[]?)[] = source\nlet both = xs + [["x"]]\nexit\n',
   ],
   [
     "written-optional-union-call/pasted",
-    'function make: list[list[integer | boolean]?] { return [[1]] }\nlet xs: list[list[integer | boolean | string]?] = make()\nlet both = xs + [["x"]]\nexit\n',
+    'function make: ((integer | boolean)[]?)[] { return [[1]] }\nlet xs: ((integer | boolean | string)[]?)[] = make()\nlet both = xs + [["x"]]\nexit\n',
   ],
   [
     "written-optional-union-call-direct/pasted",
-    'function make: list[list[integer | boolean]?] { return [[1]] }\nlet both: list[list[integer | boolean | string]?] = make() + [["x"]]\nexit\n',
+    'function make: ((integer | boolean)[]?)[] { return [[1]] }\nlet both: ((integer | boolean | string)[]?)[] = make() + [["x"]]\nexit\n',
   ],
   [
     "written-number-union/pasted",
-    'let xs: list[number | boolean | string] = [1]\nlet both = xs + ["x"]\nexit\n',
+    'let xs: (number | boolean | string)[] = [1]\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-number-union-copy/pasted",
-    'let source: list[number | boolean] = [1]\nlet xs: list[number | boolean | string] = source\nlet both = xs + ["x"]\nexit\n',
+    'let source: (number | boolean)[] = [1]\nlet xs: (number | boolean | string)[] = source\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-number-union-call/pasted",
-    'function make: list[number | boolean] { return [1] }\nlet xs: list[number | boolean | string] = make()\nlet both = xs + ["x"]\nexit\n',
+    'function make: (number | boolean)[] { return [1] }\nlet xs: (number | boolean | string)[] = make()\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-number-union-call-direct/pasted",
-    'function make: list[number | boolean] { return [1] }\nlet both: list[number | boolean | string] = make() + ["x"]\nexit\n',
+    'function make: (number | boolean)[] { return [1] }\nlet both: (number | boolean | string)[] = make() + ["x"]\nexit\n',
   ],
   [
     "written-number-copy/pasted",
-    'let xs: list[number | string] = [1]\nlet both = xs + ["x"]\nexit\n',
+    'let xs: (number | string)[] = [1]\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-number-copy-copy/pasted",
-    'let source: list[number] = [1]\nlet xs: list[number | string] = source\nlet both = xs + ["x"]\nexit\n',
+    'let source: number[] = [1]\nlet xs: (number | string)[] = source\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-number-copy-call/pasted",
-    'function make: list[number] { return [1] }\nlet xs: list[number | string] = make()\nlet both = xs + ["x"]\nexit\n',
+    'function make: number[] { return [1] }\nlet xs: (number | string)[] = make()\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-number-copy-call-direct/pasted",
-    'function make: list[number] { return [1] }\nlet both: list[number | string] = make() + ["x"]\nexit\n',
+    'function make: number[] { return [1] }\nlet both: (number | string)[] = make() + ["x"]\nexit\n',
   ],
   [
     "written-object-union/pasted",
-    'let xs: list[object | integer | string] = [1]\nlet both = xs + ["x"]\nexit\n',
+    'let xs: (object | integer | string)[] = [1]\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-object-union-copy/pasted",
-    'let source: list[object | integer] = [1]\nlet xs: list[object | integer | string] = source\nlet both = xs + ["x"]\nexit\n',
+    'let source: (object | integer)[] = [1]\nlet xs: (object | integer | string)[] = source\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-object-union-call/pasted",
-    'function make: list[object | integer] { return [1] }\nlet xs: list[object | integer | string] = make()\nlet both = xs + ["x"]\nexit\n',
+    'function make: (object | integer)[] { return [1] }\nlet xs: (object | integer | string)[] = make()\nlet both = xs + ["x"]\nexit\n',
   ],
   [
     "written-object-union-call-direct/pasted",
-    'function make: list[object | integer] { return [1] }\nlet both: list[object | integer | string] = make() + ["x"]\nexit\n',
+    'function make: (object | integer)[] { return [1] }\nlet both: (object | integer | string)[] = make() + ["x"]\nexit\n',
   ],
   [
     "own-first-nullable/pasted",
-    'let typed: list[integer | string | null] = [1, null]\nlet box = {first: {items: typed}}\nbox.first.items += ["x"]\nexit\n',
+    'let typed: (integer | string | null)[] = [1, null]\nlet box = {first: {items: typed}}\nbox.first.items += ["x"]\nexit\n',
   ],
   [
     "own-last-nullable/pasted",
-    'let typed: list[integer | string | null] = [1, null]\nlet box = {last: {items: typed}}\nbox.last.items += ["x"]\nexit\n',
+    'let typed: (integer | string | null)[] = [1, null]\nlet box = {last: {items: typed}}\nbox.last.items += ["x"]\nexit\n',
   ],
   [
     "own-random-nullable/pasted",
-    'let typed: list[integer | string | null] = [1, null]\nlet box = {random: {items: typed}}\nbox.random.items += ["x"]\nexit\n',
+    'let typed: (integer | string | null)[] = [1, null]\nlet box = {random: {items: typed}}\nbox.random.items += ["x"]\nexit\n',
   ],
   [
     "call-nullable/pasted",
-    'function make { return [1, null] }\nlet both: list[integer | string | null] = make() + ["x"]\nexit\n',
+    'function make { return [1, null] }\nlet both: (integer | string | null)[] = make() + ["x"]\nexit\n',
   ],
   [
     "parameter-nullable/pasted",
-    'function f(xs: list[integer | string | null] = [1, null]) { return xs + ["x"] }\nsay f().length\nexit\n',
+    'function f(xs: (integer | string | null)[] = [1, null]) { return xs + ["x"] }\nsay f().length\nexit\n',
   ],
   [
     "late-mutated-nullable/pasted",
-    'let xs: list[integer | string | null] = [1, null]\nlet both = xs + ["x"]\nxs.add(null)\nexit\n',
+    'let xs: (integer | string | null)[] = [1, null]\nlet both = xs + ["x"]\nxs.add(null)\nexit\n',
   ],
   [
     "own-first-nested-nullable/pasted",
-    'let typed: list[list[integer | string]?] = [[1], null]\nlet box = {first: {items: typed}}\nbox.first.items += [["x"]]\nexit\n',
+    'let typed: ((integer | string)[]?)[] = [[1], null]\nlet box = {first: {items: typed}}\nbox.first.items += [["x"]]\nexit\n',
   ],
   [
     "own-last-nested-nullable/pasted",
-    'let typed: list[list[integer | string]?] = [[1], null]\nlet box = {last: {items: typed}}\nbox.last.items += [["x"]]\nexit\n',
+    'let typed: ((integer | string)[]?)[] = [[1], null]\nlet box = {last: {items: typed}}\nbox.last.items += [["x"]]\nexit\n',
   ],
   [
     "own-random-nested-nullable/pasted",
-    'let typed: list[list[integer | string]?] = [[1], null]\nlet box = {random: {items: typed}}\nbox.random.items += [["x"]]\nexit\n',
+    'let typed: ((integer | string)[]?)[] = [[1], null]\nlet box = {random: {items: typed}}\nbox.random.items += [["x"]]\nexit\n',
   ],
   [
     "call-nested-nullable/pasted",
-    'function make { return [[1], null] }\nlet both: list[list[integer | string]?] = make() + [["x"]]\nexit\n',
+    'function make { return [[1], null] }\nlet both: ((integer | string)[]?)[] = make() + [["x"]]\nexit\n',
   ],
   [
     "parameter-nested-nullable/pasted",
-    'function f(xs: list[list[integer | string]?] = [[1], null]) { return xs + [["x"]] }\nsay f().length\nexit\n',
+    'function f(xs: ((integer | string)[]?)[] = [[1], null]) { return xs + [["x"]] }\nsay f().length\nexit\n',
   ],
   [
     "late-mutated-nested-nullable/pasted",
-    'let xs: list[list[integer | string]?] = [[1], null]\nlet both = xs + [["x"]]\nxs.add(null)\nexit\n',
+    'let xs: ((integer | string)[]?)[] = [[1], null]\nlet both = xs + [["x"]]\nxs.add(null)\nexit\n',
   ],
   [
     "own-first-deep-nullable/pasted",
-    'let typed: list[list[list[integer | string]?]?] = [[[1], null], null]\nlet box = {first: {items: typed}}\nbox.first.items += [[["x"]]]\nexit\n',
+    'let typed: (((integer | string)[]?)[]?)[] = [[[1], null], null]\nlet box = {first: {items: typed}}\nbox.first.items += [[["x"]]]\nexit\n',
   ],
   [
     "own-last-deep-nullable/pasted",
-    'let typed: list[list[list[integer | string]?]?] = [[[1], null], null]\nlet box = {last: {items: typed}}\nbox.last.items += [[["x"]]]\nexit\n',
+    'let typed: (((integer | string)[]?)[]?)[] = [[[1], null], null]\nlet box = {last: {items: typed}}\nbox.last.items += [[["x"]]]\nexit\n',
   ],
   [
     "own-random-deep-nullable/pasted",
-    'let typed: list[list[list[integer | string]?]?] = [[[1], null], null]\nlet box = {random: {items: typed}}\nbox.random.items += [[["x"]]]\nexit\n',
+    'let typed: (((integer | string)[]?)[]?)[] = [[[1], null], null]\nlet box = {random: {items: typed}}\nbox.random.items += [[["x"]]]\nexit\n',
   ],
   [
     "call-deep-nullable/pasted",
-    'function make { return [[[1], null], null] }\nlet both: list[list[list[integer | string]?]?] = make() + [[["x"]]]\nexit\n',
+    'function make { return [[[1], null], null] }\nlet both: (((integer | string)[]?)[]?)[] = make() + [[["x"]]]\nexit\n',
   ],
   [
     "parameter-deep-nullable/pasted",
-    'function f(xs: list[list[list[integer | string]?]?] = [[[1], null], null]) { return xs + [[["x"]]] }\nsay f().length\nexit\n',
+    'function f(xs: (((integer | string)[]?)[]?)[] = [[[1], null], null]) { return xs + [[["x"]]] }\nsay f().length\nexit\n',
   ],
   [
     "late-mutated-deep-nullable/pasted",
-    'let xs: list[list[list[integer | string]?]?] = [[[1], null], null]\nlet both = xs + [[["x"]]]\nxs.add(null)\nexit\n',
+    'let xs: (((integer | string)[]?)[]?)[] = [[[1], null], null]\nlet both = xs + [[["x"]]]\nxs.add(null)\nexit\n',
   ],
   [
     "own-first-number/pasted",
-    'let typed: list[number | string] = [1, 1.5]\nlet box = {first: {items: typed}}\nbox.first.items += ["x"]\nexit\n',
+    'let typed: (number | string)[] = [1, 1.5]\nlet box = {first: {items: typed}}\nbox.first.items += ["x"]\nexit\n',
   ],
   [
     "own-last-number/pasted",
-    'let typed: list[number | string] = [1, 1.5]\nlet box = {last: {items: typed}}\nbox.last.items += ["x"]\nexit\n',
+    'let typed: (number | string)[] = [1, 1.5]\nlet box = {last: {items: typed}}\nbox.last.items += ["x"]\nexit\n',
   ],
   [
     "own-random-number/pasted",
-    'let typed: list[number | string] = [1, 1.5]\nlet box = {random: {items: typed}}\nbox.random.items += ["x"]\nexit\n',
+    'let typed: (number | string)[] = [1, 1.5]\nlet box = {random: {items: typed}}\nbox.random.items += ["x"]\nexit\n',
   ],
   [
     "call-number/pasted",
-    'function make { return [1, 1.5] }\nlet both: list[number | string] = make() + ["x"]\nexit\n',
+    'function make { return [1, 1.5] }\nlet both: (number | string)[] = make() + ["x"]\nexit\n',
   ],
   [
     "parameter-number/pasted",
-    'function f(xs: list[number | string] = [1, 1.5]) { return xs + ["x"] }\nsay f().length\nexit\n',
+    'function f(xs: (number | string)[] = [1, 1.5]) { return xs + ["x"] }\nsay f().length\nexit\n',
   ],
   [
     "late-mutated-number/pasted",
-    'let xs: list[number | string | null] = [1, 1.5]\nlet both = xs + ["x"]\nxs.add(null)\nexit\n',
+    'let xs: (number | string | null)[] = [1, 1.5]\nlet both = xs + ["x"]\nxs.add(null)\nexit\n',
   ],
   [
     "own-first-external-number/pasted",
-    'let typed: list[number | string] = [1, hostValue / 2]\nlet box = {first: {items: typed}}\nbox.first.items += ["x"]\nexit\n',
+    'let typed: (number | string)[] = [1, hostValue / 2]\nlet box = {first: {items: typed}}\nbox.first.items += ["x"]\nexit\n',
   ],
   [
     "own-last-external-number/pasted",
-    'let typed: list[number | string] = [1, hostValue / 2]\nlet box = {last: {items: typed}}\nbox.last.items += ["x"]\nexit\n',
+    'let typed: (number | string)[] = [1, hostValue / 2]\nlet box = {last: {items: typed}}\nbox.last.items += ["x"]\nexit\n',
   ],
   [
     "own-random-external-number/pasted",
-    'let typed: list[number | string] = [1, hostValue / 2]\nlet box = {random: {items: typed}}\nbox.random.items += ["x"]\nexit\n',
+    'let typed: (number | string)[] = [1, hostValue / 2]\nlet box = {random: {items: typed}}\nbox.random.items += ["x"]\nexit\n',
   ],
   [
     "call-external-number/pasted",
-    'function make { return [1, hostValue / 2] }\nlet both: list[number | duration | calendarDuration | angle | string] = make() + ["x"]\nexit\n',
+    'function make { return [1, hostValue / 2] }\nlet both: (number | duration | calendarDuration | angle | string)[] = make() + ["x"]\nexit\n',
   ],
   [
     "parameter-external-number/pasted",
-    'function f(xs: list[number | duration | calendarDuration | angle | string] = [1, hostValue / 2]) { return xs + ["x"] }\nsay f().length\nexit\n',
+    'function f(xs: (number | duration | calendarDuration | angle | string)[] = [1, hostValue / 2]) { return xs + ["x"] }\nsay f().length\nexit\n',
   ],
   [
     "late-mutated-external-number/pasted",
-    'let xs: list[number | string | duration | calendarDuration | angle | null] = [1, hostValue / 2]\nlet both = xs + ["x"]\nxs.add(null)\nexit\n',
+    'let xs: (number | string | duration | calendarDuration | angle | null)[] = [1, hostValue / 2]\nlet both = xs + ["x"]\nxs.add(null)\nexit\n',
   ],
   [
     "left-written-root/pasted",
-    'let xs: list[integer | string | boolean | null] = [1]\nlet both = xs + ["x"] + [true] + [null]\nexit\n',
+    'let xs: (integer | string | boolean | null)[] = [1]\nlet both = xs + ["x"] + [true] + [null]\nexit\n',
   ],
   [
     "right-written-root/pasted",
-    'let ys: list[integer | string | boolean | null] = ["x", null]\nlet both = [1] + ys + [true]\nexit\n',
+    'let ys: (integer | string | boolean | null)[] = ["x", null]\nlet both = [1] + ys + [true]\nexit\n',
   ],
   [
     "call-later-return/pasted",
-    'function make(n: boolean) { if n { return [1, null] }\nreturn [2, null] }\nlet both: list[integer | string | null] = make(true) + ["x"]\nexit\n',
+    'function make(n: boolean) { if n { return [1, null] }\nreturn [2, null] }\nlet both: (integer | string | null)[] = make(true) + ["x"]\nexit\n',
   ],
   [
     "object-shape/pasted",
-    "let xs: list[object | boolean] = [{n: 1}]\nlet both = xs + [true]\nexit\n",
+    "let xs: (object | boolean)[] = [{n: 1}]\nlet both = xs + [true]\nexit\n",
   ],
   [
     "object-multi/pasted",
-    "let xs: list[list[object | boolean | null]?] = [[{n: {a: 1}}, null], null]\nlet both = xs + [[true]]\nexit\n",
+    "let xs: ((object | boolean | null)[]?)[] = [[{n: {a: 1}}, null], null]\nlet both = xs + [[true]]\nexit\n",
   ],
   [
     "own-written-union/pasted",
-    'let typed: list[integer | boolean | string | null] = [1]\nlet box = {first: {items: typed}}\nbox.first.items += ["x"]\nexit\n',
+    'let typed: (integer | boolean | string | null)[] = [1]\nlet box = {first: {items: typed}}\nbox.first.items += ["x"]\nexit\n',
   ],
   [
     "narrowed-external/pasted",
-    "if hostValue is string {\nlet xs: list[integer | boolean] = [1, hostValue]\nlet both = xs + [true]\n}\nexit\n",
+    "if hostValue is string {\nlet xs: (integer | boolean)[] = [1, hostValue]\nlet both = xs + [true]\n}\nexit\n",
   ],
   [
     "assigned-null-before/pasted",
-    'let xs: list[integer | string | null] = [1]\nxs.add(null)\nlet both = xs + ["x"]\n\nexit\n',
+    'let xs: (integer | string | null)[] = [1]\nxs.add(null)\nlet both = xs + ["x"]\n\nexit\n',
   ],
   [
     "stored-null-before/pasted",
-    'let xs: list[integer | string | null] = [1]\nxs[0] = null\nlet both = xs + ["x"]\n\nexit\n',
+    'let xs: (integer | string | null)[] = [1]\nxs[0] = null\nlet both = xs + ["x"]\n\nexit\n',
   ],
   [
     "assigned-null-after/pasted",
-    'let xs: list[integer | string | null] = [1]\nlet both = xs + ["x"]\nxs.add(null)\nexit\n',
+    'let xs: (integer | string | null)[] = [1]\nlet both = xs + ["x"]\nxs.add(null)\nexit\n',
   ],
   [
     "stored-null-after/pasted",
-    'let xs: list[integer | string | null] = [1]\nlet both = xs + ["x"]\nxs[0] = null\nexit\n',
+    'let xs: (integer | string | null)[] = [1]\nlet both = xs + ["x"]\nxs[0] = null\nexit\n',
   ],
   [
     "assigned-fraction-before/pasted",
-    'let xs: list[number | string] = [1]\nxs.add(1.5)\nlet both = xs + ["x"]\n\nexit\n',
+    'let xs: (number | string)[] = [1]\nxs.add(1.5)\nlet both = xs + ["x"]\n\nexit\n',
   ],
   [
     "stored-fraction-before/pasted",
-    'let xs: list[number | string] = [1]\nxs[0] = 1.5\nlet both = xs + ["x"]\n\nexit\n',
+    'let xs: (number | string)[] = [1]\nxs[0] = 1.5\nlet both = xs + ["x"]\n\nexit\n',
   ],
   [
     "assigned-fraction-after/pasted",
-    'let xs: list[number | string] = [1]\nlet both = xs + ["x"]\nxs.add(1.5)\nexit\n',
+    'let xs: (number | string)[] = [1]\nlet both = xs + ["x"]\nxs.add(1.5)\nexit\n',
   ],
   [
     "stored-fraction-after/pasted",
-    'let xs: list[number | string] = [1]\nlet both = xs + ["x"]\nxs[0] = 1.5\nexit\n',
+    'let xs: (number | string)[] = [1]\nlet both = xs + ["x"]\nxs[0] = 1.5\nexit\n',
   ],
 ];
 export const cases = [...generated, ...captured];
@@ -539,5 +539,5 @@ export const recorded = {
     ],
   ],
   sources: 288,
-  sha256: "363de4f76aef1fde78f9e1c5f36148abbd95ecfe1f44efa5b2becbec335bd724",
+  sha256: "52eec64084f70ace7e589d470c44432447e5c65513cdbf596cf5c829dcdc0046",
 };

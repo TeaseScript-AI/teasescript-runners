@@ -367,7 +367,7 @@ test("a start value of operators, earlier globals, loads and host values has its
     ["an earlier global's number shown in ${…}", 'global a = 3\nglobal g = "n=${a}"', "plan"],
     [
       "a written type that leaves a part open below an element (#4156 step 4)",
-      'global g: list[object] = load("op." + "key", default: [])',
+      'global g: object[] = load("op." + "key", default: [])',
       'refused "a part check of a start value" at «load("op." + "key", default: [])»',
       'error at «load("op." + "key", default: [])»',
     ],
@@ -407,13 +407,13 @@ test("a start value of operators, earlier globals, loads and host values has its
     ],
     [
       "outside data under a written type that closes its parts below an element",
-      'global g: list[integer] = load("op." + "key", default: [1])',
-      'plan, checked at «global g: list[integer] = load("op." + "key", default: [1])»',
+      'global g: integer[] = load("op." + "key", default: [1])',
+      'plan, checked at «global g: integer[] = load("op." + "key", default: [1])»',
     ],
     [
       "a join of collections under a written type, checked whole as its `let` twin (#2720: V30's error for a known number cell)",
-      "global g: list[integer] = [3] + [4.0]",
-      "plan, checked at «global g: list[integer] = [3] + [4.0]»",
+      "global g: integer[] = [3] + [4.0]",
+      "plan, checked at «global g: integer[] = [3] + [4.0]»",
     ],
     [
       "a random element of a list, also in an object whose type leaves a part open: V30 §12's error, not the part refusal (#5939)",

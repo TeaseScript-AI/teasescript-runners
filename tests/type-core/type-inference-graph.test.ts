@@ -51,7 +51,7 @@ test("a declared receiver reaches the load, and an annotated union fits a litera
   const { lines } = collect(
     [
       'let a: integer = load("k", default: 1)',
-      'let xs: list[integer | string] = [1, "a"]',
+      'let xs: (integer | string)[] = [1, "a"]',
       'let b: string = ""',
       'b = load("k", default: "x")',
       "exit",
@@ -271,10 +271,7 @@ test("a long operator chain and deep nesting collect without native recursion", 
   );
   // Written annotations as deep as they are written, through collection, the dump and the reference check.
   for (const [annotation, written] of [
-    [
-      `${"list[".repeat(16000)}integer${"]".repeat(16000)}`,
-      `${"list<".repeat(16000)}integer${">".repeat(16000)}`,
-    ],
+    [`integer${"[]".repeat(16000)}`, `${"list<".repeat(16000)}integer${">".repeat(16000)}`],
     [`integer${"?".repeat(16000)}`, `${"(".repeat(16000)}integer${" | null)".repeat(16000)}`],
     [
       `${"(".repeat(4000)}integer${" | string)".repeat(4000)}`,

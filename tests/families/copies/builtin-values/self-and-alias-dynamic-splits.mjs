@@ -7,12 +7,12 @@ export const cases = [
   ["self-list-set", "let xs = [1]\nxs = xs.toSet()\nexit"],
   ["other-list-set", "let xs = [1]\nlet ys = xs.toSet()\nxs = ys\nexit"],
   ["self-list-split", 'let xs = [1]\nxs = toString(xs).split(",")\nexit'],
-  ["self-bound-list-set", "let xs: list[integer] = [1]\nxs = xs.toSet()\nexit"],
-  ["self-bound-cross", "let xs: list[integer] | set[string] = [1]\nxs = xs.toSet()\nexit"],
+  ["self-bound-list-set", "let xs: integer[] = [1]\nxs = xs.toSet()\nexit"],
+  ["self-bound-cross", "let xs: integer[] | string set = [1]\nxs = xs.toSet()\nexit"],
   ["self-form-return", 'let xs = [1]\nxs = askForm("Q", fields: {q: {options: xs}})\nexit'],
   ["self-ignored-input", 'let xs = [1]\nxs = toString("a,b", xs).split(",")\nexit'],
   ["self-split-ref", 'let xs = [1]\nxs = toString(xs).split(",")\nexit'],
-  ["self-bound-number", "let xs: list[integer] = [1]\nxs = xs + [2.5]\nexit"],
+  ["self-bound-number", "let xs: integer[] = [1]\nxs = xs + [2.5]\nexit"],
 ];
 export const checks = ["publication"];
 
@@ -28,7 +28,7 @@ export const recorded = {
     ],
   ],
   sources: 15,
-  sha256: "6d823bfc733434eee2f7f90a8bb52e0c06b37d0d714de219e037a233982b589b",
+  sha256: "8b07d9bf9e6005b2dd3ea602d4ddf1bb705b0ec80c456632cb3be36548c48ba2",
   dropped: [
     [
       "0e3c0d41cf283ca87821d5618c18406b0bc91056271d01dfb261a0ea19f5e407",

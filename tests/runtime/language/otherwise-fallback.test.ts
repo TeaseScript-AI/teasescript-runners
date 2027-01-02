@@ -265,7 +265,7 @@ function shuffle(deck, ndeck) {
   }
   return newdeckValue
 }
-let imp: list[string] = ["a", "b"]
+let imp: string[] = ["a", "b"]
 imp = shuffle(imp, 2)
 exit`),
     [],
@@ -325,7 +325,7 @@ exit`),
   for (const holder of holders)
     for (const [form, none, stores] of forms) {
       const script = (deck: string) =>
-        `function helper(deck) {\n    ${holder.start}\n    ${form(holder.at)}\n    return ${holder.result}\n}\nlet imp: list[string] = ["p", "q"]\nimp = helper(${deck})\nsay imp[0] + imp[1]\nexit`;
+        `function helper(deck) {\n    ${holder.start}\n    ${form(holder.at)}\n    return ${holder.result}\n}\nlet imp: string[] = ["p", "q"]\nimp = helper(${deck})\nsay imp[0] + imp[1]\nexit`;
       const label = script('["a", "b"]');
       assert.deepEqual(ran(label), [["aa"], null], label);
       const integers = script("[1, 2]");
@@ -575,7 +575,7 @@ test("a chosen fallback and a found value are read when they are evaluated, also
   for (const [expression, expected, warnings] of cases)
     assert.deepEqual(
       sayTexts(
-        `let none: list[integer]? = load("none", default: null)
+        `let none: integer[]? = load("none", default: null)
 let x = load("x", default: [0])
 say ${expression}
 exit`,
@@ -587,7 +587,7 @@ exit`,
     );
   assert.deepEqual(
     sayTexts(
-      `let none: dict[string, integer]? = load("none", default: null)
+      `let none: integer dict? = load("none", default: null)
 let d = load("d", default: dict { a: 0 })
 say (none otherwise d)[["a"][d.remove("a") - 7]]
 exit`,
@@ -1060,23 +1060,23 @@ test("a null check also names a fallback of the value's type, but not for a valu
       `Check 'p' first, as in 'if p != null { p.name = "b" }'.`,
     ],
     [
-      'let n: list[integer]? = load("n", default: [1])\nn[0] = 2',
+      'let n: integer[]? = load("n", default: [1])\nn[0] = 2',
       "n",
       "Check 'n' first, as in 'if n != null { n[0] = 2 }'.",
     ],
     ['let n: integer? = load("n", default: 1)\nn += 1', "n", "Check that 'n' is not null first."],
     [
-      'let n: list[integer]? = load("n", default: [1])\nn.add(2)',
+      'let n: integer[]? = load("n", default: [1])\nn.add(2)',
       "n",
       "Check 'n' first, as in 'if n != null { n.add(2) }'.",
     ],
     [
-      'let n: list[integer]? = load("n", default: [1])\nn.sort()',
+      'let n: integer[]? = load("n", default: [1])\nn.sort()',
       "n",
       "Check 'n' first, as in 'if n != null { n.sort() }'.",
     ],
     [
-      'let n: list[integer]? = load("n", default: [1])\nn.reverse()',
+      'let n: integer[]? = load("n", default: [1])\nn.reverse()',
       "n",
       "Check 'n' first, as in 'if n != null { n.reverse() }'.",
     ],
@@ -1087,7 +1087,7 @@ test("a null check also names a fallback of the value's type, but not for a valu
       `Check 'n' first, as in 'if n != null { n.toy.name = "b" }'.`,
     ],
     [
-      'let n: list[list[integer]]? = load("n", default: [[1]])\nn[0][0] = 3',
+      'let n: integer[][]? = load("n", default: [[1]])\nn[0][0] = 3',
       "n",
       "Check 'n' first, as in 'if n != null { n[0][0] = 3 }'.",
     ],
@@ -1130,7 +1130,7 @@ test("a null check of a loaded duration at a wait names its fallback", () => {
 test("a null check of a loaded list names its fallback at count() and only the check at an add into its object's list", () => {
   for (const [source, check] of [
     [
-      'let n: list[integer]? = load("n", default: null)\nsay n.count()',
+      'let n: integer[]? = load("n", default: null)\nsay n.count()',
       "Check 'n' first, as in 'if n != null { say n.count() }', or give a fallback of the same type with 'otherwise'.",
     ],
     [
@@ -1313,7 +1313,7 @@ test("a value that may be null, or whose type the compiler cannot know, gets no 
     'let key = "lvl"\nsay load(key, default: 1) otherwise 0',
     "let empty = []\nsay empty[0] otherwise 0",
     // A list whose elements may be null.
-    "let marks: list[integer?] = [1, null]\nsay marks[1] otherwise 0",
+    "let marks: (integer?)[] = [1, null]\nsay marks[1] otherwise 0",
   ])
     assert.deepEqual(diagnostics(`${source}\nexit`), [], source);
 });

@@ -236,7 +236,7 @@ export const WRITTEN_COPY_MATRIX: readonly WrittenCopyCase[] = (() => {
       for (const nullable of [true, false])
         for (const decision of ["written", "early copy", "later copy"] as const)
           for (const host of ["direct", "named", "index-held"] as const) {
-            const type = `${"list[".repeat(depth)}${kind}${nullable ? "?" : ""}${"]".repeat(depth)}`;
+            const type = `${kind}${nullable ? "?" : ""}${"[]".repeat(depth)}`;
             const value = wrap(
               host === "direct" ? "hostValue" : host === "named" ? "h" : "[hostValue][0]",
               depth,
@@ -277,8 +277,8 @@ export const WRITTEN_COPY_MATRIX: readonly WrittenCopyCase[] = (() => {
     ["later copy", ["let copy = [hostValue]", "copy = typed"]],
   ] as const) {
     add(
-      `list[integer?] from an empty original, ${order}`,
-      ["let typed: list[integer?] = []", ...lines],
+      `integer?[] from an empty original, ${order}`,
+      ["let typed: integer?[] = []", ...lines],
       "copy",
       lines[order === "early copy" ? 1 : 0],
       "[hostValue]",
@@ -288,8 +288,8 @@ export const WRITTEN_COPY_MATRIX: readonly WrittenCopyCase[] = (() => {
       [2.5, "text"],
     );
     add(
-      `list[list[integer]?], an optional inner list, ${order}`,
-      ["let typed: list[list[integer]?] = [[1]]", ...lines],
+      `integer[]?[], an optional inner list, ${order}`,
+      ["let typed: integer[]?[] = [[1]]", ...lines],
       "copy",
       lines[order === "early copy" ? 1 : 0],
       "[hostValue]",
@@ -299,8 +299,8 @@ export const WRITTEN_COPY_MATRIX: readonly WrittenCopyCase[] = (() => {
       [list([null]), list(["text"]), 2],
     );
     add(
-      `list[list[integer?]?], optional elements of an optional inner list, ${order}`,
-      ["let typed: list[list[integer?]?] = [[1]]", ...lines],
+      `integer?[]?[], optional elements of an optional inner list, ${order}`,
+      ["let typed: integer?[]?[] = [[1]]", ...lines],
       "copy",
       lines[order === "early copy" ? 1 : 0],
       "[hostValue]",
@@ -730,49 +730,49 @@ export const BOUNDED_ADMISSION_WITNESSES: readonly (readonly [string, string, st
   ],
   [
     "A1, A4: copies of a written type through an optional level",
-    "let typed:list[list[list[integer]?]]=[]\n" +
+    "let typed:integer[]?[][]=[]\n" +
       "let out=typed\n" +
       "out=typed\n" +
       "out=[[null]]\n" +
       'out=[[["x"]]]\n',
     `outcome compile-error
-    D written-target error 84:87 -`,
+    D written-target error 72:75 -`,
   ],
   [
     "A1, A4: copies of a written type with a union element",
-    "let typed:list[list[integer | string]]=[]\n" +
+    "let typed:(integer | string)[][]=[]\n" +
       "let out=typed\n" +
       "out=typed\n" +
       'out=[["two"]]\n' +
       "out=[[true]]\n",
     `outcome compile-error
-    D written-target error 86:90 -`,
+    D written-target error 80:84 -`,
   ],
   [
     "A1, A4: copies of a written type with an optional leaf",
-    "let typed:list[list[integer?]]=[]\n" +
+    "let typed:integer?[][]=[]\n" +
       "let out=typed\n" +
       "out=typed\n" +
       "out=[[null],[2]]\n" +
       'out=[["x"]]\n',
     `outcome compile-error
-    D written-target error 81:84 -`,
+    D written-target error 73:76 -`,
   ],
   [
     "A1, A4: copies of an open element type and of a deep written type",
-    "let typed:list[list]=[]\n" +
+    "let typed:list[]=[]\n" +
       "let out=typed\n" +
       "out=typed\n" +
       "out=[[1]]\n" +
       'out=[["x"]]\n' +
-      "let deep:list[list[list[integer]]]=[]\n" +
+      "let deep:integer[][][]=[]\n" +
       "let copy=deep\n" +
       "copy=deep\n" +
       'copy=[[["y"]]]\n',
     // (a copy of the open element type is typed as its value, V30 §12, #4262)
     `outcome compile-error
-    D written-target error 64:67 -
-    D written-target error 140:143 -`,
+    D written-target error 60:63 -
+    D written-target error 124:127 -`,
   ],
   [
     "A5: copies of one preset, each storing its own property",

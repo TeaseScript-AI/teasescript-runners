@@ -80,6 +80,12 @@ export function typeText(kinds: readonly ItemTag[]): string | null {
   return [...values, ...(values.length < found.length ? ["null"] : [])].join(" | ");
 }
 
+/** A collection's written type of elements of `element` (V30 §13): `integer[]`, `(integer | string) set`. */
+export function collectionText(collection: "list" | "set" | "dict", element: string): string {
+  const written = element.includes(" | ") ? `(${element})` : element;
+  return collection === "list" ? `${written}[]` : `${written} ${collection}`;
+}
+
 /** The text of a plain variable, which a test narrows (ADR 0021 rule 5), else `null`. */
 export function variable(text: string): string | null {
   return expressionKind(text) === "identifier" ? text : null;
@@ -454,7 +460,7 @@ export function operandRule(rule: OperandRuled, text: string): string {
       return rule.takes === "text"
         ? `The speaker's ${rule.field} shows its value as text`
         : rule.takes === "text list"
-          ? `The speaker's ${rule.field} is a list of text (list[string])`
+          ? `The speaker's ${rule.field} is a list of text (string[])`
           : rule.field === "defaultSaySkippable"
             ? SKIP_DEFAULT_RULE
             : `The speaker's ${rule.field} takes ${described(rule.takes)}`;

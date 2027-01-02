@@ -148,18 +148,18 @@ const cells: readonly (readonly [string, string, string])[] = [
   ],
   [
     "otherwise/element",
-    'let xs: list[integer?] = hostValue\nlet result = xs[0] otherwise "bad"\nsay result',
-    "compile-error | written-target@25:W written-target@25:W written-target@64:E | copy-type:xs[list] copy-type:xs.element[integer,null] copy-typeB:xs[list]",
+    'let xs: integer?[] = hostValue\nlet result = xs[0] otherwise "bad"\nsay result',
+    "compile-error | written-target@21:W written-target@21:W written-target@60:E | copy-type:xs[list] copy-type:xs.element[integer,null] copy-typeB:xs[list]",
   ],
   [
     "otherwise/dict-value",
-    'let d: dict[string, integer?] = hostValue\nlet result = d["a"] otherwise "bad"\nsay result',
-    "compile-error | written-target@32:W written-target@32:W written-target@72:E | copy-type:d[dict] copy-type:d.entry[integer,null] copy-typeB:d[dict]",
+    'let d: integer? dict = hostValue\nlet result = d["a"] otherwise "bad"\nsay result',
+    "compile-error | written-target@23:W written-target@23:W written-target@63:E | copy-type:d[dict] copy-type:d.entry[integer,null] copy-typeB:d[dict]",
   ],
   [
     "otherwise/nested-literal",
-    'let input: list[integer]? = hostValue\nlet result = input otherwise ["bad"]\nsay result',
-    "compile-error | written-target@28:W written-target@28:W written-target@51:W written-target@51:W written-target@68:E | copy-type:input[list,null] copy-type:input.element[integer] copy-typeB:input[list,null] copy-type:result.element[integer] copy-type:result.element[integer]",
+    'let input: integer[]? = hostValue\nlet result = input otherwise ["bad"]\nsay result',
+    "compile-error | written-target@24:W written-target@24:W written-target@47:W written-target@47:W written-target@64:E | copy-type:input[list,null] copy-type:input.element[integer] copy-typeB:input[list,null] copy-type:result.element[integer] copy-type:result.element[integer]",
   ],
   [
     "otherwise/parameter",
@@ -184,8 +184,8 @@ const cells: readonly (readonly [string, string, string])[] = [
   // (a `null` read has no element: it contributes no family, so the list's still decides, #1824)
   [
     "chain/null-read-first",
-    'let a = null\nlet b: list[integer]? = hostValue\nsay a otherwise b otherwise ["bad"]',
-    "compile-error | written-target@37:W written-target@37:W written-target@76:E | copy-type:b[list,null] copy-type:b.element[integer] copy-typeB:b[list,null]",
+    'let a = null\nlet b: integer[]? = hostValue\nsay a otherwise b otherwise ["bad"]',
+    "compile-error | written-target@33:W written-target@33:W written-target@72:E | copy-type:b[list,null] copy-type:b.element[integer] copy-typeB:b[list,null]",
   ],
   [
     "chain/three",
@@ -209,8 +209,8 @@ const cells: readonly (readonly [string, string, string])[] = [
   ],
   [
     "get/host-element",
-    'let xs: list[integer] = hostValue\nlet result = xs.get(0, default: "bad")\nsay result',
-    "compile-error | written-target@24:W written-target@24:W written-target@66:E | copy-type:xs[list] copy-type:xs.element[integer] copy-typeB:xs[list]",
+    'let xs: integer[] = hostValue\nlet result = xs.get(0, default: "bad")\nsay result',
+    "compile-error | written-target@20:W written-target@20:W written-target@62:E | copy-type:xs[list] copy-type:xs.element[integer] copy-typeB:xs[list]",
   ],
   [
     "otherwise/host-fitting",
@@ -267,8 +267,8 @@ const cells: readonly (readonly [string, string, string])[] = [
   ],
   [
     "chain/null-read-first-fitting",
-    "let a = null\nlet b: list[integer]? = hostValue\nsay a otherwise b otherwise [2]",
-    "warning-runtime-check | written-target@37:W written-target@37:W | copy-type:b[list,null] copy-type:b.element[integer] copy-typeB:b[list,null]",
+    "let a = null\nlet b: integer[]? = hostValue\nsay a otherwise b otherwise [2]",
+    "warning-runtime-check | written-target@33:W written-target@33:W | copy-type:b[list,null] copy-type:b.element[integer] copy-typeB:b[list,null]",
   ],
   // (a known value that may be null, unwritten: its kind decides, so a fallback of another kind is V30 §18's error)
   [
@@ -293,8 +293,8 @@ const cells: readonly (readonly [string, string, string])[] = [
   ],
   [
     "get/host-fitting",
-    "let xs: list[integer] = hostValue\nlet result = xs.get(0, default: 2)\nsay result",
-    "warning-runtime-check | written-target@24:W written-target@24:W | copy-type:xs[list] copy-type:xs.element[integer] copy-typeB:xs[list]",
+    "let xs: integer[] = hostValue\nlet result = xs.get(0, default: 2)\nsay result",
+    "warning-runtime-check | written-target@20:W written-target@20:W | copy-type:xs[list] copy-type:xs.element[integer] copy-typeB:xs[list]",
   ],
   [
     "get/unwritten",
@@ -360,21 +360,15 @@ test("C10's domain of an otherwise chain is each link's, once per value and path
   // earlier chain's: 4k² + 73k + 2 more units than main; beside it the scalar chain and the known-list control)
   const families: readonly WorkFamily[] = [
     chainFamily("c10-chain-scalar", "integer?", () => "hostValue", "0"),
-    chainFamily("c10-chain-list", "list[integer]?", () => "hostValue", "[0]"),
-    chainFamily("c10-chain-dict", "dict[string, integer]?", () => "hostValue", 'dict{"a": 0}'),
-    chainFamily("c10-chain-list-known", "list[integer]?", (i) => `[${i}]`, "[0]"),
+    chainFamily("c10-chain-list", "integer[]?", () => "hostValue", "[0]"),
+    chainFamily("c10-chain-dict", "integer dict?", () => "hostValue", 'dict{"a": 0}'),
+    chainFamily("c10-chain-list-known", "integer[]?", (i) => `[${i}]`, "[0]"),
     // (and nested on the right, `v0 otherwise (v1 otherwise (…))`: the fallback's own kinds a chain too)
-    chainFamily("c10-chain-list-right", "list[integer]?", () => "hostValue", "[0]", true),
-    chainFamily(
-      "c10-chain-dict-right",
-      "dict[string, integer]?",
-      () => "hostValue",
-      'dict{"a": 0}',
-      true,
-    ),
+    chainFamily("c10-chain-list-right", "integer[]?", () => "hostValue", "[0]", true),
+    chainFamily("c10-chain-dict-right", "integer dict?", () => "hostValue", 'dict{"a": 0}', true),
     // (nested collections on the right, and a chain interleaved with `get` defaults: the contract answers a
     // fallback's or a `get`'s result at a path once per value and path)
-    chainFamily("c10-chain-rows-right", "list[list[integer]]?", () => "hostValue", "[[0]]", true),
+    chainFamily("c10-chain-rows-right", "integer[][]?", () => "hostValue", "[[0]]", true),
     {
       name: "c10-chain-get-interleaved",
       measures: "C10's domain of a chain interleaved with `get` defaults, below its root",
@@ -382,8 +376,8 @@ test("C10's domain of an otherwise chain is each link's, once per value and path
         {
           path: "main.tease",
           source: [
-            ...Array.from({ length: k }, (_, i) => `let v${i}: list[integer]? = hostValue`),
-            "let outer: list[list[integer]?] = hostValue",
+            ...Array.from({ length: k }, (_, i) => `let v${i}: integer[]? = hostValue`),
+            "let outer: integer[]?[] = hostValue",
             `say ${Array.from({ length: k }, (_, i) => `v${i} otherwise (outer.get(0, default: (`).join("")}[0]${")))".repeat(k)}`,
             "exit",
             "",

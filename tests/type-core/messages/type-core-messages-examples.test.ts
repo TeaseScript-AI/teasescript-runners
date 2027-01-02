@@ -72,14 +72,14 @@ test("a text join's example puts the operand that is not text in '${...}', and t
  * fix checks a stable path itself, and keeps any other in a new variable first, so the check and the read see one
  * selection (`if groups.random().length > 0 { say groups.random().last }` checks one and reads another).
  */
-const GROUPS = "let groups: list[list[integer]] = [[], [21]]\n";
+const GROUPS = "let groups: integer[][] = [[], [21]]\n";
 const SELECTIONS: readonly (readonly [string, boolean])[] = [
   [`${GROUPS}say ⟦groups.random()⟧.last\nexit\n`, false],
   ["let catalog = {groups: [[], [21]]}\nsay ⟦catalog.groups.random()⟧.last\nexit\n", false],
   [`${GROUPS}function pick { return groups.random() }\nsay ⟦pick()⟧.last\nexit\n`, false],
   [`${GROUPS}let i = 0\nsay ⟦groups[i + 1]⟧.last\nexit\n`, false],
   [
-    `${GROUPS}let xs: list[integer]? = null\nlet ys = groups.random()\nsay (⟦xs otherwise ys⟧).last\nexit\n`,
+    `${GROUPS}let xs: integer[]? = null\nlet ys = groups.random()\nsay (⟦xs otherwise ys⟧).last\nexit\n`,
     false,
   ],
   [`${GROUPS}say ⟦groups[1]⟧.last\nexit\n`, true],
@@ -198,7 +198,7 @@ const cases: readonly (readonly [string, string])[] = [
   ],
   // (a conversion only where the receiver has no other type)
   [
-    "let vs: list[integer | duration] = [1, 1 s]\nlet v = vs[0]\nsay v.seconds\nexit\n",
+    "let vs: (integer | duration)[] = [1, 1 s]\nlet v = vs[0]\nsay v.seconds\nexit\n",
     "Divide the duration by a unit of time, such as '1 second'.",
   ],
   // (a conversion, a date and time form or a join whose result no use was checked for, where its use is not what a
@@ -259,7 +259,7 @@ const cases: readonly (readonly [string, string])[] = [
   ["let caption: string = (1 /* one */)\nexit\n", "To show the value as text, put it in a text."],
   // (a selection that is no stable path, its text not code on one line: kept first, without the example)
   [
-    "let groups: list[list[integer]] = [[], [21]]\nsay (groups /* any */ .random()).last\nexit\n",
+    "let groups: integer[][] = [[], [21]]\nsay (groups /* any */ .random()).last\nexit\n",
     "Keep the value in a new variable only when the script gets to it, and check its length first.",
   ],
   ["say (1 s + 2 s).seconds\nexit\n", "Divide '1 s + 2 s' by a unit, such as '1 second'."],
@@ -384,7 +384,7 @@ const cases: readonly (readonly [string, string])[] = [
     "Use the length property.",
   ],
   [
-    'let t = "hello"\nfunction id(p) {\n  return p\n}\nlet q: list[string] = id(t.size)\nexit\n',
+    'let t = "hello"\nfunction id(p) {\n  return p\n}\nlet q: string[] = id(t.size)\nexit\n',
     "Use the length property.",
   ],
   ['let t = "hello"\nlet v = t.size\nsay v.trim()\nexit\n', "Use the length property."],
@@ -480,7 +480,7 @@ const cases: readonly (readonly [string, string])[] = [
     'let xs = ["ab", null]\nsay 1 / [xs[1].length][0]\nexit\n',
     'let xs = ["ab", null]\nsay 1 / ({n: xs[1].length}).n\nexit\n',
     'let xs = ["ab", null]\nsay 1 / toInteger("${xs[1].length}", default: 1)\nexit\n',
-    'function f(s: string, xs: list[string?]) {\n  say 1 / toInteger(s, default: xs[1].length)\n}\nf("bad", ["ab", null])\nexit\n',
+    'function f(s: string, xs: string?[]) {\n  say 1 / toInteger(s, default: xs[1].length)\n}\nf("bad", ["ab", null])\nexit\n',
   ].map(
     (source) =>
       [

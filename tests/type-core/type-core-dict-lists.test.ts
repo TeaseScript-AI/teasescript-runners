@@ -71,7 +71,7 @@ const TYPES: Readonly<
 > = {
   integer: { v: "1", x: ["3", "2.5", '"s"'], c: ["1", "2.5"] },
   "integer | string": { v: "1", x: ['"s"', "2.5"], c: ["1", "2.5"] },
-  "list[integer]": { v: "[1]", x: ["[3]", "[2.5]"], c: ["[3]", "[2.5]"] },
+  "integer[]": { v: "[1]", x: ["[3]", "[2.5]"], c: ["[3]", "[2.5]"] },
 };
 
 /**
@@ -129,7 +129,7 @@ function changes(type: string): readonly Change[] {
 /** Each construction's name, its lines before the statements and the dict it makes (five lines each, so lines match). */
 function constructions(type: string, kind: string): readonly (readonly [string, string, string])[] {
   const { v } = TYPES[type]!;
-  const dict = type.includes("|") ? `dict[string, ${type}]` : `dict[string, ${type}]`;
+  const dict = type.includes("|") ? `(${type}) dict` : `${type} dict`;
   const start = kind.endsWith("host") ? "hostValue" : v;
   const head = kind.startsWith("call")
     ? `let item: ${type} = ${start}\nfunction supply(_arg): ${type} {\n    return item\n}\n`
@@ -221,7 +221,7 @@ function table(): readonly Pair[] {
   const pairs: Pair[] = [];
   for (const type of Object.keys(TYPES))
     for (const kind of ["call", "variable", "call host", "variable host"]) {
-      if (kind.endsWith("host") && type.startsWith("list[")) continue;
+      if (kind.endsWith("host") && type.endsWith("[]")) continue;
       const globals = kind.endsWith("host") ? ["hostValue"] : [];
       const [first] = TYPES[type]!.c;
       // (a statement after the change that reads the list the dict gives: its requirement judged on that list, R50)
@@ -353,8 +353,8 @@ test('`d.values.add("s")` on `dict{a: 1}` loses its change (TSV067) and `d["a"]`
 
 test("a store below a dict's list goes into nothing too: an element of `d.values` is a copy nobody holds (#2378)", () => {
   for (const source of [
-    'let item: list[integer] = [1]\nlet d = dict{a: item}\nd.values[0].add(2.5)\nlet n: list[integer] = d["a"]\nexit\n',
-    'let item: list[integer] = [1]\nlet d = dict{a: item}\nd.values[0][0] = "s"\nexit\n',
+    'let item: integer[] = [1]\nlet d = dict{a: item}\nd.values[0].add(2.5)\nlet n: integer[] = d["a"]\nexit\n',
+    'let item: integer[] = [1]\nlet d = dict{a: item}\nd.values[0][0] = "s"\nexit\n',
     // (main decided the element `number` from the store and checked the literal against it)
     "let seed: integer | string = 1\nfunction src(_x): integer | string { return seed }\nlet d = [dict{a: [src(0)]}]\nd[0].values[0].add(2.5)\nexit\n",
   ]) {

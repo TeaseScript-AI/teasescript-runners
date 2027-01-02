@@ -144,17 +144,17 @@ const presentation: Rule = (value) =>
         }
     : typed("presentation", ["string", "null"], "text (string) or null")(value);
 
-/** A name list: a `list[string]` (V30 §37), empty included. */
+/** A name list: a `string[]` (V30 §37), empty included. */
 const nameList =
   (field: string): Rule =>
   (value) => {
     if (typeof value !== "object" || value === null || value.kind !== "list")
-      return typed(field, [], "a list (list[string])")(value);
+      return typed(field, [], "a list (string[])")(value);
     return value.items.every((item) => typeof item === "string")
       ? null
       : {
           code: "TSR058",
-          sentence: `Property 'host.${field}' holds a list (list[string]), so it cannot take a list with`,
+          sentence: `Property 'host.${field}' holds a list (string[]), so it cannot take a list with`,
         };
   };
 

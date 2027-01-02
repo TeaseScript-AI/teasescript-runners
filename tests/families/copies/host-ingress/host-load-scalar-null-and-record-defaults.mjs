@@ -91,20 +91,16 @@ export const cases = (() => {
   for (const [label, type, defaults] of [
     [
       "object",
-      "list[object]",
+      "object[]",
       ["{north: 8}", "{south: {depth: 4}}", "(askChoice [{north: 5}, {east: 3}])"],
     ],
-    ["nullable", "list[object?]", ["null", "{north: 6}", "(askChoice [null, {south: 3}])"]],
-    ["integers", "list[integer]", ["7", "11", "19"]],
-    ["bad-integers", "list[integer]", ['"bad-first"', "7", "false"]],
-    ["bad-objects", "list[object]", ["9", "null", "{north: 8}"]],
-    ["union", "list[integer | object]", ["11", "{north: 3}", "(askChoice [7, 13])"]],
-    ["nested", "list[list[integer]]", ["[1, 2]", "[3]", '["bad-nested"]']],
-    [
-      "dict-elements",
-      "list[dict[string, integer]]",
-      ["dict{a: 1}", "dict{b: 3}", 'dict{c: "bad-dict"}'],
-    ],
+    ["nullable", "object?[]", ["null", "{north: 6}", "(askChoice [null, {south: 3}])"]],
+    ["integers", "integer[]", ["7", "11", "19"]],
+    ["bad-integers", "integer[]", ['"bad-first"', "7", "false"]],
+    ["bad-objects", "object[]", ["9", "null", "{north: 8}"]],
+    ["union", "(integer | object)[]", ["11", "{north: 3}", "(askChoice [7, 13])"]],
+    ["nested", "integer[][]", ["[1, 2]", "[3]", '["bad-nested"]']],
+    ["dict-elements", "(integer dict)[]", ["dict{a: 1}", "dict{b: 3}", 'dict{c: "bad-dict"}']],
   ]) {
     add(
       "written-" + label,
@@ -116,27 +112,27 @@ export const cases = (() => {
   add(
     "written-dict",
     pre +
-      `let parcel: dict[string, object?] = dict{sun: ${load("key", "null")}, moon: ${load("hostOther", "{north: 8}")}, star: ${load("hostValue", "{west: {q: 2}}")}}\nrepeat parcel["sun"].north {}\nrepeat parcel["moon"].south {}\nlet whole = parcel["star"]`,
+      `let parcel: object? dict = dict{sun: ${load("key", "null")}, moon: ${load("hostOther", "{north: 8}")}, star: ${load("hostValue", "{west: {q: 2}}")}}\nrepeat parcel["sun"].north {}\nrepeat parcel["moon"].south {}\nlet whole = parcel["star"]`,
   );
   add(
     "written-set",
     pre +
-      `let parcel: set[object] = set[${load("key", "{north: 8}")}, ${load("hostOther", "{south: 1}")}]\nfor item in parcel { repeat item.north {}\nrepeat item.south {} }`,
+      `let parcel: object set = set[${load("key", "{north: 8}")}, ${load("hostOther", "{south: 1}")}]\nfor item in parcel { repeat item.north {}\nrepeat item.south {} }`,
   );
   add(
     "written-param",
     pre +
-      `function inspectParcel(parcel: list[object?]) {\nrepeat parcel[0].north {}\nrepeat parcel[1].south {}\n}\ninspectParcel([${load("key", "null")}, ${load("hostOther", "{north: 2}")}, ${load("hostValue", "false")}])`,
+      `function inspectParcel(parcel: object?[]) {\nrepeat parcel[0].north {}\nrepeat parcel[1].south {}\n}\ninspectParcel([${load("key", "null")}, ${load("hostOther", "{north: 2}")}, ${load("hostValue", "false")}])`,
   );
   add(
     "written-return",
     pre +
-      `function gather(unused): list[object] { return [${load("hostValue", "{north: 3}")}, ${load("hostOther", "false")}] }\nlet parcel = gather(0)\nrepeat parcel[0].north {}\nrepeat parcel[1].south {}`,
+      `function gather(unused): object[] { return [${load("hostValue", "{north: 3}")}, ${load("hostOther", "false")}] }\nlet parcel = gather(0)\nrepeat parcel[0].north {}\nrepeat parcel[1].south {}`,
   );
   add(
     "written-assignment",
     pre +
-      `let parcel: list[object?] = []\nparcel = [${load("key", "null")}, ${load("hostOther", "{north: 8}")}, ${load("hostValue", "{south: 7}")}]\n` +
+      `let parcel: object?[] = []\nparcel = [${load("key", "null")}, ${load("hostOther", "{north: 8}")}, ${load("hostValue", "{south: 7}")}]\n` +
       fields,
   );
   add(
@@ -145,7 +141,7 @@ export const cases = (() => {
   );
   add(
     "typed-direct-control",
-    `let direct: integer = load("counter", default: 5)\nlet parcel: list[integer] = [load("counter", default: 2), load("counter", default: "bad-direct")]\nrepeat parcel[0] {}\nrepeat direct {}`,
+    `let direct: integer = load("counter", default: 5)\nlet parcel: integer[] = [load("counter", default: 2), load("counter", default: "bad-direct")]\nrepeat parcel[0] {}\nrepeat direct {}`,
   );
   add(
     "member-paths",
@@ -207,5 +203,5 @@ export const recorded = {
     ],
   ],
   sources: 42,
-  sha256: "9217101188aa1de8fc2d97aa220c29fb49e538a0a2576e8305ff543f26baf6d7",
+  sha256: "04fbcf76f439ec72f286cfe8513f50cbd23ad8eea9fc4233566dc2ebf8374983",
 };

@@ -132,7 +132,7 @@ function* aliasKey(admission: Admission, d: Definition): Reads<string | null> {
     lists.aliasSignature(admission.pass.contract.keyText(read.source), read.read),
     handlers.afterSomeCreation(read.read) ? "h" : "",
     // (the member's own copied binding's written type at its read, which decides the copy, whatever its chain resolves
-    // to: `let b: list[integer] = raw` is no `let a = raw`,
+    // to: `let b: integer[] = raw` is no `let a = raw`,
     // docs/specifications/type-inference-accepted-record/sharing.md#r4-72)
     yield* writtenDomainKey(admission, alias),
     admission.pass.values.narrowingMark(alias.value),

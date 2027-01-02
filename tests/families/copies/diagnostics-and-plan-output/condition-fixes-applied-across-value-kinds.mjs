@@ -50,11 +50,11 @@ const applied = [
   ["union-variable", 'let blossom: integer | string = 19\nblossom = "Iris"\nsay blossom\nexit\n'],
   [
     "union-list",
-    'let blossoms: list[integer | string] = [19]\nblossoms.add("Iris")\nsay blossoms.last\nexit\n',
+    'let blossoms: (integer | string)[] = [19]\nblossoms.add("Iris")\nsay blossoms.last\nexit\n',
   ],
   [
     "union-dict",
-    'let blossoms: dict[string, integer | string] = dict{a: 19}\nblossoms["b"] = "Iris"\nsay blossoms["b"]\nexit\n',
+    'let blossoms: (integer | string) dict = dict{a: 19}\nblossoms["b"] = "Iris"\nsay blossoms["b"]\nexit\n',
   ],
   ["join-operand", 'let petal = 19\nsay "Petals: ${petal + 3}"\nexit\n'],
   [
@@ -87,5 +87,5 @@ export const checks = ["publication"];
 export const recorded = {
   commands: [["node applied.mjs <root>", "R/astra-m4-s8d-review-r4.md:75"]],
   sources: 46,
-  sha256: "1edea3cbcda65d7832acc4c351b091d4d0b562c876a93da71bb54390dc1a6f02",
+  sha256: "897c0be9bf20c49b11bcc39f218522b2aeb85dd493fec4c5a9351ebd4b2755a7",
 };

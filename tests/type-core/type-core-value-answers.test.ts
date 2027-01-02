@@ -42,8 +42,8 @@ test("a value's answer at a path below it gives its kinds there and the properti
     assert.equal(at([]), "object [stats, tag]");
     assert.equal(at([propertyStep("stats")]), "object [m, n]");
     // a level that holds no object has no properties to find
-    assert.equal(at([propertyStep("stats"), propertyStep("m")]), "list[number]");
-    assert.equal(at([propertyStep("tag")]), "list[string]");
+    assert.equal(at([propertyStep("stats"), propertyStep("m")]), "number []");
+    assert.equal(at([propertyStep("tag")]), "string []");
   }
 });
 

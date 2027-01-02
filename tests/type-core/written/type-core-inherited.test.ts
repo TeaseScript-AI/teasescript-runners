@@ -250,7 +250,7 @@ test("a proof cut short at its demand's allowance leaves nothing: the next run r
 
 test("a wrapper's proof yields its setup's reads: a fresh admission's first read below it answers", () => {
   // (#2098: the wrapper's stops were driven synchronously inside the proof's run)
-  const source = `${W}let a = w\nlet d: dict[string, number] = dict{}\nlet box = {f: a, g: d.values}\n${said(["box.f"])}`;
+  const source = `${W}let a = w\nlet d: number dict = dict{}\nlet box = {f: a, g: d.values}\n${said(["box.f"])}`;
   for (const mode of MODES)
     inMode(mode, () => {
       const before = admissionRunsInsideSolverRuns();

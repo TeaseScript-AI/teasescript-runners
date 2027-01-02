@@ -46,13 +46,13 @@ const ROWS: readonly Row[] = [
   ],
   [
     "a copy tested not null of a value a guard leaves a list or null",
-    "let v: list[integer]? = null\nif hostValue is list[integer] {\n  v = hostValue\n}\nlet c = v\nif c != null {\n  say toString(c)\n}",
+    "let v: integer[]? = null\nif hostValue is integer[] {\n  v = hostValue\n}\nlet c = v\nif c != null {\n  say toString(c)\n}",
     ["TSV043 «c»"],
     [],
   ],
   [
     "a fallback after a value a way leaves null",
-    "let x: list[integer]? = null\nif hostValue == true { x = [2] }\nsay toString(x otherwise null)",
+    "let x: integer[]? = null\nif hostValue == true { x = [2] }\nsay toString(x otherwise null)",
     [],
     [
       [true, "stops"],
@@ -61,7 +61,7 @@ const ROWS: readonly Row[] = [
   ],
   [
     "an initializer's null a way keeps",
-    "let x: list[integer]? = null\nif hostValue == true { x = [2] }\nsay toString(x)",
+    "let x: integer[]? = null\nif hostValue == true { x = [2] }\nsay toString(x)",
     [],
     [
       [true, "stops"],
@@ -79,13 +79,13 @@ const ROWS: readonly Row[] = [
   ],
   [
     "a store that replaces a value tested not null",
-    "let v: list[integer]? = [4]\nif hostValue == true {\n  v = null\n}\nif v != null {\n  v = null\n  say toString(v)\n}",
+    "let v: integer[]? = [4]\nif hostValue == true {\n  v = null\n}\nif v != null {\n  v = null\n  say toString(v)\n}",
     [],
     [[false, ["null"]]],
   ],
   [
     "a store on one way after a test not null",
-    "let v: list[integer]? = [4]\nif hostValue == true {\n  v = null\n}\nif v != null {\n  if hostValue == false {\n    v = null\n  }\n  say toString(v)\n}",
+    "let v: integer[]? = [4]\nif hostValue == true {\n  v = null\n}\nif v != null {\n  if hostValue == false {\n    v = null\n  }\n  say toString(v)\n}",
     [],
     [
       [true, []],
@@ -145,7 +145,7 @@ for (const [name, body, errors, runs] of ROWS)
 const UNPLANNED: readonly (readonly [name: string, body: string, errors: readonly string[]])[] = [
   [
     "a list on every way over an initializer's null",
-    "let x: list[integer]? = null\nif hostValue == true { x = [2] } else { x = [4] }\nsay toString(x)",
+    "let x: integer[]? = null\nif hostValue == true { x = [2] } else { x = [4] }\nsay toString(x)",
     ["TSV043 «x»"],
   ],
   [
@@ -155,7 +155,7 @@ const UNPLANNED: readonly (readonly [name: string, body: string, errors: readonl
   ],
   [
     "a fallback after a list on every way",
-    "let x: list[integer]? = null\nif hostValue == true { x = [2] } else { x = [4] }\nsay toString(x otherwise null)",
+    "let x: integer[]? = null\nif hostValue == true { x = [2] } else { x = [4] }\nsay toString(x otherwise null)",
     ["TSV043 «x otherwise null»"],
   ],
   [
@@ -170,7 +170,7 @@ const UNPLANNED: readonly (readonly [name: string, body: string, errors: readonl
   ],
   [
     "an unwritten copy of a written number list's element",
-    "let samples: list[number] = [4]\nlet c = samples[0]\nsay toInteger([4], default: c)",
+    "let samples: number[] = [4]\nlet c = samples[0]\nsay toInteger([4], default: c)",
     ["TSV043 «[4]»", "TSV043 «c»"],
   ],
   [

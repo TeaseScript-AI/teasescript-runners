@@ -241,16 +241,16 @@ const HOST_TARGETS: readonly (readonly [string, Expect])[] = [
   ["hostValue", "TSV004"],
 ];
 const SEEDS: readonly (readonly [string, string])[] = [
-  ["list[boolean]", "[true]"],
-  ["list[boolean]", "[]"],
-  ["list[integer]", "[1]"],
-  ["list[string]", '["a"]'],
-  ["list[list[boolean]]", "[[true]]"],
-  ["list[boolean]", "hostValue"],
-  ["list[integer]", "hostValue"],
-  ["list[string]", "hostValue"],
-  ["list[list[boolean]]", "hostValue"],
-  ["list[boolean]?", "hostValue"],
+  ["boolean[]", "[true]"],
+  ["boolean[]", "[]"],
+  ["integer[]", "[1]"],
+  ["string[]", '["a"]'],
+  ["boolean[][]", "[[true]]"],
+  ["boolean[]", "hostValue"],
+  ["integer[]", "hostValue"],
+  ["string[]", "hostValue"],
+  ["boolean[][]", "hostValue"],
+  ["boolean[]?", "hostValue"],
 ];
 const HOST_ROWS: readonly PlaceRow[] = HOST_TARGETS.flatMap(([place, expect]) =>
   SEEDS.flatMap(([type, seed]) =>
@@ -271,9 +271,9 @@ const HOST_ROWS: readonly PlaceRow[] = HOST_TARGETS.flatMap(([place, expect]) =>
         expect:
           expect !== "refused"
             ? expect
-            : type === "list[integer]" && fallback === "[1]"
+            : type === "integer[]" && fallback === "[1]"
               ? "plan"
-              : fallback === "[null]" || (type === "list[list[boolean]]" && fallback === "[[null]]")
+              : fallback === "[null]" || (type === "boolean[][]" && fallback === "[[null]]")
                 ? "TSV041"
                 : seed === "hostValue"
                   ? "refused"
@@ -281,7 +281,7 @@ const HOST_ROWS: readonly PlaceRow[] = HOST_TARGETS.flatMap(([place, expect]) =>
         fallbackAt:
           fallback === "[1]"
             ? "1"
-            : type === "list[list[boolean]]" && fallback === "[[null]]"
+            : type === "boolean[][]" && fallback === "[[null]]"
               ? fallback
               : "[null]",
         axes: { place, seed: `${type} ${seed}`, fallback, way: String(temporary) },
@@ -292,8 +292,8 @@ const HOST_ROWS: readonly PlaceRow[] = HOST_TARGETS.flatMap(([place, expect]) =>
 /** #4027's controls, which plan on both engines. */
 const HOST_CONTROLS: readonly PlaceRow[] = ["hostValue[0]", "hostValue.p"].flatMap((place) =>
   [
-    ["the typed list alone", "let seed: list[boolean] = [true]", "seed"],
-    ["a null fallback", "let seed: list[boolean] = [true]", "seed otherwise null"],
+    ["the typed list alone", "let seed: boolean[] = [true]", "seed"],
+    ["a null fallback", "let seed: boolean[] = [true]", "seed otherwise null"],
     ["an untyped list", "let seed = [true]", "seed otherwise [null]"],
     ["a literal with a list fallback", "", "[true] otherwise [null]"],
   ].map(([what, line, value]): PlaceRow => ({
@@ -313,7 +313,7 @@ const WITNESS_ROWS: readonly PlaceRow[] = [
   {
     name: "#3874: an element store four blocks deep in a loop over a written typed list",
     source:
-      "let rows: list[list[integer]] = [[1]]\nlet k = 1\nlet c = true\nfor row in rows {\n  switch k {\n    case 1 {\n      while true {\n        if c {\n          repeat 1 {\n            row[0] = hostValue\n          }\n        }\n        break\n      }\n    }\n  }\n  say row.join()\n}\n",
+      "let rows: integer[][] = [[1]]\nlet k = 1\nlet c = true\nfor row in rows {\n  switch k {\n    case 1 {\n      while true {\n        if c {\n          repeat 1 {\n            row[0] = hostValue\n          }\n        }\n        break\n      }\n    }\n  }\n  say row.join()\n}\n",
     expect: "answered",
   },
   {
@@ -455,10 +455,7 @@ test("a store into a dict loop's value variable plans with its check, the loop c
   const loop =
     'for key, row in rows {\n  row[0] = hostValue\n  say row[0]\n}\nsay rows["a"][0]\nexit\n';
   const calls = 'function f(p) {\n  let local = p\n  say local + local\n}\nf(2)\nf("x")\n';
-  for (const lines of [
-    "let rows: dict[string, list[integer]] = dict{a: [1]}\n",
-    "let rows = dict{a: [1]}\n",
-  ]) {
+  for (const lines of ["let rows: integer[] dict = dict{a: [1]}\n", "let rows = dict{a: [1]}\n"]) {
     const source = `${lines}${loop}`;
     const { plan } = inBothOrders(() => candidate(source));
     assert.ok(plan !== null, source);
@@ -475,7 +472,7 @@ test("a store into a dict loop's value variable plans with its check, the loop c
     assert.deepEqual(ran("x"), { status: "failed", says: [], failure: "TSR058" }, source);
   }
   // (after a function whose calls the route proves together, the store keeps its place and the program its plan)
-  const after = `${calls}let rows: dict[string, list[integer]] = dict{a: [1]}\n${loop}`;
+  const after = `${calls}let rows: integer[] dict = dict{a: [1]}\n${loop}`;
   assert.ok(inBothOrders(() => candidate(after)).plan !== null, after);
 });
 

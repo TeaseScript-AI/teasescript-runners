@@ -47,8 +47,8 @@ TSV043 at the same site with the same sentence in all 3. Only `outcome`, `diagno
 
 The #4262 builder (Opus) edited 13 records of `cells.jsonl` by script to the core's record, alike in four modes, by
 V30 §12 (owner decision of 2026-11-28): a copy takes its source's type but not its strictness, and narrows within a
-union. Five store a fraction into a copy of a written `integer` or `list[integer]`, which widens the copy: each now
-expects `valid`, its written-target error gone. Six store text into a copy of a written `integer | string` that holds an
+union. Five store a fraction into a copy of a written `integer` or `integer[]`, which widens the copy: each now expects
+`valid`, its written-target error gone. Six store text into a copy of a written `integer | string` that holds an
 integer: each now expects `compile-error`, the written-target error at the store. Two store an integer into a copy of
 a union whose member the compiler cannot see (a store in a called function, a function's result chosen in a branch):
 each now expects `warning-runtime-check`, the written-target warning and its `copy-type` check at the copy. Today's

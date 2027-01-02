@@ -50,15 +50,15 @@ const ROWS: readonly (readonly [string, string, Answer])[] = [
   ["mixed", 'let s = set[1, "two"]', error("TSV044", 1)],
   ["a global's start value", "global g = set[1, 1, 2] | say g.length, instant", says("2")],
   // a written type, alone and inside another, with outside data checked where it enters (V30 §13)
-  ["written, a store of another type", 'let s: set[integer] = set["a"]', error("TSV041", 1)],
+  ["written, a store of another type", 'let s: integer set = set["a"]', error("TSV041", 1)],
   [
     "written, outside data",
-    "let s: set[integer] = hostValue | say s.length, instant",
+    "let s: integer set = hostValue | say s.length, instant",
     plays([set(1, 2), ["2"]], [set("a"), ["TSR058"]], [list(1), ["TSR058"]]),
   ],
   [
     "written inside a list, outside data",
-    "let xs: list[set[integer]] = hostValue | say xs[0].length, instant",
+    "let xs: (integer set)[] = hostValue | say xs[0].length, instant",
     plays([list(set(1)), ["1"]], [list(set("a")), ["TSR058"]]),
   ],
   [
@@ -79,7 +79,7 @@ const ROWS: readonly (readonly [string, string, Answer])[] = [
   // iteration, copy and store
   [
     "a loop over outside data",
-    "let s: set[integer] = hostValue | for x in s { | let y: integer = x * 2 | say y, instant | }",
+    "let s: integer set = hostValue | for x in s { | let y: integer = x * 2 | say y, instant | }",
     plays([set(1, 2), ["2", "4"]], [set("a"), ["TSR058"]]),
   ],
   ["a copy", "let a = set[1, 2] | let b = a | b.clear() | say a.length, instant", says("2")],
@@ -93,12 +93,12 @@ const ROWS: readonly (readonly [string, string, Answer])[] = [
   ["a comparison operand, right", "let r = 1 < set[1]", error("TSV043", 1)],
   [
     "a written operand",
-    "function f(s: set[integer]) { | let r = 1 - s | } | f(set[1])",
+    "function f(s: integer set) { | let r = 1 - s | } | f(set[1])",
     error("TSV043", 2),
   ],
   [
     "a written operand beside a joined answer, right",
-    "function f(n, bad: set[integer]) { | let r = n + bad | } | f(4, set[2]) | f(5, set[2])",
+    "function f(n, bad: integer set) { | let r = n + bad | } | f(4, set[2]) | f(5, set[2])",
     error("TSV043", 2),
   ],
   [

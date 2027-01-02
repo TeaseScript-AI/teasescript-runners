@@ -101,15 +101,15 @@ function arrivals(
   };
   const own = sources(kinds);
   const spelled = sources(written);
-  // (the screen refuses a union of other names at the union itself, a list's element union inside its brackets, and
+  // (the screen refuses a union of other names at the union itself, a list's element union inside its parentheses, and
   // takes one of `UNION_NAMES`)
   const union = (type: string, before: string, after: string): WrittenRefusal | null => {
     if (!type.includes("|")) return null;
     if (named(type, before === "let x: ")) return null;
-    const inner = /^list\[([^\]]*)\]$/u.exec(type)?.[1];
+    const inner = /^\((.*)\)\[\]$/u.exec(type)?.[1];
     return {
       refused: "this written type",
-      at: inner === undefined ? `${before}«${type}»${after}` : `${before}list[«${inner}»]${after}`,
+      at: inner === undefined ? `${before}«${type}»${after}` : `${before}(«${inner}»)[]${after}`,
     };
   };
   return [
@@ -169,7 +169,7 @@ const UNION_NAMES = new Set([
  */
 function named(type: string, atLet: boolean): boolean {
   return type
-    .replaceAll(/\blist\b|[()[\]]/gu, " ")
+    .replaceAll(/[()[\]]/gu, " ")
     .split("|")
     .map((name) => name.trim())
     .every((name) => name === "null" || UNION_NAMES.has(name) || (atLet && name === "object"));
@@ -212,14 +212,14 @@ const SPOKEN: Readonly<Record<string, { rule: string; check: string; fits: strin
     fits: "text (string)",
   },
   petNames: {
-    rule: "The speaker's petNames is a list of text (list[string])",
-    check: "list[string]",
-    fits: "a list of text (list[string])",
+    rule: "The speaker's petNames is a list of text (string[])",
+    check: "string[]",
+    fits: "a list of text (string[])",
   },
   lovingNames: {
-    rule: "The speaker's lovingNames is a list of text (list[string])",
-    check: "list[string]",
-    fits: "a list of text (list[string])",
+    rule: "The speaker's lovingNames is a list of text (string[])",
+    check: "string[]",
+    fits: "a list of text (string[])",
   },
 };
 /** The warning that `value` may be of `kind`, which the field cannot show or take. */
@@ -401,10 +401,10 @@ const DOMAIN_ROWS: readonly Row[] = DOMAIN_TABLE.flatMap(
 );
 
 /**
- * Text and a name list's `list[string]` (V30 §37, #7690), checked at the store. Every kind outside, `null` alone
- * included: the error; under a guard, the warning. Some outside, or an unknown kind: the warning, an error (#1073)
- * where a route without a check brings the kind; an unknown's ends with a text field's fix (`unknownFix`). A list
- * judged by its elements (`byElements`) is guarded under the narrowing too.
+ * Text and a name list's `string[]` (V30 §37, #7690), checked at the store. Every kind outside, `null` alone included:
+ * the error; under a guard, the warning. Some outside, or an unknown kind: the warning, an error (#1073) where a route
+ * without a check brings the kind; an unknown's ends with a text field's fix (`unknownFix`). A list judged by its
+ * elements (`byElements`) is guarded under the narrowing too.
  */
 const FIXED_TABLE: readonly {
   readonly field: string;
@@ -461,13 +461,13 @@ const FIXED_TABLE: readonly {
     ],
     outsideWords: "this is a whole number (integer) or true or false (boolean)",
     guardWord: "a whole number (integer)",
-    inside: ["list[string]", '["a"]', '["b"]'],
+    inside: ["string[]", '["a"]', '["b"]'],
   },
   // (a list whose elements the list does not take, judged by its elements)
   {
     field: "lovingNames",
     outside: [
-      ["list[integer | boolean]", "[1]", "[true]"],
+      ["(integer | boolean)[]", "[1]", "[true]"],
       ["string", '"c"'],
     ],
     outsideWords: "its elements are whole numbers or true or false values",
@@ -475,10 +475,10 @@ const FIXED_TABLE: readonly {
     byElements: true,
     forms: ["through branches", "through a written parameter"],
     some: [
-      ["list[string | integer]", '["a"]', "[3]"],
+      ["(string | integer)[]", '["a"]', "[3]"],
       ["boolean", "true"],
     ],
-    inside: ["list[string]", "[]", '["b"]'],
+    inside: ["string[]", "[]", '["b"]'],
   },
 ];
 
@@ -912,12 +912,12 @@ test("a store of another kind into a term or a name list names the field's fixed
     [
       "petNames",
       "3",
-      "The speaker's petNames is a list of text (list[string]), but this is a whole number (integer).",
+      "The speaker's petNames is a list of text (string[]), but this is a whole number (integer).",
     ],
     [
       "petNames",
       "[1]",
-      "The speaker's petNames is a list of text (list[string]), but its elements are whole numbers.",
+      "The speaker's petNames is a list of text (string[]), but its elements are whole numbers.",
     ],
   ] as const) {
     const files = [{ path: "main.tease", source: `player.${field} = ${value}\nexit\n` }];

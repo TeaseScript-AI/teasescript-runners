@@ -20,42 +20,37 @@ function proved(lines) {
   const type = certificate(source, { start, end: start + "hostValue".length });
   return type === null ? null : typeText(type);
 }
-const written = 'let origin: list[list[string]] = [["a"]]';
+const written = 'let origin: string[][] = [["a"]]';
 // (each kind of certificate #1440 names: what proves the destination's type and what does not)
 const kinds = {
   "a written destination": [
-    [[written, "origin = hostValue"], "list[list[string]]"],
-    [["let origin: list[integer?] = [1]", "origin = hostValue"], "list[integer?]"],
+    [[written, "origin = hostValue"], "string[][]"],
+    [["let origin: integer?[] = [1]", "origin = hostValue"], "integer?[]"],
     [['let origin = [["a"]]', "origin = hostValue"], null],
-    [["let origin: list[number] = [1.5]", "origin = hostValue"], null],
+    [["let origin: number[] = [1.5]", "origin = hostValue"], null],
   ],
   "a copy": [
-    [[written, "let target = origin", "target = hostValue"], "list[list[string]]"],
+    [[written, "let target = origin", "target = hostValue"], "string[][]"],
     [['let origin = [["a"]]', "let target = origin", "target = hostValue"], null],
     [['let target = [["a"]]', "target = hostValue"], null],
     [["let target = hostValue", "target = hostValue"], null],
   ],
   "a copy of a copy": [
     [
-      [
-        written,
-        "let stage: list[list[string]] = origin",
-        "let target = stage",
-        "target = hostValue",
-      ],
-      "list[list[string]]",
+      [written, "let stage: string[][] = origin", "let target = stage", "target = hostValue"],
+      "string[][]",
     ],
     [[written, "let stage = origin", "let target = stage", "target = hostValue"], null],
   ],
   "a property a copy decides": [
-    [[written, "let box = {payload: origin}", "box.payload = hostValue"], "list[list[string]]"],
+    [[written, "let box = {payload: origin}", "box.payload = hostValue"], "string[][]"],
     [
       [
         written,
         'let box = {outer: {payload: origin}, other: "ok"}',
         "box.outer.payload = hostValue",
       ],
-      "list[list[string]]",
+      "string[][]",
     ],
     [['let box = {payload: [["a"]]}', "box.payload = hostValue"], null],
     [

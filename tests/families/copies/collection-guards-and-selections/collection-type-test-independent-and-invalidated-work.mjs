@@ -5,13 +5,13 @@ const corpus = (() => {
   const pre = 'let c = askChoice "change?"';
   const families = {
     width: (k) =>
-      `${pre}\nlet xs: list[integer?] = [${lines(k, () => "7", ",")}]\nif c { xs = [null] }\nif xs is list[integer] {\n${lines(k, (i) => `let take${i}: integer = xs.${select(i)}`)}\n}\nexit\n`,
+      `${pre}\nlet xs: integer?[] = [${lines(k, () => "7", ",")}]\nif c { xs = [null] }\nif xs is integer[] {\n${lines(k, (i) => `let take${i}: integer = xs.${select(i)}`)}\n}\nexit\n`,
     independent: (k) =>
-      `${pre}\n${lines(k, (i) => `let xs${i}: list[integer?] = [1]\nif c { xs${i} = [null] }\nif xs${i} is list[integer] { let take${i}: integer = xs${i}.${select(i)} }`)}\nexit\n`,
+      `${pre}\n${lines(k, (i) => `let xs${i}: integer?[] = [1]\nif c { xs${i} = [null] }\nif xs${i} is integer[] { let take${i}: integer = xs${i}.${select(i)} }`)}\nexit\n`,
     computed: (k) =>
-      `${pre}\nlet rows: list[list[integer?]] = [${lines(k, () => "[7]", ",")}]\nif c { rows = [[null]] }\nif rows is list[list[integer]] {\n${lines(k, (i) => `let index${i} = ${i}\nlet take${i}: integer = rows[index${i} + 1].${select(i)}`)}\n}\nexit\n`,
+      `${pre}\nlet rows: integer?[][] = [${lines(k, () => "[7]", ",")}]\nif c { rows = [[null]] }\nif rows is integer[][] {\n${lines(k, (i) => `let index${i} = ${i}\nlet take${i}: integer = rows[index${i} + 1].${select(i)}`)}\n}\nexit\n`,
     invalidated: (k) =>
-      `${pre}\nlet xs: list[integer?] = [1]\nif c { xs = [null] }\nif xs is list[integer] {\n${lines(k, (i) => `xs.reverse()\nlet take${i}: integer = xs.${select(i)}`)}\n}\nexit\n`,
+      `${pre}\nlet xs: integer?[] = [1]\nif c { xs = [null] }\nif xs is integer[] {\n${lines(k, (i) => `xs.reverse()\nlet take${i}: integer = xs.${select(i)}`)}\n}\nexit\n`,
   };
   return { shapes: families };
 })();
@@ -52,5 +52,5 @@ export const recorded = {
     ],
   ],
   sources: 16,
-  sha256: "044c36114aaa602a4f87dbe278d4d010d98c3fa5f33935399b2f64357459a881",
+  sha256: "8483dd3ccbc74a535d97fc6b60d6f18e29c6595636aac61850d974ff2253d8f5",
 };

@@ -5,13 +5,13 @@ import { UNIT_OPERANDS } from "../../../duration.js";
 import { anyTypeDomain, assignedTypeFix, handleProperty } from "../../../handle-members.js";
 import { ROUND_COUNT_FIX } from "../../../loop-rules.js";
 import { isTemporalKind } from "../../../temporal-builtins.js";
-import { collectionTypeText } from "../../../values/type-text.js";
 import type { ItemTag } from "../items.js";
 import type { DiagnosticRule, SiteExpectation, StoreRoot, StoreStep } from "../result.js";
 import { bindingsOf } from "../consumers/stores/bindings.js";
 import type { Landing, LandingStep, MessageSource } from "./site.js";
 import {
   capitalized,
+  collectionText,
   described,
   expressionKind,
   isLiteral,
@@ -100,7 +100,7 @@ export function storeSubject(
   const type = collection === null ? null : typeText(rule.type);
   const declared = declaredOn(rule, source, at);
   if (collection !== null && type !== null)
-    return `'${collection.name}'${declared} holds ${plural(rule.type)} (${collectionTypeText(collection.kind, type)})${why}`;
+    return `'${collection.name}'${declared} holds ${plural(rule.type)} (${collectionText(collection.kind, type)})${why}`;
   if (rule.written && rule.decider === null && rule.handleStore === undefined)
     return `${capitalized(rule.into)} is declared as ${described(rule.type)}`;
   return `${capitalized(rule.into)}${declared} holds ${described(rule.type)}${why}`;
@@ -352,7 +352,7 @@ export function storeFix(
   const first =
     collection === null || collection.root || both === null
       ? null
-      : typeAt(collectionTypeText(collection.kind, both), diagnosed);
+      : typeAt(collectionText(collection.kind, both), diagnosed);
   if (first !== null)
     return (
       ` To allow both, give '${collection!.name}' a first value of type '${first}', ` +
@@ -374,7 +374,7 @@ export function storeFix(
     return ` Use a separate ${"collection" in last ? last.collection : "list"} for values of another type.`;
   }
   const written =
-    both === null ? null : collection === null ? both : collectionTypeText(collection.kind, both);
+    both === null ? null : collection === null ? both : collectionText(collection.kind, both);
   const declared = written === null ? null : declaration(rule.root, written, source, diagnosed);
   // (null into an element widens the element's type, which the current checker calls both)
   if (declared !== null)

@@ -379,7 +379,7 @@ test("what rule 1.11 keeps an error also where code cannot run: a default's chec
   assert.deepEqual([both.plan, both.errors, both.parked], [null, ["TSV041"], ["TSV041"]]);
   // (a written type, which stops the analysis, so that nothing is said of the question beside it)
   const stopped = compiled(
-    main('exit\nlet u: list[integer] | object = [1]\nlet a = askText "[color=blu]x[/color]"'),
+    main('exit\nlet u: integer[] | object = [1]\nlet a = askText "[color=blu]x[/color]"'),
   );
   assert.deepEqual([stopped.plan, stopped.errors, stopped.parked], [null, ["TSV075"], []]);
   // (the same argument in the uncalled function's body is a fault where code cannot run)
@@ -478,7 +478,7 @@ test("a form the checker does not cover hides no later one that runs, and stays 
     [
       "a parse the analysis ends at",
       main(
-        'let written: list[integer] = [1]\nlet copy = written\nif false { copy = fromJson("[2]", default: [2], files: false) }\nexit',
+        'let written: integer[] = [1]\nlet copy = written\nif false { copy = fromJson("[2]", default: [2], files: false) }\nexit',
       ),
     ],
     [
@@ -509,7 +509,7 @@ test("a form that the answers per call cover is not called one the checker does 
   const { plan, diagnostics } = compileProject(
     project(
       main(
-        'let z: list[integer] = load "k", default: []\nfunction same(x) {\n  let y = x\n  return y\n}\nsame("a")\nif false { save [same(1)] as "k" }\nexit',
+        'let z: integer[] = load "k", default: []\nfunction same(x) {\n  let y = x\n  return y\n}\nsame("a")\nif false { save [same(1)] as "k" }\nexit',
       ),
     ),
   );

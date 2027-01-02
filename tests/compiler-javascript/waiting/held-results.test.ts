@@ -51,7 +51,7 @@ const HELD: Readonly<Record<string, Held>> = {
     answers: [PHOTO],
   },
   "a photo added to a list": {
-    declared: "let photos: list[string] = []",
+    declared: "let photos: string[] = []",
     statement: 'photos.add(takePhoto() otherwise "none")',
     shown: "${photos.length}",
     there: "1",
@@ -125,7 +125,7 @@ for (const [name, { declared, statement, shown, there, answers }] of Object.entr
 test("a goto out of the block that waited for a photo does not lose it, stored in a variable or under a key", async () => {
   for (const [declared, place] of [
     ["let photo: string? = null", "photo"],
-    ["let album: dict[string, string] = dict{}", 'album["day1"]'],
+    ["let album: string dict = dict{}", 'album["day1"]'],
   ] as const) {
     const source = `${declared}\ntimer(duration: 5 s, async: true) { goto out }\n${place} = takePhoto() otherwise "none"\nsay "missed"\nexit\nlabel out\nsay "out \${${place}}", instant\nexit`;
     for (const form of ["release", "debug"] as const)

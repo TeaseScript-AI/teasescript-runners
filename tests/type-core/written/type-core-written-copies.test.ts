@@ -40,7 +40,7 @@ test("a copy keeps its source's written type past a later copy back, and agrees 
   };
   // a copy back into the source after its own written copy closes no cycle its decision waits on
   const back = levelsOf(
-    "let typed: list[null] = [null]\nlet a = null\nlet b = a\na = typed\na = b\nlet out = b\nout = [hostValue]\nexit\n",
+    "let typed: null[] = [null]\nlet a = null\nlet b = a\na = typed\na = b\nlet out = b\nout = [hostValue]\nexit\n",
     ["b", "out"],
   );
   // (`a`'s own `null` start before its written copy makes it optional, and its copies with it)
@@ -49,7 +49,7 @@ test("a copy keeps its source's written type past a later copy back, and agrees 
     [["list", "null"], ["null"]],
   ]);
   const swap = levelsOf(
-    "let typed: list[integer?] = [1]\nlet a = typed\nlet b = [2]\nlet tmp = a\na = b\nb = tmp\ntmp = [null]\nexit\n",
+    "let typed: integer?[] = [1]\nlet a = typed\nlet b = [2]\nlet tmp = a\na = b\nb = tmp\ntmp = [null]\nexit\n",
     ["tmp"],
   );
   assert.deepEqual(swap, {
@@ -59,7 +59,7 @@ test("a copy keeps its source's written type past a later copy back, and agrees 
   });
   // a cycle of copies before the source's written copy: the copy admits what its source does
   const cycle = levelsOf(
-    "let typed: list[null] = [null]\nlet a = null\nlet b = a\na = b\na = typed\nlet out = b\nout = [hostValue]\nexit\n",
+    "let typed: null[] = [null]\nlet a = null\nlet b = a\na = b\na = typed\nlet out = b\nout = [hostValue]\nexit\n",
     ["b", "out"],
   );
   assert.deepEqual(cycle.levels[1]![1], cycle.levels[0]![1]);
@@ -76,7 +76,7 @@ test("a copy keeps its source's written type past a later copy back, and agrees 
   });
   // a cycle of whole copies brings every member the written type's paths
   const round = levelsOf(
-    "let typed: list[null] = [null]\nlet a0 = typed\nlet a1 = a0\nlet a2 = a1\na0 = a2\nlet out = a2\nout = hostValue\nexit\n",
+    "let typed: null[] = [null]\nlet a0 = typed\nlet a1 = a0\nlet a2 = a1\na0 = a2\nlet out = a2\nout = hostValue\nexit\n",
     ["a1", "a2", "out"],
   );
   assert.deepEqual(round.levels, [
@@ -86,7 +86,7 @@ test("a copy keeps its source's written type past a later copy back, and agrees 
   ]);
   // a place nesting itself without end stops at the deepest path a written type reaches, within the allowance
   const nesting = levelsOf(
-    "let typed: list[integer] = [1]\nlet a = null\na = a[0]\na = [[typed]]\nlet out = a\nexit\n",
+    "let typed: integer[] = [1]\nlet a = null\na = a[0]\na = [[typed]]\nlet out = a\nexit\n",
     ["out"],
     [],
   );
@@ -292,9 +292,9 @@ test("a literal's elements are compared at every field copies land, decided or n
 
 /**
  * #1709 (ADR 0021 1.3, `joinedDomain`): a list join's written operand keeps its written element type, so a written
- * `list[integer?]` joined with a list of text mixes `integer | null` and `string` (TSV044), whichever operand comes
- * first, in the four modes: `null` among a type's kinds decides by those kinds, only a type of `null` alone decides
- * nothing. The controls join it with what its type holds, and give nothing.
+ * `integer?[]` joined with a list of text mixes `integer | null` and `string` (TSV044), whichever operand comes first,
+ * in the four modes: `null` among a type's kinds decides by those kinds, only a type of `null` alone decides nothing.
+ * The controls join it with what its type holds, and give nothing.
  */
 test("a join of a written nullable list with a list of another type errs, in either order (#1709)", () => {
   for (const [join, length] of [
@@ -305,7 +305,7 @@ test("a join of a written nullable list with a list of another type errs, in eit
     ["a + [null]", "2"],
   ] as const)
     for (const mode of MODES) {
-      const source = `let a: list[integer?] = [1]\nlet b = ${join}\nsay b.length\nexit\n`;
+      const source = `let a: integer?[] = [1]\nlet b = ${join}\nsay b.length\nexit\n`;
       const { diagnostics, plan } = inMode(mode, () => compileSource(source));
       if (length === null) {
         const at = source.indexOf(join);

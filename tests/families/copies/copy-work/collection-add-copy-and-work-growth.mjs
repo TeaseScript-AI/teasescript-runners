@@ -44,7 +44,7 @@ export const FAMILIES = {
   "objects-same-names": (k) =>
     `let rooms = [${Array.from({ length: k }, (_, i) => `{name: "r${i}", size: ${i}}`).join(", ")}]\nlet n = rooms.first.size`,
   "written-union-chain": (k) =>
-    Array.from({ length: k }, (_, i) => `let l${i}: list[integer | string] = [${i}]`).join("\n") +
+    Array.from({ length: k }, (_, i) => `let l${i}: (integer | string)[] = [${i}]`).join("\n") +
     `\nlet all = ` +
     Array.from({ length: k }, (_, i) => `l${i}`).join(" + "),
   "independent-mistakes": (k) =>
@@ -89,7 +89,7 @@ export const FAMILIES = {
     `function count(n = 1) {\n  return n\n}\n` +
     Array.from({ length: k }, (_, i) => `let c${i} = count(${i % 2 === 0 ? i : "1.5"})`).join("\n"),
   "typed-literal-elements": (k) =>
-    `let xs: list[integer | string] = [${Array.from({ length: k }, (_, i) => (i % 2 === 0 ? `${i}` : `"s${i}"`)).join(", ")}]`,
+    `let xs: (integer | string)[] = [${Array.from({ length: k }, (_, i) => (i % 2 === 0 ? `${i}` : `"s${i}"`)).join(", ")}]`,
   "nested-joins": (k) =>
     `let xs = [[0]]\n` +
     Array.from({ length: k }, (_, i) => `xs = xs + [[${i % 3 === 0 ? `"s"` : i}]]`).join("\n"),
@@ -727,5 +727,5 @@ export const recorded = {
     ],
   ],
   sources: 718,
-  sha256: "ebeedceec1bd905d043686a9d0c7e68700e6be92f51a77b6009b4f663a939278",
+  sha256: "1685d08db1c7c2f9a3fdaa84f8f1a1aa76c2a240f4dd256f1c2e30c54baa509c",
 };

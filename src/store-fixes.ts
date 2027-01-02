@@ -211,9 +211,8 @@ function literalText(expression: Expression): string | null {
 }
 
 /**
- * How a fix gives a place the type written as `type` where `declared` says: as in
- * `declare it as 'let items: list[string] = ...'`, `declare the parameter as 'count: number = 1'`, or for a property,
- * through its first value.
+ * How a fix gives a place the type written as `type` where `declared` says: as in `declare it as 'let items: string[] =
+ * ...'`, `declare the parameter as 'count: number = 1'`, or for a property, through its first value.
  */
 function declareAs(declared: NonNullable<Declared>, type: string): string {
   switch (declared.kind) {

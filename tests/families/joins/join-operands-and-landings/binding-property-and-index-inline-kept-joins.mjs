@@ -6,29 +6,24 @@ export const cases = (() => {
   const forms = [
     ["binding", "let u: list = [1]\n", "u", ""],
     ["property", "let original: list = [1]\nlet box = {xs: original}\n", "box.xs", ""],
-    ["index", "let rows: list[list] = [[1]]\n", "rows[0]", ""],
-    ["dict", "let rows: dict[string, list] = dict{item: [1]}\n", 'rows["item"]', ""],
+    ["index", "let rows: list[] = [[1]]\n", "rows[0]", ""],
+    ["dict", "let rows: list dict = dict{item: [1]}\n", 'rows["item"]', ""],
     ["parameter", "function check(u: list) {\n", "u", "\n}\ncheck([1])"],
     ["optional", "let u: list? = [1]\n", "u", ""],
     ["optional-guard", "let u: list? = [1]\nif u is list {\n", "u", "\n}"],
-    ["empty-deep", "let u: list[list[list]] = []\n", "u", "", 3],
-    ["full-deep", "let u: list[list[list]] = [[[1]]]\n", "u", "", 3],
-    ["null-binding", "let u: list[null] = [null]\n", "u", ""],
-    ["null-optional", "let u: list[null]? = [null]\n", "u", ""],
-    [
-      "null-property",
-      "let original: list[null] = [null]\nlet box = {xs: original}\n",
-      "box.xs",
-      "",
-    ],
-    ["null-parameter", "function check(u: list[null]) {\n", "u", "\n}\ncheck([null])"],
-    ["null-deep", "let u: list[list[list[null]]] = [[[null]]]\n", "u", "", 3],
+    ["empty-deep", "let u: list[][] = []\n", "u", "", 3],
+    ["full-deep", "let u: list[][] = [[[1]]]\n", "u", "", 3],
+    ["null-binding", "let u: null[] = [null]\n", "u", ""],
+    ["null-optional", "let u: null[]? = [null]\n", "u", ""],
+    ["null-property", "let original: null[] = [null]\nlet box = {xs: original}\n", "box.xs", ""],
+    ["null-parameter", "function check(u: null[]) {\n", "u", "\n}\ncheck([null])"],
+    ["null-deep", "let u: null[][][] = [[[null]]]\n", "u", "", 3],
   ];
   for (const [name, start, operand, end, depth = 1] of forms) {
     const wrap = (x) => "[".repeat(depth) + x + "]".repeat(depth);
     for (const written of [false, true]) {
       const intro = written
-        ? `let a: ${"list[".repeat(depth) + "integer" + "]".repeat(depth)} = ${wrap("2")}\n`
+        ? `let a: ${"integer" + "[]".repeat(depth)} = ${wrap("2")}\n`
         : `let a = ${wrap("2")}\n`;
       for (const side of ["left", "right"]) {
         const inner = side === "left" ? `${operand} + a` : `a + ${operand}`;
@@ -63,19 +58,19 @@ export const cases = (() => {
     }
   }
   for (const type of [
-    "list[null]",
-    "list[integer]",
-    "list[integer?]",
-    "list[integer | string]",
+    "null[]",
+    "integer[]",
+    "integer?[]",
+    "(integer | string)[]",
     "list",
     "list?",
-    "list[list]",
-    "list[list[null]]",
-    "list[list[integer]]",
-    "list[list[integer?]]",
+    "list[]",
+    "null[][]",
+    "integer[][]",
+    "integer?[][]",
   ]) {
-    const deep = type.startsWith("list[list");
-    const start = type.includes("null") ? (deep ? "[[null]]" : "[null]") : deep ? "[[1]]" : "[1]";
+    const deep = type.endsWith("[][]") || type === "list[]";
+    const start = type.startsWith("null") ? (deep ? "[[null]]" : "[null]") : deep ? "[[1]]" : "[1]";
     for (const rhs of [
       deep ? "[[2]]" : "[2]",
       deep ? '[["bad"]]' : '["bad"]',
@@ -95,9 +90,9 @@ export const cases = (() => {
           "destination",
         );
   }
-  for (const kind of ["list[integer]", "list[integer | string]", "list", "list[null]"])
+  for (const kind of ["integer[]", "(integer | string)[]", "list", "null[]"])
     for (const side of ["left", "right"]) {
-      const start = `let typed: ${kind} = ${kind === "list[null]" ? "[null]" : "[1]"}\nlet open: list = [2]\n`;
+      const start = `let typed: ${kind} = ${kind === "null[]" ? "[null]" : "[1]"}\nlet open: list = [2]\n`;
       const join = side === "left" ? "typed + open" : "open + typed";
       for (const [label, post] of [
         ["add", 'held.add("tail")'],
@@ -114,12 +109,12 @@ export const cases = (() => {
       for (const [label, body] of [
         ["literal", `let rows = [(${join}), ["tail"]]\nsay rows.length`],
         ["argument", `function use(x: list) { say x.length }\nuse((${join}) + ["tail"])`],
-        ["strict-argument", `function use(x: list[integer]) { say x.length }\nuse(${join})`],
+        ["strict-argument", `function use(x: integer[]) { say x.length }\nuse(${join})`],
       ])
         add(`context-${kind}-${side}-${label}`, start + body, "context");
     }
   for (const side of ["left", "right"]) {
-    const intro = "let u: list = [1]\nlet typed: list[integer] = [2]\n";
+    const intro = "let u: list = [1]\nlet typed: integer[] = [2]\n";
     const join = side === "left" ? "u + typed" : "typed + u";
     for (const [label, body] of [
       ["long-inline", `let result = (((${join}) + [3]) + [4]) + ["tail"]`],
@@ -151,5 +146,5 @@ export const recorded = {
     ],
   ],
   sources: 415,
-  sha256: "bb7ea818fcff2401e673741bb9c3f22a606d00ad1b0b2d734aaeb65bda4d1f6e",
+  sha256: "8fe7cc630caf5afa55d8ce0565b433dafc7077ac995d16aeb393f0494b3b0687",
 };

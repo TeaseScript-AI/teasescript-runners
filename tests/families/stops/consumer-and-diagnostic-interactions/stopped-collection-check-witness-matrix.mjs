@@ -5,42 +5,42 @@ export const cases = (() => {
   const cases = [
     [
       "list-repeat-wrong",
-      'let labels: list[integer] = ["red", "blue", "green"]\nexit',
+      'let labels: integer[] = ["red", "blue", "green"]\nexit',
       { literalErrors: true },
     ],
     [
       "list-object",
-      "let counts: list[integer] = [{value: hostValue}, {value: 4}]\nexit",
+      "let counts: integer[] = [{value: hostValue}, {value: 4}]\nexit",
       { literalErrors: true },
     ],
     [
       "set-objects",
-      "let counts: set[integer] = set[{value: 7}, {value: 8}]\nexit",
+      "let counts: integer set = set[{value: 7}, {value: 8}]\nexit",
       { literalErrors: true },
     ],
     [
       "dict-mixed",
-      'let flags: dict[string, boolean] = dict{first: 3, second: "bad", third: true}\nexit',
+      'let flags: boolean dict = dict{first: 3, second: "bad", third: true}\nexit',
       { literalErrors: true },
     ],
     [
       "nested-mixed",
-      'let groups: list[list[integer]] = [[1, "bad"], [2, false]]\nexit',
+      'let groups: integer[][] = [[1, "bad"], [2, false]]\nexit',
       { literalErrors: true },
     ],
     [
       "set-nested",
-      'let groups: set[list[integer]] = set[["one", "two"], [true, false]]\nexit',
+      'let groups: integer[] set = set[["one", "two"], [true, false]]\nexit',
       { literalErrors: true },
     ],
     [
       "dict-set",
-      'let groups: dict[string, set[integer]] = dict{one: set["x", "y"], two: set[false]}\nexit',
+      'let groups: integer set dict = dict{one: set["x", "y"], two: set[false]}\nexit',
       { literalErrors: true },
     ],
     [
       "mixed-union",
-      'let groups: set[list[integer | string]] = set[]\ngroups.add([3, "bad"])\nexit',
+      'let groups: (integer | string)[] set = set[]\ngroups.add([3, "bad"])\nexit',
       { literalErrors: true },
     ],
     [
@@ -52,28 +52,28 @@ export const cases = (() => {
     ["mixed-named-direct", 'let count = 2\nsay [count, "bad"]\nexit'],
     [
       "mixed-named-calls",
-      'function accept(xs: list[integer | string]) { say xs }\nlet count = 2\naccept([count, "bad"])\naccept([count, "other"])\nexit',
+      'function accept(xs: (integer | string)[]) { say xs }\nlet count = 2\naccept([count, "bad"])\naccept([count, "other"])\nexit',
     ],
     [
       "multi-nested-call",
-      'function accept(xs: list[list[integer]]) { say xs }\naccept([["one", "two"]])\naccept([[false, true]])\nexit',
+      'function accept(xs: integer[][]) { say xs }\naccept([["one", "two"]])\naccept([[false, true]])\nexit',
       { literalErrors: true },
     ],
     [
       "dead-set-call",
-      'function accept(xs: set[integer]) { say xs }\nexit\naccept(set["one", "two"])',
+      'function accept(xs: integer set) { say xs }\nexit\naccept(set["one", "two"])',
       { literalErrors: true },
     ],
     [
       "written-result",
-      'function make: list[list[integer]] { return [["bad", "also"]] }\nsay make()\nexit',
+      'function make: integer[][] { return [["bad", "also"]] }\nsay make()\nexit',
       { literalErrors: true },
     ],
     [
       "written-ingress",
-      'let data: dict[string, list[integer]] = dict{one: [hostValue], two: [hostOther]}\nsay data.get("one", default: [1])\nexit',
+      'let data: integer[] dict = dict{one: [hostValue], two: [hostOther]}\nsay data.get("one", default: [1])\nexit',
     ],
-    ["written-null", "let data: list[integer] = [null, hostValue]\nsay data\nexit"],
+    ["written-null", "let data: integer[] = [null, hostValue]\nsay data\nexit"],
     [
       "parse-default-mixed",
       'let decoded = fromJson(hostValue, default: {groups: [[3, "bad"]]})\nsay decoded\nexit',
@@ -256,7 +256,7 @@ export const cases = (() => {
     );
     add("single-argument", prefix + "function show(p) { say p }\nshow(set[seed, false])");
     add("store-inferred", prefix + "let bag = [[seed, false]]\nsay bag");
-    add("store-written", prefix + "let bag: list[integer | boolean] = [seed, false]\nsay bag");
+    add("store-written", prefix + "let bag: (integer | boolean)[] = [seed, false]\nsay bag");
     add("add-receiver", prefix + "let bag = []\nbag.add([seed, false])\nsay bag");
     add("loop-iterable", prefix + "for value in [seed, false] { say value }");
     add("computed-index", prefix + "let bag = [8, 9]\nsay bag[[seed, false].first]");
@@ -313,7 +313,7 @@ export const cases = (() => {
     );
     add("decline-untyped-parse", "say fromJson(hostValue)", { fitting: [{ hostValue: "42" }] });
     add("mixed-literal-only", "say set[3, false]", { literalErrors: true });
-    add("written-reject", "let values: dict[string, boolean] = dict{west: 3, east: false}", {
+    add("written-reject", "let values: boolean dict = dict{west: 3, east: false}", {
       literalErrors: true,
     });
     add("own-fallback-ingress", "say null otherwise hostValue", { fitting: [{ hostValue: "ok" }] });
@@ -334,7 +334,7 @@ export const cases = (() => {
     });
     add(
       "named-parse-list",
-      "let fallback: list[integer] = [3]\nsay fromJson(hostValue, default: fallback)",
+      "let fallback: integer[] = [3]\nsay fromJson(hostValue, default: fallback)",
       { fitting: [{ hostValue: "[4]" }] },
     );
     add(
@@ -364,7 +364,7 @@ export const cases = (() => {
       ],
       [
         "composed-copy",
-        "let seed: list[number] = [2.5]\nlet mirror = seed\nsay {outer: {inner: mirror}}\nexit",
+        "let seed: number[] = [2.5]\nlet mirror = seed\nsay {outer: {inner: mirror}}\nexit",
       ],
       [
         "composed-result",
@@ -391,7 +391,7 @@ export const cases = (() => {
       ],
       [
         "default-call-nested",
-        'function fallback: list[integer] { return [4] }\nsay load("cache", default: fromJson(hostValue, default: fallback()))\nexit',
+        'function fallback: integer[] { return [4] }\nsay load("cache", default: fromJson(hostValue, default: fallback()))\nexit',
       ],
       [
         "existence-present",
@@ -408,7 +408,7 @@ export const cases = (() => {
       ["boolean", "boolean", "true"],
       ["number", "number", "2.75"],
       ["duration", "duration", "3 s"],
-      ["list", "list[integer]", "[4, 5]"],
+      ["list", "integer[]", "[4, 5]"],
       ["object", "object", "{score: 4}"],
       ["nullable", "integer?", "null"],
     ])
@@ -490,5 +490,5 @@ export const recorded = {
     ],
   ],
   sources: 588,
-  sha256: "8eec604841a16fd8a913456935299d36697a48f22a764e2459d2070fd74e40fc",
+  sha256: "dc57fdbd0903b3699cdef0dc960d750581660f0bc1f3429c3c6d8cc8ec0b2216",
 };

@@ -490,7 +490,7 @@ test("a written place's proof guard chosen on its component's open solve is held
   // (a proved integer stored into a written `number` parameter round a call of the value's own store: the proof
   // survives the open solve, so the held choice guards every kind of the stores' published answer, r4-44)
   const source =
-    'function f(n: number) { return n + 1 }\nlet d = hostValue\nif d is dict[string, integer] {\n  let v = d["a"]\n  v = f(v)\n  say v\n}\nexit\n';
+    'function f(n: number) { return n + 1 }\nlet d = hostValue\nif d is integer dict {\n  let v = d["a"]\n  v = f(v)\n  say v\n}\nexit\n';
   const request = coreRequest([{ path: "main.tease", source }]);
   assert.ok(request !== null);
   for (const reversed of [false, true]) {

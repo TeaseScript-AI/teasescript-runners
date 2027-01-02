@@ -57,7 +57,7 @@ export const shapes = {
   "skip-cross-4": (k) => skipCross(k, 4),
   "diamond-2": (k) => diamond(k, k, 2),
   "join-reach-copy-left": (k) => {
-    const body = ["let xs: list[integer | string] = [0]", "let v0 = xs"];
+    const body = ["let xs: (integer | string)[] = [0]", "let v0 = xs"];
     for (let i = 1; i <= k; i++) body.push(`let c${i} = v${i - 1}`, `let v${i} = c${i} + [${i}]`);
     return [...body, `let s = v${k} + ["x"]`, "say s.length", "exit"].join("\n");
   },
@@ -83,5 +83,5 @@ export const recorded = {
     ],
   ],
   sources: 44,
-  sha256: "ee3d4a58134293c824264247ecf425475e93d705c128ffc525a42678f50cfac1",
+  sha256: "afcf356b192e110c5b901a8c7262e424372d83502aa1c57f54ba15e2b55483fa",
 };

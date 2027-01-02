@@ -95,7 +95,7 @@ test("public keys and keys are checked when they compile and when they run", asy
       'let a = encryptText("x", password: false, publicKey: saved, timeLock: false)',
     ],
     [
-      "let keys: list[string] = []",
+      "let keys: string[] = []",
       `for index in 1..=595 {\n    keys.add("${AGE_KEY}")\n}`,
       'let a = encryptText("x", password: false, publicKey: keys, timeLock: false)',
     ],

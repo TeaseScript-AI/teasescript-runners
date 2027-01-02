@@ -26,7 +26,7 @@ const corpus = (() => {
       ),
     boundJoinCopies: (k) =>
       lines(
-        "let first: list[integer | string] = [0]",
+        "let first: (integer | string)[] = [0]",
         `let joined = first + ${many(k, (i) => `[${i}]`, " + ")} + ["x"]`,
         `let xs = [${many(k, () => "joined")}]`,
         "say xs[hostValue.i][0]",
@@ -69,7 +69,7 @@ const corpus = (() => {
       ),
     wrappedJoinPrefixes: (k) =>
       lines(
-        "let first: list[integer | string] = [0]",
+        "let first: (integer | string)[] = [0]",
         `let result = ${Array.from({ length: k }, (_, i) => i).reduce((s, i) => `({n: ${s} + [${i}]}).n`, "first")} + ["s"]`,
         "say result.length",
         "exit",
@@ -98,7 +98,7 @@ const corpus = (() => {
       ),
     boundJoinSeparateLists: (k) =>
       lines(
-        "let first: list[integer | string] = [0]",
+        "let first: (integer | string)[] = [0]",
         `let root = first + ${many(k, (i) => `[${i}]`, " + ")} + ["s"]`,
         many(k, (i) => `let xs${i} = [root, [1]]\nsay xs${i}[hostValue.i][0]`, "\n"),
         "exit",
@@ -132,5 +132,5 @@ export const recorded = {
     ["node prefix-differential.mjs", "<evidence>/1417/a0abf39f0/tools/queue-evidence.sh:36"],
   ],
   sources: 112,
-  sha256: "82a1c33b90f867fd0efcad161579879918fb50be085a03a4fcf71e896bbe9a01",
+  sha256: "b696a2ce18aa3bbe12192f8a7e7d30c658c7570b70c48b567fe6489b2ab99de8",
 };

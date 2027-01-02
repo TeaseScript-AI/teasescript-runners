@@ -274,7 +274,7 @@ test("the build load refuses a table's place that names no instruction of the pl
 });
 
 test("the library keeps its identities: the exit object, a global itself, a checked value itself, a copy apart", () => {
-  const plan = compileValidPlan("let y: list[list[integer]] = hostValue\nexit", HOST, [
+  const plan = compileValidPlan("let y: integer[][] = hostValue\nexit", HOST, [
     "TSV041",
     "TSV041",
     "TSV041",

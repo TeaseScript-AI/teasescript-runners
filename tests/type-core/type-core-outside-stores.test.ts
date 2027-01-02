@@ -88,11 +88,7 @@ const PLACES: Record<Place, { pre: string; target: string | null; post: string }
   later: { pre: "", target: "m", post: 'say "after"\nm = 2\nsay "${m}"\n' },
   // (a written type: each store is checked against it, as before)
   writtenVariable: { pre: "let n: integer = 1\n", target: "n", post: 'say "${n}"\n' },
-  writtenElement: {
-    pre: "let xs: list[integer] = [1]\n",
-    target: "xs[0]",
-    post: 'say "${xs[0]}"\n',
-  },
+  writtenElement: { pre: "let xs: integer[] = [1]\n", target: "xs[0]", post: 'say "${xs[0]}"\n' },
   writtenParameter: {
     pre: "function f(p: integer) {\n",
     target: "p",
@@ -410,7 +406,7 @@ test("a proved number's B stores, into a written place or beside a default, and 
     `let n: integer = 1\nn = g()\nsay "\${n}"`,
     `let n: number = 1\nn = g()\nsay "\${n}"`,
     `let n: number = g()\nsay "\${n}"`,
-    `let xs: list[number] = [1]\nxs[0] = g()\nsay "\${xs[0]}"`,
+    `let xs: number[] = [1]\nxs[0] = g()\nsay "\${xs[0]}"`,
     `function f(p: number) {\n  p = g()\n  say "\${p}"\n}\nf(1)`,
     `function f: number {\n  return g()\n}\nsay "\${f()}"`,
     `function f(p = 1) {\n  say "\${p}"\n}\nf(g())`,

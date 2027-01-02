@@ -83,7 +83,7 @@ const SHAPES: readonly Shape[] = [
   },
   {
     name: "a list",
-    declared: (t) => `list[${t}?]`,
+    declared: (t) => `${t}?[]`,
     literal: (l) => `[${l}]`,
     read: "[0]",
     get: inList,
@@ -91,7 +91,7 @@ const SHAPES: readonly Shape[] = [
   },
   {
     name: "a dict",
-    declared: (t) => `dict[string, ${t}?]`,
+    declared: (t) => `${t}? dict`,
     literal: (l) => `dict{a: ${l}}`,
     read: '["a"]',
     get: inDict,
@@ -100,7 +100,7 @@ const SHAPES: readonly Shape[] = [
   {
     // (a dict's keys type no value: a computed one leaves the default a literal)
     name: "a dict with a computed key",
-    declared: (t) => `dict[string, ${t}?]`,
+    declared: (t) => `${t}? dict`,
     literal: (l) => `dict{["a" + ""]: ${l}}`,
     read: '["a"]',
     get: inDict,
@@ -108,7 +108,7 @@ const SHAPES: readonly Shape[] = [
   },
   {
     name: "a set",
-    declared: (t) => `set[${t}?]`,
+    declared: (t) => `${t}? set`,
     literal: (l) => `set[${l}]`,
     read: ".first",
     get: null,
@@ -116,7 +116,7 @@ const SHAPES: readonly Shape[] = [
   },
   {
     name: "a list in a list",
-    declared: (t) => `list[list[${t}?]]`,
+    declared: (t) => `${t}?[][]`,
     literal: (l) => `[[${l}]]`,
     read: "[0][0]",
     get: { ...inList, receiver: "[0]" },
@@ -124,7 +124,7 @@ const SHAPES: readonly Shape[] = [
   },
   {
     name: "a list in a dict",
-    declared: (t) => `dict[string, list[${t}?]]`,
+    declared: (t) => `${t}?[] dict`,
     literal: (l) => `dict{a: [${l}]}`,
     read: '["a"][0]',
     get: { ...inList, receiver: '["a"]' },
@@ -132,7 +132,7 @@ const SHAPES: readonly Shape[] = [
   },
   {
     name: "a dict in a list",
-    declared: (t) => `list[dict[string, ${t}?]]`,
+    declared: (t) => `(${t}? dict)[]`,
     literal: (l) => `[dict{a: ${l}}]`,
     read: '[0]["a"]',
     get: { ...inDict, receiver: "[0]" },
@@ -140,7 +140,7 @@ const SHAPES: readonly Shape[] = [
   },
   {
     name: "a set in a list",
-    declared: (t) => `list[set[${t}?]]`,
+    declared: (t) => `(${t}? set)[]`,
     literal: (l) => `[set[${l}]]`,
     read: "[0].first",
     get: null,
@@ -148,7 +148,7 @@ const SHAPES: readonly Shape[] = [
   },
   {
     name: "a list in parentheses, its leaf too",
-    declared: (t) => `list[${t}?]`,
+    declared: (t) => `${t}?[]`,
     literal: (l) => `([(${l})])`,
     read: "[0]",
     get: inList,

@@ -462,7 +462,7 @@ const INTENDED: readonly Intended[] = [
   {
     rule: "the current checker's fix writes a union with a whole list, which the route's fixes do not suggest (#4795)",
     matches: ({ record, forms }) =>
-      UNION_RULE_FIXES.has(record) && forms.some(({ fix }) => /'[^']*\] \|/.test(fix)),
+      UNION_RULE_FIXES.has(record) && forms.some(({ fix }) => /'[^']*\[\] \|/.test(fix)),
     replacement: ({ record }) => exact(UNION_RULE_FIXES.get(record)!),
     count: 2,
   },
@@ -600,7 +600,7 @@ const CLASSIFIED: readonly string[] = [
   "let pause: duration = 3\nwait pause\nexit\n",
   "let box = {pause: 1 s}\nbox.pause = 3\nwait box.pause\nexit\n",
   "let n = 2\nlet p: duration = n + 1\nexit\n",
-  "let xs: list[duration] = [1 s]\nxs.add(3)\nexit\n",
+  "let xs: duration[] = [1 s]\nxs.add(3)\nexit\n",
   "function f(p: duration) { wait p }\nf(3)\nexit\n",
   "let p: angle = 90\nexit\n",
   'let day: date = "2026-10-28"\nexit\n',
@@ -625,7 +625,7 @@ const CLASSIFIED: readonly string[] = [
   // is no stable path)
   'let value: date = "bad"\nexit\n',
   "let xs = [{n: 1}]\nsay (xs + {n: 2}).length\nexit\n",
-  "let xs: list[integer?] = [1]\nsay (xs + null).length\nexit\n",
+  "let xs: integer?[] = [1]\nsay (xs + null).length\nexit\n",
   "let xs = [1]\nlet n = 1\nsay (xs + (n..(n + 2))).length\nexit\n",
   "let xs = [1]\nlet n = 1\nsay (((n + 1)..4) + xs).length\nexit\n",
   "let lists = [[1]]\nsay (1..3) + lists.random()\nexit\n",

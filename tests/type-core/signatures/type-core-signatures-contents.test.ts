@@ -12,12 +12,12 @@ import { analysed } from "../../helpers/type-core/type-core-signatures-setup.js"
 
 /** A list literal of each written type the content family uses, which decides that type unwritten. */
 const LITERALS: Readonly<Record<string, string>> = {
-  "list[object]": "[{n: 1}]",
-  "list[string]": '["a"]',
-  "list[boolean]": "[true]",
-  "list[integer]": "[1]",
-  "list[regex]": "[/a/]",
-  "list[list[integer]]": "[[1]]",
+  "object[]": "[{n: 1}]",
+  "string[]": '["a"]',
+  "boolean[]": "[true]",
+  "integer[]": "[1]",
+  "regex[]": "[/a/]",
+  "integer[][]": "[[1]]",
 };
 
 /**
@@ -43,8 +43,8 @@ test("a content check reads the written element type of a value from outside the
         const start = source.lastIndexOf(`${r}.join(`);
         return [start, start + `${r}.join("|")`.length];
       },
-      misfit: "list[object]",
-      fit: "list[string]",
+      misfit: "object[]",
+      fit: "string[]",
     },
     {
       name: "sort",
@@ -54,8 +54,8 @@ test("a content check reads the written element type of a value from outside the
         const start = source.lastIndexOf(`${r}.sort()`);
         return [start, start + `${r}.sort()`.length];
       },
-      misfit: "list[boolean]",
-      fit: "list[integer]",
+      misfit: "boolean[]",
+      fit: "integer[]",
     },
     {
       name: "toJson",
@@ -65,8 +65,8 @@ test("a content check reads the written element type of a value from outside the
         const start = source.lastIndexOf(`toJson(${r})`) + "toJson(".length;
         return [start, start + r.length];
       },
-      misfit: "list[regex]",
-      fit: "list[integer]",
+      misfit: "regex[]",
+      fit: "integer[]",
     },
     {
       name: "a choice's list",
@@ -76,8 +76,8 @@ test("a content check reads the written element type of a value from outside the
         const start = source.lastIndexOf(`askChoice ${r}`) + "askChoice ".length;
         return [start, start + r.length];
       },
-      misfit: "list[list[integer]]",
-      fit: "list[integer]",
+      misfit: "integer[][]",
+      fit: "integer[]",
     },
   ];
   const origins: readonly {
@@ -101,7 +101,7 @@ test("a content check reads the written element type of a value from outside the
     },
     {
       name: "an element of an outer list",
-      source: (type, use) => [`let w: list[${type}] = hostValue\n${use("w[0]")}\n`, "w[0]"],
+      source: (type, use) => [`let w: ${type}[] = hostValue\n${use("w[0]")}\n`, "w[0]"],
     },
     {
       name: "a replaced empty list",
@@ -220,7 +220,7 @@ test("toJson proves an unchanged value once and sees what changed between calls"
   // (a copy written with a type of its own: its own proof, from its own domain, in either call order and all four modes;
   // a copy of that copy keeps it)
   // (the source a read of a binding that copies host data, so a read class of its own, which an alias would share)
-  for (const type of ["list[regex]", "dict[string, regex]", "regex | integer"]) {
+  for (const type of ["regex[]", "regex dict", "regex | integer"]) {
     const typed = `let host = hostValue\nlet root = host\nlet copy: ${type} = root\nlet again = copy\n`;
     assert.equal(
       fourModes(`${typed}say toJson(root)\nsay toJson(copy)\nsay toJson(again)\nexit\n`),

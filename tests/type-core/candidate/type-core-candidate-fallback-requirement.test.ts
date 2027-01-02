@@ -63,24 +63,24 @@ const ROWS: readonly Row[] = [
   // a `get` directly on a written list or dict a literal initializes: its element type, present or missing
   {
     name: "an empty written list, a fraction default",
-    source: "let a: list[integer] = []\nlet r = a.get(5, default: 1.5)",
+    source: "let a: integer[] = []\nlet r = a.get(5, default: 1.5)",
     answer: { error: 2 },
   },
   {
     name: "a written optional element present as `null`, a text default",
-    source: 'let a: list[integer?] = [null]\nlet r = a.get(0, default: "x")',
+    source: 'let a: integer?[] = [null]\nlet r = a.get(0, default: "x")',
     answer: { error: 2 },
   },
   {
     name: "a written union dict's missing key, a text default",
     source:
-      'let a: dict[string, number | string] = dict{ a: 1 }\nlet r = a.get("b", default: "s")\nsay "${r}"',
+      'let a: (number | string) dict = dict{ a: 1 }\nlet r = a.get("b", default: "s")\nsay "${r}"',
     answer: says("s"),
   },
   {
     name: "a written union dict's missing key, a host default",
     source:
-      'let a: dict[string, integer | string] = dict{ a: 1 }\nlet r = a.get("b", default: replacement)\nsay "${r}"',
+      'let a: (integer | string) dict = dict{ a: 1 }\nlet r = a.get("b", default: replacement)\nsay "${r}"',
     answer: {
       plays: [
         { globals: { replacement: "four" }, said: ["four"], fails: null },
@@ -91,7 +91,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a written union dict's present key, a host default it skips",
     source:
-      'let a: dict[string, integer | string] = dict{ a: 1 }\nlet r = a.get("a", default: replacement)\nsay "${r}"',
+      'let a: (integer | string) dict = dict{ a: 1 }\nlet r = a.get("a", default: replacement)\nsay "${r}"',
     answer: { plays: [{ globals: { replacement: true }, said: ["1"], fails: null }] },
   },
   // a fresh literal-key `load`: the key's declared type
@@ -130,7 +130,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: "an identity call as a get's receiver",
-    source: `${copy}let a: list[integer] = [1]\nlet sample = copy([2.5])\nlet r = copy(a).get(4, default: 1.5)\nsay "\${r}"`,
+    source: `${copy}let a: integer[] = [1]\nlet sample = copy([2.5])\nlet r = copy(a).get(4, default: 1.5)\nsay "\${r}"`,
     answer: says("1.5"),
   },
   {
@@ -145,7 +145,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: "an identity call as a list's initializer",
-    source: `${copy}let a: list[integer] = copy([1])\nlet r = a.get(4, default: 1.5)\nsay "\${r}"`,
+    source: `${copy}let a: integer[] = copy([1])\nlet r = a.get(4, default: 1.5)\nsay "\${r}"`,
     answer: { error: 3 },
   },
   {
@@ -156,7 +156,7 @@ const ROWS: readonly Row[] = [
   {
     // (each default is judged on its own, #5412)
     name: "a literal default after another load's default with an identity call",
-    source: `${copy}let seed: list[integer?] = load("slots", default: [null])\nsay load("slots", default: [copy(null)])[0] otherwise 1.5\nsay load("slots", default: [null])[0] otherwise 1.5`,
+    source: `${copy}let seed: integer?[] = load("slots", default: [null])\nsay load("slots", default: [copy(null)])[0] otherwise 1.5\nsay load("slots", default: [null])[0] otherwise 1.5`,
     answer: { error: 4 },
   },
   {
@@ -225,7 +225,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a written list's element read by an index, a host fallback",
     source:
-      'let xs: list[integer?] = [null]\nif gate {\n  xs = [null, 1]\n}\nlet r = xs[0] otherwise replacement\nsay "${r}"',
+      'let xs: integer?[] = [null]\nif gate {\n  xs = [null, 1]\n}\nlet r = xs[0] otherwise replacement\nsay "${r}"',
     answer: {
       plays: [
         { globals: { replacement: 3 }, said: ["3"], fails: null },
@@ -236,7 +236,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a written list's missing element, a host default",
     source:
-      'let a: list[integer] = [1]\nif gate {\n  a = [2]\n}\nlet r = a.get(5, default: replacement)\nsay "${r}"',
+      'let a: integer[] = [1]\nif gate {\n  a = [2]\n}\nlet r = a.get(5, default: replacement)\nsay "${r}"',
     answer: {
       plays: [
         { globals: { replacement: 3 }, said: ["3"], fails: null },
@@ -273,7 +273,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: "an identity call in a written list's index",
-    source: `${copy}let xs: list[integer?] = [left]\nlet r = xs[copy(0)] otherwise replacement\nsay "\${r}"`,
+    source: `${copy}let xs: integer?[] = [left]\nlet r = xs[copy(0)] otherwise replacement\nsay "\${r}"`,
     answer: {
       plays: [{ globals: { replacement: 2.5 }, said: [], fails: ["TSR058", "replacement"] }],
     },
@@ -281,7 +281,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a written nested list assigned `null`, a host leaf",
     source:
-      'let matrix: list[list[integer]]? = left\nmatrix = null\nlet r = (matrix otherwise [[replacement]])[0][0]\nsay "${r}"',
+      'let matrix: integer[][]? = left\nmatrix = null\nlet r = (matrix otherwise [[replacement]])[0][0]\nsay "${r}"',
     answer: {
       plays: [
         { globals: { replacement: 3 }, said: ["3"], fails: null },
@@ -293,13 +293,12 @@ const ROWS: readonly Row[] = [
   {
     name: "a written nested list assigned `null`, a fraction leaf",
     source:
-      "let matrix: list[list[integer]]? = left\nmatrix = null\nlet r = (matrix otherwise [[2.5]])[0][0]",
+      "let matrix: integer[][]? = left\nmatrix = null\nlet r = (matrix otherwise [[2.5]])[0][0]",
     answer: { error: 3 },
   },
   {
     name: "a written list assigned `null`, a host list",
-    source:
-      'let xs: list[integer]? = left\nxs = null\nlet r = xs otherwise replacement\nsay "${r[0]}"',
+    source: 'let xs: integer[]? = left\nxs = null\nlet r = xs otherwise replacement\nsay "${r[0]}"',
     answer: {
       plays: [
         { globals: { replacement: list(3) }, said: ["3"], fails: null },
@@ -317,7 +316,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a typed result read as `null`, a host list",
     source:
-      'function pick: list[integer]? {\n  return null\n}\nlet r = pick() otherwise replacement\nsay "${r[0]}"',
+      'function pick: integer[]? {\n  return null\n}\nlet r = pick() otherwise replacement\nsay "${r[0]}"',
     answer: {
       plays: [
         { globals: { replacement: list(3) }, said: ["3"], fails: null },
@@ -328,7 +327,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a written list read as `null`, a host leaf into a receiving optional",
     source:
-      'let xs: list[integer]? = left\nxs = null\nlet r: list[integer?] = xs otherwise [replacement]\nsay "${r[0]}"',
+      'let xs: integer[]? = left\nxs = null\nlet r: integer?[] = xs otherwise [replacement]\nsay "${r[0]}"',
     answer: {
       plays: [
         { globals: { replacement: null }, said: ["null"], fails: null },
@@ -339,7 +338,7 @@ const ROWS: readonly Row[] = [
   {
     name: "an empty written list of dicts, a host default into a receiving union",
     source:
-      'let xs: list[dict[string, integer]] = []\nlet r: dict[string, integer | boolean | null] = xs.get(9, default: replacement)\nsay "${r["a"]}"',
+      'let xs: integer dict[] = []\nlet r: (integer | boolean | null) dict = xs.get(9, default: replacement)\nsay "${r["a"]}"',
     answer: {
       plays: [
         { globals: { replacement: dict(true) }, said: ["true"], fails: null },
@@ -350,7 +349,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a written nested list read as `null`, a host element before a literal one",
     source:
-      'let xs: list[list[integer]]? = left\nxs = null\nlet r = xs otherwise [replacement, [1]]\nsay "${r[1][0]}"',
+      'let xs: integer[][]? = left\nxs = null\nlet r = xs otherwise [replacement, [1]]\nsay "${r[1][0]}"',
     answer: {
       plays: [
         { globals: { replacement: list(3) }, said: ["1"], fails: null },
@@ -399,13 +398,13 @@ const ROWS: readonly Row[] = [
   {
     name: "a written dict of numbers under a test of its kind, an entry only the receiving union holds",
     source:
-      'let xs: dict[string, number]? = left\nif xs is dict[string, integer]? {\n  let r: dict[string, integer | boolean] = xs otherwise dict{ a: true }\n  say "${r["a"]}"\n}',
+      'let xs: number dict? = left\nif xs is integer dict? {\n  let r: (integer | boolean) dict = xs otherwise dict{ a: true }\n  say "${r["a"]}"\n}',
     answer: { refused: UNDECIDED },
   },
   {
     name: "a written dict of numbers under a test of its kind, a host dict",
     source:
-      'let xs: dict[string, number]? = left\nif xs is dict[string, integer]? {\n  let r: dict[string, integer | boolean] = xs otherwise replacement\n  say "${r["a"]}"\n}',
+      'let xs: number dict? = left\nif xs is integer dict? {\n  let r: (integer | boolean) dict = xs otherwise replacement\n  say "${r["a"]}"\n}',
     answer: { refused: UNDECIDED },
   },
   {
@@ -417,13 +416,13 @@ const ROWS: readonly Row[] = [
   {
     name: "a written dict of numbers under a test of `null`, a `null` entry only the receiving union holds",
     source:
-      'let xs: dict[string, number]? = left\nif xs == null {\n  let r: dict[string, number | null] = xs otherwise dict{ a: null }\n  say "${r["a"]}"\n}',
+      'let xs: number dict? = left\nif xs == null {\n  let r: (number | null) dict = xs otherwise dict{ a: null }\n  say "${r["a"]}"\n}',
     answer: { refused: UNDECIDED },
   },
   {
     name: "a written list under a test of its kind, a get default only the receiving union holds",
     source:
-      'let ys: list[number] = []\nif ys is list[integer] {\n  let r: integer | boolean = ys.get(9, default: true)\n  say "${r}"\n}',
+      'let ys: number[] = []\nif ys is integer[] {\n  let r: integer | boolean = ys.get(9, default: true)\n  say "${r}"\n}',
     answer: { refused: UNDECIDED },
   },
   {
@@ -437,13 +436,13 @@ const ROWS: readonly Row[] = [
   {
     name: "a written dict of numbers read as `null`, a literal entry of another kind into a receiving union",
     source:
-      'let xs: dict[string, number]? = left\nlet r: dict[string, integer | boolean | null] = xs otherwise dict{ a: true }\nsay "${r["a"]}"',
+      'let xs: number dict? = left\nlet r: (integer | boolean | null) dict = xs otherwise dict{ a: true }\nsay "${r["a"]}"',
     answer: { error: 2 },
   },
   {
     name: "a written dict of numbers read as `null`, a host dict of another kind into a receiving union",
     source:
-      'let xs: dict[string, number]? = left\nlet r: dict[string, integer | boolean | null] = xs otherwise replacement\nsay "${r["a"]}"',
+      'let xs: number dict? = left\nlet r: (integer | boolean | null) dict = xs otherwise replacement\nsay "${r["a"]}"',
     answer: {
       plays: [
         { globals: { replacement: dict(true) }, said: [], fails: ["TSR058", "replacement"] },
@@ -454,7 +453,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a written list of number dicts read as `null`, a host list of another kind into a receiving union",
     source:
-      'let xs: list[dict[string, number]]? = left\nlet r: list[dict[string, integer | boolean | null]] = xs otherwise replacement\nsay "${r[0]["a"]}"',
+      'let xs: number dict[]? = left\nlet r: (integer | boolean | null) dict[] = xs otherwise replacement\nsay "${r[0]["a"]}"',
     answer: {
       plays: [
         { globals: { replacement: list(dict(true)) }, said: [], fails: ["TSR058", "replacement"] },
@@ -464,58 +463,55 @@ const ROWS: readonly Row[] = [
   {
     name: "a written list of number dicts read as `null`, a host list of another kind into a union holding it",
     source:
-      'let xs: list[dict[string, number]]? = left\nlet r: list[dict[string, number | boolean | null]] = xs otherwise replacement\nsay "${r[0]["a"]}"',
+      'let xs: number dict[]? = left\nlet r: (number | boolean | null) dict[] = xs otherwise replacement\nsay "${r[0]["a"]}"',
     answer: {
       plays: [{ globals: { replacement: list(dict(true)) }, said: ["true"], fails: null }],
     },
   },
   {
     name: "a written nested list, a `null` leaf",
-    source: "let matrix: list[list[integer]]? = left\nlet r = (matrix otherwise [[null]])[0][0]",
+    source: "let matrix: integer[][]? = left\nlet r = (matrix otherwise [[null]])[0][0]",
     answer: { error: 2 },
   },
   {
     name: "a written nested list of optional whole numbers, a `null` leaf",
     source:
-      'let matrix: list[list[integer?]]? = left\nlet r = (matrix otherwise [[null]])[0][0]\nsay "${r}"',
+      'let matrix: integer?[][]? = left\nlet r = (matrix otherwise [[null]])[0][0]\nsay "${r}"',
     answer: says("null"),
   },
   {
     name: "a written list's missing nested element, a `null` leaf",
-    source:
-      "let rows: list[list[list[integer]]] = [[[7]]]\nlet r = rows.get(4, default: [[null]])[0][0]",
+    source: "let rows: integer[][][] = [[[7]]]\nlet r = rows.get(4, default: [[null]])[0][0]",
     answer: { error: 2 },
   },
   {
     name: "an empty written list's missing element, a host default",
-    source: 'let xs: list[integer] = []\nlet r = xs.get(7, default: replacement)\nsay "${r}"',
+    source: 'let xs: integer[] = []\nlet r = xs.get(7, default: replacement)\nsay "${r}"',
     answer: {
       plays: [{ globals: { replacement: 2.5 }, said: [], fails: ["TSR058", "replacement"] }],
     },
   },
   {
     name: "an empty written dict's missing entry, a host default",
-    source:
-      'let d: dict[string, integer] = dict{}\nlet r = d.get("k", default: replacement)\nsay "${r}"',
+    source: 'let d: integer dict = dict{}\nlet r = d.get("k", default: replacement)\nsay "${r}"',
     answer: {
       plays: [{ globals: { replacement: 2.5 }, said: [], fails: ["TSR058", "replacement"] }],
     },
   },
   {
     name: "a written dict holding only `null`, a fraction default",
-    source: 'let d: dict[string, integer?] = dict{ a: null }\nlet r = d.get("b", default: 2.5)',
+    source: 'let d: integer? dict = dict{ a: null }\nlet r = d.get("b", default: 2.5)',
     answer: { error: 2 },
   },
   {
     name: "a written dict's present `null` entry, a default it skips",
-    source:
-      'let d: dict[string, integer?] = dict{ a: null }\nlet r = d.get("a", default: 3)\nsay "${r}"',
+    source: 'let d: integer? dict = dict{ a: null }\nlet r = d.get("a", default: 3)\nsay "${r}"',
     answer: says("null"),
   },
   {
     name: "a written dict of nested lists' missing entry, a host default",
     source:
-      'let d: dict[string, list[list[integer]]] = dict{ a: [[1]] }\nlet r = d.get("b", default: replacement)\nsay "${r[0][0]}"',
+      'let d: integer[][] dict = dict{ a: [[1]] }\nlet r = d.get("b", default: replacement)\nsay "${r[0][0]}"',
     answer: {
       plays: [
         { globals: { replacement: list(list(3)) }, said: ["3"], fails: null },
@@ -527,8 +523,7 @@ const ROWS: readonly Row[] = [
   // a dict literal beside an opaque dict at a list's element: the written source's complete term checks both leaves
   {
     name: "a written list of dicts, a fallback list of a literal and a host dict",
-    source:
-      "let xs: list[dict[string, integer]]? = left\nsay toJson(xs otherwise [dict{}, replacement])",
+    source: "let xs: integer dict[]? = left\nsay toJson(xs otherwise [dict{}, replacement])",
     answer: {
       plays: [
         { globals: { replacement: dict(3) }, said: ['[{},{"a":3}]'], fails: null },
@@ -544,7 +539,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a written list of optional dicts, a fallback list of `null` and a dict of a host leaf",
     source:
-      "let xs: list[dict[string, integer]?]? = left\nsay toJson(xs otherwise [null, dict{a: replacement}])",
+      "let xs: integer dict?[]? = left\nsay toJson(xs otherwise [null, dict{a: replacement}])",
     answer: {
       plays: [
         { globals: { replacement: 3 }, said: ['[null,{"a":3}]'], fails: null },
@@ -560,7 +555,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a written list of optional dicts, the same fallback into a list of optional number dicts",
     source:
-      "let xs: list[dict[string, integer]?]? = left\nlet r: list[dict[string, number]?] = xs otherwise [null, dict{a: replacement}]",
+      "let xs: integer dict?[]? = left\nlet r: number dict?[] = xs otherwise [null, dict{a: replacement}]",
     answer: {
       refused:
         "a literal collection holding an opaque element only its receiving union's kinds below it could admit",
@@ -569,12 +564,12 @@ const ROWS: readonly Row[] = [
   // an unrestricted `list` is no union and adds nothing: the written source alone decides (ADR 0021 rule 7.3)
   {
     name: "a written list into an unrestricted list, a literal fraction fallback",
-    source: "let xs: list[integer]? = left\nlet r: list = xs otherwise [2.5]",
+    source: "let xs: integer[]? = left\nlet r: list = xs otherwise [2.5]",
     answer: { error: 2 },
   },
   {
     name: "a written list into an unrestricted list, a host fallback",
-    source: "let xs: list[integer]? = left\nlet r: list = xs otherwise replacement\nsay toJson(r)",
+    source: "let xs: integer[]? = left\nlet r: list = xs otherwise replacement\nsay toJson(r)",
     answer: {
       plays: [
         { globals: { replacement: list(3) }, said: ["[3]"], fails: null },

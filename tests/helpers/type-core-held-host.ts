@@ -194,7 +194,7 @@ const HOLDERS: Readonly<Record<string, (depth: number) => Holder>> = {
   }),
   written: (depth) => ({
     lines: [
-      `let xs: ${"list[".repeat(depth) + "integer" + "]".repeat(depth)} = ${nest(depth - 1, "[hostValue, 4]", (text) => `[${text}]`)}`,
+      `let xs: ${"integer" + "[]".repeat(depth)} = ${nest(depth - 1, "[hostValue, 4]", (text) => `[${text}]`)}`,
     ],
     read: `xs${"[0]".repeat(depth)}`,
     integer: true,
@@ -203,7 +203,7 @@ const HOLDERS: Readonly<Record<string, (depth: number) => Holder>> = {
   // boundary by the literal beside it, #1450)
   writtenList: (depth) => ({
     lines: [
-      `let xs: ${"list[".repeat(depth - 1)}list${"]".repeat(depth - 1)} = ${nest(depth - 1, "[hostValue, 4]", (text) => `[${text}]`)}`,
+      `let xs: list${"[]".repeat(depth - 1)} = ${nest(depth - 1, "[hostValue, 4]", (text) => `[${text}]`)}`,
     ],
     read: `xs${"[0]".repeat(depth)}`,
     integer: false,
@@ -211,7 +211,7 @@ const HOLDERS: Readonly<Record<string, (depth: number) => Holder>> = {
   // (an unrestricted written dictionary's values list, a list of its elements, #1487)
   writtenDictValues: (depth) => ({
     lines: [
-      `let xs: ${"list[".repeat(depth - 1)}dict${"]".repeat(depth - 1)} = ${nest(depth - 1, "dict {a: hostValue, b: 4}", (text) => `[${text}]`)}`,
+      `let xs: dict${"[]".repeat(depth - 1)} = ${nest(depth - 1, "dict {a: hostValue, b: 4}", (text) => `[${text}]`)}`,
     ],
     read: `xs${"[0]".repeat(depth - 1)}.values[0]`,
     integer: false,

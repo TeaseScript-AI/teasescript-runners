@@ -616,7 +616,7 @@ const PLACES: readonly (readonly [
     ],
   ],
   [
-    ": list[object]",
+    ": object[]",
     "[{n: 0}]",
     [
       ["list", '"%"', '[{"n": 0}]'],

@@ -4,7 +4,7 @@ export const cases = (() => {
     nested: 'let a = {first: {n: 1}}\na.first.n = "bad"\nsay a.first.n\nexit\n',
     nestedFinal:
       'let a = {first: {last: {random: 1}}}\na.first.last.random = "bad"\nsay a.first.last.random\nexit\n',
-    typedListFixed: "let xs = [1]\nlet ys: list[integer] = xs + [2]\nsay ys\nexit\n",
+    typedListFixed: "let xs = [1]\nlet ys: integer[] = xs + [2]\nsay ys\nexit\n",
     dateFixed: 'let day: date = toDate("2026-10-28")\nsay day\nexit\n',
     dictFixed: 'let d = dict{a: 1}\nd["b"] = 2\nsay d["b"]\nexit\n',
     substringFixed: 'let t = "hello"\nsay t.substring(0, 2)\nexit\n',
@@ -25,5 +25,5 @@ export const recorded = {
     ],
   ],
   sources: 6,
-  sha256: "56f503e55ad1768546c64779ad7f76bc1259482e854c9fca12ec7ef32d47e66c",
+  sha256: "0fe8f82f463edef9ff2c93173e3129dc5d257aa8cc302db036950a367b48bdbd",
 };

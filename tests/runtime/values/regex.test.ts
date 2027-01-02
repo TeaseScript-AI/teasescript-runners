@@ -79,7 +79,7 @@ test("a regex shows as its literal and compares by pattern and flags", () => {
       'say "${set[/a/, /a/, /a/i].length} ${dict { "k": /a/ } == dict { "k": /a/ }}"',
       // Data with the same fields is a dict, never a regex.
       'say fromJson("{\\"kind\\": \\"regex\\", \\"source\\": \\"a\\", \\"flags\\": \\"\\"}", default: null) is regex',
-      'let values: list[(regex | string)?] = [r, null, "/a/"]',
+      'let values: (regex | string)?[] = [r, null, "/a/"]',
       'say "${values[0] is regex} ${values[1] is regex} ${values[2] is regex} ${values[1] is regex?}"',
     ),
     [
@@ -115,7 +115,7 @@ test("toRegex makes a regex of pattern text, or gives its default for text that 
   // The default is evaluated after the pattern, and only when it is used (owner decision, 2026-10-16).
   assert.deepEqual(
     said(
-      "let order: list[string] = []",
+      "let order: string[] = []",
       "function pattern(text) {\n  order.add(text)\n  return text\n}",
       'function backup {\n  order.add("default")\n  return /b/\n}',
       'let r = toRegex(pattern("a"), default: backup())',
@@ -396,7 +396,7 @@ test("regexes play the same restored or forked at every stop, and save and load 
     'save pattern as "pattern"',
     'save [built] as "built"',
     'let loaded: regex = load("pattern", default: /none/)',
-    'let more: list[regex?] = load("built", default: [])',
+    'let more: regex?[] = load("built", default: [])',
     'say "${loaded == pattern} ${"5 days".matches(loaded)} ${more[0]}"',
     "exit",
   ].join("\n");

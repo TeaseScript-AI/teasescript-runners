@@ -34,10 +34,10 @@ test("external data in a choice's options or in a literal is warned at its own e
     "written-target@36",
     "copy-type@36",
   ]);
-  assert.deepEqual(sited("let pool: list[integer?] = [hostValue, null, 7]\nexit"), [
+  assert.deepEqual(sited("let pool: integer?[] = [hostValue, null, 7]\nexit"), [
     "warning-runtime-check",
-    "written-target@28",
-    "copy-type@28",
+    "written-target@24",
+    "copy-type@24",
   ]);
   // V30 §19: a choice object gives its `value` (or its `text` without one), so its external value is the site
   assert.deepEqual(

@@ -136,7 +136,7 @@ test('6.2, "the declared type of the variable it starts or is assigned to": a ty
   for (const [landing, lines] of [
     ['function f(v: integer) {\n  say v\n}\nf(load("k", default: 0))', 4],
     ['function g: integer {\n  return load("k", default: 0)\n}', 3],
-    ['let xs: list[list[integer]] = [[load("k", default: 0)]]', 1],
+    ['let xs: integer[][] = [[load("k", default: 0)]]', 1],
   ] as const)
     assert.deepEqual(
       errorsOf(`${landing}\nlet b = load("k", default: null)\nexit\n`),
@@ -282,7 +282,7 @@ test("1.1, \"The compiler ignores the rejected value, so later uses are checked 
   // (three loads outside the claim keep their default's `null`: a read of a written nullable element, a written nullable
   // variable, a typed load)
   for (const seed of [
-    'let xs: list[integer?] = [null]\nlet seed = load("k", default: xs[0])',
+    'let xs: integer?[] = [null]\nlet seed = load("k", default: xs[0])',
     'let d: integer? = null\nlet seed = load("k", default: d)',
     'let seed: integer? = load("k", default: null)',
   ]) {
@@ -383,7 +383,7 @@ test('6.3, "of two load types, one accepts every value of the other, as `number`
 test("6.3's error names the properties in which two defaults differ, and a declared type where one takes every load of the key", () => {
   const object =
     "To allow both, declare the key's type at one load. Store that load directly in a variable, and put the type before '=' in the declaration, as in ': object'.";
-  const list = object.replace("': object'", "': list[object]'");
+  const list = object.replace("': object'", "': object[]'");
   const same = "Give both defaults the same properties, with values of the same types.";
   for (const [first, second, differ, fix, third = ""] of [
     [
@@ -409,7 +409,7 @@ test("6.3's error names the properties in which two defaults differ, and a decla
       'dict { "a": { left: 0 } }',
       'dict { "a": { right: 0 } }',
       "'left' of a value of the dict is only in the default on line 1, and 'right' of a value of the dict is only in the default here",
-      object.replace("': object'", "': dict[string, object]'"),
+      object.replace("': object'", "': object dict'"),
     ],
     // (no one type takes the third load)
     [

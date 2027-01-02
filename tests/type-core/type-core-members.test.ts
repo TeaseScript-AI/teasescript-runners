@@ -93,9 +93,9 @@ function resultOf(declared: string, receiver: string): Result {
     case "list":
     case "set":
       return { kind: declared, element: text };
-    case "list[string]":
+    case "string[]":
       return { kind: "list", element: text };
-    case "list[string?]?":
+    case "string?[]?":
       return { kind: "list", nullable: true, element: { kind: "string", nullable: true } };
     default:
       return declared.endsWith("?")

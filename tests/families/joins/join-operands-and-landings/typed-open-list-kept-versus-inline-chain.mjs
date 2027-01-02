@@ -2,19 +2,19 @@
 const fixedCases = [
   [
     "inline-1",
-    'let a: list[integer] = [1]\nlet u: list = [2]\nlet held = a + u\nlet result = held + ["tail"]\nexit\n',
+    'let a: integer[] = [1]\nlet u: list = [2]\nlet held = a + u\nlet result = held + ["tail"]\nexit\n',
   ],
   [
     "inline-2",
-    'let a: list[integer] = [1]\nlet u: list = [2]\nlet result = (a + u) + ["tail"]\nexit\n',
+    'let a: integer[] = [1]\nlet u: list = [2]\nlet result = (a + u) + ["tail"]\nexit\n',
   ],
   [
     "inline-3",
-    'let a: list[integer] = [1]\nlet u: list = [2]\nlet held = u + a\nlet result = held + ["tail"]\nexit\n',
+    'let a: integer[] = [1]\nlet u: list = [2]\nlet held = u + a\nlet result = held + ["tail"]\nexit\n',
   ],
   [
     "inline-4",
-    'let a: list[integer] = [1]\nlet u: list = [2]\nlet held = a + u\nheld.add("tail")\nexit\n',
+    'let a: integer[] = [1]\nlet u: list = [2]\nlet held = a + u\nheld.add("tail")\nexit\n',
   ],
 ];
 export const cases = fixedCases;
@@ -32,5 +32,5 @@ export const recorded = {
     ],
   ],
   sources: 4,
-  sha256: "367db84bba38b5b19ce518c063a7b324bd32e2f4847ec48e52a925606448dc2b",
+  sha256: "4e1e3ff63cdef35637022fb7fcbc3e6f0a476bda5261511851a11e87125b4904",
 };

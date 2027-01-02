@@ -232,7 +232,7 @@ function screenRows(): RegionRow[] {
     ["a list local", `${copied("  let both = [1, 2]\n")}f(3)\nf("x")\n`, ["6", "xx"]],
     [
       "a written list formal",
-      'function f(p, w: list[integer]) {\n  let local = p\n  say local + local\n}\nf(3, [1])\nf("x", [2])\n',
+      'function f(p, w: integer[]) {\n  let local = p\n  say local + local\n}\nf(3, [1])\nf("x", [2])\n',
       ["6", "xx"],
     ],
     [
@@ -280,7 +280,7 @@ function independenceRows(): RegionRow[] {
     ["a duration of no formal", `${copied("  let pause = 2 s\n")}f(3)\nf("x")\n`, ["6", "xx"]],
     [
       "an empty list of no formal",
-      `${copied("  let none: list[integer] = []\n")}f(3)\nf("x")\n`,
+      `${copied("  let none: integer[] = []\n")}f(3)\nf("x")\n`,
       ["6", "xx"],
     ],
     [

@@ -226,7 +226,7 @@ test("the player and the player profile have compile errors that name the form t
       ([, message]) => message,
     ),
     [
-      "'player.petNames' holds string values (list[string]), so it cannot contain a whole number (integer). Use a separate list for values of another type.",
+      "'player.petNames' holds string values (string[]), so it cannot contain a whole number (integer). Use a separate list for values of another type.",
     ],
   );
   // A field the script gives another type conflicts with the copy's text.

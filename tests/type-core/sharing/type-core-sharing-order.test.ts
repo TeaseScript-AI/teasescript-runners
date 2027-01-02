@@ -102,7 +102,7 @@ const receivers = (answers: Answers) =>
   warnings(answers).flatMap((warning) =>
     warning.provenance.detail.receiver === null ? [] : [warning.provenance.detail.receiver.kinds],
   );
-const sort = "let values: list[string | integer] = hostValue\nvalues.sort()\nexit\n";
+const sort = "let values: (string | integer)[] = hostValue\nvalues.sort()\nexit\n";
 const fallback =
   'let direct: string | integer = "s"\nif hostValue == 1 { direct = 1 }\n' +
   "let value: string | integer | duration = direct otherwise hostOther\nsay value\nexit\n";
@@ -136,8 +136,8 @@ const elements = (answers: Answers) =>
   warnings(answers).flatMap((warning) =>
     warning.rule.rule === "elements" ? [{ warning, families: warning.rule.families }] : [],
   );
-const parse = "let xs: list[string | integer] = fromJson(hostValue)\nxs.sort()\nexit\n";
-const load = 'let xs: list[string | integer] = load("k", default: [1])\nxs.sort()\nexit\n';
+const parse = "let xs: (string | integer)[] = fromJson(hostValue)\nxs.sort()\nexit\n";
+const load = 'let xs: (string | integer)[] = load("k", default: [1])\nxs.sort()\nexit\n';
 const w = "let w: string | integer = fromJson(hostValue)\n";
 const optional = "let w: string | integer | null = fromJson(hostValue)\n";
 const narrowed =
@@ -214,7 +214,7 @@ const COMPOSED_ORDER_ROWS: readonly {
   },
   {
     name: "toJson's fits where a domain stands in for host data",
-    source: "let values: list[string | regex | integer] = hostValue\nsay toJson(values)\nexit\n",
+    source: "let values: (string | regex | integer)[] = hostValue\nsay toJson(values)\nexit\n",
     lists: (answers) =>
       warnings(answers).flatMap((warning) => (warning.rule.rule === "json" ? [warning.fits] : [])),
     expected: ["integer", "string"],
@@ -260,7 +260,7 @@ const COMPOSED_ORDER_ROWS: readonly {
   {
     name: "a shown set's elements",
     source:
-      'let values: set[string | integer | object] = set["s"]\nif hostValue == 1 { values = set[1] }\n' +
+      'let values: (string | integer | object) set = set["s"]\nif hostValue == 1 { values = set[1] }\n' +
       'say "${values}"\nexit\n',
     lists: (answers) =>
       ruled(answers).flatMap((diagnostic) =>

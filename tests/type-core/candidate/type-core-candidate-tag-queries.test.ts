@@ -1,7 +1,7 @@
-// A list-valued tag query on the candidate route (V30 §41, #4314): `findImages`' `list[string]` and `findScripts`'
-// `list[script]`, possibly empty, each source of each catalog compiled to a plan alike in the four modes, or to its
-// error. The queries' runs are `tests/runtime/media/image-tags.test.ts`'; the bound and list positions' kinds and
-// origins are swept by `type-core-declared-positions.test.ts`, the screen's refusals by the syntax table's.
+// A list-valued tag query on the candidate route (V30 §41, #4314): `findImages`' `string[]` and `findScripts`'
+// `script[]`, possibly empty, each source of each catalog compiled to a plan alike in the four modes, or to its error.
+// The queries' runs are `tests/runtime/media/image-tags.test.ts`'; the bound and list positions' kinds and origins are
+// swept by `type-core-declared-positions.test.ts`, the screen's refusals by the syntax table's.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -43,14 +43,14 @@ const PLANNED: readonly string[] = [
   'say findImages(where: ("garden" or "hall") and not "punishment").length\n',
   'let wanted = ["hall", "garden"]\nsay findImages(any: wanted).length\n',
   ORDERED,
-  'let pool: list[script] = findScripts(where: "punishment" > 2)\nsay pool.length\nsay findScripts().length\n',
+  'let pool: script[] = findScripts(where: "punishment" > 2)\nsay pool.length\nsay findScripts().length\n',
   'for s in findScripts(where: "hall") {\n  let t: script = s\n  say t\n}\n',
 ];
 
 /** A source's compile error, by its code, and no plan. */
 const ERRED: readonly { readonly body: string; readonly code: string }[] = [
   { body: 'let n: integer = findImages(where: "garden")[0]\n', code: "TSV041" },
-  { body: "let xs: list[script] = findImages()\n", code: "TSV041" },
+  { body: "let xs: script[] = findImages()\n", code: "TSV041" },
   { body: 'let s: string = findScripts(where: "garden")[0]\n', code: "TSV041" },
   { body: "let mixed = findImages() + findScripts()\n", code: "TSV044" },
   // (a query's list through a result, alone and joined with `findAll`'s, decides its holder: V30 §§12, 16; #4652)

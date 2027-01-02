@@ -30,7 +30,7 @@ export const cases = (() => {
       });
     }
   for (const nullValue of [true, false]) {
-    const setup = `let values: list[string?] = ["hi", null]\nlet holder = values[${nullValue ? 1 : 0}]\n`;
+    const setup = `let values: string?[] = ["hi", null]\nlet holder = values[${nullValue ? 1 : 0}]\n`;
     cases.push({
       name: `written-null:${nullValue}`,
       original: setup + "let converted: duration = holder.length\nsay converted\nexit\n",
@@ -57,5 +57,5 @@ export const recorded = {
     ],
   ],
   sources: 33,
-  sha256: "eab97a8d204410da4dbf3cc536a79828dc87b5f6407b28fc01986341a8763a1a",
+  sha256: "a9b88a85697b1886a5f1c396248fcf71ffb19a07b1057035f0669f54b2c138a8",
 };

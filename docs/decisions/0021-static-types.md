@@ -118,12 +118,12 @@ declared `object` still govern those types in a mixed case.
    is. A parameter's assignments also include its argument, or the default where a call leaves it out, for each call by
    itself (rule 1.5). With `let speed = 1` and `speed = speed * 1.5`, `speed` is a `number`; with `let count = 0` and
    `count += 1`, `count` stays an `integer`. The elements and properties inside such a variable widen by the same rule:
-   with `let prices = [1, 2]` and `prices.add(2.5)`, `prices` is a `list[number]`, and `hero.score = 2.5` after
-   `let hero = { score: 0 }` is valid. A declared type stays strict, such as `integer`, `list[integer]`, or
-   `set[integer]`. A read of a `number` place is a `number`, wherever the non-whole value comes from and also before the
-   store that brings it, unless a type test narrows it: a copy (`let j = i`), an operation (`i + 1`), and an argument
-   (`use(i)`) of it are `number`s. The owner's principle (2026-10-27): an integer becomes a number where needed, once it
-   is a number it is no longer an integer, and a copy copies what it is.
+   with `let prices = [1, 2]` and `prices.add(2.5)`, `prices` is a `number[]`, and `hero.score = 2.5` after `let hero =
+   { score: 0 }` is valid. A declared type stays strict, such as `integer`, `integer[]`, or `integer set`. A read of a
+   `number` place is a `number`, wherever the non-whole value comes from and also before the store that brings it,
+   unless a type test narrows it: a copy (`let j = i`), an operation (`i + 1`), and an argument (`use(i)`) of it are
+   `number`s. The owner's principle (2026-10-27): an integer becomes a number where needed, once it is a number it is no
+   longer an integer, and a copy copies what it is.
 
    **Where a whole number is needed, the value of a `number` counts and not its type** (owner, 2026-12-29; rule 1.10).
    It replaces the end of their choice of 27 October, that a `number` there is always an error:
@@ -143,12 +143,11 @@ declared `object` still govern those types in a mixed case.
    - After `coins = floor(coins)`, `repeat coins` gives nothing.
    - It holds for every place that needs a whole number. V30 §12 lists them: the integer-only uses, such as a repeat
      count, a list index, or a range bound in `for`, and a written `integer` place that a value is stored into: a
-     variable, parameter, or result with a written `integer` type, an element of a written `list[integer]` or
-     `set[integer]`, or a value of a written `dict[string, integer]`. A property that a shape writes `integer` is such a
-     place too (rule 3.6).
-   - A whole `list[number]` that may hold only whole numbers goes into a `list[integer]` with a warning on normal, is an
-     error on strict, and is checked at the store, by this rule and rule 1.10 (told to the owner, 2026-12-30). The
-     compiler coordinator has the same for a `set[number]` and a `dict[string, number]`.
+     variable, parameter, or result with a written `integer` type, an element of a written `integer[]` or `integer set`,
+     or a value of a written `integer dict`. A property that a shape writes `integer` is such a place too (rule 3.6).
+   - A whole `number[]` that may hold only whole numbers goes into an `integer[]` with a warning on normal, is an error
+     on strict, and is checked at the store, by this rule and rule 1.10 (told to the owner, 2026-12-30). The compiler
+     coordinator has the same for a `number set` and a `number dict`.
 
    The recorder's readings, not the owner's words:
    - With `let speed = 1` and `speed = speed * 1.5` further on, `let count: integer = speed` between them gives nothing:
@@ -165,14 +164,14 @@ declared `object` still govern those types in a mixed case.
    script runs.
 3. An empty list or set takes its element type from the earliest element added or assigned. A list or set literal has
    one element type: integers and numbers together are numbers, and `null` elements make it optional. Elements of
-   different types are an error that points to a declared union such as `list[string | number]`, and the earliest
+   different types are an error that points to a declared union such as `(string | number)[]`, and the earliest
    element's type counts for later uses. The values of a dict follow the same rules. A copy is a new value: `let b = a`
    starts with what `a` holds at that moment, each value with the type it has in `a`: a copy of a `number` place is a
    `number` (rule 1.2), and a copy of a list carries its element type, also where it is empty, whatever gave that type:
-   its elements, a written type, a method's table, as `findAll`'s `list[string]`, or the list that it is taken out of.
-   After `let rows = [[], [1]]` and `let row = rows[0]`, `row = ["B"]` is an error. Only a list to which nothing gave an
+   its elements, a written type, a method's table, as `findAll`'s `string[]`, or the list that it is taken out of. After
+   `let rows = [[], [1]]` and `let row = rows[0]`, `row = ["B"]` is an error. Only a list to which nothing gave an
    element type carries none: after `let a = []` and `let b = a`, `b.add(1)` and `a.add("s")` are both valid. This is
-   the compiler coordinator's reading (#7927, comment 190465) of V30 §12: "a copy of a `list[integer]` is a list of
+   the compiler coordinator's reading (#7927, comment 190465) of V30 §12: "a copy of an `integer[]` is a list of
    integers, also where it is empty".
    [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 10 replaces it and the first reading below when #7927
    builds it: a copy of something empty has no kind yet, unless the creator wrote the type, which goes along. That
@@ -189,8 +188,8 @@ declared `object` still govern those types in a mixed case.
      checks when it runs (comment 195417, point 3, on the advice of the research for the owner's assistant). In a
      straight line, a type that only comes after the copy does not reach back, also where a function or a block emptied
      the list before the copy (comments 190553, 190719, and 191297, point 2.3).
-   - A written union of elements goes along: after `let xs: list[integer | string] = [1]` and `let ys = xs`,
-     `ys.add("a")` is valid, and so for a set or a dict (comments 154670 and 184784).
+   - A written union of elements goes along: after `let xs: (integer | string)[] = [1]` and `let ys = xs`, `ys.add("a")`
+     is valid, and so for a set or a dict (comments 154670 and 184784).
 
    The copy then widens only by its own stores, also where its source has a written type: the strictness stays with the
    source. A copy of a shaped value, a written one included, is typed by rules 3.6 and 3.7. Rule 1.7 says what a `null`
@@ -289,10 +288,10 @@ declared `object` still govern those types in a mixed case.
    - A union that the language itself makes goes along as a written one does: the value of a loop over an object
      ([ADR 0029](0029-collection-types.md) decision 8) and a form's answers (V30 §20) (comment 191808, point 11).
    - An item of a list literal is a copy too. Where `u` may hold every kind of its `integer | string`, `[1, u]` and
-     `[u, 1]` are a `list[integer | string]`; where the compiler knows that `u` is text, they were read as the error
-     that `[1, "x"]` is, which is being looked at again with the written union above. Two items with written unions of
-     which neither takes the other's values are that error too. `+` and `union` of two lists follow this, as V30 §16 has
-     it (comment 191649).
+     `[u, 1]` are an `(integer | string)[]`; where the compiler knows that `u` is text, they were read as the error that
+     `[1, "x"]` is, which is being looked at again with the written union above. Two items with written unions of which
+     neither takes the other's values are that error too. `+` and `union` of two lists follow this, as V30 §16 has it
+     (comment 191649).
    - An inherited union widens as any copy does: with `let v = u`, `v = 2.5` makes `v` a `number | string`. But it is no
      written type of `v`, so a `default:` or a literal stored there is not read by it (rules 6.2 and 7.3):
      `v = load(key, default: 0)` gives 0 where a computed `key` holds text (comment 191674).
@@ -1061,8 +1060,8 @@ declared `object` still govern those types in a mixed case.
       agree to A; comment 136056 on #7542, point 1). That this covers a value that does not fit its written type is the
       reading of the owner's assistant and the compiler coordinator, not the owner's words (#7927, comment 192307, point
       5). [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 5 keeps it a warning in dead code, by the same reading.
-      A written type that the language does not allow, such as `list[integer] | object` (rule 3.4), stays a compile
-      error there (the compiler coordinator, #9211, comment 192360, point 1);
+      A written type that the language does not allow, such as `integer[] | object` (rule 3.4), stays a compile error
+      there (the compiler coordinator, #9211, comment 192360, point 1);
     - the start of globals at session start, which sets a `global` declared there too (V30 §12), and other
       declarations, such as a speaker's;
     - storage declarations: a `load` there still declares its key's type (rules 6.2 and 6.3). A save declares nothing,
@@ -1096,7 +1095,7 @@ declared `object` still govern those types in a mixed case.
 1. `integer` to `number` is the only implicit type conversion.
 2. Literal spelling decides the numeric type: `2` is an `integer`; `2.0`, `.5`, and `1e3` are `number` values.
    Dividing numbers always gives a `number`; a duration divided by a number stays a duration (V30 §35). Storing a
-   `number` where an `integer` is required, such as a declared `integer` or an element of a declared `list[integer]`, is
+   `number` where an `integer` is required, such as a declared `integer` or an element of a declared `integer[]`, is
    judged by its value as rule 1.2 says (a value that is whole goes in as it is, which is no conversion), and until #7927
    builds that it is an error. The message suggests `floor(...)`, `round(...)`, `ceil(...)`, or a `number` declaration;
    nothing truncates silently. A
@@ -1145,8 +1144,8 @@ declared `object` still govern those types in a mixed case.
    two, one or the other in a script, for `[12, "DNS", 11]`:
 
    ```text
-   let laps: list[integer] = load("laps", default: [])     // [12, 11]
-   let laps: list[integer]? = load("laps", default: null)  // null
+   let laps: integer[] = load("laps", default: [])       // [12, 11]
+   let laps: integer[]? = load("laps", default: null)    // null
    ```
 
    Where the default has something for that place, that comes instead. They chose this over losing everything, and
@@ -1168,8 +1167,8 @@ declared `object` still govern those types in a mixed case.
    checker does not guess:
 
    ```text
-   let answers: list[integer] | list[string] = fromJson("[1, \"two\"]", default: [])  // []
-   let answers: list[integer | string] = fromJson("[1, \"two\"]", default: [])        // [1, "two"]
+   let answers: integer[] | string[] = fromJson("[1, \"two\"]", default: [])      // []
+   let answers: (integer | string)[] = fromJson("[1, \"two\"]", default: [])      // [1, "two"]
    ```
 
    "Ik vind A hier wel de beste optie" (I do find A the best option here), over the type that is written first and the
@@ -1194,22 +1193,22 @@ declared `object` still govern those types in a mixed case.
 
 ### 3. Type syntax and union types
 
-1. A type is a type name, `list[T]`, `set[T]`, `dict[string, T]` ([ADR 0029](0029-collection-types.md) decisions 1 and
-   2), `T?`, a union `A | B`, a shape `{ name: T, … }` (rules 3.6 and 3.8), or a parenthesized type. `?` binds tighter
-   than `|`: `list[integer | string]` is a list whose elements are integers or strings, and `integer | list[string]` is
-   an integer or a list of strings.
+1. A type is a type name, `T[]`, `T set`, `T dict`, `T?`, a union `A | B`, a shape `{ name: T, … }` (rules 3.6 and
+   3.8), or a parenthesized type. Postfix forms bind tighter than `|`:
+   `(integer | string)[]` is a list whose elements are integers or strings, and `integer | string[]`
+   is an integer or a list of strings.
 2. `T?` is shorthand for `T | null`.
 3. The type names are those of V30 §13. A written type that can hold nothing but `null` is a compile error:
-   `let m: null`, a parameter or result `: null`, and `list[null]`. `null` in a union (`string | null`, the same as
+   `let m: null`, a parameter or result `: null`, and `null[]`. `null` in a union (`string | null`, the same as
    `string?`) and the test `x is null` stay valid (owner decision, 2026-11-21). Not built: #2758.
 4. Unions are usable everywhere a type is allowed. A union holds a whole list, set, or dict only beside `null`, a scalar
    type or another whole list, set, or dict, in any type position, also inside another type ([ADR
    0029](0029-collection-types.md) decision 1; that two whole collections may stand in every place is their assistant's
-   conclusion, told to the owner on 2026-11-29 without an answer): `list[integer] | list[string]`,
-   `list[string] | string`, and `integer | list[string]` are valid, and `object | list[string]` is a compile error
-   suggesting `list[object | string]`. An optional collection such as `list[integer]?` stays. The compiler never infers
-   a union; mixing types without a declared union stays an error whose message points to the union form (owner decision,
-   2026-11-25). Shape-specific union rules are open (rule 3.6).
+   conclusion, told to the owner on 2026-11-29 without an answer): `integer[] | string[]`, `string[] | string`, and
+   `integer | string[]` are valid, and `object | string[]` is a compile error suggesting `(object | string)[]`. An
+   optional collection such as `integer[]?` stays. The compiler never infers a union; mixing types without a declared
+   union stays an error whose message points to the union form (owner decision, 2026-11-25). Shape-specific union rules
+   are open (rule 3.6).
 5. An operation on a union is allowed when every member supports it with a compatible result. Otherwise it gets a
    warning and is checked when the script runs where the value may be of a member that does not, and is a compile error
    where it surely is (owner, 2026-12-29; rule 1.10).
@@ -1309,7 +1308,7 @@ declared `object` still govern those types in a mixed case.
    the named properties have their shape types and other properties can be read as before. The test itself leaves the
    value unchanged. `is number` is also true for integers. `is integer` means a whole value, including `2.0`, because
    the runtime does not keep the literal spelling. A collection test with an element type checks every element, and `[]
-   is list[integer]` is true.
+   is integer[]` is true.
 3. Tests work on every value, including values whose type the compiler cannot know. The operand is evaluated once and
    the test has no side effects.
 4. A right operand that is not a type is an error that explains that `is` checks a type and `==` compares values.
@@ -1581,11 +1580,11 @@ declared `object` still govern those types in a mixed case.
    literals (their assistant's advice of 2026-10-19; the owner's answer named the option for `load` alone), but not
    through a function without types, an operator such as `+`, or `${...}`. The right side of `+=` and `-=` on a place
    with a written type is read by that type, as `addAll`'s argument is, because the result lands in the place, accepted
-   and not yet implemented (owner decision, 2026-11-29; #4182): with `let scores: list[number] = [1]` and the text
-   `"[1.5]"` in `t`, `scores += fromJson(t, default: [0])` gives `[1, 1.5]`, and with `let x: number = 1` and the text
-   `"1.5"` in `t`, `x += fromJson(t, default: 0)` gives `2.5`. A plain `+` inside an expression stays an operator, and
-   where the place has no written type nothing changes. On `let scores: list[integer] = [1]`, this rule takes the
-   default and gives `[1, 0]`.
+   and not yet implemented (owner decision, 2026-11-29; #4182): with `let scores: number[] = [1]` and the text `"[1.5]"`
+   in `t`, `scores += fromJson(t, default: [0])` gives `[1, 1.5]`, and with `let x: number = 1` and the text `"1.5"` in
+   `t`, `x += fromJson(t, default: 0)` gives `2.5`. A plain `+` inside an expression stays an operator, and where the
+   place has no written type nothing changes. On `let scores: integer[] = [1]`, this rule takes the default and gives
+   `[1, 0]`.
 4. A value whose type the compiler cannot know (rule 1.7), passed on as another such value's default, is treated as the
    first is: a warning and a check when the script runs, not a compile error, also where the first can be `null` only
    through its own `default: null` (owner decision, 2026-12-07, #5929). This holds where the second value is a later
@@ -1658,8 +1657,7 @@ The owner's decisions on the open shape (#3930, comments 50560 and 51652) leave 
   text. These too are their assistant's reasons.
 - For a missing optional property, a presence operator or a default in the shape would add a mechanism. A read
   giving `null` uses the existing null check and fallback rules.
-- Predicate functions such as `isNumber(x)`: one function per type, and no form for `string?`, `list[integer]`, or
-  unions.
+- Predicate functions such as `isNumber(x)`: one function per type, and no form for `string?`, `integer[]`, or unions.
 - `integer or string` for unions: reads as English, but `|` is the form experienced authors expect, and it is a type
   operator rather than a logical one.
 - Implicit number-to-text and number-to-duration conversions: fewer errors, but they hide real mixing.

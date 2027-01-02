@@ -617,10 +617,10 @@
       ]
     },
     "collection-tail-10000": {
-      "sourceSha256": "cb15ba9646a0235717cd37d9300d801f6c682837fb3dd000062dd23454d15413",
+      "sourceSha256": "15bdc8f7b93f020dfd9bf0ae5d4a9edbe1fef0a0c56a7a4e2814dc1ed46844a3",
       "said": ["items:10000:50036578:0:6697:10000:51038278:100:10106:197:2673"],
       "cuts": [
-        {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":5},"events":2,"eventsDigest":"30ce002790a5707ed89b0dfe5df56d80c57194d864c454b6b98a859c2db80722","stateDigest":"f80789ccdaaef244fd7c8a09deaa8f8a62228bf132f88eec90e75f1cd33d54ba"}
+        {"kind":"run","status":"halted","rng":{"algorithm":"xorshift32-v1","state":5},"events":2,"eventsDigest":"866bcf982e372410ef26c66c87c3412db2ccb1911a93d1f87a8b92e4330856c9","stateDigest":"f80789ccdaaef244fd7c8a09deaa8f8a62228bf132f88eec90e75f1cd33d54ba"}
       ]
     }
   }

@@ -112,13 +112,13 @@ test("a list or set method call with arguments it never takes is a compile error
     ],
     // Every member of a union takes the call as the one receiver would (ADR 0021 rule 3.5).
     [
-      "function empty(c: list[integer] | dict[string, integer]) {\n    c.clear(1)\n}",
+      "function empty(c: integer[] | integer dict) {\n    c.clear(1)\n}",
       "TSV020",
       "clear() takes no arguments, received 1.",
       "c.clear(1)",
     ],
     [
-      'function drop(c: dict[string, integer] | messageHandle) {\n    c.remove("a", 2)\n}',
+      'function drop(c: integer dict | messageHandle) {\n    c.remove("a", 2)\n}',
       "TSV020",
       "remove() takes 1 argument, or none on a message or permanent button, received 2.",
       'c.remove("a", 2)',
@@ -211,7 +211,7 @@ test("a call that some receiver with the method takes compiles, and its receiver
     "    c.remove()",
     "}",
     "removeFrom(kept)",
-    "function removeKey(c: dict[string, integer]) {",
+    "function removeKey(c: integer dict) {",
     '    return c.remove("a")',
     "}",
     "say names",

@@ -91,13 +91,13 @@ const ROWS: readonly Row[] = [
   // a store's check is the removed element's, not the receiver's: at an element of a written list, by a loaded position
   // or key
   row(
-    "a host list's removed element into a list[integer] element",
-    'let xs = hostValue | let ys: list[integer] = [0] | ys[0] = xs.removeFirst() | say "${ys[0]}"',
+    "a host list's removed element into an integer[] element",
+    'let xs = hostValue | let ys: integer[] = [0] | ys[0] = xs.removeFirst() | say "${ys[0]}"',
     runs([host(list(5)), ["5"]], [host(list("a")), ["TSR058"]]),
   ),
   row(
-    "a written `list`'s removed element into a list[integer] element",
-    'let xs: list = hostValue | let ys: list[integer] = [0] | ys[0] = xs.removeLast() | say "${ys[0]}"',
+    "a written `list`'s removed element into an integer[] element",
+    'let xs: list = hostValue | let ys: integer[] = [0] | ys[0] = xs.removeLast() | say "${ys[0]}"',
     runs([host(list(5)), ["5"]], [host(list("a")), ["TSR058"]]),
   ),
   row(
@@ -113,13 +113,13 @@ const ROWS: readonly Row[] = [
   // a `clear()` inside a stored value: the store is checked as the value beside it, a valid run completes and an outside
   // value is checked
   row(
-    "a clear() beside a host value into a list[integer] element",
-    'let xs = [1] | let ys: list[integer] = [0] | ys[0] = [hostValue, xs.clear()][0] | say "${ys[0]} ${xs.length}"',
+    "a clear() beside a host value into an integer[] element",
+    'let xs = [1] | let ys: integer[] = [0] | ys[0] = [hostValue, xs.clear()][0] | say "${ys[0]} ${xs.length}"',
     runs([host(5), ["5 0"]], [host("a"), ["TSR058"]]),
   ),
   row(
-    "a host set's clear() beside a host value into a list[integer] element",
-    'let xs = hostOther | let ys: list[integer] = [0] | ys[0] = [hostValue, xs.clear()][0] | say "${ys[0]}"',
+    "a host set's clear() beside a host value into an integer[] element",
+    'let xs = hostOther | let ys: integer[] = [0] | ys[0] = [hostValue, xs.clear()][0] | say "${ys[0]}"',
     runs(
       [host(5, { hostOther: { kind: "set", items: [1] } }), ["5"]],
       [host("a", { hostOther: { kind: "set", items: [1] } }), ["TSR058"]],
@@ -214,7 +214,7 @@ const ROWS: readonly Row[] = [
   ),
   stops(
     "a host dict's removal as a key",
-    'let d: dict[string, integer] = hostValue | let e = dict{ x: 1 } | e.remove(d.remove("a"))',
+    'let d: integer dict = hostValue | let e = dict{ x: 1 } | e.remove(d.remove("a"))',
     3,
     "TSR062",
     host({ kind: "dict", entries: [{ key: "a", value: 1 }] }),
@@ -255,7 +255,7 @@ const ROWS: readonly Row[] = [
   ),
   atRead(
     "a whole store beside a clear() of itself",
-    'let xs: list[integer?] = [1, 2, 3] | xs = [xs.clear(), null] | let n: integer = xs[1] | say "${n}"',
+    'let xs: integer?[] = [1, 2, 3] | xs = [xs.clear(), null] | let n: integer = xs[1] | say "${n}"',
   ),
   atRead(
     "a whole store beside a clear() of itself, in a loop",
@@ -283,7 +283,7 @@ const ROWS: readonly Row[] = [
   ),
   atRead(
     "a dict store beside its clear()",
-    'let d: dict[string, integer?] = dict{ a: 1, b: 2 } | d = dict{ x: d.clear(), y: null } | let n: integer = d["y"] | say "${n}"',
+    'let d: integer? dict = dict{ a: 1, b: 2 } | d = dict{ x: d.clear(), y: null } | let n: integer = d["y"] | say "${n}"',
   ),
   atRead(
     "a dict entry store beside its remove",
@@ -291,11 +291,11 @@ const ROWS: readonly Row[] = [
   ),
   atRead(
     "a dict entry store beside its clear()",
-    'let d: dict[string, integer?] = dict{ a: 1, b: 2 } | d["b"] = [d.clear(), null][1] | let n: integer = d["b"] | say "${n}"',
+    'let d: integer? dict = dict{ a: 1, b: 2 } | d["b"] = [d.clear(), null][1] | let n: integer = d["b"] | say "${n}"',
   ),
   atRead(
     "a dict entry store beside its clear(), the dict read whole",
-    'let d = dict{ a: 1, b: 2 } | d["b"] = [d.clear(), 2.5][1] | let e: dict[string, integer] = d | say "${e["b"]}"',
+    'let d = dict{ a: 1, b: 2 } | d["b"] = [d.clear(), 2.5][1] | let e: integer dict = d | say "${e["b"]}"',
   ),
   atRead(
     "a compound store beside a removal of itself",

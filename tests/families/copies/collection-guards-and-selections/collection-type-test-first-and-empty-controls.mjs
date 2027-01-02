@@ -1,18 +1,18 @@
 // first/positive, first/none and related fixed cases.
 export const cases = (() => {
   const choice = 'let choice = askChoice "change?"';
-  const xs = `${choice}\nlet xs: list[integer?] = [4, 7]\nif choice { xs = [null, 9] }`;
-  const rows = `${choice}\nlet rows: list[list[integer?]] = [[4], [7]]\nif choice { rows = [[null], [9]] }`;
+  const xs = `${choice}\nlet xs: integer?[] = [4, 7]\nif choice { xs = [null, 9] }`;
+  const rows = `${choice}\nlet rows: integer?[][] = [[4], [7]]\nif choice { rows = [[null], [9]] }`;
   const cases = [];
   const add = (name, source) => cases.push([name, source + "\nexit\n"]);
   for (const sel of ["first", "last", "random()"]) {
     const read = `xs.${sel}`,
       sink = `let sink: integer = ${read}`;
-    add(`${sel}/positive`, `${xs}\nif xs is list[integer] { ${sink} }`);
+    add(`${sel}/positive`, `${xs}\nif xs is integer[] { ${sink} }`);
     add(`${sel}/none`, `${xs}\n${sink}`);
     add(
       `${sel}/root-only`,
-      `${choice}\nlet xs: list[integer?]? = [4]\nif choice { xs = [null] }\nif choice { xs = null }\nif xs != null { ${sink} }`,
+      `${choice}\nlet xs: integer?[]? = [4]\nif choice { xs = [null] }\nif choice { xs = null }\nif xs != null { ${sink} }`,
     );
     for (const [id, effect] of Object.entries({
       reverse: "xs.reverse()",
@@ -21,72 +21,69 @@ export const cases = (() => {
       clear: "xs.clear()",
       add: "xs.add(null)",
     }))
-      add(`${sel}/effect-${id}`, `${xs}\nif xs is list[integer] { ${effect}\n${sink} }`);
-    add(`${sel}/new-good`, `${xs}\nif xs is list[integer] { xs = [8]\n${sink} }`);
+      add(`${sel}/effect-${id}`, `${xs}\nif xs is integer[] { ${effect}\n${sink} }`);
+    add(`${sel}/new-good`, `${xs}\nif xs is integer[] { xs = [8]\n${sink} }`);
     add(
       `${sel}/call`,
-      `${xs}\nfunction spoil { xs = [null] }\nif xs is list[integer] { spoil()\n${sink} }`,
+      `${xs}\nfunction spoil { xs = [null] }\nif xs is integer[] { spoil()\n${sink} }`,
     );
     add(
       `${sel}/empty`,
-      `${choice}\nlet xs: list[integer?] = []\nif choice { xs = [null] }\nif xs is list[integer] { ${sink} }`,
+      `${choice}\nlet xs: integer?[] = []\nif choice { xs = [null] }\nif xs is integer[] { ${sink} }`,
     );
     add(
       `${sel}/handler-yield`,
-      `${xs}\ntimer(duration: 1 s, async: true) { xs = [null] }\nif xs is list[integer] { wait 2 s\n${sink} }`,
+      `${xs}\ntimer(duration: 1 s, async: true) { xs = [null] }\nif xs is integer[] { wait 2 s\n${sink} }`,
     );
     add(
       `${sel}/handler-body`,
-      `${xs}\nif xs is list[integer] { timer(duration: 1 s, async: true) { ${sink} } }`,
+      `${xs}\nif xs is integer[] { timer(duration: 1 s, async: true) { ${sink} } }`,
     );
     add(`${sel}/first-test`, `${xs}\nif xs.first != null { ${sink} }`);
     add(`${sel}/random-test`, `${xs}\nif xs.random() != null { ${sink} }`);
     add(`${sel}/last-test`, `${xs}\nif xs.last != null { ${sink} }`);
-    add(
-      `${sel}/nested`,
-      `${rows}\nif rows is list[list[integer]] { let sink: integer = rows[0].${sel} }`,
-    );
+    add(`${sel}/nested`, `${rows}\nif rows is integer[][] { let sink: integer = rows[0].${sel} }`);
     add(
       `${sel}/computed`,
-      `${rows}\nlet row = 0\nif rows is list[list[integer]] { let sink: integer = rows[row + 1].${sel} }`,
+      `${rows}\nlet row = 0\nif rows is integer[][] { let sink: integer = rows[row + 1].${sel} }`,
     );
     add(
       `${sel}/computed-invalidated`,
-      `${rows}\nlet row = 0\nif rows is list[list[integer]] { rows[row + 1] = [null]\nlet sink: integer = rows[row + 1].${sel} }`,
+      `${rows}\nlet row = 0\nif rows is integer[][] { rows[row + 1] = [null]\nlet sink: integer = rows[row + 1].${sel} }`,
     );
     add(
       `${sel}/row-test`,
-      `${rows}\nif rows[0] is list[integer] { let sink: integer = rows[0].${sel} }`,
+      `${rows}\nif rows[0] is integer[] { let sink: integer = rows[0].${sel} }`,
     );
     add(
       `${sel}/other-row`,
-      `${rows}\nif rows[0] is list[integer] { let sink: integer = rows[1].${sel} }`,
+      `${rows}\nif rows[0] is integer[] { let sink: integer = rows[1].${sel} }`,
     );
     add(
       `${sel}/row-index-reassigned`,
-      `${rows}\nlet row = 0\nif rows[row] is list[integer] { row = 1\nlet sink: integer = rows[row].${sel} }`,
+      `${rows}\nlet row = 0\nif rows[row] is integer[] { row = 1\nlet sink: integer = rows[row].${sel} }`,
     );
     add(
       `${sel}/object-elements`,
-      `${choice}\nlet xs: list[object?] = [{ok: 1}]\nif choice { xs = [null] }\nif xs is list[object] { let sink: object = ${read} }`,
+      `${choice}\nlet xs: object?[] = [{ok: 1}]\nif choice { xs = [null] }\nif xs is object[] { let sink: object = ${read} }`,
     );
     add(
       `${sel}/property-not-proved`,
-      `${choice}\nlet xs: list[object?] = [{ok: 1}]\nif choice { xs = [null] }\nif xs is list[object] { let selected: object = ${read}\nlet sink: integer = selected.missing }`,
+      `${choice}\nlet xs: object?[] = [{ok: 1}]\nif choice { xs = [null] }\nif xs is object[] { let selected: object = ${read}\nlet sink: integer = selected.missing }`,
     );
     add(
       `${sel}/shared-around-call`,
-      `${xs}\nfunction spoil { xs = [null]\nreturn 0 }\nif xs is list[integer] { let both: list[integer] = [${read}, spoil(), ${read}] }`,
+      `${xs}\nfunction spoil { xs = [null]\nreturn 0 }\nif xs is integer[] { let both: integer[] = [${read}, spoil(), ${read}] }`,
     );
     add(
       `${sel}/different-tests`,
-      `${choice}\nlet xs: list[integer | string | null] = [1]\nif choice { xs = ["s"] }\nif choice { xs = [null] }\nif xs is list[integer] { let a: list[integer] = [${read}, ${read}] }\nif xs is list[string] { let b: list[string] = [${read}, ${read}] }`,
+      `${choice}\nlet xs: (integer | string | null)[] = [1]\nif choice { xs = ["s"] }\nif choice { xs = [null] }\nif xs is integer[] { let a: integer[] = [${read}, ${read}] }\nif xs is string[] { let b: string[] = [${read}, ${read}] }`,
     );
     add(
       `${sel}/saved`,
-      `${xs}\nif xs is list[integer] { let saved = ${read}\nxs = [null]\nlet sink: integer = saved }`,
+      `${xs}\nif xs is integer[] { let saved = ${read}\nxs = [null]\nlet sink: integer = saved }`,
     );
-    add(`${sel}/index-control`, `${xs}\nif xs is list[integer] { let sink: integer = xs[0] }`);
+    add(`${sel}/index-control`, `${xs}\nif xs is integer[] { let sink: integer = xs[0] }`);
     add(
       `${sel}/f11-own`,
       `function pick(v) { if v.${sel} != null { let sink: integer = v.${sel} } }\npick([1, null])\npick({${sel.replace("()", "")}: "bad"})`,
@@ -94,16 +91,16 @@ export const cases = (() => {
   }
   add(
     "two-environments-literal",
-    `${xs}\nfunction spoil { xs = [null]\nreturn 0 }\nif xs is list[integer] { let out = [xs.first, spoil(), xs.first]\nlet sink: list[integer] = out }`,
+    `${xs}\nfunction spoil { xs = [null]\nreturn 0 }\nif xs is integer[] { let out = [xs.first, spoil(), xs.first]\nlet sink: integer[] = out }`,
   );
-  add("negative-collection", `${xs}\nif xs is not list[integer] { let sink: integer = xs.first }`);
+  add("negative-collection", `${xs}\nif xs is not integer[] { let sink: integer = xs.first }`);
   add(
     "else-collection",
-    `${xs}\nif xs is list[integer] { say "ok" } else { let sink: integer = xs.last }`,
+    `${xs}\nif xs is integer[] { say "ok" } else { let sink: integer = xs.last }`,
   );
   add(
     "inner-selection-deferred",
-    `${rows}\nif rows is list[list[integer]] { let sink: integer = rows.first.last }`,
+    `${rows}\nif rows is integer[][] { let sink: integer = rows.first.last }`,
   );
   add(
     "below-selection-property",
@@ -123,5 +120,5 @@ export const recorded = {
     ["node ROOT/evidence/probes.mjs ROOT", "R/astra-m4-u4a-review/REPRODUCE.md:8"],
   ],
   sources: 90,
-  sha256: "7cd6e1a4da56b76936164203cb18bbc46d4ef0ec3b4895e046a28bb349d1ec97",
+  sha256: "cc5c8f4afc32b3374771af3f3d9b6a81035246b867728b047f298cb175bfca53",
 };

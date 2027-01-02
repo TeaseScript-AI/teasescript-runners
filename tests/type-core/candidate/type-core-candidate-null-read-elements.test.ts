@@ -37,7 +37,7 @@ const row = (name: string, lines: string, answer: Answer): Row => ({
   answer,
 });
 const NULL = "let a: string? = null";
-const NULL_LIST = "let a: list[integer]? = null";
+const NULL_LIST = "let a: integer[]? = null";
 
 const ROWS: readonly Row[] = [
   // each literal kind, `a` before and after the other element (both orders compile; the first of each pair plays)
@@ -122,17 +122,17 @@ const ROWS: readonly Row[] = [
   // controls: a read that holds a collection keeps its written type below, an empty one's included (V30 §12)
   row(
     "control: an empty inner list beside a null-only one",
-    'let a: list[list[integer?]] = [[null], []] | let xs = [a, [["text"]]] | say xs.length',
+    'let a: integer?[][] = [[null], []] | let xs = [a, [["text"]]] | say xs.length',
     error("TSV044"),
   ),
   row(
     "control: an empty list two levels down",
-    "let a: list[list[list[string]?]] = [[null], []] | let xs = [a, [[[8]]]] | say xs.length",
+    "let a: (string[]?)[][] = [[null], []] | let xs = [a, [[[8]]]] | say xs.length",
     error("TSV044"),
   ),
   row(
     "control: an element chosen from a null-only and an empty one",
-    "let choices: list[list[list[string?]]] = [[[null]], []] | let i: integer = 0 | if hostValue == 1 { i = 1 } | let a: list[list[string?]] = choices[i] | let xs = [a, [[8]]] | say xs.length",
+    "let choices: string?[][][] = [[[null]], []] | let i: integer = 0 | if hostValue == 1 { i = 1 } | let a: string?[][] = choices[i] | let xs = [a, [[8]]] | say xs.length",
     error("TSV044"),
   ),
 ];

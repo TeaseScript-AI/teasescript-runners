@@ -6,7 +6,6 @@ import {
   TEASESCRIPT_PROTECTED_TYPE_NAMES,
 } from "../language-facts.js";
 import { nearestEngineName } from "../nearest-name.js";
-import { annotationText } from "../values/type-text.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../values/value-kinds.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "./statement-parser.js";
@@ -16,14 +15,9 @@ import { emptyAfterIs, isEmptyWord } from "./value-after-is.js";
 
 /**
  * How a type continues (V30 §1): a statement type ends at a newline; inside `()`, a newline may also precede `|` or
- * `?`; and the type of an `is` test also ends before `||`, the rejected symbolic `or` (V30 §5).
+ * a postfix form; and the type of an `is` test also ends before `||`, the rejected symbolic `or` (V30 §5).
  */
 type TypeContext = "statement" | "delimited" | "typeTest" | "delimitedTypeTest";
-
-/** Whether a written type holds a collection in the spelling V30 had before ADR 0029: `T[]`, `T set` or `T dict`. */
-interface Spelling {
-  old: boolean;
-}
 
 export function parseTypeAnnotation(
   parser: Parser,
@@ -32,45 +26,16 @@ export function parseTypeAnnotation(
   return runParse(parseTypeTask(parser, context));
 }
 
-/** A whole written type; in the old spelling it is one error, which writes all of it anew (ADR 0029 decision 1). */
+/** A type: postfix types separated by `|` (ADR 0021). A newline may always follow `|` or `(`. */
 export function* parseTypeTask(
   parser: Parser,
   context: TypeContext,
-): ParseTask<TypeAnnotation | null> {
-  const first = parser.peek();
-  const spelling: Spelling = { old: false };
-  const type = yield* parseChild(parseUnionTask(parser, context, spelling));
-  if (type !== null && spelling.old)
-    parser.reportSpan(
-      parserDiagnosticCode.invalidType,
-      oldSpelling(type),
-      spanFrom(first.span, parser.previous().span),
-    );
-  return type;
-}
-
-function oldSpelling(type: TypeAnnotation): string {
-  const written = `Write this type as '${annotationText(type)}'`;
-  // `list[]` may also be the new spelling with the type forgotten.
-  if (type.kind === "listType" && type.element.kind === "namedType") {
-    const { name } = type.element;
-    if (name === "list" || name === "set" || name === "dict")
-      return `${written} for a list of ${name}s, or as '${name}' for a ${name} of any values.`;
-  }
-  return `${written}. The type of what a list, set or dict holds stands in brackets after that word.`;
-}
-
-/** A type: types separated by `|` (ADR 0021). A newline may always follow `|`, `(`, `[` or a comma. */
-function* parseUnionTask(
-  parser: Parser,
-  context: TypeContext,
-  spelling: Spelling,
 ): ParseTask<TypeAnnotation | null> {
   const members: TypeAnnotation[] = [];
   const first = parser.peek();
   do {
     if (members.length > 0) parser.skipContinuationNewlines();
-    const member = yield* parseChild(parseMemberTask(parser, context, spelling));
+    const member = yield* parseChild(parsePostfixTypeTask(parser, context));
     if (member === null) return null;
     members.push(member);
   } while (matchTypeOperator(parser, TokenKind.Pipe, context));
@@ -83,18 +48,17 @@ function* parseUnionTask(
   });
 }
 
-/** A type name, a collection with its types in brackets, or a parenthesized type, followed by any number of `?`. */
-function* parseMemberTask(
+/** A type name or a parenthesized type, followed by any number of `[]`, `set`, `dict`, and `?` in source order. */
+function* parsePostfixTypeTask(
   parser: Parser,
   context: TypeContext,
-  spelling: Spelling,
 ): ParseTask<TypeAnnotation | null> {
   const first = parser.peek();
   let type: TypeAnnotation;
   if (parser.match(TokenKind.LeftParenthesis)) {
     const opener = parser.current - 1;
     parser.skipContinuationNewlines();
-    const inner = yield* parseChild(parseUnionTask(parser, "delimited", spelling));
+    const inner = yield* parseChild(parseTypeTask(parser, "delimited"));
     if (inner === null) return null;
     parser.skipContinuationNewlines();
     if (!parser.match(TokenKind.RightParenthesis)) {
@@ -120,47 +84,34 @@ function* parseMemberTask(
         word?.message ?? `Expected a type ${SOME_TYPES}.`,
         first,
       );
-      // (a type of another language is read on only before brackets, whose own error then names the whole type)
-      const isRead = isEnum || isTypeWord(first) || parser.peek(1).kind === TokenKind.LeftBracket;
-      if (word?.meant === undefined || !isRead) return null;
+      if (word?.meant === undefined || !(isEnum || isTypeWord(first))) return null;
       name = word.meant;
     }
     parser.advance();
-    if ((name === "list" || name === "set" || name === "dict") && atHeldTypes(parser, context)) {
-      const held = yield* parseChild(parseHeldTask(parser, name, spelling));
-      if (held === null) return null;
-      type = Object.freeze({
-        kind: COLLECTION_TYPES[name],
-        element: held,
-        span: spanFrom(first.span, parser.previous().span),
-      });
-    } else type = Object.freeze({ kind: "namedType", name, span: first.span });
+    type = Object.freeze({ kind: "namedType", name, span: first.span });
   }
   for (;;) {
     if (matchTypeOperator(parser, TokenKind.LeftBracket, context)) {
       if (!parser.match(TokenKind.RightBracket)) {
-        parser.reportToken(
-          parserDiagnosticCode.invalidType,
-          "Only 'list', 'set' and 'dict' take a type in brackets, as in 'list[string]'.",
-          parser.previous(),
+        parser.reportInsertion(
+          parserDiagnosticCode.expectedDelimiter,
+          "Expected ']' in the list type.",
+          parser.current - 1,
         );
         return null;
       }
-      spelling.old = true;
       type = Object.freeze({
         kind: "listType",
         element: type,
         span: spanFrom(first.span, parser.previous().span),
       });
     } else if (matchTypeOperator(parser, TokenKind.KeywordSet, context)) {
-      spelling.old = true;
       type = Object.freeze({
         kind: "setType",
         element: type,
         span: spanFrom(first.span, parser.previous().span),
       });
     } else if (matchTypeOperator(parser, TokenKind.Identifier, context, "dict")) {
-      spelling.old = true;
       type = Object.freeze({
         kind: "dictType",
         element: type,
@@ -176,77 +127,6 @@ function* parseMemberTask(
       return type;
     }
   }
-}
-
-const COLLECTION_TYPES = { list: "listType", set: "setType", dict: "dictType" } as const;
-
-/** Whether the types a collection holds follow its name; `list[]` is the old spelling of a list of lists. */
-function atHeldTypes(parser: Parser, context: TypeContext): boolean {
-  let offset = 0;
-  if (context === "delimited" || context === "delimitedTypeTest")
-    while (parser.peek(offset).kind === TokenKind.Newline) offset += 1;
-  return (
-    parser.peek(offset).kind === TokenKind.LeftBracket &&
-    parser.peek(offset + 1).kind !== TokenKind.RightBracket
-  );
-}
-
-/** The types in the brackets after a collection's name: what a list or set holds, or a dict's keys and its values. */
-function* parseHeldTask(
-  parser: Parser,
-  collection: "list" | "set" | "dict",
-  spelling: Spelling,
-): ParseTask<TypeAnnotation | null> {
-  parser.skipContinuationNewlines();
-  const opener = parser.current;
-  parser.advance();
-  const types: TypeAnnotation[] = [];
-  do {
-    parser.skipContinuationNewlines();
-    const type = yield* parseChild(parseUnionTask(parser, "delimited", spelling));
-    if (type === null) return null;
-    types.push(type);
-    parser.skipContinuationNewlines();
-  } while (parser.match(TokenKind.Comma));
-  if (!parser.match(TokenKind.RightBracket)) {
-    parser.reportMissingCloser(
-      parserDiagnosticCode.expectedDelimiter,
-      collection === "dict" && types.length === 1
-        ? "Expected a comma and the type of the dict's values, as in 'dict[string, integer]'."
-        : `Expected ']' after what the ${collection} holds.`,
-      opener,
-    );
-    return null;
-  }
-  const problem = heldProblem(collection, types);
-  if (problem !== null)
-    parser.reportSpan(
-      parserDiagnosticCode.invalidType,
-      problem,
-      spanFrom(parser.tokens[opener]!.span, parser.previous().span),
-    );
-  return types.at(-1)!;
-}
-
-/** Why `types` cannot stand in the brackets of `collection` (ADR 0029 decisions 1 and 2), or `null`. */
-function heldProblem(
-  collection: "list" | "set" | "dict",
-  types: readonly TypeAnnotation[],
-): string | null {
-  const union = (members: readonly TypeAnnotation[]): string =>
-    members.map(annotationText).join(" | ");
-  if (collection !== "dict")
-    return types.length === 1
-      ? null
-      : `A ${collection} has one type in its brackets. To allow each of these, write '${collection}[${union(types)}]'.`;
-  const [key, ...values] = types;
-  if (values.length === 0)
-    return `A dict has two types in its brackets, of its keys and of its values. For text keys, write 'dict[string, ${union(types)}]'.`;
-  if (key!.kind !== "namedType" || key!.name !== "string")
-    return `The keys of a dict are text, so its first type is 'string', as in 'dict[string, ${union(values)}]'. Keys of other types are planned for TeaseScript and do not work yet.`;
-  return values.length === 1
-    ? null
-    : `A dict has two types in its brackets, of its keys and of its values. To allow values of each of these types, write 'dict[string, ${union(values)}]'.`;
 }
 
 /**
@@ -288,11 +168,11 @@ const IDENTIFIER_TYPE_NAMES: ReadonlyMap<string, TypeName> = new Map(
 );
 
 const SOME_TYPES =
-  "such as string, integer, number, boolean, duration, or a list type such as list[string]";
+  "such as string, integer, number, boolean, duration, or a list type such as string[]";
 
 /** The advice for a renamed type that a declaration mostly writes in another way than by its name alone. */
 const RENAMED_ADVICE: ReadonlyMap<TypeName, string> = new Map([
-  ["list", "Use 'list', or a list type such as list[string]."],
+  ["list", "Use 'list', or a list type such as string[]."],
   [
     "null",
     "Use 'is null' for a missing value and 'is not null' for a present one, and write '?' after the type of a value that may be null, as in 'string?'.",
