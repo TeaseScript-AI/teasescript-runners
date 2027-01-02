@@ -54,7 +54,7 @@ const [
   { installMismatch },
   { checkChangedRoute, handOff, queuedLine },
 ] = siblings;
-const { jobGate, stepEnv } = siblings[6];
+const { stepGate } = siblings[6];
 const { testsReaching } = siblings[7];
 const { changedDiagnostics, testsMentioning } = siblings[8];
 
@@ -679,13 +679,13 @@ const progress = {
   notRun: NEVER_RUN,
 };
 
-/** The gate every check waits at for its turn, so that no more run at once than `jobGate` gives (#7280). */
+/** The gate every check waits at for its turn, so that no more run at once than `stepGate` gives (#7280). */
 let gate = null;
 
-/** Sets `gate` before any check or `--fix` runs: a figure `jobGate` cannot read is a run that cannot run. */
+/** Sets `gate` before any check or `--fix` runs: a figure `stepGate` cannot read is a run that cannot run. */
 function openGate() {
   try {
-    gate = jobGate();
+    gate = stepGate();
   } catch (error) {
     cannotRun(error.message);
   }
@@ -705,11 +705,7 @@ function run(name, command, args, shown = false) {
           return;
         }
         const start = performance.now();
-        const child = spawn(command, args, {
-          stdio: ["ignore", "pipe", "pipe"],
-          detached: true,
-          env: stepEnv(),
-        });
+        const child = spawn(command, args, { stdio: ["ignore", "pipe", "pipe"], detached: true });
         running.add(child);
         let output = "";
         child.stdout.on("data", (chunk) => (output += chunk));

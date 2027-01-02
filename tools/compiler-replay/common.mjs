@@ -22,9 +22,9 @@ import { generatorFolders, holdsGenerators } from "../../tests/families/sources.
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const SHARDS = 16;
 /**
- * The `--mem` a job asks, which the queue reserves and caps at only where it holds no run of its kind of command (a
- * first run, or one after a change to the command or its options) and for a retry after a kill at its cap. Each is the
- * cap a measured run gets, 1.3 times the job's highest whole-run peak, to a whole GiB; the aside job's is an estimate.
+ * The `--mem` a job asks: the most the queue reserves where it holds no run of its kind of command (a first run, or
+ * one after a change to the command or its options); below the queue's 12 GiB it changes no cap. Each is 1.3 times the
+ * job's highest whole-run peak, to a whole GiB; the aside job's is an estimate.
  */
 export const FIRST_RUN_MEM = {
   set: "3G",

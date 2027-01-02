@@ -20,7 +20,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { openSync, closeSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { jobGate, stepEnv } from "./steps-at-once.mjs";
+import { stepGate } from "./steps-at-once.mjs";
 
 function signalTree(child, signal) {
   if (!child.pid) return;
@@ -80,9 +80,9 @@ export function summaryLine(steps) {
 /**
  * Runs the package scripts `names` as the header says, and returns each one's `{ name, status }` (`PASS`, `FAIL`,
  * `ABORTED`, or `NOT RUN` for a step a signal kept from starting) and the exit status; `gate` (default: the job's,
- * `jobGate`) holds how many run at once.
+ * `stepGate`) holds how many run at once.
  */
-export async function runSteps(names, { gate = jobGate() } = {}) {
+export async function runSteps(names, { gate = stepGate() } = {}) {
   const repeated = new Set(names.filter((name, index) => names.indexOf(name) !== index));
   if (repeated.size > 0)
     throw new Error(`a step is named more than once: ${[...repeated].join(", ")}`);
@@ -116,7 +116,6 @@ export async function runSteps(names, { gate = jobGate() } = {}) {
     try {
       child = spawn("pnpm", ["run", name], {
         stdio: ["ignore", fd, fd],
-        env: stepEnv(),
         detached: process.platform !== "win32",
         shell: process.platform === "win32",
       });

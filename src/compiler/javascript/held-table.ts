@@ -144,6 +144,7 @@ function planFacts(analyses: PlanAnalyses, given: GivenNumbers): Omit<ProgramFac
   };
   const files = plan.files.map((file, at) => ({
     path: file.path,
+    ...lastingIdOf(file),
     tags: file.tags,
     startInstruction: file.startInstruction,
     entryInstruction: file.entryInstruction,

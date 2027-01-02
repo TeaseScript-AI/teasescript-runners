@@ -3,7 +3,7 @@ import { availableParallelism } from "node:os";
 import { dirname, join } from "node:path";
 
 // How many test files the full suite runs at once: one per core of `coreBudget` but one, as `node --test` runs them,
-// and under the job's memory (`jobMemoryMib`: the queue's reservation or a cgroup limit, the smaller) no more than fit
+// and under the job's memory (`jobMemoryMib`: the queue's cap or a cgroup limit, the smaller) no more than fit
 // in it. The limit here allows 4 GiB plus 576 MiB a file, at least 800 MiB over the largest of three runs at every
 // point (964 MiB at 4 files, the least). Remeasure when a test file's memory changes much.
 export const RESERVE_MIB = 4 * 1024;
@@ -100,9 +100,9 @@ export function coreBudget({
 }
 
 /**
- * The memory the suite sizes from, in MiB: the job's reservation (`SX_MEM_MIB`, which the queue sets) and the smallest
+ * The memory the suite sizes from, in MiB: the job's cap (`SX_MEM_MIB`, which the queue sets) and the smallest
  * visible cgroup limit (`memoryLimitMib`), the smaller where both exist; either where one does; `null` with neither.
- * The reservation can only lower the figure, never raise it above a cap the runner can see: on a worker without a
+ * The variable can only lower the figure, never raise it above a cap the runner can see: on a worker without a
  * per-job cgroup cap, the visible limit is the whole container's (#2154).
  */
 export function jobMemoryMib({ env = process.env, cgroupMib = memoryLimitMib() } = {}) {

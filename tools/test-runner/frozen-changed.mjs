@@ -10,7 +10,7 @@ import { spawnSync } from "node:child_process";
 const node = (script, args, env = process.env) =>
   spawnSync(process.execPath, [script, ...args], { env, stdio: "inherit" }).status === 0;
 
-// (a heap below the oracle's reserve stops a file's questions as `memory`; the queue gives one by the job's size)
+// (a heap below the oracle's reserve stops a file's questions as `memory`; outside the queue Node's own may be one)
 const env = {
   ...process.env,
   RETAINED_FREEZE: "all",

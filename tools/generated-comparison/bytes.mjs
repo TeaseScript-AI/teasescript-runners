@@ -36,7 +36,7 @@ import { parseArgs } from "node:util";
 import { JOB_ID, queuedIds, resultOf, treesOf } from "../count-run.mjs";
 
 const SHARD_SCRIPT = fileURLToPath(new URL("bytes-shard.mjs", import.meta.url));
-/** The least cap a shard job asks (`--mem`): the probes' shard jobs this replaces peaked at 1,480 MiB under it. */
+/** The most a first shard job reserves (`--mem`): the probes' shard jobs this replaces peaked at 1,480 MiB. */
 const MEM = "3G";
 const USAGE = `usage: node tools/generated-comparison/bytes.mjs run --owner O --campaign C --base SHA --head SHA [--head-patch FILE] --packages DIR [--shards N]
        node tools/generated-comparison/bytes.mjs run --owner O --campaign C --base SHA --head SHA [--head-patch FILE] --families [--shards N]

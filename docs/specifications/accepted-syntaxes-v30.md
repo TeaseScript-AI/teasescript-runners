@@ -2554,17 +2554,19 @@ praise()
 
 - **Where:** behind the name of a function, a speaker, a global, and a variable or constant at the top level of a file.
   Everywhere else, as at a use, a local variable, a parameter or a label, it is a compile error that says to leave it out.
+  A file and a folder have theirs in their own name ([§29](#29-script-files-and-paths)).
 - **Form:** five signs, each a digit or a small letter other than `i`, `l`, `o` and `u`, right behind the `~`, which stands
   right behind the name. Other signs there, also a sign that no name has, as in `score~k3x!m`, are a compile error that
   says to put the original ID back.
-- **One thing, one ID:** the same ID on two things of a package is a compile error.
+- **One thing, one ID:** the same ID on two things of a package, files and folders included, is a compile error.
 - **The name is the part before the `~`.** The script uses that name, and messages show it. An ID changes nothing in how a
   script runs, and a name without one is as good.
 - TeaseScript's tools are to give the IDs, so a creator never types one.
 
 Not built (#9513, #9512): an ID in the text of a storage key ([§25](#25-persistent-storage-and-keys)), where
 `"points~k3x9m"` is still a key of its own, and what a save does with an ID. Until it does, the compiler carries the IDs
-to the generated code, and the Playroom refuses to play a script that has one.
+to the generated code, and the Playroom refuses to play a script that has one. It plays a package with IDs in the names of
+its files and folders, and a save still keeps a file by its path.
 
 ### Variables in timer, media, and button blocks
 
@@ -5612,6 +5614,18 @@ Rules:
   variables. If that entry called the running file, the calls above it are abandoned and its own callers stay; if the
   session had left that entry, it takes the place of the running one.
 - A path that leaves the package is a compile error.
+- A file or a folder can have a lasting ID ([§14](#lasting-ids)) at the end of its name, a file before its extension:
+  `rooms~h2v7d/corner~9c2ex.tease` (owner decisions 70 and 73 of 2026-12-30, #9806). Its name is what is left, and that
+  counts everywhere: a script says `call "rooms/corner.tease"`, globs, `from:`, the order of files and messages go by the
+  name, and so do pictures, sounds and `main.tease`. An ID in a path that a script writes out is a compile error that says
+  to leave it out; a part of the path that is a name in the package is no ID, such as `sea~beach` for the folder
+  `sea~beach~9c2ex`. A path written out is the whole quoted path or pattern, without interpolation, also in parentheses
+  where allowed. This includes a speaker's `avatar` in its block or set with `=` where the compiler can identify the
+  speaker field. For a picture, sound or video, this check applies only if the path without those IDs names a file in the
+  package. A name that ends on `~` and five such signs by accident has an ID too: `sunset~beach.jpg` is `"sunset.jpg"`.
+  Anything else there is part of the name, such as `corner~9c2ex (1).tease`.
+- Two files with one name are a compile error at each. Two folders with one name, such as `rooms~h2v7d` and `rooms`, are
+  one folder for a script.
 - A `goto` or `call` of a file that is not there yet is a warning, on the strict setting too, so that a creator can play
   what stands (owner decision, 2026-12-30, #9564; [ADR 0022](../decisions/0022-multi-file-scripts.md) §4.5). The play
   stops there with a message that names the file (`TSR073`), also at a `call`. One missing file is one warning

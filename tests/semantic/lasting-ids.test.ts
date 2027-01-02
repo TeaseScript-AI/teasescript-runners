@@ -220,7 +220,7 @@ test("a lasting ID is of one thing in the whole project", () => {
   assert.equal(twice!.error, "other.tease:TSV084 1:16 ~w5n3c");
   assert.match(
     twice!.message,
-    /^The function 'praise' has the same lasting ID as the variable 'left' on line 1 of main\.tease\./u,
+    /^'~w5n3c' stands on the function 'praise' on line 1 and on the variable 'left' on line 1 of main\.tease, /u,
   );
   assert.deepEqual(more, []);
 });

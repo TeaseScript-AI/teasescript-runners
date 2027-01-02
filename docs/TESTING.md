@@ -214,17 +214,13 @@ It runs in two regimes:
   that leaves too:
 
   ```sh
-  sx-job submit --wait --owner <owner> --campaign <tag> --checkout <SHA> --unmerged "a file of the survey" --mem 8G -- \
-    bash -c 'cd "$SX_CHECKOUT" && RETAINED_SURVEY="$SX_OUT/survey" NODE_OPTIONS=--max-old-space-size=4096 node tools/test-output-filter.mjs dist/tests/type-core/<file>.test.js < /dev/null'
+  sx-job submit --wait --owner <owner> --campaign <tag> --checkout <SHA> --unmerged "a file of the survey" -- \
+    bash -c 'cd "$SX_CHECKOUT" && RETAINED_SURVEY="$SX_OUT/survey" node tools/test-output-filter.mjs dist/tests/type-core/<file>.test.js < /dev/null'
   sx-job gather --owner <owner> --campaign <tag> --into ~/work/evidence/<issue>/<SHA>/survey
   ```
 
-  The heap is fixed because the queue sizes a job's heap from its memory cap, which is at least `--mem` where a worker's
-  budget holds that, and at most 4,192 MiB: under a small cap the heap is smaller than the reserve of the oracle's
-  questions (`questionRoomOf`, `tests/helpers/type-core-oracles-answers.ts`) and a file's questions stop as `memory` at
-  once; with the heap fixed, a cap too small is a kill the queue retries, not a test's result. `RETAINED_FREEZE=all`
-  freezes every file without the survey's notes; `check-changed --quick` runs the type-core test files a change touches
-  so, the quickest first up to 60 s by CI's measure, and names the rest.
+  `RETAINED_FREEZE=all` freezes every file without the survey's notes; `check-changed --quick` runs the type-core test
+  files a change touches so, the quickest first up to 60 s by CI's measure, and names the rest.
 
 `RETAINED_MEASURE=<folder>`, with `NODE_OPTIONS=--enable-source-maps`, freezes every file too and writes what each
 exercises by its source site: the measurement the subset is chosen from.

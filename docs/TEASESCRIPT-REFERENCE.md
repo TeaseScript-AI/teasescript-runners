@@ -496,10 +496,16 @@ say "${exercise.text}: level ${mine[exercise].level}"
 - **Takes:** a path from the root of the Tease; all files compile together. `*` matches within one folder.
   `script(path)` is a value that can be stored and compared. A saved one keeps its path, also when a new version no
   longer has that file; only a `goto` or `call` to it fails then.
+- **Lasting IDs:** `rooms~h2v7d/corner~9c2ex.tease` is `"rooms/corner.tease"` in every script; pictures and sounds alike.
+  The check for an ID is of a path written out: the whole quoted path or pattern, without `${…}`, also a speaker's
+  `avatar` in its block or set with `=` where the compiler can tell that it is a speaker's. For a picture, sound or
+  video, it applies only if the path without the ID names a file in the package. The tools are to write the IDs; never
+  make one up, and keep them when you rename a file or folder.
 - **Gives:** `goto` continues at the top of the file; `call` returns after its `end`; a glob picks one file at random.
 - **Warns:** a file that is not there yet; on strict too. The play stops there with a message that names it.
 - **Fails:** a pattern without a file; a missing file in `script(...)`; `goto` to a file of declarations only; a label
-  after the path; `call` of the running file.
+  after the path; `call` of the running file; a path with a lasting ID in it; two files with one name; one ID on two
+  files or folders.
 - **Status:** Implemented. Not built: the first three of these will warn, as a missing file does (#9564) ·
   [§29](specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)
 

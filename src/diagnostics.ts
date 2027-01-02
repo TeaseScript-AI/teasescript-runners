@@ -38,16 +38,17 @@ export function createDiagnostic<C extends DiagnosticCode>(
   return Object.freeze({ severity, code, message, span: createSourceSpan(span.start, span.end) });
 }
 
-/** A diagnostic of the package file at `path` as a whole, at its start. */
+/** A diagnostic of a package file or folder as a whole, at its start: of the host's path `given`, called `name`. */
 export function packageFileDiagnostic<C extends DiagnosticCode>(
-  path: string,
+  { given, name }: { readonly given: string; readonly name: string },
   severity: DiagnosticCodeSeverity<C>,
   code: C,
   message: string,
-): Diagnostic & { readonly path: string } {
+): Diagnostic & { readonly path: string; readonly name: string } {
   const start = createSourcePosition(0, 0, 0);
   return Object.freeze({
     ...createDiagnostic(severity, code, message, createSourceSpan(start, start)),
-    path,
+    path: given,
+    name,
   });
 }

@@ -111,7 +111,7 @@ const TWO_DRAWS = lines(
 );
 
 /** The runner's commands, each recorded as an invocation of its own kind. */
-const RECORDED: readonly RecordedKind[] = [
+const RECORDED = [
   "run",
   "step",
   "stepToEvent",
@@ -125,14 +125,15 @@ const RECORDED: readonly RecordedKind[] = [
   "recordContinueCapture",
   "setDebugMode",
   "resumeRandomDraw",
-];
+] as const satisfies readonly RecordedKind[];
 
-/** The runner's other members, each with why it is no invocation. */
-const UNRECORDED: Readonly<Record<string, string>> = {
+/** The runner's other members, each with why it is no invocation: one in neither table fails the type check. */
+const UNRECORDED: Readonly<
+  Record<Exclude<keyof GeneratedPlayerRunner, (typeof RECORDED)[number]> | "constructor", string>
+> = {
   constructor: "makes the runner",
   programFacts: "reads the build",
   debug: "reads the build",
-  traced: "reads the build",
   deliverTrace: "sets where the trace goes; no state",
   setRandomControl: "sets the control the next commands record",
   answeredBy: "sets the input the next answers record",

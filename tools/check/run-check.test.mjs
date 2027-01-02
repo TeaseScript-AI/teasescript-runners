@@ -21,7 +21,7 @@ const tool = fileURLToPath(new URL("./run-check.mjs", import.meta.url));
 /**
  * A package shaped as the repository's: `check:pretest` runs `lint` and `format` from run-parallel's list, `build`
  * runs `build:player` through run-parallel, and a stand-in suite. Each part exits with `exits`' status (0 if unnamed)
- * and records its run, `BUILD_SOURCEMAPS` and whether it sees `SX_MEM_BOUND`. The part `waits` names (`build` or `suite`) instead starts a descendant
+ * and records its run and `BUILD_SOURCEMAPS`. The part `waits` names (`build` or `suite`) instead starts a descendant
  * that writes its pid to `pid` and waits, ignoring SIGTERM in the build alone.
  */
 function fixture(t, exits, waits = null) {
@@ -31,7 +31,7 @@ function fixture(t, exits, waits = null) {
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const part = (name) =>
     "import { appendFileSync } from 'node:fs'; import { spawn } from 'node:child_process'; " +
-    `appendFileSync('ran', '${name} ' + process.env.BUILD_SOURCEMAPS + (process.env.SX_MEM_BOUND ? ' sees SX_MEM_BOUND' : '') + '\\n'); ` +
+    `appendFileSync('ran', '${name} ' + process.env.BUILD_SOURCEMAPS + '\\n'); ` +
     (name === waits
       ? `spawn(process.execPath, ['-e', "${name === "build" ? "process.on('SIGTERM', () => {}); " : ""}` +
         `require('node:fs').writeFileSync('pid', String(process.pid)); ${idleBounded}"], ` +
@@ -64,13 +64,7 @@ function fixture(t, exits, waits = null) {
   return cwd;
 }
 
-// (`SX_MEM_BOUND`: the queue job's memory marker, which no part sees)
-const environment = {
-  ...process.env,
-  VERIFY_SERIAL: "1",
-  BUILD_SOURCEMAPS: "1",
-  SX_MEM_BOUND: "/nonexistent/sx-mem-bound",
-};
+const environment = { ...process.env, VERIFY_SERIAL: "1", BUILD_SOURCEMAPS: "1" };
 
 /** `pnpm run check`'s run in `cwd`: its status, the parts that ran, its last line and its output. */
 function outcome(cwd, status, stdout, stderr) {

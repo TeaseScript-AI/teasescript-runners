@@ -21,6 +21,8 @@ what it finds (the variables each block shares, the files each glob may pick) go
     before the pass begins, so that this pass and the later stages read one tree (`FileSemanticResult.program`).
   - `unknown-names.ts`: what a name that is not known may have been meant as, for the messages.
   - `nearest-file.ts`: the project's file nearest to a path that no file has.
+  - `path-ids.ts`: every place that takes the path of something in the package (`writtenPathSites`), and the error for a
+    lasting ID in a path that a script writes out there.
   - `initialization.ts`: the initialization check (TSV054).
   - `owned-storage-key.ts`: the storage key that the language keeps for itself (TSV087).
   - `diagnostics.ts`: the pass's diagnostic codes, and which errors stop the type check (`stopsTypeCheck`).

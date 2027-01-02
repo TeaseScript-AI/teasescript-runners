@@ -4,15 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
-import { availableParallelism } from "node:os";
-import {
-  PER_STEP_MIB,
-  RESERVE_MIB,
-  STEPS_WORTH_ASKING,
-  stepGate,
-  stepSizing,
-  stepsAtOnce,
-} from "./steps-at-once.mjs";
+import { PER_STEP_MIB, RESERVE_MIB, stepGate, stepsAtOnce } from "./steps-at-once.mjs";
 import {
   awaitFile,
   idleBounded,
@@ -102,29 +94,20 @@ test("steps at once: one per core, as many as fit in the job's memory at the res
   assert.equal(stepsAtOnce({ env: { VERIFY_AT_ONCE: "6" }, cores: 1, limitMib: fit(1) }), 6);
   for (const value of ["0", "", "2.5", "two"])
     assert.throws(() => stepsAtOnce({ env: { VERIFY_AT_ONCE: value } }), /VERIFY_AT_ONCE/u);
-  // (what a run its memory alone held back asks for: one step more, up to STEPS_WORTH_ASKING, #7280)
-  const ask = (options) => stepSizing({ env: {}, cores: 16, ...options }).ask;
-  assert.equal(ask({ limitMib: fit(0) }), fit(2));
-  assert.equal(ask({ limitMib: fit(STEPS_WORTH_ASKING - 1) }), fit(STEPS_WORTH_ASKING));
-  assert.equal(ask({ limitMib: fit(STEPS_WORTH_ASKING) }), null);
-  assert.equal(ask({ cores: 2, limitMib: fit(2) }), null);
-  assert.equal(ask({ limitMib: null }), null);
-  assert.equal(stepSizing({ env: { VERIFY_AT_ONCE: "1" }, cores: 16, limitMib: fit(1) }).ask, null);
+  // (a queue job's caps: every worker's, and the laptop's)
+  assert.equal(stepsAtOnce({ env: {}, cores: 16, limitMib: 12288 }), 4);
+  assert.equal(stepsAtOnce({ env: {}, cores: 16, limitMib: 6848 }), 2);
 });
 
-test("the gate starts its tasks in order, at most its number at a time, each as one before it ends, and says once when one first waits (#7280)", async () => {
-  let held = 0;
-  const gate = stepGate(2, () => (held += 1));
+test("the gate starts its tasks in order, at most its number at a time, each as one before it ends (#7280)", async () => {
+  const gate = stepGate(2);
   const started = [];
   const finish = new Map();
   const task = (name) => () => {
     started.push(name);
     return new Promise((resolve) => finish.set(name, () => resolve(name)));
   };
-  const results = [gate(task("a")), gate(task("b"))];
-  assert.equal(held, 0);
-  results.push(gate(task("c")), gate(task("d")));
-  assert.equal(held, 1);
+  const results = ["a", "b", "c", "d"].map((name) => gate(task(name)));
   const settle = () => new Promise((resolve) => setImmediate(resolve));
   await settle();
   assert.deepEqual(started, ["a", "b"]);
@@ -146,27 +129,6 @@ test("the gate starts its tasks in order, at most its number at a time, each as 
     /refused/u,
   );
   assert.equal(await failing(() => "next"), "next");
-});
-
-test("a run its memory alone held back writes the cap at which one more step would run in SX_MEM_BOUND, a run where no step waits writes nothing, and no step sees the file (#7280)", async (t) => {
-  // (two cores at least, so that the memory and not the cores hold the steps to one)
-  if (availableParallelism() < 2) return t.skip("one CPU");
-  const saw = `import { writeFileSync } from 'node:fs'; writeFileSync('saw', process.env.SX_MEM_BOUND ?? '');`;
-  const cwd = fixture(t, { a: saw, b: "" });
-  const marker = join(cwd, "mem-bound");
-  const env = {
-    ...process.env,
-    SX_MEM_MIB: String(RESERVE_MIB + PER_STEP_MIB),
-    SX_MEM_BOUND: marker,
-  };
-  for (const name of ["VERIFY_SERIAL", "VERIFY_AT_ONCE", "SX_CORES"]) delete env[name];
-  const alone = await spawnTool(t, process.execPath, [runner, "a"], { cwd, env }).done;
-  assert.equal(alone.code, 0, alone.output);
-  assert.equal(existsSync(marker), false);
-  const held = await spawnTool(t, process.execPath, [runner, "a", "b"], { cwd, env }).done;
-  assert.equal(held.code, 0, held.output);
-  assert.equal(readFileSync(marker, "utf8"), `${RESERVE_MIB + 2 * PER_STEP_MIB}\n`);
-  assert.equal(readFileSync(join(cwd, "saw"), "utf8"), "");
 });
 
 test("a failed step stops no other, serial or parallel; the last line names what ran, failed and did not run (#2106)", async (t) => {
