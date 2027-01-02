@@ -823,9 +823,10 @@ a list that `check` judges as joined (`LINE_LISTS` in `tools/issues/stacks.mjs`)
 change whose commit fails; `land` merges it with a merge commit, closes each included pull request with "Landed in #M as
 <commit>", and cleans up what it can prove landed: the landed branches deleted on the forge (each deletion logged),
 `in progress` off the closed issues, and the landed `main`'s baseline adopted when the landing moves its baseline key;
-or carried over from the old key where only spacing and plain comments move it;
+or carried over from the old key, or from the replayed head's, where only spacing and plain comments part them;
 it names what it leaves, always the worktrees on a landed branch, which are their owners', and the shared clone's
-branches, for the landing builder to remove when no other builder works there. `cleanup` runs that part again;
+branches, for the landing builder to remove when no other builder works there, each branch with the open pull requests
+that have it as base or head. `cleanup` runs that part again;
 `tools/issues/land-chain.mjs` runs assemble to land as one background command, limited as
 [Pull requests and rebases](#pull-requests-and-rebases) says.
 Changes that share another path are built and replayed as a stack; `assemble --dry-run` before a batch's replay shows a
