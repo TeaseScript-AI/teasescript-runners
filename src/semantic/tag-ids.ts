@@ -1,10 +1,10 @@
 import type { Expression, Program } from "../ast.js";
 import { createDiagnostic, type Diagnostic, DiagnosticSeverity } from "../diagnostics.js";
 import { unwrap } from "../expression-children.js";
-import { TAG_ID_FORM_MESSAGE } from "../lasting-id.js";
+import { tagIdFormMessage } from "../lasting-id.js";
 import { tagSites } from "../project-globals.js";
 import type { ProjectProgram } from "../semantic.js";
-import { tagInElement } from "../tag-query.js";
+import { listedNumberRule, tagInElement } from "../tag-query.js";
 import { hasWrongId, type NamedTag, tagNameText, twoIdsMessage, type WrittenTag } from "../tags.js";
 import { semanticCode } from "./diagnostics.js";
 import type { ProjectNames } from "./project-names.js";
@@ -61,24 +61,36 @@ export class TagIds {
   }
 }
 
+/** A tag that a script writes, with what it is told of its number where it has one in a list of names alone. */
+interface TagInProgram extends WrittenTag {
+  readonly numberRule?: string | undefined;
+}
+
+/** What stands at the place of a tag or of a list of tags, with what a number is told in a list of names alone. */
+interface TagValueInProgram {
+  readonly value: Expression;
+  readonly numberRule: string | undefined;
+}
+
 /**
  * The tags that `program` writes in its queries and in the lists of a query and of `takePhoto(tags:)` (V30 §41), and
  * `others`: what stands at the place of such a list, or of a text in it, and only has tags as its value.
  */
 export function tagsInProgram(program: Program): {
-  readonly written: readonly WrittenTag[];
-  readonly others: readonly Expression[];
+  readonly written: readonly TagInProgram[];
+  readonly others: readonly TagValueInProgram[];
 } {
-  const written: WrittenTag[] = [];
-  const others: Expression[] = [];
-  const readList = (list: Expression) => {
+  const written: TagInProgram[] = [];
+  const others: TagValueInProgram[] = [];
+  const readList = (list: Expression, numberRule?: string) => {
     const literal = unwrap(list);
-    if (literal.kind !== "listLiteral" && literal.kind !== "setLiteral") others.push(list);
+    if (literal.kind !== "listLiteral" && literal.kind !== "setLiteral")
+      others.push({ value: list, numberRule });
     else
       for (const element of literal.elements) {
         const tag = tagInElement(element);
-        if (tag === null) others.push(element);
-        else written.push(tag);
+        if (tag === null) others.push({ value: element, numberRule });
+        else written.push(tag.hasNumber ? { ...tag, numberRule } : tag);
       }
   };
   for (const site of tagSites(program))
@@ -88,7 +100,7 @@ export function tagsInProgram(program: Program): {
           readList(argument.value);
     } else
       for (const step of site.steps)
-        if (step.kind === "tagList") readList(step.value);
+        if (step.kind === "tagList") readList(step.value, listedNumberRule(site, step.option));
         else if (step.kind === "tag") written.push(step);
         else if (step.kind === "tagCompare") written.push({ ...step, span: step.nameSpan });
   return { written, others };
@@ -98,7 +110,7 @@ export function tagsInProgram(program: Program): {
 export function writtenTags(
   program: Program,
   headerTags: readonly WrittenTag[] = [],
-): readonly WrittenTag[] {
+): readonly TagInProgram[] {
   const { written } = tagsInProgram(program);
   return [
     ...headerTags,
@@ -107,17 +119,12 @@ export function writtenTags(
 }
 
 /** The errors of a file's tags whose ID has another form: all that is known of them where it has a syntax error. */
-export function tagIdFormErrors(tags: readonly WrittenTag[]): readonly Diagnostic[] {
-  return tags
-    .filter(hasWrongId)
-    .map(({ span }) =>
-      createDiagnostic(
-        DiagnosticSeverity.Error,
-        semanticCode.lastingIdForm,
-        TAG_ID_FORM_MESSAGE,
-        span,
-      ),
-    );
+export function tagIdFormErrors(tags: readonly TagInProgram[]): readonly Diagnostic[] {
+  return tags.filter(hasWrongId).map(({ lastingId, span, numberRule }) => {
+    const form = tagIdFormMessage([lastingId]);
+    const message = numberRule === undefined ? form : `${form} ${numberRule}`;
+    return createDiagnostic(DiagnosticSeverity.Error, semanticCode.lastingIdForm, message, span);
+  });
 }
 
 /**
