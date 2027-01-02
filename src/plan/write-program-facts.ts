@@ -53,6 +53,7 @@ export function tableFacts(analyses: PlanAnalyses, place: OperandPlace): TableFa
   return {
     files: plan.files.map((file, at) => ({
       path: file.path,
+      ...lastingIdOf(file),
       tags: file.tags,
       labels: [...new Set(file.labels.map(({ instruction }) => instruction))].sort((a, b) => a - b),
       slots: slotRows(slotsOf({ kind: "root", file: at })),

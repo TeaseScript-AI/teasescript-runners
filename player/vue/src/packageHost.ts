@@ -69,7 +69,8 @@ export function developmentPackageHost(
   id: string,
   kept: (() => Promise<{ readonly release: string | null } | null>) | null = null,
 ) {
-  const files = new Set<string>();
+  // The path each file is stored under, by what the script calls it.
+  const files = new Map<string, string>();
   // The release the host adopted last, whose files the script's references resolve to; `null` for the package itself.
   let release: ReleaseName | null = null;
   // Whether that is the one the page's kept session names, which the Playroom may refuse for good (`latest`).
@@ -89,7 +90,8 @@ export function developmentPackageHost(
     const adopt = () => {
       files.clear();
       if ("kind" in manifest && manifest.kind === "playable")
-        for (const file of [...manifest.images, ...manifest.media]) files.add(file.path);
+        for (const { path, file = path } of [...manifest.images, ...manifest.media])
+          files.set(path, file);
       release = name;
       keptAdopted = false;
     };
@@ -123,8 +125,10 @@ export function developmentPackageHost(
     storageScope: `development-package:${id}`,
     name: id,
     playerProfile: DEMO_PLAYER_PROFILE,
-    resolveAsset: (path: string): string | null =>
-      files.has(path) ? developmentPackageFileUrl(id, release, path) : null,
+    resolveAsset(path: string): string | null {
+      const file = files.get(path);
+      return file === undefined ? null : developmentPackageFileUrl(id, release, file);
+    },
     /** The release the host adopted last, which a session started now plays; `null` for the package itself. */
     release: (): ReleaseName | null => release,
     async openRelease(name: ReleaseName): Promise<Opened | null> {

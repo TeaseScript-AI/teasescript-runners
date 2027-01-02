@@ -35,6 +35,7 @@ The Playroom (`player/`) is outside `src/`: `player/README.md`.
   - `index.ts`, the authoring entry, which offers everything `playback.ts` does plus compiling, parsing and language
     tooling;
   - `compiler.ts` (`compileSource`, `compileProject`);
+  - `package-names.ts`, what a script calls each file that the host gives, read once at the start of a compile;
   - `lexer.ts` (`lex`), `parser.ts` (`parse`) and `semantic.ts`, the entries of their stages;
   - `language-tooling.ts`, the language tooling that `editor/` maps, with `language-tooling/`.
 - **The compiler's flow checks and the checks beside the passes:**

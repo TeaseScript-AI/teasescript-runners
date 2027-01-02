@@ -1,6 +1,6 @@
 import type { DeclaredName, Program } from "../ast.js";
 import { createDiagnostic, type Diagnostic, DiagnosticSeverity } from "../diagnostics.js";
-import { isLastingId, LASTING_ID_FORM_MESSAGE } from "../lasting-id.js";
+import { isLastingId, LASTING_ID_FORM_MESSAGE, lastingIdTwiceMessage } from "../lasting-id.js";
 import { sessionDeclarations } from "../project-globals.js";
 import type { ProjectProgram } from "../semantic.js";
 import type { SourceSpan } from "../source.js";
@@ -48,7 +48,8 @@ export function lastingIdFormErrors({ lastingIds }: Program): readonly Diagnosti
 
 /**
  * Reports each lasting ID of the project that has another form, stands where nothing is made that can have one, or is
- * that of a thing before it too. A file that `validate` leaves out gets no report, but the IDs in it are taken.
+ * that of a thing before it, or of a file or folder of the package, too. A file that `validate` leaves out gets no
+ * report, but the IDs in it are taken.
  */
 export function reportLastingIds(
   project: ProjectNames,
@@ -57,7 +58,9 @@ export function reportLastingIds(
 ): void {
   if (files.every(({ program }) => program.lastingIds.length === 0)) return;
   const things = thingsWithIds(files);
-  const taken = new Map<string, Thing & { readonly file: number }>();
+  // Each thing that has an ID, in the words of a message in a file.
+  const taken = new Map<string, (file: number) => string>();
+  for (const [id, [owner]] of project.packaged.owners) taken.set(id, () => `'${owner!.given}'`);
   for (const [file, { program }] of files.entries())
     for (const written of program.lastingIds) {
       const { name, id, span } = written;
@@ -76,13 +79,11 @@ export function reportLastingIds(
           `Leave '~${id}' out here and write '${name}'. A lasting ID stands only where a function, a speaker, a global or a variable at the top level of a file is made.`,
         );
       } else {
+        const words = (from: number) =>
+          `the ${thing.words} on ${project.where({ ...thing, file }, from)}`;
         const first = taken.get(id);
-        if (first === undefined) taken.set(id, { ...thing, file });
-        else
-          report(
-            "lastingIdTwice",
-            `The ${thing.words} has the same lasting ID as the ${first.words} on ${project.where(first, file)}. Each thing needs an ID of its own. Take '~${id}' out behind the name that is new.`,
-          );
+        if (first === undefined) taken.set(id, words);
+        else report("lastingIdTwice", lastingIdTwiceMessage(id, words(file), first(file)));
       }
     }
 }

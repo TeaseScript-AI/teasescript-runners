@@ -433,7 +433,7 @@ export function languageDiagnostics(document: LanguageDocument): readonly Langua
 
 /**
  * Compiles the files as one project, with the package images when given, and describes each file: `main.tease`
- * first, then the others by path. As in `languageDiagnostics`, no error tells a repair that takes a second compilation
+ * first, then the others by name. As in `languageDiagnostics`, no error tells a repair that takes a second compilation
  * to prove.
  */
 export function languageProjectOverview(
@@ -445,24 +445,26 @@ export function languageProjectOverview(
     options.images === undefined ? {} : { images: options.images },
   );
   const headers = new Map(result.files.map((file) => [file.path, file.header]));
+  // By the host's path. A project diagnostic may name one without a file, such as a missing main.tease, and a file that
+  // is not compiled has one.
+  const names = new Map(result.files.map(({ path, name }) => [path, name]));
   const diagnostics = new Map<string, LanguageDiagnostic[]>();
-  for (const { path, ...diagnostic } of result.diagnostics) {
+  for (const { path, name, ...diagnostic } of result.diagnostics) {
+    names.set(path, name);
     const list = diagnostics.get(path) ?? [];
     list.push(Object.freeze(diagnostic));
     diagnostics.set(path, list);
   }
-  // A project diagnostic may name a path without a file, such as a missing main.tease.
-  const paths = [...new Set([...files.map((file) => file.path), ...diagnostics.keys()])].sort(
-    compareProjectPaths,
-  );
   return Object.freeze(
-    paths.map((path) =>
-      Object.freeze({
-        path,
-        header: headers.get(path) ?? null,
-        diagnostics: Object.freeze(diagnostics.get(path) ?? []),
-      }),
-    ),
+    [...names]
+      .sort(([, left], [, right]) => compareProjectPaths(left, right))
+      .map(([path]) =>
+        Object.freeze({
+          path,
+          header: headers.get(path) ?? null,
+          diagnostics: Object.freeze(diagnostics.get(path) ?? []),
+        }),
+      ),
   );
 }
 
