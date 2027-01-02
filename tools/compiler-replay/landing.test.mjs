@@ -1442,13 +1442,15 @@ test("landing-read told that a change is to change nothing ends 0 where the repl
         "#1, #2: no difference expected, none found where it could be read in copies, set; no packages were read",
       ],
     );
-    // (a row compared aside that differs is a difference that no ledger can hold)
+    // (a row compared aside that differs is a difference that no ledger can hold, and a ledger is owed for it alone)
     const aside = { part: "copies", place: A, mode: "src-on", planEqual: false, asideEqual: true };
-    assert.deepEqual((await read([], both, { aside: [aside] })).slice(0, 4), [
+    const one = { "no-difference": ["#1"], notes: ["#2=/m.md"] };
+    assert.deepEqual((await read([], one, { aside: [aside] })).slice(0, 5), [
       1,
       "- no ledger can hold: aside copies g.mjs a 111111111111 src-on apart",
+      "- given no ledger: #2: read their ledgers by hand",
       "",
-      "#1, #2: no difference expected, but the remainder names some that no ledger holds",
+      "#1: no difference expected, but the remainder names some that no ledger holds",
     ]);
     for (const [options, why] of [
       [{ "no-difference": ["#7"] }, /#7: LIST holds no such change/u],
@@ -1688,8 +1690,8 @@ test("readOut finds a package in a packages ledger by its input whatever its lab
   assert.deepEqual(reading.items, [
     "in no packages ledger: packages: forward: answers: 2: bbb; eee",
   ]);
-  // (a package apart alike in several modes is one item, in evidence not whole too; the messages that its report counts
-  // stand below the remainder)
+  // (a package apart alike in several modes is one item, in evidence not whole too, and a ledger is owed for it alone;
+  // the messages that its report counts stand below the remainder)
   const modes = ["forward", "reversed", "forward, unshared", "reversed, unshared"];
   const at = [{ change: null, new: { "warning T": 2 }, gone: {}, reworded: {}, ended: [] }];
   const messages = {
@@ -1701,7 +1703,7 @@ test("readOut finds a package in a packages ledger by its input whatever its lab
   };
   const { items, lines } = readOut({
     replay: { ...replay, evidence: "p-evidence" },
-    changes: [],
+    changes: [1],
     digest: "d",
     jobs: [],
     batch: collectOf([], {}),
@@ -1726,6 +1728,7 @@ test("readOut finds a package in a packages ledger by its input whatever its lab
     "no ledger can hold: packages: packages: differs: package aaa: all 4 modes: answers",
     "in no packages ledger: packages: all 4 modes compile: diagnostics: 1: aaa",
     "in no packages ledger: packages: forward and reversed: answers: 1: bbb",
+    "given no ledger: #1: read their ledgers by hand",
   ]);
   const command = "node tools/compiler-replay.mjs apart-packages p-evidence --owner <owner>";
   assert.ok(lines.includes(command));
