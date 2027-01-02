@@ -88,10 +88,12 @@ writes code.
 
 ## What reads the source
 
-Some tests read source text, and some hold one part of the compiler against another (`COMPARING_TESTS`), so a change can
-fail a test it does not name; `check-changed` runs those of them that `tools/test-runner/source-reader-tests.mjs` lists
-and the change can fail (`--quick` names those it leaves out, with the command that runs them), and `test-uses.test.mjs` beside it fails a
-new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s header names. Read each of these, with the helpers it calls, before relying on it:
+Some tests read source text, and some hold one part of the compiler against another, or a table of their own against
+members listed at run time (both in `COMPARING_TESTS`), so a change can fail a test it does not name; `check-changed`
+runs those of them that `tools/test-runner/source-reader-tests.mjs` lists and the change can fail (`--quick` names those
+it leaves out, with the command that runs them), and `test-uses.test.mjs` beside it fails a new reader of source the
+list lacks, within the forms and exceptions `test-uses.mjs`'s header names. Read each of these, with the helpers it
+calls, before relying on it:
 
 - `tests/plan/handle-operations.test.ts` and `tests/compiler-javascript/names.test.ts`;
 - `tests/player/player-main-realm.test.ts`, with `tests/helpers/player/main-realm-graph.ts`;
@@ -109,6 +111,9 @@ new reader the list lacks, within the forms and exceptions `test-uses.mjs`'s hea
   code behind a call such as `player.prepareScript()` through its receiver's type: in `hostedScript.ts`, writing the
   session's signatures out locally hid `prepareScript` and `reportHostError` from the census and the two package
   preparation replies from the text check (#7477).
+- `tests/bridge/player-bridge-event-steps.test.ts`, whose table needs a row for each new op a session of generated code
+  admits (`player/engine-bridge/player-ops.ts`). Give a new table of a class's members a type over its `keyof`, as
+  `player-bridge-random.test.ts` does: the type check then names a missing one, and no list needs it.
 
 ## Review rounds you start
 

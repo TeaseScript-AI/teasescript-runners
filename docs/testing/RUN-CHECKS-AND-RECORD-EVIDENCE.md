@@ -38,7 +38,7 @@ its last line names what ran, failed and did not run. TypeScript compilation pre
 after all builds pass, as many files at once as
 `node --test` runs (one per core but one, the cores capped by the smallest cgroup CPU quota above it, in a queue job by
 its own scope's, and by `SX_CORES`, the queue's core hint for the job), fewer under the job's memory: as many as fit at 4 GiB plus 576 MiB a file in `SX_MEM_MIB` (the
-queue's reservation, in MiB) or the smallest visible cgroup limit, whichever is smaller, so the variable can lower the
+job's cap in the queue, in MiB) or the smallest visible cgroup limit, whichever is smaller, so the variable can lower the
 figure but never raise it above a cap the runner can see (`tools/test-runner/test-files-at-once.mjs`). A file that reports no test of
 its own, as one whose process ends before its tests report, fails the full suite and is named. Each command's output is printed together, including warnings. A failed command stops no
 other in its group, and its leftover process group is terminated. On SIGINT and SIGTERM, `run-parallel` stops its own

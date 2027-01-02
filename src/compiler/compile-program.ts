@@ -21,6 +21,7 @@ import {
   type StorageTypePlan,
 } from "../plan/model.js";
 import { freezeInstructionPlan } from "../plan/freeze.js";
+import { lastingIdOf } from "../lasting-id.js";
 import { MAIN_FILE_PATH } from "../project-paths.js";
 import { createSourceSpan } from "../source.js";
 import { sourceSpanToPlanLocation } from "../plan/source-location.js";
@@ -46,6 +47,7 @@ export { InstructionCompilationError } from "./errors.js";
 /** One validated file of a project, in plan order: `main.tease` first, then the others by path. */
 export interface StableProjectFile {
   readonly path: string;
+  readonly lastingId?: string;
   readonly program: Program;
   /** The files each glob target may pick, from semantic validation. */
   readonly picks?: ReadonlyMap<FileTarget, readonly string[]>;
@@ -100,10 +102,8 @@ export function compileStableProject(
   const globalIds = new Map<string, number>();
   const files: PlanFile[] = [];
   const destinations: PendingDestination[] = [];
-  for (const [
-    fileIndex,
-    { path, program, picks, missing, captures, tags },
-  ] of projectFiles.entries()) {
+  for (const [fileIndex, projectFile] of projectFiles.entries()) {
+    const { path, program, picks, missing, captures, tags } = projectFile;
     const declarations = program.statements.filter(
       (statement): statement is FunctionDeclaration => statement.kind === "functionDeclaration",
     );
@@ -125,7 +125,7 @@ export function compileStableProject(
     const startInstruction = instructions.length;
     if (fileIndex === 0)
       for (const { file, declaration } of sessionDeclarations(
-        projectFiles.map((projectFile) => projectFile.program),
+        projectFiles.map((file) => file.program),
       )) {
         // (an enum's data, which each use of it refers to)
         if (declaration.kind === "globalStatement" && declaration.ofEnum !== undefined) continue;
@@ -156,6 +156,7 @@ export function compileStableProject(
     for (const destination of compiler.destinations) destinations.push(destination);
     files.push({
       path,
+      ...lastingIdOf(projectFile),
       sourceSpan: sourceSpanToPlanLocation(program.span),
       startInstruction,
       entryInstruction,
@@ -195,6 +196,7 @@ export function compileStableProject(
     files,
     images: images.map((image) => ({
       path: image.path,
+      ...lastingIdOf(image),
       tags: image.tags.map((tag) => ({ name: tag.name, value: tag.value })),
     })),
     release: releaseOf(projectFiles),

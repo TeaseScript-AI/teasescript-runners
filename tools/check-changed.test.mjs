@@ -568,26 +568,13 @@ test("--quick's baseline-inputs line says the list is current and which changed 
 });
 
 test("--quick starts its checks in order, no more at once than the shared step gate allows; a cap it cannot read is a run that cannot run, before any check or --fix (#7280)", () => {
-  // (the fixtures' environment leaves out the marker of a queue job that runs these tests)
-  const seen = runSync(
-    process.execPath,
-    [
-      "--input-type=module",
-      "-e",
-      `const { environment } = await import(${JSON.stringify(pathToFileURL(join(import.meta.dirname, "check-changed-test-support.mjs")).href)}); process.stdout.write(String(environment.SX_MEM_BOUND));`,
-    ],
-    { encoding: "utf8", env: { ...process.env, SX_MEM_BOUND: join(runTmp, "job-marker") } },
-  );
-  assert.equal(seen.stdout, "undefined", seen.stderr);
   const { directory } = repository({ passing: true, changed: "tools/b.mjs" });
   try {
-    // (doc links waits up to a second for readme paths, the check after it, to start beside it, and names the queue's
-    // memory marker where it sees one)
+    // (doc links waits up to a second for readme paths, the check after it, to start beside it)
     const record = 'import { appendFileSync, existsSync, writeFileSync } from "node:fs";\n';
     writeFileSync(
       join(directory, "tools/repository-checks/doc-links.mjs"),
       `${record}appendFileSync(process.env.EVENTS, "doc-links-start\\n");\n` +
-        'if (process.env.SX_MEM_BOUND) appendFileSync(process.env.EVENTS, "doc-links sees SX_MEM_BOUND\\n");\n' +
         "const until = performance.now() + 1000;\n" +
         "while (!existsSync(process.env.EVENTS + '.readme') && performance.now() < until)\n" +
         "  await new Promise((resolve) => setTimeout(resolve, 10));\n" +
@@ -602,13 +589,7 @@ test("--quick starts its checks in order, no more at once than the shared step g
     const run = runSync(process.execPath, [tool, "--quick", "--base", "main"], {
       cwd: directory,
       encoding: "utf8",
-      env: {
-        ...environment,
-        VERIFY_SERIAL: "0",
-        VERIFY_AT_ONCE: "1",
-        EVENTS: events,
-        SX_MEM_BOUND: `${events}.marker`,
-      },
+      env: { ...environment, VERIFY_SERIAL: "0", VERIFY_AT_ONCE: "1", EVENTS: events },
     });
     assert.equal(run.status, 0, run.stdout + run.stderr);
     assert.deepEqual(readFileSync(events, "utf8").trim().split("\n"), [
@@ -802,7 +783,7 @@ test("--quick prints a line per check, skipped ones with why, and a summary; a f
     );
     assert.match(
       core.stdout,
-      /^FAIL own lint checks\n {2}comment-declarations expression-kinds waiting-overrides$/mu,
+      /^FAIL own lint checks\n {2}comment-declarations plan-kinds waiting-overrides$/mu,
     );
     assert.match(core.stdout, /^ok tsc /mu);
     assert.match(core.stdout, /^ok test:families /mu);

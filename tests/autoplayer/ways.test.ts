@@ -85,6 +85,17 @@ async function played(
   return { script, report, wrong: wrongWays(report, script, sources, plays), plays };
 }
 
+test("a file with a lasting ID in its name is read by the name a script calls it", async () => {
+  const folder = mkdtempSync(join(root, "named-"));
+  writeFileSync(join(folder, "main.tease"), 'call "corner.tease"\nexit\n');
+  writeFileSync(join(folder, "corner~9c2ex.tease"), 'say "In the corner."\nend\n');
+  const { wording } = await loadScript(folder, join(root, "cache"));
+  assert.equal(wording.part("corner.tease", 4, 20), '"In the corner."');
+  // A second file of that name is an error, also one that cannot be read.
+  writeFileSync(join(folder, "corner.tease"), new Uint8Array([0xff]));
+  await assert.rejects(loadScript(folder, join(root, "cache")), /TSC009 corner\.tease/u);
+});
+
 /**
  * The report of the first play of `lines` that finds something: a watch looks only now and then, so luck decides. The
  * checker accepts it.
@@ -374,13 +385,10 @@ test("knows an answer and a card again where they moved, and takes no look-alike
   ];
   const toys = (names: string) => [
     `let names = [${names}]`,
-    'let picks = askBooleans "Which?", texts: names, prefill: [false, false]',
+    'let picks = askChoices names, message: "Which?"',
     'let toy = ""',
-    "if picks[0] and not picks[1] {",
-    "  toy = names[0]",
-    "}",
-    "if picks[1] and not picks[0] {",
-    "  toy = names[1]",
+    "if picks.length == 1 {",
+    "  toy = picks[0]",
     "}",
   ];
   const start = (ready: boolean) => [

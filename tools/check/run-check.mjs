@@ -25,7 +25,6 @@
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { listedSteps, runSteps, summaryLine } from "./run-parallel.mjs";
-import { stepEnv } from "./steps-at-once.mjs";
 import { PENDING } from "../test-runner/queue-pending.mjs";
 
 /**
@@ -67,7 +66,7 @@ async function main() {
       // (its output relayed, so the part ends when every process writing it has: the last line then comes after it)
       running = spawn(command, args, {
         stdio: ["inherit", "pipe", "pipe"],
-        env: stepEnv(env),
+        env,
         shell: process.platform === "win32" && command === pnpm,
       });
       running.stdout.pipe(process.stdout, { end: false });

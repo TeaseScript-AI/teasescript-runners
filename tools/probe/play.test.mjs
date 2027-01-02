@@ -199,7 +199,8 @@ test("an object given to a form is told as its answers field by field, with what
   const choice = (...texts) => takenHere({ ui: { kind: "choice", options: named(texts) } });
   assert.equal(choice(..."abcdefgh"), '; taken here: "a", "b", "c", "d", "e", "f", and 2 more');
   assert.equal(choice("Yes", "No", "No"), '; taken here: "Yes"');
-  assert.equal(takenHere({ ui: { kind: "popup" } }), '; taken here: {"kind": "activate"}');
+  assert.equal(takenHere({ ui: { kind: "popup", buttonText: "OK" } }), '; taken here: "OK"');
+  assert.equal(takenHere({ ui: { kind: "export" } }), '; taken here: {"kind": "close"}');
   assert.equal(takenHere({ kind: "lock" }), "");
 });
 

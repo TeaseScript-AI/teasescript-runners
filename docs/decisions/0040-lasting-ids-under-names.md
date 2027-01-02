@@ -1,6 +1,6 @@
 # ADR 0040: Things are kept by a lasting ID, and the name is an alias
 
-**Status:** Accepted; not built
+**Status:** Accepted; partly built
 **Decision source:** the owner's decisions of 30 December 2026, given to their assistant: the rule (about 14:17Z and
 14:23Z; comment **198880** on #9457), and that it is built now and broadly (about 18:44Z; comment **199642** on #9512),
 and that it is a fundamental rule for the whole platform (about 18:54Z and 19:00Z), and how a tag is chosen, made and
@@ -8,8 +8,11 @@ renamed (19:55Z to 20:06Z). Dutch in quotation marks is their
 own wording (speech to text); the English after it is this record's rendering. *(Told)* marks what their assistant told
 or showed them, and *(Record)* what this record adds.
 
-Not built: #9513 (the ID in the text, read by the compiler) and #9512 (what a save, a file and a folder are found by).
-No issue builds it yet for tags, for the things a player has or for their settings.
+Built: the compiler reads an ID behind a name in the text (#9513;
+[V30 §14](../specifications/accepted-syntaxes-v30.md#lasting-ids)) and in the name of a file or folder (#9806;
+[V30 §29](../specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)). Not built: an ID in a storage key
+(#9513) and #9512 (what a save, a file and a folder are found by). No issue builds it yet for tags, for the things a
+player has or for their settings.
 
 ## Context
 

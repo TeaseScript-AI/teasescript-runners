@@ -71,6 +71,7 @@ import {
   sayOperands,
   mediaHandlerBlocks,
   mediaOperands,
+  permanentButtonOperands,
   showButtonOptions,
   timerOperands,
 } from "./expression-children.js";
@@ -81,7 +82,7 @@ import type { ProjectImageFile } from "./image-catalog.js";
 import { lex, type LexResult } from "./lexer.js";
 import { MESSAGE_PRESENTATION_OPTIONS } from "./message-presentation.js";
 import { parse, type CommandComma, type ParseResult, type StatementRange } from "./parser.js";
-import { askOptionNames, requiredAskOptionNames } from "./ask-options.js";
+import { askOptionNames, isChoiceAsk, requiredAskOptionNames } from "./ask-options.js";
 import {
   EXPORT_TEXT_OPTIONS,
   IMPORT_TEXT_OPTIONS,
@@ -93,6 +94,7 @@ import { MEDIA_ARGUMENTS } from "./parser/media.js";
 import { TIMER_ARGUMENTS, TIMER_DISPLAYS } from "./parser/timers.js";
 import { compareProjectPaths, MAIN_FILE_PATH } from "./project-paths.js";
 import {
+  ASK_NAMES,
   COMMANDS,
   commandFacts,
   isAsk,
@@ -243,11 +245,12 @@ const VALUE_COMPLETIONS: Readonly<
   askDateTime: "Compact date and time input expression",
   askPassword: "Compact password input expression",
   askForm: "Compact form expression",
-  askBooleans: "Compact expression of several yes-or-no choices",
   askChoice: "Compact choice expression",
+  askChoices: "Compact expression of several choices at once",
 };
 
 const ASK_HEAD = "[as speaker] [bubble(options)|prose(options)] [question]";
+const CHOICE_BUTTONS = "[value:] option, [value:] option, ...";
 
 const BUBBLE_OPTIONS: readonly string[] = MESSAGE_PRESENTATION_OPTIONS.bubble;
 /** The options of the modes of a message, for the help of `say`. */
@@ -305,17 +308,17 @@ const HELP: Readonly<Record<CompactCommand, LanguageContextHelp>> = Object.freez
     "Asks for several values at once and returns them when the player submits. The fields option is an object or a dict of fields, each a starting value or a descriptor. The submit and cancel options give the texts of their buttons, and with cancel the form returns null when cancelled. An optional outro is said after the descriptions of the fields, and timeout with onTimeout gives the form a time limit. The question may also be written as message.",
     ASK_HEAD,
   ),
-  askBooleans: help(
-    "askBooleans",
-    "Shows one toggle per text and returns their states in the same order. The texts and prefill lists have the same length, and with cancel it returns null when cancelled. The question may also be written as message.",
-    ASK_HEAD,
-    "booleans",
-  ),
   askChoice: help(
     "askChoice",
     "Waits for one choice and returns the selected button's value. With only a question, as askChoice \"Ready?\", the buttons are Yes and No, which return true and false. Else each option is a button: the value written before ':' is its value, or else the option itself with its own type. A list option gives one button per element, and a set one per member; an element may be a { value?, text, background? } object. The asking speaker says the optional message in the chat before the buttons open; it may also stand before the options. An optional prefill after the options preselects the button that returns its value.",
-    "[as speaker] [bubble(options)|prose(options)] [question | list | [value:] option, [value:] option, ...]",
+    `[as speaker] [bubble(options)|prose(options)] [question | list | ${CHOICE_BUTTONS}]`,
     "value",
+  ),
+  askChoices: help(
+    "askChoices",
+    'Lets the player check any number of buttons, or none, and returns the list of the checked buttons\' values when they press Continue. Its options are written as those of askChoice; one button stands in a list, as in askChoices ["Rope"]. The asking speaker says the optional message in the chat before the buttons open; it may also stand before the options. An optional prefill after the options is a list of the values whose buttons are checked at first.',
+    `[as speaker] [bubble(options)|prose(options)] list | ${CHOICE_BUTTONS}`,
+    "values",
   ),
   say: Object.freeze({
     command: "say" as const,
@@ -390,7 +393,7 @@ const COMMAND_HELP: Readonly<Record<OtherCommand, CommandHelp>> = Object.freeze(
   ),
   showPermanentButton: commandHelp(
     "showPermanentButton",
-    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit. With priorityInterrupt: true its block also interrupts a running block that lacks it.",
+    "Shows a button that stays while the script continues, and returns its handle. The block runs when the button is clicked, and background colours it. With persist: true the button stays when its file is left by goto or end, and every permanent button disappears on exit. With priorityInterrupt: true its block also interrupts a running block that lacks it.",
     `showPermanentButton text${optionalOptions(PERMANENT_BUTTON_OPTIONS)} { ... }`,
     ["text", ...PERMANENT_BUTTON_OPTIONS],
   ),
@@ -430,7 +433,7 @@ export function languageDiagnostics(document: LanguageDocument): readonly Langua
 
 /**
  * Compiles the files as one project, with the package images when given, and describes each file: `main.tease`
- * first, then the others by path. As in `languageDiagnostics`, no error tells a repair that takes a second compilation
+ * first, then the others by name. As in `languageDiagnostics`, no error tells a repair that takes a second compilation
  * to prove.
  */
 export function languageProjectOverview(
@@ -442,24 +445,26 @@ export function languageProjectOverview(
     options.images === undefined ? {} : { images: options.images },
   );
   const headers = new Map(result.files.map((file) => [file.path, file.header]));
+  // By the host's path. A project diagnostic may name one without a file, such as a missing main.tease, and a file that
+  // is not compiled has one.
+  const names = new Map(result.files.map(({ path, name }) => [path, name]));
   const diagnostics = new Map<string, LanguageDiagnostic[]>();
-  for (const { path, ...diagnostic } of result.diagnostics) {
+  for (const { path, name, ...diagnostic } of result.diagnostics) {
+    names.set(path, name);
     const list = diagnostics.get(path) ?? [];
     list.push(Object.freeze(diagnostic));
     diagnostics.set(path, list);
   }
-  // A project diagnostic may name a path without a file, such as a missing main.tease.
-  const paths = [...new Set([...files.map((file) => file.path), ...diagnostics.keys()])].sort(
-    compareProjectPaths,
-  );
   return Object.freeze(
-    paths.map((path) =>
-      Object.freeze({
-        path,
-        header: headers.get(path) ?? null,
-        diagnostics: Object.freeze(diagnostics.get(path) ?? []),
-      }),
-    ),
+    [...names]
+      .sort(([, left], [, right]) => compareProjectPaths(left, right))
+      .map(([path]) =>
+        Object.freeze({
+          path,
+          header: headers.get(path) ?? null,
+          diagnostics: Object.freeze(diagnostics.get(path) ?? []),
+        }),
+      ),
   );
 }
 
@@ -737,16 +742,6 @@ function isCompactCommand(name: string): name is CompactCommand {
 /** Whether `name` is an ask under its current name. */
 function isCurrentAsk(name: string): name is Ask {
   return isAsk(name) && commandFacts(name)?.renamed === undefined;
-}
-
-/** The ask of an interaction kind. */
-function askCommand(kind: InteractionExpression["interactionKind"]): Ask {
-  // (`boolean`, the default yes/no buttons, is an `askChoice` too)
-  const own = kind === "boolean" ? "choice" : kind;
-  // EVIDENCE: invariant: `COMMANDS` holds an ask under its current name for every interaction kind, which a test checks.
-  return Object.keys(COMMANDS).find(
-    (name) => isCurrentAsk(name) && COMMANDS[name].interaction === own,
-  ) as Ask;
 }
 
 const protectedNames: ReadonlySet<string> = new Set(TEASESCRIPT_PROTECTED_NAMES);
@@ -1346,7 +1341,7 @@ function locateCompactCommand(document: LanguageDocument, offset: number): Compa
     },
     interaction(node) {
       if (!containsOffset(node.span, offset)) return;
-      best = { command: askCommand(node.interactionKind), range: node.commandSpan };
+      best = { command: ASK_NAMES[node.interactionKind], range: node.commandSpan };
     },
     say(node) {
       if (!containsOffset(node.span, offset)) return;
@@ -1606,7 +1601,11 @@ function help(
 function signatureParameters(command: CompactCommand): readonly string[] {
   if (command === "say") return Object.freeze(["speaker", "skip policy", "text", "pacing"]);
   const first =
-    command === "showButton" ? "label" : command === "askChoice" ? "options" : "question";
+    command === "showButton"
+      ? "label"
+      : isChoiceAsk(COMMANDS[command].interaction)
+        ? "options"
+        : "question";
   return Object.freeze(["speaker", first, ...namedOptions(command)]);
 }
 
@@ -1877,7 +1876,8 @@ function visitTimer(timer: TimerParts, children: VisitItem[]): void {
 }
 
 function visitPermanentButton(button: ShowPermanentButtonParts, children: VisitItem[]): void {
-  children.push({ kind: "expression", node: button.text });
+  for (const operand of permanentButtonOperands(button))
+    children.push({ kind: "expression", node: operand });
   for (const child of button.handler.statements) children.push({ kind: "statement", node: child });
 }
 

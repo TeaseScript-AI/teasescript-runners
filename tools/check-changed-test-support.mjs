@@ -300,10 +300,8 @@ const pnpm = (process.env.PATH ?? "")
   .find((file) => existsSync(file));
 mkdirSync(join(runTmp, "pnpm-bin"));
 if (pnpm !== undefined) symlinkSync(pnpm, join(runTmp, "pnpm-bin", "pnpm"));
-// (without the queue's memory marker, `SX_MEM_BOUND`: a fixture's run does not answer for the job running these tests)
-const { SX_MEM_BOUND: _marker, ...outside } = process.env;
 export const environment = {
-  ...outside,
+  ...process.env,
   TMPDIR: runTmp,
   PATH: `${join(runTmp, "pnpm-bin")}:${dirname(process.execPath)}:/usr/bin:/bin`,
 };

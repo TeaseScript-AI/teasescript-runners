@@ -24,7 +24,7 @@ import type {
   TagQueryExpression,
   TimerParts,
 } from "./ast.js";
-import { choiceTookDefaultFix } from "./ask-options.js";
+import { choiceTookDefaultFix, isChoiceAsk, type ChoiceAsk } from "./ask-options.js";
 import { isAskImageCall, isLockCall, isTakePhotoCall } from "./capture-call.js";
 import { compileChild, runCompileTask, type CompileTask } from "./compile-continuation.js";
 import type { Diagnostic } from "./diagnostics.js";
@@ -38,6 +38,7 @@ import {
   mediaHandlerBlocks,
   mediaOperands,
   sayOperands,
+  permanentButtonOperands,
   showButtonOptions,
   staticText,
   tagQueryOperands,
@@ -45,6 +46,7 @@ import {
   unwrap,
 } from "./expression-children.js";
 import {
+  ASK_NAMES,
   COMMANDS,
   CORE_RUNTIME_BUILTINS,
   FOREIGN_FORMS,
@@ -62,6 +64,7 @@ import { changesElements, isCalledProperty, reordersList } from "./list-methods.
 import { NameIndex } from "./nearest-name.js";
 import { duplicateEntryMessage } from "./object-properties.js";
 import { noteSharing, rootName, type Sharing } from "./operation-checks.js";
+import { type NamedUnreadable, type PackageNames, readPackage } from "./package-names.js";
 import { isPathGlob, MAIN_FILE_PATH, type UnreadablePackageFile } from "./project-paths.js";
 import type { StatementFlow } from "./reachability.js";
 import { canonicalRegexFlags, compileRegex, regexFlagProblem } from "./regex.js";
@@ -85,6 +88,14 @@ import {
 import { bindEnums, withConstants } from "./semantic/enum-data.js";
 import { reportLastingIds } from "./semantic/lasting-ids.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
+import {
+  checkPictureStore,
+  type PathOperand,
+  type PictureStore,
+  pictureStoreErrors,
+  reportPathIds,
+  writtenPathSites,
+} from "./semantic/path-ids.js";
 import { versionFault } from "./semantic/header-version.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
 import { openUrlMessage } from "./semantic/open-url.js";
@@ -102,6 +113,7 @@ import { validateStartValue } from "./semantic/start-values.js";
 import {
   computedTargetFiles,
   reportUnreadableFiles,
+  reportWrittenPath,
   taggedCandidates,
   validateScriptReference,
   validateTransferTarget,
@@ -155,7 +167,7 @@ export function validateSemantics(
   });
 }
 
-/** The name checks of one file; the transfer and initialization checks wait for the flow of the type check. */
+/** The name checks of one file; its last three wait for what the type check finds. */
 export interface FileSemanticResult {
   readonly diagnostics: readonly Diagnostic[];
   /** The file as the later stages read it: the nodes that the other results name, with its uses of enums bound. */
@@ -167,7 +179,7 @@ export interface FileSemanticResult {
   /** The missing scenes of the whole project, with every place that leads to them (see `reportMissingScenes`). */
   readonly missingScenes: readonly MissingScene[];
   /** The files the host could not load that a path or glob written out in the file names (see `reportUnreadableFiles`). */
-  readonly unreadableNamed: ReadonlySet<string>;
+  readonly unreadableNamed: ReadonlySet<NamedUnreadable>;
   /** The files each `goto tagged` or `call tagged` may pick, by the tags of their headers (see `taggedCandidates`). */
   readonly taggedPicks: ReadonlyMap<Statement, readonly string[]>;
   /** How each `call` of a file names it, for the check of the running file that follows the plan. */
@@ -199,6 +211,13 @@ export interface FileSemanticResult {
   readonly speakers: ReadonlyMap<Identifier, string>;
   /** Checks the uses of top-level variables after labels that a goto may reach before their `let` ran. */
   checkInitialization(flow: StatementFlow): readonly Diagnostic[];
+  /**
+   * The errors at a picture's path with a lasting ID that the file stores into a speaker through more than its name, as
+   * `isSpeakerStore` says of the target once the types are known.
+   */
+  checkPictureStores(
+    isSpeakerStore: (target: PropertyAccessExpression) => boolean,
+  ): readonly Diagnostic[];
 }
 
 /**
@@ -231,18 +250,20 @@ export interface ProjectProgram {
  * Validates the names of a project's files together. Globals, global functions, and speakers belong to the whole
  * project (ADR 0022 §3, §6); every other name belongs to its file. `validate` selects the files whose statements are
  * validated; the others only contribute their project names, for example while they have syntax errors. `onFile` hears
- * of each file before it is validated.
+ * of each file before it is validated. `packaged` has the names of the package's files, and the lasting IDs in them.
  */
 export function validateProjectSemantics(
   files: readonly ProjectProgram[],
   options: SemanticValidationOptions = {},
   validate: (file: number) => boolean = () => true,
   onFile: (file: number) => void = () => {},
+  packaged: PackageNames = readPackage([], options).names,
 ): readonly FileSemanticResult[] {
   const bound = files.map(({ program }, index) => bindEnums(program, index));
   const project = new ProjectNames(
     files.map((file, index) => ({ ...file, program: bound[index]!.program })),
     options,
+    packaged,
   );
   reportLastingIds(project, files, validate);
   const validators = bound.map((file, index) => {
@@ -265,7 +286,7 @@ export function validateProjectSemantics(
       picks: validators[index]?.picks ?? new Map<FileTarget, readonly string[]>(),
       missing: validators[index]?.missing ?? new Map<FileTarget, PlanMissing>(),
       missingScenes,
-      unreadableNamed: validators[index]?.unreadableNamed ?? new Set<string>(),
+      unreadableNamed: validators[index]?.unreadableNamed ?? new Set<NamedUnreadable>(),
       taggedPicks: validators[index]?.taggedPicks ?? new Map<Statement, readonly string[]>(),
       fileCalls: validators[index]?.fileCalls ?? new Map<Statement, FileCallTarget>(),
       targetFiles: () => validators[index]?.targetFiles() ?? new Map<Statement, TargetFiles>(),
@@ -278,6 +299,8 @@ export function validateProjectSemantics(
       speakers: validators[index]?.speakers ?? new Map<Identifier, string>(),
       checkInitialization: (flow: StatementFlow) =>
         validators[index]?.checkInitialization(bound[index]!.program, flow) ?? [],
+      checkPictureStores: (isSpeakerStore: (target: PropertyAccessExpression) => boolean) =>
+        pictureStoreErrors(packaged, validators[index]?.pictureStores ?? [], isSpeakerStore),
     }),
   );
 }
@@ -370,8 +393,8 @@ export class SemanticValidator {
   readonly #sayStatementValues = new WeakSet<Expression>();
   /** The questions of asks, whose call of an unknown `prose` or `bubble` is a mode written with its question. */
   readonly #askQuestions = new WeakSet<Expression>();
-  /** The options of `askChoice`, whose call of an unknown `prose` or `bubble` is a mode before its parentheses. */
-  readonly #choiceOptions = new WeakSet<Expression>();
+  /** The options of choice asks, each with its ask: a call of an unknown `prose` there is a mode before parentheses. */
+  readonly #choiceOptions = new WeakMap<Expression, ChoiceAsk>();
   /** The names called in parentheses, as in `(x)()`, which no declaration makes right. */
   readonly #groupedCallees = new WeakSet<Expression>();
   /** The expressions that `refuse` reported. */
@@ -428,7 +451,7 @@ export class SemanticValidator {
   readonly missing = new Map<FileTarget, MissingTarget>();
 
   /** The files the host could not load that a path or glob written out in this file names. */
-  readonly unreadableNamed = new Set<string>();
+  readonly unreadableNamed = new Set<NamedUnreadable>();
 
   public validate(program: Program): void {
     // The configuration belongs to the project, so its problems are reported once, in main.tease.
@@ -680,12 +703,13 @@ export class SemanticValidator {
     if (timer.handler !== null) this.#pendHandler(timer.handler, "timer", null, scope);
   }
 
-  /** The button text is checked like any shown text; the click action runs later, like a timer expiry block. */
+  /** The click action runs later, like a timer expiry block. */
   *#validatePermanentButtonTask(
     button: ShowPermanentButtonParts,
     scope: SemanticScope,
   ): CompileTask<void> {
-    yield* compileChild(this.#validateExpressionTask(button.text, scope, null));
+    for (const operand of permanentButtonOperands(button))
+      yield* compileChild(this.#validateExpressionTask(operand, scope, null));
     this.#pendHandler(button.handler, "button", null, scope);
   }
 
@@ -700,7 +724,7 @@ export class SemanticValidator {
     for (const operand of mediaOperands(media)) {
       yield* compileChild(this.#validateExpressionTask(operand, scope, null));
     }
-    this.#reportUnreadableMedia(media.file);
+    this.#checkMediaFile(media.file, writtenPathSites.play(media.file));
     if (!media.async && valuePosition) {
       this.report(
         semanticCode.invalidMediaForm,
@@ -807,6 +831,8 @@ export class SemanticValidator {
             statement,
             declared ? statement.name.name : null,
           );
+          const picture = writtenPathSites.speakerBlock(property);
+          if (picture !== undefined) reportPathIds(this, picture, true);
         }
         return;
       }
@@ -845,7 +871,7 @@ export class SemanticValidator {
         return;
       case "showImageStatement":
         this.validateExpression(statement.image, scope, null);
-        this.#reportUnreadableMedia(statement.image);
+        this.#checkMediaFile(statement.image, writtenPathSites.showImage(statement.image));
         return;
       case "hideImageStatement":
       case "showCameraStatement":
@@ -874,6 +900,7 @@ export class SemanticValidator {
       case "assignmentStatement":
         this.#validateAssignmentTarget(statement.target, scope);
         this.validateExpression(statement.value, scope, null);
+        checkPictureStore(this, statement, scope);
         return;
       case "expressionStatement":
         this.validateExpression(statement.expression, scope, null);
@@ -1039,15 +1066,19 @@ export class SemanticValidator {
    * A media or image file written out names it, not a glob. One known only when the script runs may be any file, or one
    * that a text with `${...}` allows, but a tagged pick picks an image the host loaded.
    */
-  #reportUnreadableMedia(file: Expression): void {
-    const path = staticText(file);
-    if (path !== undefined) reportUnreadableFiles(this, path, file.span, false);
-    else if (unwrap(file).kind !== "tagQueryExpression")
+  #checkMediaFile(file: Expression, written: PathOperand | undefined): void {
+    if (written !== undefined) {
+      reportUnreadableFiles(this, written.path, written.span, false);
+      reportPathIds(this, written);
+    } else if (unwrap(file).kind !== "tagQueryExpression")
       this.project.referMedia(interpolatedTexts(file) ?? null);
   }
 
   /** The files that each `goto tagged` or `call tagged` may pick, by its tag tests and literal tag lists. */
   readonly taggedPicks = new Map<Statement, readonly string[]>();
+
+  /** The stores that `checkPictureStores` judges. */
+  readonly pictureStores: PictureStore[] = [];
 
   /** How each `call` of a file names it (see `FileSemanticResult.fileCalls`). */
   readonly fileCalls = new Map<Statement, FileCallTarget>();
@@ -1329,9 +1360,11 @@ export class SemanticValidator {
         return;
       case "interactionExpression": {
         const contextualSpeaker = this.#contextualSpeaker(expression.speaker, scope);
-        if (expression.question !== null && expression.interactionKind !== "choice")
-          this.#askQuestions.add(expression.question);
-        for (const { expression: option } of expression.options) this.#choiceOptions.add(option);
+        const { interactionKind: kind } = expression;
+        if (isChoiceAsk(kind))
+          for (const { expression: option } of expression.options)
+            this.#choiceOptions.set(option, kind);
+        else if (expression.question !== null) this.#askQuestions.add(expression.question);
         for (const operand of askOperands(expression))
           yield* compileChild(this.#validateExpressionTask(operand, scope, contextualSpeaker));
         return;
@@ -1614,6 +1647,7 @@ export class SemanticValidator {
             !this.#reportForeignName(name, expression.callee.span, true)
           ) {
             const fileHelp = fileNameHelp(this, "function", name);
+            const choice = this.#choiceOptions.get(expression);
             // A statement reads `say unskippable("Hi")` as a call, as before parentheses could hold a value's text, and an
             // ask reads `askText prose("Name?")` as a question that calls `prose`, as `say` does.
             const hint =
@@ -1622,8 +1656,8 @@ export class SemanticValidator {
                 ? ` To say a message ${name}, write its text without parentheses, as in 'say ${name} "Hi"'. Only a say used as a value, as behind a '=', takes its text in parentheses, as in 'say ${name} ("Hi", instant)'.`
                 : this.#askQuestions.has(expression) && (name === "bubble" || name === "prose")
                   ? ` To show the question as ${name}, write the question after '${name}' without parentheses around it, as in '${name} "Name?"', or give '${name}' its own parentheses first, as in '${name}() ("Name?")'.`
-                  : this.#choiceOptions.has(expression) && (name === "bubble" || name === "prose")
-                    ? ` To show the question as ${name}, give '${name}' its own parentheses first, as in 'askChoice ${name}() ("Soft", "Hard", message: "How?")'.`
+                  : choice !== undefined && (name === "bubble" || name === "prose")
+                    ? ` To show the question as ${name}, give '${name}' its own parentheses first, as in '${ASK_NAMES[choice]} ${name}() ("Soft", "Hard", message: "How?")'.`
                     : this.#inSessionDeclaration
                       ? ""
                       : functionQuestion(name, scope, this.#builtins) +
@@ -1739,16 +1773,17 @@ export class SemanticValidator {
       case "sayExpression":
         yield* compileChild(this.#validateSayTask(expression, scope, false));
         return;
-      case "tagQueryExpression":
+      case "tagQueryExpression": {
         for (const operand of tagQueryOperands(expression)) {
           yield* compileChild(this.#validateExpressionTask(operand, scope, contextualSpeaker));
         }
-        if (expression.from !== null)
-          reportUnreadableFiles(this, expression.from.pattern, expression.from.span);
+        const from = writtenPathSites.from(expression);
+        if (from !== undefined) reportWrittenPath(this, from);
         // `findScripts(...)` makes references to the files it may list.
         if (expression.catalog === "scripts" && expression.select === "list")
           this.project.refer(taggedCandidates(this, expression));
         return;
+      }
     }
     expression satisfies never;
   }

@@ -193,7 +193,7 @@ const MODE_FORMS = [
   'let m = say _ ("a", instant)',
   'let r = askText _ "Q?"',
   'let r = askForm _ ("Q?", fields: { n: { type: "text" } })',
-  'let r = askBooleans _ "Q?", texts: ["a", "b"], prefill: [true, false]',
+  'let r = askChoices _ "a", "b", message: "Q?"',
   'let r = askImage _ ("Q?")',
 ];
 

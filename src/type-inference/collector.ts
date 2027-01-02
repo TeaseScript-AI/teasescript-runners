@@ -24,6 +24,7 @@ import {
   handlerBlocks,
   mediaOperands,
   sayOperands,
+  permanentButtonOperands,
   showButtonOptions,
   statementExpressions,
   staticText,
@@ -1260,12 +1261,14 @@ class Collector {
       case "showCameraExpression":
         return this.#operation({ family: "camera", name: "showCamera" }, null, [], [], expression);
       case "showPermanentButtonExpression": {
-        const text = yield* compileChild(this.#expression(expression.text, scope));
+        const operands: PlaceId[] = [];
+        for (const operand of permanentButtonOperands(expression))
+          operands.push(yield* compileChild(this.#expression(operand, scope)));
         this.#pendHandlers(expression, scope);
         return this.#operation(
           { family: "showButton", name: "showPermanentButton" },
           null,
-          [text],
+          operands,
           [],
           expression,
         );
@@ -1527,7 +1530,7 @@ class Collector {
   }
 
   *#interaction(expression: InteractionExpression, scope: Scope): CompileTask<PlaceId> {
-    // (the buttons of `askChoice` by position, each the value of its expression: a label written before `:` is
+    // (the buttons of a choice ask by position, each the value of its expression: a label written before `:` is
     // evidence, not source; every other part by its name)
     const named: NamedPlace[] = [];
     const options: PlaceId[] = [];

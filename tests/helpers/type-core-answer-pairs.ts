@@ -93,7 +93,14 @@ export const RECORD_KEYS = {
     optional: {},
   },
   diagnostic: {
-    written: { path: "text", severity: "text", code: "text", message: "text", span: "record" },
+    written: {
+      path: "text",
+      name: "text",
+      severity: "text",
+      code: "text",
+      message: "text",
+      span: "record",
+    },
     // (the gate a warning records where the route plans past it, #5691)
     optional: { runCheck: "record" },
   },

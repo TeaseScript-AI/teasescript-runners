@@ -1,4 +1,4 @@
-// The asks on the candidate route (#2488's step 1d): each ask but `askBooleans` and `askForm`, its answer stored into
+// The asks on the candidate route (#2488's step 1d): each ask but `askForm`, its answer stored into
 // typed places and run with the player's answers as today's compiler runs it, `as` each speaker, the prefills, choices
 // and forms the route refuses, and the order an ask refuses a request in, the derived oracle's too.
 
@@ -61,7 +61,7 @@ function prefillRefusal(source: string): string {
     : `this ask: ${ask}`;
 }
 
-/** Each ask but `askForm` and `askBooleans` and the type of its answer. */
+/** Each ask but `askForm` and the type of its answer. */
 const ANSWERS: readonly (readonly [string, string])[] = [
   ['askText("q")', "string"],
   ['askNumber("q")', "number"],
@@ -73,6 +73,7 @@ const ANSWERS: readonly (readonly [string, string])[] = [
   ['askChoice("q")', "boolean"],
   ["askChoice 1, 2", "integer"],
   ['askChoice "a", "b"', "string"],
+  ["askChoices 1, 2", "integer[]"],
 ];
 
 test("each ask's answer stored into a typed place runs as today's: its type, optional, through a later typed let", () => {
@@ -85,7 +86,8 @@ test("each ask's answer stored into a typed place runs as today's: its type, opt
     const fits = (value: SerializableRuntimeValue): boolean =>
       value === null || (type === "integer" ? Number.isInteger(value) : typeof value === type);
     asToday(`let r: ${type} = hostValue otherwise ${ask}\nsay "after"\nexit\n`, DOMAIN, false, {
-      warns: ["TSV041 «hostValue»"],
+      // (#6358: a second warning at the same store of a list)
+      warns: Array.from({ length: type.endsWith("[]") ? 2 : 1 }, () => "TSV041 «hostValue»"),
       ends: DOMAIN.map((value) => (fits(value) ? "halted" : "TSR058")),
     });
   }
@@ -860,11 +862,12 @@ test("a choice of two types is taken where its answer goes straight to a let, a 
     `say toString(${choice})`,
     `let same = 5 == (${choice})`,
     `let r: integer | string = 0\nr += ${choice}`,
+    'for value in askChoices "None", 5 {\n  say "v"\n}',
   ]) {
     const source = `${body}\nexit\n`;
     assert.deepEqual(
       routed(source).answer,
-      { refused: `this ask@${source.indexOf(choice)}` },
+      { refused: `this ask@${source.search(/askChoices? "None", 5/u)}` },
       source,
     );
   }
@@ -1050,11 +1053,7 @@ test("a choice's buttons, for an option of seven origins: none, or more than a c
 test("a labelled option's list elements and choice objects, and a computed choice object's text: today's compile error, the route's refusal at the operand", () => {
   // (a labelled button returns its label, so an element shows; a choice object's text shows, a computed one's too)
   for (const [source, code, operand] of [
-    ['let r = askChoice a: [{text: "t", value: 1}]', "TSV029", '{text: "t", value: 1}'],
-    ['let r = askChoice a: [{text: "t", n: 1}]', "TSV029", '{text: "t", n: 1}'],
-    ['let r = askChoice a: [{background: "red"}]', "TSV029", '{background: "red"}'],
     ["let r = askChoice a: [[1]]", "TSV029", "[1]"],
-    ['let r = askChoice a: [{text: "t", background: "nope"}]', "TSV029", '"nope"'],
     ["let r = askChoice a: [{text: [1]}]", "TSV040", "[1]"],
     ["let m: dict = hostValue\nlet r = askChoice a: [m]", "TSV029", "m"],
     ['let o = {text: [1]}\nlet r = askChoice a: o, "B"', "TSV040", "o"],
@@ -1088,10 +1087,16 @@ test("a button that never fits is an error at it; one that may not fit warns, pl
   error('let c = askChoice {text: "A", value: /x/}, "C"\nexit\n', "/x/");
   error('let names = ["a"]\nlet c = askChoice [names]\nexit\n', "[«names»]");
   error('let b = {text: "A", value: /x/}\nlet c = askChoice b, "C"\nexit\n', "askChoice «b»");
-  // (an error inside a button is none of the button: this one has no `text` too, and the choice stops)
-  const inside =
-    'let c = askChoice {value: false and (1 + true)}, {text: "C", value: true}\nexit\n';
-  assert.ok("refused" in routed(inside).answer, inside);
+  // (a button without its `text` is told as such, beside what is wrong inside its value)
+  const both = 'let c = askChoice {value: false and (1 + true)}, {text: "C", value: true}\nexit\n';
+  answers(both, {
+    plan: false,
+    diagnostics: sitedIn(
+      both,
+      "error TSV029 {value: false and (1 + true)}",
+      "warning TSV043 (1 + «true»)",
+    ),
+  });
 
   // `hostValue` 1 brings the misfit, 2 does not
   const swapped = (start: string, wrong: string, option = "b") =>

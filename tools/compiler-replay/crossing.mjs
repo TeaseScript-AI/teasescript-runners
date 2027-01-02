@@ -23,9 +23,13 @@
 // Its default export is a generator that takes `mistake` and yields `{ group, name, script }`: a right script as text, in
 // which `mistake({ right, wrong, told })` stands wherever a mistake is. The script is right with every `right` in place
 // and has all its mistakes with every `wrong`. A script without a mistake counts too, as one that has to stay as it is.
-//   told   `({ code, message, at, line, column }) => boolean`, whether an error is this mistake's: `at` and `line` count
-//          from where the mistake starts, `column` from 0. Without it the errors of the mistake are those that the head
-//          gives for the script with this mistake alone: for a second mistake, whose own errors are not in question.
+//   told   the error of this mistake, by what it has of `{ code, message, at, line, column, rest }`, as
+//          `{ code: "TSP012", at: 4 }`, or a function of these that says whether it is the one; for several errors a list,
+//          one for each. `at` and `line` count from where the mistake starts, `column` from 0, and `rest` is the script
+//          from the error on. Without `told` the errors of the mistake are those that the head gives for the script with
+//          this mistake alone: for a second mistake, whose own errors are not in question.
+// The generator's second argument gives the errors of a mistake in braces, which depend on the script behind it: `BRACES`
+// in `crossing-play.mjs`.
 // Refused before anything is queued: a mistake whose `right` or `wrong` is no text (a number), that changes nothing, or
 // that was made and does not stand in the script.
 // Refused when the jobs are read: a list that is not this checkout's. The jobs share the scripts by number, each from a
@@ -35,8 +39,7 @@
 // which is certain only where the words around it, each up to a blank, are the same as without the other. Elsewhere the
 // script is `unclear` (#9186): the other mistake touches the text from this one to its error, or changes the word before
 // or behind that text or the blanks up to it; or such a word may stand in a comment, as its line has a comment's sign, one
-// in a text (`"https://a"`) too. The five modules above count such scripts too, by the guess, as their recorded counts do
-// (`REVIEWED`); another one, put beside them or not, never does.
+// in a text (`"https://a"`) too.
 //
 // It prints the trees and per group how many scripts, and of these how many
 //   right        have exactly the errors of their mistakes, one for each `told`, on the head, and on the base
@@ -55,14 +58,19 @@
 // of a `told`; of an unclear one, by the guess), the base's and the head's; with several files that of each by its path.
 //
 // What it does not see: errors of the type checker, as it reads each script with `parse` alone; whether an error's words
-// help, or its hint compiles (`probe.mjs --follow`); a second mistake that the head tells wrongly on its own, which it
-// takes for right; and any form that is not in the crossing. A script counts as not right too where the head tells a
-// mistake without a `told` with another code or at another place than alone, as a parser may that lost its way at the
-// other one: its row in `--json` shows both, and a `told` can take either.
+// help, or its hint compiles (`probe.mjs --follow`); a mistake without a `told` that the head tells wrongly on its own,
+// which it takes for right; and any form that is not in the crossing. A script counts as not right too where the head
+// tells a mistake without a `told` with another code or at another place than alone, as a parser may that lost its way at
+// the other one: its row in `--json` shows both, and a `told` can take either.
+//
+// The modules in `crossings/` have a `told` for every mistake, each naming the place where `main`'s parser told it when it
+// was written, not what a specification says (#9313). So a mistake that the parser tells with knock-on errors on its own
+// counts as not right there, on the base too; and a parser change that moves or renames one of these errors on purpose
+// changes it in the module, or in `BRACES`, in the same pull request.
 //
 // Exit 0 when no script of any file is worse, lost, new or more, 1 when one is, 2 on a usage error, a wrong crossing or a
-// refused submit, 3 where a job did not end, or not well (as where more than ten mistakes of a script vie for the same
-// errors), or left no counts.
+// refused submit, 3 where a job did not end, or not well (as where more than ten of the errors looked for in a script vie
+// for the same), or left no counts.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -74,15 +82,10 @@ import { WRONG, listed } from "./crossing-play.mjs";
 import { lines } from "./results.mjs";
 
 const PLAY = fileURLToPath(new URL("crossing-play.mjs", import.meta.url));
-const REVIEWED = ["braces", "heads", "clauses", "brackets", "first-cue"].map((name) =>
-  fileURLToPath(new URL(`crossings/${name}.mjs`, import.meta.url)),
-);
 /** The scripts of one job, and the most jobs: 550,000 take about two minutes in each of 16 (2026-12-29). */
 const [PER_JOB, MOST_JOBS] = [10_000, 16];
 /** How many scripts of each kind that is wrong are shown. */
 const SHOWN = 2;
-
-export const isReviewed = (file) => REVIEWED.includes(file);
 
 /** How many scripts the crossing at `file` has, its `jobs`, and the sha256 of its `list`: a wrong mistake stops here. */
 async function listOf(file) {
@@ -104,7 +107,6 @@ function submissions(campaign, owner, commits, { file, jobs }) {
   );
   const given = (at) => `"$SX_IN"/${quoted(path.basename(at))}`;
   const of = ["--owner", owner, "--campaign", campaign, ...trees, "--in", file, "--in", PLAY];
-  const places = isReviewed(file) ? " guessed" : "";
   return Array.from({ length: jobs }, (_, i) => [
     "--name",
     `${path.basename(file, ".mjs")}-${i}of${jobs}`,
@@ -116,7 +118,7 @@ function submissions(campaign, owner, commits, { file, jobs }) {
     "--",
     "bash",
     "-c",
-    `node ${given(PLAY)} --play "$SX_TREE_base" ${headTree} ${given(file)} ${i}/${jobs} "$SX_OUT/rows.jsonl"${places} > "$SX_OUT/counts.jsonl"`,
+    `node ${given(PLAY)} --play "$SX_TREE_base" ${headTree} ${given(file)} ${i}/${jobs} "$SX_OUT/rows.jsonl" > "$SX_OUT/counts.jsonl"`,
   ]);
 }
 
@@ -194,10 +196,7 @@ export async function crossing({ positional, options }) {
   if (twin !== undefined) throw new Usage(`crossing: two files are named ${twin}`);
   const crossings = [];
   for (const file of files) crossings.push(await listOf(file));
-  // (`own-` keeps the jobs of a copy of a reviewed module, which guess no place, apart from the module's)
-  const labels = files.map(
-    (file) => `${isReviewed(file) ? "" : "own-"}${path.basename(file, ".mjs")}`,
-  );
+  const labels = files.map((file) => path.basename(file, ".mjs"));
   const campaign = `crossing-${labels.join("-")}-${trees.campaign}`;
   const jobs = crossings
     .flatMap((one) => submissions(campaign, owner, trees.commits, one))

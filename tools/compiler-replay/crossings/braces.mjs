@@ -98,45 +98,65 @@ const AROUND = {
   case: 'switch 1 {\ncase 1 {\n@\n}\ndefault {\n  say "q"\n}\n}',
   deep: "if true {\nrepeat 2 {\n@\n}\n}",
 };
-/** A second mistake: a line of its own, or a block whose own brace is lost or doubled at `~`. */
-const SECOND = [
-  "wait",
-  "let = 42",
-  "say",
-  "score + 1",
-  "goto",
-  "let v = [1 2]",
-  "let v = [1, 2",
-  "f(1",
-  "let w = {a: }",
-  "a b",
-  "x =",
-  'let q = (askText "A", nam: 1)',
-  'let o = {name: "Bo"',
-  "let o = {a: 1, b: 2",
-  "let k = max(1, 2",
-  'if true~\n  say "y"\n}',
-  'if true {~{\n  say "y"\n}',
-  "}",
-];
+/**
+ * A second mistake with its errors, which may depend on where it stands: a line of its own, or a block whose own brace is
+ * lost or doubled at `~`, the error of which `secondOf` names.
+ */
+const SECOND = {
+  wait: { code: "TSP012", at: 4 },
+  "let = 42": { code: "TSP013", at: 4 },
+  say: { code: "TSP006", at: 3 },
+  "score + 1": { code: "TSP016", at: 0 },
+  goto: { code: "TSP039", at: 4 },
+  "let v = [1 2]": { code: "TSP017", at: 11 },
+  "let v = [1, 2": { code: "TSP017", at: 13 },
+  "f(1": { code: "TSP017", at: 3 },
+  "let w = {a: }": { code: "TSP012", at: 12 },
+  "a b": { code: "TSP001", at: 0 },
+  "x =": (place, { noValue }) => noValue(place),
+  'let q = (askText "A", nam: 1)': { code: "TSP032", at: 22 },
+  'let o = {name: "Bo"': (place, { unclosed }) => unclosed(place),
+  "let o = {a: 1, b: 2": (place, { unclosed }) => unclosed(place),
+  "let k = max(1, 2": { code: "TSP017", at: 16 },
+  'if true~\n  say "y"\n}': undefined,
+  'if true {~{\n  say "y"\n}': undefined,
+  "}": (place, { spare }) => spare(place, [{ code: "TSP001", at: 0 }]),
+};
 /** More of them, not played with every form in #9052. */
-const MORE = [
-  "let x = {{\n  a: 1,\n  b: 2\n}",
-  "let x = {{ a: 1, b: 2 }",
-  'let d = dict{{ "a": 1 }',
-  'let d = dict{ "a": 1 }}',
-  "let x = { a: 1 }}",
-  "let v = [1, 2]]",
-  "let v = [1, 2)",
-  "f(1]",
-  "let x = {\n  a: 1\n  b: 2\n}",
-  "let v = [\n  1 2,\n  3\n]",
-  'if (1 + 2 == 3 {\n  say "y"\n}',
-  'if true } {\n  say "y"\n}',
-  'for k, v in dict{ "a": 1 }} {\n  say k\n}',
-  'if 1 = 1 {\n  say "y"\n}',
-  'showPermanentButton "Hi" {{ }',
-];
+const MORE = {
+  "let x = {{\n  a: 1,\n  b: 2\n}": ({ isInBlock }) => [
+    { code: "TSP004", at: 9 },
+    { code: "TSP001", at: 21 },
+    ...(isInBlock
+      ? []
+      : [
+          { code: "TSP017", at: 17 },
+          { code: "TSP001", at: 26 },
+        ]),
+  ],
+  "let x = {{ a: 1, b: 2 }": (place, { spare }) => [
+    { code: "TSP004", at: 9 },
+    { code: "TSP017", at: 15 },
+    ...spare(place, []),
+  ],
+  'let d = dict{{ "a": 1 }': { code: "TSP004", at: 13 },
+  'let d = dict{ "a": 1 }}': (place, { spare }) => spare(place, [{ code: "TSP002", at: 22 }]),
+  "let x = { a: 1 }}": (place, { spare }) => spare(place, [{ code: "TSP002", at: 16 }]),
+  "let v = [1, 2]]": { code: "TSP002", at: 14 },
+  "let v = [1, 2)": { code: "TSP017", at: 13 },
+  "f(1]": { code: "TSP017", at: 3 },
+  "let x = {\n  a: 1\n  b: 2\n}": { code: "TSP017", at: 16 },
+  "let v = [\n  1 2,\n  3\n]": { code: "TSP017", at: 14 },
+  // (at the next word, or at the end of the line)
+  'if (1 + 2 == 3 {\n  say "y"\n}': ({ isOwnLine }) => ({
+    code: "TSP017",
+    at: isOwnLine ? 14 : 15,
+  }),
+  'if true } {\n  say "y"\n}': { code: "TSP018", at: 7 },
+  'for k, v in dict{ "a": 1 }} {\n  say k\n}': { code: "TSP018", at: 26 },
+  'if 1 = 1 {\n  say "y"\n}': { code: "TSP018", at: 5 },
+  'showPermanentButton "Hi" {{ }': { code: "TSP001", at: 26 },
+};
 /** What stands in place of ` {`. */
 const LOST = { lost: "", "lost above a blank line": "\n" };
 const DOUBLED = {
@@ -151,7 +171,7 @@ const onLinesOfTheirOwn = (text) =>
     "$1\n{",
   );
 
-export default function* braces(mistake) {
+export default function* braces(mistake, errorsOf) {
   for (const [layout, laid] of [
     ["on the line", (text) => text],
     ["on its own line", onLinesOfTheirOwn],
@@ -159,7 +179,7 @@ export default function* braces(mistake) {
     for (const [form, text] of Object.entries(FORMS))
       for (const [around, wrap] of Object.entries(AROUND)) {
         if (around !== "file" && /^(?:function|speaker|body-call)/u.test(form)) continue;
-        for (const second of ["", ...SECOND, ...MORE])
+        for (const [second, told] of Object.entries({ "": undefined, ...SECOND, ...MORE }))
           for (const where of second === "" ? ["alone"] : ["inside", "below", "above"]) {
             if (where === "inside" && !text.includes("#")) continue;
             // (`§`: the second mistake, put in once the lines are laid out)
@@ -168,6 +188,14 @@ export default function* braces(mistake) {
               where
             ];
             const whole = laid(`${wrap.replace("@", () => with2)}\nexit\n`);
+            const place = {
+              around,
+              isInBlock: around !== "file" || where === "inside",
+              isOwnLine: laid === onLinesOfTheirOwn,
+              length: second.length,
+              behind: whole.slice(whole.indexOf("§") + 1).replace("<", " {"),
+            };
+            const errors = typeof told === "function" ? told(place, errorsOf) : told;
             for (const [kind, wrong] of Object.entries({ ...LOST, ...DOUBLED })) {
               const isLost = Object.hasOwn(LOST, kind);
               // (these blocks take no `{` on a line of its own)
@@ -182,18 +210,18 @@ export default function* braces(mistake) {
                 name: `${form} in ${around}: ${kind}${second === "" ? "" : `; ${where}: ${second}`}`,
                 script: whole
                   .replace("<", () => first)
-                  .replace("§", () => secondOf(mistake, laid(second))),
+                  .replace("§", () => secondOf(mistake, laid(second), errors)),
               };
             }
           }
       }
 }
 
-function secondOf(mistake, text) {
+function secondOf(mistake, text, told) {
   const isDoubled = text.includes("~{");
-  if (!isDoubled && !text.includes("~")) return mistake({ right: "", wrong: text });
+  if (!isDoubled && !text.includes("~")) return mistake({ right: "", wrong: text, told });
   const brace = isDoubled
-    ? { right: "", wrong: "{", told: ({ code, at }) => code === "TSP001" && at === 0 }
-    : { right: " {", wrong: "", told: ({ code, at }) => code === "TSP018" && at === 0 };
+    ? { right: "", wrong: "{", told: { code: "TSP001", at: 0 } }
+    : { right: " {", wrong: "", told: { code: "TSP018", at: 0 } };
   return text.replace(isDoubled ? "~{" : "~", () => mistake(brace));
 }

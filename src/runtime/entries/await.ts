@@ -1,4 +1,4 @@
-import { beforePlace, heldAt, instructionOfPlace, placeIn } from "../../plan/instruction-places.js";
+import { beforePlace, heldAt, placeIn } from "../../plan/instruction-places.js";
 import type { PlanDestination } from "../../plan/model.js";
 import { type GeneratedBuild, inRegion, regionFacts, instructionRegionOf } from "../chain/build.js";
 import { tablePlace } from "../chain/places.js";
@@ -91,10 +91,10 @@ export interface AwaitEntries {
    */
   due(place: number): boolean;
   /**
-   * `SAVE(place)`, its defects another frame than the running one, a place neither a resume row's nor an `exit`'s `2i`,
-   * then one not of its region (`inRegion`): each entry of `values`, every non-promoted slot of the region at its
-   * index, its value or `undefined` when unset or out of scope, written into the frame's slot list, the array kept, a
-   * promoted slot, an elision or past the end, left alone; then the frame stands at `place`.
+   * `SAVE(place)`, its defects another frame than the running one, a place no resume row holds, then one not of its
+   * region (`inRegion`): each entry of `values`, every non-promoted slot of the region at its index, its value or
+   * `undefined` when unset or out of scope, written into the frame's slot list, the array kept, a promoted slot, an
+   * elision or past the end, left alone; then the frame stands at `place`.
    */
   save(frame: ChainFrame, place: number, values: readonly SlotValue[]): void;
   /**
@@ -159,12 +159,7 @@ export function awaitEntries(
     },
     save: (frame, place, values) => {
       running(frame);
-      // An `exit` outside a root region can lack a resume row: its even place is admitted too.
-      let saved = placeIn(build.rows.places, place);
-      if (saved === undefined && place % 2 === 0) {
-        const index = instructionOfPlace(place);
-        if (build.facts.sites[index]?.kind === "exit") saved = beforePlace(index);
-      }
+      const saved = placeIn(build.rows.places, place);
       if (saved === undefined)
         throw new Error(`Generated code saved its frame at ${place}, which no resume row holds.`);
       ownResume(place);

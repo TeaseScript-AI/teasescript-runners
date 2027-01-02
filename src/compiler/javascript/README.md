@@ -255,7 +255,8 @@ case is the same one. A boundary that ends a construct holding no other entered 
 ends a right side of `and`, `or` or `otherwise` after a call) has no switch around it: its due code stands there, and its
 `case` where the walk goes on past the construct, at the end of a `while`'s head too (#7984).
 Such a boundary also counts for a join's kept copy (`changesBeforeJoin`). A `showPermanentButton` is
-`rt.showPermanentButton({ persist, block }, P, text, [c0, …])`, its records as a timer's, its handle into the
+`rt.showPermanentButton({ persist, block }, P, text, background, [c0, …])`, `background` being `undefined` for a button
+without one, its records as a timer's, its handle into the
 destination's slot; a press is the session's, and the block it queues runs as a timer's.
 
 A `save` or `delete` is its value (`null` for `delete`), copied by `rt.copy` when its key may change a value in place,

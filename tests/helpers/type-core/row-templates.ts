@@ -533,9 +533,15 @@ export const OPERAND_TEMPLATES: Readonly<
     title: ["let t = importText(title: hostValue)"],
     prefill: ["let t = importText(prefill: hostValue)"],
   },
-  showPermanentButtonStatement: { text: ['showPermanentButton hostValue {\n  say "b"\n}'] },
+  showPermanentButtonStatement: {
+    text: ['showPermanentButton hostValue {\n  say "b"\n}'],
+    caption: ['showPermanentButton { text: hostValue } {\n  say "b"\n}'],
+    background: ['showPermanentButton "Go", background: hostValue {\n  say "b"\n}'],
+  },
   showPermanentButtonExpression: {
     text: ['let b = showPermanentButton hostValue {\n  say "b"\n}'],
+    caption: ['let b = showPermanentButton { text: hostValue } {\n  say "b"\n}'],
+    background: ['let b = showPermanentButton "Go", background: hostValue {\n  say "b"\n}'],
   },
   waitStatement: {
     duration: ["wait hostValue"],
@@ -571,6 +577,7 @@ export const OPERAND_TEMPLATES: Readonly<
   deleteStatement: { key: ["delete hostValue"] },
   showButtonStatement: {
     label: ["showButton hostValue"],
+    caption: ["showButton { text: hostValue }"],
     background: ['showButton "Go", background: hostValue'],
     timeout: [
       'showButton "Go", timeout: hostValue',
@@ -579,6 +586,7 @@ export const OPERAND_TEMPLATES: Readonly<
   },
   showButtonExpression: {
     label: ["let d = showButton hostValue"],
+    caption: ["let d = showButton { text: hostValue }"],
     background: ['let d = showButton "Go", background: hostValue'],
     timeout: ['let d = showButton "Go", timeout: hostValue'],
   },
@@ -747,14 +755,10 @@ const CHOICE_OBJECT_OPERANDS: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * The arguments of `askBooleans` and `askForm` whose kinds `ARGUMENT_KIND_RULES` names: `askBooleans`' texts and cancel
- * and `askForm`'s buttons, each with the host global there, which the form checks as it opens (#5749).
+ * The buttons of `askForm`, whose kinds `ARGUMENT_KIND_RULES` names, each with the host global there, which the form
+ * checks as it opens (#5749).
  */
 const FORM_ARGUMENT_OPERANDS: Readonly<Record<string, readonly string[]>> = {
-  "askBooleans.texts": ['let r = askBooleans("q", texts: hostValue, prefill: [true])'],
-  "askBooleans.cancel": [
-    'let r = askBooleans("q", texts: ["A"], prefill: [true], cancel: hostValue)',
-  ],
   "askForm.submit": ['let r = askForm("q", fields: { n: { type: "text" } }, submit: hostValue)'],
   "askForm.cancel": ['let r = askForm("q", fields: { n: { type: "text" } }, cancel: hostValue)'],
 };

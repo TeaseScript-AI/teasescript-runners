@@ -47,15 +47,12 @@ test("a button's operands are its label, its background and its time limit", () 
     kind: "button",
     timeoutTemporary: 3,
     backgroundTemporary: 2,
-    buttonLabelTemporary: 1,
+    textTemporary: 1,
     accessibleName: NAME,
   } as const;
   assert.deepEqual(operands(button), [1, 2, 3]);
   assert.deepEqual(operands(without(button, "backgroundTemporary")), [1, 3]);
-  assert.deepEqual(
-    operands({ kind: "button", buttonLabelTemporary: 1, accessibleName: NAME }),
-    [1],
-  );
+  assert.deepEqual(operands({ kind: "button", textTemporary: 1, accessibleName: NAME }), [1]);
 });
 
 test("a text, number or date field's operands are its hint and its prefill, a null hint taking none", () => {
@@ -121,7 +118,7 @@ test("an image request's and a form's one operand is its request", () => {
   assert.deepEqual(
     operands({
       kind: "form",
-      shape: { kind: "booleanList" },
+      shape: { kind: "unknown" },
       requestTemporary: 18,
       accessibleName: NAME,
     }),
@@ -158,8 +155,8 @@ test("a descriptor holds each operand's position in its field, its other fields 
     ],
     [
       "a button without its background",
-      { kind: "button", timeoutTemporary: 3, buttonLabelTemporary: 1, accessibleName: NAME },
-      { kind: "button", timeoutTemporary: 1, buttonLabelTemporary: 0, accessibleName: NAME },
+      { kind: "button", timeoutTemporary: 3, textTemporary: 1, accessibleName: NAME },
+      { kind: "button", timeoutTemporary: 1, textTemporary: 0, accessibleName: NAME },
       [1, 3],
     ],
     [
@@ -218,6 +215,7 @@ function everyKindPlan(): InstructionPlan {
     "let c = askDate(h, hint: h)",
     "let d = askPassword(h, hint: h)",
     'let e = askChoice "A ${h}", "B", prefill: "B"',
+    'let f = askChoices "A ${h}", "B", prefill: ["B"]',
     'showButton h, background: "#ff0000", timeout: 2 s',
     "showPopup(message: h, buttonText: h)",
     'exportText(h, title: h, fileName: "a.txt")',
@@ -234,6 +232,9 @@ function everyKindPlan(): InstructionPlan {
   return result.plan!;
 }
 
+/** The kinds of a prepared ask: each kind it may open as, and `askChoices`, which opens as a form. */
+const PREPARED_KINDS = [...INTERACTION_KINDS, "choices"].sort();
+
 test("a compiled prepared ask of every kind reads its speaker, then its operands in the table's order", () => {
   const plan = everyKindPlan();
   const kinds = new Set<string>();
@@ -246,7 +247,7 @@ test("a compiled prepared ask of every kind reads its speaker, then its operands
       instruction.preparedUi.kind,
     );
   }
-  assert.deepEqual([...kinds].sort(), [...INTERACTION_KINDS].sort());
+  assert.deepEqual([...kinds].sort(), PREPARED_KINDS);
 });
 
 /** The fields of `kind`'s row in the operand table, in its order: those its operand reader reads. */
@@ -322,10 +323,7 @@ test("the plan validator holds each operand of the table's rows, and no other fi
       refused: errors.some((error) => error.path === path && error.message === UNSUPPORTED),
     };
   };
-  assert.deepEqual(
-    asks.map(({ ask }) => ask.preparedUi.kind).sort(),
-    [...INTERACTION_KINDS].sort(),
-  );
+  assert.deepEqual(asks.map(({ ask }) => ask.preparedUi.kind).sort(), PREPARED_KINDS);
   for (const each of asks) {
     const { ask, row } = each;
     const kind = ask.preparedUi.kind;

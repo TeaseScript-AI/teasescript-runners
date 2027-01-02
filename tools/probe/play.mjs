@@ -52,6 +52,8 @@
 //
 // The answers come in the order the script asks. A string is what the player types or the text of the button they press:
 // a form's field label steps or opens that field, the next string fills an opened one, the submit label sends the form.
+// At `importText` it is the text to import, whatever it says: `{"kind": "cancel"}` cancels. A picture, for `askImage` or
+// `takePhoto`, is given as a payload, which the refusal of a string there names.
 // `{"press": TEXT}` presses a permanent button; `{"waitMs": N}` lets N ms pass with the player doing nothing; any other
 // object is handed over as a raw completion payload (docs/runtime/INTERACTIONS.md, docs/runtime/VALUES-AND-STORAGE.md).
 // Reading time is zero, so only waits, timers and written reading times move the clock. A play stops where no answer is

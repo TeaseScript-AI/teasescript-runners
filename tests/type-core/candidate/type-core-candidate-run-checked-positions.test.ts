@@ -26,9 +26,6 @@ const HELD_OPEN: ReadonlySet<string> = new Set([
   "callExpression askImage.mime",
   "callExpression askImage.types",
   "callExpression takePhoto.tags",
-  "interactionExpression askBooleans.cancel",
-  "interactionExpression askBooleans.prefill",
-  "interactionExpression askBooleans.texts",
   "interactionExpression askForm.cancel",
   "interactionExpression askForm.integerValue",
   "interactionExpression askForm.submit",
@@ -586,10 +583,9 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     ],
   },
   "timerExpression duration": length("let t = timer(duration: _, async: true)", false, false),
-  // (V30 §20 "Prefilled answers", "Multiple boolean choices", "Forms": a prefill the input accepts opens it with that
-  // answer; `null` opens it empty, as blank text does at `askText`, `askNumber`, `askInteger` and an integer field,
-  // but is an error at `askBooleans`; any other value is a runtime error before it opens; one wrong kind stands for the
-  // others)
+  // (V30 §20 "Prefilled answers", "Forms": a prefill the input accepts opens it with that answer; `null` opens it empty,
+  // as blank text does at `askText`, `askNumber`, `askInteger` and an integer field; any other value is a runtime error
+  // before it opens; one wrong kind stands for the others)
   "interactionExpression askText.prefill": prefill('askText "N?", prefill: _', '"Ada"', [
     ["Ada", "open"],
     ["  ", "open"],
@@ -619,14 +615,14 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     ["2", "TSR052"],
     [null, "open"],
   ]),
-  "interactionExpression askBooleans.prefill": prefill(
-    'askBooleans("N?", texts: ["A", "B"], prefill: _)',
-    "[true, false]",
+  // (a value in the list that no button has checks none)
+  "interactionExpression askChoices.prefill": prefill(
+    'askChoices("A", "B", message: "N?", prefill: _)',
+    '["A"]',
     [
-      [{ kind: "list", items: [true, false] }, "open"],
-      [{ kind: "list", items: [true] }, "TSR058"],
-      [{ kind: "list", items: [1, false] }, "TSR052"],
-      [null, "TSR052"],
+      [{ kind: "list", items: ["A", 1] }, "open"],
+      ["A", "TSR052"],
+      [null, "open"],
     ],
   ),
   "interactionExpression askForm.integerValue": prefill(
@@ -641,7 +637,7 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     ],
   ),
   // (V30 "Lists in text": a field text shows what `${…}` shows, `null` too; a list, or another kind it cannot show, is
-  // an error; `askBooleans`' question takes text, held, #6308)
+  // an error)
   ...Object.fromEntries(
     [
       "askText",
@@ -706,6 +702,12 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
     ...fieldText("let b = showButton _", "showButton", () => []),
     unparenthesized: true,
   },
+  "showButtonStatement caption": fieldText("showButton { text: (_) }", "showButton", () => []),
+  "showButtonExpression caption": fieldText(
+    "let b = showButton { text: (_) }",
+    "showButton",
+    () => [],
+  ),
   "showPopupStatement message": fieldText("showPopup (_)", "showPopup", () => []),
   "showPopupStatement buttonText": fieldText(
     'showPopup("m", buttonText: (_))',
@@ -746,22 +748,6 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
         gate: `a form's \`${button}:\` label the analysis does not prove to be text`,
       },
     ]),
-  ),
-  "interactionExpression askBooleans.cancel": formArgument(
-    'askBooleans("Q?", texts: ["A"], prefill: [true], cancel: _)',
-    '"No"',
-    "1",
-    BUTTON_RUNS,
-  ),
-  "interactionExpression askBooleans.texts": formArgument(
-    'askBooleans("Q?", texts: _, prefill: [true])',
-    '["A"]',
-    "1",
-    [
-      [{ kind: "list", items: ["A"] }, ["Q?"]],
-      [{ kind: "list", items: [1] }, "TSR052"],
-      ["A", "TSR052"],
-    ],
   ),
   // (V30 §41: `all:`, `none:` and `any:` take a list or set of tag names; another kind stops the run there, #5749)
   "tagQueryExpression list": {
@@ -805,6 +791,12 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
   ),
   "showPermanentButtonExpression text": goesOn(
     fieldText('let b = showPermanentButton (_) {\n  say "x"\n}', "showPermanentButton"),
+  ),
+  "showPermanentButtonStatement caption": goesOn(
+    fieldText('showPermanentButton { text: (_) } {\n  say "x"\n}', "showPermanentButton"),
+  ),
+  "showPermanentButtonExpression caption": goesOn(
+    fieldText('let b = showPermanentButton { text: (_) } {\n  say "x"\n}', "showPermanentButton"),
   ),
   // (V30 §19: a choice's button shows its option, or its choice object's `text`, as `${…}` does; these options return
   // the value written before `:`; a list or a set option gives one button per element, of which none is a list or a
@@ -951,6 +943,20 @@ const WITNESSES: Readonly<Record<string, Witness>> = {
   "showButtonExpression background": button('let b = showButton "Go", background: _', '"gold"', [
     ["red", []],
   ]),
+  "showPermanentButtonStatement background": goesOn({
+    ...button('showPermanentButton "Go", background: _ {\n  say "x"\n}', '"gold"', [
+      ["red", []],
+      ["nope", "TSR052"],
+    ]),
+    faultAt: "showPermanentButton",
+  }),
+  "showPermanentButtonExpression background": goesOn({
+    ...button('let b = showPermanentButton "Go", background: _ {\n  say "x"\n}', '"gold"', [
+      ["red", []],
+      ["nope", "TSR052"],
+    ]),
+    faultAt: "showPermanentButton",
+  }),
   // (V30 §21: a timeout is an exact duration greater than zero; any other value, a calendar one too, is an error)
   "showButtonStatement timeout": button('showButton "Go", timeout: _', "2 ms", [
     [wholeDuration(2), []],
@@ -1717,7 +1723,7 @@ test("round's decimals: takes a whole number alone, with one warning, and toBase
 
 test("the checker's own warning at a lifted operand stands in for TSV078, and both checks run (ruling 81629)", () => {
   // (a member of the unsettled value: the read's TSV043 records the gate; the read and the use each check when it runs,
-  // played at one position, `askBooleans`' prefill, whose own checks the witnesses play at each)
+  // played at one position, `askChoices`' prefill, whose own checks the witnesses play at each)
   const OPERAND = `(${UNSETTLED}).n`;
   const withN = (value: SerializableRuntimeValue): SerializableRuntimeValue => ({
     kind: "object",
@@ -1749,7 +1755,7 @@ test("the checker's own warning at a lifted operand stands in for TSV078, and bo
       ],
       name,
     );
-    if (name !== "interactionExpression askBooleans.prefill") continue;
+    if (name !== "interactionExpression askChoices.prefill") continue;
     const [value, says] = witness.runs[0]!;
     assert.deepEqual(played(result!.plan!, withN(value), witness.waitsMs).says, says, name);
     // (a `null` member plays as the witness's own `null`, at the use's check; a receiver with no members stops at the

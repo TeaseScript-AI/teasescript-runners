@@ -63,10 +63,9 @@ test("files at once: one per core but one without a limit, as many as fit at 4 G
     [3, null, 3, "CI: 4 cores, no limit"],
     [15, null, 15, "desktop, no limit"],
     [15, 16384, 15, "desktop, --mem 16G"],
-    [15, 12288, 14, "desktop, --mem 12G"],
-    [15, 8192, 7, "desktop, --mem 8G"],
-    [15, 6144, 3, "desktop, --mem 6G"],
-    [15, 4096, 1, "desktop, --mem 4G"],
+    [15, 12288, 14, "desktop, a job's cap"],
+    [15, 6848, 4, "a job's cap on the laptop"],
+    [15, 4096, 1, "the reserve alone: one"],
     [15, 2048, 1, "below the reserve: still one"],
     [0, null, 1, "a single core: one"],
   ])
@@ -75,13 +74,13 @@ test("files at once: one per core but one without a limit, as many as fit at 4 G
 
 test("the job's memory: SX_MEM_MIB and a visible cgroup limit, the smaller, so the variable never raises a cap (#2154)", () => {
   const env = (value) => ({ SX_MEM_MIB: value });
-  // (the variable smaller: a 6 GiB reservation on a worker whose only visible limit is the container's 40 GiB)
+  // (the variable smaller: a 6 GiB cap on a worker whose only visible limit is the container's 40 GiB)
   assert.equal(jobMemoryMib({ env: env("6144"), cgroupMib: 40960 }), 6144);
   assert.equal(
     filesAtOnce({ cores: 15, limitMib: jobMemoryMib({ env: env("6144"), cgroupMib: 40960 }) }),
     3,
   );
-  // (the cgroup smaller: a cap the runner can see wins over a larger reservation)
+  // (the cgroup smaller: a cap the runner can see wins over a larger one in the variable)
   assert.equal(jobMemoryMib({ env: env("16384"), cgroupMib: 6144 }), 6144);
   // (one of them alone, or neither)
   assert.equal(jobMemoryMib({ env: env("6144"), cgroupMib: null }), 6144);

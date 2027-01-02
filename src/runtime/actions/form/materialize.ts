@@ -5,9 +5,8 @@ import {
   type ArgumentPart,
   type ArgumentKindRule,
 } from "../../../argument-kind-rules.js";
-import { booleansLengthProblem, EMPTY_FORM_MESSAGE } from "../../../ask-options.js";
-import { buttonBackgroundMessage } from "../../../choice-rules.js";
-import { normalizeColor } from "../../../color.js";
+import { formButtonPrefix } from "../../../ask-options.js";
+import { buttonProblem } from "../../../choice-rules.js";
 import {
   type Conversion,
   CONVERSIONS,
@@ -41,6 +40,7 @@ import type {
 import type { SourceSpan as RichSourceSpan } from "../../../source.js";
 import { formatIsoTimestamp, type TemporalContext } from "../../../temporal.js";
 import { expandChoiceOptions } from "../choice-options.js";
+import { buttonFace, buttonValues } from "../buttons.js";
 import { ownFault, RuntimeFault } from "../../errors.js";
 import { getSerializableProperty, serializableEquals } from "../../values/serializable-values.js";
 import type {
@@ -74,6 +74,7 @@ import {
   FORM_FIELD_KINDS,
   FORM_FIELD_PROPERTIES,
   FORM_FIELD_PROPERTIES_TEXT,
+  formFieldSubject,
   isFormFieldKind,
 } from "../../../form-fields.js";
 import type { RuntimeFormStateSnapshot, RuntimeFormValue } from "../model.js";
@@ -81,6 +82,7 @@ import { describeValue, valueKindOf } from "../../../values/value-kinds.js";
 import { copySpan } from "../../../plan/source-location.js";
 import { cycleValueKind, withinBounds, boundsText } from "./shared-helpers.js";
 import { literalMarkup } from "../../expression-rules/speakers.js";
+import { CHOICES_SETTINGS } from "./ui-state.js";
 
 type SourceSpan = RichSourceSpan | PlanSourceLocation;
 
@@ -91,13 +93,19 @@ function fault(message: string, span: SourceSpan): RuntimeFault {
   return new RuntimeFault("TSR052", message, copySpan(span));
 }
 
-/** How a message names a field, whose id may be a dict key of any length. */
-function fieldName(id: string): string {
-  return `askForm field '${messageText(id)}'`;
-}
-
 function typedField(kind: FormFieldKind): string {
   return `${kind === "integer" ? "an" : "a"} ${kind} field`;
+}
+
+/** Fails unless `value`, or the `part` of the argument it is, is of a kind `rule` takes (V30 §20, #5749). */
+function checkArgumentKind(
+  rule: ArgumentKindRule,
+  value: SerializableRuntimeValue,
+  span: SourceSpan,
+  part: ArgumentPart = "this",
+): void {
+  if (!argumentKindFits(rule, valueKindOf(value), part))
+    throw fault(argumentKindMessage(rule, [valueKindOf(value)], part), span);
 }
 
 /** `value` as the text `rule` takes (V30 §20), shown as a field shows it; a value of another kind fails (#5749). */
@@ -108,8 +116,7 @@ function argumentText(
   span: SourceSpan,
   part: ArgumentPart = "this",
 ): string {
-  if (!argumentKindFits(rule, valueKindOf(value), part))
-    throw fault(argumentKindMessage(rule, [valueKindOf(value)], part), span);
+  checkArgumentKind(rule, value, span, part);
   return fieldText(value, span, context);
 }
 
@@ -123,10 +130,33 @@ export interface MaterializedForm {
   readonly prose: string | null;
 }
 
+/** The form that `askChoices` opens (V30 §20): a toggle for each button, the `checked` ones on. */
+export function choicesForm(
+  buttons: readonly InteractionChoiceOption[],
+  checked: readonly boolean[],
+  accessibleName: InteractionAccessibleName,
+): { readonly ui: FormUi; readonly form: RuntimeFormStateSnapshot } {
+  return {
+    ui: {
+      kind: "form",
+      shape: "choices",
+      fields: buttons.map((button, index) => ({
+        id: String(index),
+        ...button,
+        kind: "boolean",
+        options: null,
+      })),
+      ...CHOICES_SETTINGS,
+      accessibleName,
+    },
+    form: { values: checked, editor: null },
+  };
+}
+
 /**
  * Builds a form from its prepared request (V30 §20): `fields`, an object or dict of starting values and field
- * descriptors, or for `askBooleans` its parallel `texts` and `defaults` (its `prefill:`), and the optional `hint`,
- * `outro`, `submit` and `cancel`. An invalid field fails, mostly with `TSR052`, and a message that names it.
+ * descriptors, and the optional `hint`, `outro`, `submit` and `cancel`. An invalid field fails, mostly with `TSR052`,
+ * and a message that names it.
  */
 export function materializeForm(
   request: SerializableRuntimeValue,
@@ -138,8 +168,6 @@ export function materializeForm(
   if (!isObject(request))
     throw ownFault("TSR053", "The prepared askForm request is malformed.", span);
   let fieldsValue: SerializableRuntimeValue | undefined;
-  let texts: SerializableRuntimeValue | undefined;
-  let defaults: SerializableRuntimeValue | undefined;
   let hint: string | null = null;
   let outro: string | null = null;
   let submit: FormUi["submit"] = { text: DEFAULT_SUBMIT_TEXT };
@@ -149,29 +177,13 @@ export function materializeForm(
   for (const { name, value } of request.properties) {
     if (name === "message") continue;
     if (name === "fields") fieldsValue = value;
-    else if (name === "texts") texts = value;
-    else if (name === "defaults") defaults = value;
     else if (name === "hint") hint = fieldText(value, span, context);
     else if (name === "outro")
       outro = argumentText(ARGUMENT_KIND_RULES["askForm.outro"], value, context, span);
     else if (name === "submit")
-      submit = formButton(
-        "askForm submit",
-        ARGUMENT_KIND_RULES["askForm.submit"],
-        value,
-        context,
-        span,
-      );
+      submit = formButton(ARGUMENT_KIND_RULES["askForm.submit"], value, context, span);
     else if (name === "cancel")
-      cancel = formButton(
-        prepared.kind === "booleanList" ? "askBooleans cancel" : "askForm cancel",
-        prepared.kind === "booleanList"
-          ? ARGUMENT_KIND_RULES["askBooleans.cancel"]
-          : ARGUMENT_KIND_RULES["askForm.cancel"],
-        value,
-        context,
-        span,
-      );
+      cancel = formButton(ARGUMENT_KIND_RULES["askForm.cancel"], value, context, span);
     else if (name === "timeout") timeoutValue = value;
     else if (name === "onTimeout") onTimeout = value;
     else throw ownFault("TSR053", "The prepared askForm request is malformed.", span);
@@ -195,82 +207,49 @@ export function materializeForm(
     fields.push(field);
     values.push(value);
   };
-  let shape: FormUi["shape"] = "booleanList";
-  if (prepared.kind === "booleanList") {
-    if (texts === undefined || defaults === undefined || fieldsValue !== undefined)
-      throw ownFault("TSR053", "The prepared askForm request is malformed.", span);
-    for (const [rule, value] of [
-      [ARGUMENT_KIND_RULES["askBooleans.texts"], texts],
-      [ARGUMENT_KIND_RULES["askBooleans.prefill"], defaults],
-    ] as const)
-      if (!argumentKindFits(rule, valueKindOf(value)))
-        throw fault(argumentKindMessage(rule, [valueKindOf(value)]), span);
-    if (!isList(texts) || !isList(defaults))
-      throw ownFault("TSR053", "The prepared askForm request is malformed.", span);
-    const lengths = booleansLengthProblem(texts.items.length, defaults.items.length);
-    if (lengths?.kind === "unequal")
-      throw new RuntimeFault("TSR058", lengths.message, copySpan(span));
-    texts.items.forEach((text, index) => {
-      const shown = argumentText(
-        ARGUMENT_KIND_RULES["askBooleans.texts"],
-        text,
-        context,
-        span,
-        "element",
-      );
-      const start = defaults.items[index]!;
-      if (typeof start !== "boolean")
-        throw fault(
-          `askBooleans prefill ${index} (${JSON.stringify(messageText(shown))}): takes true or false, not ${describeValue(start)}.`,
-          span,
-        );
-      add({ id: String(index), text: shown, kind: "boolean", options: null }, start);
-    });
-  } else {
-    if (fieldsValue === undefined || texts !== undefined || defaults !== undefined)
-      throw ownFault("TSR053", "The prepared askForm request is malformed.", span);
-    // An unknown form takes the shape of its fields.
-    const written =
-      prepared.kind !== "dict" && isObject(fieldsValue)
-        ? fieldsValue.properties.map(({ name, value }) => ({ id: name, value }))
-        : prepared.kind !== "object" && isDict(fieldsValue)
-          ? fieldsValue.entries.map(({ key, value }) => ({ id: key, value }))
-          : undefined;
-    if (written === undefined)
-      throw fault(
-        `askForm fields: must be ${prepared.kind === "object" ? "an object" : prepared.kind === "dict" ? "a dict" : "an object or a dict"} of fields, not ${describeValue(fieldsValue)}.`,
-        span,
-      );
-    shape = isObject(fieldsValue) ? "object" : "dict";
-    const numericKinds = new Map(
-      prepared.kind === "object"
-        ? prepared.numericKinds.map((entry) => [entry.name, entry.numericKind] as const)
-        : [],
+  if (fieldsValue === undefined)
+    throw ownFault("TSR053", "The prepared askForm request is malformed.", span);
+  // An unknown form takes the shape of its fields.
+  const written =
+    prepared.kind !== "dict" && isObject(fieldsValue)
+      ? fieldsValue.properties.map(({ name, value }) => ({ id: name, value }))
+      : prepared.kind !== "object" && isDict(fieldsValue)
+        ? fieldsValue.entries.map(({ key, value }) => ({ id: key, value }))
+        : undefined;
+  if (written === undefined)
+    throw fault(
+      `askForm fields: must be ${prepared.kind === "object" ? "an object" : prepared.kind === "dict" ? "a dict" : "an object or a dict"} of fields, not ${describeValue(fieldsValue)}.`,
+      span,
     );
-    for (const { id, value } of written) {
-      const numericKind =
-        prepared.kind === "dict" ? prepared.numericKind : (numericKinds.get(id) ?? null);
-      const field = fieldWithContext(id, () =>
-        materializeField(id, value, numericKind, context, span),
-      );
-      add(field.field, field.value);
-      // The label is shown as written; the description is said as `say` says its value.
-      if (field.description !== null) {
-        // Escaping puts a backslash before some characters, so only a label that could get too long is measured first.
-        if (field.field.text.length * 2 > MAX_TEXT_LENGTH)
-          checkTextLength(escapedMarkupLength(field.field.text), "askForm", span);
-        const label = escapeMarkup(field.field.text);
-        descriptions.push({ label, description: field.description });
-        described += label.length + 2 + field.description.length;
-      }
+  const shape = isObject(fieldsValue) ? "object" : "dict";
+  const numericKinds = new Map(
+    prepared.kind === "object"
+      ? prepared.numericKinds.map((entry) => [entry.name, entry.numericKind] as const)
+      : [],
+  );
+  for (const { id, value } of written) {
+    const numericKind =
+      prepared.kind === "dict" ? prepared.numericKind : (numericKinds.get(id) ?? null);
+    const field = fieldWithContext(id, () =>
+      materializeField(id, value, numericKind, context, span),
+    );
+    add(field.field, field.value);
+    // The label is shown as written; the description is said as `say` says its value.
+    if (field.description !== null) {
+      // Escaping puts a backslash before some characters, so only a label that could get too long is measured first.
+      if (field.field.text.length * 2 > MAX_TEXT_LENGTH)
+        checkTextLength(escapedMarkupLength(field.field.text), "askForm", span);
+      const label = escapeMarkup(field.field.text);
+      descriptions.push({ label, description: field.description });
+      described += label.length + 2 + field.description.length;
     }
   }
-  if (fields.length === 0) throw fault(EMPTY_FORM_MESSAGE, span);
+  if (fields.length === 0) throw fault("A form needs at least one field.", span);
   const mismatch = formAnswerMismatch(fields, prepared);
   if (mismatch !== null)
     throw new RuntimeFault(
       "TSR058",
-      `${fieldName(mismatch.field.id)} was checked to answer ${describeType(mismatch.type)}, but it can answer ${describeValue(mismatch.answer)}. Write type: where the field's starting object is created, so the compiler sees its kind.`,
+      `${formFieldSubject(mismatch.field.id)} was checked to answer ${describeType(mismatch.type)}, but it can answer ${describeValue(mismatch.answer)}. Write type: where the field's starting object is created, so the compiler sees its kind.`,
       copySpan(span),
     );
   const timeout = formTimeout(timeoutValue, onTimeout, span);
@@ -279,7 +258,7 @@ export function materializeForm(
     const unset = fields.find((_field, index) => values[index] === null);
     if (unset !== undefined)
       throw fault(
-        `${fieldName(unset.id)}: onTimeout: "submit" needs a value in every field, but it has none.`,
+        `${formFieldSubject(unset.id)}: onTimeout: "submit" needs a value in every field, but it has none.`,
         span,
       );
   }
@@ -376,7 +355,7 @@ function formTimeout(
     throw fault(
       typeof value === "number"
         ? `An askForm timeout is a duration, but this is ${describeShownValue(value)}. Give the number a unit, such as '${describeShownValue(value)} s'.`
-        : timeoutLengthMessage("askForm", describeShownValue(value)),
+        : timeoutLengthMessage("form", describeShownValue(value)),
       span,
     );
   return { milliseconds, onTimeout };
@@ -387,7 +366,7 @@ function fieldWithContext<T>(id: string, build: () => T): T {
   try {
     return build();
   } catch (error) {
-    const prefix = `${fieldName(id)}: `;
+    const prefix = `${formFieldSubject(id)}: `;
     if (!(error instanceof RuntimeFault) || error.message.startsWith(prefix)) throw error;
     throw new RuntimeFault(error.code, `${prefix}${error.message}`, error.span);
   }
@@ -406,7 +385,7 @@ function materializeField(
   readonly value: RuntimeFormValue;
   readonly description: string | null;
 } {
-  const problem = (message: string) => fault(`${fieldName(id)}: ${message}`, span);
+  const problem = (message: string) => fault(`${formFieldSubject(id)}: ${message}`, span);
   const descriptor: SerializableRuntimeObject | null = isObject(raw) ? raw : null;
   const unknown = descriptor?.properties.find(
     (property) => !FORM_FIELD_PROPERTIES.includes(property.name),
@@ -445,16 +424,13 @@ function materializeField(
   else throw problem(`a field cannot start as ${describeValue(start)}.`);
 
   const textValue = read("text");
-  const text = textValue === undefined ? id : fieldText(textValue, span, context);
-  const backgroundValue = read("background");
-  let background: string | undefined;
-  if (backgroundValue !== undefined) {
-    const normalized = normalizeColor(backgroundValue);
-    if (normalized === null)
-      throw problem(buttonBackgroundMessage(describeShownValue(backgroundValue), "background:"));
-    background = normalized;
-  }
-  const base = { id, text, ...(background === undefined ? {} : { background }) };
+  const background = read("background");
+  const wrong = buttonProblem("askForm", null, background, (value) => value);
+  if (wrong !== null) throw problem(wrong.message);
+  const base = {
+    id,
+    ...buttonFace({ text: textValue === undefined ? id : textValue, background }, span, context),
+  };
   const descriptionValue = read("description");
   let description: string | null = null;
   if (descriptionValue !== undefined) {
@@ -472,7 +448,7 @@ function materializeField(
       options === undefined
         ? null
         : isList(options) && options.items.length > 0
-          ? expandChoiceOptions([options], [null], context, span)
+          ? expandChoiceOptions("choice", [options], [null], context, span)
           : null;
     if (options !== undefined && buttons === null)
       throw problem(
@@ -669,34 +645,14 @@ function scalarStart(
 }
 
 function formButton(
-  /** The ask and its argument, as a message names them: `askForm submit`. */
-  subject: string,
   rule: ArgumentKindRule,
   value: SerializableRuntimeValue,
   context: TemporalContext,
   span: SourceSpan,
 ): FormUi["submit"] {
-  if (!argumentKindFits(rule, valueKindOf(value)))
-    throw fault(argumentKindMessage(rule, [valueKindOf(value)]), span);
-  if (!isObject(value)) return { text: fieldText(value, span, context) };
-  const unknown = value.properties.find(
-    (property) => property.name !== "text" && property.name !== "background",
-  );
-  if (unknown !== undefined)
-    throw fault(
-      `${subject}: takes ${rule.takes}, which has no property '${messageText(unknown.name)}'.`,
-      span,
-    );
-  const text = getSerializableProperty(value, "text");
-  if (text === undefined) throw fault(`${subject}: needs text.`, span);
-  const label = argumentText(rule, text, context, span, "text");
-  const background = getSerializableProperty(value, "background");
-  if (background === undefined) return { text: label };
-  const normalized = normalizeColor(background);
-  if (normalized === null)
-    throw fault(
-      buttonBackgroundMessage(describeShownValue(background), `${subject}: background`),
-      span,
-    );
-  return { text: label, background: normalized };
+  checkArgumentKind(rule, value, span);
+  const named = formButtonPrefix(rule.option);
+  const parts = buttonValues("askForm", value, undefined, span, { named });
+  if (isObject(value)) checkArgumentKind(rule, parts.text, span, "text");
+  return buttonFace(parts, span, context);
 }

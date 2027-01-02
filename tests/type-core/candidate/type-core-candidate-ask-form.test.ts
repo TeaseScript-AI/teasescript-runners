@@ -374,6 +374,8 @@ test("each askForm position's admitted kinds and its canonical operand agree", (
   assert.deepEqual(
     Object.keys(rules)
       .filter((position) => position.startsWith("askForm."))
+      // (a button's colour is judged by its value, not by its kind alone: `button-backgrounds.test.ts`)
+      .filter((position) => position !== "askForm.optionBackground")
       .sort(),
     FORM_KINDS_BY_POSITION.map(([position]) => `askForm.${position}`).sort(),
   );
@@ -393,7 +395,7 @@ test("each askForm position's admitted kinds and its canonical operand agree", (
       const source = `${prefix}${fixture.replace("@", value)}\nexit\n`;
       assert.deepEqual(
         formOutcome(source),
-        plans ? "plan" : notTakenAt(position, start, start + value.length),
+        plans ? "plan" : notTakenAt(position, start, start + value.length, kind),
         `${position} ${kind}: ${source}`,
       );
     }
@@ -424,14 +426,23 @@ function formMarker(position: string, variant = ""): string {
 
 /**
  * A value of a kind a position does not take, at `start`–`end`: the error of an argument whose kinds V30 names
- * (`ARGUMENT_KIND_RULES`, #5749), else the refusal of an operand the ask does not take.
+ * (`ARGUMENT_KIND_RULES`, #5749) or of an option's value that no button returns (TSV029), else the refusal of an
+ * operand the ask does not take.
  */
 function notTakenAt(
   position: string,
   start: number,
   end: number,
+  kind: string,
 ): readonly [string, number, number, number] {
-  return [isArgumentKindPosition(`askForm.${position}`) ? "TSV043" : NOT_TAKEN, 0, start, end];
+  const returned: readonly string[] =
+    operandRules("interactionExpression")!["askChoice.value"]!.takes;
+  const answer = isArgumentKindPosition(`askForm.${position}`)
+    ? "TSV043"
+    : position === "optionValue" && !returned.includes(kind)
+      ? "TSV029"
+      : NOT_TAKEN;
+  return [answer, 0, start, end];
 }
 
 /** Expected occurrence and span come from the source fixture's marks. */
@@ -574,7 +585,7 @@ test("askForm checks every marked operand: a kind V30 names for it is an error, 
     const [position, start, end] = pairs[index]!;
     assert.deepEqual(
       formOutcome(source),
-      notTakenAt(position.replace("askForm.", ""), start, end),
+      notTakenAt(position.replace("askForm.", ""), start, end, "list"),
       `${position}: ${source}`,
     );
   }
@@ -908,6 +919,33 @@ test("askForm's answer: a text field read into an integer place below a test of 
     "warning TSV041 integer = «y.n»",
   );
   answers(shared, { plan: false, diagnostics });
+});
+
+// V30 §20: a start decides its field's kind, so an answer that is calculated and stored back into the start settles on
+// the start's own kind (#9781); what never settles on one keeps the run's check.
+test("askForm's answer calculated and stored back into its field's start plans, as the field's kind shows", () => {
+  const settings = (start: string, field: string, store: string): string =>
+    `global level = ${start}\nfunction ask {\n  let r = askForm "Level", fields: ${field}\n  level = ${store}\n}\nask()\nexit\n`;
+  const object = "{ n: { value: level } }";
+  for (const source of [
+    settings("20", object, "max(5, r.n)"),
+    settings('load("level", default: 3)', object, "clamp(r.n + 1, 1, 5)"),
+    settings("null", object, "r.n + 1"),
+    settings("null", 'dict { "m": { value: 10 }, "n": { value: level } }', 'r["m"] + 1'),
+  ])
+    answers(source, { plan: true, diagnostics: [] });
+  const text = settings('"a"', object, "r.n + 1");
+  answers(text, { plan: false, diagnostics: sitedIn(text, "error TSV043 level = «r.n + 1»") });
+});
+
+test("askForm's answer in functions that call each other without end keeps its check: their start never gets a kind", () => {
+  const source =
+    'function one(x) {\n  let r = askForm "T", fields: { n: { value: x } }\n  let m: integer = r.n\n  two(r.n)\n}\nfunction two(y) { one(y) }\none("a")\nexit\n';
+  answers(
+    source,
+    { plan: true, diagnostics: sitedIn(source, "warning TSV041 integer = «r.n»") },
+    (plan) => assert.equal(checksOf(plan).length, 1),
+  );
 });
 
 // V30 §15: a store or read is a compile error where every receiver it can reach lacks the property; below a test of

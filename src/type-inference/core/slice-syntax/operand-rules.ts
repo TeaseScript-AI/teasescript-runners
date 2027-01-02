@@ -7,17 +7,14 @@ import type {
   Expression,
   ImportTextExpression,
   InteractionExpression,
-  ListLiteral,
   ObjectLiteral,
   PositionalArgument,
   PropertyAccessExpression,
-  SetLiteral,
   Statement,
   StringLiteral,
 } from "../../../ast.js";
 import { ARGUMENT_KIND_RULES } from "../../../argument-kind-rules.js";
-import { FORM_OPTIONS } from "../../../ask-options.js";
-import { isButtonBackground, isChoiceObjectProperty } from "../../../choice-rules.js";
+import { FORM_OPTIONS, isChoiceAsk } from "../../../ask-options.js";
 import { isAnyHandleMethod } from "../../../handle-members.js";
 import { isFormFieldKind } from "../../../form-fields.js";
 import { isTimerDisplay } from "../../../handle-rules.js";
@@ -36,7 +33,7 @@ import {
   type KindCheckedOption,
   kindCheckedOptionProblem,
 } from "../../../message-presentation.js";
-import { CONVERSION_FUNCTIONS } from "../../../language-facts.js";
+import { ASK_NAMES, CONVERSION_FUNCTIONS } from "../../../language-facts.js";
 import {
   isListFunction,
   isStatistic,
@@ -47,6 +44,7 @@ import { listMethod } from "../../../list-methods.js";
 import { rootName } from "../../../operation-checks.js";
 import { isTemporalMethod } from "../../../temporal-builtins.js";
 import { isTextMethod, TEXT_METHODS } from "../../../text-operations.js";
+import type { ButtonOption } from "../../../button-features.js";
 import { askParts, showButtonOptions, staticText, unwrap } from "../../../expression-children.js";
 import { staticVisibleText } from "../../../static-evaluation.js";
 import { staticNumber } from "../../../static-number.js";
@@ -57,6 +55,14 @@ import type { CoreCode } from "../result.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../../../values/value-kinds.js";
 import type { KindedCall } from "../operator-table.js";
 import { propertyStep } from "../projection-steps.js";
+import {
+  choiceButtons,
+  collectionLiteralOf,
+  commandButton,
+  fieldButton,
+  fieldOptionButtons,
+  pair,
+} from "./button-operands.js";
 import { listCall } from "./list-call.js";
 import type { NodeOf, PositionKind } from "./positions.js";
 import {
@@ -87,6 +93,10 @@ const SHOWN_TEXT: OperandCheck = {
   function: "fieldText",
 };
 const UI_CHECK: OperandCheck = { file: INTERACTION, function: "materializeInteractionUi" };
+const BUTTON_CHECK: OperandCheck = {
+  file: "src/runtime/actions/buttons.ts",
+  function: "buttonValues",
+};
 const FORM = "src/runtime/actions/form/materialize.ts";
 
 /** An operand's rule (#2488's operand table, step 1½; its expression positions, #2709's 3-0). */
@@ -134,11 +144,17 @@ export interface OperandRule {
    */
   readonly open?: readonly OpenForm[];
   /**
-   * A form button's label (`askForm`'s `cancel:` and `submit:`, `askBooleans`' `cancel:`, V30 §20): admitted without
-   * TSV078 only as a value of `takes` whose objects' `text:` is of these kinds, by its place's contract
-   * (`slice-answers.ts`'s `labelProved`); `check` refuses any other label that is no text (#5749).
+   * A form button's label (`askForm`'s `cancel:` and `submit:`, V30 §20): admitted without TSV078 only as a value of
+   * `takes` whose objects' `text:` is of these kinds, by its place's contract (`slice-answers.ts`'s `labelProved`);
+   * `check` refuses any other label that is no text (#5749).
    */
   readonly label?: readonly ItemTag[];
+  /**
+   * A command's button (V30 §21, §28), which is its text or a button object. `check` takes its text alone; the run
+   * tests an object in `buttonValues`, so the route plans past one with its warning, whatever its `text:` is
+   * (`liftedDomain`).
+   */
+  readonly buttonObject?: true;
   /**
    * A conversion's `default:` whose run takes only its result: a `null` written in place, parentheses and identity calls
    * aside (r4-452), admitted beside `takes` (`writtenNull`); the plan's `fallbackCheck` lets it past that run's check
@@ -234,38 +250,13 @@ const CHOICE_CHECK: OperandCheck = {
   file: "src/runtime/actions/choice-options.ts",
   function: "expandChoiceOptions",
 };
-/**
- * A choice's rule; `button`, an operand that gives a button itself, whose choice object written in place needs its
- * shape.
- */
-const choice = (takes: readonly ItemTag[], button: "returns" | "labelled" | null): OperandRule => ({
+/** A choice's rule; what a choice object written in place has wrong is `writtenButtonErrors`'. */
+const choice = (takes: readonly ItemTag[]): OperandRule => ({
   takes,
-  ...(button === null ? {} : { form: choiceObjectShape(button === "returns") }),
   today: ["TSV029", "TSV040", "TSV042"],
   check: CHOICE_CHECK,
 });
-const choiceObjectShape =
-  (returns: boolean) =>
-  (operand: Expression): boolean => {
-    const written = unwrapped(operand);
-    return (
-      written.kind !== "objectLiteral" ||
-      (written.properties.some((property) => property.name.name === "text") &&
-        written.properties.every(
-          (property) =>
-            isChoiceObjectProperty(property.name.name) &&
-            (returns || property.name.name !== "value"),
-        ))
-    );
-  };
-/** A rule on a known text, true where the text is not known. */
-const knownText =
-  (rule: (text: string) => boolean) =>
-  (operand: Expression): boolean => {
-    const text = staticText(operand);
-    return text === undefined || rule(text);
-  };
-/** As `knownText`, of the text today's checker folds (`staticVisibleText`: literal interpolations too). */
+/** A rule on the text today's checker folds (`staticVisibleText`), true where the text is not known. */
 const knownVisible =
   (rule: (text: string) => boolean) =>
   (operand: Expression): boolean => {
@@ -480,21 +471,27 @@ const TRANSFER_TARGET: OperandRule = {
   check: { file: "src/runtime/operations/transfers.ts", function: "resolveDestination" },
 };
 
+/** A button that a command shows: its text, or a button object; the text of one written in place is its `caption`. */
+const BUTTON: OperandRule = { ...shown(SHOWN_TEXT), buttonObject: true };
+
+/** A button's colour, beside its text or in its object; one the source knows is `writtenButtonErrors`' to judge. */
+const buttonBackground = (check: OperandCheck): OperandRule => ({
+  takes: ["string", "null"],
+  today: ["TSV029"],
+  check,
+});
+
 /** A `showButton`'s operands, the statement's and the expression's. */
 const SHOW_BUTTON = {
-  label: shown(SHOWN_TEXT),
-  background: {
-    takes: ["string", "null"],
-    form: knownText(isButtonBackground),
-    today: ["TSV029"],
-    check: UI_CHECK,
-  },
+  label: BUTTON,
+  caption: shown(SHOWN_TEXT),
+  background: buttonBackground(BUTTON_CHECK),
   timeout: {
     takes: ["duration"],
     today: ["TSV043"],
     check: { file: INTERACTION, function: "buttonTimeoutMs" },
   },
-} satisfies Readonly<Record<string, OperandRule>>;
+} satisfies Readonly<Record<"label" | "caption" | ButtonOption<"showButton">, OperandRule>>;
 
 /** A `say`'s operands, the statement's and the value's. */
 const SAY_OPERANDS = {
@@ -511,9 +508,21 @@ const POPUP = { message: shown(SHOWN_TEXT), buttonText: shown(SHOWN_TEXT) } sati
   Record<string, OperandRule>
 >;
 
-/** A permanent button's text, the statement's and the value's (V30 §28). */
-const PERMANENT_BUTTON = { text: shown(SHOWN_TEXT) } satisfies Readonly<
-  Record<string, OperandRule>
+/**
+ * A permanent button's operands, the statement's and the value's (V30 §28); its `persist:` and `priorityInterrupt:` are
+ * literals.
+ */
+const PERMANENT_BUTTON = {
+  text: BUTTON,
+  caption: shown(SHOWN_TEXT),
+  background: buttonBackground(BUTTON_CHECK),
+} satisfies Readonly<
+  Record<
+    | "text"
+    | "caption"
+    | Exclude<ButtonOption<"showPermanentButton">, "persist" | "priorityInterrupt">,
+    OperandRule
+  >
 >;
 
 /** A timer's operands, the statement's and the value's (V30 §27). */
@@ -671,29 +680,20 @@ export const OPERAND_POSITIONS = {
     "askDateTime.hint": shown(SHOWN_TEXT),
     "askPassword.question": shown(SHOWN_TEXT),
     "askPassword.hint": shown(SHOWN_TEXT),
-    // (`askBooleans`' message, its lists and its cancel button, V30 §20; the run shows any value a field shows as its
-    // message, which is held, #6308)
-    "askBooleans.question": argumentKinds("askBooleans.question", SHOWN_TEXT),
-    "askBooleans.texts": argumentKinds("askBooleans.texts", {
-      file: FORM,
-      function: "materializeForm",
-    }),
-    "askBooleans.prefill": argumentKinds("askBooleans.prefill", {
-      file: FORM,
-      function: "materializeForm",
-    }),
-    "askBooleans.cancel": argumentKinds("askBooleans.cancel", {
-      file: FORM,
-      function: "formButton",
-    }),
     // (`askForm`'s question, help, outro and buttons, V30 §20; a descriptor written in place: its label, description and
     // a toggle's options' texts shown, a start under its written `type:` and a toggle's options' values of that kind,
     // which the form checks when it opens; every other field's answer and start by its decision, `fieldDecision`)
     "askForm.question": shown(SHOWN_TEXT),
     "askForm.hint": shown(SHOWN_TEXT),
     "askForm.outro": argumentKinds("askForm.outro", { file: FORM, function: "materializeForm" }),
-    "askForm.submit": argumentKinds("askForm.submit", { file: FORM, function: "formButton" }),
-    "askForm.cancel": argumentKinds("askForm.cancel", { file: FORM, function: "formButton" }),
+    "askForm.submit": argumentKinds("askForm.submit", {
+      file: FORM,
+      function: "checkArgumentKind",
+    }),
+    "askForm.cancel": argumentKinds("askForm.cancel", {
+      file: FORM,
+      function: "checkArgumentKind",
+    }),
     "askForm.timeout": {
       takes: ["duration"],
       today: ["TSV043"],
@@ -727,24 +727,24 @@ export const OPERAND_POSITIONS = {
     "askForm.timeValue": formStart(["time"]),
     "askForm.datetimeValue": formStart(["datetime"]),
     "askForm.optionValue": formStart(["boolean"]),
+    "askForm.optionBackground": buttonBackground({ file: FORM, function: "materializeForm" }),
     "askChoice.question": shown(SHOWN_TEXT),
-    // (an `askChoice`'s buttons, V30 §19)
-    "askChoice.option": choice([...CHOICE_VALUES, "object", "list", "set"], "returns"),
-    "askChoice.only": { ...choice(["list", "set"], null), sole: true },
-    "askChoice.element": choice([...CHOICE_VALUES, "object"], "returns"),
-    "askChoice.label": choice([...SHOWS, "object", "list", "set"], "labelled"),
-    "askChoice.labelledElement": choice([...SHOWS, "object"], "labelled"),
+    // (a choice ask's buttons, V30 §19, §20)
+    "askChoice.option": choice([...CHOICE_VALUES, "object", "list", "set"]),
+    "askChoice.only": { ...choice(["list", "set"]), sole: true },
+    "askChoice.element": choice([...CHOICE_VALUES, "object"]),
+    "askChoice.label": choice([...SHOWS, "object", "list", "set"]),
+    "askChoice.labelledElement": choice([...SHOWS, "object"]),
     // (a choice object written in place: its text, shown, and also returned where it has no `value` and no label; its
     // value)
-    "askChoice.text": choice(SHOWS, null),
-    "askChoice.returnedText": choice(CHOICE_VALUES, null),
-    "askChoice.value": choice(CHOICE_VALUES, null),
-    "askChoice.background": {
-      takes: ["string", "null"],
-      form: knownText(isButtonBackground),
-      today: ["TSV029"],
-      check: CHOICE_CHECK,
-    },
+    "askChoice.text": choice(SHOWS),
+    "askChoice.returnedText": choice(CHOICE_VALUES),
+    "askChoice.value": choice(CHOICE_VALUES),
+    "askChoice.background": buttonBackground(CHOICE_CHECK),
+    "askChoices.prefill": argumentKinds("askChoices.prefill", {
+      file: INTERACTION,
+      function: "checkedValues",
+    }),
   },
   callExpression: CALL_OPERANDS,
   // (ADR 0021 rule 2.4: a value `${…}` shows; an unknown only of external origin, beside the runtime's refusal of a
@@ -854,15 +854,14 @@ const RUN_CHECKED_BUILTIN_ARGUMENTS: ReadonlySet<string> = new Set([
  */
 export function runCheckedPosition(kind: string, position: string): boolean {
   if (!isOperandRow(kind)) return false;
-  // (a field text: its row takes `SHOWS`, which `fieldText` shows, and it refuses every other kind; held at
-  // `askBooleans`' message, whose row takes text and whose run shows any of them, #6308)
+  // (a field text: its row takes `SHOWS`, which `fieldText` shows, and it refuses every other kind)
   const rules = operandRules(kind);
   if (
     rules !== undefined &&
     Object.hasOwn(rules, position) &&
     rules[position]!.check === SHOWN_TEXT
   )
-    return !TEXT_FIELDS.has(position);
+    return true;
   switch (kind) {
     case "callExpression": {
       const [name = "", parameter = ""] = position.split(".");
@@ -925,7 +924,12 @@ export function runCheckedPosition(kind: string, position: string): boolean {
     // (a button's background and timeout: the UI's colour check and `buttonTimeoutMs`, before the button shows)
     case "showButtonStatement":
     case "showButtonExpression":
-      return decided(kind, position, { label: SHOWN, background: true, timeout: true });
+      return decided(kind, position, {
+        label: SHOWN,
+        caption: SHOWN,
+        background: true,
+        timeout: true,
+      });
     // (the text `exportText` shows and its file name: the UI's checks before the dialog)
     case "exportTextStatement":
       return decided(kind, position, { text: true, title: SHOWN, fileName: true });
@@ -942,7 +946,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
       return decided(kind, position, { message: SHOWN, buttonText: SHOWN });
     case "showPermanentButtonStatement":
     case "showPermanentButtonExpression":
-      return decided(kind, position, { text: SHOWN });
+      return decided(kind, position, { text: SHOWN, caption: SHOWN, background: true });
     case "interactionExpression":
       return decided(kind, position, {
         ...PRESENTATION_LIFTED,
@@ -970,10 +974,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         "askPassword.question": SHOWN,
         "askPassword.hint": SHOWN,
         // (a form's argument whose row and run both read `ARGUMENT_KIND_RULES`, #5749)
-        "askBooleans.question": SHOWN,
-        "askBooleans.texts": true,
-        "askBooleans.prefill": true,
-        "askBooleans.cancel": true,
+        "askChoices.prefill": true,
         "askForm.question": SHOWN,
         "askForm.hint": SHOWN,
         "askForm.outro": true,
@@ -993,6 +994,7 @@ export function runCheckedPosition(kind: string, position: string): boolean {
         "askForm.timeValue": false,
         "askForm.datetimeValue": false,
         "askForm.optionValue": false,
+        "askForm.optionBackground": false,
         "askChoice.question": SHOWN,
         // (a choice's shown part: its row takes what `expandChoiceOptions` shows on a button, and it refuses every
         // other value)
@@ -1035,24 +1037,6 @@ function decided<K extends OperandRow>(
 ): boolean {
   return Object.hasOwn(decisions, position) && decisions[position] === true;
 }
-
-/** A field text V30 asks for as text (§20) whose run shows any shown value, which `runCheckedPosition` holds (#6308). */
-const TEXT_FIELDS: ReadonlySet<string> = new Set(["askBooleans.question"]);
-
-/** An ask's name as a script writes it: `askText`, `askDateTime`. */
-export const ASK_NAMES = {
-  text: "askText",
-  number: "askNumber",
-  integer: "askInteger",
-  date: "askDate",
-  time: "askTime",
-  datetime: "askDateTime",
-  password: "askPassword",
-  boolean: "askChoice",
-  choice: "askChoice",
-  form: "askForm",
-  booleans: "askBooleans",
-} as const satisfies Readonly<Record<InteractionExpression["interactionKind"], string>>;
 
 /**
  * A statement's, an ask's or another expression's operands by the table's positions (`OPERAND_POSITIONS`), in source
@@ -1116,12 +1100,15 @@ export function positionsOf(
     case "showButtonStatement":
     case "showButtonExpression":
       return read(node.kind, [
-        ["label", node.label],
+        ...commandButton("showButton", "label", node.label, node.background).operands,
         ...showButtonOptions(node).map((option) => pair(option.name, option.value)),
       ]);
     case "showPermanentButtonStatement":
     case "showPermanentButtonExpression":
-      return read(node.kind, [["text", node.text]]);
+      return read(node.kind, [
+        ...commandButton("showPermanentButton", "text", node.text, node.background).operands,
+        ...(node.background === null ? [] : [pair("background", node.background)]),
+      ]);
     case "sayStatement":
     case "sayExpression":
       return read(node.kind, [
@@ -1207,15 +1194,6 @@ type Difference<K extends OperandRow, T extends Entries> = K extends OperandRow
   ? Unwitnessed<RowPosition<K>, T[number]> | Exclude<T[number][0], RowPosition<K>>
   : never;
 
-/** An operand at one of several names, as one tuple per name, so that each witnesses its own position (`read`). */
-function pair<P extends string, E extends Expression | null>(
-  name: P,
-  value: E,
-): P extends unknown ? readonly [P, E] : never;
-function pair(name: string, value: Expression | null) {
-  return [name, value] as const;
-}
-
 /**
  * A case of `positionsOf` whose operands stand at exactly its rows' positions, so that a forgotten reader or a name
  * outside the row fails the type check. A reader that is there but returns nothing when it runs is held by the
@@ -1297,48 +1275,33 @@ function callOperands(call: CallExpression) {
   });
 }
 
-/**
- * A choice object written in place, by its properties' positions: its text, returned where it has no `value` and the
- * button does not return the value written before `:` (`labelled`).
- */
-function choiceObject(object: ObjectLiteral, labelled: boolean) {
-  const returned =
-    !labelled && !object.properties.some((property) => property.name.name === "value");
-  return object.properties
-    .map((property) =>
-      property.name.name === "text"
-        ? pair(returned ? "askChoice.returnedText" : "askChoice.text", property.value)
-        : property.name.name === "value"
-          ? (["askChoice.value", property.value] as const)
-          : property.name.name === "background"
-            ? (["askChoice.background", property.value] as const)
-            : null,
-    )
-    .filter((operand) => operand !== null);
-}
-
-const askAt = <A extends string, P extends string>(
-  ask: A,
+const askAt = <A extends InteractionExpression["interactionKind"], P extends string>(
+  kind: A,
   position: P,
   operand: Expression | null,
-) => (operand === null ? [] : [pair(`${ask}.${position}`, operand)]);
+) => (operand === null ? [] : [pair(`${ASK_NAMES[kind]}.${position}`, operand)]);
 
 function askOperandsByPosition(ask: InteractionExpression) {
   const options = presentationOperands(ask.presentation);
   if (ask.interactionKind === "form") return [...options, ...formOperands(ask)];
-  if (ask.interactionKind === "choice" || ask.interactionKind === "boolean")
+  if (isChoiceAsk(ask.interactionKind) || ask.interactionKind === "boolean")
     return [
       ...options,
       ...askParts(ask).flatMap(({ name }) => [
-        ...(name === "message" ? askAt("askChoice", "question", ask.question) : []),
+        ...(name === "message" ? askAt("choice", "question", ask.question) : []),
         ...(name === "options"
           ? ask.options.flatMap((option) => choiceOperands(option, ask.options.length === 1))
           : []),
-        // (the prefill of the default yes/no buttons alone: with options it may be any value, V30 §19)
-        ...(name === "prefill" ? askAt("askChoice", "prefill", computedPrefill(ask)) : []),
+        // (the prefill of the default yes/no buttons, or of `askChoices`: `askChoice`'s with options may be any value,
+        // V30 §19)
+        ...(name !== "prefill"
+          ? []
+          : ask.interactionKind === "choices"
+            ? askAt("choices", "prefill", ask.prefill)
+            : askAt("choice", "prefill", computedPrefill(ask))),
       ]),
     ];
-  return [...options, ...otherAskOperands(ask, ASK_NAMES[ask.interactionKind])];
+  return [...options, ...otherAskOperands(ask, ask.interactionKind)];
 }
 
 /**
@@ -1347,16 +1310,16 @@ function askOperandsByPosition(ask: InteractionExpression) {
  */
 function formOperands(ask: InteractionExpression) {
   return [
-    ...askAt("askForm", "question", ask.question),
+    ...askAt("form", "question", ask.question),
     ...ask.formArguments.flatMap((argument) => {
       const name = argument.name.name;
       return [
         ...(name === "fields"
           ? fieldsOperands(argument.value)
           : name === "message"
-            ? askAt("askForm", "question", argument.value)
+            ? askAt("form", "question", argument.value)
             : isFormOption(name)
-              ? askAt("askForm", name, argument.value)
+              ? askAt("form", name, argument.value)
               : []),
       ];
     }),
@@ -1379,69 +1342,34 @@ function writtenFields(value: Expression): ObjectLiteral["properties"] {
 }
 
 /**
- * An `askChoice` option's operands: the only option, a labelled option and each of its list's elements, or an option,
+ * A choice ask's option's operands: the only option, a labelled option and each of its list's elements, or an option,
  * or each element of a list written as the option, each with its choice object's parts.
  */
 function choiceOperands(option: InteractionExpression["options"][number], only: boolean) {
-  const value = unwrapped(option.expression);
-  const literal = collectionLiteralOf(value);
-  const labelled = option.value !== null;
+  const labelledList = option.value !== null && collectionLiteralOf(option.expression) !== null;
   return [
-    ...(only && literal === null
-      ? [["askChoice.only", option.expression] as const]
-      : labelled
-        ? [["askChoice.label", option.expression] as const]
-        : literal === null
-          ? [["askChoice.option", option.expression] as const]
-          : []),
-    ...(value.kind === "objectLiteral" ? choiceObject(value, labelled) : []),
-    ...(literal === null
-      ? []
-      : literal.elements.flatMap((element) => elementOperands(element, labelled))),
+    ...(labelledList ? [pair("askChoice.label", option.expression)] : []),
+    ...choiceButtons(option, only).flatMap(({ operands }) => operands),
   ];
 }
 
-function elementOperands(element: Expression, labelled: boolean) {
-  const written = unwrapped(element);
+function otherAskOperands(ask: InteractionExpression, kind: OtherAsk) {
   return [
-    pair(labelled ? "askChoice.labelledElement" : "askChoice.element", element),
-    ...(written.kind === "objectLiteral" ? choiceObject(written, labelled) : []),
-  ];
-}
-
-function otherAskOperands(ask: InteractionExpression, name: OtherAsk) {
-  const named = (argument: string) =>
-    ask.formArguments.find((given) => given.name.name === argument)?.value ?? null;
-  return [
-    ...askAt(name, "question", ask.question ?? named("message")),
-    ...(name === "askBooleans"
-      ? [
-          ...askAt(name, "texts", named("texts")),
-          ...askAt(name, "prefill", named("prefill")),
-          ...askAt(name, "cancel", named("cancel")),
-        ]
-      : [
-          ...askAt(name, "hint", ask.hint),
-          ...(name === "askPassword" ? [] : askAt(name, "prefill", computedPrefill(ask))),
-        ]),
+    ...askAt(kind, "question", ask.question),
+    ...askAt(kind, "hint", ask.hint),
+    ...(kind === "password" ? [] : askAt(kind, "prefill", computedPrefill(ask))),
   ].sort((a, b) => a[1].span.start.offset - b[1].span.start.offset);
 }
 
-type OtherAsk = Exclude<(typeof ASK_NAMES)[keyof typeof ASK_NAMES], "askForm" | "askChoice">;
+type OtherAsk = Exclude<
+  InteractionExpression["interactionKind"],
+  "form" | "choice" | "choices" | "boolean"
+>;
 
 export function unwrapped(expression: Expression): Expression {
   let current = expression;
   while (current.kind === "parenthesizedExpression") current = current.expression;
   return current;
-}
-
-/**
- * The list or set literal a choice's option is written as, past parentheses, else `null`: V30 §19 makes a button of
- * each element of a list and each distinct member of a set.
- */
-export function collectionLiteralOf(option: Expression): ListLiteral | SetLiteral | null {
-  const written = unwrapped(option);
-  return written.kind === "listLiteral" || written.kind === "setLiteral" ? written : null;
 }
 
 /** The calls of the slice, by what each is; `null` for any other call. */
@@ -1755,15 +1683,6 @@ export function lineSelectors(call: CallExpression): readonly Expression[] {
   return [y, x].filter((selector) => selector !== undefined);
 }
 
-/** An ask's `prefill:`, a basic ask's or a choice's own, or `askBooleans`' named argument. */
-export function askPrefill(ask: InteractionExpression): Expression | null {
-  return (
-    ask.prefill ??
-    ask.formArguments.find((argument) => argument.name.name === "prefill")?.value ??
-    null
-  );
-}
-
 /**
  * An ask's computed prefill (#3102): on an ask of `PREFILL_RULES`, a prefill that is no scalar literal as written, the
  * operand table's position; or `null`. Text with an interpolation is a scalar literal on `askText` where its literal parts
@@ -1771,7 +1690,7 @@ export function askPrefill(ask: InteractionExpression): Expression | null {
  * view, whose literal argument of an identity call holds no position, so no rule judges it there (today plans it).
  */
 export function computedPrefill(ask: InteractionExpression): Expression | null {
-  const written = askPrefill(ask);
+  const written = ask.prefill;
   return written === null || !Object.hasOwn(PREFILL_RULES, ask.interactionKind)
     ? null
     : computedOf(ask.interactionKind, written);
@@ -1828,7 +1747,7 @@ export function emptyLiteralPrefill(
   const written = !asks
     ? importPrefill(node)
     : Object.hasOwn(PREFILL_RULES, node.interactionKind)
-      ? askPrefill(node)
+      ? node.prefill
       : null;
   const empty = written === null ? null : emptyLiteral(written);
   return empty === null
@@ -1936,41 +1855,20 @@ function formFieldOperands(value: Expression) {
   const start = descriptorStart(descriptor, written);
   const judged =
     start !== null && !(opensEmpty(start.position) && emptyLiteral(start.value) !== null);
-  return descriptor.properties.flatMap((property) => [
-    ...(property.name.name === "text" || property.name.name === "description"
-      ? [pair(`askForm.${property.name.name}`, property.value)]
+  const parts = descriptor.properties.flatMap((property) => [
+    ...(property.name.name === "description"
+      ? [pair("askForm.description", property.value)]
       : property.name.name === "optional"
         ? [["askForm.optional", property.value] as const]
         : property.value === start?.value && judged
           ? [pair(start.position, property.value)]
           : property.name.name === "options" && written === "boolean"
-            ? optionParts(property.value)
+            ? toggleOperands(property.value)
             : []),
   ]);
+  return [...fieldButton(descriptor).operands, ...parts];
 }
 
-/**
- * The parts of a toggle's written options. A right colour written in place needs no judgement; any other `background:`
- * is judged as its option's value is, so that a wrong one the script itself gives is refused: nothing else tells of it
- * (#6598).
- */
-function optionParts(options: Expression) {
-  const list = unwrapped(options);
-  return list.kind !== "listLiteral"
-    ? []
-    : list.elements.flatMap((element) => {
-        const option = unwrapped(element);
-        return option.kind !== "objectLiteral"
-          ? []
-          : option.properties.flatMap((part) =>
-              part.name.name === "background" && isButtonBackground(staticText(part.value))
-                ? []
-                : [
-                    pair(
-                      part.name.name === "text" ? "askForm.optionText" : "askForm.optionValue",
-                      part.value,
-                    ),
-                  ],
-            );
-      });
-}
+/** The parts of a toggle's written options. */
+const toggleOperands = (options: Expression) =>
+  fieldOptionButtons(options, true).flatMap(({ operands }) => operands);

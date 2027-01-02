@@ -108,7 +108,7 @@ for (const row of firstCompletionRows) {
         assert.equal(
           action?.kind === "interaction"
             ? action.ui?.kind === "button"
-              ? action.ui.buttonLabel
+              ? action.ui.text
               : null
             : null,
           "Done",

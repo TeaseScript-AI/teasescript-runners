@@ -471,11 +471,16 @@ export interface PlayerProject {
   readonly files: readonly ProjectSourceFile[];
   /** The package images that tag queries search; none by default. */
   readonly images?: readonly ProjectImageFile[];
+  /** The paths of the package's sounds and videos (`CompileOptions.media`); none by default. */
+  readonly media?: readonly string[];
   /** The package files and folders the host could not load, which compiling reports; none by default. */
   readonly unreadableFiles?: readonly UnreadablePackageFile[];
 }
 
-/** A diagnostic as the Playroom lists it: the file or image it belongs to, its one-based line and column, its message. */
+/**
+ * A diagnostic as the Playroom lists it: the file or image it belongs to, by what a script calls it, which has no lasting
+ * ID; its one-based line and column; its message.
+ */
 export interface PlayerScriptDiagnostic {
   readonly path: string;
   readonly line: number;

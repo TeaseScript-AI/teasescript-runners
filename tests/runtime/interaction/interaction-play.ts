@@ -52,7 +52,7 @@ export type State = {
   nextActionId: number;
   nextEventSequence: number;
   lastSettlement: PlainData;
-  failure: { code: string } | null;
+  failure: { code: string; message: string } | null;
 };
 
 export function stateOf(state: PlainData): State {
@@ -172,21 +172,22 @@ export async function started(
   return { plan, build, session };
 }
 
-/** Answers the interaction `session` waits on with `payload`, which it must complete. */
+/** Answers the interaction `session` waits on with `payload`, which it must complete, and gives the events. */
 export function complete(
   session: GeneratedRuntimeSession,
   interactionKind: string,
   payload: Readonly<Record<string, unknown>>,
-): void {
+): readonly GeneratedEvent[] {
   const action = session.view().foregroundAction;
   assert.ok(action?.kind === "interaction");
-  const { outcome } = session.completeAction({
+  const { outcome, events } = session.completeAction({
     actionId: action.actionId,
     actionKind: "interaction",
     interactionKind,
     payload,
   });
   assert.equal(outcome.kind, "completed");
+  return events;
 }
 
 /** `operate` on a fork of `session`, which stays as it was: the operation's outcome and events, and the fork. */

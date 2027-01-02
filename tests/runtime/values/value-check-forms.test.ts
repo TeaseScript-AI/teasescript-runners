@@ -684,7 +684,12 @@ function lengthFamilies(): readonly Family[] {
       [[`${form}timeout: 1e16 ms, onTimeout: "cancel"`, "1e16 ms", "round"]],
       "TSV011",
       "This askForm timeout is too long for scene time to reach. Use a shorter timeout, or remove 'timeout:' and 'onTimeout:' to wait without a time limit.",
-      null,
+      [
+        `let d: duration = pick(1e16 ms)\n${form}timeout: d, onTimeout: "cancel"`,
+        "TSR052",
+        "This askForm timeout is too long for scene time to reach. Use a shorter timeout, or remove 'timeout:' and 'onTimeout:' to wait without a time limit.",
+        host(["TSV041"]),
+      ],
     ],
     [
       [
@@ -916,14 +921,15 @@ function lengthFamilies(): readonly Family[] {
     ],
     [
       [
-        ['showButton "Go", background: "nope"', '"nope"', "refused"],
-        ['showButton "Go", background: ("nope")', '("nope")', "refused"],
-        ['let a = askChoice [{ text: "A", background: "nope" }]', '"nope"', "refused"],
+        ['showButton "Go", background: "nope"', '"nope"'],
+        ['showButton "Go", background: ("nope")', '"nope"'],
+        ['let a = askChoice [{ text: "A", background: "nope" }]', '"nope"'],
+        ['let c = "nope"\nshowButton "Go", background: c', "c"],
       ],
       "TSV029",
       'A button background must be an opaque CSS colour, such as "#336699", but this is text (string) "nope".',
       [
-        'let c = "nope"\nshowButton "Go", background: c',
+        'function c { return "nope" }\nshowButton "Go", background: c()',
         "TSR052",
         'A button background must be an opaque CSS colour, such as "#336699", but this is text (string) "nope".',
       ],

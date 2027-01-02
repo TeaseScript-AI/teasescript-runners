@@ -14,6 +14,7 @@ import {
 } from "../../../src/runtime/snapshot/save-envelope.js";
 import { readSaveOnce } from "../../../src/runtime/chain/save.js";
 import { RUNTIME_ABI } from "../../../src/runtime/entries/abi.js";
+import { SAVE_VERSION } from "../../../src/runtime/snapshot/snapshot-format.js";
 import { ANOTHER_LEVEL, OLDER_LEVELS, OTHER_LEVELS } from "../../helpers/interface-levels.js";
 import { CODE } from "./save-fixture.js";
 
@@ -21,7 +22,7 @@ import { CODE } from "./save-fixture.js";
 // order of the reader's steps. A save is the text the runtime wrote; any other text is refused whole.
 
 const COVERED =
-  `{"format":"teasescript-save","version":10,"code":{"plan":"${CODE.plan}","generator":1,"runtimeAbi":${RUNTIME_ABI}},` +
+  `{"format":"teasescript-save","version":${SAVE_VERSION},"code":{"plan":"${CODE.plan}","generator":1,"runtimeAbi":${RUNTIME_ABI}},` +
   `"state":{"n":0,"text":"a"}`;
 const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 const CANONICAL = `${COVERED},"checksum":"sha256:${sha256(COVERED)}"}`;
@@ -39,7 +40,7 @@ function refuses(read: () => void, code: string, path: string): void {
 function save(code: Record<string, unknown> = {}, envelope: Record<string, unknown> = {}): string {
   const covered = JSON.stringify({
     format: "teasescript-save",
-    version: 10,
+    version: SAVE_VERSION,
     code: { ...CODE, ...code },
     state: {},
     ...envelope,

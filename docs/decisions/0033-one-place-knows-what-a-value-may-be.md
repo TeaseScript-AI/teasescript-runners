@@ -16,6 +16,10 @@ sections after them, the compiler coordinator, 2026-12-28 and 2026-12-29 (commen
 190360, 190464, 190601, 190774, 190792, 190947, 190980, 191003, 191297 and 193588 on #7927, and 190500 and 190685 on
 #9123), with the owner's yes of 2026-12-29 (comment 193762 on #9123)
 
+[ADR 0044](0044-the-rules-of-the-type-checker.md) (owner, 2027-01-01) has the rules that this checker keeps. When
+#7927 builds them, they replace parts of decisions 1 to 4 and 11 and of "What it answers, and what it does not"; a line
+stands at each
+
 Not built: all decisions, #7927
 
 ## Context
@@ -54,6 +58,8 @@ if p is integer[] {
      the body compares was not one of them: which text or number it is switched no branch off, only its kind could
      (comment 191003 on #7927). Since 2026-12-29 the owner wants values followed into calls, as far as the prototype
      shows that it works reliably (ADR 0021 rule 1.11; #9369). What that makes of "one kind" is not worked out.
+     [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 6 settles it for a wrong kind behind a flag that a call
+     passes: the flag is no test on the kind, so the call does not skip what stands behind it (#7927).
    - **A default is checked once, at its function** (V30 §11), and gives nothing while every call passes the argument
      (owner, 2026-12-29; ADR 0021 rules 1.5 and 1.10; not built: #7927). What that check stores reaches nothing outside
      it, and only a call that leaves the argument out brings the default into the script.
@@ -65,14 +71,23 @@ if p is integer[] {
    reader can take one for the other. **Neither says that a kind surely comes**: a kind in the answer is one that the
    walk could not rule out. So an answer can end a warning, never a check (decision 7); an error needs, besides, the
    proof of ADR 0021 rule 1.10 that the run can really happen.
+   [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 2, 5 and 8 replace that proof: a wrong kind is an error also
+   where the line never runs, `null` is one at a choice of the player, and an interrupt counts from the line that starts
+   it (#7927).
 
    "Here and now" is answered for each kind of call. Where a function's body or a timer, media or button block starts, a
    variable from outside it may hold all that it may ever hold, and with a written type all that the type allows, since
-   a body does not inherit the checks of the code around it (V30 §13). For a function's body that changes with the piece
+   a body does not inherit the checks of the code around it (V30 §13).
+   By [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 8 a timer, media or button block counts from the line that
+   starts it, and what is filled only below that line counts as empty in it (#7927).
+   For a function's body that changes with the piece
    that follows values into calls (ADR 0021 rule 5.5, a reading), and for a block when #9550 builds what that rule says
    of it (owner, 2026-12-30). A constant keeps its one value. A copy may hold what its source can hold at that point,
    and a union that the creator wrote goes along with it (owner, 2026-12-29; comments 191647 and 195417 on #7927; ADR
-   0021 rule 1.3). So a body's copy of a script's variable with a written union has that union as its type, also where
+   0021 rule 1.3).
+   [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 10 widens that to every type that the creator wrote, and gives
+   a copy of something empty no kind yet, unless the creator wrote the type (#7927).
+   So a body's copy of a script's variable with a written union has that union as its type, also where
    the body itself has stored into that variable. That it is so after a test in the body too, and that what the compiler
    knows there is what the copy holds here and now, is the reading of the owner's assistant, being reviewed. No later
    store decides the copy, and none makes the Tease stop at it. The copy is a store like any other and has its check
@@ -94,7 +109,10 @@ if p is integer[] {
      wait settles a kind. That a place may hold `null`, may be empty or holds a whole number settles none, so it may be
      said early. Nothing stands in for it meanwhile.
    - **A place without a written type** is settled by its first known store in source order, among those that may run
-     (ADR 0021 rules 1.1, 1.6 and 1.11). The order in which the checker comes to the stores changes nothing. Where
+     (ADR 0021 rules 1.1, 1.6 and 1.11).
+     [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 1 and 5 replace "among those that may run": the first value
+     in the text decides, also on a line that never runs (#7927).
+     The order in which the checker comes to the stores changes nothing. Where
      something waits, three sentences belong to this rule:
      - **a. In a circle, source order of the stores decides, not the order of the `let` lines.** The place whose known
        store stands first in the source settles first; the others then look again. Here `b = "x"` stands first, so `b`
@@ -147,7 +165,10 @@ if p is integer[] {
 4. **One logic answers which code runs,** once to say that code is dead and once to say which side of a test a call can
    never take, and it is used again everywhere (owner, 2026-12-29; #9344). Its rule is ADR 0021 rule 1.11, what a
    followed variable leaves out included (owner, 2026-12-29; #9369), and the walk has no second answer beside it. Code
-   that cannot run by it gives nothing to the code that runs. A side that a call skips gives nothing from that call,
+   that cannot run by it gives nothing to the code that runs.
+   By [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 1 and 5 a value on a line that never runs does count for
+   the type of its place (#7927).
+   A side that a call skips gives nothing from that call,
    neither the value tested nor anything else that is stored there. Code that may run counts for its places, also where
    no way arrives, as after a call that ends the session; what an expression there holds is not known.
 
@@ -155,6 +176,8 @@ if p is integer[] {
    [ADR 0016](0016-resumable-pending-action-runtime-contract.md#where-other-code-runs)'s: where the script waits, where
    a line itself starts it, or where a `noInterrupts` block ends. Everywhere else, what a test or a store showed holds
    from one line to the next, until the script itself may change it.
+   By [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 8 the line that starts an interrupt ends it too, for what
+   the interrupt can change (#7927).
 5. **Each question has one part that answers it, and the answers belong to one compile.**
    - What a type is made of, which bodies a call may run and which it runs, which type a place takes, what may have
      changed since a test, and whether a value fits: each is worked out in one part, and the others ask it. No second
@@ -243,19 +266,24 @@ if p is integer[] {
     wrong, or that it is checked, and it cannot say "checked" without the check, for each kind of call that needs one.
     Where the two are kept apart, the check can be missing without a word, and a wrong value goes in.
     - **Error or warning** is decided after the judge, in one place, by ADR 0021 rule 1.10 and its two settings.
+      [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 2, 5, 8, 9, 11 and 12 replace part of that rule (#7927).
     - **Every message remembers what it is about and which line causes it** (owner, 2026-12-29; #9369). The owner had
       asked whether strict can later become a main switch with parts under it, such as one for `null`. The answer put to
       them: with this, such switches can come later without a rebuild, and the messages become clear. "Punt 1 ben ik het
       wel mee eens in elk geval" (point 1 I do agree with, in any case). The parts came the next night, as categories
       with a level each, one line for one cause (ADR 0021 rule 1.10); they replace their assistant's advice to begin
       with one switch. That assistant's other advice, not decided: never let a switch change how a script plays.
+      [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 12 has it for strict (#7927).
     - **What goes on from a store** is the value as the place takes it, also where it was proved to fit.
     - **A proved value has its check too** (decision 7). So has every demand of a line: not only its type, but also that
       a name exists, such as the property that a store goes to (V30 §15). Where kinds of call need different checks, the
       plan holds a body for each, and the call names its body; kinds share a body only where the checks, the possible
       stops and the target of every call in it agree. So a running function, a block and a save hold nothing about the
       kind of call.
-    - **What is not proved keeps the warning and the check.** A script that the language does not call wrong is refused
+    - **What is not proved keeps the warning and the check.**
+      By [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 11 a value that is not there, with no way to the stop to
+      show, keeps the check alone (#7927).
+      A script that the language does not call wrong is refused
       only at a limit that ADR 0021 rule 1.10 names, where the plan has no check for what is not proved, and at the
       place in a circle that decision 3 names. V30 §13 allows only the first: each of the others is written down as a
       fault of the compiler, and is never the aim. Each such refusal is a fault that is mended, not a limit that stays.
@@ -285,11 +313,16 @@ It does not answer:
   backpack keeps its warning and its check. The owner wants a link between two variables in the core as far as the
   prototype shows that it works reliably (2026-12-29; ADR 0021 rule 1.11; #9369), and by their assistant's reading that
   covers two conditions that exclude each other;
+  [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 3 has the checker follow both (#7927);
 - **what holds the first time a loop comes by a place.** The walk joins all rounds;
 - **what code that cannot run would do.** It is checked by itself, against what the running code holds (#7492);
+  [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 1 and 5 replace that: a value there counts for the type of its
+  place, and a wrong kind there is an error, but in what nothing starts yet (#7927);
 - **the values themselves.** It knows kinds, not that `i` is 2, but where a rule of the language asks for a known value,
   as ADR 0021 rule 1.11 does for a followed variable, and rule 1.2 for a `number` where a whole
   number is needed.
+  [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 11 adds which answers an ask can give, which places and keys a
+  list or dict has, and a divisor of zero (#7927).
 
 ## Cost
 

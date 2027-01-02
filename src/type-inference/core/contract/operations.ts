@@ -32,7 +32,7 @@ import { kindedCall } from "../slice-syntax/operand-rules.js";
 import type { Work } from "../solver.js";
 import { weightedOrLineItems, weightedOrLineOf } from "./weighted-line-results.js";
 import { heldAsIs, otherwiseKeeps, type FlowSink } from "./contributions.js";
-import { choiceItems } from "./choices.js";
+import { checkedList, choiceItems } from "./choices.js";
 import {
   carried,
   carriesUnknownNull,
@@ -49,7 +49,6 @@ import {
   OPAQUE_MEMBER,
   plainItems,
   selectedFallback,
-  toggleItems,
   undecided,
   unknownItem,
 } from "./kinds.js";
@@ -314,27 +313,32 @@ export function* contractOfOp(
       (yield* knownText(c.arguments[0], (text) => contract.contractOfValueAt(text, [])));
     return [...(known ? items.map(ineligible) : items), ...emptyAt(rest)];
   }
-  if (row.kind === "toggles") return toggleItems(c, rest);
   // (#1668: a form's reads decide its answer from its fields' types: no flow of their own yet)
   if (row.kind === "form") {
     flow?.opaque("form");
     // #1668: a form's reads: its includer records `opaque`
     return yield* formAnswerItems(contract, c, rest);
   }
-  if (row.kind === "options") {
-    // V30 §19: askChoice's answer, per option its label, or each of its buttons' values
+  if (row.kind === "choice" || row.kind === "choices") {
+    // V30 §19, §20: a choice ask's answer, per option its label, or each of its buttons' values
     // (#1668: a choice's reads decide presence as well as supply items: no flow of its own yet)
     flow?.opaque("choice");
+    const { own, below } =
+      row.kind === "choice" ? { own: [], below: rest } : checkedList(rest, KEPT_EMPTY);
+    if (below === null) return own;
     return mergeItems(
-      // #1668: a choice's options: its includer records `opaque`
-      yield* choiceItems(
-        c,
-        rest,
-        // #1668: a choice's reads: its includer records `opaque`
-        (value, path) => contract.contractOfValueAt(value, path),
-        contract.choiceKeysStored(),
-        contract.choiceOptions(c, false),
-      ),
+      [
+        // #1668: a choice's options: its includer records `opaque`
+        ...(yield* choiceItems(
+          c,
+          below,
+          // #1668: a choice's reads: its includer records `opaque`
+          (value, path) => contract.contractOfValueAt(value, path),
+          contract.choiceKeysStored(),
+          contract.choiceOptions(c, false),
+        )),
+        ...own,
+      ],
       scope,
     );
   }

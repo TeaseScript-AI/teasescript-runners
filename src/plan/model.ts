@@ -7,7 +7,7 @@ import type { DateFields, DateTimeFields, TimeFields } from "../temporal.js";
 import type { PlainKind, ScalarKind } from "../values/value-kinds.js";
 
 export const INSTRUCTION_PLAN_FORMAT = "teasescript-instruction-plan";
-export const INSTRUCTION_PLAN_VERSION = 120; // #9630
+export const INSTRUCTION_PLAN_VERSION = 123; // #9811
 
 /** Compact serialized instruction-plan representation of a source range. */
 export interface PlanSourceLocation {
@@ -71,8 +71,9 @@ export interface StorageTypePlan {
  * and handlers. Locations inside the block are offsets in this file's source.
  */
 export interface PlanFile {
-  /** Path relative to the package root, with `/` between folders. */
+  /** Path relative to the package root, with `/` between folders, as scripts write it: without lasting IDs. */
   readonly path: string;
+  readonly lastingId?: string;
   readonly sourceSpan: PlanSourceLocation;
   readonly startInstruction: number;
   /** Where a `goto` or `call` that names the file without a label starts it. */
@@ -100,8 +101,9 @@ export interface PlanLabel {
 
 /** A package image and its tags, generated from the image's XMP keywords. */
 export interface PlanImage {
-  /** Path relative to the package root, with `/` between folders. */
+  /** As {@link PlanFile.path}. */
   readonly path: string;
+  readonly lastingId?: string;
   /** Each tag name once, in name order. */
   readonly tags: readonly PlanTag[];
 }
@@ -569,13 +571,14 @@ export interface HideCameraInstruction extends InstructionBase {
 }
 
 /**
- * `showPermanentButton <text> { ... }`: evaluates `text` and shows a button whose click runs the parameterless `button`
- * handler region `handlerFunctionId`. Its identifier goes to `destinationTemporary` when the command is used as a
- * value.
+ * `showPermanentButton <text>[, background: colour] { ... }`: evaluates `text`, then `background`, and shows a button
+ * whose click runs the parameterless `button` handler region `handlerFunctionId`. Its identifier goes to
+ * `destinationTemporary` when the command is used as a value.
  */
 export interface ShowPermanentButtonInstruction extends InstructionBase {
   readonly kind: "showPermanentButton";
   readonly text: ExpressionPlan;
+  readonly background: ExpressionPlan | null;
   readonly persist: boolean;
   readonly handlerFunctionId: number;
   /** The locals the block shares with the code that shows the button (see {@link HandlerCaptures}). */
@@ -656,8 +659,7 @@ export const INTERACTION_KINDS = [
 export type InteractionKind = (typeof INTERACTION_KINDS)[number];
 /**
  * `choice` is the value of the selected choice option; a button or popup used as a value yields a `duration`;
- * `temporal` is the date, time, or date and time the UI asks for; `form` is the object, dict, or boolean list of a form's
- * answers.
+ * `temporal` is the date, time, or date and time the UI asks for; `form` is the object, dict, or list of a form's answers.
  */
 export type InteractionResultDomain =
   "none" | "string" | "number" | "choice" | "duration" | "temporal" | "form";
@@ -682,15 +684,18 @@ export type InteractionChoiceValue =
   | ({ readonly kind: "time" } & TimeFields)
   | ({ readonly kind: "datetime" } & DateTimeFields)
   | { readonly kind: "absoluteDateTime"; readonly epochMilliseconds: number };
-/** One button. `value` is what `askChoice` returns for it; `text` is what the button shows. */
-export interface InteractionChoiceOption {
+/** What a button of any command shows (V30 §19 to §21, §28): its text, and its opaque colour where the script gives one. */
+export interface ButtonFace {
   readonly text: string;
-  readonly value: InteractionChoiceValue;
   readonly background?: string;
+}
+/** A choice's button. `value` is what `askChoice` returns for it. */
+export interface InteractionChoiceOption extends ButtonFace {
+  readonly value: InteractionChoiceValue;
 }
 /** Every interaction names itself for assistive technology (`accessibleName`), beside its kind's fields. */
 export type InteractionUiPayload = { readonly accessibleName: InteractionAccessibleName } & (
-  | { readonly kind: "button"; readonly buttonLabel: string; readonly background?: string }
+  | ({ readonly kind: "button" } & ButtonFace)
   | {
       readonly kind: "text";
       readonly hint: string | null;
@@ -770,21 +775,19 @@ export type InteractionUiPayload = { readonly accessibleName: InteractionAccessi
 
 /**
  * What a form returns: an object with one property per field (`askForm` with an object of fields), a dict with one
- * entry per field (`askForm` with a dict of fields), or a list of booleans (`askBooleans`).
+ * entry per field (`askForm` with a dict of fields), or the list of the values its checked toggles give (`askChoices`).
  */
-export type FormShape = "object" | "dict" | "booleanList";
+export type FormShape = "object" | "dict" | "choices";
 /** A field with a finite set of states: a toggle (`boolean`) or a `cycle` through options. */
 export type FormChoiceFieldKind = "boolean" | "cycle";
 /** A field whose value is typed in the composer. */
 export type FormScalarFieldKind = "integer" | "number" | "text" | InteractionTemporalKind;
 export type FormFieldKind = FormChoiceFieldKind | FormScalarFieldKind;
 
-interface FormFieldBase {
-  /** The property name or dict key that identifies the field; `askBooleans` numbers its fields `0`, `1`, ... */
+/** The button a field stands on, which shows its label. */
+interface FormFieldBase extends ButtonFace {
+  /** The property name or dict key that identifies the field; `askChoices` numbers its buttons `0`, `1`, ... */
   readonly id: string;
-  /** The label on the field's button. */
-  readonly text: string;
-  readonly background?: string;
 }
 
 /**
@@ -794,6 +797,8 @@ interface FormFieldBase {
 export interface FormBooleanField extends FormFieldBase {
   readonly kind: "boolean";
   readonly options: readonly InteractionChoiceOption[] | null;
+  /** What `askChoices` gives for this button while it is checked; on each toggle of its form, and on no other. */
+  readonly value?: InteractionChoiceValue;
 }
 
 /** A button that advances through its options and wraps around; the field's value is the selected option's value. */
@@ -826,9 +831,9 @@ export interface FormUi {
   readonly shape: FormShape;
   readonly fields: readonly FormField[];
   readonly hint: string | null;
-  readonly submit: { readonly text: string; readonly background?: string };
+  readonly submit: ButtonFace;
   /** The button that cancels the whole form, which then returns `null`; `null` when the form must be submitted. */
-  readonly cancel: { readonly text: string; readonly background?: string } | null;
+  readonly cancel: ButtonFace | null;
   /**
    * The time limit: after `milliseconds` the form settles by itself, with its answers as they stand (`submit`) or with
    * `null` (`cancel`); `null` without a limit.
@@ -859,7 +864,8 @@ export type PreparedInteractionUiPayload = {
 } & (
   | {
       readonly kind: "button";
-      readonly buttonLabelTemporary: number;
+      /** Holds the evaluated text or button object until the button appears, then its text. */
+      readonly textTemporary: number;
       readonly backgroundTemporary?: number;
       /** Holds the evaluated timeout until the button appears; the action keeps it as `timeoutMs`. */
       readonly timeoutTemporary?: number;
@@ -901,6 +907,16 @@ export type PreparedInteractionUiPayload = {
       readonly booleanPrefill?: true;
     }
   | {
+      /** `askChoices`: it opens a form of toggles, one for each button, whose answer is the checked ones' values. */
+      readonly kind: "choices";
+      /** As `choice`'s. */
+      readonly optionsTemporary: number;
+      /** As `choice`'s. */
+      readonly values: readonly (PreparedInteractionChoiceValue | null)[];
+      /** Holds the evaluated `prefill:`, the list of values whose buttons are checked when the form opens, or `null`. */
+      readonly prefillTemporary?: number;
+    }
+  | {
       readonly kind: "popup";
       /** Hold the evaluated message and button text until the popup opens, then their text. */
       readonly messageTemporary: number;
@@ -937,8 +953,8 @@ export type PreparedInteractionUiPayload = {
       readonly kind: "form";
       /**
        * An object holding the written arguments of the form by name: `fields`, an object or dict, and optionally `hint`,
-       * `submit`, `cancel`, `outro`, `timeout`, and `onTimeout`; for `askBooleans`, `texts` and `defaults` (its `prefill:`) instead of `fields`. When the form opens, it holds the
-       * form's canonical definition instead.
+       * `submit`, `cancel`, `outro`, `timeout`, and `onTimeout`. When the form opens, it holds the form's canonical
+       * definition instead.
        */
       readonly requestTemporary: number;
       readonly shape: PreparedFormShape;
@@ -969,9 +985,16 @@ export type PreparedFormShape =
       /** The answer type the compiler gave every field, which the form checks when it opens; `null` for any. */
       readonly answer: TypePlan | null;
     }
-  | { readonly kind: "unknown" }
-  | { readonly kind: "booleanList" };
+  | { readonly kind: "unknown" };
 export type FormNumericKind = "integer" | "number";
+
+/** The kind of interaction that a prepared UI of `kind` opens. */
+export function openedInteractionKind<Kind extends string>(
+  kind: Kind,
+): Kind extends "choices" ? "form" : Kind;
+export function openedInteractionKind(kind: string): string {
+  return kind === "choices" ? "form" : kind;
+}
 
 /** Static compiler/Standard-Library foreground interaction. */
 export interface StaticInteractionInstruction extends InstructionBase {

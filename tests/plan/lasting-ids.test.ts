@@ -8,6 +8,7 @@ import {
   generatedTableFault,
   LASTING_ID_TABLE_VERSION,
 } from "../../src/plan/generated-table.js";
+import { compileProject } from "../../src/index.js";
 import { validateInstructionPlan } from "../../src/plan/validation.js";
 import { loadBuild } from "../../src/runtime/chain/build.js";
 import { compileValidPlan } from "../helpers/compile-valid-plan.js";
@@ -68,13 +69,37 @@ test("a play refuses a table with a lasting ID by its version, and one that hide
   );
 });
 
-test("plan validation refuses a lasting ID of another form", () => {
-  const [praise] = PLAN.functions;
-  const functions = [{ ...praise, lastingId: "A7K2P" }];
-  const result = validateInstructionPlan({ ...PLAN, functions });
-  assert.ok(!result.valid);
+test("a table has the lasting IDs of files and pictures, and a play takes it", () => {
+  const files = [
+    { path: "main.tease", source: 'call "a.tease"\nexit' },
+    { path: "a~9c2ex.tease", source: "end" },
+  ];
+  const images = [{ path: "b~m4q8t.jpg", keywords: [] }];
+  const table = tableOf(compileProject(files, { images }).plan!);
+  assert.equal(table.version, GENERATED_TABLE_VERSION);
+  const { facts } = loadBuild(table, () => ({ files: [], functions: {} }));
   assert.deepEqual(
-    result.errors.map(({ path }) => path),
-    ["$.functions[0].lastingId"],
+    [...facts.files, ...facts.images].map(({ path, lastingId }) => [path, lastingId]),
+    [
+      ["main.tease", undefined],
+      ["a.tease", "9c2ex"],
+      ["b.jpg", "m4q8t"],
+    ],
   );
+});
+
+test("plan validation refuses a lasting ID of another form", () => {
+  const wrong = <Owner>(owner: Owner) => [{ ...owner, lastingId: "A7K2P" }];
+  const result = validateInstructionPlan({
+    ...PLAN,
+    files: wrong(PLAN.files[0]),
+    images: wrong({ path: "a.jpg", tags: [] }),
+    functions: wrong(PLAN.functions[0]),
+  });
+  assert.ok(!result.valid);
+  assert.deepEqual(result.errors.map(({ path }) => path).toSorted(), [
+    "$.files[0].lastingId",
+    "$.functions[0].lastingId",
+    "$.images[0].lastingId",
+  ]);
 });

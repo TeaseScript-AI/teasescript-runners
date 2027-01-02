@@ -165,7 +165,10 @@ let alsoValid = count * 1 h
 ```
 
 The value before a unit must be a number, or a range in a `wait` or timer length (below). A value that can only be of
-another kind is a compile error, and one that may be gets a warning and is checked when the script runs. Repeated
+another kind is a compile error, and one that may be gets a warning and is checked when the script runs.
+[ADR 0044](0044-the-rules-of-the-type-checker.md) rule 2 makes it a compile error where a choice of the player brings
+such a value, when #7927 builds it.
+Repeated
 units and adjacent parts are errors: write `1 h + 30 min`, not `1 h 30 min`. `wait` and `timer` have
 no unit rule of their own, so `wait 15 + randomInteger(0..35) s` adds a number and a duration. That is a compile error
 that suggests `wait (15 + randomInteger(0..35)) s`.

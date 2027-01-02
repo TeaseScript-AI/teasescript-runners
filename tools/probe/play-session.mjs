@@ -1,5 +1,6 @@
 // One play of a generated build for `probe.mjs --play`: the session driven as a page drives it, answered from a case's
 // answers (`play.mjs`' header), and what it did as lines.
+import { createHash } from "node:crypto";
 import { createContext, Script } from "node:vm";
 
 import { endsForm, formWay, optionAt, takenHere } from "./play-way.mjs";
@@ -220,6 +221,7 @@ function mediaReport(media, item) {
 
 /** Gives the pending `action` the player's `answer`; null when taken, else why not. */
 function reply(session, action, answer, take, routeComposerText) {
+  const { ui } = action;
   const about = {
     actionId: action.actionId,
     actionKind: action.kind,
@@ -230,10 +232,10 @@ function reply(session, action, answer, take, routeComposerText) {
     take(done);
     const { kind, message } = done.outcome;
     if (kind === "completed") return null;
-    const { ui } = action;
     if (kind === "invalidPayload" && ui?.kind === "form" && !endsForm(payload))
       return formWay(action, payload);
-    const taken = kind === "invalidPayload" && ui?.kind === "choice" ? takenHere(action) : "";
+    const isNamed = kind === "invalidPayload" && ["choice", "image"].includes(ui?.kind);
+    const taken = isNamed ? takenHere(action) : "";
     return `${kind} (${message ?? ""})${taken}`;
   };
   const update = (edit) => {
@@ -241,12 +243,16 @@ function reply(session, action, answer, take, routeComposerText) {
     return kind === "updated" || kind === "unchanged" ? null : `${kind} (${message ?? ""})`;
   };
   if (typeof answer !== "string") return complete(answer);
-  if (action.interactionKind === "import")
-    return update({ kind: "draft", text: answer }) ?? complete({ kind: "submit" });
+  if (ui?.kind === "import") return complete({ kind: "import", text: answer });
+  if (ui?.kind === "popup" && answer === ui.buttonText) return complete({ kind: "activate" });
   const route = action.kind === "interaction" ? routeComposerText(action, answer) : null;
   switch (route?.kind) {
     case "complete":
       return complete(route.payload);
+    case "password": {
+      const hash = createHash("sha256").update(route.text).digest("hex");
+      return complete({ kind: "submittedPassword", hash });
+    }
     case "imageSkip":
       return complete({ kind: "skip" });
     case "formSubmit":

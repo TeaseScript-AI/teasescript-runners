@@ -8,8 +8,9 @@ import type { InstructionPlan } from "../../src/plan/model.js";
 import { MAIN_FILE_PATH, type UnreadablePackageFile } from "../../src/project-paths.js";
 
 export interface WorkspaceDiagnostic {
-  /** The project file, or the image, the diagnostic belongs to. */
+  /** The server's path of the project file, or the image, the diagnostic belongs to, and what a script calls it. */
   readonly path: string;
+  readonly name: string;
   readonly code: string;
   readonly message: string;
   readonly line: number;
@@ -26,6 +27,8 @@ export interface WorkspaceResult {
 export interface WorkspaceCompileOptions {
   /** The package images that tag queries search. */
   readonly images?: readonly ProjectImageFile[];
+  /** The paths of the package's sounds and videos. */
+  readonly media?: readonly string[];
   /** The package files and folders that the server could not read, which compiling reports. */
   readonly unreadableFiles?: readonly UnreadablePackageFile[];
 }
@@ -44,9 +47,10 @@ export function compileWorkspaceProject(
   files: readonly ProjectSourceFile[],
   options: WorkspaceCompileOptions = {},
 ): WorkspaceResult {
-  const { images, unreadableFiles } = options;
+  const { images, media, unreadableFiles } = options;
   const compilation = compileProject(files, {
     ...(images === undefined ? {} : { images }),
+    ...(media === undefined ? {} : { media }),
     ...(unreadableFiles === undefined ? {} : { unreadableFiles }),
   });
   return Object.freeze({
@@ -68,6 +72,7 @@ function diagnostics(values: readonly ProjectDiagnostic[]): readonly WorkspaceDi
   return values.map((value) =>
     Object.freeze({
       path: value.path,
+      name: value.name,
       code: value.code,
       message: value.message,
       line: value.span.start.line + 1,

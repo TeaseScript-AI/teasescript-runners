@@ -79,7 +79,7 @@ const statesOf = (field: FormField): readonly Offered[] =>
 
 function fieldIn({ fields, shape }: FormUi, was: Edit["field"]): FormField {
   const field =
-    shape === "booleanList" ? fields[indexIn(fields, was)] : fields.find(({ id }) => id === was.id);
+    shape === "choices" ? fields[indexIn(fields, was)] : fields.find(({ id }) => id === was.id);
   wanted(field?.kind === was.kind, `no such field: ${was.text}`);
   return field!;
 }
@@ -184,8 +184,7 @@ function payloadFor(world: World, act: Act, payload: Payload): Payload {
     case "close":
       return only("close");
     case "press": {
-      const here =
-        ui?.kind === "button" ? ui.buttonLabel : ui?.kind === "popup" ? ui.buttonText : null;
+      const here = ui?.kind === "button" ? ui.text : ui?.kind === "popup" ? ui.buttonText : null;
       wanted(here === act.button.text, `the button says ${here}`);
       return only("activate");
     }

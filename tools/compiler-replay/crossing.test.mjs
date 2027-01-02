@@ -4,8 +4,6 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
-import { isReviewed } from "./crossing.mjs";
 import { play } from "./crossing-play.mjs";
 import { queueThatRuns, tool } from "./test-fixtures.mjs";
 
@@ -209,15 +207,6 @@ test("crossing plays right scripts with mistakes on two trees and says of each w
     assert.deepEqual([mixed.status, mixed.stdout], [2, ""]);
     assert.match(mixed.stderr, /ran with another crossing-play\.mjs than this checkout/u);
 
-    // Only the five reviewed modules count a script by a guessed place: not a sixth beside them, nor a copy of one, whose
-    // jobs are not read as theirs.
-    const beside = (name) => fileURLToPath(new URL(`crossings/${name}.mjs`, import.meta.url));
-    assert.deepEqual([isReviewed(beside("clauses")), isReviewed(beside("sixth"))], [true, false]);
-    assert.match(cross(beside("clauses"), "--dry").stdout, /rows\.jsonl" guessed >/u);
-    const copy = run(readFileSync(beside("clauses"), "utf8"), "--dry");
-    assert.doesNotMatch(copy.stdout, /guessed/u);
-    assert.match(copy.stdout, /crossing-own-small-/u);
-
     const right = run(
       CROSSING.replace("RGWF", "RW")
         .replace('of "LN"', 'of "F"')
@@ -268,7 +257,7 @@ test("crossing plays right scripts with mistakes on two trees and says of each w
       assert.deepEqual([refused.status, refused.stdout], [2, ""]);
       assert.match(refused.stderr, said);
     }
-    const campaign = readdirSync(campaigns).find((name) => name.includes("small-own-second"));
+    const campaign = readdirSync(campaigns).find((name) => name.includes("small-second"));
     const meta = join(campaigns, campaign, ofSecond, "meta.json");
     const failed = { ...JSON.parse(readFileSync(meta, "utf8")), exit: 1, outcome: "exit 1" };
     writeFileSync(meta, JSON.stringify(failed));
@@ -335,6 +324,21 @@ const parse = (text) => ({
   ),
 });
 
+/** What becomes of each of `cases`, of which `render` writes the script with `mistake`. */
+const verdictsOf = (cases, render) => {
+  const crossed = {
+    *default(mistake) {
+      for (const [group, one] of Object.entries(cases))
+        yield { group, name: "", script: render(one, mistake) };
+    },
+  };
+  const { groups } = play(crossed, [{ parse }, { parse }], [0, 1], () => {});
+  return Object.values(groups).map(({ unclear, scripts: counted, right }) => {
+    assert.equal(unclear + counted, 1);
+    return unclear ? "unclear" : right ? "right" : "not right";
+  });
+};
+
 test("crossing counts a script with a second mistake that has no told only where the place of its error is certain (#9186)", () => {
   const LIST = "\nlet b = [3 4]";
   // Each with the mistake whose error is learned, `own`, and another beside it.
@@ -364,23 +368,28 @@ test("crossing counts a script with a second mistake that has no told only where
     "a word between, the other first": (own, other) =>
       `let b = [3${other(",", "")} 4]\nwait${own(" 1 s", "")}\nexit\n`,
   };
-  const verdicts = (played, mayGuess) => {
-    const crossed = {
-      *default(mistake) {
-        const own = (right, wrong) => mistake({ right, wrong });
-        const other = (right, wrong) =>
-          mistake({ right, wrong, told: ({ code }) => code === "COMMA" });
-        for (const [group, script] of Object.entries(played))
-          yield { group, name: "", script: script(own, other) };
-      },
-    };
-    const { groups } = play(crossed, [{ parse }, { parse }], [0, 1], () => {}, mayGuess);
-    return Object.values(groups).map(({ unclear, scripts: counted, right }) => {
-      assert.equal(unclear + counted, 1);
-      return unclear ? "unclear" : right ? "right" : "not right";
-    });
+  const verdicts = verdictsOf(scripts, (script, mistake) =>
+    script(
+      (right, wrong) => mistake({ right, wrong }),
+      (right, wrong) => mistake({ right, wrong, told: { code: "COMMA" } }),
+    ),
+  );
+  assert.deepEqual(verdicts, [...Array(11).fill("unclear"), "right", "right"]);
+});
+
+test("a mistake of several errors names each in a list, by what it has or a function, and by what stands behind it (#9313)", () => {
+  const duration = { code: "DURATION", rest: "\nlet b = [3 4]\nexit\n" };
+  const comma = ({ code, rest }) => code === "COMMA" && rest === "4]\nexit\n";
+  const lists = {
+    "each error": [duration, comma],
+    "one of two": [duration],
+    "one elsewhere": [{ ...duration, at: 0 }, comma],
+    "one error twice": [duration, duration],
+    "one too many": [duration, comma, comma],
   };
-  assert.deepEqual(verdicts(scripts, false), [...Array(11).fill("unclear"), "right", "right"]);
-  const [first] = Object.values(scripts);
-  assert.deepEqual(verdicts({ first }, true), ["not right"]);
+  const verdicts = verdictsOf(
+    lists,
+    (told, mistake) => `${mistake({ right: "exit", wrong: "wait\nlet b = [3 4]", told })}\nexit\n`,
+  );
+  assert.deepEqual(verdicts, ["right", ...Array(4).fill("not right")]);
 });

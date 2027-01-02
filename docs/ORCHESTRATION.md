@@ -246,7 +246,10 @@ premise, correct it in the open.
 - Show the exact wording of any persistent change.
 - A report or comment outside our own project, such as at T3 Code, a browser or a library, needs the owner's yes, never
   an agent's own initiative (owner, 2026-09-29). His order to report it is that yes: do not ask again (owner,
-  2026-12-21).
+  2026-12-21). For T3 Code's own feedback tool (`t3_feedback`) he gave a standing yes: a coordinator may report friction
+  in T3 Code there without asking, since that is what the tool is switched on for (owner, 2026-12-30). The compiler
+  coordinator reads this as holding for every agent, and for that tool only: an issue or a comment at T3 Code's tracker
+  still needs his yes.
 - Questions for the owner go to the owner's assistant (owner, 2026-11-15).
 - A correction from the owner is fixed where the wrong idea came from. In the turn it arrives, find what led you to
   it, such as a document, a plan, your notes or a brief, and change that to his whole meaning, not its narrowest

@@ -303,9 +303,9 @@ A button or dropdown selection submits the selected button's position to the eng
 This compact syntax supersedes the V30 split between `{...}` choice bodies with values and `[...]` choice bodies without. The question itself is `message:`, the one text by itself, as in `askChoice "Ready?"`, or a preceding `say` (see the amendment below).
 
 **Amendment (#1111; Owner decisions, 2026-10-13 and 2026-11-29):** `askChoice` gains a question, default yes/no buttons
-and greyed-out buttons, and replaces the earlier `askBoolean`; `askChoices` replaces `askBooleans` ([V30
-§20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)). The question
-and the yes/no buttons are implemented, the rest not yet.
+and greyed-out buttons, and replaces the earlier `askBoolean`; `askChoices` replaces the earlier `askBooleans` ([V30
+§20](../specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)). All but the
+greyed-out buttons and a dict as buttons is implemented.
 
 **Amendment (owner, 30 December 2026), accepted and not yet implemented.** Dutch in quotation marks is the owner's own
 wording (speech to text); *(Told)* marks what their assistant told them.
@@ -360,6 +360,11 @@ Invalid statically known colours fail compilation; invalid computed colours fail
 Playroom theme. The Playroom derives readable text and the approved button material from this base colour; this extension
 adds no authored text-colour or disabled syntax (`disabled:` comes with the amendment above). The normalized background
 is captured with the active interaction and survives checkpoint save/restore without re-evaluating author expressions.
+
+**Amendment (#1111; Owner decision, 2026-12-30):** every button a script shows has the same features. So
+`showPermanentButton` takes `background:` too, and `showButton` and `showPermanentButton` take a button object
+`{ text, background? }` in place of their text
+([V30 §28](../specifications/accepted-syntaxes-v30.md#28-permanent-buttons)).
 
 ### `showButton`
 

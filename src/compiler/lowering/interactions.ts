@@ -12,7 +12,7 @@ import type {
   InteractionUiPayload,
   PreparedInteractionUiPayload,
 } from "../../plan/model.js";
-import { DEFAULT_POPUP_BUTTON_TEXT } from "../../plan/model.js";
+import { DEFAULT_POPUP_BUTTON_TEXT, openedInteractionKind } from "../../plan/model.js";
 import { staticVisibleText } from "../../static-evaluation.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
 import { showButtonOptions } from "../../expression-children.js";
@@ -32,7 +32,7 @@ export function* lowerShowButtonTask(
   const staticLabel = staticVisibleText(parts.label);
   if (staticLabel !== undefined && parts.background === null && parts.timeout === null) {
     const speaker = parts.speaker?.name ?? null;
-    const ui = { kind: "button", buttonLabel: staticLabel, accessibleName } as const;
+    const ui = { kind: "button", text: staticLabel, accessibleName } as const;
     if (valueWanted) return emitResultInteraction(compiler, speaker, ui, parts.span);
     compiler.instructions.push({
       kind: "interaction",
@@ -68,7 +68,7 @@ export function* lowerShowButtonTask(
   const { background, timeout } = optionTemporaries;
   const preparedUi = {
     kind: "button",
-    buttonLabelTemporary: label.temporaryId,
+    textTemporary: label.temporaryId,
     ...(background === undefined ? {} : { backgroundTemporary: background }),
     ...(timeout === undefined ? {} : { timeoutTemporary: timeout }),
     accessibleName,
@@ -249,7 +249,7 @@ export type ResultUi<Ui extends { readonly kind: string }> = Exclude<
   { readonly kind: "export" }
 >;
 
-/** What an interaction gives where the script uses it as a value, which its UI alone decides. */
+/** What an interaction of `kind` gives where the script uses it as a value. */
 function resultOf(
   kind: ResultUi<InteractionUiPayload>["kind"],
 ): Exclude<InteractionResultDomain, "none"> {
@@ -296,13 +296,14 @@ export function emitPreparedResultInteraction(
   span: SourceSpan,
 ): LoweredExpression {
   const transientTemporary = compiler.allocateTemporary();
+  const interactionKind = openedInteractionKind(preparedUi.kind);
   compiler.instructions.push({
     kind: "interaction",
-    interactionKind: preparedUi.kind,
+    interactionKind,
     target: "standardChat",
     speakerTemporary,
     destinationTemporary: transientTemporary,
-    expectedResult: resultOf(preparedUi.kind),
+    expectedResult: resultOf(interactionKind),
     preparedUi,
     span: planSpan(span),
   });

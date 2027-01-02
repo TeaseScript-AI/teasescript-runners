@@ -114,6 +114,11 @@ what a creator realistically runs into (owner, 2026-12-24). Judge as if there we
 then is rightly left out (owner, 2026-12-25, in the words of the owner's assistant), but for [what the owner agreed
 to](#what-the-owner-agreed-to).
 
+When the spelling of a language form changes, the change that brings the new spelling also takes the old one out: the
+two never stand side by side, and nothing waits for the importer. That the converted Teases stop compiling for some
+hours is no reason to build a transition, which would be the same work done twice (owner, 2026-12-30, comment
+200167 on #9486).
+
 A language or semantics proposal reaches the owner, where it can, as one overarching rule from which the cases follow,
 not as a rule or a question for each case: "a dict key is anything a set may hold" settled a whole category at once
 (owner, 2026-11-28). It is always made in the context of the complete language: it is held against V30, the ADRs and the

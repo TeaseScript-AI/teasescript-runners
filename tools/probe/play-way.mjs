@@ -11,17 +11,22 @@ const SAMPLES = {
   time: "18:30",
   datetime: "2026-10-04T18:30",
 };
-/** The requests that no text answers, though one shows a button. */
-const PAYLOADS = { popup: '{"kind": "activate"}', export: '{"kind": "close"}' };
+/** What answers the requests that no text answers, or only a skip: a dialog to close, and a picture to give. */
+const PAYLOADS = {
+  export: '{"kind": "close"}',
+  image: '{"kind": "image", "reference": "photo-1"}',
+  capture: '{"kind": "captured", "media": {"kind": "image", "reference": "photo-1"}}',
+};
 
 /** `; taken here: ` and the texts that answer `action`, a few of them, or nothing where none stands there to name. */
-export function takenHere({ ui }) {
+export function takenHere({ kind, ui }) {
   const texts = textsOf(ui);
   // (a text that two buttons show answers nothing)
   const alone = texts.filter((text) => texts.indexOf(text) === texts.lastIndexOf(text));
   const named = alone.slice(0, NAMED).map((text) => JSON.stringify(text));
   if (alone.length > NAMED) named.push(`and ${alone.length - NAMED} more`);
-  if (PAYLOADS[ui?.kind] !== undefined) named.push(PAYLOADS[ui.kind]);
+  const payload = PAYLOADS[ui?.kind ?? kind];
+  if (payload !== undefined) named.push(payload);
   return named.length === 0 ? "" : `; taken here: ${named.join(", ")}`;
 }
 
@@ -32,7 +37,9 @@ function textsOf(ui) {
     case "choice":
       return ui.options.map(({ text }) => text);
     case "button":
-      return [ui.buttonLabel];
+      return [ui.text];
+    case "popup":
+      return [ui.buttonText];
     case "image":
       return ui.allowSkip ? ["Skip"] : [];
     default:

@@ -10,6 +10,7 @@ import {
   type PlayerBridge,
 } from "../../player/runtime/player-bridge.js";
 import type { PlayerSession } from "../../player/runtime/runtime-view.js";
+import type { GeneratedPlayerRunner } from "../../player/runtime/generated-runner.js";
 import { compileProject } from "../../src/compiler.js";
 import type { RandomOutcome } from "../../src/playback.js";
 import { DEFAULT_TEMPORAL_CONTEXT } from "../../src/temporal.js";
@@ -425,12 +426,14 @@ test("every runner command that carries the control is reached by an operation's
     "observeTime",
     "reportMediaLoad",
     "resumeRandomDraw",
-  ];
-  const RUNS_NONE: Readonly<Record<string, string>> = {
+  ] as const;
+  // (a member of the runner in neither table fails the type check)
+  const RUNS_NONE: Readonly<
+    Record<Exclude<keyof GeneratedPlayerRunner, (typeof CARRIES)[number]> | "constructor", string>
+  > = {
     constructor: "makes the runner",
     programFacts: "reads the build",
     debug: "reads the build's form",
-    traced: "reads the build's form",
     deliverTrace: "sets the trace's delivery",
     statementStop: "reads",
     eventStop: "reads",
@@ -461,7 +464,7 @@ test("every runner command that carries the control is reached by an operation's
   };
   const methods = Object.getOwnPropertyNames(Object.getPrototypeOf(runner));
   assert.deepEqual(
-    methods.filter((name) => !CARRIES.includes(name) && !(name in RUNS_NONE)),
+    methods.filter((name) => !CARRIES.some((each) => each === name) && !(name in RUNS_NONE)),
     [],
     "a method neither carries the control nor is named as running none",
   );

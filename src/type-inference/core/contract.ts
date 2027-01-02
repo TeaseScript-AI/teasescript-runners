@@ -142,7 +142,7 @@ import type { ValueConstraint } from "./program.js";
 import { pathPosition, twoElementSteps } from "./indexes/nesting.js";
 import { everyRecordKept, type Work } from "./solver.js";
 import type { ReadRoute } from "./values.js";
-export { choiceItems, choiceLabels, WIDE } from "./contract/choices.js";
+export { checkedList, choiceAskOf, choiceItems, choiceLabels, WIDE } from "./contract/choices.js";
 export {
   carried,
   carriesUnknownNull,
@@ -165,7 +165,6 @@ export {
   propertyOnly,
   REFERENCE,
   selectedFallback,
-  toggleItems,
   typedDefault,
   undecided,
   unknownItem,

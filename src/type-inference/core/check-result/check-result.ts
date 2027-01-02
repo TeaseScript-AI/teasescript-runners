@@ -211,7 +211,7 @@ export function coreCheckResult(
       : startValueRefusal(
           answers,
           index,
-          operandErrors(answers, index, () => expressionTypes(answers, index), writtenValues),
+          erredOperands(answers, index).errors,
           (global) =>
             (
               checks.get(global) ??
@@ -755,6 +755,11 @@ export function convertedText(
   return typeof known === "string" ? known : undefined;
 }
 
+/** Makes the fold of what the program knows (`knownAsToday`), variables that keep their first value included. */
+export function programValues(answers: Answers, index: SliceIndex): WrittenValue {
+  return knownAsToday(answers, index).known;
+}
+
 /** Makes the fold of what is written alone, which `argument-values.ts` then asks for each expression. */
 export function writtenValues(): WrittenValue {
   const values = new KnownValues(undefined, undefined, undefined, readsJson);
@@ -963,6 +968,16 @@ function admitsKnown(kinds: readonly string[], value: KnownValue): boolean {
   return true;
 }
 
+/** The operands' own errors (`operandErrors`), as the result and the plan's checks read them. */
+const erredOperands = (answers: Answers, index: SliceIndex): ReturnType<typeof operandErrors> =>
+  operandErrors(
+    answers,
+    index,
+    () => expressionTypes(answers, index),
+    writtenValues,
+    () => programValues(answers, index),
+  );
+
 /**
  * The core's result with the checks that owe the runtime nothing (`StaticDiagnostic`, #1072):
  * the one list of diagnostics its record (`coreRecord`) and the compiler's diagnostics are both made from.
@@ -1024,8 +1039,11 @@ function checkedOf(
       ...durations,
     ].map((d) => at(d.site)),
   );
+  // (a wrong button has one error, which stands for what the analysis says of the value it returns)
+  const { replaced } = erredOperands(answers, index).buttons;
   const analysed = answers.diagnostics.filter(
     (d) =>
+      !replaced.has(d) &&
       !(d.class === "warning-runtime-check" && d.kind === "operator" && decided.has(at(d.site))) &&
       !(d.class === "compile-error" && argued.has(at(d.site))),
   );
@@ -1185,12 +1203,7 @@ function staticDiagnostics(
     for (const found of knownTextArguments(answers, index, call, known, diagnosed))
       report(found.at, { rule: "text-argument", message: found.message });
   }
-  for (const [operand, errors] of operandErrors(
-    answers,
-    index,
-    () => expressionTypes(answers, index),
-    writtenValues,
-  ))
+  for (const [operand, errors] of erredOperands(answers, index).errors)
     for (const { site, code, message } of errors)
       report(operand, { rule: "operand", code, message }, site);
   for (const { at, key } of duplicateDictKeys(index)) report(at, { rule: "dict-key", key });

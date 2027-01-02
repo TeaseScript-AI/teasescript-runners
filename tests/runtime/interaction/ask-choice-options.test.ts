@@ -372,6 +372,11 @@ test("the only option of askChoice is a list or set, and the error for another s
     ['askChoice go: "Go"', `${rule} '"Go"' is text (string). ${alone}`],
     ['askChoice "Hi " + "Bo"', `${rule} '"Hi " + "Bo"' is text (string). ${alone}`],
     ["askChoice null", `${rule} 'null' is null. ${alone}`],
+    // (one error, whatever the button itself has wrong)
+    [
+      'askChoice { text: "Go", value: [1, 2], background: 5 }',
+      `${rule} '{ text: "Go", value: [1, 2], background: 5 }' is an object. ${alone}`,
+    ],
     ['askChoice "Go", message: "Ready?"', `${rule} '"Go"' is text (string). ${asked}`],
     ['askChoice true: "Sure", message: "Ready?"', `${rule} '"Sure"' is text (string). ${asked}`],
     [
@@ -386,7 +391,13 @@ test("the only option of askChoice is a list or set, and the error for another s
     /^The only option of askChoice .* is known only when the script runs\./u,
   );
   // A type that allows text beside a list or set, with no test before the ask: the test to write names the type.
-  const text = "Text is the question, as in 'if choices is string { askChoice message: choices }'.";
+  const text =
+    "Text is the question, as in 'if choices is string { let answer = askChoice message: choices }'.";
+  const followed = (type: string, sentence: string) => {
+    const example = /'(if [^']*)'/u.exec(sentence)![1]!;
+    assert.deepEqual(errors(`let choices: ${type} = hostValue\n${example}`), [], example);
+  };
+  followed("string | string[]", text);
   for (const [type, kind, test] of [
     ["string | string[]", "a list", "A list gives the buttons, as in 'if choices is string[] {"],
     ["string | integer[]", "a list", "A list gives the buttons, as in 'if choices is integer[] {"],
@@ -396,13 +407,15 @@ test("the only option of askChoice is a list or set, and the error for another s
       "A list gives the buttons, as in 'if choices is integer?[] {",
     ],
     ["string | set", "a set", "A set gives the buttons, as in 'if choices is set {"],
-  ])
+  ] as const) {
     assert.deepEqual(errors(`let x: ${type} = hostValue\nsay askChoice x`), [
       [
         "TSV029",
-        `${rule} 'x' is text (string) or ${kind}. Check its type first. ${test} askChoice choices }'. ${text}`,
+        `${rule} 'x' is text (string) or ${kind}. Check its type first. ${test} let picked = askChoice choices }'. ${text}`,
       ],
     ]);
+    followed(type, `${test} let picked = askChoice choices }'`);
+  }
   // A condition written after the question, which an ask without parentheses takes into it.
   for (const [rest, more] of [
     [' == "Yes"', []],
@@ -661,7 +674,7 @@ test("choice options the compiler can see are checked when compiling", () => {
     [
       'let x = askChoice [{ text: "A", color: "red" }]',
       "TSV029",
-      "A choice object can only have 'value', 'text', and 'background', but this one has 'color'. Remove it.",
+      "A choice object can only have 'value', 'text', and 'background', but this one has 'color'. Did you mean 'background'?",
     ],
     [
       "let x = askChoice [{ value: 1 }]",

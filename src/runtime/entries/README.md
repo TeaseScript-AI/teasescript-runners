@@ -119,8 +119,8 @@ is [Handle methods and writes by state](../expression-rules/README.md#handle-met
      while no region runs (`state.here`: the place's region number, from a list the build makes once, against the one
      the driver sets as it calls a region).
   2. _Row:_ a resume place has the row the entry needs: an await for `await`, a boundary for `due`, a resume row for
-     `save` (or `2i` of an `exit`, which no row holds outside a root region), and for a `K.resume` the entry's own
-     await `2i + 1` of `P`'s instruction `i` (`state.ownAwait`), or for `fileStore` and `lock` its own re-entry there.
+     `save`, and for a `K.resume` the entry's own await `2i + 1` of `P`'s instruction `i` (`state.ownAwait`), or for
+     `fileStore` and `lock` its own re-entry there.
   3. _Frame:_ a region call runs, and an entry that uses the frame it takes holds it to the running one: `save`,
      `load`, and `fault`, which returns before it reads the frame for a fault it does not record.
 

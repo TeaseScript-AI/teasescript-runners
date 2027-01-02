@@ -496,10 +496,16 @@ say "${exercise.text}: level ${mine[exercise].level}"
 - **Takes:** a path from the root of the Tease; all files compile together. `*` matches within one folder.
   `script(path)` is a value that can be stored and compared. A saved one keeps its path, also when a new version no
   longer has that file; only a `goto` or `call` to it fails then.
+- **Lasting IDs:** `rooms~h2v7d/corner~9c2ex.tease` is `"rooms/corner.tease"` in every script; pictures and sounds alike.
+  The check for an ID is of a path written out: the whole quoted path or pattern, without `${…}`, also a speaker's
+  `avatar` in its block or set with `=` where the compiler can tell that it is a speaker's. For a picture, sound or
+  video, it applies only if the path without the ID names a file in the package. The tools are to write the IDs; never
+  make one up, and keep them when you rename a file or folder.
 - **Gives:** `goto` continues at the top of the file; `call` returns after its `end`; a glob picks one file at random.
 - **Warns:** a file that is not there yet; on strict too. The play stops there with a message that names it.
 - **Fails:** a pattern without a file; a missing file in `script(...)`; `goto` to a file of declarations only; a label
-  after the path; `call` of the running file.
+  after the path; `call` of the running file; a path with a lasting ID in it; two files with one name; one ID on two
+  files or folders.
 - **Status:** Implemented. Not built: the first three of these will warn, as a missing file does (#9564) ·
   [§29](specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)
 
@@ -755,21 +761,6 @@ let count = askInteger("How many?", prefill: 3) + 1
 let start = askTime as mistress "When?", prefill: toTime("20:00")
 ```
 
-### `askBooleans`
-
-**Syntax:** `askBooleans "question", texts: list, prefill: list, cancel: t`
-
-- **Gives:** a `boolean[]`, or with `cancel:` a `boolean[]?`.
-- **Fails:** lists of different lengths; `hint:` or `timeout:`.
-- **Status:** Implemented · [§20](specifications/accepted-syntaxes-v30.md#multiple-boolean-choices). `askChoices`
-  replaces it
-  ([questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)); the
-  build of #1111 removes it.
-
-```tease
-let picked = askBooleans "Which?", texts: ["Crop", "Cane"], prefill: [true, false]
-```
-
 ### `askChoice`
 
 **Syntax:** `askChoice "yes/no question"` · `askChoice option, option, …, message: "question", prefill: value` ·
@@ -798,17 +789,24 @@ let rounds = askChoice 5, 10, 15, message: "How many rounds?", prefill: 10
 let answer = askChoice back: "Back", [{ value: "spank", text: "Spanking" }, { text: "Corner" }]
 ```
 
-### `askChoices` (not built)
+### `askChoices`
 
-**Syntax:** `askChoices` with options; its accepted rules are in V30's
-[questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
+**Syntax:** `askChoices option, option, …, message: "question", prefill: list` · `askChoices(…)` ·
+`askChoices as speaker prose …`
 
-- **Takes:** the option forms of `askChoice`; an optional `message:`, before or after them, asks the question;
-  `prefill:` and `disabled:` are lists of values.
-- **Gives:** the list of checked values, after Continue.
-- **Fails:** no options.
-- **Status:** Not built: #1111 ·
-  [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)
+- **Takes:** the option forms of `askChoice`, each button a toggle; an optional `message:`, before or after them, asks
+  the question; `prefill:` is a list of the values to check at the start, or `null` for none.
+- **Gives:** the list of the checked buttons' values, in the buttons' order, after Continue; an empty list when none is
+  checked. Mixed types need a list declared with a union.
+- **Fails:** no buttons; one option that is no list or set (one button is `askChoices ["Rope"]`); a `prefill:` other
+  than a list or `null`.
+- **Status:** Partly built: `disabled:`, a list of values, and a dict as buttons are not built (#1111) ·
+  [several answers](specifications/accepted-syntaxes-v30.md#several-answers-askchoices)
+
+```tease
+let toys = askChoices rope: "Rope", cane: "Cane", message: "Which toys?", prefill: ["rope"]
+if toys.contains("cane") { say "Get the cane." }
+```
 
 ### `askForm`
 
@@ -848,8 +846,9 @@ let picture = askImage("Show me your setup", allowSkip: true) otherwise "images/
 
 - **Gives:** waits until the player clicks, types the label or presses Space; as a value, the time waited. A timeout
   ends the wait without a message. When the same statement immediately repeats the same label, a last-moment press can
-  count on the next beat. A number may change if the label contains a letter and nothing was said between beats.
-- **Fails:** a timeout without a unit or not above 0.
+  count on the next beat. A number may change if the label contains a letter and nothing was said between beats. The
+  text may be a button object `{ text: t, background: c }`.
+- **Fails:** a timeout without a unit or not above 0; a `background:` that is no opaque colour.
 - **Status:** Partly built: an option before `text:` in the parentheses is not built (#7574) ·
   [§21](specifications/accepted-syntaxes-v30.md#21-blocking-button)
 
@@ -859,14 +858,15 @@ let waited = showButton "Continue", timeout: 30 s
 
 ### Permanent buttons
 
-**Syntax:** `showPermanentButton "Text" { }` · `…, persist: true, priorityInterrupt: true { }` ·
+**Syntax:** `showPermanentButton "Text" { }` · `…, background: c, persist: true, priorityInterrupt: true { }` ·
 `let button = showPermanentButton …` · `button.remove()`
 
 - **Takes:** `persist:` and `priorityInterrupt:` must be the literal `true` or `false`.
 - **Gives:** a button that stays; a click interrupts at the next safe point, runs the block, then resumes. Without
   `persist: true`, a `goto` (also to a local label) or `end` removes it; a `call` keeps it. `exit` removes all.
   With `priorityInterrupt: true` the block also interrupts the block of a timer, button, sound or video that lacks it.
-- **Fails:** no block; `removePermanentButton` (now `button.remove()`).
+  The text may be a button object `{ text: t, background: c }`.
+- **Fails:** no block; a `background:` that is no opaque colour; `removePermanentButton` (now `button.remove()`).
 - **Status:** Partly built: `disabled:` is not built (#1111) ·
   [§28](specifications/accepted-syntaxes-v30.md#28-permanent-buttons),
   [questions](specifications/accepted-syntaxes-v30.md#askchoice-questions-askchoices-and-greyed-out-buttons)

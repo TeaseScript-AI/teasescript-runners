@@ -8,6 +8,7 @@ import type { Act } from "../../autoplayer/acts.js";
 import { inOlder } from "../../autoplayer/both-sets.js";
 import { readEarlier } from "../../autoplayer/earlier.js";
 import { loadScript } from "../../autoplayer/engine.js";
+import { entryFaults } from "../../autoplayer/enum-data.js";
 import { playScript } from "../../autoplayer/play.js";
 import { percentWithAll, type Report, reportOf, textOf } from "../../autoplayer/report.js";
 import { Rows } from "../../autoplayer/rows.js";
@@ -1034,4 +1035,25 @@ exit
     const draws = lamp("let dice = randomInteger(1..=6)\n");
     assert.deepEqual(saves(await playChanged(draws, 0, first)), unsure);
   }
+});
+
+test("finds a mistake in the data of an enum's entry where no play comes", async () => {
+  // (no whole number has the square 2; the compiler does not work the data out)
+  const ask = (data: string, use: string) =>
+    playedIn(`enum E { a { n: 1 }, bad { n: ${data} }, last { n: [3][4] } }
+let x = askInteger("A number?")
+if x * x == 2 { let n = ${use} }
+exit`);
+  const { script, report } = await ask("[1, 2][5]", "E.bad.n");
+  const bad = { entry: "E.bad", at: "main.tease:1:38", code: "TSR025" };
+  const last = { entry: "E.last", at: "main.tease:1:58", code: "TSR025" };
+  const told = ({ enums }: typeof report) =>
+    enums?.map(({ entry, at, code }) => ({ entry, at, code }));
+  assert.deepEqual([report.findings, told(report)], [[], [bad]]);
+  assert.match(textOf(report), /FOUND enum TSR025 at main\.tease:1:38, .* uses E\.bad: Cannot/u);
+  const copy = "E.toObject(/* e.g. all of it */)";
+  assert.deepEqual(told((await ask("[1, 2][5]", copy)).report), [bad, last]);
+  assert.equal((await ask("[1, 2][1]", "E.bad.n")).report.enums, undefined);
+  // Never silent: a program that gives the data in no way GOD knows is an error of GOD's own.
+  assert.throws(() => entryFaults(script.plan, ["E.bad"], null), /GOD cannot check/u);
 });

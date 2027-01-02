@@ -544,7 +544,7 @@ field ends the list before that, also inside brackets.
 | `TSV025` | Default that uses a later parameter | error | name pass |
 | `TSV026` | Assignment to a function | error | name pass |
 | `TSV028` | Function, built-in or enum used as a value | error | name pass |
-| `TSV029` | Invalid choice | error | type checker |
+| `TSV029` | Invalid choice or button | error | type checker |
 | `TSV032` | Blocking command in a parameter default | error | name pass |
 | `TSV033` | Invalid timer or handler return | error | name pass |
 | `TSV034` | Invalid timer handle member | error | type checker, runtime |
@@ -594,7 +594,7 @@ field ends the list before that, also inside brackets.
 | `TSV081` | Name that no line of the script fills in | warning or info | type checker |
 | `TSV082` | Scene that is not there yet | warning | name pass |
 | `TSV083` | Signs behind `~` that are no lasting ID | error | name pass |
-| `TSV084` | One lasting ID on two things | error | name pass |
+| `TSV084` | One lasting ID on two things | error | name pass, compiler |
 | `TSV085` | Unknown enum entry | error | name pass |
 | `TSV086` | Enum data that is not fixed | error | name pass |
 | `TSV087` | Storage key that the language keeps | error | name pass |
@@ -686,6 +686,9 @@ list index that is not a whole number. Two problems need a code each.
 - `TSV064`
   - name pass: a regex literal whose flags or pattern do not compile, among them one over the size limits
   - type checker: a regex literal that compiles, but with which every search of a text would stop at its start (`regex.nfa-nesting` in [Resource limits](RESOURCE-LIMITS.md))
+- `TSV084`
+  - name pass: a name in a script whose ID another name has too, or a file or folder of the package
+  - compiler: each file and folder of the package whose ID another file or folder has too
 - `TST004`
   - parser: a tag that a file header gives two different numbers (`conflictingTagMessage`)
   - compiler: the same rule with the same text, naming the image, for the keywords of an image

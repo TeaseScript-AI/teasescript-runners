@@ -163,9 +163,9 @@ function restoreVisits(build: GeneratedBuild<GeneratedLibrary>, text: string): n
   return counted;
 }
 
-/** `restoreVisits` of `source`'s session saved at its first stop; `source` gives `warnings`. */
-async function stopVisits(source: string, warnings: readonly string[] = []): Promise<number> {
-  const build = await generated(source, [], warnings);
+/** `restoreVisits` of `source`'s session saved at its first stop. */
+async function stopVisits(source: string): Promise<number> {
+  const build = await generated(source);
   const running = createFreshGeneratedSession(build, FRESH);
   running.run();
   return restoreVisits(build, running.exportSave());
@@ -206,10 +206,8 @@ test("holding handles into 16 calls' own roots adds less than one pass over one 
         : `local.first[0].n = 1\n  let later = ${next}()`;
       return `function hold${i} {\n  let local = rows\n  ${body}\n  return 1\n}`;
     });
-    // Each call's `local` and `local.first` are of a type known only when the script runs.
     return stopVisits(
       `global rows = { first: [{ n: 0 }], ballast: ${ballast(width)} }\nfunction bottom {\n  wait 1 ms\n  return 1\n}\n${layers.join("\n")}\nlet r = hold0()\nexit`,
-      Array<string>(32).fill("TSV043"),
     );
   };
   // What the ballast's other 248 items cost a restore, with and without the handles.

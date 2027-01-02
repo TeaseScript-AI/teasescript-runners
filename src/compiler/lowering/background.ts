@@ -9,7 +9,12 @@ import { createSourceSpan } from "../../source.js";
 import { wholeDuration } from "../../duration.js";
 import type { ExpressionPlan, DelayDisplay, MediaCuePlan } from "../../plan/model.js";
 import { compileChild, type CompileTask } from "../../compile-continuation.js";
-import { mediaHandlerBlocks, mediaOperands, timerOperands } from "../../expression-children.js";
+import {
+  mediaHandlerBlocks,
+  mediaOperands,
+  permanentButtonOperands,
+  timerOperands,
+} from "../../expression-children.js";
 import type { InstructionCompiler, LoweredExpression } from "./compiler.js";
 import { planSpan } from "./expression-plans.js";
 
@@ -83,20 +88,23 @@ export function* lowerTimerTask(
 }
 
 /**
- * `showPermanentButton <text> { ... }` evaluates its text and shows the button; the block becomes a parameterless
- * handler region that a click runs. Used as a value, it gives the button's identifier.
+ * `showPermanentButton <text>[, background: colour] { ... }` evaluates its operands in source order and shows the
+ * button; the block becomes a parameterless handler region that a click runs. Used as a value, it gives the button's
+ * identifier.
  */
 export function* lowerPermanentButtonTask(
   compiler: InstructionCompiler,
   button: ShowPermanentButtonParts,
   value: boolean,
 ): CompileTask<LoweredExpression | null> {
-  const text = yield* compileChild(compiler.lowerExpressionTask(button.text));
-  const span = createSourceSpan(button.commandSpan.start, button.text.span.end);
+  const operands = permanentButtonOperands(button);
+  const [text, background] = yield* compileChild(compiler.lowerOrderedExpressionsTask(operands));
+  const span = createSourceSpan(button.commandSpan.start, operands.at(-1)!.span.end);
   const destinationTemporary = value ? compiler.allocateTemporary() : null;
   compiler.instructions.push({
     kind: "showPermanentButton",
-    text: text.plan,
+    text: text!.plan,
+    background: background?.plan ?? null,
     persist: button.persist,
     handlerFunctionId: compiler.registerHandler(
       button.handler,
@@ -108,7 +116,7 @@ export function* lowerPermanentButtonTask(
     destinationTemporary,
     span: planSpan(span),
   });
-  compiler.emitTemporaryCleanup(text.temporaryIds, span);
+  compiler.emitTemporaryCleanup([...text!.temporaryIds, ...(background?.temporaryIds ?? [])], span);
   return destinationTemporary === null
     ? null
     : {

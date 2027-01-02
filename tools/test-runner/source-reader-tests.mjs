@@ -5,7 +5,8 @@
 // a function of the checkout's folder that gives the paths; a new one goes here, or its reading module in
 // `UNSELECTED_READERS` (#5250: `test-uses.test.mjs` finds each). A documentation path selects only a test
 // whose `documents` it is under (#4432). A listed file that does not exist fails the selection. `COMPARING_TESTS` are
-// selected the same way: they read no source, but hold one part of the compiler against another it does not import.
+// selected the same way: they read no source, but hold one part of the compiler against another it does not import, or
+// a table of their own against members listed at run time, where no type holds it to them (#9485).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, posix } from "node:path";
 
@@ -356,12 +357,15 @@ const NARROWING = [
 ];
 
 /**
- * Each test file under `tests/` that holds one part of the compiler's answer against another part's, or a run's, on a
- * corpus: what it holds against what, and both parts' paths as `reads`. A change to the one fails it where the other
- * should have followed, though neither imports the other (#8500: a stop the plan gained and the flow graph lacked).
- * Every test that plays through `tests/helpers/flow-differential.ts` is one.
+ * Each test file under `tests/` that holds one part of the compiler's answer against another part's, or a run's (every
+ * test that plays through `tests/helpers/flow-differential.ts`; #8500: a stop the plan gained and the flow graph
+ * lacked), `reads` both parts' paths; or its own table against members listed at run time, `reads` where one is added.
  */
 export const COMPARING_TESTS = {
+  "bridge/player-bridge-event-steps.test.ts": {
+    what: "each op of the Playroom's host, with its reply at a hold or the reason it has none",
+    reads: ["player/engine-bridge/player-ops.ts"],
+  },
   "type-core/type-core-flow-graph.test.ts": {
     what: "the type core's flow graph, its stops and ends, against the plan's of the same programs",
     reads: [

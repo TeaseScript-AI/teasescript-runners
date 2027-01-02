@@ -30,7 +30,9 @@ import {
   statementExpressions,
   staticText,
   unwrap,
+  permanentButtonOperands,
 } from "../../expression-children.js";
+import { isChoiceAsk } from "../../ask-options.js";
 import {
   copiesPlayerProfile,
   projectSpeakerNames,
@@ -53,7 +55,6 @@ import {
   operandRules,
   unwrapped,
   sliceCall,
-  askPrefill,
   computedPrefill,
   computedImportPrefill,
   emptyLiteralPrefill,
@@ -417,8 +418,11 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   hideCameraStatement: pass({}),
   showPopupStatement: pass(checksOf("showPopupStatement")),
   exportTextStatement: pass(checksOf("exportTextStatement")),
-  // (its text, then its block, V30 §28)
-  showPermanentButtonStatement: modelled((node) => [node.text, node.handler]),
+  // (its text and its colour, then its block, V30 §28)
+  showPermanentButtonStatement: modelled((node) => [
+    ...permanentButtonOperands(node),
+    node.handler,
+  ]),
   playMediaStatement: { row: "modelled", visit: playParts },
   stopAudioStatement: pass({}),
   saveStatement: pass(checksOf("saveStatement")),
@@ -511,9 +515,9 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
     },
   },
   returnStatement: modelled((node) => [node.value]),
-  // (a value the statement drops, judged by its own row: a call, an `askBooleans` or a tag query's list, the forms the
-  // parser lets stand alone; `player.copyFrom(playerProfile)`, the one form of `copyFrom` (V30 §37), any part in
-  // parentheses, has nothing to walk: its receiver is the name `player`, and the profile no value of its own)
+  // (a value the statement drops, judged by its own row: a call or a tag query's list, the forms the parser lets stand
+  // alone; `player.copyFrom(playerProfile)`, the one form of `copyFrom` (V30 §37), any part in parentheses, has nothing
+  // to walk: its receiver is the name `player`, and the profile no value of its own)
   expressionStatement: modelled((node) =>
     copiesPlayerProfile(node.expression) ? [] : [node.expression],
   ),
@@ -610,8 +614,11 @@ export const DISPOSITIONS: { readonly [K in SyntaxKind]: Disposition<K> } = {
   playMediaExpression: { row: "modelled", visit: playParts },
   // (a camera view's handle, V30 §22: no operand)
   showCameraExpression: modelled(),
-  // (a permanent button's handle: its text, then its block, V30 §28)
-  showPermanentButtonExpression: modelled((node) => [node.text, node.handler]),
+  // (a permanent button's handle: its text and its colour, then its block, V30 §28)
+  showPermanentButtonExpression: modelled((node) => [
+    ...permanentButtonOperands(node),
+    node.handler,
+  ]),
   // (a load without `default:` is ADR 0021 rule 6.1's error, which the name pass gives; the storage rules over a key's
   // loads, rules 6.2 and 6.3, are the analysis's: `storageKeyDiagnostics`)
   loadExpression: modelled((node) => [node.key, node.defaultValue]),
@@ -876,22 +883,21 @@ const SLICE_ASKS: ReadonlySet<InteractionExpression["interactionKind"]> = new Se
   "password",
   "boolean",
   "choice",
-  "booleans",
+  "choices",
   "form",
 ]);
 
 /**
- * The prefills of an ask the slice holds (V30 §19, §20): none, any on `askChoice` or `askBooleans` (judged at its
- * position), a computed one of `PREFILL_RULES` (`computedPrefill`), a literal `null` or blank text, which warns
+ * The prefills of an ask the slice holds (V30 §19, §20): none, any on a choice ask, a computed one of `PREFILL_RULES`
+ * (`computedPrefill`), a literal `null` or blank text, which warns
  * (`emptyLiteralPrefill`), or a scalar literal the request takes as written. Held: any other literal, and any prefill
  * on `askPassword`, V30's error (TSV039, TSV043).
  */
 function askPrefillAdmitted(ask: InteractionExpression): boolean {
-  const written = askPrefill(ask);
-  // (`askBooleans`' `prefill:` is a list, judged at its position in `OPERAND_POSITIONS`; `askChoice`'s preselects the
-  // first button of its value, none where no button has it, so the run takes any, V30 §19, owner 2026-10-08)
-  if (written === null || ask.interactionKind === "booleans" || ask.interactionKind === "choice")
-    return true;
+  const written = ask.prefill;
+  // (`askChoice`'s preselects the first button of its value, none where no button has it, so the run takes any, V30 §19,
+  // owner 2026-10-08; `askChoices`' is a list, judged at its position in `OPERAND_POSITIONS`)
+  if (written === null || isChoiceAsk(ask.interactionKind)) return true;
   if (ask.interactionKind === "password") return false;
   if (computedPrefill(ask) !== null || emptyLiteralPrefill(ask) !== null) return true;
   const prefill = unwrapped(written);

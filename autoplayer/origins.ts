@@ -1,6 +1,7 @@
 // Where each place of a script gets its values from, by the plan: which lines fill it, with what, and what somebody
 // wrote about its type. A place is a variable, a global, or a part of one, by the steps that lead there.
 import type { PlanControlFlow } from "../src/plan/control-flow.js";
+import { DICT_METHODS } from "../src/dict-operations.js";
 import { LIST_METHODS, LIST_PROPERTIES } from "../src/list-methods.js";
 import { expressionPlanChildren } from "../src/plan/expression-children.js";
 import { instructionExpressions } from "../src/plan/instruction-expressions.js";
@@ -66,6 +67,11 @@ const ONE_OF: ReadonlySet<string> = new Set([
   ...Object.values(LIST_PROPERTIES).flatMap(({ name, gives }) =>
     gives === "element" ? [name] : [],
   ),
+]);
+/** The methods whose arguments without a name only say which value they give: a `default:` can be that value. */
+const PICKS: ReadonlySet<string> = new Set([
+  ...ONE_OF,
+  ...Object.values(DICT_METHODS).flatMap(({ name, result }) => (result === "value" ? [name] : [])),
 ]);
 
 const members = (type: TypePlan): readonly Exclude<TypePlan, { kind: "union" }>[] =>
@@ -524,15 +530,18 @@ export class Origins {
         );
       case "call": {
         const { callee } = value;
-        const given = value.arguments.map((each) => each.value);
         if (callee.kind !== "property") {
           if (callee.kind === "identifier" && callee.name === "fromJson")
             return outside(value.expected ?? null);
-          return given.some((each) => on(each, path) || on(each, [null, ...path]));
+          return value.arguments.some(
+            ({ value: each }) => on(each, path) || on(each, [null, ...path]),
+          );
         }
         return (
-          given.some((each) => on(each, path)) ||
-          on(callee.object, ONE_OF.has(callee.name) ? [null, ...path] : path)
+          value.arguments.some(
+            (each) =>
+              !(each.kind === "positional" && PICKS.has(callee.name)) && on(each.value, path),
+          ) || on(callee.object, ONE_OF.has(callee.name) ? [null, ...path] : path)
         );
       }
       default:

@@ -258,6 +258,8 @@ What it does not see, and why:
   that goes on under another name. There is nothing to compare with; only the compiler knows what belongs there.
 - **What a function gives back and what goes into a save,** until a place takes it. That is not built yet. A value that
   no place ever keeps has only the run's own checks.
+- **Where a value came from that a dict's `remove` gave.** The watch can blame the compiler for one out of loaded data,
+  or out of a dict whose written type names several kinds (#9532).
 - **A store into what a call gives back,** as `pick().size = 1`, but for a speaker: the plan names no place there.
 - **A function's own variables more than 12 calls deep, or of a call or a block that 200 newer ones stand after.** A
   function that calls itself would have no end of them. The report counts these stores.
@@ -384,6 +386,11 @@ on saves and on values found. A `missed` line is a comparison only ever seen wit
 `scene` is no fault: play came to a scene that is not there yet, a file still to write or one that has nothing to play
 (`TSR073`). The report lists these behind the finds as `SCENE NOT THERE YET`, once for each scene, with the best way to it,
 also where several lines lead there. Once the scene is written the next play says that the find is `GONE`.
+
+`enum` is a mistake in the data of an enum's entry, which stops a play only where that uses the entry. GOD finds it also
+where no play came: before it plays, it works out the data of each entry that a line of the script uses, for
+`E.toObject()` of every entry, and leaves out an entry that no line uses, which can stop no play. Such a find has no
+way, stands under `enums` in the report's file and not among its `findings`, and is worked out anew for each report.
 
 A finding's way is shortened, then played again both through `playOn` and through the ordinary operations, but for a
 `slow` or a `long` one, which takes too long for the second; `NOT REPLAYED` marks a finding that did not return by the
