@@ -61,16 +61,18 @@ test("a call in a second file gets its error in that file", () => {
 });
 
 // (a name a callee that takes arguments does not take is the screen's where it is a positional parameter's, #6566, V30's
-// `p` beside the table's `percentage`; `min` and `max` of one list are a valid call whose shape needs the argument's type)
-for (const source of [
-  "say toDateTime(getDate(), time: getTime())\nexit",
-  "say randomInteger(range: 1..=3)\nexit",
-  "say percentile([10, 20, 30], p: 50)\nexit",
-  "let xs = [3, 1]\nsay min(xs)\nexit",
+// `p` beside the table's `percentage`)
+for (const call of [
+  "toDateTime(getDate(), time: getTime())",
+  "randomInteger(range: 1..=3)",
+  "percentile([10, 20, 30], p: 50)",
 ])
-  test(`a call the screen keeps gets no shape error: ${source.split("\n").at(-2)}`, () => {
-    assert.deepEqual(
-      errors(source).filter(([code]) => code === "TSV020" || code === "TSV022"),
-      [],
-    );
+  test(`a call the screen keeps gets its refusal alone, and no shape error: ${call}`, () => {
+    assert.deepEqual(errors(`say ${call}\nexit`), [["TSC014", call]]);
   });
+
+test("min of one list, a valid call whose shape needs the argument's type, compiles", () => {
+  const { diagnostics, plan } = compileSource("let xs = [3, 1]\nsay min(xs)\nexit");
+  assert.deepEqual(diagnostics, []);
+  assert.notEqual(plan, null);
+});
