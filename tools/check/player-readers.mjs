@@ -1005,7 +1005,9 @@ if (import.meta.main) {
   if (problems.length > 0)
     process.stderr.write(
       "player-readers: class each new site in tools/check/player-readers.mjs's SITES, move each held entry to the " +
-        "list it names (its test file importing that list's `skipping`), then run it without --check\n",
+        "list it names (its test file importing that list's `skipping`), then run it without --check; a new test that " +
+        "reads the repository's files needs its entry in tools/test-runner/source-reader-tests.mjs too, which " +
+        "test-uses.test.mjs beside it checks\n",
     );
   process.exit(problems.length > 0 ? 1 : 0);
 }

@@ -39,6 +39,7 @@ test("each suite test that reads the repository is a listed source reader, a too
   assert.deepEqual(
     unlisted(graph, Object.keys(SOURCE_READER_TESTS), Object.keys(UNSELECTED_READERS)),
     [],
+    "give each its entry in tools/test-runner/source-reader-tests.mjs: in SOURCE_READER_TESTS, or the module that reads in UNSELECTED_READERS",
   );
   for (const module of Object.keys(UNSELECTED_READERS))
     assert.ok(existsSync(join(root, module)), module);

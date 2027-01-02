@@ -13,10 +13,9 @@ import {
 import { pathsNamedIn } from "./test-uses.mjs";
 
 const root = new URL("../../", import.meta.url);
-const EVERY = [
-  "player/player-main-realm.test.js",
-  "type-core/candidate/type-core-pass-rows.test.js",
-];
+const EVERY = Object.entries(SOURCE_READER_TESTS)
+  .filter(([, { reads }]) => reads === "every")
+  .map(([name]) => name.replace(/ts$/u, "js"));
 
 test("a changed path selects each listed test that reads it or is it, and those every change reads; a listed file missing fails the selection", () => {
   const selected = (path) =>
@@ -27,9 +26,18 @@ test("a changed path selects each listed test that reads it or is it, and those 
   const trace = "runtime/chain/trace-inventory.test.js";
   const durations = "type-core/candidate/type-core-candidate-durations.test.js";
   const rewording = "type-core/candidate/type-core-rewording.test.js";
-  assert.deepEqual(
+  const marks = "player/player-session-marks.test.js";
+  const handles = "plan/handle-operations.test.js";
+  const graph = "type-core/type-inference-graph.test.js";
+  // (never the whole list: a new reader has its entry alone to write, #9777)
+  const holds = (names, readers, others) => {
+    for (const reader of readers) assert.ok(names.includes(reader), reader);
+    for (const other of others) assert.ok(!names.includes(other), `not ${other}`);
+  };
+  holds(
     selected("src/runtime/chain/driver.ts"),
-    ["plan/handle-operations.test.js", ...EVERY, codes, trace].sort(),
+    [handles, ...EVERY, codes, trace],
+    [rewording, marks],
   );
   // (a module of the runtime that the compiler loads, and one of the compiler's that nothing loads but by type)
   for (const path of ["src/runtime/values/operator-rules.ts", "src/diagnostic-codes.ts"])
@@ -43,40 +51,39 @@ test("a changed path selects each listed test that reads it or is it, and those 
     "pnpm-lock.yaml",
   ])
     assert.ok(selected(path).includes(trace), path);
-  assert.deepEqual(
+  holds(
     selected("player/engine-bridge/worker-part.ts"),
     [
       "bridge/player-engine-bridge-protocol.test.js",
       "bridge/player-bridge-delivery-census.test.js",
       "bridge/player-bridge-generated-variables.test.js",
       "player/player-random-control.test.js",
-      "player/player-session-marks.test.js",
+      marks,
       ...EVERY,
-    ].sort(),
+    ],
+    [codes, trace],
   );
   // (#5250's rows: a file two tests read alone selects them, beside a test that reads its folder)
-  const clock = selected("player/vue/src/session/useRuntimeSceneClock.ts");
-  for (const reader of [
-    "player/player-clock-observations.test.js",
-    "player/player-clock-work.test.js",
-    "player/player-persistence-operations-source.test.js",
-  ])
-    assert.ok(clock.includes(reader), reader);
+  holds(
+    selected("player/vue/src/session/useRuntimeSceneClock.ts"),
+    [
+      "player/player-clock-observations.test.js",
+      "player/player-clock-work.test.js",
+      "player/player-persistence-operations-source.test.js",
+    ],
+    [],
+  );
   // (a documentation path selects only the tests that list it, not those every change reads: #4432)
-  assert.deepEqual(sourceReaderTestFiles([], fileURLToPath(root), ["docs/runtime/FORMATS.md"]), [
-    `dist/tests/${codes}`,
-  ]);
+  holds(
+    sourceReaderTestFiles([], fileURLToPath(root), ["docs/runtime/FORMATS.md"]),
+    [`dist/tests/${codes}`],
+    EVERY.map((name) => `dist/tests/${name}`),
+  );
   assert.deepEqual(sourceReaderTestFiles([], fileURLToPath(root), ["README.md"]), []);
-  assert.deepEqual(selected("tests/plan/handle-operations.test.ts"), [
-    "plan/handle-operations.test.js",
-    ...EVERY,
-  ]);
+  holds(selected("tests/plan/handle-operations.test.ts"), [handles, ...EVERY], [graph]);
   for (const path of ["playground/package-catalog.ts", "tools/compiler-replay/facts.mjs"])
-    assert.deepEqual(selected(path), [...EVERY].sort(), path);
-  assert.deepEqual(selected("tests/fixtures/x.ts"), [
-    ...EVERY,
-    "type-core/type-inference-graph.test.js",
-  ]);
+    holds(selected(path), EVERY, [handles, codes, graph]);
+  holds(selected("tests/fixtures/x.ts"), [...EVERY, graph], [handles]);
   // (the version check's tests, by the modules the compilation and the generator import, `model.ts`'s type-only
   // import of `event-holds.ts` aside)
   for (const part of ["", "-2", "-3"])

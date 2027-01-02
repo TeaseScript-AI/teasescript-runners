@@ -22,6 +22,7 @@ import {
   tool,
 } from "./check-changed-test-support.mjs";
 import { runSync, spawnTool, waitFor } from "./runner-test-support.mjs";
+import { sourceReaderTestFiles } from "./test-runner/source-reader-tests.mjs";
 import {
   CORE_INVENTORY_TESTS,
   coreInventoryTestFiles,
@@ -391,18 +392,9 @@ test("check-changed also runs the checked tree's listed core inventory tests, an
       (name) =>
         `dist/tests/${(merged && name === moved ? renamed : name).replace(/\.ts$/u, ".js")}`,
     );
-    // (the main-realm walk and the pass rows read what any change may touch, the route, rewording, diagnostic-codes and
-    // trace-inventory tests all of `src/`, the exceptions list's test all of `src/type-inference/`; two of them are
-    // core inventories too)
-    const readers = [
-      "dist/tests/player/player-main-realm.test.js",
-      "dist/tests/type-core/candidate/type-core-pass-rows.test.js",
-      "dist/tests/type-core/candidate/type-core-candidate-route.test.js",
-      "dist/tests/type-core/candidate/type-core-rewording.test.js",
-      "dist/tests/semantic/diagnostic-codes.test.js",
-      "dist/tests/runtime/chain/trace-inventory.test.js",
-      "dist/tests/type-core/type-core-exceptions-list.test.js",
-    ];
+    // (two are core inventories too)
+    const readers = sourceReaderTestFiles([changed], directory);
+    assert.ok(readers.length > 0);
     const calls = join(directory, "..", `${basename(directory)}-calls`);
     try {
       // (`--quick` first: it names the same files with the command that runs them, and builds and runs none)
