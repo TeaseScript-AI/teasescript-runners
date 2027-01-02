@@ -2,7 +2,7 @@
 //   node autoplayer/equal-plays.ts SET --owner NAME --base COMMIT --steps 2000 [--head COMMIT]
 //     [--hard | --only HASH,...] [--size | --read] [--background]
 // Both are pushed commits. What it prints holds no text of a Tease; `differences.md` does.
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { extname, join } from "node:path";
 import { parseArgs } from "node:util";
 import type { Pair } from "./equal-plays-job.js";
@@ -20,8 +20,6 @@ const { collect, lastRun, newRun, openJobs, questionOf, standOf, submit, tellRun
 
 /** So many steps in a job, over all its plays, that it stays under the ten minutes of a light one. */
 const JOB_STEPS = 32_000;
-const jobsFor = (pairs: number, steps: number): number =>
-  Math.min(pairs, Math.ceil((pairs * 2 * steps) / JOB_STEPS));
 
 interface Judged {
   /** `HASH-SEED`. */
@@ -29,15 +27,19 @@ interface Judged {
   readonly verdict: "equal" | "different" | "neither" | "one side" | "failed" | "missing";
   /** The results without a failed play that are not alike; more than one where it was played again and came out otherwise. */
   readonly sound: readonly Pair[];
-  /** The sides on which a play of it failed. */
-  readonly failed: readonly ("base" | "head")[];
+  /** The results with a failed play, the latest last. */
+  readonly failed: readonly Pair[];
 }
 
+const SIDES = ["base", "head"] as const;
+const failedIn = (pair: Pair) => SIDES.filter((side) => pair[side] === "failed");
+/** Whether the last result of a pair failed in one of these ways on a side. */
+const lastOne = ({ failed }: Judged, ...kinds: readonly string[]): boolean =>
+  SIDES.some((side) => kinds.includes(failed.at(-1)?.failures?.[side]?.kind ?? ""));
+
 function judge(name: string, results: readonly Pair[]): Judged {
-  const failed = (["base", "head"] as const).filter((side) =>
-    results.some((pair) => pair[side] === "failed"),
-  );
-  const good = results.filter(({ base, head }) => base !== "failed" && head !== "failed");
+  const failed = results.filter((pair) => failedIn(pair).length > 0);
+  const good = results.filter((pair) => failedIn(pair).length === 0);
   const sound = [...new Map(good.map((pair) => [JSON.stringify(pair), pair])).values()];
   const [pair] = sound;
   const verdictOf = (): Judged["verdict"] => {
@@ -60,6 +62,71 @@ export const judged = (came: Came<Pair>): Judged[] =>
 
 const having = (pairs: readonly Judged[], ...wanted: Judged["verdict"][]): Judged[] =>
   pairs.filter(({ verdict }) => wanted.includes(verdict));
+
+/**
+ * The names of the `lacking` pairs for each job to play them. One whose play did not end has a job of its own, as it can
+ * take the time of all that stand behind it. The pairs of a package stand together, so that a job mostly compiles it once.
+ */
+function jobsOf(lacking: readonly Judged[], steps: number): string[][] {
+  const [alone, others] = [true, false].map((long) =>
+    lacking.filter((pair) => lastOne(pair, "overran", "cut") === long).map(({ name }) => name),
+  );
+  const many = others!.length;
+  const jobs = Math.min(many, Math.ceil((many * SIDES.length * steps) / JOB_STEPS));
+  const from = (part: number): number => Math.floor((part * many) / jobs);
+  return [
+    ...alone!.map((name) => [name]),
+    ...Array.from({ length: jobs }, (_, part) => others!.slice(from(part), from(part + 1))),
+  ];
+}
+
+/** Tells of a pair whether nothing new came of it since it was one of the `lacking` ones. */
+const unchangedSince = (lacking: readonly Judged[]): ((pair: Judged) => boolean) => {
+  const had = new Map(lacking.map(({ name, failed }) => [name, failed.length]));
+  return ({ name, sound, failed }) => sound.length === 0 && failed.length === had.get(name);
+};
+
+/**
+ * Gives each of the `lacking` pairs its turn: a new result that is no cut, or a job of its own that this call queued. What a
+ * pair had before counts for nothing but to put one whose play did not end in a job of its own. It ends early where a round
+ * brought nothing new. `play` queues jobs, or with `null` waits for those of an earlier call, and says whether all have ended.
+ */
+export function playRounds(
+  lacking: readonly Judged[],
+  steps: number,
+  play: (jobs: readonly (readonly string[])[] | null) => boolean,
+  read: () => readonly Judged[],
+  areOpen = false,
+): void {
+  const hadItsOwn = new Set<string>();
+  let left = lacking;
+  for (let isWaiting = areOpen; left.length > 0; isWaiting = false) {
+    const jobs = isWaiting ? null : jobsOf(left, steps);
+    for (const names of jobs ?? []) if (names.length === 1) hadItsOwn.add(names[0]!);
+    if (!play(jobs)) return;
+    const isOld = unchangedSince(left);
+    const now = read().filter(({ name }) => left.some((pair) => pair.name === name));
+    if (!isWaiting && now.every(isOld)) return;
+    left = now.filter(
+      (pair) =>
+        !hadItsOwn.has(pair.name) &&
+        (isOld(pair) || (pair.sound.length === 0 && lastOne(pair, "cut"))),
+    );
+  }
+}
+
+/** Each pair that failed, with the side and the reason of its last result, one from before a call that had it `lacking` as such. */
+export const failuresOf = (pairs: readonly Judged[], lacking: readonly Judged[] = []): string[] =>
+  having(pairs, "failed").map((each) => {
+    const pair = each.failed.at(-1)!;
+    const old = unchangedSince(lacking)(each) ? "nothing new in this call; before it, " : "";
+    const reasons = Map.groupBy(
+      failedIn(pair),
+      (side) => pair.failures?.[side]?.why ?? "no reason kept",
+    );
+    const told = [...reasons].map(([why, some]) => `${some.join(" and ")}: ${why}`);
+    return `\`${each.name}\` (${old}${told.join("; ")})`;
+  });
 
 /** Whether at least one pair is equal, and every other one too or its package compiles on neither side. */
 export const areEqual = (pairs: readonly Judged[]): boolean =>
@@ -161,12 +228,20 @@ function askedFor() {
 }
 
 /** Tells and keeps how the pairs came out; `about` says what was asked for. */
-function tellWhatCame(run: Run | null, pairs: readonly Judged[], about: string): void {
-  const failed = having(pairs, "failed").map(
-    (pair) => `\`${pair.name}\` (${pair.failed.join(" and ")})`,
-  );
+function tellWhatCame(
+  run: Run | null,
+  pairs: readonly Judged[],
+  lacking: readonly Judged[],
+  about: string,
+): void {
   const missing = having(pairs, "missing").map(({ name }) => name);
-  const { text, isWhole } = standOf(run, "pairs", pairs.length, failed, missing);
+  const { text, isWhole } = standOf(
+    run,
+    "pairs",
+    pairs.length,
+    failuresOf(pairs, lacking),
+    missing,
+  );
   const reports =
     run === null || having(pairs, "different").length === 0
       ? ""
@@ -177,32 +252,27 @@ function tellWhatCame(run: Run | null, pairs: readonly Judged[], about: string):
   tellRun(run, told!, { "differences.md": full! }, isWhole && areEqual(pairs));
 }
 
-/** How many of the pairs had a sound outcome when the last input of a run was prepared, which holds the others. */
-function answeredBefore(run: Run | null, asked: number): number {
-  if (run === null) return 0;
-  const inputs = readdirSync(run.folder).filter((name) => name.startsWith("pairs-"));
-  const last = inputs.sort().at(-1);
-  if (last === undefined) return 0;
-  return asked - readFileSync(join(run.folder, last), "utf8").trim().split("\n").length;
-}
-
-/** Plays the pairs that `lack` a sound outcome, or waits for the `open` jobs of before, which still do. */
+/** Plays the pairs that `lack` a sound outcome, after the `open` jobs of an earlier call, if any. */
 function playWhatLacks(
   run: Run,
   open: readonly string[],
-  lack: readonly string[],
+  lack: readonly Judged[],
   { checkouts, set, steps, background }: ReturnType<typeof askedFor>,
   packs: string,
+  read: () => readonly Judged[],
 ): void {
-  if (open.length > 0) waitFor(open, true);
-  else {
+  const queue = (jobs: readonly (readonly string[])[]): string[] => {
     // A file for each time: `sx-job again` reads that of its own job.
     const pairs = join(run.folder, `pairs-${Date.now()}.txt`);
-    writeFileSync(pairs, `${lack.join("\n")}\n`, { flag: "wx" });
-    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/equal-plays-job.js" "$SX_IN/pairs" ${packs} ${set} "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${steps} {i} {n}`;
-    const jobs = jobsFor(lack.length, steps);
-    waitFor(submit(run, checkouts, packs, jobs, play, { background, pairs }), true);
-  }
+    writeFileSync(pairs, `${jobs.map((names) => names.join(" ")).join("\n")}\n`, { flag: "wx" });
+    const play = `node "$SX_CHECKOUT_tool/dist/autoplayer/equal-plays-job.js" "$SX_IN/pairs" ${packs} ${set} "$SX_OUT" "$SX_CHECKOUT_base" "$SX_CHECKOUT_head" ${steps} {i}`;
+    return submit(run, checkouts, packs, jobs.length, play, { background, pairs });
+  };
+  const play = (jobs: readonly (readonly string[])[] | null): boolean => {
+    waitFor(jobs === null ? open : queue(jobs), true);
+    return openJobs(run)?.length === 0;
+  };
+  playRounds(lack, steps, play, read, open.length > 0);
 }
 
 function command(): void {
@@ -217,33 +287,34 @@ function command(): void {
   if (!asked.read && run !== null && run.by !== null) run = null;
   // Asked before the results are read, so that what ends in between is not played again.
   const open = run === null || asked.read || asked.size ? [] : openJobs(run);
-  let pairs = judged(collect<Pair>(run, "pairs", names));
-  const lacking = having(pairs, "failed", "missing").map(({ name }) => name);
+  const read = (): Judged[] => judged(collect<Pair>(run, "pairs", names));
+  let pairs = read();
+  const lacking = having(pairs, "failed", "missing");
+  const sound = names.length - lacking.length;
   const size = `${hashes.length} packages of ${set}: ${names.length} pairs of plays, each asked for ${steps} steps.`;
   if (asked.size) {
     console.log(
-      `${size} ${names.length - lacking.length} have a sound result; the others take ${jobsFor(lacking.length, steps)} jobs.`,
+      `${size} ${sound} have a sound result; the others take ${jobsOf(lacking, steps).length} jobs, and what those leave unplayed some more.`,
     );
     return;
   }
   if (!asked.read && lacking.length > 0) {
     run ??= newRun(question, tool);
     const packs = layOut(folder, hashes, { [set]: packages });
-    if (open !== null) playWhatLacks(run, open, lacking, asked, packs);
-    pairs = judged(collect<Pair>(run, "pairs", names));
+    if (open !== null) playWhatLacks(run, open, lacking, asked, packs, read);
+    pairs = read();
   }
-  const reused =
-    asked.read || lacking.length > 0
-      ? `${answeredBefore(run, names.length)} pairs already had a sound result when the last input was prepared.`
-      : `All ${names.length} pairs had a sound result before this call, which queued nothing.`;
+  const reused = asked.read
+    ? ""
+    : ` ${sound} of them had a sound result before this call${lacking.length === 0 ? ", which queued nothing" : ""}.`;
   const unasked =
     open === null && lacking.length > 0
       ? "\nThe queue does not say whether jobs of this run are open, so none was queued."
       : "";
-  const about = `${size} ${reused}${unasked}
+  const about = `${size}${reused}${unasked}
 Base: ${set} on ${base}. Head: the same on ${head}. Every field of a pair's two reports is compared, with a clock that stands still: this says nothing of time.
 `;
-  tellWhatCame(run, pairs, about);
+  tellWhatCame(run, pairs, asked.read ? [] : lacking, about);
 }
 
 if (import.meta.main) command();
