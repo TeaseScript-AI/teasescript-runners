@@ -118,11 +118,9 @@ calls, before relying on it:
 ## Review rounds you start
 
 - Give each round you start the effort that the coordinators' role-to-model table names for it, which your brief
-  names; the coordinator starts a design round and the final review, not you (owner, 2026-12-15). `render.mjs` refuses
-  a first round's and a final review's brief without `--answer`, your answer to
-  [the question](../DEVELOPMENT-WORKFLOW.md#build-ask-build-again), so write it first. Each reviewer's brief, a test
-  reviewer's included, carries as a settled entry the owner's decision that builds, tests, plays and benchmarks are
-  queue jobs
+  names; the coordinator starts a design round and the final review, not you (owner, 2026-12-15). Each reviewer's
+  brief, a test reviewer's included, carries as a settled entry the owner's decision that builds, tests, plays and
+  benchmarks are queue jobs
   ([143352 on #7745](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7745#issuecomment-143352)).
 - Before the first round, and before a full test wave, sweep the change twice and repair what you find. Where it
   removes or renames a mechanism (a function, an option, a refusal, the word the text uses for it), search `src`,
@@ -161,11 +159,9 @@ calls, before relying on it:
   a run the base passes, whatever else the base misses (its line names what), and a plan over a right base refusal whose
   runs no admitted answer gives, as `newly wrong`, with `node tools/probe.mjs
   --compare-route --judge EXPECTED [--by-case] BASE HEAD` (one line per case); check that a hint compiles once followed
-  with `node tools/probe.mjs --follow --cases <file.json>`, a hint that shows only a part of a line by the case's
-  `advice`, which says where that part goes, and play the projects as they then are from the case file `--into` writes
-  (`tools/probe/follow.mjs`' header); lay an output out by its case file's named `axes`, not with a matrix script of
-  your own, with `node tools/probe.mjs --matrix ROWS:COLUMNS --cases <file.json> OUTPUT` (`tools/probe/matrix.mjs`'
-  header).
+  with `node tools/probe.mjs --follow --cases <file.json>` (`tools/probe/follow.mjs`' header); lay an output out by its
+  case file's named `axes`, not with a matrix script of your own, with
+  `node tools/probe.mjs --matrix ROWS:COLUMNS --cases <file.json> OUTPUT` (`tools/probe/matrix.mjs`' header).
 - Before the first round of a change that claims parity with another form or engine, or a bound on work, test the
   claim whole, not by sample. Parity: compare every member of the product the claim names (each form, position and
   subject, in both directions), listed from the deciding function's dispatch and crossed with every way a value arrives
