@@ -533,7 +533,7 @@ export type ScalarTypeName = ScalarKind;
  */
 export type TypeName = WrittenKind;
 
-/** A written type: a name, `T[]`, `T set`, `T dict`, `T?`, or a union `A | B`. Parentheses only group. */
+/** A written type: a name, `list[T]`, `set[T]`, `dict[string, T]`, `T?`, or a union `A | B`. Parentheses only group. */
 export type TypeAnnotation = NamedType | CollectionType | OptionalType | UnionType;
 
 export interface NamedType {
@@ -542,7 +542,7 @@ export interface NamedType {
   readonly span: SourceSpan;
 }
 
-/** `T[]`, `T set`, or `T dict`, whose values are of type `T`. */
+/** `list[T]`, `set[T]`, or `dict[string, T]`, whose values are of type `T`. */
 export interface CollectionType {
   readonly kind: "listType" | "setType" | "dictType";
   readonly element: TypeAnnotation;

@@ -374,19 +374,19 @@ export const cases = [
   ],
   [
     "3 into duration element/3 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet ps: duration[] = [1 s]\nps.add(3 s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet ps: list[duration] = [1 s]\nps.add(3 s)\nexit\n',
   ],
   [
     "n + 1 into duration element/(n + 1) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet ps: duration[] = [1 s]\nps.add((n + 1) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet ps: list[duration] = [1 s]\nps.add((n + 1) s)\nexit\n',
   ],
   [
     "-3 into duration element/(-3) s",
-    'let n = 2\nlet s = "2026-10-28"\nlet ps: duration[] = [1 s]\nps.add((-3) s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet ps: list[duration] = [1 s]\nps.add((-3) s)\nexit\n',
   ],
   [
     "1.5 into duration element/1.5 s",
-    'let n = 2\nlet s = "2026-10-28"\nlet ps: duration[] = [1 s]\nps.add(1.5 s)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet ps: list[duration] = [1 s]\nps.add(1.5 s)\nexit\n',
   ],
   [
     "3 into duration argument/3 s",
@@ -430,11 +430,11 @@ export const cases = [
   ],
   [
     "90 into angle element/90 deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet ps: angle[] = [1 deg]\nps.add(90 deg)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet ps: list[angle] = [1 deg]\nps.add(90 deg)\nexit\n',
   ],
   [
     "n into angle element/n deg",
-    'let n = 2\nlet s = "2026-10-28"\nlet ps: angle[] = [1 deg]\nps.add(n deg)\nexit\n',
+    'let n = 2\nlet s = "2026-10-28"\nlet ps: list[angle] = [1 deg]\nps.add(n deg)\nexit\n',
   ],
   [
     "90 into angle argument/90 deg",
@@ -503,13 +503,13 @@ export const cases = [
     [],
   ],
   [
-    "text size at string[] declaration/t.length",
-    'let t = "hello"\nlet v: string[] = t.length\nexit\n',
+    "text size at list[string] declaration/t.length",
+    'let t = "hello"\nlet v: list[string] = t.length\nexit\n',
     [],
   ],
   [
-    "text size at integer[] declaration/t.length",
-    'let t = "hello"\nlet v: integer[] = t.length\nexit\n',
+    "text size at list[integer] declaration/t.length",
+    'let t = "hello"\nlet v: list[integer] = t.length\nexit\n',
     [],
   ],
   ["text size at text store/t.length", 'let t = "hello"\nlet v = "x"\nv = t.length\nexit\n', []],
@@ -578,13 +578,13 @@ export const cases = [
     [],
   ],
   [
-    "nested text size at string[] declaration/box.label.length",
-    'let box = {label: "hello"}\nlet v: string[] = box.label.length\nexit\n',
+    "nested text size at list[string] declaration/box.label.length",
+    'let box = {label: "hello"}\nlet v: list[string] = box.label.length\nexit\n',
     [],
   ],
   [
-    "nested text size at integer[] declaration/box.label.length",
-    'let box = {label: "hello"}\nlet v: integer[] = box.label.length\nexit\n',
+    "nested text size at list[integer] declaration/box.label.length",
+    'let box = {label: "hello"}\nlet v: list[integer] = box.label.length\nexit\n',
     [],
   ],
   [
@@ -690,13 +690,13 @@ export const cases = [
     [],
   ],
   [
-    "element text size at string[] declaration/items[0].length",
-    'let items = ["hello"]\nlet v: string[] = items[0].length\nexit\n',
+    "element text size at list[string] declaration/items[0].length",
+    'let items = ["hello"]\nlet v: list[string] = items[0].length\nexit\n',
     [],
   ],
   [
-    "element text size at integer[] declaration/items[0].length",
-    'let items = ["hello"]\nlet v: integer[] = items[0].length\nexit\n',
+    "element text size at list[integer] declaration/items[0].length",
+    'let items = ["hello"]\nlet v: list[integer] = items[0].length\nexit\n',
     [],
   ],
   [
@@ -807,13 +807,13 @@ export const cases = [
     [],
   ],
   [
-    "text toUpperCase at string[] declaration/t.uppercase()",
-    'let t = "hello"\nlet v: string[] = t.uppercase()\nexit\n',
+    "text toUpperCase at list[string] declaration/t.uppercase()",
+    'let t = "hello"\nlet v: list[string] = t.uppercase()\nexit\n',
     [],
   ],
   [
-    "text toUpperCase at integer[] declaration/t.uppercase()",
-    'let t = "hello"\nlet v: integer[] = t.uppercase()\nexit\n',
+    "text toUpperCase at list[integer] declaration/t.uppercase()",
+    'let t = "hello"\nlet v: list[integer] = t.uppercase()\nexit\n',
     [],
   ],
   ["text toUpperCase at sum/t.uppercase()", 'let t = "hello"\nsay t.uppercase() + 1\nexit\n', []],
@@ -923,13 +923,13 @@ export const cases = [
     [],
   ],
   [
-    "text trim at string[] declaration/t.trim()",
-    'let t = " hello "\nlet v: string[] = t.trim()\nexit\n',
+    "text trim at list[string] declaration/t.trim()",
+    'let t = " hello "\nlet v: list[string] = t.trim()\nexit\n',
     [],
   ],
   [
-    "text trim at integer[] declaration/t.trim()",
-    'let t = " hello "\nlet v: integer[] = t.trim()\nexit\n',
+    "text trim at list[integer] declaration/t.trim()",
+    'let t = " hello "\nlet v: list[integer] = t.trim()\nexit\n',
     [],
   ],
   ["text trim at sum/t.trim()", 'let t = " hello "\nsay t.trim() + 1\nexit\n', []],
@@ -1019,13 +1019,13 @@ export const cases = [
     [],
   ],
   [
-    "angle degrees at string[] declaration/toDeg(a)",
-    "let a = 90 deg\nlet v: string[] = toDeg(a)\nexit\n",
+    "angle degrees at list[string] declaration/toDeg(a)",
+    "let a = 90 deg\nlet v: list[string] = toDeg(a)\nexit\n",
     [],
   ],
   [
-    "angle degrees at integer[] declaration/toDeg(a)",
-    "let a = 90 deg\nlet v: integer[] = toDeg(a)\nexit\n",
+    "angle degrees at list[integer] declaration/toDeg(a)",
+    "let a = 90 deg\nlet v: list[integer] = toDeg(a)\nexit\n",
     [],
   ],
   ["angle degrees at text store/toDeg(a)", 'let a = 90 deg\nlet v = "x"\nv = toDeg(a)\nexit\n', []],
@@ -1113,8 +1113,8 @@ export const cases = [
       "integer declaration",
       "number declaration",
       "boolean declaration",
-      "string[] declaration",
-      "integer[] declaration",
+      "list[string] declaration",
+      "list[integer] declaration",
       "sum",
       "product",
       "comparison",
@@ -1181,5 +1181,5 @@ export const recorded = {
     ],
   ],
   sources: 945,
-  sha256: "d0c699b30f5b3d32d28d8504b80d826c339dba781c08e8e836eca7eecc319367",
+  sha256: "241df1e0fae69f72b4de9580262ad3242bed39e1ac674cd717fb78f72693f98a",
 };

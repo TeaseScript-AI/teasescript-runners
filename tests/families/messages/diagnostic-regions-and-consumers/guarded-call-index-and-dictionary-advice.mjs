@@ -27,7 +27,7 @@ const generated = (() => {
     ["call-case-missing", 'let t = dict{a:" Ab "}\nsay t["missing"].toUpperCase()'],
     [
       "call-case-union",
-      'let ts: (string | integer)[] = ["x",1]\nlet t = ts[1]\nsay t.toUpperCase()',
+      'let ts: list[string | integer] = ["x",1]\nlet t = ts[1]\nsay t.toUpperCase()',
     ],
     ["call-case-null", 'let ts = ["x",null]\nlet t = ts[1]\nsay t.toUpperCase()'],
     ["later-failure", 'let n = 4\nn = "four"\nrepeat n {}'],
@@ -37,7 +37,7 @@ const generated = (() => {
     ["inside-other-error", "let d = 2 s\nlet answer: string = 7 / d.seconds\nsay answer"],
     ["known-zero-own", "let d = 0 s\nsay 7 / d.seconds"],
     ["dict-lists-values", 'let d = dict{a:[1]}\nsay "${d}"'],
-    ["dict-empty-values", 'let d: integer dict = dict{}\nsay "${d}"'],
+    ["dict-empty-values", 'let d: dict[string, integer] = dict{}\nsay "${d}"'],
     ["check-same-sentence", "let ns = [2,null]\nlet n = ns[1]\nsay n * 7"],
   ])
     add(label, body);
@@ -133,5 +133,5 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [["node extra.mjs", "R/astra-m4-i1268-review-r4-evidence/COMMANDS.txt:25"]],
   sources: 44,
-  sha256: "c804d42703029001eebe61cec9212529b5adb0f5a070e0026459dc0f674403da",
+  sha256: "70433cb3ae42d07cbbcab10179a33582fa4f0dfe07b07fd875ecbaf8f7af4c24",
 };

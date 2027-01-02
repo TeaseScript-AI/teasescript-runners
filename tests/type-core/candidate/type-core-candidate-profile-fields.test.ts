@@ -53,7 +53,10 @@ function gives(uses: Uses, field: string): void {
 
 test("each field of the profile is text, or a list of texts for a name list (V30 §37, #6640)", () => {
   for (const field of PERSON_FIELDS)
-    gives([[`let value: string${SPEAKER_NAME_LISTS.has(field) ? "[]" : ""} = @`, []]], field);
+    gives(
+      [[`let value: ${SPEAKER_NAME_LISTS.has(field) ? "list[string]" : "string"} = @`, []]],
+      field,
+    );
 });
 
 test("a text field and a name list are checked against their type at each use, with no warning (#6640)", () => {

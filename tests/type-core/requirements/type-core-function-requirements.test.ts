@@ -235,7 +235,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a written list's element",
     form: "fixed-store",
-    before: ["let l: integer[] = []"],
+    before: ["let l: list[integer] = []"],
     use: "l.add(@)",
     site: "@",
     takes: ["integer"],
@@ -495,13 +495,13 @@ test("a value stored where the index does not follow it is a residual, never a r
   for (const body of [
     // (`addAll` checks the list, then each element)
     "    let xs: list = []\n    xs.addAll(p)",
-    "    let xs: integer[] = []\n    xs.addAll(p)",
+    "    let xs: list[integer] = []\n    xs.addAll(p)",
     // (an open written part: later reads see the stored value, which the index does not follow through the owner)
     "    let o: object = {a: 1}\n    o.a = p",
-    "    let box: list[] = [[]]\n    box[0] = p",
+    "    let box: list[list] = [[]]\n    box[0] = p",
     // (a written type that is no one scalar kind, however it is nested)
-    "    let xs: (integer | null)[] = []\n    xs.add(p)",
-    "    let xs: ((integer | null) | null)[] = []\n    xs[0] = p",
+    "    let xs: list[integer | null] = []\n    xs.add(p)",
+    "    let xs: list[(integer | null) | null] = []\n    xs[0] = p",
   ]) {
     const forms = formsOf(body);
     assert.ok(

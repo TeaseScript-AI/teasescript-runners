@@ -164,14 +164,14 @@ const REPAIRS: readonly (readonly [string, RegExp, (readonly string[])?])[] = [
   ['let t = " hello "\nsay ⟦t.trim⟧\nexit\n', /Write '([^']*)'/, ["hello"]],
   ['let items = ["a", "b"]\nsay ⟦items.join⟧\nexit\n', /Write '([^']*)'/],
   ['let box = {items: ["a", "b"]}\nsay ⟦box.items.join⟧\nexit\n', /Write '([^']*)'/],
-  ["let items: integer[] = []\nsay ⟦items.join⟧\nexit\n", /Write '([^']*)'/],
+  ["let items: list[integer] = []\nsay ⟦items.join⟧\nexit\n", /Write '([^']*)'/],
   [
     'let names = ["Ann"]\nlet more = ⟦names + "Bo"⟧\nsay more.length\nexit\n',
     /Write '([^']*)' for a new list/,
     ["2"],
   ],
   [
-    "let xs = [1]\nlet ys: integer[] = ⟦xs + 2⟧\nsay ys.length\nexit\n",
+    "let xs = [1]\nlet ys: list[integer] = ⟦xs + 2⟧\nsay ys.length\nexit\n",
     /Write '([^']*)' for a new list/,
     ["2"],
   ],
@@ -266,7 +266,7 @@ test("a pasted form counts as run only where its run ends through it, answered w
   assert.equal(pasteFailure(pasted(earlier, "t.length")), null);
   // (a list's addition that receives the answer, as the family's duration stores do)
   const added =
-    'let ps: duration[] = [1 s]\nps.add((askInteger("How many?")) s)\nsay ps.length\nexit\n';
+    'let ps: list[duration] = [1 s]\nps.add((askInteger("How many?")) s)\nsay ps.length\nexit\n';
   assert.equal(pasteFailure(pasted(added, '(askInteger("How many?")) s')), null);
   // (code in a branch the answer does not take)
   const skipped = 'let n = askInteger("How many?")\nif n > 5 {\n  say n * 1 s\n}\nexit\n';
@@ -352,7 +352,7 @@ test("a pasted form counts as evaluated only where its run ended it and each pos
     'let h: messageHandle? = null\nlet chosen = h otherwise (say "${stop(@)}${t.size}")',
     'let chosen = true and ((say "${stop(@)}${t.size}") is messageHandle)',
     'let chosen = false or ((say "${stop(@)}${t.size}") is messageHandle)',
-    'let ys: messageHandle[] = []\nlet chosen = ys.get(0, default: (say "${stop(@)}${t.size}"))',
+    'let ys: list[messageHandle] = []\nlet chosen = ys.get(0, default: (say "${stop(@)}${t.size}"))',
   ])
     for (const [argument, outcome] of [
       ["0", "unreached: the run ended without executing 't.length'"],

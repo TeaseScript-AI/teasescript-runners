@@ -83,14 +83,14 @@ test("a read in a stored value takes its narrowing where it holds, and its mark 
       "let xs = [1]",
       "if flagHost { xs = [null] }",
       "if flagHost { xs = null }",
-      "if xs != null { if xs is integer[] { let first: integer = xs[0] } }",
+      "if xs != null { if xs is list[integer] { let first: integer = xs[0] } }",
     ),
     "valid",
   );
   // a key text spelling another path never lends it that path's test: the stored read is the outer test's `null`
   // (#1244), as with a key that spells nothing
   const spelling = [
-    'let d: integer? dict dict = dict {"a": dict {"b].[string:c": null}, "a].[string:b": dict {"c": 1}}',
+    'let d: dict[string, dict[string, integer?]] = dict {"a": dict {"b].[string:c": null}, "a].[string:b": dict {"c": 1}}',
     'if d["a"]["b].[string:c"] == null { if d["a].[string:b"]["c"] != null {',
     'let saved: integer = d["a"]["b].[string:c"]',
     "say saved } }",
@@ -114,9 +114,9 @@ test("a read in a stored value takes its narrowing where it holds, and its mark 
   // a computed row under a fixed column reads the root test's element fact, as under a computed column (#1245): the
   // storage ingress check alone remains
   const rows = [
-    'let rows: integer?[][] = load("rows", default: [[1], [2]])',
+    'let rows: list[list[integer?]] = load("rows", default: [[1], [2]])',
     "let row = 0",
-    "if rows is integer[][] { let saved: integer = rows[row + 1][0]\n say saved }",
+    "if rows is list[list[integer]] { let saved: integer = rows[row + 1][0]\n say saved }",
   ];
   const computed = rows.map((line) => line.replace("[0]", "[0 + 0]"));
   for (const lines of [rows, computed]) {
@@ -152,17 +152,17 @@ const selectionAnswer = (...lines: readonly string[]): string => {
 test("a stored selection takes its element's narrowing as an index does, never its emptiness (U4a, N1)", () => {
   const answer = selectionAnswer;
   const choice = 'let choice = askChoice "change?"';
-  const xs = [choice, "let xs: integer?[] = [1]", "if choice { xs = [null] }"];
-  const rows = [choice, "let rows: integer?[][] = [[1]]", "if choice { rows = [[null]] }"];
+  const xs = [choice, "let xs: list[integer?] = [1]", "if choice { xs = [null] }"];
+  const rows = [choice, "let rows: list[list[integer?]] = [[1]]", "if choice { rows = [[null]] }"];
   // each program read at `@` by an index and by selections: a selection answers as the index does (#1228),
   // where G holds and where it fails
   const scenarios: readonly (readonly [string, readonly string[]])[] = [
-    ["a collection test", [...xs, "if xs is integer[] { let sink: integer = xs@ }"]],
+    ["a collection test", [...xs, "if xs is list[integer] { let sink: integer = xs@ }"]],
     [
       "a root test, which proves no element's kind",
       [
         choice,
-        "let xs: integer?[]? = [1]",
+        "let xs: list[integer?]? = [1]",
         "if choice { xs = [null] }",
         "if choice { xs = null }",
         "if xs != null { let sink: integer = xs@ }",
@@ -170,35 +170,42 @@ test("a stored selection takes its element's narrowing as an index does, never i
     ],
     [
       "a mutation after the test",
-      [...xs, "if xs is integer[] { xs.reverse()\nlet sink: integer = xs@ }"],
+      [...xs, "if xs is list[integer] { xs.reverse()\nlet sink: integer = xs@ }"],
     ],
     [
       "a call storing the list after the test",
       [
         ...xs,
         "function spoil { xs = [null] }",
-        "if xs is integer[] { spoil()\nlet sink: integer = xs@ }",
+        "if xs is list[integer] { spoil()\nlet sink: integer = xs@ }",
       ],
     ],
-    ["a nearer store", [...xs, "if xs is integer[] { xs = [null]\nlet sink: integer = xs@ }"]],
+    ["a nearer store", [...xs, "if xs is list[integer] { xs = [null]\nlet sink: integer = xs@ }"]],
     [
       "one literal's reads before and after a call (one class per environment)",
       [
         ...xs,
         "function spoil { xs = [null]\nreturn 1 }",
-        "if xs is integer[] { let both: integer[] = [xs@, spoil(), xs@] }",
+        "if xs is list[integer] { let both: list[integer] = [xs@, spoil(), xs@] }",
       ],
     ],
     [
       "a computed row under a test of every row",
-      [...rows, "let row = 0", "if rows is integer[][] { let sink: integer = rows[row + 1]@ }"],
+      [
+        ...rows,
+        "let row = 0",
+        "if rows is list[list[integer]] { let sink: integer = rows[row + 1]@ }",
+      ],
     ],
-    ["another row's test", [...rows, "if rows[0] is integer[] { let sink: integer = rows[1]@ }"]],
+    [
+      "another row's test",
+      [...rows, "if rows[0] is list[integer] { let sink: integer = rows[1]@ }"],
+    ],
     [
       "a parameter given a list and an object with its own `first`",
       [
         "function pick(v) {",
-        'if v is integer[] { let sink: integer = v@\nsay "${sink}" }',
+        'if v is list[integer] { let sink: integer = v@\nsay "${sink}" }',
         "}",
         "pick([1])",
         'pick({first: "a"})',
@@ -233,9 +240,9 @@ test("a stored selection takes its element's narrowing as an index does, never i
   // an empty list passes every element test: C6 still asks the selection's element of its owner
   const empty = record(
     choice,
-    "let xs: integer?[] = []",
+    "let xs: list[integer?] = []",
     "if choice { xs = [null] }",
-    "if xs is integer[] { let sink: integer = xs.first }",
+    "if xs is list[integer] { let sink: integer = xs.first }",
   );
   assert.deepEqual(
     empty.checks.map((c) => c.kind),
@@ -258,18 +265,25 @@ test("a stored selection takes its element's narrowing as an index does, never i
 test("a read below a selection takes its narrowing, each selected owner's own selection beside it (#1073, F11)", () => {
   const answer = selectionAnswer;
   const choice = 'let choice = askChoice "change?"';
-  const rows = [choice, "let rows: integer?[][] = [[1]]", "if choice { rows = [[null]] }"];
-  const cube = [choice, "let cube: integer?[][][] = [[[1]]]", "if choice { cube = [[[null]]] }"];
+  const rows = [choice, "let rows: list[list[integer?]] = [[1]]", "if choice { rows = [[null]] }"];
+  const cube = [
+    choice,
+    "let cube: list[list[list[integer?]]] = [[[1]]]",
+    "if choice { cube = [[[null]]] }",
+  ];
   // each program read at `@` two element steps down, by indexes and by selections at either step (`.random()` in the
   // middle included): a selection answers as the index does where G holds, where it fails and where a nearer
   // definition answers
   const scenarios: readonly (readonly [string, readonly string[]])[] = [
-    ["a collection test", [...rows, "if rows is integer[][] { let sink: integer = rows@ }"]],
+    [
+      "a collection test",
+      [...rows, "if rows is list[list[integer]] { let sink: integer = rows@ }"],
+    ],
     [
       "a root test, which proves no element's kind",
       [
         choice,
-        "let rows: integer?[][]? = [[1]]",
+        "let rows: list[list[integer?]]? = [[1]]",
         "if choice { rows = [[null]] }",
         "if choice { rows = null }",
         "if rows != null { let sink: integer = rows@ }",
@@ -277,46 +291,52 @@ test("a read below a selection takes its narrowing, each selected owner's own se
     ],
     [
       "an inner mutation after the test",
-      [...rows, "if rows is integer[][] { rows[0].add(null)\nlet sink: integer = rows@ }"],
+      [...rows, "if rows is list[list[integer]] { rows[0].add(null)\nlet sink: integer = rows@ }"],
     ],
     [
       "a call storing the list after the test",
       [
         ...rows,
         "function spoil { rows = [[null]] }",
-        "if rows is integer[][] { spoil()\nlet sink: integer = rows@ }",
+        "if rows is list[list[integer]] { spoil()\nlet sink: integer = rows@ }",
       ],
     ],
     [
       "a nearer store of the prefix",
-      [...rows, "if rows is integer[][] { rows[0] = [null]\nlet sink: integer = rows@ }"],
+      [...rows, "if rows is list[list[integer]] { rows[0] = [null]\nlet sink: integer = rows@ }"],
     ],
     [
       "one literal's reads before and after a call (one class per environment)",
       [
         ...rows,
         "function spoil { rows = [[null]]\nreturn 1 }",
-        "if rows is integer[][] { let both: integer[] = [rows@, spoil(), rows@] }",
+        "if rows is list[list[integer]] { let both: list[integer] = [rows@, spoil(), rows@] }",
       ],
     ],
     [
       "a store to the row's index between two reads (one class per environment)",
       [
         choice,
-        "let cube: integer?[][][] = [[[1]], [[null]]]",
+        "let cube: list[list[list[integer?]]] = [[[1]], [[null]]]",
         "if choice { cube = [[[null]]] }",
         "let row = 0",
         "function bump { row = 1\nreturn 1 }",
-        "if cube[row] is integer[][] { let both: integer[] = [cube[row]@, bump(), cube[row]@] }",
+        "if cube[row] is list[list[integer]] { let both: list[integer] = [cube[row]@, bump(), cube[row]@] }",
       ],
     ],
-    ["a test of one row", [...cube, "if cube[0] is integer[][] { let sink: integer = cube[0]@ }"]],
-    ["another row's test", [...cube, "if cube[0] is integer[][] { let sink: integer = cube[1]@ }"]],
+    [
+      "a test of one row",
+      [...cube, "if cube[0] is list[list[integer]] { let sink: integer = cube[0]@ }"],
+    ],
+    [
+      "another row's test",
+      [...cube, "if cube[0] is list[list[integer]] { let sink: integer = cube[1]@ }"],
+    ],
     [
       "a parameter given lists and an object with its own selections",
       [
         "function pick(v) {",
-        'if v is integer[][] { let sink: integer = v@\nsay "${sink}" }',
+        'if v is list[list[integer]] { let sink: integer = v@\nsay "${sink}" }',
         "}",
         "pick([[1]])",
         'pick({first: {last: "a"}})',
@@ -359,9 +379,9 @@ test("a read below a selection takes its narrowing, each selected owner's own se
   assert.deepEqual(
     checks(
       choice,
-      "let rows: integer?[][] = []",
+      "let rows: list[list[integer?]] = []",
       "if choice { rows = [[null]] }",
-      "if rows is integer[][] { let sink: integer = rows.first.last }",
+      "if rows is list[list[integer]] { let sink: integer = rows.first.last }",
     ),
     ["empty-check", "empty-check"],
   );
@@ -413,7 +433,7 @@ const transfers: readonly (readonly [string, string, string, string, string])[] 
     "let xs = [X]\n repeat xs[0] {}",
     "valid, copy-type boundary",
   ],
-  ["a selection", "", "integer[]", "repeat X[0] {}", "valid, copy-type boundary"],
+  ["a selection", "", "list[integer]", "repeat X[0] {}", "valid, copy-type boundary"],
   [
     "an operator",
     "",
@@ -500,8 +520,8 @@ test("a consumer reads the narrowing as a store does, in the same order (#1073 P
     "valid, copy-type boundary",
   );
   for (const [test, use] of [
-    ["xs is string[]", 'say "${xs}"'],
-    ["xs is string[][]", 'say "${xs[0]}"'],
+    ["xs is list[string]", 'say "${xs}"'],
+    ["xs is list[list[string]]", 'say "${xs[0]}"'],
   ] as const)
     assert.equal(
       answer("let xs = hostValue", `if ${test} { ${use} }`),
@@ -598,7 +618,7 @@ test("a test that holds removes kinds, not the read's cause: its read's warning 
   for (const [name, source, nulls] of [
     ["host data without a test", host(""), true],
     ["host data under a null test", host("if xs != null {\n"), true],
-    ["host data under a type test", host("if xs is integer[] {\n"), false],
+    ["host data under a type test", host("if xs is list[integer] {\n"), false],
   ] as const) {
     const at = source.indexOf("xs.first");
     assert.equal(
@@ -634,6 +654,6 @@ test("a long `otherwise` chain's preserving store and a deep element read cost w
   assert.ok(queryDoubling(chain, "say n", 4) <= 2.15);
   // one walk of the read's steps down the tested paths' trie, never a scope text per trailing depth
   const deep = (k: number): string =>
-    `let xs = load("xs", default: [])\nif xs is integer[][] { say 1 }\nsay xs${"[0 + 0]".repeat(k)}`;
+    `let xs = load("xs", default: [])\nif xs is list[list[integer]] { say 1 }\nsay xs${"[0 + 0]".repeat(k)}`;
   assert.ok(queryDoubling(deep, "say xs", 4) <= 2.15);
 });

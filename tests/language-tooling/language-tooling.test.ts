@@ -1352,7 +1352,7 @@ test("token classes follow the parse where a word means something else", () => {
   // In a written type, `set` and `timer` are types; a function, a unit, also after a wait's length, and a property are
   // names.
   const source = [
-    'let s: string set = set["a"]',
+    'let s: set[string] = set["a"]',
     "let t: timer? = null",
     "let m = min(1, 2)",
     "wait 2 min",

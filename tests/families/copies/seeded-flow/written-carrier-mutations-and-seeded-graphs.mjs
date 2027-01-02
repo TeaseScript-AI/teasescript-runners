@@ -14,9 +14,9 @@ export const cases = (() => {
     ["integer?", "null"],
     ["null", "null"],
     ["integer | string", "1"],
-    ["integer[]", "[1]"],
-    ["integer?[]", "[null]"],
-    ["(integer | string)[]", '[1,"x"]'],
+    ["list[integer]", "[1]"],
+    ["list[integer?]", "[null]"],
+    ["list[integer | string]", '[1,"x"]'],
     ["list", "[1]"],
     ["object", "{x:1}"],
   ];
@@ -135,7 +135,7 @@ export const recorded = {
     ["node repair-corpus.mjs", "<evidence>/review/r3/report.md:93"],
   ],
   sources: 2912,
-  sha256: "ec0e8e506b5aa037b92c776be2bafd6f3dbf81546c4e22a07b4ee9c336bcb659",
+  sha256: "51632acedbde0e6afc6cd702e73dcd6244c9a98962020331d07f597bc41a1305",
   dropped: [
     [
       "ea292be69aece178cdf5173cf9403ddf4f60405cd890dec73481b5c43a5d5b4a",

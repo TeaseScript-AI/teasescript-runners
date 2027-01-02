@@ -244,7 +244,7 @@ const programs: readonly Program[] = [
   ],
   [
     "a copy of a written list stored a list of another kind, its elements unread",
-    'let typed: integer[] = [1]\nlet copy = typed\nlet other = ["bad"]\ncopy = other\nexit',
+    'let typed: list[integer] = [1]\nlet copy = typed\nlet other = ["bad"]\ncopy = other\nexit',
     (at) => ["compile-error", `written-target compile-error @${at("other\nexit")}`],
   ],
   [
@@ -458,7 +458,7 @@ test("a copy of a written type keeps it through every carrier", () => {
   ];
   const kinds: readonly (readonly [string, string, string])[] = [
     ["a scalar", "let typed: integer = 1\n", '"s"'],
-    ["a list's element", "let typed: integer[] = [1]\n", '["s"]'],
+    ["a list's element", "let typed: list[integer] = [1]\n", '["s"]'],
   ];
   // per carrier of a literal: the program around the literal `HELD` that holds the copy beside external data
   const ingresses: readonly (readonly [string, string])[] = [
@@ -524,7 +524,7 @@ test("a copy of a written type keeps it through every carrier", () => {
 test("a supplied argument and a parameter's default never constrain each other", () => {
   const kinds: readonly (readonly [string, string, string, string | null])[] = [
     ["a scalar", "3", '"hello"', "integer"],
-    ["a list", "[3]", '["hello"]', "integer[]"],
+    ["a list", "[3]", '["hello"]', "list[integer]"],
     ["a record", "{n: 3}", '{n: "hello"}', null],
     ["a dict", "dict{a: 3}", 'dict{a: "hello"}', null],
   ];
@@ -709,7 +709,7 @@ test("an argument beside a default meets its own boundary, never the default's",
     ],
     [
       "a parsed text into a written list",
-      `${show("value: integer[] = [3]", "say value")}show(${parsed})\nexit`,
+      `${show("value: list[integer] = [3]", "say value")}show(${parsed})\nexit`,
       "compile-error",
       ["show.value [list]"],
     ],
@@ -740,7 +740,8 @@ test("an argument beside a default meets its own boundary, never the default's",
 
 test("a written expected type holds a default to its own kinds at every depth, known or possible (C10, the owner's F3)", () => {
   const integer = (call: string): string => `let n: integer = ${call}\nrepeat n {}\nexit`;
-  const integers = (call: string): string => `let xs: integer[] = ${call}\nrepeat xs[0] {}\nexit`;
+  const integers = (call: string): string =>
+    `let xs: list[integer] = ${call}\nrepeat xs[0] {}\nexit`;
   // A diagnostic's marked expression, and the value a fitting default gives the script.
   const programs: readonly [string, "error" | "warning" | null, string, string | null][] = [
     [integer('fromJson("bad", default: 1.5)'), "error", "1.5", null],
@@ -756,7 +757,12 @@ test("a written expected type holds a default to its own kinds at every depth, k
     [integers('fromJson("bad", default: [1.5])'), "error", "1.5", null],
     [integers('fromJson("bad", default: [2])'), null, "", "[2]"],
     [integers('load("k", default: [1, 2.5])'), "error", "2.5", null],
-    ['let xs: integer[][] = fromJson("[]", default: [[1], [2.5]])\nexit', "error", "2.5", null],
+    [
+      'let xs: list[list[integer]] = fromJson("[]", default: [[1], [2.5]])\nexit',
+      "error",
+      "2.5",
+      null,
+    ],
     [integers('fromJson("[]", default: [[1], [2.5]][0])'), "warning", "[[1], [2.5]][0]", null],
     ["let xs = [1]\nlet y = xs.get(0, default: 1.5)\nexit", null, "", "1"],
   ];

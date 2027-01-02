@@ -300,13 +300,13 @@ export const ADMISSION_SAME_SOURCES: readonly WorkFamily[] = [
   {
     name: "A9-same-source-returns-written-result",
     measures:
-      "A9, #1077: k + 1 returns of one list of a host-bearing number from a function whose result is `number[]`, k calls",
+      "A9, #1077: k + 1 returns of one list of a host-bearing number from a function whose result is `list[number]`, k calls",
     program: (k) =>
       main(
         lines(
           "let root = [1.5, hostValue].first",
           "let more = [root]",
-          "function pick(c): number[] {",
+          "function pick(c): list[number] {",
           rows(k, (i) => `if c == ${i} {\nreturn more\n}`),
           "return more",
           "}",
@@ -519,7 +519,7 @@ export const VALUE_CLASS_SITES: readonly WorkFamily[] = [
   {
     name: "I1203-written-loads",
     measures:
-      "#1203: k loads into a written `object[]` (defaults of their own fields, and a number that does not fit) and k into a written `integer[]`, a record added to the first, a field of each list's first element read k times",
+      "#1203: k loads into a written `list[object]` (defaults of their own fields, and a number that does not fit) and k into a written `list[integer]`, a record added to the first, a field of each list's first element read k times",
     // 111,109 / 222,670 units at k = 64, 128 (2.0040, reversed the same); before #1203, with choice objects that had no
     // text, 145,078 / 388,810 (2.70), and 2.43 while a load landing in a written type was read at every field, before
     // #1208 lifted that exclusion
@@ -535,8 +535,8 @@ export const VALUE_CLASS_SITES: readonly WorkFamily[] = [
       return main(
         lines(
           'let key = "k"',
-          `let box: object[] = [${Array.from({ length: k }, (_, i) => `load(${i % 2 === 0 ? "hostValue" : "key"}, default: ${defaults(i)})`).join(", ")}]`,
-          `let ints: integer[] = [${cells(k, "load(hostValue, default: 0)")}]`,
+          `let box: list[object] = [${Array.from({ length: k }, (_, i) => `load(${i % 2 === 0 ? "hostValue" : "key"}, default: ${defaults(i)})`).join(", ")}]`,
+          `let ints: list[integer] = [${cells(k, "load(hostValue, default: 0)")}]`,
           "box.add({f0: 1})",
           rows(k, (i) => `repeat box[0].f${i} {}`),
           rows(k, (i) => `repeat ints[0].f${i} {}`),

@@ -126,7 +126,7 @@ test("importText opens its dialog with the title, gives the field's text with LF
 
 test("importText without a title shows 'Paste or load'; its title and prefill are evaluated once, in written order, and a prefill starts the field as askText's", async () => {
   const { session } = await fresh(
-    'let order: string[] = []\nfunction part(value: string): string {\n  order.add(value)\n  return value\n}\nlet notes = importText(prefill: part("Day 1"), title: part("Notes"))\nlet more = importText()\nexit',
+    'let order: list[string] = []\nfunction part(value: string): string {\n  order.add(value)\n  return value\n}\nlet notes = importText(prefill: part("Day 1"), title: part("Notes"))\nlet more = importText()\nexit',
   );
   session.run();
   assert.deepEqual(waiting(session).ui, {

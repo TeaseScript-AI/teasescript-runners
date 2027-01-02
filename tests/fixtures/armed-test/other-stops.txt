@@ -14,7 +14,7 @@ say "${n}", instant
 exit
 === 4650 wrong 1
 @@ expect store 6 (#4650)
-let xs: (integer | string)[] = [1, 2]
+let xs: list[integer | string] = [1, 2]
 function change {
     xs[0] = "text"
     return 0
@@ -24,7 +24,7 @@ say "${t}", instant
 exit
 === 4650 wrong 2
 @@ expect store 6 (#4650)
-let xs: (integer | string)[] = [1, 2]
+let xs: list[integer | string] = [1, 2]
 function change {
     xs[0] = "text"
     return 0
@@ -40,7 +40,7 @@ end
 @@ expect store 6 (#4650)
 @@ expect read 7 t (#4650)
 @@ expect read 8 t (#4650)
-let d: integer? dict = dict{a: 1}
+let d: dict[string, integer?] = dict{a: 1}
 function clear {
     d["a"] = null
     return "a"
@@ -56,7 +56,7 @@ function unusedPart {
 @@ expect store 8 (#4650)
 @@ expect read 9 kept (#4650)
 @@ expect read 10 kept (#4650)
-let rows: integer?[] = [1, 2]
+let rows: list[integer?] = [1, 2]
 let kept: integer = 0
 function pick: integer {
     timer async hidden 1 s { rows[0] = null }
@@ -167,8 +167,8 @@ exit
 @@ expect read 7 n (#7986)
 @@ expect untold 7 (#7986)
 @@ storage [{"key": "b", "value": {"kind": "list", "items": ["text"]}}]
-let a: integer[] = load "a", default: []
-let b: string[] = load "b", default: []
+let a: list[integer] = load "a", default: []
+let b: list[string] = load "b", default: []
 let p = load("a", default: [])
 let q = load("b", default: [])
 let xs = [p, q]
@@ -343,7 +343,7 @@ exit
 @@ expect read 4 n (#7986)
 @@ expect read 5 n (#7986)
 let ps = [{ a: 1, d: 1 minute }, { a: 2, d: 2 minutes }]
-let totals: integer[] = [sum(ps, by: "a"), sum(ps, by: "d")]
+let totals: list[integer] = [sum(ps, by: "a"), sum(ps, by: "d")]
 let n: integer = totals[1]
 say "n is ${n}"
 exit

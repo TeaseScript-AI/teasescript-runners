@@ -2,19 +2,19 @@
 export const cases = [
   [
     "080-0-1",
-    "let u: list[][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][] = []\nlet r = u + []\nsay r.length\nexit\n",
+    "let u: list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]] = []\nlet r = u + []\nsay r.length\nexit\n",
   ],
   [
     "080-0-2",
-    "let u: list[][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][] = []\nlet r = u + []\nsay r.length\nexit\n",
+    "let u: list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]] = []\nlet r = u + []\nsay r.length\nexit\n",
   ],
   [
     "080-0-3",
-    "let u: list[][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][] = []\nlet r = [] + u\nsay r.length\nexit\n",
+    "let u: list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]] = []\nlet r = [] + u\nsay r.length\nexit\n",
   ],
   [
     "080-0-4",
-    "let u: list[][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][][] = []\nlet r = [] + u\nsay r.length\nexit\n",
+    "let u: list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list[list]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]] = []\nlet r = [] + u\nsay r.length\nexit\n",
   ],
 ];
 
@@ -30,5 +30,5 @@ export const recorded = {
     ],
   ],
   sources: 4,
-  sha256: "9e6d66598116bebba1e123edee751587119de9df4a754cfad95eeee62e096587",
+  sha256: "5439d2389499ff4f164d628a2a60c8dea8b9b581ae38b7d8798fec9e36cb6269",
 };

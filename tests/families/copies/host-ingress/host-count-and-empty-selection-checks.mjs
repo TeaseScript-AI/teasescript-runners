@@ -15,7 +15,7 @@ export const cases = [
     "original-12",
     'let room = {visits: 2}\nif hostValue { room = {title: "porch"} }\nsay room.visits\nexit\n',
   ],
-  ["original-13", "let scores: integer[] = []\nsay scores.last\nexit\n"],
+  ["original-13", "let scores: list[integer] = []\nsay scores.last\nexit\n"],
   ["original-14", "let count: integer? = null\nsay count + 3\nexit\n"],
   ["original-15", "say hostValue.weight\nexit\n"],
   ["original-16", "player.emblem = 21\nsay player.emblem\nexit\n"],
@@ -33,5 +33,5 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [['node runtime.mjs "$PWD"', "R/astra-m4-s8d-review-r2.md:93"]],
   sources: 19,
-  sha256: "023e6c4f8b878970d6d3bebf2eddfb2df2669401fe62fbd2fe1a8041e2ef2395",
+  sha256: "2ac2e5e22bfadece1baa807a50c602b9337ebafac823f8c394a7e0fb3f21425c",
 };

@@ -1583,7 +1583,7 @@ test("an operand only a possible null keeps out gets V30's error, or once replac
   }
   assert.deepEqual(wrong, []);
   // (a selection carries a note of its own, never shown, which must not stand for its answer)
-  const selected = `let amounts: number?[] = load("amounts", default: [])\nlet e = round(amounts.first)\nexit\n`;
+  const selected = `let amounts: list[number?] = load("amounts", default: [])\nlet e = round(amounts.first)\nexit\n`;
   assert.equal(answerAt(selected, "amounts.first"), MAY_BE_NULL);
 });
 
@@ -1593,7 +1593,7 @@ test("a possible null hides no other wrong kind beside it, and a conversion keep
     // of a list's elements)
     "function pick(a): number? {\n  if a == 1 { return 1.5 }\n  return null\n}\nlet base = -8\nsay pow(base, pick(hostValue))\nexit\n",
     "let base = -8\nlet vs = [2, null]\nsay pow(base, vs[0])\nvs[0] = 2.5\nexit\n",
-    'let v: integer[]? = load("v", default: null)\nif v == null { v = [1] }\nlet a = askImage("Q?", types: v)\nexit\n',
+    'let v: list[integer]? = load("v", default: null)\nif v == null { v = [1] }\nlet a = askImage("Q?", types: v)\nexit\n',
   ]) {
     const result = insideSlice(() => candidate(source));
     assert.equal(result?.plan ?? null, null, source);

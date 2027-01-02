@@ -146,7 +146,7 @@ test("a form that may mean something else keeps the general answer", () => {
     // No short timer ends before the word: `timer` is a type, or the timer has its block, parentheses or a list around it.
     ["let t: timer? = null, visible = true", "1:21"],
     ["let t: timer? = null, display: string", "1:21"],
-    ["let all: timer[] = [], repeat", "1:22"],
+    ["let all: list[timer] = [], repeat", "1:26"],
     ["let same = t is timer, hidden", "1:22"],
     ['timer async 5 s { say "x" } hidden', "1:29"],
     ["timer(duration: 5 s) async", "1:22"],

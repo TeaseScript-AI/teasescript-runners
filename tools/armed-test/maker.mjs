@@ -105,7 +105,7 @@ const WRITTEN_TYPES = [
   ["string", "text"],
   ["number", "frac"],
   ["integer?", "int"],
-  ["integer[]", "ints"],
+  ["list[integer]", "ints"],
   ["integer | string", "text"],
 ];
 const TESTED = ["integer", "number", "string", "boolean", "list", "object"];

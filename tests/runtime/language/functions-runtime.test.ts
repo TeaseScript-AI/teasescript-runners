@@ -118,9 +118,9 @@ test("parameters copy mixed nested and empty containers but keep the speakers an
     [
       'speaker vera { displayName: "Vera"\ntitle: "Mistress" }',
       "let running = timer async 10 s",
-      "let noItems: integer[] = []",
-      "let noEntries: integer dict = dict{}",
-      "let noMembers: integer set = set[]",
+      "let noItems: list[integer] = []",
+      "let noEntries: dict[string, integer] = dict{}",
+      "let noMembers: set[integer] = set[]",
       'let caller = { rows: dict{ first: [{ tags: set["a"], empty: noItems }] }, emptyList: noItems, emptyDict: noEntries, emptySet: noMembers, crew: [vera], clocks: dict{ main: running } }',
       "function mutate(input) {",
       '  input.rows["first"][0].tags.add("b")',

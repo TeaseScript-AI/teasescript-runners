@@ -139,7 +139,7 @@ const RECEIVERS: Record<
 > = {
   literal: [["let xs = [3, 1, 2]"], "xs", "xs", null, "list", {}],
   "empty literal": [["let xs = []"], "xs", "xs", null, "empty list", {}],
-  "written empty": [["let xs: integer[] = []"], "xs", "xs", null, "empty list", {}],
+  "written empty": [["let xs: list[integer] = []"], "xs", "xs", null, "empty list", {}],
   "nested element": [["let xss = [[3, 1, 2]]"], "xss[0]", "xss[0]", null, "list", {}],
   "object property": [["let o = {items: [3, 1, 2]}"], "o.items", "o.items", null, "list", {}],
   parenthesized: [["let xs = [3, 1, 2]"], "(xs)", "xs", null, "list", {}],
@@ -155,7 +155,7 @@ const RECEIVERS: Record<
     [],
     "xs",
     "xs",
-    (b) => [...inside("function f(xs: integer[]) {", b, ["return 0"]), "let r = f([3, 1, 2])"],
+    (b) => [...inside("function f(xs: list[integer]) {", b, ["return 0"]), "let r = f([3, 1, 2])"],
     "list",
     {},
   ],
@@ -170,7 +170,7 @@ const RECEIVERS: Record<
     {},
   ],
   "narrowed element": [
-    ["let xs: integer?[] = [1, null]"],
+    ["let xs: list[integer?] = [1, null]"],
     "xs",
     "xs",
     (b) => inside("if xs[0] != null {", b),
@@ -178,14 +178,14 @@ const RECEIVERS: Record<
     {},
   ],
   "saved element": [
-    ["let xs: integer?[] = [1, null]", "let y = xs[0]"],
+    ["let xs: list[integer?] = [1, null]", "let y = xs[0]"],
     "xs",
     "xs",
     (b) => inside("if y != null {", b, ["say y + 1"]),
     "saved list",
     {},
   ],
-  "nullable written": [["let xs: integer[]? = [3, 1, 2]"], "xs", "xs", null, "list", {}],
+  "nullable written": [["let xs: list[integer]? = [3, 1, 2]"], "xs", "xs", null, "list", {}],
   "outside data": [
     ["let xs = hostValue"],
     "xs",
@@ -631,10 +631,10 @@ function outsideRows(): Row[] {
 // A test making a place's kind certain where its definition holds it possible: the kind stays through a clear
 // (V30 §16, V30 §40), so the wrong use after it is today's compile error; the route holds the clear (#4304).
 const CERTAIN: Record<string, readonly [string, string, readonly string[]]> = {
-  "written nullable list": ["let xs: integer[]? = [1]", "list", ["say xs + 1"]],
+  "written nullable list": ["let xs: list[integer]? = [1]", "list", ["say xs + 1"]],
   "reassigned outside list": ["let xs = hostValue\nxs = [1]", "list", ["say xs + 1"]],
   "written nullable dict": [
-    "let xs: integer dict? = dict{a: 1}",
+    "let xs: dict[string, integer]? = dict{a: 1}",
     "dict",
     ["xs.reverse()", "xs.shuffle()", "say xs.join()"],
   ],

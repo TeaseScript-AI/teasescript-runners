@@ -140,7 +140,7 @@ test("a comparison in an ask is no slip", () => {
     'let hint = "Bo"\nlet a = askChoice message: hint == "Bo"',
     'let n = 2\nlet a = askChoice "Ready?", prefill: n == 2',
     "let n = 2\nlet a = askChoice yes: n == 2, no: n != 2",
-    'let prefill = false\nlet a: (string | boolean)[] = [askText "Ready?", prefill == true]',
+    'let prefill = false\nlet a: list[string | boolean] = [askText "Ready?", prefill == true]',
     "let prefill = false\nlet a = askChoice true, prefill == true",
   ])
     assert.deepEqual(errors(source), [], source);

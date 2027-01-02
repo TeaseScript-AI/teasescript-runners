@@ -786,7 +786,7 @@ test("askForm's field named first or last is the form's own field, through a gua
     diagnostics: [],
   });
   answers(
-    'function keep(x) {\n  return x\n}\nlet r = askForm "Q", fields: keep({ first: "Ada" })\nlet xs: integer[] = [1, 2]\nsay "${r.first} ${xs.last}"\nexit\n',
+    'function keep(x) {\n  return x\n}\nlet r = askForm "Q", fields: keep({ first: "Ada" })\nlet xs: list[integer] = [1, 2]\nsay "${r.first} ${xs.last}"\nexit\n',
     { plan: true, diagnostics: [] },
   );
 });

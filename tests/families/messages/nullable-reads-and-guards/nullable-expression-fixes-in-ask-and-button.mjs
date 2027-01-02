@@ -3,21 +3,21 @@
 export const cases = [
   [
     "072-0-1",
-    'let ns: integer?[] = [2, null]\nlet response = askInteger("${(ns[1] otherwise 0) + 1}")\nexit\n',
+    'let ns: list[integer?] = [2, null]\nlet response = askInteger("${(ns[1] otherwise 0) + 1}")\nexit\n',
   ],
   [
     "072-0-2",
-    'let ns: integer?[] = [2, null]\nlet pressed = showButton "${(ns[1] otherwise 0) + 1}"\nexit\n',
+    'let ns: list[integer?] = [2, null]\nlet pressed = showButton "${(ns[1] otherwise 0) + 1}"\nexit\n',
   ],
   ["072-0-3", '\nlet converted: duration = (askInteger("Count")) s\nsay converted\nexit\n'],
   ["072-0-4", '\nlet converted: duration = [(showButton "Go")].length s\nsay converted\nexit\n'],
   [
     "072-0-5",
-    'let ns: integer? dict = dict{ok: null, other: 2}\nlet response = askInteger("${(ns["ok"] otherwise 0) + 1}")\nexit\n',
+    'let ns: dict[string, integer?] = dict{ok: null, other: 2}\nlet response = askInteger("${(ns["ok"] otherwise 0) + 1}")\nexit\n',
   ],
   [
     "072-0-6",
-    'let ns: integer? dict = dict{ok: null, other: 2}\nlet pressed = showButton "${(ns["ok"] otherwise 0) + 1}"\nexit\n',
+    'let ns: dict[string, integer?] = dict{ok: null, other: 2}\nlet pressed = showButton "${(ns["ok"] otherwise 0) + 1}"\nexit\n',
   ],
 ];
 
@@ -37,5 +37,5 @@ export const recorded = {
     ],
   ],
   sources: 6,
-  sha256: "e79674c439c4b05a88f13773727e9c4b37068a818c3d67e5bad08311ce59a451",
+  sha256: "889f90fc72da67944e119db37de842664e34248bccf0beb341922f00abd56900",
 };

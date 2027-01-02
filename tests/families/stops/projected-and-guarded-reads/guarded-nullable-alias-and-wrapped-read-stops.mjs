@@ -6,7 +6,7 @@ export const cases = [
   ],
   [
     "original-2",
-    "let value: integer[]? = hostValue\nif value != null { let local = {rows: value}\nsay local.rows.first }\nexit",
+    "let value: list[integer]? = hostValue\nif value != null { let local = {rows: value}\nsay local.rows.first }\nexit",
   ],
   [
     "original-3",
@@ -29,5 +29,5 @@ export const recorded = {
     ["node shared-index.mjs", "R/astra-m4-s8c-review-evidence/worker/last-checks.sh:4"],
   ],
   sources: 3,
-  sha256: "edc88e00f272e30b27d09a06422c518b0b2b6567afa66e9b3d7aef6ccd695299",
+  sha256: "782bd2614c5283313c25b8f641a6bcea15963ad59e19f917dd53ce67f8a9adaf",
 };

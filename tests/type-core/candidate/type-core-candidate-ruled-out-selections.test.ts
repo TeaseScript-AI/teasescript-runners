@@ -44,8 +44,8 @@ const ROWS: Readonly<Record<string, readonly [readonly string[], readonly string
     ["let go = true", "if go {", "  say R", "}"],
   ],
   "another list's length": [
-    ["let ys: string[] = []", "if ys.length > 0 {", "  say R", "}"],
-    ["let ys: string[] = []", "if ys.length == 0 {", "  say R", "}"],
+    ["let ys: list[string] = []", "if ys.length > 0 {", "  say R", "}"],
+    ["let ys: list[string] = []", "if ys.length == 0 {", "  say R", "}"],
   ],
   "a branch that leaves": [
     ["if xs.length == 0 {", '  say "end"', "  exit", "}", "say R"],
@@ -69,7 +69,7 @@ const ROWS: Readonly<Record<string, readonly [readonly string[], readonly string
   ],
   "a fallback": [
     ["let zs = xs otherwise [R]", "say zs.length"],
-    ["let maybe: string[]? = null", "let zs = maybe otherwise [R]", "say zs.length"],
+    ["let maybe: list[string]? = null", "let zs = maybe otherwise [R]", "say zs.length"],
   ],
 };
 /** Where a row stands: the script's entry, a function it calls, a timer's block. */
@@ -116,7 +116,7 @@ async function played(plan: InstructionPlan) {
 }
 
 function sourceOf(row: readonly string[], place: string, member: string): string {
-  const lines = ["let xs: string[] = []", ...row.map((l) => l.replaceAll("R", `xs.${member}`))];
+  const lines = ["let xs: list[string] = []", ...row.map((l) => l.replaceAll("R", `xs.${member}`))];
   return [...PLACES[place]!(lines), 'say "end"', "exit", ""].join("\n");
 }
 
@@ -177,7 +177,7 @@ test("the walk that withholds the error charges the work it reads apart, and onl
   assert.ok(guarded.all > 0);
   assert.equal(guarded.counted, 0, "a stop moved by the walk");
   assert.equal(
-    walkedUnits(['let xs: string[] = ["a"]', "say xs.first", "exit", ""].join("\n")).all,
+    walkedUnits(['let xs: list[string] = ["a"]', "say xs.first", "exit", ""].join("\n")).all,
     0,
   );
 });
@@ -190,7 +190,7 @@ test("the withholding spends none of the known-value work the other value checks
       'let text = "a".repeat(78124) + "2"',
       "let lines = [text]",
       ...Array.from({ length: 128 }, () => ["if lines.length > 0 {", "  wait 1 ms", "}"]).flat(),
-      "let xs: string[] = []",
+      "let xs: list[string] = []",
       `if ${check} {`,
       "  say xs.first",
       "}",

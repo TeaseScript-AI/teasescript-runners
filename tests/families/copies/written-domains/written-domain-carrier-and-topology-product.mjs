@@ -9,10 +9,10 @@ export const cases = (() => {
     ["null", "null"],
     ["number", "1.5"],
     ["list", "[1]"],
-    ["integer[]", "[1]"],
-    ["integer?[]", "[null]"],
-    ["(integer | string)[]", '["s"]'],
-    ["integer[][]", "[[1]]"],
+    ["list[integer]", "[1]"],
+    ["list[integer?]", "[null]"],
+    ["list[integer | string]", '["s"]'],
+    ["list[list[integer]]", "[[1]]"],
     ["object", "{v: 1}"],
     ["string | integer", '"s"'],
   ];
@@ -76,5 +76,5 @@ export const recorded = {
     ],
   ],
   sources: 3840,
-  sha256: "0702cbd7d7ac43b8fc27c5c797828509d2de915b752b9e3ad01c10835950f038",
+  sha256: "e1829b4eb246b5e90fbe26389a53199ad3174d5710d363095aeb03e431edef75",
 };

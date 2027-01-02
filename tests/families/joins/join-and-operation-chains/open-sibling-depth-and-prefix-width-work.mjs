@@ -10,10 +10,10 @@ const corpus = (() => {
       `let u: list = []\nlet r = [${"{" + Array.from({ length: n }, (_, i) => `o${i}: u`).join(",") + "}"}] + [${"{" + Array.from({ length: n }, (_, i) => `o${i}: [${i}], q${i}: {v: ${i}}`).join(",") + "}"}]\nsay r.length\nexit\n`,
     // Written empty nested lists force the new walk below all actual value structure.
     "empty-list-depth": (n) =>
-      `let u: ${"list" + "[]".repeat(n)} = []\nlet r = u + ${"[".repeat(n + 1) + "1" + "]".repeat(n + 1)}\nsay r.length\nexit\n`,
+      `let u: ${"list[".repeat(n) + "list" + "]".repeat(n)} = []\nlet r = u + ${"[".repeat(n + 1) + "1" + "]".repeat(n + 1)}\nsay r.length\nexit\n`,
     // Repeated reads of moderately deep types exercise the level walk's lifecycle frequency.
     "empty-list-read-width": (n) =>
-      `let u: list[][][][] = []\n${Array.from({ length: n }, (_, i) => `let r${i} = [[[[[${i}]]]]] + u\nsay r${i}.length`).join("\n")}\nexit\n`,
+      `let u: list[list[list[list[list]]]] = []\n${Array.from({ length: n }, (_, i) => `let r${i} = [[[[[${i}]]]]] + u\nsay r${i}.length`).join("\n")}\nexit\n`,
   };
   return { shapes: families };
 })();
@@ -34,5 +34,5 @@ export const recorded = {
     ],
   ],
   sources: 8,
-  sha256: "72e6a1524d21081b55e6af19a0be681b4716a1219247f06020e341e1cc84759e",
+  sha256: "6ade74bbdedd014506c997a7fd0cfa24d1b35ef2e36d9a0348df41ec11a087e8",
 };

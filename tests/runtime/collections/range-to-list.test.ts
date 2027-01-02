@@ -58,7 +58,7 @@ test("toList gives the whole numbers of a range in order, as for goes through th
       // The list is new, of whole numbers, and changes without changing the range.
       "let numbers = r.toList()",
       "numbers.add(9)",
-      "let more: integer[] = (1..=2).toList()",
+      "let more: list[integer] = (1..=2).toList()",
       "more += r.toList()",
       "say numbers\nsay r.toList()\nsay more",
     ),
@@ -78,7 +78,7 @@ test("toList gives the whole numbers of a range in order, as for goes through th
   assert.deepEqual(diagnostics('let numbers = (1..=3).toList()\nnumbers.add("x")\nexit'), [
     [
       "TSV041",
-      "'numbers' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+      "'numbers' holds whole numbers (list[integer]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
       '"x"',
     ],
   ]);
@@ -262,7 +262,7 @@ test("a range given where a list is needed names toList in the fix", () => {
         [
           "warning",
           "TSV041",
-          "'x' holds whole numbers (integer[]) since line 7, but 'r otherwise backup' may be a value of another type here. If it is, the Tease stops with an error at this line. Keep the value in a new variable, as in 'let value = r otherwise backup', and check it, as in 'if value is integer { x += value }'. The type of the value is known only when the script runs.",
+          "'x' holds whole numbers (list[integer]) since line 7, but 'r otherwise backup' may be a value of another type here. If it is, the Tease stops with an error at this line. Keep the value in a new variable, as in 'let value = r otherwise backup', and check it, as in 'if value is integer { x += value }'. The type of the value is known only when the script runs.",
         ],
         [
           "error",

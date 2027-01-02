@@ -33,7 +33,7 @@ const FILES: readonly ProjectSourceFile[] = [
     source: [
       "/* a block",
       "   comment */",
-      "function pick(items: integer[]): integer {",
+      "function pick(items: list[integer]): integer {",
       "    if items.length > 1 {",
       "        if items[0] > 0 {",
       "            return items.random()",

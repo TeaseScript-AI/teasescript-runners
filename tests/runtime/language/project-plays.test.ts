@@ -784,7 +784,7 @@ test("host globals keep their names, values, and read-only use, before the scrip
 
 test("a runtime failure names the file whose source it points into", async () => {
   const startup = compiledPlan([
-    { path: "main.tease", source: "global items: integer[] = []\nexit" },
+    { path: "main.tease", source: "global items: list[integer] = []\nexit" },
     { path: "b.tease", source: "global first = items[3]" },
   ]);
   const failedAtStart = await played(startup);

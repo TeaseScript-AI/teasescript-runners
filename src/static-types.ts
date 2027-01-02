@@ -356,11 +356,10 @@ function* includesTask(outerType: StaticType, innerType: StaticType): CompileTas
 }
 
 /**
- * Whether a value of `source` may be stored where `target` is required. Only integer widens, to number. Lists and
- * sets are copied when stored, so an `integer[]` may be stored where a `number[]` is required. Objects may be stored
- * where an object is required when their shared properties fit; other properties are added. A possibly null value fits
- * only a place that takes null too (ADR 0021 rule 1.9). An undecided open target accepts
- * any value, and an undecided open source has no values yet.
+ * Whether a value of `source` may be stored where `target` is required. Only integer widens, to number, also in a list
+ * or set, which a store copies. Objects fit when their shared properties do; other properties are added. A possibly
+ * null value fits only a place that takes null too (ADR 0021 rule 1.9). An undecided open target accepts any value, and
+ * an undecided open source has no values yet.
  */
 export function isAssignable(target: StaticType, source: StaticType): boolean {
   return runCompileTask(assignableTask(target, source));

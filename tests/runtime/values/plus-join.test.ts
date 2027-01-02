@@ -94,7 +94,7 @@ test("+= on a list variable changes no copy or added list, and a join that does 
   const result = playValid(
     [
       DYNAMIC,
-      "let items: integer[] = [1]",
+      "let items: list[integer] = [1]",
       "let copy = items",
       "items += [2]",
       "items = items + [3]",
@@ -111,7 +111,7 @@ test("+= on a list variable changes no copy or added list, and a join that does 
       "say copy",
       "say element",
       "say nested",
-      'let mixed: (integer | string)[] = [5, "a"]',
+      'let mixed: list[integer | string] = [5, "a"]',
       "let wrong = dynamic(mixed)",
       "items += wrong",
       "exit",
@@ -124,7 +124,7 @@ test("+= on a list variable changes no copy or added list, and a join that does 
     [result.failure?.code, result.failure?.message],
     [
       "TSR058",
-      `'items' holds a list (integer[]), so it cannot take a list with text (string) "a" at [5].`,
+      `'items' holds a list (list[integer]), so it cannot take a list with text (string) "a" at [5].`,
     ],
   );
   assert.deepEqual(
@@ -310,11 +310,11 @@ test("joined and appended elements keep the list's element type", () => {
         "let whole = [1]",
         "let mixed = whole + [2.5]",
         "mixed.add(0.5)",
-        "let values: (integer | string)[] = [1]",
+        "let values: list[integer | string] = [1]",
         'values += ["a"]',
         'values.addAll([2, "b"])',
         // (the written type accepts the joined result and reaches a direct fallback or default, #6471)
-        "let maybe: integer[]? = null",
+        "let maybe: list[integer]? = null",
         'let words = ["a"]',
         'values.addAll([3] + ["c"])',
         'values.addAll(maybe otherwise ["d"])',
@@ -325,7 +325,7 @@ test("joined and appended elements keep the list's element type", () => {
     ),
     ["1, 2.5, 0.5 1, a, 2, b, 3, c, d, 0"],
   );
-  const outside = 'let values: (integer | string)[] = []\nvalues.addAll([2, "b", true])\nexit';
+  const outside = 'let values: list[integer | string] = []\nvalues.addAll([2, "b", true])\nexit';
   assert.deepEqual(
     compileSource(outside).diagnostics.map(({ severity, code, span }) => [
       severity,
@@ -337,12 +337,12 @@ test("joined and appended elements keep the list's element type", () => {
   // A wrong cell of an added literal is the error's place, in a nested literal and in a default (#6471).
   assert.deepEqual(
     diagnostics(
-      'let rows: (integer | string)[][] = []\nrows.add([2, "b"])\nrows.add([true])\nexit',
+      'let rows: list[list[integer | string]] = []\nrows.add([2, "b"])\nrows.add([true])\nexit',
     ).map(([code, , text]) => [code, text]),
     [["TSV041", "true"]],
   );
-  for (const menu of ["menu", "menu: integer[][]"]) {
-    const wrong = `let ${menu} = []\nlet whole: integer[] = []\nwhole.addAll(menu.get(3, default: [1, "a"]))\nexit`;
+  for (const menu of ["menu", "menu: list[list[integer]]"]) {
+    const wrong = `let ${menu} = []\nlet whole: list[integer] = []\nwhole.addAll(menu.get(3, default: [1, "a"]))\nexit`;
     assert.deepEqual(
       compileSource(wrong).diagnostics.flatMap(({ severity, code, span }) =>
         severity === "error" ? [[code, wrong.slice(span.start.offset, span.end.offset)]] : [],
@@ -382,16 +382,16 @@ test("joined and appended elements keep the list's element type", () => {
 });
 
 test("addAll checks a variable with a written union before appending", () => {
-  const either = 'let target: integer[] = []\nlet more: (integer | string)[] = [1, "x"]\n';
+  const either = 'let target: list[integer] = []\nlet more: list[integer | string] = [1, "x"]\n';
   assert.deepEqual(diagnostics(`${either}target.addAll(more)\nexit`), [
     [
       "TSV041",
-      "'target' holds integer values (integer[]), so it cannot contain a whole number (integer) or text (string). Check it first: if more is integer[] { ... }",
+      "'target' holds integer values (list[integer]), so it cannot contain a whole number (integer) or text (string). Check it first: if more is list[integer] { ... }",
       "more",
     ],
   ]);
   assert.deepEqual(
-    diagnostics(`${either}if more is integer[] {\n    target.addAll(more)\n}\nexit`),
+    diagnostics(`${either}if more is list[integer] {\n    target.addAll(more)\n}\nexit`),
     [],
   );
 });
@@ -456,7 +456,7 @@ test("+ on values known only when the script runs joins them or fails with the f
   // Elements of unknown type are checked against the list's element type.
   assert.deepEqual(
     failure(
-      'let items: integer[] = [1]\nitems.addAll(dynamic([2]))\nitems.addAll(dynamic(["a"]))\nexit',
+      'let items: list[integer] = [1]\nitems.addAll(dynamic([2]))\nitems.addAll(dynamic(["a"]))\nexit',
       host("TSV041", "TSV041"),
     ),
     [
@@ -466,7 +466,7 @@ test("+ on values known only when the script runs joins them or fails with the f
   );
   assert.equal(
     failure(
-      'let items: integer[] = [1]\nitems += dynamic(["a"])\nexit',
+      'let items: list[integer] = [1]\nitems += dynamic(["a"])\nexit',
       host("TSV041", "TSV043"),
     )[0],
     "TSR058",

@@ -34,9 +34,9 @@ compiles, and the second is refused, since `i` "can have decimals" (#8602):
 
 ```tease
 let labels = ["zero", "one", "two"]
-let positions: number[] = [2]
+let positions: list[number] = [2]
 let p = positions
-if p is integer[] {
+if p is list[integer] {
   say labels[p[0]]
   for i in p { say labels[i] }
 }

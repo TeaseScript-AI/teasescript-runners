@@ -142,7 +142,8 @@ function parseDeclarationParts(
     if (parser.check(TokenKind.Equal))
       parser.reportToken(parserDiagnosticCode.invalidType, EQUAL_AFTER_COLON, parser.peek());
     else typeAnnotation = parseTypeAnnotation(parser);
-    if (typeAnnotation === null) {
+    // (without a right type its start value is read for its own errors)
+    if (typeAnnotation === null && !parser.check(TokenKind.Equal)) {
       parser.synchronizeStatement();
       return null;
     }
@@ -215,7 +216,11 @@ export function* parseFunctionDeclaration(
   let returnTypeAnnotation: TypeAnnotation | null = null;
   if (parser.match(TokenKind.Colon)) {
     returnTypeAnnotation = parseTypeAnnotation(parser);
-    if (returnTypeAnnotation === null) {
+    const { current } = parser;
+    parser.skipContinuationNewlines();
+    const atBody = parser.check(TokenKind.LeftBrace);
+    parser.current = current;
+    if (returnTypeAnnotation === null && !atBody) {
       parser.synchronizeStatement();
       return null;
     }
@@ -234,6 +239,14 @@ export function* parseFunctionDeclaration(
   });
 }
 
+/** What stands behind the type of a parameter, also behind a wrong one. */
+const PARAMETER_ENDS: ReadonlySet<TokenKind> = new Set([
+  TokenKind.Equal,
+  TokenKind.Comma,
+  TokenKind.Newline,
+  TokenKind.RightParenthesis,
+]);
+
 function parseFunctionParameter(parser: Parser): FunctionParameter | null {
   if (!parser.checkDeclarationName()) {
     parser.reportInsertion(
@@ -248,7 +261,7 @@ function parseFunctionParameter(parser: Parser): FunctionParameter | null {
   let end = name.span;
   if (parser.match(TokenKind.Colon)) {
     typeAnnotation = parseTypeAnnotation(parser, "delimited");
-    if (typeAnnotation === null) {
+    if (typeAnnotation === null && !PARAMETER_ENDS.has(parser.peek().kind)) {
       parser.synchronizeParameter();
       return null;
     }

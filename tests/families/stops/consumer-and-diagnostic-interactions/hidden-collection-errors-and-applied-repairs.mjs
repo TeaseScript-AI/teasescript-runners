@@ -2,7 +2,7 @@
 const generated = [
   [
     "function-region",
-    'function show(v) {\n  let data: integer[] = ["x"]\n  say v + 2\n  return data\n}\nlet outsideData: integer[] = ["x"]\nsay show(hostValue)\nexit\n',
+    'function show(v) {\n  let data: list[integer] = ["x"]\n  say v + 2\n  return data\n}\nlet outsideData: list[integer] = ["x"]\nsay show(hostValue)\nexit\n',
   ],
   [
     "function-check",
@@ -16,15 +16,15 @@ export const checks = ["publication", "stops"];
 const captured = [
   [
     "stop-repair-pastes.json/0/fixed",
-    'function show(v) {\n  let data: (integer | string)[] = ["x"]\n  say v + 2\n  return data\n}\nlet outsideData: integer[] = ["x"]\nsay show(hostValue)\nexit\n',
+    'function show(v) {\n  let data: list[integer | string] = ["x"]\n  say v + 2\n  return data\n}\nlet outsideData: list[integer] = ["x"]\nsay show(hostValue)\nexit\n',
   ],
   [
     "stop-repair-pastes.json/1/fixed",
-    'function show(v) {\n  let data: integer[] = ["x"]\n  if v is number { say v + 2 }\n  return data\n}\nlet outsideData: integer[] = ["x"]\nsay show(hostValue)\nexit\n',
+    'function show(v) {\n  let data: list[integer] = ["x"]\n  if v is number { say v + 2 }\n  return data\n}\nlet outsideData: list[integer] = ["x"]\nsay show(hostValue)\nexit\n',
   ],
   [
     "stop-repair-pastes.json/2/fixed",
-    'function show(v) {\n  let data: integer[] = ["x"]\n  say v + 2\n  return data\n}\nlet outsideData: (integer | string)[] = ["x"]\nsay show(hostValue)\nexit\n',
+    'function show(v) {\n  let data: list[integer] = ["x"]\n  say v + 2\n  return data\n}\nlet outsideData: list[integer | string] = ["x"]\nsay show(hostValue)\nexit\n',
   ],
   [
     "stop-repair-pastes.json/3/fixed",
@@ -64,5 +64,5 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [["node stop-repair.mjs", "R/astra-m4-i1268-review-r4-evidence/COMMANDS.txt:32"]],
   sources: 13,
-  sha256: "dbb2ab367736af59b58050320e137072a27a337c200d44f6eac5be2ac0d6c290",
+  sha256: "2ca94e76b97f90b17fd383d99edde9192f2518b86b4ec266a7cfabc8468f2dea",
 };

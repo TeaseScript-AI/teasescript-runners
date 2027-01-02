@@ -24,7 +24,7 @@ export const cases = [
   ["unknown-key", "let prices = dict{tea: 4}\nsay prices[hostValue]\nexit\n"],
   ["unknown-iterable", "for badge in hostValue { say badge }\nexit\n"],
   ["unknown-operation", "say hostValue * 7\nexit\n"],
-  ["empty-selection-host", "let badges: integer[] = hostValue\nsay badges.last\nexit\n"],
+  ["empty-selection-host", "let badges: list[integer] = hostValue\nsay badges.last\nexit\n"],
 ];
 export const checks = ["publication"];
 
@@ -40,5 +40,5 @@ export const recorded = {
     ],
   ],
   sources: 15,
-  sha256: "ec48137400c9e27fdb5cd0420b0f5cd18773ddbdc48ef9d7b04e0e4b5f3c5b9e",
+  sha256: "7f0a73a5d195c65a6b70d73fe11efaed01889ef4575711d472047fb826403a45",
 };

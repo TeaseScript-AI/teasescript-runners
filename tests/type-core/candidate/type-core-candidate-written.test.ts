@@ -61,8 +61,8 @@ test("a projection of a literal carries its elements' types and host data on the
 test("a projected copy of a written type widens by its own fraction and refuses another kind (V30 §12)", () => {
   // (a list's projection, a nested list's element, a singleton literal's element)
   for (const [head, store, other] of [
-    ["let typed: integer[] = [1]\nlet xs = [typed][0]", "xs = [2.5]", 'xs = ["s"]'],
-    ["let source: integer[][] = [[4]]\nlet xs = source[0]", "xs = [3.5]", 'xs = ["s"]'],
+    ["let typed: list[integer] = [1]\nlet xs = [typed][0]", "xs = [2.5]", 'xs = ["s"]'],
+    ["let source: list[list[integer]] = [[4]]\nlet xs = source[0]", "xs = [3.5]", 'xs = ["s"]'],
     ["let typed: integer = 1\nlet xs = [typed][0]", "xs = 2.5", 'xs = "s"'],
   ] as const) {
     const widened = `${head}\n${store}\nsay "AFTER"\nexit\n`;
@@ -302,9 +302,9 @@ test("deep and broad list literals compile and run as their leaves give, in both
 
 /**
  * A copy of a written binding keeps its type beside an unwritten copy of the same source (A4). The written copy decides
- * `out`'s element by `integer[]`, whichever copy comes first, at depths one and two: each of the three stores owes its
- * C1 against the whole written type, the host data its boundary; the plan checks every store; the fitting host value
- * says AFTER and each bad one fails at the third store's value, nothing said.
+ * `out`'s element by `list[integer]`, whichever copy comes first, at depths one and two: each of the three stores owes
+ * its C1 against the whole written type, the host data its boundary; the plan checks every store; the fitting host
+ * value says AFTER and each bad one fails at the third store's value, nothing said.
  */
 test("a copy of a written binding keeps its type beside a copy of the same source, in both orders (A4)", () => {
   for (const nested of [false, true])
@@ -314,7 +314,7 @@ test("a copy of a written binding keeps its type beside a copy of the same sourc
     ] as const) {
       const wrap = (text: string): string => (nested ? `[${text}]` : text);
       const source =
-        `let raw = [${wrap("hostValue")}]\nlet a = raw\nlet b: integer[]${nested ? "[]" : ""} = raw\n` +
+        `let raw = [${wrap("hostValue")}]\nlet a = raw\nlet b: ${nested ? "list[list[integer]]" : "list[integer]"} = raw\n` +
         `let out = ${first}\nout = ${second}\nout = [${wrap("otherHost")}]\nsay "AFTER"\nexit\n`;
       const name = `${nested ? "depth two" : "depth one"}, ${first} then ${second}`;
       const target = nested ? "out.element.element" : "out.element";
@@ -415,7 +415,7 @@ test("a known null cell of a written list is a compile error, at each store and 
   for (const [store, depth, cells] of [
     [(t: string, v: string) => `let xs: ${t} = ${v}\n`, 1, "7, null"],
     [(t: string, v: string) => `let xs: ${t} = []\nxs = ${v}\n`, 2, "7, hostValue, null"],
-    [(t: string, v: string) => `let xs: ${t}[] = [[]]\nxs[0] = ${v}\n`, 3, "7, null"],
+    [(t: string, v: string) => `let xs: list[${t}] = [[]]\nxs[0] = ${v}\n`, 3, "7, null"],
     [(t: string, v: string) => `function f(v: ${t}) {}\nf(${v})\n`, 1, "7, hostValue, null"],
     [(t: string, v: string) => `function f(v: ${t} = ${v}) {}\nf()\n`, 2, "7, null"],
     [
@@ -425,7 +425,7 @@ test("a known null cell of a written list is a compile error, at each store and 
     ],
   ] as const) {
     const value = `${"[".repeat(depth)}${cells}${"]".repeat(depth)}`;
-    const source = `${store(`integer${"[]".repeat(depth)}`, value)}say "AFTER"\nexit\n`;
+    const source = `${store(`${"list[".repeat(depth)}integer${"]".repeat(depth)}`, value)}say "AFTER"\nexit\n`;
     const result = inBothOrders(() => insideSlice(() => candidate(source)));
     // (a function's transfers may be refused whole, which publishes no plan either)
     if (result === null && source.startsWith("function")) continue;
@@ -433,7 +433,7 @@ test("a known null cell of a written list is a compile error, at each store and 
     assert.equal(result.plan, null, source);
     assert.deepEqual(sited(result), [`error TSV041@${source.lastIndexOf("null")}`], source);
   }
-  const read = 'let absent = null\nlet xs: integer[] = [7, absent]\nsay "AFTER"\nexit\n';
+  const read = 'let absent = null\nlet xs: list[integer] = [7, absent]\nsay "AFTER"\nexit\n';
   const answer = inBothOrders(() => candidate(read));
   assert.equal(answer.plan, null);
   assert.deepEqual(sited(answer), [`error TSV041@${read.lastIndexOf("absent")}`]);

@@ -15,7 +15,7 @@ export function fits(type, value) {
 }
 export function typeText(type) {
   if (type.kind === "optional") return `${typeText(type.value)}?`;
-  if (type.kind === "list") return `${typeText(type.element)}[]`;
+  if (type.kind === "list") return `list[${typeText(type.element)}]`;
   if (["integer", "string", "boolean"].includes(type.kind)) return type.kind;
   throw new Error(`Unsupported type ${type.kind}`);
 }

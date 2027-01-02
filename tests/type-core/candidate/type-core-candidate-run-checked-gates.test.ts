@@ -175,7 +175,7 @@ const ROWS: readonly Row[] = [
   {
     name: "a list of outside data whose elements a type test proves",
     // (through a variable: a host value's own elements are admitted untested)
-    source: "let v = hostValue\nif v is string[] {\n  let r = findImages(all: v)\n}\nexit\n",
+    source: "let v = hostValue\nif v is list[string] {\n  let r = findImages(all: v)\n}\nexit\n",
     warnings: [],
     runs: [],
   },
@@ -183,8 +183,8 @@ const ROWS: readonly Row[] = [
     // (whether such a test still holds at the use is not known, #2506: no warning tells the author to write it again)
     name: "outside data that tests in a timer's block prove, and data a test proves of another type",
     source:
-      "let v = hostValue\ntimer(duration: 1 s, async: true) {\n  if hostValue is string[] { let r = findImages(all: hostValue) }\n  if hostValue is string { let d = round(hostValue) }\n  if v is integer { let a = round(v) } else if v is not number { return }\n  let c = round(v)\n}\nwait 2 s\nexit\n",
-    warnings: [`TSV078@161:170 (${ACTS}: an argument that its built-in checks)`],
+      "let v = hostValue\ntimer(duration: 1 s, async: true) {\n  if hostValue is list[string] { let r = findImages(all: hostValue) }\n  if hostValue is string { let d = round(hostValue) }\n  if v is integer { let a = round(v) } else if v is not number { return }\n  let c = round(v)\n}\nwait 2 s\nexit\n",
+    warnings: [`TSV078@165:174 (${ACTS}: an argument that its built-in checks)`],
     runs: [],
   },
   {

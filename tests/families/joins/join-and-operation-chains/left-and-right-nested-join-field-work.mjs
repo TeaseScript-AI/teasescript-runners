@@ -26,9 +26,9 @@ export const shapes = (() => {
     },
     // declared unions, alike and overlapping, joined in a run with a truth value at its end
     "overlap-run": (k) =>
-      `let a: (integer | string)[] = [1]\nlet b: (integer | boolean)[] = [1]\nlet s = (a + b) + ${terms(k, (i) => `[${i}]`)} + [true]\nsay s.length\nexit\n`,
+      `let a: list[integer | string] = [1]\nlet b: list[integer | boolean] = [1]\nlet s = (a + b) + ${terms(k, (i) => `[${i}]`)} + [true]\nsay s.length\nexit\n`,
     "overlap-right": (k) =>
-      `let a: (integer | string)[] = [1]\nlet s = ${Array.from({ length: k }).reduce((e, _, i) => `[${i}] + (a + (${e}))`, "[true]")}\nsay s.length\nexit\n`,
+      `let a: list[integer | string] = [1]\nlet s = ${Array.from({ length: k }).reduce((e, _, i) => `[${i}] + (a + (${e}))`, "[true]")}\nsay s.length\nexit\n`,
   };
 })();
 export const checks = ["publication"];
@@ -59,5 +59,5 @@ export const recorded = {
     ],
   ],
   sources: 14,
-  sha256: "2da63637d3ecd95451300650deefcb15e07d471032a57fd74bf830ce2fcf09a8",
+  sha256: "37cb7858ac2b2932d61345a09b1256d4722839772067fbc7802488e16654d51c",
 };

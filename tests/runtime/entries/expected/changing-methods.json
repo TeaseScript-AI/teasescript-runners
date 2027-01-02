@@ -1,5 +1,5 @@
 {
-"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/changing-methods.test.js, after a build","commit":"0759d72d6c11693ae86cbbcda6e254706746d9a9","start":{"format":"teasescript-runtime-snapshot","version":103,"globals":[{"name":"hostOther","value":null},{"name":"hostValue","value":{"kind":"list","items":[1,2,3]}}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
+"recorded": {"how":"node tools/test-runner/record-frozen.mjs dist/tests/runtime/entries/changing-methods.test.js, after a build","commit":"edbdee8e48e2d4a8d3ad14011b5d52e9b05dd8f2","start":{"format":"teasescript-runtime-snapshot","version":103,"globals":[{"name":"hostOther","value":null},{"name":"hostValue","value":{"kind":"list","items":[1,2,3]}}],"speakers":[],"defaultSpeaker":null,"contextualSpeaker":null,"rng":{"algorithm":"xorshift32-v1","state":7},"warnedSpeakerIds":[],"nextEventSequence":1,"nextSpeakerId":1,"currentSessionTimeMs":0,"observedSessionTimeMs":0,"chatPacingSettings":{"baseDelayMs":1500,"delayPerWordMs":300,"delayPerCharacterMs":30},"temporalCaptures":[{"boundaryMs":0,"sinceEventSequence":0,"epochMs":null,"context":{"zone":{"name":"UTC","initialOffsetSeconds":0,"transitions":[]},"presentation":{"date":"{year}-{month}-{day}","time":"{hour}:{minute}","timeWithSeconds":"{hour}:{minute}:{second}","dateTime":"{year}-{month}-{day} {hour}:{minute}","dateTimeWithSeconds":"{year}-{month}-{day} {hour}:{minute}:{second}","padDay":true,"padMonth":true,"padHour":true,"hourCycle":"h23","dayPeriods":["AM","PM"]}}}],"foregroundAction":null,"backgroundActions":[],"nextActionId":1,"lastSettlement":null,"interactionResultHandoff":null,"settledTimers":[],"nextTimerId":1,"pendingTimerHandlers":[],"admittedPresses":[],"stageImage":null,"capturedImages":[],"storedFiles":[],"scriptStorage":[],"scriptStoragePersistent":false,"settledMedia":[],"nextMediaId":1,"cameraView":null,"nextPermanentButtonId":1,"liveMessages":[],"debugMode":false,"playerProfile":[],"randomControl":null,"maxCallDepth":1024,"status":"ready","failure":null}},
 "tests": {
 "a list's changes give today's results, list, failures and warning": [
 {"source": "hostValue.add(4)\nsay hostValue, instant\nexit", "fresh": {"seed":7,"globals":{"hostOther":null,"hostValue":{"kind":"list","items":[1,2,3]}}}, "ending": "halted", "operations": [
@@ -1047,44 +1047,44 @@
 ], "variables": []}
 ],
 "an added value's TSR058 falls at its argument, and addAll checks a later item, as today's": [
-{"source": "let xs: integer[] = [1]\nxs.add(hostValue)\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostOther":null,"hostValue":8}}, "ending": "halted", "operations": [
+{"source": "let xs: list[integer] = [1]\nxs.add(hostValue)\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostOther":null,"hostValue":8}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1, 8]","spans":[],"ending":""}]}],"visibleText":"[1, 8]"},"text":"[1, 8]","span":{"start":{"offset":42,"line":2,"column":0},"end":{"offset":57,"line":2,"column":15}}},
-{"kind":"exit","sequence":2,"span":{"start":{"offset":58,"line":3,"column":0},"end":{"offset":62,"line":3,"column":4}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1, 8]","spans":[],"ending":""}]}],"visibleText":"[1, 8]"},"text":"[1, 8]","span":{"start":{"offset":46,"line":2,"column":0},"end":{"offset":61,"line":2,"column":15}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":62,"line":3,"column":0},"end":{"offset":66,"line":3,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostOther","value":null},{"name":"hostValue","value":8}],
 "nextEventSequence": 3,
 "status": "halted"
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":[1,8]}}]},
-{"source": "let xs: integer[] = [1]\nxs.add(hostValue)\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostOther":null,"hostValue":"bad"}}, "ending": "failed", "operations": [
+{"source": "let xs: list[integer] = [1]\nxs.add(hostValue)\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostOther":null,"hostValue":"bad"}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"An element of 'xs' holds a whole number (integer), so it cannot take text (string) \"bad\".","path":"main.tease","span":{"start":{"offset":31,"line":1,"column":7},"end":{"offset":40,"line":1,"column":16}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"An element of 'xs' holds a whole number (integer), so it cannot take text (string) \"bad\".","path":"main.tease","span":{"start":{"offset":35,"line":1,"column":7},"end":{"offset":44,"line":1,"column":16}}}
 ], "changed": {
 "globals": [{"name":"hostOther","value":null},{"name":"hostValue","value":"bad"}],
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR058","message":"An element of 'xs' holds a whole number (integer), so it cannot take text (string) \"bad\".","path":"main.tease","span":{"start":{"offset":31,"line":1,"column":7},"end":{"offset":40,"line":1,"column":16}}}
+"failure": {"code":"TSR058","message":"An element of 'xs' holds a whole number (integer), so it cannot take text (string) \"bad\".","path":"main.tease","span":{"start":{"offset":35,"line":1,"column":7},"end":{"offset":44,"line":1,"column":16}}}
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":[1]}}]},
-{"source": "let xs: integer[] = [1]\nxs.addAll(hostValue)\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostOther":null,"hostValue":{"kind":"list","items":[8,9]}}}, "ending": "halted", "operations": [
+{"source": "let xs: list[integer] = [1]\nxs.addAll(hostValue)\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostOther":null,"hostValue":{"kind":"list","items":[8,9]}}}, "ending": "halted", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1, 8, 9]","spans":[],"ending":""}]}],"visibleText":"[1, 8, 9]"},"text":"[1, 8, 9]","span":{"start":{"offset":45,"line":2,"column":0},"end":{"offset":60,"line":2,"column":15}}},
-{"kind":"exit","sequence":2,"span":{"start":{"offset":61,"line":3,"column":0},"end":{"offset":65,"line":3,"column":4}}}
+{"kind":"say","presentation":{"kind":"bubble","position":null,"align":null,"font":null,"color":null,"background":null},"sequence":1,"speaker":null,"content":{"kind":"messageMarkup","blocks":[{"kind":"paragraph","lines":[{"text":"[1, 8, 9]","spans":[],"ending":""}]}],"visibleText":"[1, 8, 9]"},"text":"[1, 8, 9]","span":{"start":{"offset":49,"line":2,"column":0},"end":{"offset":64,"line":2,"column":15}}},
+{"kind":"exit","sequence":2,"span":{"start":{"offset":65,"line":3,"column":0},"end":{"offset":69,"line":3,"column":4}}}
 ], "changed": {
 "globals": [{"name":"hostOther","value":null},{"name":"hostValue","value":{"kind":"list","items":[8,9]}}],
 "nextEventSequence": 3,
 "status": "halted"
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":[1,8,9]}}]},
-{"source": "let xs: integer[] = [1]\nxs.addAll(hostValue)\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostOther":null,"hostValue":{"kind":"list","items":[8,"bad"]}}}, "ending": "failed", "operations": [
+{"source": "let xs: list[integer] = [1]\nxs.addAll(hostValue)\nsay xs, instant\nexit", "fresh": {"seed":7,"globals":{"hostOther":null,"hostValue":{"kind":"list","items":[8,"bad"]}}}, "ending": "failed", "operations": [
 {"operation": {"kind":"run"}, "outcome": null, "interrupt": {"action":null,"atMs":null}, "events": [
-{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"An element of 'xs' holds a whole number (integer), so it cannot take text (string) \"bad\".","path":"main.tease","span":{"start":{"offset":34,"line":1,"column":10},"end":{"offset":43,"line":1,"column":19}}}
+{"kind":"runtimeFailure","sequence":1,"code":"TSR058","message":"An element of 'xs' holds a whole number (integer), so it cannot take text (string) \"bad\".","path":"main.tease","span":{"start":{"offset":38,"line":1,"column":10},"end":{"offset":47,"line":1,"column":19}}}
 ], "changed": {
 "globals": [{"name":"hostOther","value":null},{"name":"hostValue","value":{"kind":"list","items":[8,"bad"]}}],
 "nextEventSequence": 2,
 "status": "failed",
-"failure": {"code":"TSR058","message":"An element of 'xs' holds a whole number (integer), so it cannot take text (string) \"bad\".","path":"main.tease","span":{"start":{"offset":34,"line":1,"column":10},"end":{"offset":43,"line":1,"column":19}}}
+"failure": {"code":"TSR058","message":"An element of 'xs' holds a whole number (integer), so it cannot take text (string) \"bad\".","path":"main.tease","span":{"start":{"offset":38,"line":1,"column":10},"end":{"offset":47,"line":1,"column":19}}}
 }}
 ], "variables": [{"name":"xs","value":{"kind":"list","items":[1]}}]}
 ]

@@ -70,7 +70,7 @@ const LIST_RECEIVERS: Readonly<Record<string, (content: Content) => Receiver | n
   }),
   kept: (c) => ({ before: [`let xs = ${written(c)}`], read: "xs", known: true, local: true }),
   "written type": (c) => ({
-    before: [`let xs: integer[] = ${written(c)}`],
+    before: [`let xs: list[integer] = ${written(c)}`],
     read: "xs",
     known: true,
     local: true,
@@ -424,14 +424,14 @@ const WITNESSES: Readonly<Record<string, readonly [string, readonly string[], st
   R02: ["let xs = [1]\nif xs.length == 0 {\n  xs.clear()\n  say xs.first\n}", ["ok"]],
   R03: ['let d = dict{ a: 1 }\nif d.contains("b") {\n  d.clear()\n  say d["a"]\n}', ["ok"]],
   R04: [
-    'let c = askChoice "Enter?"\nif c {\n  if not c {\n    let ys: integer[] = []\n    say ys[0]\n  }\n}',
+    'let c = askChoice "Enter?"\nif c {\n  if not c {\n    let ys: list[integer] = []\n    say ys[0]\n  }\n}',
     ["Enter?", "[input]", "ok"],
   ],
   R05: ["let xs = [1]\nxs.clear()\nwhile xs.length > 0 {\n  xs.clear()\n  say xs[0]\n}", ["ok"]],
   R06: ["let xs = [1]\nxs.clear()\nfor ignored in xs {\n  xs.clear()\n  say xs[0]\n}", ["ok"]],
   R07: ["let xs = [1]\nif xs.length == 1 {\n  exit\n}\nxs.clear()\nsay xs[0]", []],
   R25: ["let xs = [1]\nif 1 == 2 {\n  xs.clear()\n  say xs[0]\n}", ["ok"]],
-  R26: ["let xs = [1]\nif xs.contains(2) {\n  let ys: integer[] = []\n  say ys[0]\n}", ["ok"]],
+  R26: ["let xs = [1]\nif xs.contains(2) {\n  let ys: list[integer] = []\n  say ys[0]\n}", ["ok"]],
   R28: ["let xs = [1]\nif xs.length == 0 {\n  xs.clear()\n  say xs[0]\n}\nsay xs[0]", ["1", "ok"]],
   R32: [
     'let d = dict{ a: 1 }\nif not d.contains("a") {\n  d.clear()\n} else {\n  exit\n}\nsay d["a"]',
@@ -442,10 +442,10 @@ const WITNESSES: Readonly<Record<string, readonly [string, readonly string[], st
     ["ok"],
   ],
   R38: [
-    'let c = askChoice "Enter?"\nif c and not c {\n  let ys: integer[] = []\n  say ys[0]\n}',
+    'let c = askChoice "Enter?"\nif c and not c {\n  let ys: list[integer] = []\n  say ys[0]\n}',
     ["Enter?", "[input]", "ok"],
   ],
-  R39: ["let go = false\nif go {\n  let ys: integer[] = []\n  say ys[0]\n}", ["ok"]],
+  R39: ["let go = false\nif go {\n  let ys: list[integer] = []\n  say ys[0]\n}", ["ok"]],
   S08: [
     "let xs = [1]\nxs.clear()\nlet zero = askChoice [0]\nsay 1 / zero\nsay xs[0]",
     ["[input]"],

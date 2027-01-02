@@ -17,7 +17,7 @@ export const cases = (() => {
     ]) {
       add(
         "union-" + init + "-" + suffix,
-        `let typed: (integer | string)[] = ${init}
+        `let typed: list[integer | string] = ${init}
 let result = ${expr}
 say result.join(",")
 exit`,
@@ -25,7 +25,7 @@ exit`,
     }
     add(
       "union-" + init + "-copy-inner",
-      `let typed: (integer | string)[] = ${init}
+      `let typed: list[integer | string] = ${init}
 let inner = typed + ["b"]
 let result = [1] + inner
 say result.join(",")
@@ -33,7 +33,7 @@ exit`,
     );
     add(
       "union-" + init + "-copy-left",
-      `let typed: (integer | string)[] = ${init}
+      `let typed: list[integer | string] = ${init}
 let inner = [1] + typed
 let result = inner + ["b"]
 say result.join(",")
@@ -41,12 +41,16 @@ exit`,
     );
   }
   for ([label, before, expr] of [
-    ["result", 'function typed: (integer | string)[] { return ["a"] }', '[1] + (typed() + ["b"])'],
-    ["nested", 'let typed: (integer | string)[][] = [["a"]]', '[[1]] + (typed + [["b"]])'],
-    ["boolean", 'let typed: (boolean | string)[] = ["a"]', '[false] + (typed + ["b"])'],
-    ["written-destination", 'let typed: (integer | string)[] = ["a"]', '[1] + (typed + ["b"])'],
+    [
+      "result",
+      'function typed: list[integer | string] { return ["a"] }',
+      '[1] + (typed() + ["b"])',
+    ],
+    ["nested", 'let typed: list[list[integer | string]] = [["a"]]', '[[1]] + (typed + [["b"]])'],
+    ["boolean", 'let typed: list[boolean | string] = ["a"]', '[false] + (typed + ["b"])'],
+    ["written-destination", 'let typed: list[integer | string] = ["a"]', '[1] + (typed + ["b"])'],
   ]) {
-    annotation = label === "written-destination" ? ": (integer | string)[]" : "";
+    annotation = label === "written-destination" ? ": list[integer | string]" : "";
     add(
       "union-" + label,
       `${before}
@@ -118,7 +122,7 @@ export const recorded = {
     ],
   ],
   sources: 52,
-  sha256: "56e4f845312a0f76fec4589de8a9a88357229885c5abd511148f7304d4f1dd43",
+  sha256: "30dd2f947f0fef8ec27dd728a7281239a548aaecf8a870c09efc975aa70231ae",
   dropped: [
     [
       "92953bb45f721c4d1d62d2c7f5a0e81747137384d040cc3f523ba0b77772ae07",

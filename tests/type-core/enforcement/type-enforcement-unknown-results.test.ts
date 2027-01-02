@@ -61,7 +61,7 @@ test("operations on numeric arguments must fit the receiving place", () => {
     ['let y: string = "a"', "y = x / z", "say y"],
     ["let y: string? = -x", "say y"],
     ["let y: boolean = x % 4", "say y"],
-    ["let items: string[] = []", "items.add(x * 4)"],
+    ["let items: list[string] = []", "items.add(x * 4)"],
     ["g(x - 4)"],
     ["let y: string = (x / 4) + 1", "say y"],
     // A place without a written type keeps the type its values decided.
@@ -130,7 +130,7 @@ test("an add of a quotient decides the list before a conflicting text element", 
     [
       [
         "TSV041",
-        "'ys', declared on line 2, holds numbers (number[]) since line 3, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (number | string)[]'.",
+        "'ys', declared on line 2, holds numbers (list[number]) since line 3, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': list[number | string]'.",
         '"a"',
       ],
     ],
@@ -244,29 +244,37 @@ const run = (...body: string[]): string[] => {
   return result.said;
 };
 
-for (const members of ["string[] | number[]", "number[] | string[]"])
+for (const members of ["list[string] | list[number]", "list[number] | list[string]"])
   test(`a division result fits ${members}`, () => {
     assert.deepEqual(run(`let ys: ${members} = [x / 4]`, "say ys"), ["[2]"], members);
   });
 
 test("a division result fits one member of a set union", () => {
-  assert.deepEqual(run("let ys: string set | number set = set[x / 4]", "say ys"), ["[2]"]);
+  assert.deepEqual(run("let ys: set[string] | set[number] = set[x / 4]", "say ys"), ["[2]"]);
 });
 
 test("a division result fits one member of a dict union", () => {
-  assert.deepEqual(run("let ys: string dict | number dict = dict{ a: x / 4 }", "say ys"), [
-    'dict{ "a": 2 }',
-  ]);
+  assert.deepEqual(
+    run("let ys: dict[string, string] | dict[string, number] = dict{ a: x / 4 }", "say ys"),
+    ['dict{ "a": 2 }'],
+  );
 });
 
 test("a nested list union accepts a row of division results", () => {
   assert.deepEqual(
-    run("let rows: string[][] | number[][] = [[1.5]]", "rows.add([x / 4])", "say rows"),
+    run(
+      "let rows: list[list[string]] | list[list[number]] = [[1.5]]",
+      "rows.add([x / 4])",
+      "say rows",
+    ),
     ["[[1.5], [2]]"],
   );
 });
 
-for (const members of ["string[][] | number[][]", "number[][] | string[][]"])
+for (const members of [
+  "list[list[string]] | list[list[number]]",
+  "list[list[number]] | list[list[string]]",
+])
   test(`a parameter accepts rows fitting ${members}`, () => {
     assert.deepEqual(
       mismatches(
@@ -319,18 +327,21 @@ for (const [kind, declaration] of [
   });
 
 test("a quotient fits neither text nor boolean lists", () => {
-  assert.deepEqual(mismatches(inFunction("let ys: string[] | boolean[] = [x / 4]", "say ys")), [
+  assert.deepEqual(
+    mismatches(inFunction("let ys: list[string] | list[boolean] = [x / 4]", "say ys")),
     [
-      "TSV041",
-      "'ys' is declared as string[] | boolean[], so it cannot contain the result of '/', which is a number or a duration or a calendar duration or an angle. To show it as text, write \"${x / 4}\".",
-      "x / 4",
+      [
+        "TSV041",
+        "'ys' is declared as list[string] | list[boolean], so it cannot contain the result of '/', which is a number or a duration or a calendar duration or an angle. To show it as text, write \"${x / 4}\".",
+        "x / 4",
+      ],
     ],
-  ]);
+  );
 });
 
 test("a quotient in a boolean or date list suggests changing its element type", () => {
   assert.match(
-    mismatches(inFunction("let zs: boolean[] | date[] = [x / 4]", "say zs"))[0]?.[1] ?? "",
+    mismatches(inFunction("let zs: list[boolean] | list[date] = [x / 4]", "say zs"))[0]?.[1] ?? "",
     /cannot contain the result of '\/'.* Change the type of 'zs' so its elements can hold that result\.$/u,
   );
 });
@@ -343,7 +354,7 @@ for (const [form, failing, wrap] of [
   ["a text assignment", 'let t: string = "a"\nt += (("a" * x) * (z + "a")) + 1', inFunction],
   [
     "a nested list",
-    'let ys: string[][] | boolean[][] = [[(("a" * x) * (z + "a")) + 1]]',
+    'let ys: list[list[string]] | list[list[boolean]] = [[(("a" * x) * (z + "a")) + 1]]',
     inFunction,
   ],
 ] as const)
@@ -357,11 +368,13 @@ for (const [form, failing, wrap] of [
 
 test("nested union members check the inner quotient", () => {
   assert.deepEqual(
-    mismatches(inFunction("let ys: string[][] | boolean[][] = [[x / 4]]", "say ys")),
+    mismatches(
+      inFunction("let ys: list[list[string]] | list[list[boolean]] = [[x / 4]]", "say ys"),
+    ),
     [
       [
         "TSV041",
-        "'ys' is declared as string[][] | boolean[][], so it cannot contain the result of '/', which is a number or a duration or a calendar duration or an angle. To show it as text, write \"${x / 4}\".",
+        "'ys' is declared as list[list[string]] | list[list[boolean]], so it cannot contain the result of '/', which is a number or a duration or a calendar duration or an angle. To show it as text, write \"${x / 4}\".",
         "x / 4",
       ],
     ],
@@ -369,9 +382,9 @@ test("nested union members check the inner quotient", () => {
 });
 
 for (const [form, store] of [
-  ["dict", "let ys: (string dict)[] | (boolean dict)[] = [dict{ a: x / 4 }]"],
-  ["set", "let ys: (string set)[] | (boolean set)[] = [set[x / 4]]"],
-  ["list", "let ys: boolean[][] | date[][] = [[true], [x / 4]]"],
+  ["dict", "let ys: list[dict[string, string]] | list[dict[string, boolean]] = [dict{ a: x / 4 }]"],
+  ["set", "let ys: list[set[string]] | list[set[boolean]] = [set[x / 4]]"],
+  ["list", "let ys: list[list[boolean]] | list[list[date]] = [[true], [x / 4]]"],
 ] as const)
   test(`a union rejects a quotient in a nested ${form}`, () => {
     assert.deepEqual(
@@ -381,7 +394,7 @@ for (const [form, store] of [
     );
   });
 
-for (const members of ["null[] | string[]", "string[] | null[]"])
+for (const members of ["list[null] | list[string]", "list[string] | list[null]"])
   test(`a quotient cannot initialize ${members}`, () => {
     assert.deepEqual(
       mismatches(inFunction(`let ys: ${members} = [x / 4]`, "say ys")).map(([code, , text]) => [
@@ -397,7 +410,7 @@ test("a nested union names the leaf no member holds", () => {
   assert.deepEqual(
     mismatches(
       inFunction(
-        "let ys: (list | (string[] set))[] | (string[][] | (date[] set))[] = [[[x / 4]], set[[z / 2]]]",
+        "let ys: list[list | (set[list[string]])] | list[list[list[string]] | (set[list[date]])] = [[[x / 4]], set[[z / 2]]]",
         "say ys",
       ),
     )
@@ -421,8 +434,8 @@ test("operation results used in compound assignments and union literals", () => 
         'let more: string = "a"',
         "more += x",
         "say (x / 4) * (z / 2)",
-        "let rows: number[][] | string[][] = [[x / 4]]",
-        "let maybe: null[] | number[] = [x / 4]",
+        "let rows: list[list[number]] | list[list[string]] = [[x / 4]]",
+        "let maybe: list[null] | list[number] = [x / 4]",
         "say text",
       ),
     ),

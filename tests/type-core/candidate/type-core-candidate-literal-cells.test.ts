@@ -163,7 +163,7 @@ const PEERS: readonly Row[] = [
   ),
   row(
     "peer an element of a written list",
-    "let xs: number[] = [1] | let y = [xs[0], hostValue][0] | say y, instant",
+    "let xs: list[number] = [1] | let y = [xs[0], hostValue][0] | say y, instant",
     [
       [host(2.5), ["1"]],
       [host("x"), FAULT()],
@@ -171,7 +171,7 @@ const PEERS: readonly Row[] = [
   ),
   row(
     "peer an entry of a written dict",
-    'let d: number dict = dict {"a": 1} | let y = [d["a"], hostValue][0] | say y, instant',
+    'let d: dict[string, number] = dict {"a": 1} | let y = [d["a"], hostValue][0] | say y, instant',
     [
       [host(2.5), ["1"]],
       [host("x"), FAULT()],
@@ -236,10 +236,10 @@ const PROVED_ROWS: readonly Row[] = [
   ...[
     ["a written variable", "let w: integer = hostValue", "w"],
     ["a written global", "global w: integer = 0 | w = hostValue", "w"],
-    ["a written list's element", "let xs: integer[] = [0] | xs[0] = hostValue", "xs[0]"],
+    ["a written list's element", "let xs: list[integer] = [0] | xs[0] = hostValue", "xs[0]"],
     [
       "a written dict's entry",
-      'let xs: integer dict = dict {a: 0} | xs["a"] = hostValue',
+      'let xs: dict[string, integer] = dict {a: 0} | xs["a"] = hostValue',
       'xs["a"]',
     ],
   ].map(([place, store, read]) =>
@@ -256,7 +256,7 @@ const PROVED_ROWS: readonly Row[] = [
   ),
   row(
     "a read of a written optional list's element",
-    "let xs: integer?[] = hostValue | let y = [1, xs[0]][0] == 1 | say y, instant",
+    "let xs: list[integer?] = hostValue | let y = [1, xs[0]][0] == 1 | say y, instant",
     [
       [host(LIST(2)), ["true"]],
       [host(LIST("x")), ["TSR058"]],
@@ -276,7 +276,7 @@ const PROVED_ROWS: readonly Row[] = [
   ),
   row(
     "a literal an author call's written parameter takes whole",
-    "function f(d: integer[] dict) { | return 1 | } | let r = f(dict {a: [1, hostValue], b: [2]}) | say r, instant",
+    "function f(d: dict[string, list[integer]]) { | return 1 | } | let r = f(dict {a: [1, hostValue], b: [2]}) | say r, instant",
     [
       [host(2), ["1"]],
       [host("x"), FAULT()],
@@ -332,12 +332,12 @@ const ORDER_ROWS: readonly Row[] = [
   ),
   row(
     "a region a store's check covers",
-    `${LATER}let xs: integer[] = [1, hostValue, later()] | say xs[0], instant`,
+    `${LATER}let xs: list[integer] = [1, hostValue, later()] | say xs[0], instant`,
     [[host(2), ["later", "1"]]],
   ),
   row(
     "a call's cell before a later call: its check runs before that call does anything (V30 §5)",
-    `function give { | return hostValue | } | ${LATER}let xs: integer[] = [give(), later()] | say xs[0], instant`,
+    `function give { | return hostValue | } | ${LATER}let xs: list[integer] = [give(), later()] | say xs[0], instant`,
     [
       [host(1), ["later", "1"]],
       [host("x"), ["TSR058@give()"]],
@@ -628,7 +628,7 @@ test("#4551: a source without a host value's read, or without a list an element 
 const slot = (value: SerializableRuntimeValue): Globals => ({
   hostFirst: { kind: "dict", entries: [{ key: "slot", value }] },
 });
-const POOL = "let pool: (integer|string|null) dict = hostFirst";
+const POOL = "let pool: dict[string, integer|string|null] = hostFirst";
 const READ = 'TSR058@pool["slot"]';
 
 /**
@@ -647,7 +647,7 @@ const RULE_ROWS: readonly Row[] = [
   ),
   row(
     "a number the copy may hold widens a whole number",
-    'let pool: (number|string) dict = hostFirst | save [7, pool["slot"]] as "r" | say "saved", instant',
+    'let pool: dict[string, number|string] = hostFirst | save [7, pool["slot"]] as "r" | say "saved", instant',
     [
       [slot(2.5), ["saved"]],
       [slot("x"), [READ]],
@@ -668,7 +668,7 @@ const RULE_ROWS: readonly Row[] = [
   ),
   row(
     "a written place's type along the cell's path, before a later call",
-    `${LATER}${POOL} | let xs: integer[] = [pool["slot"], later()] | say "built", instant`,
+    `${LATER}${POOL} | let xs: list[integer] = [pool["slot"], later()] | say "built", instant`,
     [
       [slot(3), ["later", "built"]],
       [slot("x"), [READ]],
@@ -676,12 +676,12 @@ const RULE_ROWS: readonly Row[] = [
   ),
   row(
     "a written union keeps both kinds",
-    `${POOL} | let xs: (integer|string)[] = [7, pool["slot"]] | say "built", instant`,
+    `${POOL} | let xs: list[integer|string] = [7, pool["slot"]] | say "built", instant`,
     [[slot("x"), ["built"]]],
   ),
   row(
     "a written open element leaves the cell as the base has it",
-    'let xs: list[] = [[7, hostValue]] | say "built", instant',
+    'let xs: list[list] = [[7, hostValue]] | say "built", instant',
     [[host(2.5), ["built"]]],
   ),
   row("a `let` no code writes again", 'let xs = [7, hostValue] | say "built", instant', [
@@ -813,7 +813,7 @@ const RULE_ROWS: readonly Row[] = [
   ),
   row(
     "a duration in code that cannot run, beside outside data in a list of numbers (#8056)",
-    'if false { | let xs: number[] = [hostValue, 5 s] | } | say "played", instant',
+    'if false { | let xs: list[number] = [hostValue, 5 s] | } | say "played", instant',
     [[host("x"), ["played"]]],
   ),
   row(
@@ -864,7 +864,7 @@ const RULE_ROWS: readonly Row[] = [
   ),
   row(
     "in a written place, whose type no peer decides, a load beside such a variable is checked (#8056)",
-    'let id = "a" | let p = load("k", default: []) | let xs: integer[][] = [[3], p, load(id, default: [hostValue])] | say "saved", instant',
+    'let id = "a" | let p = load("k", default: []) | let xs: list[list[integer]] = [[3], p, load(id, default: [hostValue])] | say "saved", instant',
     [
       [host(3), ["saved"]],
       [host("x"), ["TSR058@load(id"]],
@@ -884,8 +884,8 @@ test("a load without its default in a literal keeps its one error (#8056)", () =
   );
 });
 
-const NPOOL = "let pool: (number|string|null) dict = hostFirst";
-const SPOOL = "let pool: (number|string) dict = hostFirst";
+const NPOOL = "let pool: dict[string, number|string|null] = hostFirst";
+const SPOOL = "let pool: dict[string, number|string] = hostFirst";
 const SAVED = 'save out as "r" | ';
 /** `NPOOL`'s outside data with `a` and `b`. */
 const slots = (a: SerializableRuntimeValue, b: SerializableRuntimeValue): Globals => ({
@@ -1014,7 +1014,7 @@ const PLACE_ROWS: readonly Row[] = [
   ),
   row(
     "a declaration with a written type keeps its own check",
-    `${NPOOL} | let out: (integer|string) dict = dict{"a": 1} | out["n"] = pool["slot"] | ${SAVED}say "stored", instant`,
+    `${NPOOL} | let out: dict[string, integer|string] = dict{"a": 1} | out["n"] = pool["slot"] | ${SAVED}say "stored", instant`,
     [[slot("x"), ["stored"]]],
   ),
   row(
@@ -1024,7 +1024,7 @@ const PLACE_ROWS: readonly Row[] = [
   ),
   row(
     "a written union a known value narrows keeps the base's answer",
-    `${NPOOL} | let s: (number|string|null) dict = dict{"p": 1.5} | let out = [7, pool["slot"]] | ${SAVED}out = [s["p"]] | say "stored", instant`,
+    `${NPOOL} | let s: dict[string, number|string|null] = dict{"p": 1.5} | let out = [7, pool["slot"]] | ${SAVED}out = [s["p"]] | say "stored", instant`,
     [[slot(3), ["stored"]]],
   ),
   row(
@@ -1055,16 +1055,16 @@ test("one host value gets one warning: read twice against one type, or warned in
   // (the analysis's warning at the first read, or the rule's own, says it of the second read too; the analysis's
   // warning inside a cell says it of the cell)
   for (const text of [
-    'let xs: integer[][] = [[7, hostValue], [8, hostValue]] | say "built", instant',
+    'let xs: list[list[integer]] = [[7, hostValue], [8, hostValue]] | say "built", instant',
     "say [[7, hostValue], [8, hostValue]], instant",
-    'let xs: integer[] = [7, [hostValue][0]] | say "built", instant',
-    'say [7, hostValue], instant | let xs: integer[] = [7, hostValue] | say "built", instant',
+    'let xs: list[integer] = [7, [hostValue][0]] | say "built", instant',
+    'say [7, hostValue], instant | let xs: list[integer] = [7, hostValue] | say "built", instant',
   ]) {
     const found = warnings(text);
     assert.equal(found.length, 1, `${text}: ${JSON.stringify(found)}`);
   }
   const text =
-    'say [7, hostValue], instant | let xs: number[] = [1.5, hostValue] | say "built", instant';
+    'say [7, hostValue], instant | let xs: list[number] = [1.5, hostValue] | say "built", instant';
   assert.equal(warnings(text).length, 2, text);
   // (one host value in two cells of the rule's own: against one type, one warning and both checks; two types, two)
   const own = (fields: string) => `save {a: [7, hostValue], b: [${fields}, hostValue]} as "r"`;

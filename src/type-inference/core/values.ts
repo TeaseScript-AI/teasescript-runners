@@ -2299,7 +2299,8 @@ export class Values {
 
   /**
    * The kinds of the elements at `rest` of `operand`, a list written as numbers (`writesNumbers`) that holds `held`
-   * there, under a test that proves every one of them (`if xs is integer[]`), by its contract; `null` under no such test.
+   * there, under a test that proves every one of them (`if xs is list[integer]`), by its contract; `null` under no such
+   * test.
    */
   *#provedNumbers(
     operand: PlaceId,

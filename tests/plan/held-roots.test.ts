@@ -50,7 +50,7 @@ test("a write of a picked element's root is found before the loop's start or the
   const pick = "function pick {\n  return 0\n}\n";
   for (const [source, reader] of [
     ["let x = [[1], [2]]\nfor y in x[pick()] {\n  x = [[4]]\n}\nexit", "loopStart"],
-    ["function first(x: integer[]) {\n  return x[pick()]\n}\nfirst([1])\nexit", "returnValue"],
+    ["function first(x: list[integer]) {\n  return x[pick()]\n}\nfirst([1])\nexit", "returnValue"],
   ] as const) {
     const plan = compiled(pick + source);
     const prepared = plan.instructions.findIndex(({ kind }) => kind === "prepareReference");

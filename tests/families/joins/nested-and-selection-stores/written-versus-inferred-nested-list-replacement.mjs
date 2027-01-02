@@ -1,6 +1,6 @@
 // 2 fixed n1probe inputs; #1310.
 const fixedCases = [
-  ["inline-1", 'let xs: integer[][] = [[1]]\nxs = [["bad"]]\nsay "DONE"\nexit\n'],
+  ["inline-1", 'let xs: list[list[integer]] = [[1]]\nxs = [["bad"]]\nsay "DONE"\nexit\n'],
   ["inline-2", 'let xs = [[1]]\nxs = [["bad"]]\nsay "DONE"\nexit\n'],
 ];
 export const cases = fixedCases;
@@ -18,5 +18,5 @@ export const recorded = {
     ],
   ],
   sources: 2,
-  sha256: "390de0fc9947d2c28d659f62040913512620b0391917a13d53c5d8897d87eeea",
+  sha256: "8fafd1ff1afdfac0969b13213a653357a146d468c07577a27390acb0e78b3309",
 };

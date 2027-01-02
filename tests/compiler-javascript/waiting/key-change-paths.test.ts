@@ -203,10 +203,11 @@ const AT_USE: Readonly<Record<string, StatedPlay>> = {
     says: [],
     ending: "TSR025 at main.tease:7",
   },
-  // `x` is `integer[][]` and the host's `unknownValue` is text: the store's check fails (`TSR058`), nothing stored.
+  // `x` is `list[list[integer]]` and the host's `unknownValue` is text: the store's check fails (`TSR058`), nothing
+  // stored.
   "a value that does not fit the element's type": {
     files: lines(
-      `global x: integer[][] = ${ELEVEN}`,
+      `global x: list[list[integer]] = ${ELEVEN}`,
       `x[${FIRST}][0] = unknownValue`,
       'say "after", instant',
       "exit",

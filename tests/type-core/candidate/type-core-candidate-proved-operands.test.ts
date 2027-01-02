@@ -86,13 +86,13 @@ test("each form whose kinds the code proves gives the error", () => {
     "written list's get, element first": [
       "",
       "xs.get(0, default: false)",
-      ", xs: boolean[]",
+      ", xs: list[boolean]",
       [", [true]", ", []"],
     ],
     "written list's get, default first": [
       "",
       "xs.get(0, default: false)",
-      ", xs: boolean[]",
+      ", xs: list[boolean]",
       [", []", ", [true]"],
     ],
     "written nullable": ["", "bad", ", bad: boolean?", [", true", ", null"]],
@@ -262,7 +262,7 @@ test("where the operand proves nothing, there is no error over the operation", (
     ],
     [
       "guarded elements",
-      "function f(n, xs: boolean[]) {\n    if xs is set {\n        let x = n + xs.get(0, default: true)\n    }\n}\nf(4, [true])\nf(5, [])\nexit\n",
+      "function f(n, xs: list[boolean]) {\n    if xs is set {\n        let x = n + xs.get(0, default: true)\n    }\n}\nf(4, [true])\nf(5, [])\nexit\n",
       "n + xs.get(0, default: true)",
     ],
   ] as const)

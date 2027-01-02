@@ -134,20 +134,20 @@ test("a repeated key keeps its first position with its last value, and a mixed a
 test("what fromJson reads with a null default and no written type has no static type: a test narrows it, and a written type reads it, or gives the default with a warning", () => {
   const read = variables(
     [
-      'let tasks: string[] = fromJson("[\\"stand\\", \\"kneel\\"]", default: [])',
+      'let tasks: list[string] = fromJson("[\\"stand\\", \\"kneel\\"]", default: [])',
       'let parsed = fromJson("{\\"rounds\\": 3}", default: null)',
       "let rounds = 0",
-      "if parsed is integer dict {",
+      "if parsed is dict[string, integer] {",
       '  rounds = parsed["rounds"] + 1',
       "}",
-      'let kept: string[] = fromJson("not json", default: ["kneel"])',
+      'let kept: list[string] = fromJson("not json", default: ["kneel"])',
     ].join("\n"),
   );
   assert.deepEqual(read.get("tasks"), list("stand", "kneel"));
   assert.equal(read.get("rounds"), 4);
   assert.deepEqual(read.get("kept"), list("kneel"));
   // JSON of another shape than the written type gives the default, with a developer warning at the call (V30 §13).
-  const source = 'let mixed: string[] = fromJson("[\\"stand\\", 2]", default: [])\nexit';
+  const source = 'let mixed: list[string] = fromJson("[\\"stand\\", 2]", default: [])\nexit';
   const mixed = playValid(source);
   assert.equal(mixed.failure, null);
   assert.deepEqual(

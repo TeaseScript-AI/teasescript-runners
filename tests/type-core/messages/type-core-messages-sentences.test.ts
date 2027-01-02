@@ -137,7 +137,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   ],
   // (#1749: a returned value's or a default's part conflicts: no rounding or unit for the whole value)
   [
-    "function f: integer[] { let a = [1]\nif hostValue == 1 { a = [2.5] }\nreturn a }\nlet c = f()\nexit\n",
+    "function f: list[integer] { let a = [1]\nif hostValue == 1 { a = [2.5] }\nreturn a }\nlet c = f()\nexit\n",
     [
       "W TSV041 'a': An element of 'f()' is declared as a whole number (integer), but 'a' may be a number here. " +
         `${STOPS} Use a separate list for values of another type. 'a' gets its value from a list element or a part ` +
@@ -145,7 +145,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     ],
   ],
   [
-    "function f: duration[] { let w: integer[] = [5]\nreturn w }\nlet c = f()\nexit\n",
+    "function f: list[duration] { let w: list[integer] = [5]\nreturn w }\nlet c = f()\nexit\n",
     [
       "E TSV041 'w': An element of 'f()' is declared as a duration, so it cannot take a whole number (integer). Use a " +
         "separate list for values of another type.",
@@ -171,18 +171,18 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   [
     'let lives: integer = 3\nlet scores = [lives]\nscores.add("s")\nexit\n',
     [
-      "E TSV041 '\"s\"': 'scores' holds whole numbers (integer[]) because its elements are copies of 'lives', " +
+      "E TSV041 '\"s\"': 'scores' holds whole numbers (list[integer]) because its elements are copies of 'lives', " +
         "declared 'integer' on line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, " +
-        "as in ': (integer | string)[]'.",
+        "as in ': list[integer | string]'.",
     ],
   ],
   // (#2289 R12: a dict's values take the list's sentence; a property, another type, a warning take the reason)
   [
     'let lives: integer = 3\nlet table = dict{a: lives}\ntable["b"] = "s"\nexit\n',
     [
-      "E TSV041 '\"s\"': 'table' holds whole numbers (integer dict) because its values are copies of 'lives', " +
+      "E TSV041 '\"s\"': 'table' holds whole numbers (dict[string, integer]) because its values are copies of 'lives', " +
         "declared 'integer' on line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, " +
-        "as in ': (integer | string) dict'.",
+        "as in ': dict[string, integer | string]'.",
     ],
   ],
   [
@@ -194,7 +194,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   ],
   // (V30 §12: a copy typed as its value, its source's written type leaving the part open, advises that type)
   [
-    'let items: object[] = [{price: 1}]\nlet item = items[0]\nitem.price = "free"\nexit\n',
+    'let items: list[object] = [{price: 1}]\nlet item = items[0]\nitem.price = "free"\nexit\n',
     [
       "E TSV041 '\"free\"': 'item.price' holds a whole number (integer) since line 2, so it cannot take text " +
         "(string). To allow both, put the type of 'item' before '=' in the declaration, as in ': object'.",
@@ -454,7 +454,7 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
     [
       // (the current checker's sentences, the elements' own types)
       "E TSV044 '\"x\"': This list mixes a whole number (integer) and text (string). A list holds one type. To " +
-        "allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+        "allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
     ],
   ],
   [
@@ -475,8 +475,8 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   [
     'let a = [{a: [1]}, {a: ["x"]}]\nexit\n',
     [
-      "E TSV044 '\"x\"': This list mixes objects whose property 'a' holds a list (integer[]) in one and a list " +
-        "(string[]) in another. A list holds one type. Give 'a' one type in every element.",
+      "E TSV044 '\"x\"': This list mixes objects whose property 'a' holds a list (list[integer]) in one and a list " +
+        "(list[string]) in another. A list holds one type. Give 'a' one type in every element.",
     ],
   ],
   // a property named as an internal step stays a property
@@ -498,8 +498,8 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   [
     'let n = [1]\nn[0] = "x"\nexit\n',
     [
-      "E TSV041 '\"x\"': 'n' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To " +
-        "allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+      "E TSV041 '\"x\"': 'n' holds whole numbers (list[integer]) since line 1, so it cannot contain text (string). To " +
+        "allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
     ],
   ],
   // ADR 0021 rule 1.1 (A2): a property only copies bring, where the copy meets the place
@@ -529,10 +529,10 @@ const cases: readonly (readonly [string, readonly string[]])[] = [
   // V30 §13: a union holding a whole collection beside an object or a program-control type, with V30's suggestion where
   // it has one
   [
-    'let n: object | string[] = ["a"]\nexit\n',
+    'let n: object | list[string] = ["a"]\nexit\n',
     [
-      "E TSV075 'object | string[]': A union can hold a whole list, set, or dict only beside null, a scalar type, or another whole list, set, or dict, but " +
-        "'object | string[]' holds another type. Write '(object | string)[]' instead.",
+      "E TSV075 'object | list[string]': A union can hold a whole list, set, or dict only beside null, a scalar type, or another whole list, set, or dict, but " +
+        "'object | list[string]' holds another type. Write 'list[object | string]' instead.",
     ],
   ],
   [
@@ -551,7 +551,7 @@ test("each consumer's first sentence and fix, as an error and as a warning, with
 
 test("a default's element in conflict gets no unit for the whole default (#1749)", () => {
   const source =
-    "let a: integer[]? = [5]\nif hostValue == 1 { a = null }\nfunction f(x: duration[]? = a) { say 1 }\nf()\nexit\n";
+    "let a: list[integer]? = [5]\nif hostValue == 1 { a = null }\nfunction f(x: list[duration]? = a) { say 1 }\nf()\nexit\n";
   const found = messages(main(source));
   assert.equal(found.length, 1, source);
   assert.match(found[0]!, /^W TSV041 'a': 'x' holds durations/);
@@ -651,15 +651,15 @@ test("an object or a program-control type beside a set or a dict suggests the un
   const write = (suggestion: string): string => `Write '${suggestion}' instead.`;
   const inside = "Write the union inside the collection instead.";
   const cases: readonly (readonly [string, string])[] = [
-    ["object | string set", write("(object | string) set")],
-    ["string dict | range", write("(string | range) dict")],
+    ["object | set[string]", write("set[object | string]")],
+    ["dict[string, string] | range", write("dict[string, string | range]")],
     // three members, and a `?` where it is written: on a member, on the element, on the collection
-    ["integer | object | string set", write("(integer | object | string) set")],
-    ["object? | string dict", write("(object? | string) dict")],
-    ["range | string?[]?", write("(range | string?)[]?")],
+    ["integer | object | set[string]", write("set[integer | object | string]")],
+    ["object? | dict[string, string]", write("dict[string, object? | string]")],
+    ["range | list[string?]?", write("list[range | string?]?")],
     // no suggestion: `null` beside the collection may as well make it optional; the element beside it is `g`'s form
-    ["object | string set | null", inside],
-    ["object | object dict", inside],
+    ["object | set[string] | null", inside],
+    ["object | dict[string, object]", inside],
   ];
   for (const [union, fix] of cases)
     assert.deepEqual(

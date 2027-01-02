@@ -1,20 +1,20 @@
 # ADR 0029: Collection types (`list[T]`, `set[T]` and `dict[K, V]`, keys of any kind, and two-variable loops)
 
-**Status:** Accepted; not yet built. Each part is built in the order of decision 12.
+**Status:** Accepted. Built: the notation (decisions 1 and 2), for text keys. Each other part is built in the order of
+decision 12.
 **Decision source:** Owner decisions of 2026-11-29 on #4762, relayed by the owner's assistant (comments 51290, 51324,
 51655, 52043, 52501 and 52857); a key may be any value a set may hold: owner decision of 2026-11-28 (#4762); the order
 of decision 12: the compiler coordinator's, which the owner left to it and accepted (comment 51290, point 9); a bare
 `list`, `set` or `dict` on data from outside (decision 1): owner decision of 2026-12-28 (#7927, comment 191025)
 
-Not built: #4762
+Not built: #4762, decisions 3, 4 and 6 to 10, and what a bare `list`, `set` or `dict` holds (decision 1, #5835)
 Not built: #5868, a union of whole collections with different element types (decision 1)
 
 ## Context
 
-Today the element type comes first (`integer[]`, `integer set`, `integer dict`;
-[V30 §13](../specifications/accepted-syntaxes-v30.md#13-explicit-types), [ADR 0021](0021-static-types.md) rule 3.1), a
-dict's key is always text, written `collar:`, `"soft cuffs":` or `[expr]:` in a literal
-([V30 §40](../specifications/accepted-syntaxes-v30.md#40-dictionaries)), and a two-variable `for` takes a dict only
+Before this decision the element type came first (`integer[]`, `integer set`, `integer dict`), a dict's key was always
+text, written `collar:`, `"soft cuffs":` or `[expr]:` in a literal
+([V30 §40](../specifications/accepted-syntaxes-v30.md#40-dictionaries)), and a two-variable `for` took a dict only
 ([V30 §23](../specifications/accepted-syntaxes-v30.md#23-loops)). #536 deferred keys other than text. The owner decided
 on a proposal that changes all three. The owner's words are quoted where #4762's comments quote them, in their original
 Dutch with an English rendering.
@@ -28,7 +28,7 @@ carry a key that is not text is the runtime coordinator's to decide, moves the s
 
 ## Decision
 
-The examples show accepted syntax that does not compile until its part is built.
+An example of a part that is not built yet does not compile.
 
 ### 1. Notation
 
@@ -166,10 +166,10 @@ decide, in the plan of the notation's build (comment 52857).
   [§23](../specifications/accepted-syntaxes-v30.md#23-loops),
   [§40](../specifications/accepted-syntaxes-v30.md#40-dictionaries),
   [JSON and Base64](../specifications/accepted-syntaxes-v30.md#json-and-base64) and the other type examples; the
-  TeaseScript reference; [ADR 0013](0013-set-collection.md)'s `T set`;
-  [ADR 0014](0014-core-runtime-value-semantics.md)'s text keys; [ADR 0021](0021-static-types.md) rules 1.8 (a dict key
-  is text) and 3.1. Rule 3.4 gains exceptions for written unions that hold a whole collection, beside a scalar (#4795)
-  or beside another whole collection (decision 1), and for inferred unions for object loop values (decision 8).
+  TeaseScript reference; [ADR 0014](0014-core-runtime-value-semantics.md)'s text keys;
+  [ADR 0021](0021-static-types.md) rule 1.8 (a dict key is text). Rule 3.4 gains exceptions for written unions that hold
+  a whole collection, beside a scalar (#4795) or beside another whole collection (decision 1), and for inferred unions
+  for object loop values (decision 8).
 
 ## Alternatives considered
 

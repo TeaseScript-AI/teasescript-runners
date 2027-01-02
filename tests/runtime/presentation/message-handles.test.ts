@@ -105,7 +105,7 @@ test("a say's handle reads its markup source and replaces or appends its text in
 test("each run of a say value shows its own message, and a handle shows as its identity", () => {
   const result = playValid(
     lines(
-      "let shown: messageHandle[] = []",
+      "let shown: list[messageHandle] = []",
       "repeat 2 {",
       '    shown.add(say("Count", instant))',
       "}",
@@ -513,7 +513,7 @@ test("handles go with globals and callers across files, and a file's own handles
     {
       path: "main.tease",
       source: lines(
-        "global kept: messageHandle[] = []",
+        "global kept: list[messageHandle] = []",
         'let local = say "Local", instant',
         'kept.add(say("Global", instant))',
         'call "other.tease"',

@@ -172,7 +172,7 @@ test("an empty list or set takes its element type from the first element, and nu
   assert.deepEqual(mismatches('let items = []\nitems.add(1)\nitems.add("x")\nexit'), [
     [
       "TSV041",
-      "'items', declared on line 1, holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+      "'items', declared on line 1, holds whole numbers (list[integer]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
       '"x"',
     ],
   ]);

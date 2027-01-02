@@ -229,9 +229,9 @@ test("a failing collection method leaves its receiver and every copy unchanged",
     "function dynamic(value) {",
     "    return value",
     "}",
-    "let items: integer[] = [1]",
+    "let items: list[integer] = [1]",
     "let copy = items",
-    'let mixed: (integer | string)[] = [2, "a"]',
+    'let mixed: list[integer | string] = [2, "a"]',
     "let more = dynamic(mixed)",
     "items.addAll(more)",
     "exit",
@@ -251,7 +251,7 @@ test("uses scalar equality for set uniqueness and retains insertion order", () =
   const captured: unknown[] = [];
   const result = executeSource(
     [
-      'let values: (string | boolean | number | null) set = set["a", "a", true, true, 1, 1.0, null, null, false]',
+      'let values: set[string | boolean | number | null] = set["a", "a", true, true, 1, 1.0, null, null, false]',
       "capture(values.toList())",
       "exit",
     ],

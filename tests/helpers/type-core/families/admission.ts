@@ -848,7 +848,7 @@ export const JOIN_REACH_FAMILIES: readonly WorkFamily[] = (
         left ? `${x} + [${element(i)}]` : `[${element(i)}] + ${x}`;
       // (the width's first list a literal: a variable read beside each join of distinct properties is #1384's)
       const first = {
-        "": "let xs: (integer | string)[] = [0]",
+        "": "let xs: list[integer | string] = [0]",
         "-conflict": "let xs = [0]",
         "-width": null,
       }[leaf];

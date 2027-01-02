@@ -99,7 +99,7 @@ test("a number, text, or boolean equals only the same value of its kind, also am
   assert.deepEqual(
     said(
       [
-        'let mixed: (number | boolean | string | number[])[] = [[1], true, "1", 1, 0, 1]',
+        'let mixed: list[number | boolean | string | list[number]] = [[1], true, "1", 1, 0, 1]',
         'say "${mixed.indexOf(1)} ${mixed.lastIndexOf(1)} ${mixed.indexOf(-0)} ${mixed.lastIndexOf(true)} ${mixed.indexOf("1")} ${mixed.indexOf(false)} ${mixed.lastIndexOf([1])} ${mixed.contains(0)}"',
         "mixed.remove(1)",
         'say "${mixed.length} ${mixed.indexOf(1)}"',
@@ -115,7 +115,7 @@ test("get joins an empty list default into the element type as a literal does", 
   assert.deepEqual(
     said(
       [
-        "let rows: integer[][] = [[1, 2], [3]]",
+        "let rows: list[list[integer]] = [[1, 2], [3]]",
         "for count in rows.get(5, default: []) {",
         "    say count + 1",
         "}",

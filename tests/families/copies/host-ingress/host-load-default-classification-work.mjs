@@ -53,7 +53,7 @@ function source(family, variant, c, r) {
     if (variant === "admission") parts.unshift("named");
     text =
       (variant === "admission" ? "let named = hostOther\n" : "") +
-      `let parcel${family === "written" ? ": object?[]" : ""} = [${parts.join(", ")}]\n`;
+      `let parcel${family === "written" ? ": list[object?]" : ""} = [${parts.join(", ")}]\n`;
     if (variant === "added") text += "parcel.add({probe0: 8})\n";
   }
   if (variant === "root") text += "let before = parcel[0]\n";
@@ -105,5 +105,5 @@ export const recorded = {
     ],
   ],
   sources: 90,
-  sha256: "727b90ce3f2e3f28c351394d0f332bf3c1632122c599c7db6958537964069cff",
+  sha256: "f8a7f292796bcd975c96a1987d1d77cd82cd7ae8ae661beac30b262147ddbdb8",
 };

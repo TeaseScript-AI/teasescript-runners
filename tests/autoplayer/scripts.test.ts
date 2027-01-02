@@ -880,7 +880,7 @@ if hashText("\${n}") == "never" {
 }
 let cards = ["ace", "king"]
 let steady = ["yes", "no"]
-let prices: number dict = dict{ "tea": 2 }
+let prices: dict[string, number] = dict{ "tea": 2 }
 ${lines}
 exit
 `;

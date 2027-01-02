@@ -51,13 +51,13 @@ const cases: readonly (readonly [string, string | null, readonly [string, string
   ],
   [
     `let xs = [${S}]\nexit\n`,
-    `To keep both, put the type of the list 'xs' before '=' in the declaration, as in ': (integer | string)[]', ${BUTTONS}`,
-    ["let xs =", "let xs: (integer | string)[] ="],
+    `To keep both, put the type of the list 'xs' before '=' in the declaration, as in ': list[integer | string]', ${BUTTONS}`,
+    ["let xs =", "let xs: list[integer | string] ="],
   ],
   [
     `let xs = []\nxs.add(${S})\nexit\n`,
-    `To keep both, put the type of the list 'xs' before '=' in the declaration, as in ': (integer | string)[]', ${BUTTONS}`,
-    ["let xs =", "let xs: (integer | string)[] ="],
+    `To keep both, put the type of the list 'xs' before '=' in the declaration, as in ': list[integer | string]', ${BUTTONS}`,
+    ["let xs =", "let xs: list[integer | string] ="],
   ],
   [
     'let v = askChoice "None", 1, null\nexit\n',
@@ -81,8 +81,8 @@ const cases: readonly (readonly [string, string | null, readonly [string, string
   ],
   [
     `let xs = null\nxs = [${S}]\nexit\n`,
-    `To keep both, put the type of the list 'xs' before '=' in the declaration, as in ': (integer | string)[]?', ${BUTTONS}`,
-    ["let xs =", "let xs: (integer | string)[]? ="],
+    `To keep both, put the type of the list 'xs' before '=' in the declaration, as in ': list[integer | string]?', ${BUTTONS}`,
+    ["let xs =", "let xs: list[integer | string]? ="],
   ],
   [
     // (an unknown button beside two known types: the known ones decide, #1660)
@@ -381,7 +381,7 @@ test("a kept value's variable takes a name free in the project, and the fix comp
   const uses = [
     { setup: "let xs = [7, null]", use: "say xs[0] + 1" },
     { setup: "let v = 1", use: 'v = askChoice "None", [5, 10]' },
-    { setup: "let groups: integer[][] = [[], [21]]", use: "say groups.random().last" },
+    { setup: "let groups: list[list[integer]] = [[], [21]]", use: "say groups.random().last" },
   ];
   const taken: readonly (readonly [string, readonly string[], readonly string[], string])[] = [
     ["free", [], [], "value"],
@@ -531,7 +531,7 @@ test("a kept value's name survey charges the host's names and every file (#1274)
  */
 test("a receiver a use changes is not kept in a new variable (#2752)", () => {
   const STOPS_HERE = "If it is, the Tease stops with an error at this line.";
-  const OBJECTS = "let os: (object | integer)[] = [{c: [0]}, 1]\n";
+  const OBJECTS = "let os: list[object | integer] = [{c: [0]}, 1]\n";
   const NO_C = `'os[0]' may be a whole number (integer) here, which has no property 'c'. ${STOPS_HERE}`;
   for (const [source, expected] of [
     [`${OBJECTS}os[0].c = [5]\nexit\n`, NO_C],

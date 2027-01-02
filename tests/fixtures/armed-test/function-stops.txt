@@ -43,7 +43,7 @@ exit
 === 7018 wrong 3
 @@ expect read 3 x (#7018)
 @@ expect read 4 x (#7018)
-global xs: integer[] = []
+global xs: list[integer] = []
 function f(x) {
   xs = [1, x]
   goto done
@@ -455,7 +455,7 @@ exit
 @@ expect read 4 x (#7018)
 @@ expect read 5 x (#7018)
 @@ answers ["a"]
-global names: string[] = ["a"]
+global names: list[string] = ["a"]
 function f(x) {
   names.add(x)
   say names.join(","), instant

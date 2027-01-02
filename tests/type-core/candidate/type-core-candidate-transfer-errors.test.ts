@@ -158,25 +158,25 @@ const ROWS: readonly (readonly [
   ],
   [
     "a whole list beside text",
-    'function use(a: integer, n: integer[] = [1]) {\n  say n\n}\nuse(1, n: "text")\nexit\n',
+    'function use(a: integer, n: list[integer] = [1]) {\n  say n\n}\nuse(1, n: "text")\nexit\n',
     [
       [
         "main.tease",
         "n: ",
         '"text"',
-        "'use' takes 'n' as a list (integer[]), so it cannot take text (string). Use a separate variable for a value of another type.",
+        "'use' takes 'n' as a list (list[integer]), so it cannot take text (string). Use a separate variable for a value of another type.",
       ],
     ],
   ],
   [
     "null into a whole list",
-    "function use(n: integer[]) {\n  say n\n}\nuse(null)\nexit\n",
+    "function use(n: list[integer]) {\n  say n\n}\nuse(null)\nexit\n",
     [
       [
         "main.tease",
         "use(",
         "null",
-        "'use' takes 'n' as a list (integer[]), so it cannot take null. To allow both, declare the parameter as 'n: integer[]?'.",
+        "'use' takes 'n' as a list (list[integer]), so it cannot take null. To allow both, declare the parameter as 'n: list[integer]?'.",
       ],
     ],
   ],
