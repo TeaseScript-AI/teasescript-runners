@@ -35,7 +35,7 @@ export interface ValueProblem {
 type Elements = readonly { readonly value: KnownValue | undefined; readonly at: Expression }[];
 
 /** The elements of the list or set an argument shows, `null` where it shows none. */
-function elementsOf(argument: Expression, written: WrittenValue): Elements | null {
+export function elementsOf(argument: Expression, written: WrittenValue): Elements | null {
   const node = unwrap(argument);
   if (node.kind === "listLiteral" || node.kind === "setLiteral")
     return node.elements.map((element) => ({ value: written(element), at: element }));
