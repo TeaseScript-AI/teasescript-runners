@@ -29,7 +29,7 @@ const valued = (leaf, depth, rejected) =>
 export const cases = [
   [
     "nullable-list-copy-own-syntax-corrected",
-    "let src: list[integer?] = [1, null]\nlet box = {q: [src]}\nlet copy = box.q[0]\ncopy.add(2)\nsay copy[0]\nexit\n",
+    "let src: integer?[] = [1, null]\nlet box = {q: [src]}\nlet copy = box.q[0]\ncopy.add(2)\nsay copy[0]\nexit\n",
   ],
   ...carriers((t) => t, "part", '"wrong"', nested),
   ...carriers((t) => `{text: "Pick", value: ${t}}`, "step", '"bad"', valued),
@@ -47,7 +47,7 @@ export const recorded = {
     ],
   ],
   sources: 73,
-  sha256: "d44270000a4c9ff55469425eb96c45c2a6b8687ba8d30f67b763d19bbee28a37",
+  sha256: "664e0d4949a9a84bf2c784bd57bc94dc8c342e0b73f8eaa3554772f075b9874b",
   dropped: [
     [
       "41dc44da92ee9a940d21f1baf0be7449056726593bfbdc134af9291f6b08106c",

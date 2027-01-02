@@ -32,9 +32,9 @@ test("a list's '+' mixes element types as a literal does, with the current check
     `'${operator}' would mix ${kinds}. A list holds one type. To allow both, ${fix}.`;
   const integerString = "a whole number (integer) and text (string)";
   // (at the declaration whose start value the joined list is; else in words)
-  const typed = (type = "list[integer | string]"): string =>
+  const typed = (type = "(integer | string)[]"): string =>
     `put the type of the list before '=' in the declaration, as in ': ${type}'`;
-  const inWords = (type = "list[integer | string]"): string =>
+  const inWords = (type = "(integer | string)[]"): string =>
     `declare the list with the type '${type}'`;
   for (const [source, expected] of [
     [
@@ -57,7 +57,7 @@ test("a list's '+' mixes element types as a literal does, with the current check
     ],
     [
       'let left = {items: [true]}\nlet right = {items: ["x"]}\nlet both = left.items + right.items\nsay both.length\nexit',
-      `TSV044 [65,89) ${mix("+", "true or false (boolean) and text (string)", typed("list[boolean | string]"))}`,
+      `TSV044 [65,89) ${mix("+", "true or false (boolean) and text (string)", typed("(boolean | string)[]"))}`,
     ],
     [
       'function f(xs = [1]) {\n  return xs + ["x"]\n}\nsay f().length\nexit',
@@ -65,12 +65,12 @@ test("a list's '+' mixes element types as a literal does, with the current check
     ],
     [
       'function f(xs = [1] + ["x"]) {\n  say xs.length\n}\nf()\nexit',
-      `TSV044 [16,27) ${mix("+", integerString, "declare the parameter as 'xs: list[integer | string] = [1] + [\"x\"]'")}`,
+      `TSV044 [16,27) ${mix("+", integerString, "declare the parameter as 'xs: (integer | string)[] = [1] + [\"x\"]'")}`,
     ],
     ['global gs = [1] + ["x"]\nexit', `TSV044 [12,23) ${mix("+", integerString, typed())}`],
     [
       'let xs = [[1]]\nlet more = xs + [["x"]]\nsay more.length\nexit',
-      `TSV044 [26,38) ${mix("+", "a list (list[integer]) and a list (list[string])", typed("list[list[integer | string]]"))}`,
+      `TSV044 [26,38) ${mix("+", "a list (integer[]) and a list (string[])", typed("(integer | string)[][]"))}`,
     ],
     [
       'let c = [{n: 1}] + [{n: "x"}]\nsay c.length\nexit',
@@ -84,7 +84,7 @@ test("a list's '+' mixes element types as a literal does, with the current check
       'let both = [1, hostValue] + ["x"] + [2]\nexit',
       [
         `TSV044 [11,33) ${mix("+", integerString, typed())}`,
-        "TSV041 [15,24) 'both' holds whole numbers (list[integer]) since line 1, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a whole number (integer) first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
+        "TSV041 [15,24) 'both' holds whole numbers (integer[]) since line 1, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that 'hostValue' is a whole number (integer) first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
       ],
     ],
     ['let xs = [1] + ([2] + ["x"])\nexit', `TSV044 [16,27) ${mix("+", integerString, typed())}`],
@@ -92,7 +92,7 @@ test("a list's '+' mixes element types as a literal does, with the current check
     // on its own
     [
       'let both = [1, 1.5] + ["x"]\nexit',
-      `TSV044 [11,27) ${mix("+", "a number and text (string)", typed("list[number | string]"))}`,
+      `TSV044 [11,27) ${mix("+", "a number and text (string)", typed("(number | string)[]"))}`,
     ],
     [
       'let ys = [1]\nlet both = [1] + (ys + ["x"])\nexit',
@@ -101,39 +101,39 @@ test("a list's '+' mixes element types as a literal does, with the current check
     // null elements decide nothing, but each side's sentence and the union the fix writes hold them (#1310)
     [
       'let xs = [1, null]\nlet both = xs + ["x"]\nexit',
-      `TSV044 [30,40) ${mix("+", "a whole number (integer) or null and text (string)", typed("list[integer | string | null]"))}`,
+      `TSV044 [30,40) ${mix("+", "a whole number (integer) or null and text (string)", typed("(integer | string | null)[]"))}`,
     ],
     [
       'let xs = [1]\nlet both = xs + ["x", null]\nexit',
-      `TSV044 [24,40) ${mix("+", "a whole number (integer) and text (string) or null", typed("list[integer | string | null]"))}`,
+      `TSV044 [24,40) ${mix("+", "a whole number (integer) and text (string) or null", typed("(integer | string | null)[]"))}`,
     ],
     // a function's written result decides as a variable's written type does (#1310)
     [
-      'function make: list[integer | boolean] {\n  return [1]\n}\nlet both = make() + ["x"]\nexit',
-      `TSV044 [67,81) ${mix("+", "a whole number (integer) or true or false (boolean) and text (string)", typed("list[integer | boolean | string]"))}`,
+      'function make: (integer | boolean)[] {\n  return [1]\n}\nlet both = make() + ["x"]\nexit',
+      `TSV044 [65,79) ${mix("+", "a whole number (integer) or true or false (boolean) and text (string)", typed("(integer | boolean | string)[]"))}`,
     ],
     // a run of joins has one element type, whole numbers beside numbers numbers
     [
       'say ([1] + [1.5] + ["x"]).length\nexit',
-      `TSV044 [5,24) ${mix("+", "a number and text (string)", inWords("list[number | string]"))}`,
+      `TSV044 [5,24) ${mix("+", "a number and text (string)", inWords("(number | string)[]"))}`,
     ],
     // an operand reaching an earlier join takes its composed type: beside a part holding only `null`, which decides
     // nothing but keeps its `null` (#1310)
     [
       "let s = [[null], ([1] + [2])][0] + [true]\nexit",
-      `TSV044 [8,41) ${mix("+", "a whole number (integer) or null and true or false (boolean)", typed("list[integer | boolean | null]"))}`,
+      `TSV044 [8,41) ${mix("+", "a whole number (integer) or null and true or false (boolean)", typed("(integer | boolean | null)[]"))}`,
     ],
     ["let xs = [1]\nlet b = [1.5]\nsay (xs + b).length\nexit", null],
     ['let xs = []\nlet more = xs + ["x"]\nsay more.length\nexit', null],
     ["let xs = [1]\nlet more = xs + []\nsay more.length\nexit", null],
     ["let xs = [1]\nlet more = xs + [null]\nsay more.length\nexit", null],
-    ['let xs: list[integer | string] = [1]\nlet both = xs + ["x"]\nsay both.length\nexit', null],
+    ['let xs: (integer | string)[] = [1]\nlet both = xs + ["x"]\nsay both.length\nexit', null],
     [
-      'let xs: list[list[integer | string]] = [[1]]\nlet more = xs + [["x"]]\nsay more.length\nexit',
+      'let xs: (integer | string)[][] = [[1]]\nlet more = xs + [["x"]]\nsay more.length\nexit',
       null,
     ],
-    ['let ys: list[integer | string] = ["x"]\nlet both = [1] + ys\nsay both.length\nexit', null],
-    ['let xs = [1]\nlet both: list[integer | string] = xs + ["x"]\nsay both.length\nexit', null],
+    ['let ys: (integer | string)[] = ["x"]\nlet both = [1] + ys\nsay both.length\nexit', null],
+    ['let xs = [1]\nlet both: (integer | string)[] = xs + ["x"]\nsay both.length\nexit', null],
   ] as const)
     assert.deepEqual(
       sited(source),
@@ -176,11 +176,11 @@ test("a list join answers the same inline as kept in a variable (#1272)", () => 
     (join: string, beside: string) => `let result = [2] + (${beside} + ${join})\nsay result.length`,
     (join: string, beside: string) => `say "\${(${join} + ${beside}).length}"`,
   ];
-  const show = "function show(xs: list[integer | string]) {\n  say xs.length\n}\n";
+  const show = "function show(xs: (integer | string)[]) {\n  say xs.length\n}\n";
   const declarations = {
     none: ["", ""],
-    alike: [": list[integer | string]", ": list[integer | string]"],
-    overlapping: [": list[integer | string]", ": list[integer | boolean]"],
+    alike: [": (integer | string)[]", ": (integer | string)[]"],
+    overlapping: [": (integer | string)[]", ": (integer | boolean)[]"],
   };
   for (const [declared, [typed, other]] of Object.entries(declarations))
     for (const beside of ['["b"]', "[true]"])
@@ -211,16 +211,16 @@ test("a list join answers the same inline as kept in a variable (#1272)", () => 
 
 const domains = [
   ["concrete", 1, "let d = [1]"],
-  ["nullable", 1, "let d: list[integer?] = [1]"],
-  ["union", 1, "let d: list[integer | string] = [1]"],
+  ["nullable", 1, "let d: integer?[] = [1]"],
+  ["union", 1, "let d: (integer | string)[] = [1]"],
   ["open", 1, "let d: list = [1]"],
-  ["null", 1, "let d: list[null] = [null]"],
+  ["null", 1, "let d: null[] = [null]"],
   ["two-concrete", 2, "let d = [[1]]"],
-  ["two-open", 2, "let d: list[list] = [[1]]"],
-  ["two-open-empty", 2, "let d: list[list] = []"],
-  ["two-null", 2, "let d: list[list[null]] = [[null]]"],
+  ["two-open", 2, "let d: list[] = [[1]]"],
+  ["two-open-empty", 2, "let d: list[] = []"],
+  ["two-null", 2, "let d: null[][] = [[null]]"],
 ] as const;
-// (whole numbers, text, `null`, and `w`, a written `list[integer]`: before, after or beside the domain's operand)
+// (whole numbers, text, `null`, and `w`, a written `integer[]`: before, after or beside the domain's operand)
 const neighbours = { I: "2", S: '"tail"', N: "null", W: "w" } as const;
 const positions = [
   ["left", "X", (j: string) => j],
@@ -241,15 +241,15 @@ const pairs = [
 /**
  * long-comment -- how an open or null-only domain decides a join, cited to ADR 0021 and V30, which the rows cannot show
  * #1272 (#1310, ADR 0021 1.3, V30 §13 and §16, `joinedDomain`): an operand's element
- * domain decides a join as it decides a variable holding the join. An open one (`list`, `list[list]` with or without an
+ * domain decides a join as it decides a variable holding the join. An open one (`list`, `list[]` with or without an
  * element yet) leaves the join open there and below, whatever decided before or after it, a written type included, so
- * nothing beside it errs and a variable holding the join takes any element; one that holds only `null` (`list[null]`,
- * `list[list[null]]`) decides nothing and makes the joined list optional, so a join errs only where its other operands
+ * nothing beside it errs and a variable holding the join takes any element; one that holds only `null` (`null[]`,
+ * `null[][]`) decides nothing and makes the joined list optional, so a join errs only where its other operands
  * conflict, and a variable holding it takes `null`; a strict written destination stays strict. Each domain (beside a
  * concrete, a nullable written, a written union and a two-level one) as either operand of a join, alone or nested in
- * either operand of another, beside whole numbers, text, `null` or a written `list[integer]` before or after it; a
- * binding, a copy, a call with a written result, and a call returning it inferred (inline only, #1393); inline as kept,
- * both orders, the sharing on and off.
+ * either operand of another, beside whole numbers, text, `null` or a written `integer[]` before or after it; a binding,
+ * a copy, a call with a written result, and a call returning it inferred (inline only, #1393); inline as kept, both
+ * orders, the sharing on and off.
  */
 test("an open or null-only operand proves no conflict in a list join, inline as kept (#1272)", () => {
   let checked = 0;
@@ -262,7 +262,7 @@ test("an open or null-only operand proves no conflict in a list join, inline as 
         ["copy", "let c = d\n", "c"],
         [
           "written call",
-          `function make: ${domain === "open" ? "list" : "list[null]"} {\n  return d\n}\n`,
+          `function make: ${domain === "open" ? "list" : "null[]"} {\n  return d\n}\n`,
           "make()",
         ],
       );
@@ -286,7 +286,7 @@ test("an open or null-only operand proves no conflict in a list join, inline as 
           const [X, Y] = [wrap(neighbours[x]), wrap(neighbours[y])];
           const inner = position.startsWith("left") ? `${d} + ${X}` : `${X} + ${d}`;
           const result = (join: string) => outer(join).replace("Y", Y);
-          const start = `let w: ${"list[".repeat(depth)}integer${"]".repeat(depth)} = ${wrap("7")}\n${declaration}\n${extra}`;
+          const start = `let w: integer${"[]".repeat(depth)} = ${wrap("7")}\n${declaration}\n${extra}`;
           const nested = uses === "XY";
           const name = `${domain} ${form} ${position}: ${result(`(${inner})`)}`;
           const inlineSource = `${start}let result = ${nested ? result(`(${inner})`) : inner}\nsay result.length\nexit\n`;
@@ -331,10 +331,10 @@ test("an open or null-only operand proves no conflict in a list join, inline as 
         }
   }
   assert.ok(checked > 150, `${checked} joins`);
-  // a strict written destination stays strict: a `+=` or a store back into a written `list[null]` errs
+  // a strict written destination stays strict: a `+=` or a store back into a written `null[]` errs
   for (const store of ["d += [1]", "d = d + [1]"])
     assert.deepEqual(
-      joinAnswers(`let d: list[null] = [null]\n${store}\nsay d.length\nexit\n`),
+      joinAnswers(`let d: null[] = [null]\n${store}\nsay d.length\nexit\n`),
       [`TSV044 ${JSON.stringify([["null"], ["integer"]])}`],
       store,
     );
@@ -361,10 +361,10 @@ test("an open or null-only operand proves no conflict in a list join, inline as 
     for (const join of ["make() + [2]", "[2] + make()"])
       for (const [result, element, expected] of [
         ["list", '"tail"', []],
-        ["list[integer | string]", '"tail"', []],
-        ["list[integer | string]", "true", ["E TSV041"]],
+        ["(integer | string)[]", '"tail"', []],
+        ["(integer | string)[]", "true", ["E TSV041"]],
         // (a `null` widens the copied elements to optional, V30 §12)
-        ["list[integer | string]", "null", []],
+        ["(integer | string)[]", "null", []],
       ] as const) {
         const source = `function make: ${result} {\n  return [1]\n}\nlet o = ${contain(join)}\no${read}.add(${element})\nsay o${read}.length\nexit\n`;
         assert.deepEqual(reported(source), expected, source);

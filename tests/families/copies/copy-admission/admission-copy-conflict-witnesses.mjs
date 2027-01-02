@@ -41,19 +41,19 @@ export const cases = [
   ],
   [
     "own-g2::nullable-leaf.tease",
-    'let typed:list[list[integer?]]=[]\nlet out=typed\nout=typed\nout=[[null],[2]]\nout=[["x"]]\nexit\n',
+    'let typed:integer?[][]=[]\nlet out=typed\nout=typed\nout=[[null],[2]]\nout=[["x"]]\nexit\n',
   ],
   [
     "own-g2::open-element.tease",
-    'let typed:list[list]=[]\nlet out=typed\nout=typed\nout=[[1]]\nout=[["x"]]\nlet deep:list[list[list[integer]]]=[]\nlet copy=deep\ncopy=deep\ncopy=[[["y"]]]\nexit\n',
+    'let typed:list[]=[]\nlet out=typed\nout=typed\nout=[[1]]\nout=[["x"]]\nlet deep:integer[][][]=[]\nlet copy=deep\ncopy=deep\ncopy=[[["y"]]]\nexit\n',
   ],
   [
     "own-g2::optional-middle.tease",
-    'let typed:list[list[list[integer]?]]=[]\nlet out=typed\nout=typed\nout=[[null]]\nout=[[["x"]]]\nexit\n',
+    'let typed:integer[]?[][]=[]\nlet out=typed\nout=typed\nout=[[null]]\nout=[[["x"]]]\nexit\n',
   ],
   [
     "own-g2::union-element.tease",
-    'let typed:list[list[integer | string]]=[]\nlet out=typed\nout=typed\nout=[["two"]]\nout=[[true]]\nexit\n',
+    'let typed:(integer | string)[][]=[]\nlet out=typed\nout=typed\nout=[["two"]]\nout=[[true]]\nexit\n',
   ],
   [
     "own-g4::preset-chain-joined.tease",
@@ -168,22 +168,22 @@ export const cases = [
   ],
   [
     "g2/nullable-leaf.tease",
-    'let typed:list[list[integer?]]=[]\nlet out=typed\nout=typed\nout=[[null],[2]]\nout=[["x"]]\nexit\n',
+    'let typed:integer?[][]=[]\nlet out=typed\nout=typed\nout=[[null],[2]]\nout=[["x"]]\nexit\n',
     ["hostValue"],
   ],
   [
     "g2/open-element.tease",
-    'let typed:list[list]=[]\nlet out=typed\nout=typed\nout=[[1]]\nout=[["x"]]\nlet deep:list[list[list[integer]]]=[]\nlet copy=deep\ncopy=deep\ncopy=[[["y"]]]\nexit\n',
+    'let typed:list[]=[]\nlet out=typed\nout=typed\nout=[[1]]\nout=[["x"]]\nlet deep:integer[][][]=[]\nlet copy=deep\ncopy=deep\ncopy=[[["y"]]]\nexit\n',
     ["hostValue"],
   ],
   [
     "g2/optional-middle.tease",
-    'let typed:list[list[list[integer]?]]=[]\nlet out=typed\nout=typed\nout=[[null]]\nout=[[["x"]]]\nexit\n',
+    'let typed:integer[]?[][]=[]\nlet out=typed\nout=typed\nout=[[null]]\nout=[[["x"]]]\nexit\n',
     ["hostValue"],
   ],
   [
     "g2/union-element.tease",
-    'let typed:list[list[integer | string]]=[]\nlet out=typed\nout=typed\nout=[["two"]]\nout=[[true]]\nexit\n',
+    'let typed:(integer | string)[][]=[]\nlet out=typed\nout=typed\nout=[["two"]]\nout=[[true]]\nexit\n',
     ["hostValue"],
   ],
   [
@@ -229,5 +229,5 @@ export const recorded = {
     ],
   ],
   sources: 46,
-  sha256: "b7bed6e3dff1340bf97eb0f123d7d8134398033270f8e793866a19327d885044",
+  sha256: "321734ecfd4428c0e53ee71ffcecd08e74f42c5822a703cf5230dad867858890",
 };

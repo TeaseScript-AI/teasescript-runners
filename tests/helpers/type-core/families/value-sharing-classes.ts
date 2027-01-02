@@ -237,7 +237,7 @@ export const VALUE_SHARING_CLASS_ROWS = [
     "class: adds of records into a written list",
     "let raw = hostValue",
     "let root = {f0: [1, raw][1], f1: [1, raw][1]}",
-    "let ys: list[object] = []",
+    "let ys: object[] = []",
     "ys.add({g: root})",
     "ys.add({g: root})",
     "ys.add({g: root})",

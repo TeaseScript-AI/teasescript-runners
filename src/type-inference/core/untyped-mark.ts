@@ -7,10 +7,15 @@ import { spellsEveryPart, writtenOf } from "./contract/terms.js";
 import type { Item } from "./items.js";
 
 /**
- * The items a read of `place` at `path` (asked only where a mark may stop) gives: marked where they come from a
- * parameter without a written type (V30 §18) or one whose type leaves a part open (`spellsEveryPart`). The mark stops
- * as far as a written type spells the path (`permittedAt`, ADR 0021 1.3), since that place keeps its check:
- * `list[integer]` spells its elements; a bare `object`, `list` or `dict` spells none of what it holds.
+ * The items a read of `place` at `path` (asked only where a mark may stop) gives, marked or not: an item read from a
+ * parameter without a written type depends on it (V30 §18), so it is marked, and so is one read from a parameter whose
+ * written type leaves a part open (`object`'s members, `list`'s elements), which its transfers answer as a whole
+ * (`spellsEveryPart`); the mark stops as far as a written type
+ * spells the path, of a variable, a parameter or a result, whose place holds that type with its check kept, never the
+ * parameter's own value. How far a
+ * written type spells a path is `permittedAt`'s answer, the one a list join's bound reads (ADR 0021 1.3): `integer[]`
+ * spells its elements; `object`, `list` and `dict` without written members or elements spell none, so a member read
+ * below them keeps the mark.
  */
 export function placeMarked(
   place: PlaceKind | undefined,

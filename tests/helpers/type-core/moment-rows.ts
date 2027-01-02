@@ -846,25 +846,20 @@ exit`,
 
 /** The collections whose failed test takes no kind away: each as written, a value, and the type tested. */
 const COLLECTIONS = [
-  { written: "list[integer | string]", value: `["a"]`, tested: "list[integer]", kind: "list" },
-  { written: "set[integer | string]", value: `set["a"]`, tested: "set[integer]", kind: "set" },
+  { written: "(integer | string)[]", value: `["a"]`, tested: "integer[]", kind: "list" },
+  { written: "(integer | string) set", value: `set["a"]`, tested: "integer set", kind: "set" },
+  { written: "(integer | string)[][]", value: `[["a"]]`, tested: "integer[][]", kind: "list" },
   {
-    written: "list[list[integer | string]]",
-    value: `[["a"]]`,
-    tested: "list[list[integer]]",
-    kind: "list",
-  },
-  {
-    written: "list[integer] | list[string]",
+    written: "integer[] | string[]",
     value: `["a"]`,
-    tested: "list[integer]",
+    tested: "integer[]",
     kind: "list",
     closed: true,
   },
   {
-    written: "dict[string, integer | string]",
+    written: "(integer | string) dict",
     value: `dict{ a: "a" }`,
-    tested: "dict[string, integer]",
+    tested: "integer dict",
     kind: "dict",
     read: true,
   },
@@ -905,10 +900,10 @@ exit`,
     got: { got: kind },
   })),
   ...[
-    ["list[integer | string]", `[1, "a"]`, "list[integer] | list[string]", "list"],
-    ["list[string]", `["a"]`, "list[integer] | set[string]", "list"],
-    ["list[list[string]]", `[["a"]]`, "list[list[integer] | set[string]]", "list"],
-    ["dict[string, string]", `dict{ a: "a" }`, "dict[string, integer] | list", "dict"],
+    ["(integer | string)[]", `[1, "a"]`, "integer[] | string[]", "list"],
+    ["string[]", `["a"]`, "integer[] | string set", "list"],
+    ["string[][]", `[["a"]]`, "(integer[] | string set)[]", "list"],
+    ["string dict", `dict{ a: "a" }`, "integer dict | list", "dict"],
   ].map(([written, value, tested, kind]) => ({
     claim: `what fails to be of one of several collection types may still be a collection: ${tested!}`,
     script: `let xs: ${written!} = ${value!}
@@ -950,7 +945,7 @@ exit`,
   },
   {
     claim: "a test under a key found when the script runs shows nothing of the others",
-    script: `let xs: list[integer?] = [1, null]
+    script: `let xs: (integer?)[] = [1, null]
 let i = 0
 if xs[i] != null {
   let tested = xs[i]
@@ -1070,7 +1065,7 @@ exit`,
   },
   {
     claim: "a copied list and its source change apart (V30 §12)",
-    script: `let xs: list[integer | string] = [1]
+    script: `let xs: (integer | string)[] = [1]
 let ys = xs
 ys.add("a")
 let got = ys.last
@@ -1109,7 +1104,7 @@ if answer is string {
   size = answer.length
   up = answer.uppercase()
 }
-if answer is list[string] { first = answer[0] }
+if answer is string[] { first = answer[0] }
 let got = size
 let word = up
 let one = first
@@ -1148,7 +1143,7 @@ exit`,
   },
   {
     claim: "a loop's variable holds what its body stores in it",
-    script: `let scores: list[integer] = [3, 4]
+    script: `let scores: integer[] = [3, 4]
 for v in scores {
   let before = v
   v = v / 2
@@ -1184,7 +1179,7 @@ exit`,
   },
   {
     claim: "a path is read where it is used, after its key (V30 §5)",
-    script: `let rows: list[integer?] = [1, 2]
+    script: `let rows: (integer?)[] = [1, 2]
 timer async hidden 1 ms { rows[0] = null }
 function pick {
   wait 20 ms
@@ -1392,7 +1387,7 @@ exit`,
   {
     claim: "changing a value from outside leaves it from outside",
     script: `let xs = gift
-if xs is list[integer] {
+if xs is integer[] {
   xs.clear()
   let got = xs
 }
@@ -1493,7 +1488,7 @@ exit`,
     script: `let mine = ["a"]
 let all = mine.union(set["b"])
 let other = set["a"].union(mine)
-let maybe: list[string]? = null
+let maybe: string[]? = null
 function fill { maybe = ["a"] }
 function show {
   let both = maybe.union(["b"])

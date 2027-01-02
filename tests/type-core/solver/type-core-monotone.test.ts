@@ -318,7 +318,7 @@ regressionCase(
         source: [
           "let picked = []",
           "let marks = null",
-          "function emptyMarks(entries): list[integer]? {",
+          "function emptyMarks(entries): integer[]? {",
           "}",
           "function infoOf(id, which) {",
           "  if id == 0 {",

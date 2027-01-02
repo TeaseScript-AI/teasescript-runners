@@ -20,26 +20,25 @@ const naming = (parent, slot) => {
   return NAMES.has(key) || NAMED_IN.has(`${parent.kind}.${key}`);
 };
 
-/** A written type as its kinds: unions sorted and each member once, `list[T]`, `set[T]`, `dict[string, T]`, `T?`. */
+/** A written type as its kinds: unions sorted and each member once, `T[]`, `T set`, `T dict`, `T?`. */
 function shapeOf(type) {
   switch (type.kind) {
     case "namedType":
       return type.name;
     case "optionalType":
-      return type.value.kind === "unionType"
-        ? `(${shapeOf(type.value)})?`
-        : `${shapeOf(type.value)}?`;
+      return `${wrapped(type.value)}?`;
     case "listType":
-      return `list[${shapeOf(type.element)}]`;
+      return `${wrapped(type.element)}[]`;
     case "setType":
-      return `set[${shapeOf(type.element)}]`;
+      return `${wrapped(type.element)} set`;
     case "dictType":
-      return `dict[string, ${shapeOf(type.element)}]`;
+      return `${wrapped(type.element)} dict`;
     case "unionType":
       return [...new Set(type.members.map(shapeOf))].sort().join(" | ");
   }
   return `?${type.kind}`;
 }
+const wrapped = (type) => (type.kind === "unionType" ? `(${shapeOf(type)})` : shapeOf(type));
 const typeOf = (annotation) => (annotation === null ? null : shapeOf(annotation));
 
 /** The innermost of `functions` (`{ name, path, start, end }`) that holds `start` in `path`, else `null`. */

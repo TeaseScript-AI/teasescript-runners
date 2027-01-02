@@ -42,9 +42,9 @@ const DECLARED: Readonly<Record<string, string>> = {
   "integer?": "integer|null",
   string: "string",
   "string?": "string|null",
-  "list[string]": "list",
+  "string[]": "list",
   // (`capture`'s groups are the runtime's)
-  "list[string?]?": "nothing",
+  "string?[]?": "nothing",
 };
 
 test("every method that changes its receiver's elements has its effect in the core's categories", () => {

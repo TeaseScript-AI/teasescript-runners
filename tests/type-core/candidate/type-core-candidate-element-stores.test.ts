@@ -46,21 +46,21 @@ const ROWS: readonly Row[] = [
         start: 24,
         end: 27,
         sentence:
-          "'xs' holds whole numbers (list[integer]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
+          "'xs' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
       },
     ]),
   },
   {
     name: "E04 index store, written integer list takes a number",
-    source: "let xs: list[integer] = [1]\nxs[0] = 2.5\nsay xs.join()\nexit\n",
+    source: "let xs: integer[] = [1]\nxs[0] = 2.5\nsay xs.join()\nexit\n",
     candidate: answered([
       {
         severity: "error",
         code: "TSV041",
-        start: 36,
-        end: 39,
+        start: 32,
+        end: 35,
         sentence:
-          "'xs' holds whole numbers (list[integer]), so it cannot contain a number. Round the number with the floor, round or ceil function first.",
+          "'xs' holds whole numbers (integer[]), so it cannot contain a number. Round the number with the floor, round or ceil function first.",
       },
     ]),
   },
@@ -74,7 +74,7 @@ const ROWS: readonly Row[] = [
         start: 21,
         end: 30,
         sentence:
-          "'xs' holds whole numbers (list[integer]) since line 1, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check 'hostValue' first, as in 'if hostValue is integer { xs[0] = hostValue }'. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
+          "'xs' holds whole numbers (integer[]) since line 1, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check 'hostValue' first, as in 'if hostValue is integer { xs[0] = hostValue }'. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
       },
     ]),
     difference:
@@ -173,7 +173,7 @@ const ROWS: readonly Row[] = [
   },
   {
     name: "E21 index store, then whole read",
-    source: "let xs = [1, 2]\nxs[1] = 7\nlet ys: list[integer] = xs\nexit\n",
+    source: "let xs = [1, 2]\nxs[1] = 7\nlet ys: integer[] = xs\nexit\n",
     candidate: answered([]),
   },
   {
@@ -210,7 +210,7 @@ const ROWS: readonly Row[] = [
         start: 30,
         end: 33,
         sentence:
-          "'o.xs' holds whole numbers (list[integer]) since line 1, so it cannot contain text (string). To allow both, give 'o.xs' a first value of type 'list[integer | string]', such as a variable declared with that type.",
+          "'o.xs' holds whole numbers (integer[]) since line 1, so it cannot contain text (string). To allow both, give 'o.xs' a first value of type '(integer | string)[]', such as a variable declared with that type.",
       },
     ]),
   },
@@ -282,7 +282,7 @@ const ROWS: readonly Row[] = [
         start: 22,
         end: 31,
         sentence:
-          "'xs' holds whole numbers (list[integer]) since line 1, but 'hostValue' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first.",
+          "'xs' holds whole numbers (integer[]) since line 1, but 'hostValue' may be a number here. If it is, the Tease stops with an error at this line. Round the number with the floor, round or ceil function first.",
       },
       {
         severity: "warning",
@@ -311,7 +311,7 @@ const ROWS: readonly Row[] = [
         start: 29,
         end: 32,
         sentence:
-          "'b' holds whole numbers (list[integer]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
+          "'b' holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
       },
     ]),
   },
@@ -339,7 +339,7 @@ const ROWS: readonly Row[] = [
         start: 30,
         end: 33,
         sentence:
-          "'xs', declared on line 1, holds whole numbers (list[integer]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
+          "'xs', declared on line 1, holds whole numbers (integer[]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
       },
     ]),
   },

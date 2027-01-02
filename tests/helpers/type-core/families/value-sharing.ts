@@ -62,7 +62,7 @@ export const VALUE_SHARING_PROGRAMS: readonly {
     ],
     [
       "choice: a written list beside an unwritten one",
-      "let w: list[integer] = [1]",
+      "let w: integer[] = [1]",
       "let u = [1]",
       "u = [2.5]",
       'let box = askChoice {text: "a", value: w}, {text: "b", value: u}, {text: "c", value: w}',
@@ -335,7 +335,7 @@ export const VALUE_SHARING_PROGRAMS: readonly {
     ],
     [
       "get: gets of a written list",
-      "let w: list[integer] = [1]",
+      "let w: integer[] = [1]",
       "let box = [w.get(0, default: 1.5), w.get(0, default: 1.5), w.get(0, default: 1)]",
       "let n: integer = box[0]",
     ],
@@ -373,7 +373,7 @@ export const VALUE_SHARING_PROGRAMS: readonly {
     ],
     [
       "preset: loads landing in a written type",
-      "let ys: list[number] = []",
+      "let ys: number[] = []",
       'ys.add(load("k", default: 1))',
       'ys.add(load("k", default: 1))',
       'ys.add(load("k", default: 1))',

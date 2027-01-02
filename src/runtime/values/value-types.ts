@@ -33,7 +33,6 @@ import {
   isObject,
   isSet,
 } from "../../values/value-predicates.js";
-import { collectionTypeText } from "../../values/type-text.js";
 import { describeValue, VALUE_KIND_NAMES, VALUE_KINDS } from "../../values/value-kinds.js";
 import { ROUND_COUNT_FIX, ROUND_NUMBER_FIX } from "../../loop-rules.js";
 import type { FieldPath, FieldStep, JsonMisfit, MissingField } from "./expected-reading.js";
@@ -696,7 +695,7 @@ function unionMembers(type: TypePlan): Exclude<TypePlan, { kind: "union" }>[] {
   return members;
 }
 
-/** The type as an annotation writes it, such as `list[integer]` or `string?`, built without native recursion. */
+/** The type as an annotation writes it, such as `integer[]` or `string?`, built without native recursion. */
 function typeName(type: TypePlan): string {
   const frames: { readonly type: TypePlan; readonly names: string[] }[] = [{ type, names: [] }];
   let name = "";
@@ -730,7 +729,9 @@ function joinTypeName(type: TypePlan, names: readonly string[]): string {
     case "set":
     case "dict": {
       const element = names[0];
-      return element === undefined ? type.kind : collectionTypeText(type.kind, element);
+      if (element === undefined) return type.kind;
+      const written = element.includes(" | ") ? `(${element})` : element;
+      return type.kind === "list" ? `${written}[]` : `${written} ${type.kind}`;
     }
     case "union": {
       const nonNull = names.filter((_, index) => type.members[index]!.kind !== "null");

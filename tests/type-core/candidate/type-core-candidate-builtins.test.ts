@@ -586,7 +586,7 @@ const WITNESSES: readonly Witness[] = [
     hold: "argument",
   },
   {
-    source: "let n: list[integer] = hostValue\nlet r = toString(n)",
+    source: "let n: integer[] = hostValue\nlet r = toString(n)",
     // (#6358: a second warning at the same store)
     answer: ["warning TSV041 «hostValue»", "warning TSV041 «hostValue»", "error TSV043 «n»)"],
   },
@@ -655,7 +655,7 @@ const WITNESSES: readonly Witness[] = [
     answer: ["warning TSV041 «hostValue»", "error TSV043 «c»)"],
   },
   {
-    source: "let xs: list[number] = [2]\nlet r = round(2.5, decimals: xs.get(0, default: 3))",
+    source: "let xs: number[] = [2]\nlet r = round(2.5, decimals: xs.get(0, default: 3))",
     answer: ["error TSV043 «xs.get(0, default: 3)»"],
   },
   {

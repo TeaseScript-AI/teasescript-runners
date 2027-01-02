@@ -93,15 +93,15 @@ const generated = (() => {
     "integer",
     "integer?",
     "integer | string",
-    "list[integer] | list[string]",
+    "integer[] | string[]",
     "list",
     "object",
-    "set[integer]",
-    "dict[string, integer]",
+    "integer set",
+    "integer dict",
   ];
   for (term of terms) {
     for (depth of [2, 4]) {
-      ty = "list[".repeat(depth) + term + "]".repeat(depth);
+      ty = "(" + term + ")" + "[]".repeat(depth);
       fitting = "[".repeat(depth) + "1" + "]".repeat(depth);
       bad = "[".repeat(depth) + "true" + "]".repeat(depth);
       add(
@@ -124,8 +124,8 @@ repeat projected` +
     }
   }
   for (depth of [3, 5]) {
-    for (term of ["list[list[integer]?]", "list[integer | string]", "list[list]"]) {
-      ty = "list[".repeat(depth) + term + "]".repeat(depth);
+    for (term of ["integer[]?[]", "(integer | string)[]", "list[]"]) {
+      ty = "(" + term + ")" + "[]".repeat(depth);
       add(
         "g2-suffix-" + term + "-" + String(depth),
         `let typed:${ty}=[]
@@ -260,9 +260,8 @@ if flag {state=c${i}}`,
         "g2-alias-copy-" + ty,
         n,
         "let typed:" +
-          "list[".repeat(n) +
           ty +
-          "]".repeat(n) +
+          "[]".repeat(n) +
           "=[]\nlet alias=typed\nlet out=alias\n" +
           Array.from({ length: n - 0 }, (_, i) => i + 0)
             .map((_) => "out=alias")
@@ -321,10 +320,7 @@ const captured = [
     "g1-identity-inline-objects",
     "let out=[{inner:hostValue},{inner:hostValue},{inner:1}]\nrepeat out[0].inner {}\nexit\n",
   ],
-  [
-    "g1-identity-written-list",
-    "let out:list[integer]=[hostValue,hostValue]\nrepeat out[0] {}\nexit\n",
-  ],
+  ["g1-identity-written-list", "let out:integer[]=[hostValue,hostValue]\nrepeat out[0] {}\nexit\n"],
   [
     "g1-identity-two-paths",
     "let out={left:hostValue,right:hostValue}\nlet a:integer=out.left\nlet b:string=out.right\nexit\n",
@@ -376,5 +372,5 @@ export const recorded = {
     ],
   ],
   sources: 115,
-  sha256: "22a69002be376a8b8266976aac6aa7f758880313d21d668735029b91fbf1fb4b",
+  sha256: "08cc701d6dbf9cb2602f19b8fc3d0e57a9d994b3e63e178012805436a704c217",
 };

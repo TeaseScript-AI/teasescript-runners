@@ -21,7 +21,7 @@ const s10p2bAstraR2RetainedR1Cases = (() => {
     const positions = {
       store: "let sink: integer = source",
       assignment: "let sink: integer = 0\nsink = source",
-      add: "let sink: list[integer] = []\nsink.add(source)",
+      add: "let sink: integer[] = []\nsink.add(source)",
       argument: "accept(source)",
       return: "return source",
     };
@@ -84,12 +84,12 @@ const s10p2bAstraR2RetainedR1Cases = (() => {
     );
     add(
       "path/index-change",
-      "let xs: list[integer?] = [1, null]\nlet i = 0\nif xs[i] != null { i = 1\nlet sink: integer = xs[i] }",
+      "let xs: integer?[] = [1, null]\nlet i = 0\nif xs[i] != null { i = 1\nlet sink: integer = xs[i] }",
       "Index binding store invalidates path",
     );
     add(
       "path/reorder",
-      "let xs: list[integer?] = [1, null]\nif xs[0] != null { xs.reverse()\nlet sink: integer = xs[0] }",
+      "let xs: integer?[] = [1, null]\nif xs[0] != null { xs.reverse()\nlet sink: integer = xs[0] }",
       "Collection invalidation retains check",
     );
     add(
@@ -99,7 +99,7 @@ const s10p2bAstraR2RetainedR1Cases = (() => {
     );
     add(
       "path/positive-element",
-      "let xs = hostValue\nif xs is list[integer] { let sink: integer = xs[2] }",
+      "let xs = hostValue\nif xs is integer[] { let sink: integer = xs[2] }",
       "Element scope kinds only; empty obligation remains",
     );
     add(
@@ -340,5 +340,5 @@ export const recorded = {
     ),
   ],
   sources: 163,
-  sha256: "4833941ef98793e016f4855016bd794b1ededdbf3d21e94a636c5d3f77316965",
+  sha256: "9785898e7ac263769396afb7e3f2dd54c5d1e82f5922a06d47aebdb469a773aa",
 };

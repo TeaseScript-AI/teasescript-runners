@@ -1,7 +1,7 @@
 // The dict literal on the candidate route (#3911): keys in source order, a key that is not text, two identical literal
-// keys (V30 §40), and the written types `dict[string, T]`, `dict` alone and a union as a dict's value type (V30 §13).
-// Each row's pair, today's answer and the candidate's, is stated before either compiler runs: a generated row's by this
-// file's tables, a witness row's as written; it passes only as its pair in four modes.
+// keys (V30 §40), and the written types `T dict`, `dict` alone and a union as a dict's value type (V30 §13). Each row's
+// pair, today's answer and the candidate's, is stated before either compiler runs: a generated row's by this file's
+// tables, a witness row's as written; it passes only as its pair in four modes.
 
 import assert from "node:assert/strict";
 import baseTest from "node:test";
@@ -128,12 +128,12 @@ const KEY_KINDS: readonly {
   { key: "null", today: `${KEY} this is null.`, candidate: ["error", `${KEY} 'null' is null.`] },
   {
     key: "[1]",
-    today: `${KEY} this is a list (list[integer]).`,
+    today: `${KEY} this is a list (integer[]).`,
     candidate: ["error", `${KEY} '[1]' is a list.`],
   },
   {
     key: "dict{ b: 1 }",
-    today: `${KEY} this is a dict (dict[string, integer]).`,
+    today: `${KEY} this is a dict (integer dict).`,
     candidate: ["error", `${KEY} 'dict{ b: 1 }' is a dict.`],
   },
   {
@@ -253,139 +253,119 @@ const BOTH = (fix: string): string =>
 
 const FORMS: readonly Form[] = [
   {
-    type: "dict[string, integer]",
+    type: "integer dict",
     fit: "dict{ a: 1 }",
     misfit: 'dict{ a: "x" }',
     bad: '"x"',
     hosts: [dict({ a: 1 }), dict({ a: null })],
-    today: HOLDS("integer values (dict[string, integer])", TEXT, "dict[string, integer | string]"),
-    candidate: `'d' holds whole numbers (dict[string, integer]), so it cannot contain ${TEXT}. ${BOTH("dict[string, integer | string]")}`,
+    today: HOLDS("integer values (integer dict)", TEXT, "(integer | string) dict"),
+    candidate: `'d' holds whole numbers (integer dict), so it cannot contain ${TEXT}. ${BOTH("(integer | string) dict")}`,
   },
   {
-    type: "dict[string, integer?]",
+    type: "integer? dict",
     fit: "dict{ a: null }",
     misfit: 'dict{ a: "x" }',
     bad: '"x"',
     hosts: [dict({ a: null }), dict({ a: "x" })],
-    today: HOLDS(
-      "integer? values (dict[string, integer?])",
-      TEXT,
-      "dict[string, integer | string | null]",
-    ),
-    candidate: `'d' holds whole numbers or null (dict[string, integer?]), so it cannot contain ${TEXT}. ${BOTH("dict[string, integer | string | null]")}`,
+    today: HOLDS("integer? values (integer? dict)", TEXT, "(integer | string | null) dict"),
+    candidate: `'d' holds whole numbers or null (integer? dict), so it cannot contain ${TEXT}. ${BOTH("(integer | string | null) dict")}`,
   },
   {
-    type: "dict[string, integer]?",
+    type: "integer dict?",
     fit: "null",
     misfit: 'dict{ a: "x" }',
     bad: '"x"',
     hosts: [null, dict({ a: "x" })],
-    today: HOLDS("integer values (dict[string, integer])", TEXT, "dict[string, integer | string]?"),
-    candidate: `'d' holds whole numbers (dict[string, integer]), so it cannot contain ${TEXT}. ${BOTH("dict[string, integer | string]")}`,
+    today: HOLDS("integer values (integer dict)", TEXT, "(integer | string) dict?"),
+    candidate: `'d' holds whole numbers (integer dict), so it cannot contain ${TEXT}. ${BOTH("(integer | string) dict")}`,
   },
   {
-    type: "dict[string, list[integer]]",
+    type: "integer[] dict",
     fit: "dict{ a: [1] }",
     misfit: "dict{ a: 1 }",
     bad: "1",
     hosts: [dict({ a: list([1]) }), dict({ a: 1 })],
-    today: HOLDS(
-      "list[integer] values (dict[string, list[integer]])",
-      WHOLE,
-      "dict[string, list[integer] | integer]",
-    ),
+    today: HOLDS("integer[] values (integer[] dict)", WHOLE, "(integer[] | integer) dict"),
     candidate: ELEMENT("a list"),
   },
   {
-    type: "list[dict[string, integer]]",
+    type: "integer dict[]",
     fit: "[dict{ a: 1 }]",
     misfit: "[1]",
     bad: "1",
     hosts: [list([dict({ a: 1 })]), list([1])],
-    today: HOLDS(
-      "dict[string, integer] values (list[dict[string, integer]])",
-      WHOLE,
-      "list[dict[string, integer] | integer]",
-    ),
+    today: HOLDS("integer dict values (integer dict[])", WHOLE, "(integer dict | integer)[]"),
     candidate: ELEMENT("a dict"),
   },
   {
-    type: "dict[string, dict[string, integer]]",
+    type: "integer dict dict",
     fit: "dict{ a: dict{ b: 1 } }",
     misfit: "dict{ a: 1 }",
     bad: "1",
     hosts: [dict({ a: dict({ b: 1 }) }), dict({ a: 1 })],
-    today: HOLDS(
-      "dict[string, integer] values (dict[string, dict[string, integer]])",
-      WHOLE,
-      "dict[string, dict[string, integer] | integer]",
-    ),
+    today: HOLDS("integer dict values (integer dict dict)", WHOLE, "(integer dict | integer) dict"),
     candidate: ELEMENT("a dict"),
   },
   {
-    type: "dict[string, integer | string]",
+    type: "(integer | string) dict",
     fit: 'dict{ a: 1, b: "x" }',
     misfit: "dict{ a: true }",
     bad: "true",
     hosts: [dict({ a: 1, b: "x" }), dict({ a: true })],
     today: HOLDS(
-      "integer or string values (dict[string, integer | string])",
+      "integer or string values ((integer | string) dict)",
       BOOLEAN,
-      "dict[string, integer | string | boolean]",
+      "(integer | string | boolean) dict",
     ),
-    candidate: `'d' holds whole numbers or texts (dict[string, integer | string]), so it cannot contain ${BOOLEAN}. ${BOTH("dict[string, integer | string | boolean]")}`,
+    candidate: `'d' holds whole numbers or texts ((integer | string) dict), so it cannot contain ${BOOLEAN}. ${BOTH("(integer | string | boolean) dict")}`,
   },
   {
-    type: "dict[string, (integer | string)?]",
+    type: "(integer | string)? dict",
     fit: 'dict{ a: null, b: "x" }',
     misfit: "dict{ a: true }",
     bad: "true",
     hosts: [dict({ a: null, b: "x" }), dict({ a: true })],
     today: HOLDS(
-      "integer or string or null values (dict[string, integer | string | null])",
+      "integer or string or null values ((integer | string | null) dict)",
       BOOLEAN,
-      "dict[string, integer | string | boolean | null]",
+      "(integer | string | boolean | null) dict",
     ),
-    candidate: `'d' holds whole numbers, texts, or null (dict[string, integer | string | null]), so it cannot contain ${BOOLEAN}. ${BOTH("dict[string, integer | string | boolean | null]")}`,
+    candidate: `'d' holds whole numbers, texts, or null ((integer | string | null) dict), so it cannot contain ${BOOLEAN}. ${BOTH("(integer | string | boolean | null) dict")}`,
   },
   {
-    type: "dict[string, integer | string | boolean]",
+    type: "(integer | string | boolean) dict",
     fit: 'dict{ a: 1, b: "x", c: true }',
     misfit: "dict{ a: 2.5 }",
     bad: "2.5",
     hosts: [dict({ a: 1, b: "x", c: true }), dict({ a: 2.5 })],
     today: HOLDS(
-      "integer or string or boolean values (dict[string, integer | string | boolean])",
+      "integer or string or boolean values ((integer | string | boolean) dict)",
       "a number",
-      "dict[string, number | string | boolean]",
+      "(number | string | boolean) dict",
     ),
     candidate:
-      "'d' holds whole numbers, texts, or true or false values (dict[string, integer | string | boolean]), so it cannot contain a number. Round the number with the floor, round or ceil function first.",
+      "'d' holds whole numbers, texts, or true or false values ((integer | string | boolean) dict), so it cannot contain a number. Round the number with the floor, round or ceil function first.",
   },
   {
-    type: "dict[string, integer | string | null]",
+    type: "(integer | string | null) dict",
     fit: "dict{ a: null }",
     misfit: "dict{ a: true }",
     bad: "true",
     hosts: [dict({ a: null }), dict({ a: true })],
     today: HOLDS(
-      "integer or string or null values (dict[string, integer | string | null])",
+      "integer or string or null values ((integer | string | null) dict)",
       BOOLEAN,
-      "dict[string, integer | string | boolean | null]",
+      "(integer | string | boolean | null) dict",
     ),
-    candidate: `'d' holds whole numbers, texts, or null (dict[string, integer | string | null]), so it cannot contain ${BOOLEAN}. ${BOTH("dict[string, integer | string | boolean | null]")}`,
+    candidate: `'d' holds whole numbers, texts, or null ((integer | string | null) dict), so it cannot contain ${BOOLEAN}. ${BOTH("(integer | string | boolean | null) dict")}`,
   },
   {
-    type: "dict[string, list[integer] | null]",
+    type: "(integer[] | null) dict",
     fit: "dict{ a: [1], b: null }",
     misfit: "dict{ a: 1 }",
     bad: "1",
     hosts: [dict({ a: list([1]), b: null }), dict({ a: 1 })],
-    today: HOLDS(
-      "list[integer]? values (dict[string, list[integer]?])",
-      WHOLE,
-      "dict[string, list[integer] | integer | null]",
-    ),
+    today: HOLDS("integer[]? values (integer[]? dict)", WHOLE, "(integer[] | integer | null) dict"),
     candidate: ELEMENT("a list or null"),
   },
   {
@@ -395,7 +375,7 @@ const FORMS: readonly Form[] = [
     bad: "[1]",
     hosts: [dict({ a: 1, b: "x" }), list([1])],
     today:
-      "'d' is declared as dict, so it cannot start as a list (list[integer]). To allow both, put the type before '=' in the declaration, as in ': dict | list[integer]'.",
+      "'d' is declared as dict, so it cannot start as a list (integer[]). To allow both, put the type before '=' in the declaration, as in ': dict | integer[]'.",
     candidate:
       "'d' is declared as a dict, so it cannot take a list. Use a separate variable for a value of another type.",
   },
@@ -552,14 +532,14 @@ const WITNESSES: readonly Witnessed[] = [
   // in an arm narrowed to null; today's checker also warns of the test, the route that the arm never runs (#4934)
   {
     source:
-      'let xs: list[string]? = ["a"]\nif xs == null {\n  let k = dict{ "a": 1, [(xs otherwise ["b"]).get(0, default: "b")]: 2 }\n}\nsay "done"',
+      'let xs: string[]? = ["a"]\nif xs == null {\n  let k = dict{ "a": 1, [(xs otherwise ["b"]).get(0, default: "b")]: 2 }\n}\nsay "done"',
     named: ["today's always-false test"],
     today: [
       [
         "warning",
         "TSV046",
         "xs == null",
-        "'xs' holds a list (list[string]), never null, so this comparison is always false.",
+        "'xs' holds a list (string[]), never null, so this comparison is always false.",
       ],
     ],
     candidate: [
@@ -591,7 +571,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV041",
         '"x"',
-        "'d' holds integer values (dict[string, integer]), so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': dict[string, integer | string]'.",
+        "'d' holds integer values (integer dict), so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string) dict'.",
       ],
     ],
     candidate: [
@@ -599,7 +579,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV041",
         '"x"',
-        "'d' holds whole numbers (dict[string, integer]) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': dict[string, integer | string]'.",
+        "'d' holds whole numbers (integer dict) since line 1, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string) dict'.",
       ],
     ],
   },
@@ -612,7 +592,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV044",
         'dict{ a: 1, b: "x" }',
-        "This dict mixes a whole number (integer) and text (string). A dict holds one type. To keep both, declare a union type, as in 'let d: dict[string, integer | string] = ...'.",
+        "This dict mixes a whole number (integer) and text (string). A dict holds one type. To keep both, declare a union type, as in 'let d: (integer | string) dict = ...'.",
       ],
     ],
     candidate: [
@@ -620,7 +600,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV044",
         '"x"',
-        "This dict mixes a whole number (integer) and text (string). A dict holds one type. To allow both, put the type before '=' in the declaration, as in ': dict[string, integer | string]'.",
+        "This dict mixes a whole number (integer) and text (string). A dict holds one type. To allow both, put the type before '=' in the declaration, as in ': (integer | string) dict'.",
       ],
     ],
   },
@@ -633,7 +613,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV044",
         'dict{ a: 1, b: "x" }',
-        "This dict mixes a whole number (integer) and text (string). A dict holds one type. To keep both, declare a union type, as in 'let values: dict[string, integer | string] = ...'.",
+        "This dict mixes a whole number (integer) and text (string). A dict holds one type. To keep both, declare a union type, as in 'let values: (integer | string) dict = ...'.",
       ],
     ],
     candidate: [],
@@ -661,7 +641,7 @@ const WITNESSES: readonly Witnessed[] = [
   },
   // written union value read as integer
   {
-    source: 'let d: dict[string, integer | string] = dict{ a: 1 }\nlet n: integer = d["a"]',
+    source: 'let d: (integer | string) dict = dict{ a: 1 }\nlet n: integer = d["a"]',
     named: ["narrowed"],
     today: [
       [
@@ -682,7 +662,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV041",
         '"x"',
-        "'d' holds integer values (dict[string, integer]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': dict[string, integer | string]'.",
+        "'d' holds integer values (integer dict) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string) dict'.",
       ],
     ],
     candidate: [
@@ -690,7 +670,7 @@ const WITNESSES: readonly Witnessed[] = [
         "error",
         "TSV041",
         '"x"',
-        "'d' holds whole numbers (dict[string, integer]) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': dict[string, integer | string]'.",
+        "'d' holds whole numbers (integer dict) since line 2, so it cannot contain text (string). To allow both, put the type before '=' in the declaration, as in ': (integer | string) dict'.",
       ],
     ],
   },
@@ -725,7 +705,7 @@ const WITNESSES: readonly Witnessed[] = [
         "warning",
         "TSV041",
         "hostValue",
-        `'d' holds whole numbers (dict[string, integer]) since line 1, but 'hostValue' may be a value of another type here. ${STOPS} Check that 'hostValue' is a whole number (integer) first. ${OUTSIDE("hostValue")}`,
+        `'d' holds whole numbers (integer dict) since line 1, but 'hostValue' may be a value of another type here. ${STOPS} Check that 'hostValue' is a whole number (integer) first. ${OUTSIDE("hostValue")}`,
       ],
       [
         "warning",
@@ -742,9 +722,9 @@ const WITNESSES: readonly Witnessed[] = [
       ],
     ],
   },
-  // host into written dict[string, integer]
+  // host into written integer dict
   {
-    source: 'let d: dict[string, integer] = dict{ a: hostValue }\nsay d["a"]',
+    source: 'let d: integer dict = dict{ a: hostValue }\nsay d["a"]',
     named: ["warns"],
     today: [],
     candidate: [
@@ -752,7 +732,7 @@ const WITNESSES: readonly Witnessed[] = [
         "warning",
         "TSV041",
         "hostValue",
-        `'d' holds whole numbers (dict[string, integer]), but 'hostValue' may be a value of another type here. ${STOPS} Check that 'hostValue' is a whole number (integer) first. ${OUTSIDE("hostValue")}`,
+        `'d' holds whole numbers (integer dict), but 'hostValue' may be a value of another type here. ${STOPS} Check that 'hostValue' is a whole number (integer) first. ${OUTSIDE("hostValue")}`,
       ],
     ],
   },
@@ -767,13 +747,13 @@ const WITNESSES: readonly Witnessed[] = [
         "warning",
         "TSV041",
         " a: «hostValue» }\nd",
-        `'d' holds texts (dict[string, string]) because of line 2, but 'hostValue' may be a value of another type here. ${STOPS} Check that 'hostValue' is text (string) first.`,
+        `'d' holds texts (string dict) because of line 2, but 'hostValue' may be a value of another type here. ${STOPS} Check that 'hostValue' is text (string) first.`,
       ],
       [
         "warning",
         "TSV041",
         " a: «hostValue» }\ns",
-        `'d' holds texts (dict[string, string]) since line 2, but 'hostValue' may be a value of another type here. ${STOPS} Check 'hostValue' first, as in 'if hostValue is string { d = dict{ a: hostValue } }'. ${OUTSIDE("hostValue")}`,
+        `'d' holds texts (string dict) since line 2, but 'hostValue' may be a value of another type here. ${STOPS} Check 'hostValue' first, as in 'if hostValue is string { d = dict{ a: hostValue } }'. ${OUTSIDE("hostValue")}`,
       ],
     ],
     runs: [[2, ["2"], { fails: "TSR058", at: "let d = «dict{ a: hostValue }»" }]],
@@ -788,7 +768,7 @@ const WITNESSES: readonly Witnessed[] = [
         "warning",
         "TSV041",
         "hostValue",
-        `'d' holds texts (dict[string, string]) since line 1, but 'hostValue' may be a value of another type here. ${STOPS} Check 'hostValue' first, as in 'if hostValue is string { d = dict{ a: hostValue } }'. ${OUTSIDE("hostValue")}`,
+        `'d' holds texts (string dict) since line 1, but 'hostValue' may be a value of another type here. ${STOPS} Check 'hostValue' first, as in 'if hostValue is string { d = dict{ a: hostValue } }'. ${OUTSIDE("hostValue")}`,
       ],
     ],
   },
@@ -802,7 +782,7 @@ const WITNESSES: readonly Witnessed[] = [
         "warning",
         "TSV041",
         "dict{ a: d }",
-        `'e' holds texts (dict[string, string]) because of line 3, but 'dict{ a: d }' may be a value of another type here. ${STOPS} Keep the value in a new variable and check that every value of it is text (string) first.`,
+        `'e' holds texts (string dict) because of line 3, but 'dict{ a: d }' may be a value of another type here. ${STOPS} Keep the value in a new variable and check that every value of it is text (string) first.`,
       ],
     ],
     runs: [[2, ["x"], { fails: "TSR058", at: "dict{ a: d }" }]],
@@ -842,7 +822,7 @@ const WITNESSES: readonly Witnessed[] = [
         "warning",
         "TSV041",
         "hostValue",
-        `'d' holds texts (dict[string, string]) because of line 2, but 'hostValue' may be a value of another type here. ${STOPS} Check that 'hostValue' is text (string) first.`,
+        `'d' holds texts (string dict) because of line 2, but 'hostValue' may be a value of another type here. ${STOPS} Check that 'hostValue' is text (string) first.`,
       ],
     ],
     runs: [[2, ["2"], { fails: "TSR058", at: "dict{ a: hostValue }" }]],
@@ -858,7 +838,7 @@ const WITNESSES: readonly Witnessed[] = [
         "warning",
         "TSV041",
         "hostValue",
-        `'d' holds texts (dict[string, string]) because its values are copies of 'x', declared 'string' on line 1, but 'hostValue' may be a value of another type here. ${STOPS} Check 'hostValue' first, as in 'if hostValue is string { d = dict{ a: hostValue } }'. ${OUTSIDE("hostValue")}`,
+        `'d' holds texts (string dict) because its values are copies of 'x', declared 'string' on line 1, but 'hostValue' may be a value of another type here. ${STOPS} Check 'hostValue' first, as in 'if hostValue is string { d = dict{ a: hostValue } }'. ${OUTSIDE("hostValue")}`,
       ],
     ],
     runs: [[2, { fails: "TSR058", at: "dict{ a: hostValue }" }]],
@@ -888,13 +868,13 @@ const WITNESSES: readonly Witnessed[] = [
   },
   // written types the slice does not take: a union under a list, nested, of whole dicts or outside a dict
   {
-    source: "let d: dict[string, list[integer | string]] = dict{}",
+    source: "let d: (integer | string)[] dict = dict{}",
     named: ["refused union"],
     today: [],
     candidate: { refused: WRITTEN_TYPE, at: "integer | string" },
   },
   {
-    source: "let d: dict[string, integer | (string | boolean)] = dict{}",
+    source: "let d: (integer | (string | boolean)) dict = dict{}",
     named: ["nested union"],
     today: [],
     candidate: { refused: WRITTEN_TYPE, at: "string | boolean" },
@@ -920,14 +900,14 @@ const WITNESSES: readonly Witnessed[] = [
     ],
   },
   {
-    source: "let d: set[integer] = dict{}",
+    source: "let d: integer set = dict{}",
     named: ["words"],
     today: [
       [
         "error",
         "TSV041",
         "dict{}",
-        "'d' is declared as set[integer], so it cannot start as a dict. Use a separate variable for a value of another type.",
+        "'d' is declared as integer set, so it cannot start as a dict. Use a separate variable for a value of another type.",
       ],
     ],
     candidate: [
@@ -954,9 +934,9 @@ const PLAIN: readonly string[] = [
   // keys differing in case
   'let d = dict{ a: 1, A: 2 }\nsay d["A"]',
   // mix with written union
-  'let d: dict[string, integer | string] = dict{ a: 1, b: "x" }\nsay d["b"]',
+  'let d: (integer | string) dict = dict{ a: 1, b: "x" }\nsay d["b"]',
   // optional value type
-  'let d: dict[string, integer?] = dict{ a: 1, b: null }\nsay d["a"]',
+  'let d: integer? dict = dict{ a: 1, b: null }\nsay d["a"]',
   // dict of dicts
   'let d = dict{ a: dict{ b: 1 } }\nlet n: integer = d["a"]["b"]\nsay n',
   // dict of objects
@@ -966,11 +946,11 @@ const PLAIN: readonly string[] = [
   // untyped parameter
   'function f(d) { say d["a"] }\nf(dict{ a: 1 })',
   // written parameter fits
-  'function f(d: dict[string, integer]) { say d["a"] }\nf(dict{ a: 1 })',
+  'function f(d: integer dict) { say d["a"] }\nf(dict{ a: 1 })',
   // returned
   'function f { return dict{ a: 1 } }\nlet d = f()\nlet n: integer = d["a"]\nsay n',
   // result of written dict
-  'function f: dict[string, integer] { return dict{ a: 1 } }\nlet n: integer = f()["a"]\nsay n',
+  'function f: integer dict { return dict{ a: 1 } }\nlet n: integer = f()["a"]\nsay n',
   // list of dicts
   'let xs = [dict{ a: 1 }, dict{ b: 2 }]\nlet n: integer = xs[0]["a"]\nsay n',
   // a value in interpolation
@@ -1062,7 +1042,7 @@ function generatedRows(): Row[] {
 }
 
 /** The written type tried with every type test; the others with `is` alone. */
-const EVERY_TEST = "dict[string, integer]";
+const EVERY_TEST = "integer dict";
 
 test("each dict literal's and written dict type's answers are its row's pair, alike in the four modes", (t) => {
   const rows = [
@@ -1085,7 +1065,7 @@ test("each dict literal's and written dict type's answers are its row's pair, al
 
 test("a dict type nested to the slice's depth is refused at its deepest dict, one level less is taken", () => {
   const refusal = (levels: number) => {
-    const source = `let d: ${"dict[string, ".repeat(levels)}integer${"]".repeat(levels)} = dict{}\nexit\n`;
+    const source = `let d: integer${" dict".repeat(levels)} = dict{}\nexit\n`;
     const parsed = parse(source);
     assert.deepEqual(parsed.diagnostics, []);
     const outside = outsideSyntax(
@@ -1097,5 +1077,5 @@ test("a dict type nested to the slice's depth is refused at its deepest dict, on
       : [outside.what, source.slice(outside.span.start.offset, outside.span.end.offset)];
   };
   assert.equal(refusal(SLICE_DEPTH - 1), null);
-  assert.deepEqual(refusal(SLICE_DEPTH), [WRITTEN_TYPE, "dict[string, integer]"]);
+  assert.deepEqual(refusal(SLICE_DEPTH), [WRITTEN_TYPE, "integer dict"]);
 });

@@ -149,12 +149,12 @@ not follow can only under-offer, never offer an invalid form.
 
 **A type suggestion is a type at the type position.**
 
-**Rule.** A suggested type is proved as a form at the type position, so `list[integer | string]` must parse there. The
-message names the type ("declare it with the type 'list[integer | string]'"), never a whole declaration carrying the
+**Rule.** A suggested type is proved as a form at the type position, so `(integer | string)[]` must parse there. The
+message names the type ("declare it with the type '(integer | string)[]'"), never a whole declaration carrying the
 author's start value.
 
-**Reason.** V30 §13's example suggested, until #4795 made that union valid, `list[integer | string]` for
-`let h: integer | list[string] = 1`, but a declaration with that start value does not compile. The start value is the
+**Reason.** V30 §13's example suggested, until #4795 made that union valid, `(integer | string)[]` for
+`let h: integer | string[] = 1`, but a declaration with that start value does not compile. The start value is the
 author's own and keeps its own behaviour.
 
 **Source.** The lead's ruling on Codex round 5 of PR #1273 (#1268), 2026-10-28.
@@ -1627,7 +1627,7 @@ or a choice that returns a list (#3706); the forms whose element is per call (#6
 **Changed by [r4-507](admission.md#r4-507)** for a receiver that a removal gives: the analysis gives an added value of
 no known kind its warning at the add's own level.
 
-**Changed by [r4-508](#r4-508)** for a receiver stored from a call whose result is written `list[string]`: it passes the
+**Changed by [r4-508](#r4-508)** for a receiver stored from a call whose result is written `string[]`: it passes the
 receiver gate.
 
 **Changed by [r4-516](#r4-516)** for a name whose element the strict reading does not settle: it passes where its
@@ -1686,7 +1686,7 @@ analysis proves at the use that every value is an object whose `text:` holds onl
 place or not; a label its place's contract proves text plans without a warning; a label the route lifts without that
 proof, one only its route proves text included, plans with TSV078 and the form checks it as it opens.
 
-**Reason.** V30 §20 (`message: string`, `texts: list[string]`, a button's text, `outro:` text) and §41 (a list or set of
+**Reason.** V30 §20 (`message: string`, `texts: string[]`, a button's text, `outro:` text) and §41 (a list or set of
 tag names, by the owner's decision on #6307): the form rows took any shown value, wider than V30, and a run-time check
 alone would stop scripts the compiler admitted. One table keeps the compile error and the run's fault one predicate and
 one sentence; a tag list's own kinds are as before, and its wrong element gets that sentence. A label judged
@@ -1705,13 +1705,13 @@ warning `TSV078`.
 
 ### r4-508
 
-**An add plans past the receiver gate where its receiver is stored from a call whose result is written `list[string]`.**
+**An add plans past the receiver gate where its receiver is stored from a call whose result is written `string[]`.**
 
-**Changes [r4-499](#r4-499)** for a receiver stored from a call whose result is written `list[string]`: it passes the
+**Changes [r4-499](#r4-499)** for a receiver stored from a call whose result is written `string[]`: it passes the
 receiver gate.
 
 **Rule.** A receiver r4-499 refuses passes where each whole store of it, read as its author wrote it, is one of two:
-a call of a function whose result is written `list[string]`, at least one store; or a value the base proves a list of
+a call of a function whose result is written `string[]`, at least one store; or a value the base proves a list of
 text, an empty one included, with no function or method call anywhere in it (its parts as `expressionParts` lists
 them). A tag query such as `findImages(...)` is no such call: it is the base's own producer of a text list and passes.
 Its only changes are its own `add` and `addAll`, none of its writes stands in a block it registers, and at each add
@@ -1873,8 +1873,8 @@ written type with a position only `null` fills, for a type test alone.
 
 **Rule.** A type test (`x is null`, `x is not null`, `case is null`, `case is not null`) passes the screen where its
 written type holds only `null` as a whole: `null`, `null?`, or a union of such types. The analysis narrows by it as by
-`x == null` and `x != null` (V30 §13, §32). A test's type with such a position below its top (`list[null]`,
-`integer | list[null]`) and every declared place's type with such a position (a `let`'s, a global's, a parameter's, a
+`x == null` and `x != null` (V30 §13, §32). A test's type with such a position below its top (`null[]`,
+`integer | null[]`) and every declared place's type with such a position (a `let`'s, a global's, a parameter's, a
 result's) stay refused.
 
 **Reason.** V30 §13 tests a value against any type and names `x is not null` beside `x != null`. #2612's reason, that
@@ -2466,8 +2466,8 @@ of a built-in field through a speaker's name, `speaker` in a message, or a value
 speakers and nothing else but `null` (`receiverOf`). The read gives the join of what the
 field holds for each of those speakers, and owes no member check. V30 §37 names these types:
 
-- a term and a name list: "A term holds text and a name list is a `list[string]`, also before a copy of the player
-  profile gives them";
+- a term and a name list: "A term holds text and a name list is a `string[]`, also before a copy of the player profile
+  gives them";
 - `gender`: "`gender` holds text in the same way, since every value it gives a meaning to is text";
 - `alias`: "It is always text: a speaker without one reads `""`";
 - `displayName` where the speaker has none of its own: "the engine joins the non-empty `title`, `firstName`, and

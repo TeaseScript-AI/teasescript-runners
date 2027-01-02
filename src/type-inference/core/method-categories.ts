@@ -182,8 +182,8 @@ const TEXT_RESULTS: Readonly<
   "integer?": { kinds: ["integer", "null"] },
   string: { kinds: ["string"] },
   "string?": { kinds: ["string", "null"] },
-  "list[string]": { kinds: ["list"], element: { kinds: ["string"], mayHoldNone: true } },
-  "list[string?]?": undefined,
+  "string[]": { kinds: ["list"], element: { kinds: ["string"], mayHoldNone: true } },
+  "string?[]?": undefined,
 };
 
 /**

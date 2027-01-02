@@ -176,7 +176,7 @@ test("a default that waits runs only when the call needs it and resumes from eve
 
 test("an ask in a default asks only when the call needs it, and resumes from a save while it waits", async () => {
   const source = [
-    'let names: list[string] = load("names", default: [])',
+    'let names: string[] = load("names", default: [])',
     "let ages = dict{ sam: 3 }",
     'let name = names.get(0, default: askText "Your name?")',
     'let age = ages.get(name, default: askNumber "Your age?")',

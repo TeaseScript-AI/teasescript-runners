@@ -185,20 +185,20 @@ const WRITTEN_TYPES: readonly (readonly [string, TypePlan])[] = [
   ["list", listOf(null)],
   ["set", setOf(null)],
   ["dict", dictOf(null)],
-  ["list[integer]", listOf(integer)],
-  ["set[integer]", setOf(integer)],
-  ["dict[string, integer]", dictOf(integer)],
+  ["integer[]", listOf(integer)],
+  ["integer set", setOf(integer)],
+  ["integer dict", dictOf(integer)],
   ["integer?", unionOf(integer, nothing)],
-  ["list[integer]?", unionOf(listOf(integer), nothing)],
-  ["set[integer]?", unionOf(setOf(integer), nothing)],
-  ["dict[string, integer]?", unionOf(dictOf(integer), nothing)],
+  ["integer[]?", unionOf(listOf(integer), nothing)],
+  ["integer set?", unionOf(setOf(integer), nothing)],
+  ["integer dict?", unionOf(dictOf(integer), nothing)],
   ["integer | string", unionOf(integer, string)],
   ["(integer | string) | boolean", unionOf(integer, string, named("boolean"))],
-  ["list[integer | string]", listOf(unionOf(integer, string))],
-  ["set[integer | string]", setOf(unionOf(integer, string))],
-  ["dict[string, integer | string]", dictOf(unionOf(integer, string))],
-  ["list[integer?]", listOf(unionOf(integer, nothing))],
-  ["set[list[integer]]", setOf(listOf(integer))],
+  ["(integer | string)[]", listOf(unionOf(integer, string))],
+  ["(integer | string) set", setOf(unionOf(integer, string))],
+  ["(integer | string) dict", dictOf(unionOf(integer, string))],
+  ["integer?[]", listOf(unionOf(integer, nothing))],
+  ["integer[] set", setOf(listOf(integer))],
   ["(integer)", integer],
   ["integer | number", named("number")],
   ["integer | integer", integer],
@@ -304,7 +304,7 @@ test("a declared place's plan names its written type, the type its store check u
 
 test("plan validation rejects malformed place types", () => {
   const compiled = plan(
-    "global g: integer? = 1\nlet l: list[integer] = [1]\nfunction f(p: integer) {\n  return\n}\nf(1)\nexit",
+    "global g: integer? = 1\nlet l: integer[] = [1]\nfunction f(p: integer) {\n  return\n}\nf(1)\nexit",
   );
   const globalAt = compiled.instructions.findIndex((each) => each.kind === "declareGlobal");
   const letAt = compiled.instructions.findIndex((each) => each.kind === "declareBinding");

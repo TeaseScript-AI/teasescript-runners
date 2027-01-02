@@ -102,7 +102,7 @@ test("taking keys out, changing one of its values, and changing a copy add no ke
 test("a key that a call or a copy brings to a dict is not missed", () => {
   assert.deepEqual(
     found(
-      `${GAME}say look(game)\nsay look(dict{ "door": "red" })\nfunction look(g: dict[string, string]) { return g.contains("door") }`,
+      `${GAME}say look(game)\nsay look(dict{ "door": "red" })\nfunction look(g: string dict) { return g.contains("door") }`,
     ),
     [],
   );

@@ -433,7 +433,7 @@ function projectRecords(): FixtureRecord[] {
       'let z: integer = load "b", default: hostValue\nexit\n',
     ],
     [
-      'global g: integer? = 0\nglobal h: list[integer] = [1]\ngoto "part.tease"\n',
+      'global g: integer? = 0\nglobal h: integer[] = [1]\ngoto "part.tease"\n',
       'g = load "x", default: hostValue\ng = fromJson("3.5", default: 0)\nsay "${g}"\nh = hostValue\nexit\n',
     ],
   ];
@@ -1171,7 +1171,7 @@ const cases = [
     "null|{}",
   ],
   [
-    'let typed: list[object] = [{n: 1}]\nlet p = typed\np = hostValue\nsay "DONE"\nexit\n',
+    'let typed: object[] = [{n: 1}]\nlet p = typed\np = hostValue\nsay "DONE"\nexit\n',
     "store",
     "list<{}>",
   ],
@@ -1218,7 +1218,7 @@ const cases = [
     "{n: integer}",
   ],
   [
-    "let xs: list[number] = [fromJson(hostValue, default: 0, files: false)]\nsay xs[0]\nexit\n",
+    "let xs: number[] = [fromJson(hostValue, default: 0, files: false)]\nsay xs[0]\nexit\n",
     "expected",
     "number",
   ],
@@ -1251,7 +1251,7 @@ const cases = [
     "null|{a: {n: integer, ...}, xs: list<{m: number, ...}>, ...}",
   ],
   [
-    'let p: list[object] = fromJson(hostValue, default: [{n: 0}], files: false)\nsay "DONE"\nexit\n',
+    'let p: object[] = fromJson(hostValue, default: [{n: 0}], files: false)\nsay "DONE"\nexit\n',
     "expected",
     "list<{n: integer, ...}>",
   ],

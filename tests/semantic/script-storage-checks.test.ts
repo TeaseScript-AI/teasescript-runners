@@ -192,7 +192,7 @@ test("a written type shows that a key is no text, whatever a call brings (V30 §
     "function f(n: integer) { return load(n, default: 0) }\nlet v = f(1)\nexit",
     "function f(n: integer?) { return load(n, default: 0) }\nlet v = f(1)\nexit",
     "function f(n: integer) {\n  let key = n\n  return load(key, default: 0)\n}\nlet v = f(1)\nexit",
-    "function f(l: list[integer]) { return load(l[0], default: 0) }\nlet v = f([1])\nexit",
+    "function f(l: integer[]) { return load(l[0], default: 0) }\nlet v = f([1])\nexit",
     "function slot: integer { return 5 }\nlet v = load(slot(), default: 0)\nexit",
   ])
     assertKeyRefused(source, loadKeyMessage);

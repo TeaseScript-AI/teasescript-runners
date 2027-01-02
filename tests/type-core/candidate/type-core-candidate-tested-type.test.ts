@@ -178,7 +178,7 @@ test("a tested outside value gives a copy of it the tested type, so a later outs
     {
       // (a loop variable over a tested list is an element of the tested type, #3946's resolution)
       name: "a loop variable over a tested list",
-      source: "let a = w\nif a is list[string] { for k in a { k = v\nsay k } }\nexit\n",
+      source: "let a = w\nif a is string[] { for k in a { k = v\nsay k } }\nexit\n",
       runs: [
         { w: list("seed"), v: 2 },
         { w: list("seed"), v: "fit" },
@@ -239,7 +239,7 @@ test("a test of an identity call's result checks no path: it narrows, proves and
     ],
     [
       "an ordered comparison of an element read at the call",
-      `${id}let xs: list[number] = [2]\nlet i = 0\nif xs[id(i)] < 3 { repeat xs[i] { say 1 } }\nexit\n`,
+      `${id}let xs: number[] = [2]\nlet i = 0\nif xs[id(i)] < 3 { repeat xs[i] { say 1 } }\nexit\n`,
       ["TSV011 line 4"],
     ],
     [
@@ -352,7 +352,7 @@ test("a copy of a tested read of a place that inherits a written type takes the 
       // (the test decides before the union's member that admits its kind)
       name: "a tested element of a dict result with a union element type",
       source: tested(
-        "dict[string, number | string] { return dict{a: 9.0} }",
+        "(number | string) dict { return dict{a: 9.0} }",
         'let n = p["a"]\nn = v\nsay n',
         'p["a"] is integer',
       ),
@@ -364,20 +364,16 @@ test("a copy of a tested read of a place that inherits a written type takes the 
       // (one kind only: a test that leaves two decides no one kind, so the copy keeps both valid kinds)
       name: "a dict result tested to hold two kinds",
       source: tested(
-        'dict[string, number | string] { return dict{a: 9.0, b: "seed"} }',
+        '(number | string) dict { return dict{a: 9.0, b: "seed"} }',
         'let n = p\nn["a"] = v\nsay n["a"]\nsay n["b"]',
-        "p is dict[string, integer | string]",
+        "p is (integer | string) dict",
       ),
       runs: [{ v: 3 }],
       ends: ["said 3, seed"],
     },
     {
       name: "an element of a tested list result",
-      source: tested(
-        "list[number] { return [9.0] }",
-        "let n = p\nn = [v]\nsay n",
-        "p is list[integer]",
-      ),
+      source: tested("number[] { return [9.0] }", "let n = p\nn = [v]\nsay n", "p is integer[]"),
       runs,
       checks: ["5 list<integer>"],
       ends: ["failed TSR058 line 5", "said [3]"],
@@ -416,7 +412,7 @@ test("a copy of a tested read of a place that inherits a written type takes the 
     {
       name: "a copy of a written union dict tested whole",
       source:
-        'let p: dict[string, number | string] = dict{a: 9.0}\nif p is dict[string, integer] {\nlet n = p\nn["a"] = v\nsay n["a"]\n}\nexit\n',
+        'let p: (number | string) dict = dict{a: 9.0}\nif p is integer dict {\nlet n = p\nn["a"] = v\nsay n["a"]\n}\nexit\n',
       runs,
       checks: ["4 number|string"],
       ends: ["said 2.5", "said 3"],
@@ -463,7 +459,7 @@ test("a written type bounds a proof: its own check stays, and a test it makes al
     {
       // (round 1, F1: no run passes the ingress check with an object, so the arm's read is no compile error)
       name: "a test a written list type makes always false",
-      source: 'let s: list[string] = w\nif s is object {\n  say s[0]\n}\nsay "done"\nexit\n',
+      source: 'let s: string[] = w\nif s is object {\n  say s[0]\n}\nsay "done"\nexit\n',
       runs: [{ w: list("seed"), v: 2 }],
       checks: ["1 list<string>"],
       ends: ["said done"],
@@ -611,7 +607,7 @@ test("a store's check a test makes redundant is owed by no way in: a computed, h
     {
       store: "let xs = a otherwise",
       source: (value: string) =>
-        `let a = ${value}\nif a is list[string] {\nsay "p"\nlet xs = a otherwise ["x"]\nsay xs.join()\n}\nexit\n`,
+        `let a = ${value}\nif a is string[] {\nsay "p"\nlet xs = a otherwise ["x"]\nsay xs.join()\n}\nexit\n`,
       computed: '["t"]',
       fallback: '["d"]',
       good: list("t"),
@@ -716,7 +712,7 @@ test("a copy read out of a cycle of copies under a test of its part needs no che
   ];
   assert.deepEqual(failures(rows), []);
   // (V30 §12: `c` holds lists at `f`, and the store gives it the proved integer, so every run that reaches it fails)
-  assertIncompatible(`${ring("list[integer]=[1]")}exit\n`, 9);
+  assertIncompatible(`${ring("integer[]=[1]")}exit\n`, 9);
 });
 
 test("a whole copy whose tested member cannot fit the place a literal decided is an error at the copy (V30 §12, #3844)", () => {

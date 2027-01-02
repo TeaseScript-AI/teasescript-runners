@@ -232,7 +232,7 @@ test("a use that a flag skips in the first round still needs its null check", ()
 });
 
 test("a set operation's argument that may be null names the check", () => {
-  const maybe = "function others: list[integer]? {\n    return [2]\n}\nlet other = others()\n";
+  const maybe = "function others: integer[]? {\n    return [2]\n}\nlet other = others()\n";
   assert.deepEqual(errors(`${maybe}say [1].union(other)\nexit`), [["TSV043", "other"]]);
   assert.deepEqual(says(`${maybe}if other != null {\n    say [1].union(other)\n}\nexit`), [
     "[1, 2]",
@@ -242,16 +242,12 @@ test("a set operation's argument that may be null names the check", () => {
 test("on a union with a dict, contains and remove take a text key", () => {
   for (const method of ["contains", "remove"])
     assert.deepEqual(
-      errors(
-        `function f(value: list[string] | dict[string, integer]) {\n    say value.${method}(1)\n}\nexit`,
-      ),
+      errors(`function f(value: string[] | integer dict) {\n    say value.${method}(1)\n}\nexit`),
       [["TSV043", "1"]],
       method,
     );
   assert.deepEqual(
-    errors(
-      'function f(value: list[string] | dict[string, integer]) {\n    say value.contains("a")\n}\nexit',
-    ),
+    errors('function f(value: string[] | integer dict) {\n    say value.contains("a")\n}\nexit'),
     [],
   );
 });

@@ -107,11 +107,6 @@ is missing, in the words above, only where every line stands at the column of it
 error. So does a file with another error in the project, with a second `}` lost, without indentation, or with a line
 that goes on from the one above at another column, outside `(` and `[`.
 
-A collection's type in the earlier spelling, such as `integer[]`, hears the rule with fixed examples (#4762).
-`compileSource` and `compileProject` also write that type anew, as in `Write this type as 'list[integer]'.`, where it is
-the project's only error, holds no comment, is no value too, and the project compiles with it: today's type checker
-refuses some types in one place and takes them in another.
-
 A lost comma, or a `=` where `:` belongs, gets one error at the slip and none on a line below that is right (#1147).
 After an error the parser reads the file again with that one token repaired, and takes that reading only where it proves
 itself, as `readPastSlips` (`src/parser/slip-reading.ts`) says; elsewhere the errors stay as they were. In particular it

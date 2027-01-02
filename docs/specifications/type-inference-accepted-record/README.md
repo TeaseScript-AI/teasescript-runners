@@ -328,7 +328,7 @@ reviewer ("Codex r2's B1", "#1422 B1", "the owner's reviewer's F1") is a review 
 | [r4-509](admission.md#r4-509) | admission | A literal's cell is checked where it is built only where its receiving type is established at the cell's whole path. |
 | [r4-505](contract.md#r4-505) | contract | `askBooleans`' message, texts and cancel, `askForm`'s outro, submit and cancel, and a tag query's `all:`, `none:` and `any:` are judged by one table at compile time and, but for the message, when the script runs; a form button's label wherever it is written. |
 | [r4-506](admission.md#r4-506) | admission | A place that only a governed `otherwise` right types beside a written container's open part is open, as beside outside data. |
-| [r4-508](contract.md#r4-508) | contract | An add plans past the receiver gate where its receiver is stored from a call whose result is written `list[string]`. |
+| [r4-508](contract.md#r4-508) | contract | An add plans past the receiver gate where its receiver is stored from a call whose result is written `string[]`. |
 | [r4-512](admission.md#r4-512) | admission | A positional argument may carry a written union through a parameter whose uses only observe it. |
 | [r4-511](contract.md#r4-511) | contract | A function's end and each bare return are judged separately by the same branch facts as the plan. |
 | [r4-507](admission.md#r4-507) | admission | An add's own outside data at its own level, into a place no contribution decides, gets its check's warning. |

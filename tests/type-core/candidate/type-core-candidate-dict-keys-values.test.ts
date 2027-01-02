@@ -44,7 +44,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   },
   "a loop over a literal's values and its keys": {
     source:
-      "let d: dict[string, integer] = dict{ a: 1, bb: 2 }\nlet total = 0\nfor v in d.values {\ntotal = total + v\n}\nfor k in d.keys {\nsay k.length\n}\nsay total",
+      "let d: integer dict = dict{ a: 1, bb: 2 }\nlet total = 0\nfor v in d.values {\ntotal = total + v\n}\nfor k in d.keys {\nsay k.length\n}\nsay total",
     expect: { said: ["1", "2", "3"] },
   },
   "a nested value list is a copy (ADR 0014)": {
@@ -53,19 +53,19 @@ const ROWS: Readonly<Record<string, Row>> = {
   },
   // a written dict filled by outside data: checked where it enters, its lists read from the dict
   "a written dict filled by outside data": {
-    source: "let d: dict[string, integer] = hostValue\nsay d.values.first + 1\nsay d.keys.first",
+    source: "let d: integer dict = hostValue\nsay d.values.first + 1\nsay d.keys.first",
     expect: { said: ["4", "a"] },
     globals: { hostValue: dict({ a: 3 }) },
     quiet: "d.values.first",
   },
   "a written dict filled by outside data of another type stops where it enters": {
-    source: "let d: dict[string, integer] = hostValue\nsay d.values.first",
+    source: "let d: integer dict = hostValue\nsay d.values.first",
     expect: { fails: "TSR058", at: "hostValue" },
     globals: { hostValue: dict({ a: "x" }) },
   },
   // an empty dict: no element to select
   "an empty dict's values and keys": {
-    source: "let d: dict[string, integer] = dict{}\nsay d.values.length\nsay d.keys.first",
+    source: "let d: integer dict = dict{}\nsay d.values.length\nsay d.keys.first",
     expect: { said: ["0"], fails: "TSR018", at: "d.keys.first" },
   },
   // a bare dict's value at an integer place, from outside and from storage: checked there
@@ -90,20 +90,20 @@ const ROWS: Readonly<Record<string, Row>> = {
     expect: { error: "TSV041", at: "5" },
   },
   // (the list copies the values, not their strictness: V30 §12, #4262)
-  "a number into a list of a dict[string, integer]'s values": {
-    source: "let d: dict[string, integer] = dict{ a: 1 }\nlet xs = d.values\nxs[0] = 1.5",
+  "a number into a list of an integer dict's values": {
+    source: "let d: integer dict = dict{ a: 1 }\nlet xs = d.values\nxs[0] = 1.5",
     expect: { said: [] },
   },
   // (planned with its warning, the values read as the run reaches them: #4398, #5691)
   "a tested outside dict's values": {
-    source: "if hostValue is dict[string, integer] {\nsay hostValue.values.first\n}",
+    source: "if hostValue is integer dict {\nsay hostValue.values.first\n}",
     expect: { said: ["4"] },
     globals: { hostValue: dict({ a: 4 }) },
   },
   // filled entry by entry (#4582): the values as the entry stores leave them, read whole, by an element, of a result
   "a dict filled from empty": {
     source:
-      'let d = dict{}\nd["a"] = 1\nd["b"] = 2\nlet ys: list[integer] = d.values\nsay d.values.first\nsay ys.length',
+      'let d = dict{}\nd["a"] = 1\nd["b"] = 2\nlet ys: integer[] = d.values\nsay d.values.first\nsay ys.length',
     expect: { said: ["1", "2"] },
   },
   "a call's result filled entry by entry": {
@@ -114,7 +114,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   // holder, a list element, a loop variable, another entry and a result: a warning and a check, as `d[key]` gets. The
   // late TSR058 is the fallback while #4583's compile-time diagnostic is deferred, not a V30 requirement
   "the whole values after a store widens an entry": {
-    source: 'let d = dict{ a: 1 }\nd["b"] = 2.5\nlet ys: list[integer] = d.values\nsay ys.first',
+    source: 'let d = dict{ a: 1 }\nd["b"] = 2.5\nlet ys: integer[] = d.values\nsay ys.first',
     expect: { fails: "TSR058", at: "d.values" },
   },
   "an element of the values by index after a store widens a new key": {
@@ -123,32 +123,30 @@ const ROWS: Readonly<Record<string, Row>> = {
   },
   // the control by key: a copy of `d[key]` takes its key's entry where a store stands at the dict's element
   "a list read by key after a store into its entry": {
-    source: 'let d = dict{ a: [1] }\nd["a"] = [2.5]\nlet ns: list[integer] = d["a"]\nsay ns.first',
-    expect: { fails: "TSR058", at: 'list[integer] = «d["a"]»' },
+    source: 'let d = dict{ a: [1] }\nd["a"] = [2.5]\nlet ns: integer[] = d["a"]\nsay ns.first',
+    expect: { fails: "TSR058", at: 'integer[] = «d["a"]»' },
   },
   "a list in the values after a store into an entry of a holder's dict": {
-    source:
-      'let o = { d: dict{ a: [1] } }\no.d["a"] = [2.5]\nlet zs: list[integer] = o.d.values.first',
+    source: 'let o = { d: dict{ a: [1] } }\no.d["a"] = [2.5]\nlet zs: integer[] = o.d.values.first',
     expect: { fails: "TSR058", at: "o.d.values.first" },
   },
   "a list in the values of a copied holder's dict after a store into it": {
     source:
-      'let h = { d: dict{ a: [1] } }\nlet g = h\ng.d["a"] = [2.5]\nlet zs: list[integer] = g.d.values.first',
+      'let h = { d: dict{ a: [1] } }\nlet g = h\ng.d["a"] = [2.5]\nlet zs: integer[] = g.d.values.first',
     expect: { fails: "TSR058", at: "g.d.values.first" },
   },
   "a list in the values of a list's dict after a store into it": {
-    source:
-      'let L = [dict{ a: [1] }]\nL[0]["a"] = [2.5]\nlet zs: list[integer] = L[0].values.first',
+    source: 'let L = [dict{ a: [1] }]\nL[0]["a"] = [2.5]\nlet zs: integer[] = L[0].values.first',
     expect: { fails: "TSR058", at: "L[0].values.first" },
   },
   "a list in the values of a loop variable's dict after a store into it": {
     source:
-      'let L = [dict{ a: [1] }]\nfor e in L {\ne["a"] = [2.5]\nlet zs: list[integer] = e.values.first\n}',
+      'let L = [dict{ a: [1] }]\nfor e in L {\ne["a"] = [2.5]\nlet zs: integer[] = e.values.first\n}',
     expect: { fails: "TSR058", at: "e.values.first" },
   },
   "a list the values bring into another entry": {
     source:
-      'let d = dict{ a: [1] }\nd["a"] = [2.5]\nd["b"] = d.values.first\nlet zs: list[integer] = d.values.last',
+      'let d = dict{ a: [1] }\nd["a"] = [2.5]\nd["b"] = d.values.first\nlet zs: integer[] = d.values.last',
     expect: { fails: "TSR058", at: "d.values.last" },
   },
   "a call's result widened by an entry store": {
@@ -166,7 +164,7 @@ const ROWS: Readonly<Record<string, Row>> = {
   },
   "a store into a copy leaves the dict as it was": {
     source:
-      'let d = dict{ a: 1 }\nlet e = d\ne["a"] = 2.5\nlet ys: list[integer] = d.values\nsay ys.length',
+      'let d = dict{ a: 1 }\nlet e = d\ne["a"] = 2.5\nlet ys: integer[] = d.values\nsay ys.length',
     expect: { said: ["1"] },
   },
 };

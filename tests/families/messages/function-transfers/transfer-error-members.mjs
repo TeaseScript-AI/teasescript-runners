@@ -23,10 +23,10 @@ const DEFAULTS = {
   boolean: "true",
   duration: "1 s",
   "integer?": "null",
-  "list[integer]": "[1]",
-  "set[integer]": "set[1]",
-  "dict[string, integer]": "dict{ a: 1 }",
-  "list[integer]?": "null",
+  "integer[]": "[1]",
+  "integer set": "set[1]",
+  "integer dict": "dict{ a: 1 }",
+  "integer[]?": "null",
 };
 const VALUES = {
   integer: "2",
@@ -58,8 +58,8 @@ const READ_TYPES = {
   boolean: "boolean",
   duration: "duration",
   null: "integer?",
-  list: "list[integer]",
-  textList: "list[string]",
+  list: "integer[]",
+  textList: "string[]",
   object: "object",
 };
 const defaultRead = (t, a, v) =>
@@ -109,5 +109,5 @@ export const recorded = {
     ],
   ],
   sources: 1100,
-  sha256: "e8bcd14c4d32043de4aa018d7ca3027cc2ab686c050946999388ebb5db0e0cda",
+  sha256: "5d19f8beedbea3e11d867c617cb0c7ae118195110c6208530d7e7732625dbb9e",
 };

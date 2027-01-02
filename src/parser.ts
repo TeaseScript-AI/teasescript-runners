@@ -16,7 +16,7 @@ import { readScriptHeader, type ScriptHeader } from "./script-header.js";
 import type { WrittenTag } from "./tags.js";
 import { TokenKind, type Token } from "./token.js";
 import { beforeComments } from "./parser/before-comments.js";
-import { repairLostBrace, repairOldType } from "./parser/blocks.js";
+import { repairLostBrace } from "./parser/blocks.js";
 import { withoutClosedBrackets } from "./parser/closed-brackets.js";
 import { doubtfulIds, type IdEnds, readDamagedIds } from "./parser/damaged-ids.js";
 import { nonFiniteDiagnostics } from "./parser/finite-literals.js";
@@ -147,9 +147,7 @@ function selectReading(
     past = withFirstCue(parser, result.commandRanges, ordinary, readAgain) ?? past;
   }
   if (past === null) {
-    const repair =
-      repairLostBrace(parser, source, { ...result, diagnostics: shown }, comments) ??
-      repairOldType(parser, source, shown, comments);
+    const repair = repairLostBrace(parser, source, { ...result, diagnostics: shown }, comments);
     const asRead =
       repair === null && shown === result.diagnostics
         ? result

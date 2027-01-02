@@ -1048,7 +1048,7 @@ test("an object that a load gives may hold a reference to any file", async () =>
   // Only where the target reads it (#1146): such a load elsewhere, also of an object in a list or of an object whose
   // type lists other properties, leaves a target that reads none to the files it names.
   for (const load of [
-    'let items: list[object] = load "items", default: []',
+    'let items: object[] = load "items", default: []',
     'let data = load "data", default: { count: 0 }',
   ])
     assert.deepEqual(

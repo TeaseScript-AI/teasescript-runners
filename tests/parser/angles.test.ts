@@ -395,7 +395,7 @@ test("an angle is a type of its own in annotations, unions, type tests, and choi
         "let a: angle = 90 deg",
         "let b: angle | null = null",
         "b = a",
-        "let items: list[angle] = [a, 1 rad]",
+        "let items: angle[] = [a, 1 rad]",
         'say "${dynamic(a) is angle} ${dynamic(90) is angle} ${dynamic(90 deg) is number} ${dynamic(90 deg) == dynamic(90)}"',
         "say [b, items.last]",
       ].join("\n"),

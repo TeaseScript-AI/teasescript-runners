@@ -364,7 +364,7 @@ const wholeNumbers = (
   [
     ["", "[[1]].get(8, default: xs[0])", "list<integer|number>", 2.5, "bad"],
     [
-      "let ints: list[integer] = [1]\n",
+      "let ints: integer[] = [1]\n",
       "[ints].get(8, default: xs[0])",
       "list<integer|number>",
       2.5,
@@ -372,28 +372,28 @@ const wholeNumbers = (
     ],
     ["let rows = [[1]]\n", "rows.get(8, default: xs[0])", "list<integer|number>", 2.5, "bad"],
     [
-      "let ints: list[list[integer]] = [[1]]\nlet copy = ints\n",
+      "let ints: integer[][] = [[1]]\nlet copy = ints\n",
       "copy.get(8, default: xs[0])",
       "list<integer>",
       2,
       2.5,
     ],
     [
-      "let ints: list[list[integer]] = [[1]]\nlet a = ints\nlet copy = a\n",
+      "let ints: integer[][] = [[1]]\nlet a = ints\nlet copy = a\n",
       "copy.get(8, default: xs[0])",
       "list<integer>",
       2,
       2.5,
     ],
     [
-      "let ints: list[integer] = [1]\nlet rows = [ints]\n",
+      "let ints: integer[] = [1]\nlet rows = [ints]\n",
       "rows.get(8, default: xs[0])",
       "list<integer>",
       2,
       2.5,
     ],
     [
-      "let ints: list[list[integer]] = [[1]]\n",
+      "let ints: integer[][] = [[1]]\n",
       "ints.get(8, default: null) otherwise xs[0]",
       "list<integer>",
       2,
@@ -413,7 +413,7 @@ const wholeNumbers = (
     ].map(
       (left) =>
         [
-          "let ints: list[list[integer]] = [[1]]\nlet copy = ints\nlet rows = [[1]]\n",
+          "let ints: integer[][] = [[1]]\nlet copy = ints\nlet rows = [[1]]\n",
           `${left} otherwise xs[0]`,
           "list<integer>",
           2,
@@ -423,7 +423,7 @@ const wholeNumbers = (
     // (operands of written types that differ, a chain as a `get`'s receiver: checked as the core admits the join where
     // it lands, `number` here, as the receiving check is)
     [
-      "let ints: list[list[list[integer]]] = [[[1]]]\nlet nums: list[list[list[number]]] = [[[1]]]\n",
+      "let ints: integer[][][] = [[[1]]]\nlet nums: number[][][] = [[[1]]]\n",
       "((nums.get(0, default: [[0]])) otherwise (ints.get(0, default: [[0]]))).get(8, default: xs[0])",
       "list<number>",
       2.5,
@@ -446,7 +446,7 @@ const rows: {
 }[] = [
   {
     source:
-      'let xs: list = [hostValue, 4]\nlet fixed: list[number] = [1.5]\nsay "BEFORE"\nsay fixed.get(9, default: xs[0])\nsay "AFTER"\nexit\n',
+      'let xs: list = [hostValue, 4]\nlet fixed: number[] = [1.5]\nsay "BEFORE"\nsay fixed.get(9, default: xs[0])\nsay "AFTER"\nexit\n',
     fallback: "xs[0]",
     target: "xs.element",
     against: "number",
@@ -458,7 +458,7 @@ const rows: {
   },
   {
     source:
-      'let xs = hostValue\nlet counts: list[integer] = [1]\nsay "BEFORE"\nrepeat counts.get(9, default: xs[0]) {\n  say "ok"\n}\nsay "AFTER"\nexit\n',
+      'let xs = hostValue\nlet counts: integer[] = [1]\nsay "BEFORE"\nrepeat counts.get(9, default: xs[0]) {\n  say "ok"\n}\nsay "AFTER"\nexit\n',
     fallback: "xs[0]",
     target: "xs.element",
     against: "integer",
@@ -470,7 +470,7 @@ const rows: {
   },
   {
     source:
-      'let fixed: list[number] = [1.5]\nlet d: dict = hostValue\nsay "BEFORE"\nsay fixed.get(9, default: d["a"])\nsay "AFTER"\nexit\n',
+      'let fixed: number[] = [1.5]\nlet d: dict = hostValue\nsay "BEFORE"\nsay fixed.get(9, default: d["a"])\nsay "AFTER"\nexit\n',
     fallback: 'd["a"]',
     target: "d.entry",
     against: "number",
@@ -482,7 +482,7 @@ const rows: {
   },
   {
     source:
-      'let fixed: list[number] = [1.5]\nlet xs: list = [hostValue]\nsay "BEFORE"\nsay fixed.get(9, default: xs.get(0, default: null))\nsay "AFTER"\nexit\n',
+      'let fixed: number[] = [1.5]\nlet xs: list = [hostValue]\nsay "BEFORE"\nsay fixed.get(9, default: xs.get(0, default: null))\nsay "AFTER"\nexit\n',
     fallback: "xs.get(0, default: null)",
     target: "xs.element",
     against: "number",
@@ -494,7 +494,7 @@ const rows: {
   },
   {
     source:
-      'let xs = hostValue\nlet fixed: list[number] = [1.5]\nsay "BEFORE"\nsay fixed.get(9, default: fixed.get(8, default: xs[0]))\nsay "AFTER"\nexit\n',
+      'let xs = hostValue\nlet fixed: number[] = [1.5]\nsay "BEFORE"\nsay fixed.get(9, default: fixed.get(8, default: xs[0]))\nsay "AFTER"\nexit\n',
     fallback: "xs[0]",
     target: "xs.element",
     against: "number",
@@ -508,7 +508,7 @@ const rows: {
   // holds (the core's answer for it)
   {
     source:
-      'let xs: list = [hostValue]\nlet deep: list[list[list[number]]] = [[[1.25]]]\nsay "BEFORE"\nlet r = deep.get(8, default: [xs[0]])\nsay r[0][0]\nsay "AFTER"\nexit\n',
+      'let xs: list = [hostValue]\nlet deep: number[][][] = [[[1.25]]]\nsay "BEFORE"\nlet r = deep.get(8, default: [xs[0]])\nsay r[0][0]\nsay "AFTER"\nexit\n',
     fallback: "[xs[0]]",
     target: "[xs[0]].element",
     against: "list",
@@ -546,14 +546,14 @@ const rows: {
     (
       [
         ["let r = ", "\nsay r[0]"],
-        ["let r: list[number] = ", "\nsay r[0]"],
+        ["let r: number[] = ", "\nsay r[0]"],
         ["say ", "[0]"],
       ] as const
     ).map(([before, after]) => {
       const fallback = form === "list" ? "xs[0]" : 'd["a"]';
       const call = `fixed.get(8, default: ${fallback})`;
       return {
-        source: `${form === "list" ? "let xs: list = [hostValue]" : "let d: dict = hostValue"}\nlet fixed: list[list[number]] = [[1.25]]\nsay "BEFORE"\n${before}${call}${after}\nsay "AFTER"\nexit\n`,
+        source: `${form === "list" ? "let xs: list = [hostValue]" : "let d: dict = hostValue"}\nlet fixed: number[][] = [[1.25]]\nsay "BEFORE"\n${before}${call}${after}\nsay "AFTER"\nexit\n`,
         fallback,
         target: form === "list" ? "xs.element" : "d.entry",
         against: "list",

@@ -40,17 +40,9 @@ import { parseTimerParts } from "./timers.js";
 import { parseMediaParts, parseShowCameraParts } from "./media.js";
 import { finishFindQuery } from "./tag-queries.js";
 import { parseLoadExpression } from "./storage.js";
-import {
-  misnaming,
-  notATypeAfter,
-  readTypeTask,
-  tellOldSpelling,
-  type TypeContext,
-  type TypeReading,
-} from "./types.js";
+import { isEnumName, isTypeWord, notATypeAfter, parseTypeTask } from "./types.js";
 import { EQUALS_FOR_COLON } from "./name-and-value.js";
-import type { TestedValueForm } from "./shared-parse.js";
-import { rangeAfterIs, valueAfterIs } from "./value-after-is.js";
+import { rangeAfterIs } from "./value-after-is.js";
 import { otherAssignmentMessage, percentageMessage } from "./statement-end.js";
 import {
   numberLiteral,
@@ -426,37 +418,38 @@ function* parseTypeTestTask(parser: Parser, value: Expression): ParseTask<Expres
   const negated = matchNot(parser);
   parser.skipContinuationNewlines();
   const first = parser.peek();
-  const faults = parser.diagnostics.length;
-  const opener = parser.openerKind();
-  const operand = yield* parseChild(
-    readTestedOperand(
-      parser,
-      opener === TokenKind.LeftParenthesis || opener === TokenKind.LeftBracket
-        ? "delimitedTypeTest"
-        : "typeTest",
-      "comparedValue",
-      negated ? "!=" : "==",
-      atTypeTestEnd,
-    ),
-  );
-  if (operand.kind === "value") {
-    const { value: compared, name } = operand;
+  if (atComparedValue(parser)) {
+    const diagnosticCount = parser.diagnostics.length;
+    const compared = yield* parseChild(parseOtherwise(parser));
+    let word = compared;
+    while (word?.kind === "parenthesizedExpression") word = word.expression;
     const test = negated ? "is not" : "is";
-    const word = compared && unwrap(compared);
-    // Before any other sign, as in `2..4 | 7`, a range may be a part of a value.
-    const alone = parser.diagnostics.length === faults && atTypeTestEnd(parser);
+    // Before any other sign, as in `text | flags.ready`, the word may be a part of a value.
+    const alone =
+      parser.diagnostics.length === diagnosticCount &&
+      (parser.atHeadBlock() || AFTER_TYPE_TEST.has(parser.peek().kind));
     parser.reportSpan(
       parserDiagnosticCode.invalidType,
       (alone && word?.kind === "rangeExpression" ? rangeAfterIs(test, value, word) : null) ??
-        (name === null
-          ? valueAfterIs(test, compared !== null && isOtherwise(compared))
-          : notATypeAfter(parser, test, name)),
+        (alone && word?.kind === "identifier"
+          ? notATypeAfter(test, word.name)
+          : `'${test}' checks a type. Use '${negated ? "!=" : "=="}' to compare values.`),
       compared?.span ?? first.span,
     );
     return value;
   }
-  const { type, span } = operand.reading;
+  const opener = parser.openerKind();
+  const type = yield* parseChild(
+    parseTypeTask(
+      parser,
+      opener === TokenKind.LeftParenthesis || opener === TokenKind.LeftBracket
+        ? "delimitedTypeTest"
+        : "typeTest",
+    ),
+  );
   if (type === null) return value;
+  // The test ends at the type's last token: a group without a postfix spans only its inner type, without the `)`.
+  const last = parser.previous();
   // A type test ends its operand too (see `parseMultiplicative`).
   parser.current = parser.afterLineBreak(parser.current);
   return Object.freeze({
@@ -464,96 +457,32 @@ function* parseTypeTestTask(parser: Parser, value: Expression): ParseTask<Expres
     value,
     type,
     negated,
-    // (the type's own span leaves out the `)` of a group without a postfix)
-    span: spanFrom(value.span, span),
+    span: spanFrom(value.span, last.span),
   });
 }
 
-/** Whether the whole operand of `is` ends here, so that no value goes on. */
-function atTypeTestEnd(parser: Parser): boolean {
-  const { kind } = parser.tokens[parser.afterLineBreak(parser.current)]!;
-  return parser.atHeadBlock() || AFTER_TYPE_TEST.has(kind);
-}
-
-/** What stands in the place of a type after `is`: a type, or a value, where `==` belongs. */
-export type TestedOperand =
-  | { readonly kind: "type"; readonly reading: TypeReading }
-  | {
-      readonly kind: "value";
-      readonly value: Expression | null;
-      /** The name that all of it may be meant as a type by, as the `int` of `set[int]`, or that it is, as `mood`. */
-      readonly name: Token | null;
-    };
-
-/**
- * Reads what stands after `is` or `is not`, which each of the two readings tells whole: a type without a fault, also in
- * the old spelling, is one, unless a value without a fault goes on behind it, as `set[].length` does. Else such a value
- * is one. A word that only a type has makes it a type, and where both have a fault, a part that no type has makes it a
- * value. `form` reads the value, and `atEnd` tells where nothing can go on.
- */
-export function* readTestedOperand(
-  parser: Parser,
-  context: TypeContext,
-  form: TestedValueForm,
-  equals: "==" | "!=",
-  atEnd: (parser: Parser) => boolean,
-): ParseTask<TestedOperand> {
-  const start = parser.current;
-  const readType = (each: Parser): ParseTask<TypeReading> =>
-    each.parseOnce("testedType", readTypeTask(each, context));
-  const readValue = (each: Parser): ParseTask<Expression | null> =>
-    each.parseOnce(form, form === "caseValue" ? parseOr(each) : parseOtherwise(each));
-  const typed = parser.speculation(start);
-  const reading = yield* parseChild(readType(typed));
-  const ends = atEnd(typed);
-  let isValue = false;
-  let guidance = "";
-  let sameEnd = false;
-  if (!reading.typeOnly && (reading.type === null || reading.old || !ends)) {
-    const valued = parser.speculation(start);
-    const value = yield* parseChild(readValue(valued));
-    const whole = value !== null && valued.readsWhole();
-    sameEnd = valued.lastEnd() === typed.lastEnd();
-    if (reading.type !== null) isValue = whole && valued.lastEnd() > typed.lastEnd();
-    else if (whole) isValue = !ends || !atTypeSuffix(valued);
-    else isValue = (reading.strange || !ends) && (value !== null || valued.diagnostics.length > 0);
-    if (!isValue && (whole || reading.type === null))
-      guidance = ` To compare values instead, use '${equals}'.`;
+/** Whether the right operand of `is`, after any `(`, starts a value rather than a type, as in `is ("happy")`. */
+export function atComparedValue(parser: Parser): boolean {
+  let offset = 0;
+  while (
+    parser.peek(offset).kind === TokenKind.LeftParenthesis ||
+    parser.peek(offset).kind === TokenKind.Newline
+  ) {
+    offset += 1;
   }
-  if (isValue) {
-    const value = yield* parseChild(readValue(parser));
-    const { misnamed } = reading;
-    if (
-      misnamed === null ||
-      value === null ||
-      reading.broken ||
-      reading.strange ||
-      !sameEnd ||
-      !ends
-    )
-      return { kind: "value", value, name: null };
-    const { meant, known } = misnaming(parser, misnamed);
-    const isName = unwrap(value).kind === "identifier" || meant !== undefined || known === true;
-    return { kind: "value", value, name: isName ? misnamed : null };
-  }
-  const faults = parser.diagnostics.length;
-  yield* parseChild(readType(parser));
-  const fault = parser.diagnostics.length > faults ? parser.diagnostics.get(faults) : null;
-  if (guidance !== "" && fault !== null) {
-    parser.diagnostics.set(faults, Object.freeze({ ...fault, message: fault.message + guidance }));
-    guidance = "";
-  }
-  tellOldSpelling(parser, reading, guidance);
-  return { kind: "type", reading };
-}
-
-/** Whether what only a type has goes on here, behind words that would else be a whole value, as in `int?`. */
-function atTypeSuffix(parser: Parser): boolean {
-  return (
-    parser.check(TokenKind.Question) ||
-    parser.check(TokenKind.KeywordSet) ||
-    parser.checkIdentifier("dict")
-  );
+  const token = parser.peek(offset);
+  // The type is missing before the `{` of the block, as in `if x is {`.
+  if (offset === 0 && parser.atHeadBlock()) return false;
+  // `set[1]` is a set value; `set` alone, or `set[]` for a list of sets, is a type.
+  if (
+    token.kind === TokenKind.KeywordSet &&
+    parser.peek(offset + 1).kind === TokenKind.LeftBracket &&
+    parser.peek(offset + 2).kind !== TokenKind.RightBracket
+  )
+    return true;
+  // An entry of an enum, as in `is Mood.calm`, is a value.
+  if (isEnumName(parser, token) && parser.peek(offset + 1).kind !== TokenKind.Dot) return false;
+  return !isTypeWord(token) && isExpressionStart(token);
 }
 
 /**

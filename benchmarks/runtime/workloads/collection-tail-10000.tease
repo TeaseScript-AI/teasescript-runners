@@ -2,7 +2,7 @@
 // integers, a copy changed at every 10th element and sorted while the original stays as built, binary searches in the
 // copy, and removals and additions at both ends.
 let size = 10000
-let items: list[integer] = []
+let items: integer[] = []
 for i in 0..size {
   items.add((i * 7919) % 10007)
 }

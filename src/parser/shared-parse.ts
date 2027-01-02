@@ -30,8 +30,6 @@ export interface SharedParse {
   readonly openers: readonly (number | undefined)[];
   /** For each opening delimiter, the index of the delimiter that closes it, once one is looked up. */
   closers: ReadonlyMap<number, number> | null;
-  /** Those whose closer is certain (`certainClosers`), once one is looked up. */
-  certainClosers: ReadonlyMap<number, number> | null;
   /** The kind of the token behind the name or key after a `,`, by the index of that `,` (`Parser.atNamedPartAfterComma`). */
   readonly signsAfterName: Map<number, TokenKind | undefined>;
   /**
@@ -48,10 +46,10 @@ export interface SharedParse {
   /** The braces of the file, or `null` until a missing `}` asks for them. */
   braces: Braces | null;
   /**
-   * The `say` values, operands of `is` and statement blocks that a speculation read, by token position. Telling a value
-   * from a mode or skip word, a type or the bounded text of a `say` parses ahead, over every one nested there. Each is
-   * read once per form and context, and every later parse takes over what it left behind; read again at every level,
-   * nesting is exponential (see `Parser.parseOnce`).
+   * The `say` values and statement blocks that a speculation read, by token position. Telling a mode or skip word from
+   * a value, or the bounded text of a `say` statement from a grouped value, parses ahead, over every `say` and block
+   * nested there; a statement inside the value is in a block. Each is read once per form and context, and every later
+   * parse takes over what it left behind; read again at every level, nesting is exponential (see `Parser.parseOnce`).
    */
   readonly parsedParts: Map<number, ParsedPart[]>;
   /**
@@ -83,8 +81,6 @@ export interface SharedParse {
   readonly followUps: WeakSet<Diagnostic>;
   /** The reports of a missing closer, of which `parse` leaves out those that are certainly wrong. */
   readonly closerReports: WeakMap<Diagnostic, CloserReport>;
-  /** Each error of a whole type in the spelling before ADR 0029, with that type as it is written now. */
-  readonly oldTypes: WeakMap<Diagnostic, string>;
   /** The errors on a `=` where `:` belongs, each with what its place says to it. */
   readonly equalsReports: WeakMap<Diagnostic, EqualsRule>;
   /** The errors at a `,` of a choice whose advice waits for `Parser.ranges` to say what reaches that choice. */
@@ -164,10 +160,7 @@ export interface SmallLetters {
  */
 export type PartForm = ValueForm | "block" | "mediaBlock";
 
-export type ValueForm = "sayValue" | "choice" | "lineValue" | "testedType" | TestedValueForm;
-
-/** A value in the place of a type: after `is`, and after `case is`, where nothing but a block ends it. */
-export type TestedValueForm = "comparedValue" | "caseValue";
+export type ValueForm = "sayValue" | "choice" | "lineValue";
 
 /**
  * What a line break means where the parser is (V30 §1). In a `statement` it ends an expression. In a `group`, which is
@@ -207,7 +200,6 @@ export function sharedParse(tokens: readonly Token[]): SharedParse {
   return {
     openers: innermostOpeners(tokens),
     closers: null,
-    certainClosers: null,
     signsAfterName: new Map(),
     missingPacings: new WeakMap(),
     pacingCommas: new Set(),
@@ -223,7 +215,6 @@ export function sharedParse(tokens: readonly Token[]): SharedParse {
     blocksAhead: new Map(),
     followUps: new WeakSet(),
     closerReports: new WeakMap(),
-    oldTypes: new WeakMap(),
     equalsReports: new WeakMap(),
     choiceAdvice: new WeakMap(),
     refusedOptions: new Set(),

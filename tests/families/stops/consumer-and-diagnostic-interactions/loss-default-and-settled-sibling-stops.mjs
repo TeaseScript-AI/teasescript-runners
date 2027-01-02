@@ -11,7 +11,7 @@ export const cases = [
   ["B1-decimal", "let n = 1\nn = 2.5\nsay n\nexit\n"],
   [
     "B2-nullable-list",
-    'let base: list[integer]? = hostValue\nlet copy = base\nsay copy.length\nsay "AFTER"\nexit\n',
+    'let base: integer[]? = hostValue\nlet copy = base\nsay copy.length\nsay "AFTER"\nexit\n',
   ],
   [
     "B3-missing",
@@ -47,7 +47,7 @@ export const cases = [
   ],
   [
     "written",
-    "let parsed: list[list[integer]] = fromJson(hostValue, default: [[5]])\nsay parsed.get(0, default: [4])[0]\nexit\n",
+    "let parsed: integer[][] = fromJson(hostValue, default: [[5]])\nsay parsed.get(0, default: [4])[0]\nexit\n",
   ],
   ["scalar-neighbor", 'let n = 1\nn = "wrong"\nsay n\nrepeat 2 { say "AFTER" }\nexit\n'],
   [
@@ -72,7 +72,7 @@ export const cases = [
   ],
   [
     "default-written-copy",
-    'let base: list[integer]? = hostValue\nlet n = fromJson(hostOther, default: {a:base})\nsay n.a.length\nsay "AFTER"\nexit\n',
+    'let base: integer[]? = hostValue\nlet n = fromJson(hostOther, default: {a:base})\nsay n.a.length\nsay "AFTER"\nexit\n',
   ],
   [
     "default-null",
@@ -108,7 +108,7 @@ export const recorded = {
     ],
   ],
   sources: 26,
-  sha256: "1e85eba94f6e3f78be5e87244dcf20fa519aff50ce4ffc86f73e43ad6ae73fdb",
+  sha256: "046348a6c82d56f9a44cb4394f9b54add70d9c181036c4f936509ecb3394e69c",
   dropped: [
     [
       "46ca2be973d22085da11cd25edd1a7212bd6d29983d40349da7aa5d7c76db59f",

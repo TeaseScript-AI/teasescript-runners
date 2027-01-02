@@ -154,7 +154,7 @@ const long = `anUnusuallyLongPropertyName${"x".repeat(12)}`;
 const CASES: readonly (readonly [string, string, readonly string[]])[] = [
   [
     "a dict's entries, by its written type",
-    'let d: dict[string, list[integer]] = {}\nd["k"] = hostValue\nexit\n',
+    'let d: integer[] dict = {}\nd["k"] = hostValue\nexit\n',
     ["d.entry", "d.entry.element"],
   ],
   [
@@ -164,7 +164,7 @@ const CASES: readonly (readonly [string, string, readonly string[]])[] = [
   ],
   [
     "a written nested list, every prefix decided",
-    `let xs: list[list[list[list[list[list[integer]]]]]] = [[[[[[1]]]]]]\nxs[0][0][0][0][0].add(hostValue)\nexit\n`,
+    `let xs: integer[][][][][][] = [[[[[[1]]]]]]\nxs[0][0][0][0][0].add(hostValue)\nexit\n`,
     ["xs.element.element.element.element.element.element"],
   ],
   [
@@ -288,11 +288,7 @@ const CONSUMER_CASES: typeof CASES = [
     ["raw", "[[1], raw.b].element", "[[1], raw.b].element.element"],
   ],
   // (a written union whose other type lacks the member, the value here the one that has it: nothing shown)
-  [
-    "a method's receiver, nothing shown",
-    "let v: list[integer] | string = [1]\nv.clear()\nexit\n",
-    [],
-  ],
+  ["a method's receiver, nothing shown", "let v: integer[] | string = [1]\nv.clear()\nexit\n", []],
   [
     "a member read's receiver, nothing shown",
     "let v: object | string = {a: 1}\nsay v.a\nexit\n",
@@ -301,7 +297,7 @@ const CONSUMER_CASES: typeof CASES = [
   ["a store's receiver, nothing shown", "let v: object | string = {a: 1}\nv.a = 2\nexit\n", []],
   [
     "a method's receiver below properties, nothing shown",
-    "let xs: list[integer] | string = [1]\nlet v = {inner: {xs: xs}}\nv.inner.xs.clear()\nexit\n",
+    "let xs: integer[] | string = [1]\nlet v = {inner: {xs: xs}}\nv.inner.xs.clear()\nexit\n",
     [],
   ],
 ];
@@ -318,7 +314,7 @@ test("a consumer's labels grow with what they show: a read chain twice as deep a
     const quiet = withLabelRecords(() =>
       analyseCore(
         request(
-          `let xs: ${"list[".repeat(n)}integer${"]".repeat(n)} = ${"[".repeat(n)}1${"]".repeat(n)}\nxs${"[0]".repeat(n - 1)}.add(2)\nlet k: integer = xs${"[0]".repeat(n)}\nexit\n`,
+          `let xs: integer${"[]".repeat(n)} = ${"[".repeat(n)}1${"]".repeat(n)}\nxs${"[0]".repeat(n - 1)}.add(2)\nlet k: integer = xs${"[0]".repeat(n)}\nexit\n`,
         ),
       ),
     ).records;
@@ -347,7 +343,7 @@ test("a consumer's labels grow with what they show: a read chain twice as deep a
 
 test("the recipes a decision makes grow with its path, not with its prefixes' texts: a chain twice as deep makes about twice the recipes and no text more than it shows", () => {
   const counts = [16, 32].map((n) => {
-    const source = `let xs: ${"list[".repeat(n)}integer${"]".repeat(n)} = ${"[".repeat(n)}1${"]".repeat(n)}\nxs${"[0]".repeat(n - 1)}.add(hostValue)\nexit\n`;
+    const source = `let xs: integer${"[]".repeat(n)} = ${"[".repeat(n)}1${"]".repeat(n)}\nxs${"[0]".repeat(n - 1)}.add(hostValue)\nexit\n`;
     const { records } = withLabelRecords(() => analyseCore(request(source)));
     const recipes = records.filter((record) => record.kind === "recipe" && record.made).length;
     const made = records

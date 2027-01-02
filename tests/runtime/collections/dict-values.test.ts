@@ -123,9 +123,9 @@ test("reads, writes, and dict methods keep insertion order, and get gives the de
         'say toys.get("gag", default: "none")',
         "toys.clear()",
         "say toys",
-        "let notes: dict[string, string?] = dict{ quiet: null }",
+        "let notes: string? dict = dict{ quiet: null }",
         'say notes.get("quiet", default: "unset")',
-        "let counts: dict[string, integer] = dict{}",
+        "let counts: integer dict = dict{}",
         'counts["spank"] = counts.get("spank", default: 0) + 1',
         'counts["spank"] += 2',
         "say counts",
@@ -437,7 +437,7 @@ test("typed storage keeps a dict and its entry order, and a typed load checks ev
     says(
       [
         'save dict{ cuffs: "wrist", collar: "leather" } as "toys"',
-        'let toys: dict[string, string] = load "toys", default: dict{}',
+        'let toys: string dict = load "toys", default: dict{}',
         "say toys",
         'say toys == dict{ collar: "leather", cuffs: "wrist" }',
         "exit",
@@ -448,23 +448,20 @@ test("typed storage keeps a dict and its entry order, and a typed load checks ev
   assert.deepEqual(
     // A key computed at runtime has no type, so its value is checked where it is stored.
     failure(
-      'save dict{ a: "x" } as "k"\nlet counts: dict[string, integer] = load "" + "k", default: dict{}\nexit',
+      'save dict{ a: "x" } as "k"\nlet counts: integer dict = load "" + "k", default: dict{}\nexit',
       // #6398: a second warning for the one load.
       { warnings: ["TSV041", "TSV041"] },
     ),
     [
       "TSR058",
-      `'counts' holds a dict (dict[string, integer]), so it cannot take a dict with text (string) "x" at ["a"].`,
+      `'counts' holds a dict (integer dict), so it cannot take a dict with text (string) "x" at ["a"].`,
     ],
   );
 });
 
-test("a host value stored into a dict[string, integer] fails with the place that holds it", () => {
+test("a host value stored into an integer dict fails with the place that holds it", () => {
   assert.deepEqual(
-    failure(
-      `let counts: dict[string, integer] = dict{}\ncounts["a"] = dynamic("x")\nexit`,
-      host("TSV041"),
-    ),
+    failure(`let counts: integer dict = dict{}\ncounts["a"] = dynamic("x")\nexit`, host("TSV041")),
     [
       "TSR058",
       `A value of 'counts' holds a whole number (integer), so it cannot take text (string) "x".`,
@@ -474,7 +471,7 @@ test("a host value stored into a dict[string, integer] fails with the place that
   // replacement makes)
   assert.deepEqual(
     failure(
-      `let counts: dict[string, integer]? = dict{}\nif counts != null {\n  counts["a"] = bad\n}\nexit`,
+      `let counts: integer dict? = dict{}\nif counts != null {\n  counts["a"] = bad\n}\nexit`,
       { globals: { bad: "x" }, warnings: ["TSV041"] },
     ),
     [
@@ -573,7 +570,7 @@ test("a mixed dict literal needs an explicit union", () => {
   assert.deepEqual(diagnostics('let mixed = dict{ a: 1, b: "x" }\nexit'), [
     [
       "TSV044",
-      `This dict mixes a whole number (integer) and text (string). A dict holds one type. To allow both, put the type before '=' in the declaration, as in ': dict[string, integer | string]'.`,
+      `This dict mixes a whole number (integer) and text (string). A dict holds one type. To allow both, put the type before '=' in the declaration, as in ': (integer | string) dict'.`,
       '"x"',
     ],
   ]);
@@ -581,7 +578,7 @@ test("a mixed dict literal needs an explicit union", () => {
 
 test("dict values follow the declared or inferred type and keys must be distinct", () => {
   assert.deepEqual(
-    says('let either: dict[string, integer | string] = dict{ a: 1, b: "x" }\nsay either\nexit'),
+    says('let either: (integer | string) dict = dict{ a: 1, b: "x" }\nsay either\nexit'),
     ['dict{ "a": 1, "b": "x" }'],
   );
   assert.deepEqual(codes('let c = dict{ a: 1 }\nc["b"] = "x"\nexit'), [["TSV041", '"x"']]);
@@ -589,9 +586,7 @@ test("dict values follow the declared or inferred type and keys must be distinct
   assert.deepEqual(says('let w = dict{ a: 1 }\nw["b"] = 2.5\nsay w\nexit'), [
     'dict{ "a": 1, "b": 2.5 }',
   ]);
-  assert.deepEqual(codes('let s: dict[string, integer] = dict{}\ns["a"] = 2.5\nexit'), [
-    ["TSV041", "2.5"],
-  ]);
+  assert.deepEqual(codes('let s: integer dict = dict{}\ns["a"] = 2.5\nexit'), [["TSV041", "2.5"]]);
 
   // The result is a copy of the default: it has the default's type, but its values are its own.
   assert.deepEqual(
@@ -682,10 +677,9 @@ test("dict methods and properties report invalid names and assignments", () => {
 
 test("a nullable dict parameter needs a check before a key read", () => {
   // No run calls f, so the read of its nullable parameter only warns (ADR 0021 rule 1.8).
-  assert.deepEqual(
-    marked('function f(maybe: dict[string, string]?) {\n    say maybe["a"]\n}\nexit'),
-    [["warning", "TSV043", 'maybe["a"]']],
-  );
+  assert.deepEqual(marked('function f(maybe: string dict?) {\n    say maybe["a"]\n}\nexit'), [
+    ["warning", "TSV043", 'maybe["a"]'],
+  ]);
 });
 
 test("get's default has the value type or is null, and types only the result", () => {
@@ -772,7 +766,7 @@ test("get's default has the value type or is null, and types only the result", (
   assert.deepEqual(
     says(
       [
-        "let rounds: dict[string, list[integer]] = dict{ warmup: [10, 20] }",
+        "let rounds: integer[] dict = dict{ warmup: [10, 20] }",
         'for count in rounds.get("warmup", default: []) {',
         "    say count + 1",
         "}",
@@ -782,7 +776,7 @@ test("get's default has the value type or is null, and types only the result", (
     ),
     ["11", "21", "0"],
   );
-  // The default types only the result: the store of the integer makes `counts` a `dict[string, integer]` (V30 §40), so
+  // The default types only the result: the store of the integer makes `counts` an `integer dict` (V30 §40), so
   // counting and grouping need no declared type.
   assert.deepEqual(
     says(
@@ -820,14 +814,14 @@ test("get's default has the value type or is null, and types only the result", (
   // A read in a branch that narrowed the dict stores nothing into it, so the later text decides its type.
   assert.deepEqual(
     codes(
-      'let e = dict{}\nif e is dict[string, integer] {\n    say e.get("b", default: 0)\n}\ne["b"] = "x"\nexit',
+      'let e = dict{}\nif e is integer dict {\n    say e.get("b", default: 0)\n}\ne["b"] = "x"\nexit',
     ),
     [],
   );
   assert.deepEqual(
     marked(
       [
-        "function show(scores: (dict[string, integer])?) {",
+        "function show(scores: (integer dict)?) {",
         "    if scores != null {",
         '        let s = scores.get("bea", default: "none")',
         "        if s is string {",
@@ -852,12 +846,12 @@ test("a number default read before a dict's first store of text is the error at 
 
 test("a get default of another type than its dict's values is the error, also one a function without types gives", () => {
   // (V30 §18, §40: "let b = counts.get("x", default: "none") // compile error"; per call `dynamic` returns its
-  // argument's text and `lookup`'s table is a dict[string, integer], V30 §11)
+  // argument's text and `lookup`'s table is an integer dict, V30 §11)
   assert.deepEqual(
     marked(
       [
         DYNAMIC,
-        "let c: dict[string, integer] = dict{}",
+        "let c: integer dict = dict{}",
         'say c.get("z", default: dynamic("x"))',
         "let e = dict{}",
         'let q = e.get("z", default: dynamic("y"))',
@@ -883,7 +877,7 @@ test("a get default of another type than its dict's values is the error, also on
 for (const [before, title] of [
   [
     "",
-    "a list default with text on a dict a later store makes list[integer] is the error at the default",
+    "a list default with text on a dict a later store makes integer[] is the error at the default",
   ],
   [
     "let copy = e\n",
@@ -927,18 +921,18 @@ test("dict is a protected name", () => {
   assert.deepEqual(codes("let dict = 1"), [["TSV001", "dict"]]);
 });
 
-test("is dict and is dict[string, T] test the values, and typed parameters take dicts", () => {
+test("is dict and is T dict test the values, and typed parameters take dicts", () => {
   assert.deepEqual(
     says(
       [
         DYNAMIC,
         "let v = dynamic(dict{ a: 1 })",
         "say v is dict",
-        "say v is dict[string, integer]",
-        "say v is dict[string, string]",
+        "say v is integer dict",
+        "say v is string dict",
         "say dynamic({ a: 1 }) is dict",
-        "say dynamic(dict{}) is dict[string, string]",
-        "function total(points: dict[string, integer]): integer {",
+        "say dynamic(dict{}) is string dict",
+        "function total(points: integer dict): integer {",
         "    let subtotal = 0",
         "    for key in points {",
         "        subtotal += points[key]",
@@ -953,10 +947,10 @@ test("is dict and is dict[string, T] test the values, and typed parameters take 
   );
 });
 
-test("a dict[string, integer] parameter rejects a text entry", () => {
+test("an integer dict parameter rejects a text entry", () => {
   assert.deepEqual(
     codes(
-      'function total(points: dict[string, integer]): integer {\n    return points.length\n}\nsay total(dict{ a: "x" })\nexit',
+      'function total(points: integer dict): integer {\n    return points.length\n}\nsay total(dict{ a: "x" })\nexit',
     ),
     [["TSV041", '"x"']],
   );

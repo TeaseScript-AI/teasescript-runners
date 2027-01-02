@@ -142,14 +142,14 @@ test("a use the loop's proof frees keeps the checks its if twin's plan has, and 
   // (the uses: a member read, the issue's record of one `break` after a store; a count, a typed store and arithmetic;
   // typed stores of a list and of a signed angle)
   const count = "let r: integer? = null\nif hostValue is boolean { r = 7 }\n";
-  const list = "let r: list[integer]? = null\nif hostValue is boolean { r = [8] }\n";
+  const list = "let r: integer[]? = null\nif hostValue is boolean { r = [8] }\n";
   const angle = "let r: angle? = null\nif hostValue is boolean { r = 30 deg }\n";
   for (const [head, name, store, use] of [
     [HEAD, "p", '"b"', USE],
     [count, "r", "2", 'repeat r { say "a" }'],
     [count, "r", "2", "let n: integer = r\nsay n"],
     [count, "r", "2", "say r - 1"],
-    [list, "r", "[7]", "let n: list[integer] = r\nsay n[0]"],
+    [list, "r", "[7]", "let n: integer[] = r\nsay n[0]"],
     [angle, "r", "-(pi rad)", 'let n: angle = r\nsay "ok"'],
   ] as const) {
     const loop = `${head}while ${name} == null { ${name} = ${store}\nbreak }\n${use}\nexit\n`;

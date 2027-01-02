@@ -109,7 +109,7 @@ const info = (rest: string, other = "return [1]") =>
 
 const unknownA = (value: string) =>
   info(
-    `function assign(value) {\n    kindA = value\n}\nassign(${value})\nlet r: list[integer]? = info(0)\nsay "\${r}"`,
+    `function assign(value) {\n    kindA = value\n}\nassign(${value})\nlet r: integer[]? = info(0)\nsay "\${r}"`,
   );
 
 test("a return of a variable that held only null decides no result type, also when several such variables reach it", () => {
@@ -125,7 +125,7 @@ test("a checked nullable result still has the element type of the returned list"
   assert.deepEqual(
     codes(
       info(
-        'let r = info(1)\nif r != null {\n    say "${r.length}"\n}\nlet n: list[integer]? = info(0)\nlet s: list[string]? = info(1)',
+        'let r = info(1)\nif r != null {\n    say "${r.length}"\n}\nlet n: integer[]? = info(0)\nlet s: string[]? = info(1)',
       ),
     ),
     [["TSV041", "info(1)"]],
@@ -134,7 +134,7 @@ test("a checked nullable result still has the element type of the returned list"
 
 test("a value stored through a parameter decides the nullable result, so a return of another type is the error", () => {
   // (V30 ยง11, ADR 0021 rules 1.1, 1.5: `assign("s")` makes `kindA` text, so `info` returns text first; the later list
-  // return is the error, and the written `list[integer]?` cannot take the text result)
+  // return is the error, and the written `integer[]?` cannot take the text result)
   assert.deepEqual(stated(unknownA('"s"')), [
     ["error", "TSV044", "[1]"],
     ["error", "TSV041", "info(0)"],
@@ -147,7 +147,7 @@ test("a mixed return names the first non-null result", () => {
   assert.deepEqual(mismatches(info("", mixed)), [
     [
       "TSV044",
-      "'info' returns text (string) here, but a list (list[integer]) on line 14. To return both, declare the result type, as in 'function info(...): list[integer] | string | null'.",
+      "'info' returns text (string) here, but a list (integer[]) on line 14. To return both, declare the result type, as in 'function info(...): integer[] | string | null'.",
       '"x"',
     ],
   ]);
@@ -174,7 +174,7 @@ test("a list return conflicts beside an assigned null variable", () => {
   assert.deepEqual(mismatches(wrapped("[%]")), [
     [
       "TSV044",
-      "'info' returns a list (list[string]) here, but a list (list[integer]) on line 14. To return both, declare the result type, as in 'function info(...): list[integer?] | list[string]'.",
+      "'info' returns a list (string[]) here, but a list (integer[]) on line 14. To return both, declare the result type, as in 'function info(...): integer?[] | string[]'.",
       '["x"]',
     ],
   ]);
@@ -189,7 +189,7 @@ test("a mixed return conflicts with one assigned variable on both paths", () => 
 test("a returned union must also fit a list of unknown elements", () => {
   assert.deepEqual(
     codes(
-      "function f(n: integer, p, q: list[integer] | string) {\n    if n == 0 {\n        return [p]\n    }\n    if n == 1 {\n        return [1]\n    }\n    return q\n}\nexit",
+      "function f(n: integer, p, q: integer[] | string) {\n    if n == 0 {\n        return [p]\n    }\n    if n == 1 {\n        return [1]\n    }\n    return q\n}\nexit",
     ),
     [["TSV044", "q"]],
   );
@@ -568,8 +568,8 @@ test("a store in a function body adds no property to an argument's object (V30 ย
 // fit a written parameter type, while a copy of an empty collection carries none and a default does not type the
 // parameter (ADR 0021 rules 1.3 and 1.5).
 const converted = [
-  ["[]", "toSet", "set[string]", 'set["s"]'],
-  ["set[]", "toList", "list[string]", '["s"]'],
+  ["[]", "toSet", "string set", 'set["s"]'],
+  ["set[]", "toList", "string[]", '["s"]'],
 ] as const;
 const convertedCalls = (empty: string, typed: string, texts: string) =>
   `let a = ${empty}\nfunction fill {\n    a.add(1)\n    return 0\n}\nfunction f(items: ${typed}, n = 0) {\n    return items.length\n}\nfunction g(obj = { items: ${texts}, tick: 0 }) {\n    return obj.items.length\n}\n`;
@@ -589,10 +589,9 @@ test("a converted collection, a call reached from a default and a literal argume
     [["error", "TSV041", '"bad"']],
   );
   // A declared element type decides a literal argument also when the call checks the body first.
-  assert.deepEqual(
-    stated('function f(values: list[integer]) {\n    say "x"\n}\nf([1, "a"])\nexit'),
-    [["error", "TSV041", '"a"']],
-  );
+  assert.deepEqual(stated('function f(values: integer[]) {\n    say "x"\n}\nf([1, "a"])\nexit'), [
+    ["error", "TSV041", '"a"'],
+  ]);
 });
 
 test("a conversion copies an empty collection before a later argument adds to it, and a default does not type the parameter", () => {

@@ -159,7 +159,7 @@ test("text joined with a list names the join of its elements, and a new list whe
     row("[1]", joined),
     // (a list of texts and numbers: the join alone)
     [
-      'let x: list[string | integer] = ["b", 1]\nsay "a" + x',
+      'let x: (string | integer)[] = ["b", 1]\nsay "a" + x',
       `E TSV043 '"a" + x': '+' cannot combine text (string) and a list. ${joined}`,
     ],
     // (a selection that may give another list when it is read)

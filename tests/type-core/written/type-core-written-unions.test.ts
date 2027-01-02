@@ -69,8 +69,8 @@ function routeAnswer(source: string): string {
 
 /** The examples whose route answer this test reads, a union as a dict's value type: TSV075 at the written type. */
 const ROUTE_TAKES: ReadonlySet<string> = new Set([
-  "dict[string, range | list[integer]]",
-  "dict[string, list[integer] | range]",
+  "(range | integer[]) dict",
+  "(integer[] | range) dict",
 ]);
 
 /**
@@ -79,73 +79,73 @@ const ROUTE_TAKES: ReadonlySet<string> = new Set([
  * with V30's suggestion. Each line is the written type, its offending union and the suggestion.
  */
 const V30_UNION_EXAMPLES: readonly (readonly [string, string?, string?, (string | null)?])[] = [
-  ['let a: list[integer | string] = [1, "two"]'],
-  ['let a: list[string | integer] = [1, "two"]'],
-  ['let b: set[integer | string] = set[1, "two"]'],
-  ['let b: set[string | integer] = set[1, "two"]'],
-  ["let c: dict[string, integer | string] = dict{}"],
-  ["let c: dict[string, string | integer] = dict{}"],
-  ["let d: list[integer?] = [1, null]"],
-  ["let e: list[integer]? = null"],
-  ["let f: list[integer] | list[string] = []"],
-  ["let f: list[string] | list[integer] = []"],
-  ['let g: list[string] | string = "a"'],
-  ['let g: string | list[string] = "a"'],
-  ["let h: integer | list[string] = 1"],
-  ["let h: list[string] | integer = 1"],
-  ["let i: set[integer] | dict[string, string] = set[]"],
-  ["let i: dict[string, string] | set[integer] = set[]"],
+  ['let a: (integer | string)[] = [1, "two"]'],
+  ['let a: (string | integer)[] = [1, "two"]'],
+  ['let b: (integer | string) set = set[1, "two"]'],
+  ['let b: (string | integer) set = set[1, "two"]'],
+  ["let c: (integer | string) dict = dict{}"],
+  ["let c: (string | integer) dict = dict{}"],
+  ["let d: integer?[] = [1, null]"],
+  ["let e: integer[]? = null"],
+  ["let f: integer[] | string[] = []"],
+  ["let f: string[] | integer[] = []"],
+  ['let g: string[] | string = "a"'],
+  ['let g: string | string[] = "a"'],
+  ["let h: integer | string[] = 1"],
+  ["let h: string[] | integer = 1"],
+  ["let i: integer set | string dict = set[]"],
+  ["let i: string dict | integer set = set[]"],
   ["let l: list | integer = []"],
   ["let l: integer | list = []"],
-  ["let m: list[list[integer] | list[string]] = []"],
-  ["let m: list[list[string] | list[integer]] = []"],
+  ["let m: (integer[] | string[])[] = []"],
+  ["let m: (string[] | integer[])[] = []"],
   [
-    'let n: object | list[string] = ["a"]',
-    "object | list[string]",
-    "object | list[string]",
-    "list[object | string]",
+    'let n: object | string[] = ["a"]',
+    "object | string[]",
+    "object | string[]",
+    "(object | string)[]",
   ],
   [
-    'let n: list[string] | object = ["a"]',
-    "list[string] | object",
-    "list[string] | object",
-    "list[string | object]",
+    'let n: string[] | object = ["a"]',
+    "string[] | object",
+    "string[] | object",
+    "(string | object)[]",
   ],
   [
-    "let o: dict[string, range | list[integer]] = dict{}",
-    "dict[string, range | list[integer]]",
-    "range | list[integer]",
-    "list[range | integer]",
+    "let o: (range | integer[]) dict = dict{}",
+    "(range | integer[]) dict",
+    "range | integer[]",
+    "(range | integer)[]",
   ],
   [
-    "let o: dict[string, list[integer] | range] = dict{}",
-    "dict[string, list[integer] | range]",
-    "list[integer] | range",
-    "list[integer | range]",
+    "let o: (integer[] | range) dict = dict{}",
+    "(integer[] | range) dict",
+    "integer[] | range",
+    "(integer | range)[]",
   ],
   [
-    "function p(x: list[integer] | speaker) { }",
-    "list[integer] | speaker",
-    "list[integer] | speaker",
-    "list[integer | speaker]",
+    "function p(x: integer[] | speaker) { }",
+    "integer[] | speaker",
+    "integer[] | speaker",
+    "(integer | speaker)[]",
   ],
   [
-    "function p(x: speaker | list[integer]) { }",
-    "speaker | list[integer]",
-    "speaker | list[integer]",
-    "list[speaker | integer]",
+    "function p(x: speaker | integer[]) { }",
+    "speaker | integer[]",
+    "speaker | integer[]",
+    "(speaker | integer)[]",
   ],
   [
-    "function q: list[integer] | object { return [] }",
-    "list[integer] | object",
-    "list[integer] | object",
-    "list[integer | object]",
+    "function q: integer[] | object { return [] }",
+    "integer[] | object",
+    "integer[] | object",
+    "(integer | object)[]",
   ],
   [
-    "function q: object | list[integer] { return [] }",
-    "object | list[integer]",
-    "object | list[integer]",
-    "list[object | integer]",
+    "function q: object | integer[] { return [] }",
+    "object | integer[]",
+    "object | integer[]",
+    "(object | integer)[]",
   ],
 ];
 
@@ -154,12 +154,12 @@ const V30_UNION_EXAMPLES: readonly (readonly [string, string?, string?, (string 
  * spelled two ways; two list types are two types, which a union may hold.
  */
 const SAME_TYPE_UNIONS: readonly (readonly [string, string?, string?, (string | null)?])[] = [
-  ["let a: list[integer] | list[integer] = []"],
+  ["let a: integer[] | integer[] = []"],
   ["let b: list | list = []"],
-  ["let c: list[integer]? | list[integer] = []"],
-  ["let d: list[integer] | (list[integer] | null) = []"],
-  ["let e: list[integer?] | list[integer | null] = []"],
-  ["let f: list[integer?] | list[integer] = []"],
+  ["let c: integer[]? | integer[] = []"],
+  ["let d: integer[] | (integer[] | null) = []"],
+  ["let e: integer?[] | (integer | null)[] = []"],
+  ["let f: integer?[] | integer[] = []"],
 ];
 
 test("V30 §13's union examples: n–q one compile error at the written type naming the union, with its suggestion, a–m and a type written twice valid", () => {
@@ -196,14 +196,14 @@ test("V30 §13's union examples: n–q one compile error at the written type nam
     }
   assert.deepEqual(wrong, []);
   // the record carries the union and the suggestion as data beside the written type's site
-  const n = 'let n: object | list[string] = ["a"]\nexit\n';
+  const n = 'let n: object | string[] = ["a"]\nexit\n';
   assert.deepEqual(coreRecord(coreResult(analyseCore(requestOf(n))), ["main.tease"]).diagnostics, [
     {
       class: "compile-error",
       kind: "written-type",
-      site: { file: "main.tease", offset: 7, end: 28 },
-      union: { file: "main.tease", offset: 7, end: 28 },
-      suggestion: "list[object | string]",
+      site: { file: "main.tease", offset: 7, end: 24 },
+      union: { file: "main.tease", offset: 7, end: 24 },
+      suggestion: "(object | string)[]",
     },
   ]);
   // a written type of another file errs in that file
@@ -223,12 +223,12 @@ test("V30 §13's union examples: n–q one compile error at the written type nam
   // the member its value has, V30 §12)
   const kept = writtenErrors(
     requestOf(
-      'let n: object | list[string] = ["a"]\nn = ["b"]\nlet copy = n\ncopy = ["c"]\nn = copy\nexit\n',
+      'let n: object | string[] = ["a"]\nn = ["b"]\nlet copy = n\ncopy = ["c"]\nn = copy\nexit\n',
     ),
   );
   assert.deepEqual(kept, {
     outcome: "compile-error",
-    diagnostics: ["written-type 7:28 union 7:28 suggests list[object | string]"],
+    diagnostics: ["written-type 7:24 union 7:24 suggests (object | string)[]"],
   });
 });
 
@@ -305,24 +305,24 @@ test("the screen takes a union of a scalar and whole collections of one element 
  */
 test("a dict's value union of several types with a whole collection is held in every spelling, one of one collection type is not", () => {
   const held = [
-    "dict[string, integer | list[integer]]",
-    "dict[string, list[integer] | integer]",
-    "dict[string, integer | list[integer] | null]",
-    "dict[string, (integer | list[integer]) | null]",
-    "dict[string, (integer | list[integer])?]",
-    "dict[string, ((integer | list[integer])?)?]",
-    "dict[string, integer | (list[integer] | integer)]",
-    "dict[string, integer | list]",
-    "dict[string, boolean | dict[string, integer | list[integer]] | null]",
-    "dict[string, (boolean | dict[string, integer | list[integer]]) | null]",
-    "dict[string, (boolean | dict[string, integer | list[integer]])?]",
+    "(integer | integer[]) dict",
+    "(integer[] | integer) dict",
+    "(integer | integer[] | null) dict",
+    "((integer | integer[]) | null) dict",
+    "(integer | integer[])? dict",
+    "((integer | integer[])?)? dict",
+    "(integer | (integer[] | integer)) dict",
+    "(integer | list) dict",
+    "(boolean | (integer | integer[]) dict | null) dict",
+    "((boolean | (integer | integer[]) dict) | null) dict",
+    "(boolean | (integer | integer[]) dict)? dict",
   ];
   const planned = [
-    "dict[string, list[integer] | list[integer]]",
-    "dict[string, list[integer] | null]",
-    "dict[string, list[integer]?]",
-    "dict[string, list[integer?] | list[integer | null]]",
-    "dict[string, list | list]",
+    "(integer[] | integer[]) dict",
+    "(integer[] | null) dict",
+    "integer[]? dict",
+    "(integer?[] | (integer | null)[]) dict",
+    "(list | list) dict",
   ];
   const refusals = (type: string): number =>
     [
@@ -336,7 +336,7 @@ test("a dict's value union of several types with a whole collection is held in e
     [...held.map((type) => [type, 1]), ...planned.map((type) => [type, 0])],
   );
   // (a root union's dict arm whose value union holds a whole collection)
-  assert.equal(refusals("string | dict[string, integer | list[integer]]"), 1);
+  assert.equal(refusals("string | (integer | integer[]) dict"), 1);
 });
 
 /**
@@ -346,23 +346,23 @@ test("a dict's value union of several types with a whole collection is held in e
  */
 test("a root union whose collection member's element holds several kinds is held in every spelling, at a let and a result", () => {
   const held = [
-    "boolean | dict[string, integer | string]",
-    "boolean | dict[string, string | integer]",
-    "boolean | dict[string, integer | string | integer]",
-    "boolean | dict[string, integer | (string | integer)]",
-    "boolean | dict[string, (integer | string) | integer]",
-    "boolean | dict[string, (integer | string)?]",
-    "boolean | list[list[integer | string]]",
-    "boolean | set[list[integer | string]]",
-    "boolean | list[dict[string, integer | string]]",
+    "boolean | (integer | string) dict",
+    "boolean | (string | integer) dict",
+    "boolean | (integer | string | integer) dict",
+    "boolean | (integer | (string | integer)) dict",
+    "boolean | ((integer | string) | integer) dict",
+    "boolean | (integer | string)? dict",
+    "boolean | (integer | string)[][]",
+    "boolean | (integer | string)[] set",
+    "boolean | ((integer | string) dict)[]",
   ];
   const taken = [
-    "boolean | dict[string, integer]",
-    "boolean | dict[string, integer?]",
-    "boolean | dict[string, integer | null]",
-    "boolean | dict[string, integer | integer]",
-    "boolean | list[list[integer]]",
-    "boolean | set[list[dict[string, integer]]]",
+    "boolean | integer dict",
+    "boolean | integer? dict",
+    "boolean | (integer | null) dict",
+    "boolean | (integer | integer) dict",
+    "boolean | integer[][]",
+    "boolean | integer dict[] set",
   ];
   const places = [
     (type: string) => `let x: ${type} = hostValue\nexit\n`,
@@ -378,7 +378,7 @@ test("a root union whose collection member's element holds several kinds is held
       [...held.map((type) => [type, true]), ...taken.map((type) => [type, false])],
     );
   // (a plain dict of a scalar union keeps `main`'s answer)
-  assert.equal(held1("let d: dict[string, integer | string] = hostValue\nexit\n"), false);
+  assert.equal(held1("let d: (integer | string) dict = hostValue\nexit\n"), false);
 });
 
 test("a call of a function whose written result is no union stands at a receiving literal (`unionResult`'s control)", () => {
@@ -397,11 +397,8 @@ test("a collection type a union writes more than once is read, tested and report
     [
       "a store and a read",
       (type) => `let d: ${type} = hostValue\nsay d["a"]\n`,
-      "dict[string, integer]",
-      [
-        "dict[string, integer] | dict[string, integer]",
-        "dict[string, integer] | (dict[string, integer] | dict[string, integer])",
-      ],
+      "integer dict",
+      ["integer dict | integer dict", "integer dict | (integer dict | integer dict)"],
     ],
     [
       "a store and a read of a bare collection",
@@ -412,14 +409,14 @@ test("a collection type a union writes more than once is read, tested and report
     [
       "a type test",
       (type) => `let d = hostValue\nif d is ${type} {\n  let n: integer = d[0]\n  say n\n}\n`,
-      "list[integer]",
-      ["list[integer] | list[integer]"],
+      "integer[]",
+      ["integer[] | integer[]"],
     ],
     [
       "a store and a read beside another type",
       (type) => `let d: ${type} = hostValue\nif d is list {\n  say d[0]\n}\n`,
-      "list[integer] | string",
-      ["list[integer] | string | list[integer]"],
+      "integer[] | string",
+      ["integer[] | string | integer[]"],
     ],
   ];
   for (const [name, source, once, again] of uses)
@@ -470,7 +467,7 @@ test("a root union with a whole collection is held in a handler's block, which t
   assert.deepEqual(
     places.map(([place, within]) => [
       place,
-      held(within(declared("integer | list[integer]"))),
+      held(within(declared("integer | integer[]"))),
       held(within(declared("integer | string"))),
     ]),
     places.map(([place, , reached]) => [place, !reached, false]),

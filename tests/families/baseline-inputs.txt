@@ -573,7 +573,6 @@ src/type-inference/syntax-evidence.ts
 src/type-plans.ts
 src/validation-testing.ts
 src/values/records.ts
-src/values/type-text.ts
 src/values/value-kinds.ts
 src/values/value-predicates.ts
 src/values/value-shapes.ts

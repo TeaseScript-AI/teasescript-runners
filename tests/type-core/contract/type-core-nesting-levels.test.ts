@@ -75,14 +75,14 @@ const COPIES = Object.keys(LIST_METHODS)
 /** The written types the rows put at a variable, a parameter and a result. */
 function writtenTerms(): string[] {
   // (and the collections written without their elements: those hold a level of values the compiler cannot know)
-  return ["list", "list[list]", "set", "dict"].concat(
+  return ["list", "list[]", "set", "dict"].concat(
     [...DECLARING, "integer"].flatMap((base) => [
       base,
-      `list[${base}]`,
-      `list[list[${base}]]`,
-      `set[list[${base}]]`,
-      `list[list[${base}]] | string`,
-      `list[${base}]?`,
+      `${base}[]`,
+      `${base}[][]`,
+      `${base}[] set`,
+      `${base}[][] | string`,
+      `${base}[]?`,
     ]),
   );
 }
@@ -138,11 +138,11 @@ const ROWS: readonly {
 }[] = [
   ...(
     [
-      ["list[integer]", 1],
-      ["list[list[integer]]", 2],
-      ["list[range]", 2],
-      ["dict[string, string]", 1],
-      ["list[list[integer]] | string", 2],
+      ["integer[]", 1],
+      ["integer[][]", 2],
+      ["range[]", 2],
+      ["string dict", 1],
+      ["integer[][] | string", 2],
     ] as const
   ).map(([type, written]) => ({
     row: `a written place in the cycle, closed (${type})`,
@@ -152,7 +152,7 @@ const ROWS: readonly {
   ...(
     [
       ["list", 0],
-      ["list[list]", 1],
+      ["list[]", 1],
       ["dict", 0],
       ["object", 0],
     ] as const

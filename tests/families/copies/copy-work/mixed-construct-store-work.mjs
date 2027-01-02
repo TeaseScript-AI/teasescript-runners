@@ -33,7 +33,7 @@ const corpus = (() => {
       lines(
         n,
         (i) =>
-          `let w${i}: list[integer] | list[string] = [${i}]\nw${i} = w${i} + []\nlet g${i} = [[${i}]].get(0, default: [${i + 1}])\nlet ot${i} = l${i} otherwise [${i}]\nlet j${i} = fromJson("1", default: ${i})\nlet t${i} = toString(v${i}).length\nlet m${i} = min(${i}, ${i + 1})`,
+          `let w${i}: integer[] | string[] = [${i}]\nw${i} = w${i} + []\nlet g${i} = [[${i}]].get(0, default: [${i + 1}])\nlet ot${i} = l${i} otherwise [${i}]\nlet j${i} = fromJson("1", default: ${i})\nlet t${i} = toString(v${i}).length\nlet m${i} = min(${i}, ${i + 1})`,
       ),
     );
     // choices and a form over the objects, every tenth unit
@@ -71,5 +71,5 @@ export const recorded = {
     ["node varied.mjs <dist> 2000", "R/pr-3a-delta-check-3-sol-files/varied-2000.json:1"],
   ],
   sources: 4,
-  sha256: "26cc12563b7bd7cfd3d33c4214b284c9cc294e29012b240bc101e991590dcabc",
+  sha256: "c4c8732107f58475c76095d68cfad2a366bffb4e3e4d13a7b21d1d4fa65aef24",
 };

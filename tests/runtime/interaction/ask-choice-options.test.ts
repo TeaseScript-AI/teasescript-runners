@@ -381,7 +381,7 @@ test("the only option of askChoice is a list or set, and the error for another s
     ['askChoice true: "Sure", message: "Ready?"', `${rule} '"Sure"' is text (string). ${asked}`],
     [
       "askChoice hostValue",
-      `${rule} the type of 'hostValue' is known only when the script runs. If it is the question, write 'askChoice message: hostValue'. If it gives the buttons, write their type where you get them, as in 'let choices: list[string] = ["Stay", "Go"]', and then 'askChoice choices'.`,
+      `${rule} the type of 'hostValue' is known only when the script runs. If it is the question, write 'askChoice message: hostValue'. If it gives the buttons, write their type where you get them, as in 'let choices: string[] = ["Stay", "Go"]', and then 'askChoice choices'.`,
     ],
   ])
     assert.deepEqual(errors(`let a = ${ask}`), [["TSV029", message]], ask);
@@ -397,22 +397,14 @@ test("the only option of askChoice is a list or set, and the error for another s
     const example = /'(if [^']*)'/u.exec(sentence)![1]!;
     assert.deepEqual(errors(`let choices: ${type} = hostValue\n${example}`), [], example);
   };
-  followed("string | list[string]", text);
+  followed("string | string[]", text);
   for (const [type, kind, test] of [
+    ["string | string[]", "a list", "A list gives the buttons, as in 'if choices is string[] {"],
+    ["string | integer[]", "a list", "A list gives the buttons, as in 'if choices is integer[] {"],
     [
-      "string | list[string]",
+      "string | integer?[]",
       "a list",
-      "A list gives the buttons, as in 'if choices is list[string] {",
-    ],
-    [
-      "string | list[integer]",
-      "a list",
-      "A list gives the buttons, as in 'if choices is list[integer] {",
-    ],
-    [
-      "string | list[integer?]",
-      "a list",
-      "A list gives the buttons, as in 'if choices is list[integer?] {",
+      "A list gives the buttons, as in 'if choices is integer?[] {",
     ],
     ["string | set", "a set", "A set gives the buttons, as in 'if choices is set {"],
   ] as const) {
@@ -449,11 +441,11 @@ test("the only option of askChoice is a list or set, and the error for another s
     "let a = askChoice set[5]",
     'function options { return ["Go"] }\nlet a = askChoice options()',
     'let who = "Bo"\nlet a: boolean = askChoice "Ready, ${who}?"',
-    "let c: list[string]? = hostValue\nif c != null { let a = askChoice c }",
-    'let c: list[string]? = hostValue\nlet a = askChoice go: c otherwise ["Go"]',
+    "let c: string[]? = hostValue\nif c != null { let a = askChoice c }",
+    'let c: string[]? = hostValue\nlet a = askChoice go: c otherwise ["Go"]',
     "let c: set? = hostValue\nif c != null {\n    let d = c\n    let a = askChoice d\n}",
     'function show(items) { return askChoice items otherwise ["No"] }\nlet a = show(["Go"])\nlet b = show(["Stay"])',
-    'let c: list[string] = hostValue\nfunction show(items) { return askChoice items otherwise ["No"] }\nlet a = show(c)\nlet b = show(c)',
+    'let c: string[] = hostValue\nfunction show(items) { return askChoice items otherwise ["No"] }\nlet a = show(c)\nlet b = show(c)',
   ])
     assert.deepEqual(errors(source), [], source);
 });
@@ -462,9 +454,9 @@ test("the tests before an askChoice say what its only option may be", () => {
   // A test before the ask that leaves only a list or set: no warning at the ask either.
   for (const source of [
     "let c: set? = hostValue\nif c != null { let a = askChoice c }",
-    "let c: string | list[string] = hostValue\nif c is not string { let a = askChoice c }",
+    "let c: string | string[] = hostValue\nif c is not string { let a = askChoice c }",
     "let c: string | set = hostValue\nif c is string { exit }\nlet a = askChoice c",
-    "let c: string | list[string] = hostValue\nif c is not string {\n    let d: string | list[string] = c\n    let a = askChoice d\n}",
+    "let c: string | string[] = hostValue\nif c is not string {\n    let d: string | string[] = c\n    let a = askChoice d\n}",
   ])
     assert.deepEqual(
       compileSource(`${source}\nexit`, { globals: ["hostValue"] })
@@ -476,8 +468,8 @@ test("the tests before an askChoice say what its only option may be", () => {
   const codes = (source: string) => errors(source).map(([code]) => code);
   // A test of more than one type, a value put in place of a text, and a test that leaves only `null`, or no known type.
   for (const source of [
-    "let x = hostValue\nif x is list[string] or x is set { let a = askChoice x }",
-    'let x: string | list[string] = hostValue\nif x is string { x = ["Go"] }\nlet a = askChoice go: x',
+    "let x = hostValue\nif x is string[] or x is set { let a = askChoice x }",
+    'let x: string | string[] = hostValue\nif x is string { x = ["Go"] }\nlet a = askChoice go: x',
     "function show(x: set?) { if x is not set { return askChoice x } }\nshow(hostValue)",
     'let x = hostValue otherwise "text"\nif x is not string and x is not number and x is not boolean and x is not null { let a = askChoice x }',
   ])
@@ -492,10 +484,10 @@ test("the tests before an askChoice say what its only option may be", () => {
   // What a test on the way leaves proves no error, a test that a function's caller makes included: a warning that says why.
   for (const source of [
     "let x = hostValue\nif x is not null { let a = askChoice x }",
-    "let x = hostValue\nif x is list[string] or x is string { let a = askChoice x }",
-    'function show(title) { return askChoice hostValue, message: title }\nif hostValue is list[string] { say show("Which?") }',
-    'function show(x) { if x is list[string] or x is set { return askChoice go: x }\nreturn "other" }\nfunction pass(x) { return show(x) }\nsay pass(hostValue)\nsay pass("skip")',
-    "let x: list[string]? = hostValue\nif x is null { exit }\nlet a = askChoice x otherwise hostValue",
+    "let x = hostValue\nif x is string[] or x is string { let a = askChoice x }",
+    'function show(title) { return askChoice hostValue, message: title }\nif hostValue is string[] { say show("Which?") }',
+    'function show(x) { if x is string[] or x is set { return askChoice go: x }\nreturn "other" }\nfunction pass(x) { return show(x) }\nsay pass(hostValue)\nsay pass("skip")',
+    "let x: string[]? = hostValue\nif x is null { exit }\nlet a = askChoice x otherwise hostValue",
   ]) {
     assert.deepEqual(codes(source), [], source);
     const warned = compileSource(`${source}\nexit`, { globals: ["hostValue"] }).diagnostics;
@@ -506,7 +498,7 @@ test("the tests before an askChoice say what its only option may be", () => {
   }
   // A written type with `null`, not checked before the ask, also in a `return`.
   for (const [type, body] of [
-    ["list[string]?", "let a = askChoice x"],
+    ["string[]?", "let a = askChoice x"],
     ["set?", "let a = askChoice x"],
     ["set?", "return askChoice x"],
   ] as const)
@@ -541,15 +533,15 @@ test("the only option of askChoice is an error where the script's own code shows
     assert.deepEqual(codes(source), ["TSV029"], source);
   // Two values a variable holds when a function that reads it is called, and what stands in for a `null`.
   for (const source of [
-    'let x: string | list[string] = "Go"\nfunction show { return askChoice go: x }\nif hostValue == 1 {\n    x = ["Go"]\n    say show()\n} else {\n    x = ["Stay"]\n    say show()\n}',
-    "let x: list[string]? = null\nlet a = askChoice go: x otherwise hostValue",
+    'let x: string | string[] = "Go"\nfunction show { return askChoice go: x }\nif hostValue == 1 {\n    x = ["Go"]\n    say show()\n} else {\n    x = ["Stay"]\n    say show()\n}',
+    "let x: string[]? = null\nlet a = askChoice go: x otherwise hostValue",
   ])
     assert.ok(!codes(source).includes("TSV029"), source);
   // Of values that several calls bring, a test leaves the menu, whatever the compiler still knows of it.
   const tests = [
-    "x is list[string]",
-    "x is list[string] or x is set",
-    "not (x is not list[string] and x is not set)",
+    "x is string[]",
+    "x is string[] or x is set",
+    "not (x is not string[] and x is not set)",
   ];
   for (const test of tests)
     for (const skipped of ['"skip"', "4", "false"])
@@ -569,13 +561,13 @@ test("the only option of askChoice is an error where the script's own code shows
           }
   // A test whose answer is kept, one in another function, and an earlier exit.
   for (const [before, after] of [
-    ["let ok = x is list[string]\n    if ok {", "}"],
+    ["let ok = x is string[]\n    if ok {", "}"],
     ["if menu(x) {", "}"],
-    ['if x is not list[string] { return "other" }', ""],
+    ['if x is not string[] { return "other" }', ""],
   ])
     assert.deepEqual(
       codes(
-        `function menu(x) { return x is list[string] }\nfunction show(x) {\n    ${before}\n    return askChoice go: x\n    ${after}\n    return "other"\n}\nsay show("skip")\nsay show(hostValue)`,
+        `function menu(x) { return x is string[] }\nfunction show(x) {\n    ${before}\n    return askChoice go: x\n    ${after}\n    return "other"\n}\nsay show("skip")\nsay show(hostValue)`,
       ).filter((code) => code === "TSV029"),
       [],
       before,
@@ -702,7 +694,7 @@ test("choice options the compiler can see are checked when compiling", () => {
     [
       'let x = askChoice [{ text: "A", background: ["red"] }]\nexit',
       "TSV029",
-      'A button background must be an opaque CSS colour, such as "#336699", but this is a list (list[string]).',
+      'A button background must be an opaque CSS colour, such as "#336699", but this is a list (string[]).',
     ],
     [
       "let x = askChoice [1..2]\nexit",
@@ -928,7 +920,7 @@ test("a choice that returns text and numbers needs a place declared with a union
   assert.deepEqual(spans('let box = { answer: askChoice "a", 1 }\nexit'), [
     ["TSV044", 'askChoice "a", 1'],
   ]);
-  const choices = 'let choices: list[string | integer] = ["a", 1]\n';
+  const choices = 'let choices: (string | integer)[] = ["a", 1]\n';
   assert.deepEqual(spans(`${choices}let answer = askChoice choices\nexit`), [
     ["TSV044", "askChoice choices"],
   ]);
@@ -954,10 +946,10 @@ test("a choice that returns text and numbers needs a place declared with a union
   ]);
   // A parameter without a type, also where a test narrowed it, a value of unknown type, and a property of an `object`
   // have no written type either; the caller's declared union does not declare the parameter.
-  const values = 'let values: list[string | integer] = ["old"]\n';
+  const values = 'let values: (string | integer)[] = ["old"]\n';
   for (const source of [
-    `function probe(p) {\n    if p is list[string | integer] {\n        p.add(askChoice "new", 2)\n    }\n}\n${values}probe(values)\nexit`,
-    `function probe(p) {\n    if p is list[list[string | integer]] {\n        p.first.add(askChoice "new", 2)\n    }\n}\nexit`,
+    `function probe(p) {\n    if p is (string | integer)[] {\n        p.add(askChoice "new", 2)\n    }\n}\n${values}probe(values)\nexit`,
+    `function probe(p) {\n    if p is (string | integer)[][] {\n        p.first.add(askChoice "new", 2)\n    }\n}\nexit`,
     `function probe(p) {\n    p.add(askChoice "new", 2)\n}\n${values}probe(values)\nexit`,
     `function probe(p) {\n    p[0] = askChoice "new", 2\n}\nexit`,
     `function probe(p) {\n    p.answer = askChoice "new", 2\n}\nexit`,
@@ -988,7 +980,7 @@ test("a choice that returns text and numbers needs a place declared with a union
   );
   assert.deepEqual(
     spans(
-      `function probe(p: list[string | integer]) {\n    p.add(askChoice "new", 2)\n}\n${values}probe(values)\nexit`,
+      `function probe(p: (string | integer)[]) {\n    p.add(askChoice "new", 2)\n}\n${values}probe(values)\nexit`,
     ),
     [],
   );

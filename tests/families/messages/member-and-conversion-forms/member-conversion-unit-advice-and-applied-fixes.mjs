@@ -14,7 +14,7 @@ const RECEIVERS = [
   ["text", 'let a = "hello"'],
   ["list", "let a = [1]"],
   ["unknown", 'let a = load("astra", default: null)'],
-  ["nullable", "function keep(x) { return x }\nlet a: list[integer]? = keep([1])"],
+  ["nullable", "function keep(x) { return x }\nlet a: integer[]? = keep([1])"],
 ].flatMap(([receiver, first]) =>
   ["a[true]", 'a.get("n", default: 0)', 'a.takeLast("x")'].map((use) => [
     `${receiver}-say ${use}`,
@@ -38,11 +38,11 @@ export const cases = [
   ...RECEIVERS,
   [
     "union-object-list",
-    'function keep(x) { return x }\nlet a: object | list[integer] = keep([1])\nsay a["bad"]\nexit\n',
+    'function keep(x) { return x }\nlet a: object | integer[] = keep([1])\nsay a["bad"]\nexit\n',
   ],
   [
     "union-list-dict",
-    "function keep(x) { return x }\nlet a: list[integer] | dict[string, integer] = keep([1])\nsay a[true]\nexit\n",
+    "function keep(x) { return x }\nlet a: integer[] | integer dict = keep([1])\nsay a[true]\nexit\n",
   ],
   [
     "union-text-object",
@@ -50,7 +50,7 @@ export const cases = [
   ],
   ["duration-sum", "let n = 2\nlet delay: duration = n + 1\nsay delay\nexit\n"],
   ["angle-negative", "let tilt: angle = -45\nsay tilt\nexit\n"],
-  ["duration-element", "let ds: list[duration] = [1 s]\nds.add(3)\nsay ds[0]\nexit\n"],
+  ["duration-element", "let ds: duration[] = [1 s]\nds.add(3)\nsay ds[0]\nexit\n"],
   ["date", 'let day: date = "2026-10-28"\nsay day\nexit\n'],
   ["time", 'let t: time = "12:34:00"\nsay t\nexit\n'],
   ["datetime", 'let t: datetime = "2026-10-28T12:34:00"\nsay t\nexit\n'],
@@ -80,7 +80,7 @@ export const cases = [
   ["union-fix", "function hide(x) { return x }\nlet d: duration = hide(3)\nexit\n"],
   ["duration-sum:fixed", "let n = 2\nlet delay: duration = (n + 1) s\nsay delay\nexit\n"],
   ["angle-negative:fixed", "let tilt: angle = (-45) deg\nsay tilt\nexit\n"],
-  ["duration-element:fixed", "let ds: list[duration] = [1 s]\nds.add(3 s)\nsay ds[0]\nexit\n"],
+  ["duration-element:fixed", "let ds: duration[] = [1 s]\nds.add(3 s)\nsay ds[0]\nexit\n"],
   ["date:fixed", "let day: date = toDate(...)\nsay day\nexit\n"],
   ["time:fixed", "let t: time = toTime(...)\nsay t\nexit\n"],
   ["datetime:fixed", "let t: datetime = toDateTime(...)\nsay t\nexit\n"],
@@ -113,7 +113,7 @@ export const cases = [
     "let a = {random: 1}\nfunction change { a.random = 2 }\nchange()\nsay a.random\nexit\n",
   ],
   ["unit-return", "function f: duration { return 3 }\nsay f()\nexit\n"],
-  ["typed-list-add", "let xs = [1]\nlet ys: list[integer] = xs + 2\nsay ys\nexit\n"],
+  ["typed-list-add", "let xs = [1]\nlet ys: integer[] = xs + 2\nsay ys\nexit\n"],
   ["list-plus-unstable", "let xs = [[1]]\nsay xs.random() + 2\nexit\n"],
   ["nested-wrong", 'let a = {first: {last: {random: 1}}}\na.first.last.random = "bad"\nexit\n'],
   ["mixed-parameter-index", "function at(a) { say a[true] }\nat([1])\nat(dict{n: 1})\nexit\n"],
@@ -125,9 +125,9 @@ export const cases = [
   ["set-method", 'let s = set[1]\nsay s.take("x")\nexit\n'],
   ["dict-default-keys", "let d = dict{a: 1}\nsay d.keys()\nexit\n"],
   ["object-index-store", 'let a = {n: 1}\na["n"] = 2\nexit\n'],
-  ["date-element", 'let ds: list[date] = [toDate("2026-10-28")]\nds.add("2026-10-29")\nexit\n'],
-  ["text-element", 'let xs: list[string] = ["hi"]\nxs.add(1)\nexit\n'],
-  ["typed-list-add:fixed", "let xs = [1]\nlet ys: list[integer] = xs.add(2)\nsay ys\nexit\n"],
+  ["date-element", 'let ds: date[] = [toDate("2026-10-28")]\nds.add("2026-10-29")\nexit\n'],
+  ["text-element", 'let xs: string[] = ["hi"]\nxs.add(1)\nexit\n'],
+  ["typed-list-add:fixed", "let xs = [1]\nlet ys: integer[] = xs.add(2)\nsay ys\nexit\n"],
   ["dict-store-whole:fixed", 'let d = dict{a: 1}\nd["b"] = value\nexit\n'],
   ["list-plus-unstable:fixed", "let xs = [[1]]\nsay add(...)\nexit\n"],
 ];
@@ -166,7 +166,7 @@ export const recorded = {
     ],
   ],
   sources: 116,
-  sha256: "b441a56ceeee1d06d597942c292267505ca92306d97f757d15689471bd361e9c",
+  sha256: "1619b930968f25ef362f5636b02bc9f9e8199fccf2b1cfc342c28d4f254ac6c1",
   dropped: [
     [
       "eb7c5b0eb1acdf133811553430190bd15c828f4aac78ea8c390b51af219210b3",

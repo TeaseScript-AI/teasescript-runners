@@ -66,7 +66,7 @@ const TYPES: readonly TypeCase[] = [
   })),
   // (a collection type passes some values of its kind: its elements decide)
   {
-    source: "list[integer]",
+    source: "integer[]",
     passes: (value) =>
       typeof value === "object" &&
       value !== null &&
@@ -421,7 +421,7 @@ function matchers(domain: Domain): { readonly single: Matcher[]; readonly paired
     paired: [
       ...literals,
       ...range,
-      ...tests(["integer", "number", "string?", "list[integer]"].map(typeCase)),
+      ...tests(["integer", "number", "string?", "integer[]"].map(typeCase)),
     ],
   };
 }

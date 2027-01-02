@@ -1,7 +1,7 @@
 // The landing replay of an integration list (`docs/DEVELOPMENT-WORKFLOW.md`, "Merge") for the landing builder: its
 // submission, its reading against the changes' own replays, and the cleanup after the landing, or of a voided replay
 // before it. Synopses in `tools/compiler-replay.mjs`; the folder (`--out`) keeps `landing-replay.json`, the record of
-// each submission.
+// each submission. Whether a change here keeps what `landing-read` says: `landing-compare`.
 //
 // `landing-submit`: `integration.mjs assemble LIST --local` builds the batch on main's tip, LIST's changes approved or not
 // yet, as a builder's replay comes before the approval, and at the level campaign then, not landing, with the command

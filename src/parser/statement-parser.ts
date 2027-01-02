@@ -38,7 +38,6 @@ import {
   stringEnd,
   type AtFollower,
 } from "./blocks.js";
-import { certainClosers } from "./closed-brackets.js";
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import {
   CLOSING_TOKENS,
@@ -64,13 +63,7 @@ import {
   numberWithCommaMessage,
   statementEndMessage,
 } from "./statement-end.js";
-import {
-  finishCall,
-  matchNot,
-  parseOr,
-  readTestedOperand,
-  type TestedOperand,
-} from "./expressions.js";
+import { atComparedValue, finishCall, matchNot, parseOr } from "./expressions.js";
 import {
   type CommandComma,
   type NameTaker,
@@ -85,10 +78,8 @@ import {
   type ValueForm,
   type LineBreaks,
   type ParsedPart,
-  type TestedValueForm,
   sharedParse,
 } from "./shared-parse.js";
-import type { TypeContext } from "./types.js";
 import { type FixPaste, type FixOffer, settleFixOffers } from "./fix-offers.js";
 import { parseStatement, parseAssignmentOrExpressionStatement } from "./statements.js";
 
@@ -110,14 +101,7 @@ export interface ParseMark {
   readonly unclosedLiterals: number;
   readonly missingPacings: number;
 }
-const VALUE_FORMS: ReadonlySet<PartForm> = new Set<ValueForm>([
-  "sayValue",
-  "choice",
-  "lineValue",
-  "testedType",
-  "comparedValue",
-  "caseValue",
-]);
+const VALUE_FORMS: ReadonlySet<PartForm> = new Set<ValueForm>(["sayValue", "choice", "lineValue"]);
 /**
  * Whether two sets of storage delimiters hold the same ones: a compact `load` makes a new set each time it is read, so a
  * part read again inside one is the same context (see `Parser.parseOnce`).
@@ -796,7 +780,7 @@ export class Parser {
       if (follower !== null && this.current === startIndex) {
         reportMissingBeforeFollower(this, leftBrace);
         this.#recordBlock(leftBrace, this.peek());
-        this.returnToLineEnd();
+        this.#returnToLineEnd();
         return this.#block(leftBrace, statements);
       }
       if (statement !== null) statements.push(statement);
@@ -822,15 +806,10 @@ export class Parser {
    * interaction, so `if askChoice { ... }` asks without a question.
    */
   public parseBlockHead(): Expression | null {
-    return runParse(this.withinBlockHead(this.parseRequiredExpressionTask()));
-  }
-
-  /** Reads with `task` what stands before a block, as `parseBlockHead` does. */
-  public *withinBlockHead<T>(task: ParseTask<T>): ParseTask<T> {
     const enclosing = this.blockEndsCompactInteraction;
     this.blockEndsCompactInteraction = true;
     try {
-      return yield* parseChild(task);
+      return this.parseRequiredExpression();
     } finally {
       this.blockEndsCompactInteraction = enclosing;
     }
@@ -1028,13 +1007,8 @@ export class Parser {
     return finishCall(this, callee, left);
   }
 
-  public readTestedOperand(
-    context: TypeContext,
-    form: TestedValueForm,
-    equals: "==" | "!=",
-    atEnd: (parser: Parser) => boolean,
-  ): ParseTask<TestedOperand> {
-    return readTestedOperand(this, context, form, equals, atEnd);
+  public atComparedValue(): boolean {
+    return atComparedValue(this);
   }
 
   public matchNot(): boolean {
@@ -1173,11 +1147,12 @@ export class Parser {
     if (!this.blockEndsCompactInteraction || !this.check(TokenKind.LeftBrace)) return false;
     const afterNewlines = this.shared.newlineRuns.ends;
     const first = afterNewlines[this.current + 1]!;
-    if (this.#signAfterName(first) === TokenKind.Colon) return false;
+    if (isWord(this.tokens[first]!) && this.tokens[first + 1]?.kind === TokenKind.Colon)
+      return false;
     const closer = this.closerOf(this.current);
     if (closer === undefined) return true;
     const after = afterNewlines[closer + 1]!;
-    const { kind: next, lexeme } = this.tokens[after]!;
+    const next = this.tokens[after]!.kind;
     // The block of a head on the next line, as in `if box == {}` and then `{` on a line of its own. Empty braces may
     // also be a value that goes on there.
     if (after > closer + 1)
@@ -1192,9 +1167,7 @@ export class Parser {
       next === TokenKind.RightBrace ||
       next === TokenKind.KeywordElse ||
       next === TokenKind.RightParenthesis ||
-      next === TokenKind.RightBracket ||
-      // (the next clause of a switch)
-      (next === TokenKind.Identifier && (lexeme === "case" || lexeme === "default"))
+      next === TokenKind.RightBracket
     );
   }
 
@@ -1227,12 +1200,12 @@ export class Parser {
     message: string | EqualsRule,
     opener?: number,
   ): void {
-    this.returnToLineEnd();
+    this.#returnToLineEnd();
     this.reportPartEnd(code, message, opener);
   }
 
   /** Gives back the newlines just skipped. */
-  public returnToLineEnd(): void {
+  #returnToLineEnd(): void {
     if (this.current > 0 && this.previous().kind === TokenKind.Newline)
       this.current = this.shared.newlineRuns.starts[this.current - 1]!;
   }
@@ -1448,12 +1421,6 @@ export class Parser {
     return this.shared.closers.get(opener);
   }
 
-  /** The index of the delimiter that surely closes the one at `opener`, whatever else the text there lacks. */
-  public certainCloser(opener: number): number | undefined {
-    this.shared.certainClosers ??= certainClosers(this.tokens, this.shared.openers);
-    return this.shared.certainClosers.get(opener);
-  }
-
   /** Whether the bracket around the token here has its closer. */
   public groupCloses(): boolean {
     const opener = this.shared.openers[this.current];
@@ -1587,11 +1554,6 @@ export class Parser {
       unclosedLiterals: this.unclosedLiterals,
       missingPacings: this.missingPacings,
     };
-  }
-
-  /** Whether all that this parser read ahead is without a fault. */
-  public readsWhole(): boolean {
-    return this.diagnostics.length === 0 && this.unclosedLiterals === 0;
   }
 
   /**

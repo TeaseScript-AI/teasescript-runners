@@ -5,120 +5,99 @@ export const cases = (() => {
   const cases = [];
   const add = (id, body) => cases.push([id, body + "\nexit\n"]);
   for (const member of ["first", "last", "random()"]) {
-    add(`direct-${member}`, `let xs: list[integer] = hostValue\nlet out = xs.${member}`);
-    add(
-      `test-${member}`,
-      `let xs = hostValue\nif xs is list[integer] {\nlet out = xs.${member}\n}`,
-    );
+    add(`direct-${member}`, `let xs: integer[] = hostValue\nlet out = xs.${member}`);
+    add(`test-${member}`, `let xs = hostValue\nif xs is integer[] {\nlet out = xs.${member}\n}`);
     add(
       `nested-${member}`,
-      `let rows: list[list[integer]] = hostValue\nlet out = rows.${member}.${member}`,
+      `let rows: integer[][] = hostValue\nlet out = rows.${member}.${member}`,
     );
     add(
       `dict-${member}`,
-      `let rows: dict[string, list[integer]] = hostValue\nlet xs = rows["chosen"]\nlet out = xs.${member}`,
+      `let rows: integer[] dict = hostValue\nlet xs = rows["chosen"]\nlet out = xs.${member}`,
     );
-    add(
-      `set-${member}`,
-      `let rows: set[list[integer]] = hostValue\nlet out = rows.${member}.${member}`,
-    );
-    add(`store-${member}`, `let xs: list[integer] = [1]\nxs = hostValue\nlet out = xs.${member}`);
-    add(`nonempty-${member}`, `let xs: list[integer] = [1]\nlet out = xs.${member}`);
+    add(`set-${member}`, `let rows: integer[] set = hostValue\nlet out = rows.${member}.${member}`);
+    add(`store-${member}`, `let xs: integer[] = [1]\nxs = hostValue\nlet out = xs.${member}`);
+    add(`nonempty-${member}`, `let xs: integer[] = [1]\nlet out = xs.${member}`);
     add(`host-element-${member}`, `let xs = [hostValue]\nlet out = xs.${member}`);
   }
-  add(
-    "dict-values",
-    "let d: dict[string, integer] = hostValue\nlet xs = d.values\nlet out = xs.first",
-  );
-  add(
-    "dict-keys",
-    "let d: dict[string, integer] = hostValue\nlet xs = d.keys\nlet out = xs.random()",
-  );
+  add("dict-values", "let d: integer dict = hostValue\nlet xs = d.values\nlet out = xs.first");
+  add("dict-keys", "let d: integer dict = hostValue\nlet xs = d.keys\nlet out = xs.random()");
   add(
     "dict-values-nested",
-    "let d: dict[string, list[integer]] = hostValue\nlet xs = d.values.first\nlet out = xs.last",
+    "let d: integer[] dict = hostValue\nlet xs = d.values.first\nlet out = xs.last",
   );
   add(
     "gather-copy",
-    "let xs: list[integer] = hostValue\nlet wrapped = [xs]\nlet out = wrapped.first.last",
+    "let xs: integer[] = hostValue\nlet wrapped = [xs]\nlet out = wrapped.first.last",
   );
   add(
     "property-copy",
-    "let xs: list[integer] = hostValue\nlet box = {bag: {items: xs}}\nlet copy = box\nlet out = copy.bag.items.random()",
+    "let xs: integer[] = hostValue\nlet box = {bag: {items: xs}}\nlet copy = box\nlet out = copy.bag.items.random()",
   );
   add("property-store", "let box = {items: [1]}\nbox.items = hostValue\nlet out = box.items.last");
   add(
     "host-property-written",
-    "let raw = hostValue\nlet xs: list[integer] = raw.items\nlet out = xs.first",
+    "let raw = hostValue\nlet xs: integer[] = raw.items\nlet out = xs.first",
   );
   add(
     "host-deep-copy",
-    "let a = hostValue\nlet b = a\nlet c = b\nlet xs: list[integer] = c.items.rows[0]\nlet out = xs.random()",
+    "let a = hostValue\nlet b = a\nlet c = b\nlet xs: integer[] = c.items.rows[0]\nlet out = xs.random()",
   );
   add(
     "get-inner",
-    "let rows: list[list[integer]] = hostValue\nlet xs = rows.get(0, default: [1])\nlet out = xs.first",
+    "let rows: integer[][] = hostValue\nlet xs = rows.get(0, default: [1])\nlet out = xs.first",
   );
   add(
     "loop-set",
-    "let rows: set[list[integer]] = hostValue\nfor xs in rows {\nlet out = xs.random()\n}",
+    "let rows: integer[] set = hostValue\nfor xs in rows {\nlet out = xs.random()\n}",
   );
   add(
     "loop-dict-values",
-    "let rows: dict[string, list[integer]] = hostValue\nfor xs in rows.values {\nlet out = xs.first\n}",
+    "let rows: integer[] dict = hostValue\nfor xs in rows.values {\nlet out = xs.first\n}",
   );
   add(
     "loop-two-levels",
-    "let rows: list[list[list[integer]]] = hostValue\nfor group in rows {\nfor xs in group {\nlet out = xs.last\n}\n}",
+    "let rows: integer[][][] = hostValue\nfor group in rows {\nfor xs in group {\nlet out = xs.last\n}\n}",
   );
   add(
     "loop-tested",
-    "let rows = hostValue\nif rows is list[list[integer]] {\nfor xs in rows {\nlet out = xs.last\n}\n}",
+    "let rows = hostValue\nif rows is integer[][] {\nfor xs in rows {\nlet out = xs.last\n}\n}",
   );
   add(
     "loop-writes",
-    "let src: list[integer] = hostValue\nlet xs: list[integer] = []\nfor value in src { xs.add(value) }\nlet out = xs.random()",
+    "let src: integer[] = hostValue\nlet xs: integer[] = []\nfor value in src { xs.add(value) }\nlet out = xs.random()",
   );
   add(
     "parameter-projection",
-    "function pick(rows: list[list[integer]]) { return rows.first.last }\nlet out = pick(hostValue)",
+    "function pick(rows: integer[][]) { return rows.first.last }\nlet out = pick(hostValue)",
   );
   add(
     "return-copy",
-    "function identity(xs: list[integer]) { return xs }\nlet values = identity(hostValue)\nlet out = values.first",
+    "function identity(xs: integer[]) { return xs }\nlet values = identity(hostValue)\nlet out = values.first",
   );
   add(
     "interpolation-copy",
-    'let xs: list[string] = hostValue\nlet box = {items: xs}\nsay "${box.items}"',
+    'let xs: string[] = hostValue\nlet box = {items: xs}\nsay "${box.items}"',
   );
-  add(
-    "interpolation-loop",
-    'let rows: list[list[string]] = hostValue\nfor xs in rows {\nsay "${xs}"\n}',
-  );
-  add("interpolation-store", 'let xs: list[string] = ["ok"]\nxs = hostValue\nsay "${xs}"');
-  add(
-    "interpolation-parameter",
-    'function show(xs: list[string]) { say "${xs}" }\nshow(hostValue)',
-  );
-  add("typed-add", "let xs: list[integer] = hostValue\nxs.add(1)\nlet out = xs.first");
-  add("empty-literal", "let xs: list[integer] = []\nlet out = xs.first");
-  add("overwrite-literal", "let xs: list[integer] = hostValue\nxs = [1]\nlet out = xs.first");
+  add("interpolation-loop", 'let rows: string[][] = hostValue\nfor xs in rows {\nsay "${xs}"\n}');
+  add("interpolation-store", 'let xs: string[] = ["ok"]\nxs = hostValue\nsay "${xs}"');
+  add("interpolation-parameter", 'function show(xs: string[]) { say "${xs}" }\nshow(hostValue)');
+  add("typed-add", "let xs: integer[] = hostValue\nxs.add(1)\nlet out = xs.first");
+  add("empty-literal", "let xs: integer[] = []\nlet out = xs.first");
+  add("overwrite-literal", "let xs: integer[] = hostValue\nxs = [1]\nlet out = xs.first");
   add("nonempty-inner", "let rows = [[hostValue]]\nlet out = rows.first.first");
   add("loop-known", "let rows = [[1]]\nfor xs in rows { let out = xs.first }");
-  add("interpolation-known", 'let xs: list[string] = hostValue\nxs = ["yes"]\nsay "${xs}"');
+  add("interpolation-known", 'let xs: string[] = hostValue\nxs = ["yes"]\nsay "${xs}"');
   add(
     "opaque-store",
-    'let text = "bbb"\nlet xs: list[string] = []\nxs = text.findAll(/a/)\nlet out = xs.first',
+    'let text = "bbb"\nlet xs: string[] = []\nxs = text.findAll(/a/)\nlet out = xs.first',
   );
   add(
     "opaque-loop",
-    'let text = "bbb"\nlet xs: list[string] = []\nxs = text.findAll(/a/)\nlet ys: list[string] = []\nfor value in xs { ys.add(value) }\nlet out = ys.first',
+    'let text = "bbb"\nlet xs: string[] = []\nxs = text.findAll(/a/)\nlet ys: string[] = []\nfor value in xs { ys.add(value) }\nlet out = ys.first',
   );
-  add("json", "let xs: list[integer] = fromJson(hostValue, default: [1])\nlet out = xs.random()");
-  add(
-    "load-literal",
-    'let xs: list[integer] = load("choice", default: [1])\nlet out = xs.random()',
-  );
+  add("json", "let xs: integer[] = fromJson(hostValue, default: [1])\nlet out = xs.random()");
+  add("load-literal", 'let xs: integer[] = load("choice", default: [1])\nlet out = xs.random()');
   const key = "let key: string = hostValue\n";
   for (const gather of [false, true]) {
     const pre =
@@ -128,28 +107,25 @@ export const cases = (() => {
         : "let raw = load(key, default: {items: [1], n: 2})\n");
     for (const rev of [false, true]) {
       const scalar = "let n: integer = raw.n";
-      const list = "let xs: list[integer] = raw.items\nlet out = xs.random()";
+      const list = "let xs: integer[] = raw.items\nlet out = xs.random()";
       add(`computed-${gather}-${rev}`, pre + (rev ? list + "\n" + scalar : scalar + "\n" + list));
     }
   }
   add(
     "computed-loop",
     key +
-      "let raw = load(key, default: [[1]])\nfor row in raw {\nlet xs: list[integer] = row\nlet out = xs.first\n}",
+      "let raw = load(key, default: [[1]])\nfor row in raw {\nlet xs: integer[] = row\nlet out = xs.first\n}",
   );
   add(
     "computed-interpolation",
-    key + 'let xs: list[string] = load(key, default: ["yes"])\nsay "${xs}"',
+    key + 'let xs: string[] = load(key, default: ["yes"])\nsay "${xs}"',
   );
-  add("gap-1320-list", 'let xs = hostValue\nif xs is list[string] { say "${xs}" }');
+  add("gap-1320-list", 'let xs = hostValue\nif xs is string[] { say "${xs}" }');
   add("gap-1320-scalar", 'let xs = hostValue\nif xs is string { say "${xs}" }');
-  add(
-    "gap-1321-written",
-    'let s = "bbb"\nlet xs: list[string] = s.findAll(/a/)\nlet out = xs.first',
-  );
+  add("gap-1321-written", 'let s = "bbb"\nlet xs: string[] = s.findAll(/a/)\nlet out = xs.first');
   add(
     "gap-1321-test",
-    'let s = "bbb"\nlet xs = s.findAll(/a/)\nif xs is list[string] { let out = xs.first }',
+    'let s = "bbb"\nlet xs = s.findAll(/a/)\nif xs is string[] { let out = xs.first }',
   );
   return cases;
 })();
@@ -164,5 +140,5 @@ export const recorded = {
     ["node <evidence>/probes.mjs own", "R/astra-m4-i1303-review-evidence/manifest.json:9"],
   ],
   sources: 64,
-  sha256: "9e99eb4dc32439f1138341b3663e351abb41704129141c9880552ef2638155ca",
+  sha256: "f0cc6ff79d8ea3a138398e3a642e15446d44c254eb99b9f231f8d812fdc40627",
 };

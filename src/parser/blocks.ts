@@ -395,23 +395,6 @@ export function repairAlone(
   };
 }
 
-/** The script with its one error, a type in the spelling before ADR 0029, written anew, where no comment would be lost. */
-export function repairOldType(
-  parser: Parser,
-  source: string,
-  diagnostics: readonly Diagnostic[],
-  comments: readonly SourceSpan[],
-): ScriptRepair | null {
-  const [error] = diagnostics;
-  const code = error && parser.shared.oldTypes.get(error);
-  if (error === undefined || code === undefined) return null;
-  const start = error.span.start.offset;
-  const end = error.span.end.offset;
-  if (comments.some((each) => each.start.offset >= start && each.end.offset <= end)) return null;
-  const message = `Write this type as '${code}'. ${error.message}`;
-  return repairAlone(source, error, { start, end, code, message });
-}
-
 /** The script with a `}` on a line of its own above the word at `error`, or `null` where that does not start its line. */
 function repairAbove(source: string, error: Diagnostic, message: string): ScriptRepair | null {
   const { offset } = error.span.start;

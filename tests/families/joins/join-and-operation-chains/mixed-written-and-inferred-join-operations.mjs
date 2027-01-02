@@ -6,7 +6,7 @@ const corpus = (() => {
     // the issue's generator, and its undeclared variant
     joinMixedDeclared: (k) =>
       lines(
-        "let xs: list[integer | string] = [0]",
+        "let xs: (integer | string)[] = [0]",
         `let s = xs + ${many(k, (i) => `[${i + 1}]`)} + ["x"]`,
         "say s.length",
         "exit",
@@ -23,14 +23,14 @@ const corpus = (() => {
       lines("let xs = [0]", `let s = xs + ${many(k, (i) => `[${i + 1}]`)}`, "say s.length", "exit"),
     joinOtherFirst: (k) =>
       lines(
-        "let xs: list[integer | string] = [0]",
+        "let xs: (integer | string)[] = [0]",
         `let s = xs + ["x"] + ${many(k, (i) => `[${i + 1}]`)}`,
         "say s.length",
         "exit",
       ),
     joinAlternating: (k) =>
       lines(
-        "let xs: list[integer | string] = [0]",
+        "let xs: (integer | string)[] = [0]",
         `let s = xs + ${many(k, (i) => (i % 2 ? `["x${i}"]` : `[${i}]`))}`,
         "say s.length",
         "exit",
@@ -45,14 +45,14 @@ const corpus = (() => {
       lines(`let s = ${many(k, (i) => `[[${i}]]`)} + [["x"]]`, "say s.length", "exit"),
     joinReadElement: (k) =>
       lines(
-        "let xs: list[integer | string] = [0]",
+        "let xs: (integer | string)[] = [0]",
         `let s = xs + ${many(k, (i) => `[${i + 1}]`)} + ["x"]`,
         "say s[1]",
         "exit",
       ),
     joinInList: (k) =>
       lines(
-        "let xs: list[integer | string] = [0]",
+        "let xs: (integer | string)[] = [0]",
         `let s = [xs + ${many(k, (i) => `[${i + 1}]`)} + ["x"]]`,
         "say s.length",
         "exit",
@@ -65,7 +65,7 @@ const corpus = (() => {
       ),
     joinRightNested: (k) =>
       lines(
-        "let xs: list[integer | string] = [0]",
+        "let xs: (integer | string)[] = [0]",
         `let s = ${"(".repeat(0)}xs + ${many(k, (i) => `([${i + 1}]`)} + ["x"]${")".repeat(k)}`,
         "say s.length",
         "exit",
@@ -104,7 +104,7 @@ const corpus = (() => {
     // each prefix bound: a chain of bindings, and k statements adding in place
     boundJoins: (k) =>
       lines(
-        "let s0: list[integer | string] = [0]",
+        "let s0: (integer | string)[] = [0]",
         many(k, (i) => `let s${i + 1} = s${i} + [${i + 1}]`, "\n"),
         `let t = s${k} + ["x"]`,
         "say t.length",
@@ -112,7 +112,7 @@ const corpus = (() => {
       ),
     compoundJoins: (k) =>
       lines(
-        "let xs: list[integer | string] = [0]",
+        "let xs: (integer | string)[] = [0]",
         many(k, (i) => `xs += [${i}]`, "\n"),
         'xs += ["x"]',
         "say xs.length",
@@ -146,5 +146,5 @@ export const recorded = {
     ],
   ],
   sources: 176,
-  sha256: "7ee163172738e51376e4cbf2ea9781a7ef15955700df7f4b3beee456c286cc27",
+  sha256: "2e27501a2d17e7551d986cf8e39ecf33481d31c922bc8d9f1ad30550be5509a1",
 };

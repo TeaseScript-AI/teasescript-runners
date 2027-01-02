@@ -132,10 +132,7 @@ test("a form field's options of two types are not told to declare a type (V30 §
     ],
     // (what a descriptor's options may be hangs on its start and its type)
     [form('{ options: ["x", 5] }'), "share one type. Use values of one type in it.", "declare"],
-    [
-      form('{ value: 1, note: ["x", 5] }'),
-      "To allow both, declare it as 'list[string | integer]'.",
-    ],
+    [form('{ value: 1, note: ["x", 5] }'), "To allow both, declare it as '(string | integer)[]'."],
   ]);
 });
 

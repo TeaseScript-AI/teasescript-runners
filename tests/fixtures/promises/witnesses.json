@@ -119,7 +119,7 @@
  },
  {
   "name": "P ok | store: cell",
-  "source": "let pool: dict[string, number|string|null] = hostValue\nlet out = [7, pool[\"slot\"]]\nsave out as \"r\"\nout.add(hostFirst)\nexit\n",
+  "source": "let pool: (number|string|null) dict = hostValue\nlet out = [7, pool[\"slot\"]]\nsave out as \"r\"\nout.add(hostFirst)\nexit\n",
   "globals": [
    "hostValue",
    "hostFirst"
@@ -304,7 +304,7 @@
  },
  {
   "name": "P STRICTER | store: the check stops what the sentence takes (null, number)",
-  "source": "let pool: dict[string, number|string|null] = hostValue\nlet out = [7]\nout.add(pool[\"slot\"])\nsave out as \"r\"\nexit\n",
+  "source": "let pool: (number|string|null) dict = hostValue\nlet out = [7]\nout.add(pool[\"slot\"])\nsave out as \"r\"\nexit\n",
   "globals": [
    "hostValue"
   ],
@@ -527,7 +527,7 @@
  },
  {
   "name": "C ok | whole @functionParameter: told at its place",
-  "source": "function f(xs: list[integer] = hostValue) {\n  say xs\n}\nf()\nexit\n",
+  "source": "function f(xs: integer[] = hostValue) {\n  say xs\n}\nf()\nexit\n",
   "globals": [
    "hostValue"
   ],
@@ -626,7 +626,7 @@
  },
  {
   "name": "C UNTOLD | whole @assignmentStatement compound, the value identifier",
-  "source": "let xs: list[integer] = [1]\nif hostValue is list[integer] { xs += hostValue }\nsay xs\nexit\n",
+  "source": "let xs: integer[] = [1]\nif hostValue is integer[] { xs += hostValue }\nsay xs\nexit\n",
   "globals": [
    "hostValue"
   ],
@@ -656,7 +656,7 @@
  },
  {
   "name": "P ok | fallback, past an operation: fallback",
-  "source": "let xs: list[dict[string, integer]]? = left\nsay toJson(xs otherwise [dict{}, replacement])\nexit\n",
+  "source": "let xs: integer dict[]? = left\nsay toJson(xs otherwise [dict{}, replacement])\nexit\n",
   "globals": [
    "gate",
    "replacement",
@@ -674,7 +674,7 @@
  },
  {
   "name": "C UNTOLD | whole @assignmentStatement, the value callExpression union",
-  "source": "let x: list[number] = []\nx = x.union([fromJson(t, default: 0)])\nsay \"${x[0]}\", instant\nexit\n",
+  "source": "let x: number[] = []\nx = x.union([fromJson(t, default: 0)])\nsay \"${x[0]}\", instant\nexit\n",
   "globals": [
    "t"
   ],
@@ -691,7 +691,7 @@
  },
  {
   "name": "P ok | fallback, past an operation: fallback+whole",
-  "source": "let w: list[integer]? = null\nlet n = ((w otherwise [hostOther]) otherwise [29])[0]\nsay n\nexit\n",
+  "source": "let w: integer[]? = null\nlet n = ((w otherwise [hostOther]) otherwise [29])[0]\nsay n\nexit\n",
   "globals": [
    "hostValue",
    "hostOther",
@@ -758,7 +758,7 @@
  },
  {
   "name": "C UNTOLD | whole @callExpression, the value callExpression difference",
-  "source": "let seed: list[integer] = [1]\nlet xs = []\nxs.addAll(seed.difference([9]))\nxs.add(hostValue)\nsay xs[1], instant\nexit\n",
+  "source": "let seed: integer[] = [1]\nlet xs = []\nxs.addAll(seed.difference([9]))\nxs.add(hostValue)\nsay xs[1], instant\nexit\n",
   "globals": [
    "hostValue",
    "hostFlag",
@@ -826,7 +826,7 @@
  },
  {
   "name": "C ok | fallback: cannot fail",
-  "source": "let d: number = load(\"b\", default: 1)\nlet xs: list[integer] = [1]\nlet n: integer = xs.get(9, default: d)\nsay \"${n}\", instant\nexit\n",
+  "source": "let d: number = load(\"b\", default: 1)\nlet xs: integer[] = [1]\nlet n: integer = xs.get(9, default: d)\nsay \"${n}\", instant\nexit\n",
   "finds": [
    "3 P ok | store: fallback+whole",
    "3 P ok | a default's check",
@@ -874,7 +874,7 @@
  },
  {
   "name": "C ok | whole @callExpression: code that never runs",
-  "source": "let n = 1\nlet o = {v: 0}\nlet xs = [1]\nlet d: dict[string, integer] = dict {\"k\": 1}\nfunction use(x: integer) {\n  say x, instant\n}\nif false {\n  xs.add(\"a\")\n}\nsay \"REACHED\", instant\nexit\n",
+  "source": "let n = 1\nlet o = {v: 0}\nlet xs = [1]\nlet d: integer dict = dict {\"k\": 1}\nfunction use(x: integer) {\n  say x, instant\n}\nif false {\n  xs.add(\"a\")\n}\nsay \"REACHED\", instant\nexit\n",
   "globals": [
    "h"
   ],

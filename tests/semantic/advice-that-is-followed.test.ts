@@ -262,18 +262,14 @@ function loadedWarnings(source: string): string[] {
 test("a loaded collection whose later lines decide its elements is told the type to write on its variable (#8849)", () => {
   const load = 'load("bag", default: [])';
   for (const [source, plain, typed] of [
-    [
-      `let bag = ${load}\nbag.add("key")\nsave bag as "bag"`,
-      "let bag =",
-      "let bag: list[string] =",
-    ],
-    [`global bag = ${load}\nbag.add(1)`, "global bag =", "global bag: list[integer] ="],
-    [`let bag = []\nbag = ${load}\nbag.add("key")`, "let bag =", "let bag: list[string] ="],
-    ['let bag = load("bag", default: set[])\nbag.add(1.5)', "let bag =", "let bag: set[number] ="],
+    [`let bag = ${load}\nbag.add("key")\nsave bag as "bag"`, "let bag =", "let bag: string[] ="],
+    [`global bag = ${load}\nbag.add(1)`, "global bag =", "global bag: integer[] ="],
+    [`let bag = []\nbag = ${load}\nbag.add("key")`, "let bag =", "let bag: string[] ="],
+    ['let bag = load("bag", default: set[])\nbag.add(1.5)', "let bag =", "let bag: number set ="],
     [
       'let bag = fromJson("{}", default: dict{})\nbag["a"] = true',
       "let bag =",
-      "let bag: dict[string, boolean] =",
+      "let bag: boolean dict =",
     ],
   ] as const) {
     const followed = source.replace(plain, typed);
@@ -301,7 +297,7 @@ test("a loaded collection keeps the check of its elements where a type on its va
     // The variable is given what the type does not take.
     `${start}\nbag = fromJson("[]", default: null)`,
     `${start}\nbag.add(1)`,
-    // No add to a written `list[object]` compiles yet (#3706).
+    // No add to a written `object[]` compiles yet (#3706).
     'let bag = load("bag", default: [])\nbag.add({n: 1})',
   ]) {
     const warnings = loadedWarnings(source).join("\n");

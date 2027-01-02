@@ -212,7 +212,7 @@ Today's compiler does not do all that they say until #7927 builds them. What no 
     | --- | --- |
     | `let bag = []`, `let mine = bag`, and text into `bag` below it | right |
     | `let bag = ["apple"]`, `let mine = bag` | an error |
-    | `let bag: list[string] = []`, `let mine = bag` | an error |
+    | `let bag: string[] = []`, `let mine = bag` | an error |
 
     "Dus je kopieert het type alleen als het geschreven is, niet als het automatisch afgeleid is." ("So you copy the
     type only when it is written, not when it was worked out by itself.")

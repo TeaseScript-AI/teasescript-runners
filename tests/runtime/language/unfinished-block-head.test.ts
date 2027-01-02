@@ -80,7 +80,7 @@ test("a head that stops at the '{' of its block is one error that names the oper
     `if x is${body}`,
     "if x is {",
     "TSP021",
-    "Expected a type such as string, integer, number, boolean, duration, or a list type such as list[string].",
+    "Expected a type such as string, integer, number, boolean, duration, or a list type such as string[].",
   );
   // `&&` has its own error and is read as `and`.
   assert.deepEqual(

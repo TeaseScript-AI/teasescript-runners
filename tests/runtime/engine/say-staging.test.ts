@@ -33,7 +33,7 @@ const DECLARATIONS = [
   "let done = false",
   "let pause = 1 s",
   'let tint = "blue"',
-  'let mixed: list[integer | string] = [1, "a"]',
+  'let mixed: (integer | string)[] = [1, "a"]',
   "let durations = [1 s, 2 s]",
   "function twice(value) {\n  return value * 2\n}",
   'function grow {\n  items.add("d")\n  return 1\n}',

@@ -80,7 +80,7 @@ test("a store of such a number into a place a whole number decides owes its chec
     ["let n = 1\nlet k = n - hostValue\nif k is number {\n  n = k\n}\nexit\n", CHECKED],
     ["let o = {a: 1}\nlet k = 1 / hostValue\nif k is number {\n  o.a = k\n}\nexit\n", CHECKED],
     // (a proof in a collection, and one a copy forwards: the copies keep today's answer)
-    ["let n = [1]\nlet k = [1 / hostValue]\nif k is list[number] {\n  n = k\n}\nexit\n", CHECKED],
+    ["let n = [1]\nlet k = [1 / hostValue]\nif k is number[] {\n  n = k\n}\nexit\n", CHECKED],
     [
       "let b = 1\nlet k = 1 / hostValue\nif k is number {\n  b = k\n}\nlet n = 1\nn = b\nexit\n",
       CHECKED,
@@ -90,12 +90,9 @@ test("a store of such a number into a place a whole number decides owes its chec
       "let b = 1\nlet k = 1 / hostValue\nif k is number {\n  b = k\n}\nlet n = 1\nn = b + 0\nexit\n",
       CHECKED,
     ],
+    ["let n = [1]\nlet k = [1 / hostValue]\nif k is number[] {\n  n = k + []\n}\nexit\n", CHECKED],
     [
-      "let n = [1]\nlet k = [1 / hostValue]\nif k is list[number] {\n  n = k + []\n}\nexit\n",
-      CHECKED,
-    ],
-    [
-      "let n = 1\nlet k = [1 / (hostValue + 2)]\nif k is list[number] {\n  n = k.removeAt(hostValue)\n}\nexit\n",
+      "let n = 1\nlet k = [1 / (hostValue + 2)]\nif k is number[] {\n  n = k.removeAt(hostValue)\n}\nexit\n",
       CHECKED,
     ],
     // (so a place written `integer` checks what it copies from it)

@@ -6,14 +6,6 @@ import type { Expression, RangeExpression } from "../ast.js";
  */
 type TypeTest = "is" | "is not";
 
-/** What a value hears after `is`, where a fallback needs its parentheses beside a comparison (V30 §5). */
-export function valueAfterIs(test: TypeTest, fallback: boolean): string {
-  const equals = test === "is" ? "==" : "!=";
-  return fallback
-    ? `'${test}' checks a type. To compare values, use '${equals}' and write the fallback in parentheses, as in 'score ${equals} (saved otherwise 0)'.`
-    : `'${test}' checks a type. Use '${equals}' to compare values.`;
-}
-
 /** Whether a number lies in the example range. The parentheses keep the two comparisons whole beside any operator. */
 const comparisons = (inclusive: boolean): string =>
   `(score >= 2 and score ${inclusive ? "<=" : "<"} 4)`;
@@ -49,9 +41,9 @@ export function rangeAfterIs(
 export function rangeAfterCaseIs(
   test: TypeTest,
   subject: Expression | null,
-  { start, end, inclusive }: RangeExpression,
+  inclusive: boolean,
 ): string | null {
-  if (![subject, start, end].every(isPlain)) return null;
+  if (!isPlain(subject)) return null;
   const compared = `compare with both ends, as in`;
   return test === "is"
     ? `'case is' checks a type. To match the numbers in a range, leave out 'is', as in 'case ${range(inclusive)}'. A range in a case has a written number on each side. With a variable there, use 'if' and ${compared} 'if ${comparisons(inclusive)}'. To compare two ranges, use 'if' and '=='.`

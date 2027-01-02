@@ -7,7 +7,6 @@ import {
   valueKindOfType,
   type StaticType,
 } from "../static-types.js";
-import { collectionTypeText } from "../values/type-text.js";
 import { VALUE_KINDS } from "../values/value-kinds.js";
 
 /**
@@ -56,7 +55,9 @@ function* typeNameTask(typeToName: StaticType): CompileTask<string> {
     case "dict": {
       const element = canonical(type.element);
       if (!isKnown(element)) return type.kind;
-      return collectionTypeText(type.kind, yield* compileChild(typeNameTask(element)));
+      const name = yield* compileChild(typeNameTask(element));
+      const written = name.includes(" | ") ? `(${name})` : name;
+      return type.kind === "list" ? `${written}[]` : `${written} ${type.kind}`;
     }
     case "object":
       return "object";
@@ -77,8 +78,8 @@ function* typeNameTask(typeToName: StaticType): CompileTask<string> {
 
 /**
  * A value of `type` described by its kind alone, as the runtime describes a value it finds (`describeValue` of
- * `value-kinds.ts`): `a list`, not `a list (list[integer])`. A union, or a type of no one kind, is described in full.
- * For a message that the runtime gives too, so both describe a value alike.
+ * `value-kinds.ts`): `a list`, not `a list (integer[])`. A union, or a type of no one kind, is described in full. For a
+ * message that the runtime gives too, so both describe a value alike.
  */
 export function describeKind(type: StaticType): string {
   const kind = valueKindOfType(type);

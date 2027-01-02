@@ -36,9 +36,9 @@ const generated = (() => {
   );
   add("decl-comment", 'let total /* here */ = 8\ntotal = "eight"');
   add("decl-multiline", 'let total = (\n8\n)\ntotal = "eight"');
-  add("type-list", "let h: integer | list[string] = 1");
-  add("type-set", "let h: integer | set[string] = 1");
-  add("type-dict", "let h: integer | dict[string, string] = 1");
+  add("type-list", "let h: integer | string[] = 1");
+  add("type-set", "let h: integer | string set = 1");
+  add("type-dict", "let h: integer | string dict = 1");
   for (const [name, setup, s] of [
     ["name", "let a = [7, null]\nlet n = a[1]", "n"],
     ["index", "let a = [7, null]", "a[1]"],
@@ -60,7 +60,7 @@ const generated = (() => {
   );
   add(
     "guard-union-null",
-    'let a: list[integer | string | null] = [4, "s", null]\nlet n = a[2]\nsay n * 3',
+    'let a: (integer | string | null)[] = [4, "s", null]\nlet n = a[2]\nsay n * 3',
   );
   add(
     "guard-effect-before",
@@ -109,11 +109,11 @@ const generated = (() => {
   );
   add(
     "union-temporal",
-    'let ts: list[date | absoluteDateTime] = [toDate("2026-05-12"),toAbsoluteDateTime("2026-05-12T12:00:00Z")]\nlet t = ts[0]\nsay t + 1 calendar day',
+    'let ts: (date | absoluteDateTime)[] = [toDate("2026-05-12"),toAbsoluteDateTime("2026-05-12T12:00:00Z")]\nlet t = ts[0]\nsay t + 1 calendar day',
   );
   add(
     "union-duration",
-    'let ts: list[datetime | absoluteDateTime] = [toDateTime("2026-05-12T12:00:00"),toAbsoluteDateTime("2026-05-12T12:00:00Z")]\nlet t = ts[1]\nsay t + 1 s',
+    'let ts: (datetime | absoluteDateTime)[] = [toDateTime("2026-05-12T12:00:00"),toAbsoluteDateTime("2026-05-12T12:00:00Z")]\nlet t = ts[1]\nsay t + 1 s',
   );
   for (const [kind, value] of [
     ["set-scalar", "set[2,3]"],
@@ -186,15 +186,15 @@ const captured = [
   ],
   [
     "case-results.json/14/orders/0/rows/0/forms/0/fixed",
-    "function typed(p: list[integer | string]) { say 1 }\nexit\n",
+    "function typed(p: (integer | string)[]) { say 1 }\nexit\n",
   ],
   [
     "case-results.json/15/orders/0/rows/0/forms/0/fixed",
-    "function typed(p: set[integer | string]) { say 1 }\nexit\n",
+    "function typed(p: (integer | string) set) { say 1 }\nexit\n",
   ],
   [
     "case-results.json/16/orders/0/rows/0/forms/0/fixed",
-    "function typed(p: dict[string, integer | string]) { say 1 }\nexit\n",
+    "function typed(p: (integer | string) dict) { say 1 }\nexit\n",
   ],
   [
     "case-results.json/17/orders/0/rows/0/forms/0/fixed",
@@ -278,7 +278,7 @@ const captured = [
   ],
   [
     "case-results.json/36/orders/0/rows/0/forms/0/fixed",
-    'let a: list[integer | string | null] = [4, "s", null]\nlet n = a[2]\nif n is integer { say n * 3 }\nexit\n',
+    'let a: (integer | string | null)[] = [4, "s", null]\nlet n = a[2]\nif n is integer { say n * 3 }\nexit\n',
   ],
   [
     "case-results.json/37/orders/0/rows/0/forms/0/fixed",
@@ -347,7 +347,7 @@ const captured = [
   ],
   [
     "case-results.json/70/orders/0/rows/0/forms/0/fixed",
-    'let ts: list[datetime | absoluteDateTime] = [toDateTime("2026-05-12T12:00:00"),toAbsoluteDateTime("2026-05-12T12:00:00Z")]\nlet t = ts[1]\nif t is absoluteDateTime { say t + 1 s }\nexit\n',
+    'let ts: (datetime | absoluteDateTime)[] = [toDateTime("2026-05-12T12:00:00"),toAbsoluteDateTime("2026-05-12T12:00:00Z")]\nlet t = ts[1]\nif t is absoluteDateTime { say t + 1 s }\nexit\n',
   ],
   [
     "case-results.json/71/orders/0/rows/0/forms/0/fixed",
@@ -395,7 +395,7 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [["node cases.mjs", "R/astra-m4-i1268-review-r4-evidence/COMMANDS.txt:11"]],
   sources: 147,
-  sha256: "8095b58b6ac548a0ac9e318f2ec4e98d0b61b28163dfc524f9dd7f64c6cddcec",
+  sha256: "a90b6a0849bc6dd4875164f6b43bfa35eee0f35ff2fea774138481479a124910",
   dropped: [
     [
       "d8e93eb3dccd63b86a57df26ebd867239c7f5e2a69fc5a0f511f700af056ada3",

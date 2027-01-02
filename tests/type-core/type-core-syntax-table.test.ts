@@ -208,9 +208,9 @@ const CONDITIONS: readonly Condition[] = [
   ...[
     ["integer | script"],
     ["regex | string"],
-    ["list[integer] | list[string]"],
-    ["list | list[integer]"],
-    ["number | list[integer]"],
+    ["integer[] | string[]"],
+    ["list | integer[]"],
+    ["number | integer[]"],
   ].map(([type]): Condition => ({
     row: "letStatement",
     condition: "a root union's members (`rootLevel`, `rootTaken`)",
@@ -222,8 +222,8 @@ const CONDITIONS: readonly Condition[] = [
     row: "letStatement",
     condition:
       "a dict's value union of several types with a whole collection (`severalKinds`, `holdsCollection`)",
-    source: "let x: dict[string, list[integer] | list[string]] = hostValue",
-    at: "list[integer] | list[string]",
+    source: "let x: (integer[] | string[]) dict = hostValue",
+    at: "integer[] | string[]",
     what: "this written type",
   },
   {
@@ -250,28 +250,28 @@ const CONDITIONS: readonly Condition[] = [
   {
     row: "letStatement",
     condition: "a type nested deeper than the host's call stack is walked, not recursed",
-    source: `let x: ${"list[".repeat(10_000)}null${"]".repeat(10_000)} = hostValue`,
+    source: `let x: null${"[]".repeat(10_000)} = hostValue`,
     at: "null",
     what: "this written type",
   },
   {
     row: "letStatement",
     condition: "a list's element only `null` fills",
-    source: "let x: list[null] = hostValue",
+    source: "let x: null[] = hostValue",
     at: "null",
     what: "this written type",
   },
   {
     row: "letStatement",
     condition: "an optional's value with a position only `null` fills",
-    source: "let x: list[null]? = hostValue",
+    source: "let x: null[]? = hostValue",
     at: "null",
     what: "this written type",
   },
   {
     row: "letStatement",
     condition: "a set's element only `null` fills",
-    source: "let x: set[null] = hostValue",
+    source: "let x: null set = hostValue",
     at: "null",
     what: "this written type",
   },
@@ -285,8 +285,8 @@ const CONDITIONS: readonly Condition[] = [
   {
     row: "letStatement",
     condition: "a written list type above the facts' deepest depth (`SLICE_DEPTH`)",
-    source: `let x: ${"list[".repeat(SLICE_DEPTH)}integer${"]".repeat(SLICE_DEPTH)} = []`,
-    at: "list[integer]",
+    source: `let x: integer${"[]".repeat(SLICE_DEPTH)} = []`,
+    at: "integer[]",
     what: "this written type",
   },
   {
@@ -359,7 +359,7 @@ const CONDITIONS: readonly Condition[] = [
     row: "typeTestExpression",
     condition:
       "a written type with a position only `null` fills below its top (`testedTypeOutside`, #6445)",
-    source: "let b = hostValue is list[null]",
+    source: "let b = hostValue is null[]",
     at: "null",
     what: "this written type",
   },

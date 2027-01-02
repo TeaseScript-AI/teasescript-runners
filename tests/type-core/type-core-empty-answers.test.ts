@@ -40,7 +40,7 @@ const WITNESSES: readonly (readonly [string, string, Holds])[] = [
   ],
   [
     "a loop over an empty list",
-    "let xs: list[string] = []\nfor x in xs {\n  say x\n}\nexit\n",
+    "let xs: string[] = []\nfor x in xs {\n  say x\n}\nexit\n",
     "nothing to go through",
   ],
   [
@@ -50,7 +50,7 @@ const WITNESSES: readonly (readonly [string, string, Holds])[] = [
   ],
   [
     "an element of an element of an empty list",
-    'function f(x: list[list[list[list[list[list[list[list[list[integer]]]]]]]]]) {\n  for a in x {\n    say "${a[0][0][0][0][0][0][0][0] + 1}"\n  }\n}\nf([])\nexit\n',
+    'function f(x: integer[][][][][][][][][]) {\n  for a in x {\n    say "${a[0][0][0][0][0][0][0][0] + 1}"\n  }\n}\nf([])\nexit\n',
     "nothing to go through",
   ],
   [

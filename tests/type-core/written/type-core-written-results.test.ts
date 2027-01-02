@@ -92,7 +92,7 @@ const ACCEPTANCE: readonly (readonly [string, string | readonly SourceFile[], st
   ["i7", "let lives: integer = 3\nlet y = lives\nlet xs = [y, 2.5]\nexit\n", "valid"],
   [
     "m1d",
-    'function idsi(_x): list[integer] {\n    return [1]\n}\nlet xs = ["s", idsi(0)[0]]\nexit\n',
+    'function idsi(_x): integer[] {\n    return [1]\n}\nlet xs = ["s", idsi(0)[0]]\nexit\n',
     "error TSV044@4",
   ],
   [
@@ -214,12 +214,12 @@ const ACCEPTANCE: readonly (readonly [string, string | readonly SourceFile[], st
   ],
   [
     "n6b",
-    "function pair(_x): list[integer] {\n    return [1, 2]\n}\nlet s = pair(0)[0]\ns = 2.5\nexit\n",
+    "function pair(_x): integer[] {\n    return [1, 2]\n}\nlet s = pair(0)[0]\ns = 2.5\nexit\n",
     "valid",
   ],
   [
     "n6c",
-    "function scores(_x): list[integer] {\n    return [1]\n}\nlet xs = scores(0)\nxs.add(2.5)\nexit\n",
+    "function scores(_x): integer[] {\n    return [1]\n}\nlet xs = scores(0)\nxs.add(2.5)\nexit\n",
     "valid",
   ],
   ["n7", "function plain(_x) {\n    return 1\n}\nlet y = plain(0)\ny = 2.5\nexit\n", "valid"],
@@ -269,11 +269,11 @@ const TYPES: Readonly<Record<string, Readonly<Record<"V" | "GOOD" | "BAD" | "G0"
   "integer | string": { V: "1", GOOD: '"t"', BAD: "2.5", G0: '"u"' },
   "integer?": { V: "1", GOOD: "3", BAD: "2.5", G0: "4" },
   string: { V: '"a"', GOOD: '"b"', BAD: "1", G0: '"c"' },
-  "list[integer]": { V: "[1]", GOOD: "[2]", BAD: "[2.5]", G0: "[3]" },
+  "integer[]": { V: "[1]", GOOD: "[2]", BAD: "[2.5]", G0: "[3]" },
   object: { V: "{values: [1], keys: [2]}", GOOD: "1", BAD: "2.5", G0: "0" },
 };
 
-/** Each form a copy takes, `SRC` the copied source; `list` and `object` forms for a source of that type alone. */
+/** Each form a copy takes, `SRC` the copied source; `[]` forms for a list type alone, `object` forms for `object` alone. */
 const FORMS: Readonly<Record<string, string>> = {
   direct: "let y = SRC\ny = BAD\n",
   "direct-good": "let y = SRC\ny = GOOD\n",
@@ -291,7 +291,7 @@ const FORMS: Readonly<Record<string, string>> = {
   "later-store": "let y = G0\ny = SRC\ny = BAD\n",
   "after-null": "let y = null\ny = SRC\ny = BAD\n",
   narrowed: "let r = SRC\nif r != null {\n    let n = r\n    n = BAD\n}\n",
-  "list element-of-list": "let y = SRC[0]\ny = BAD\n",
+  "[] element-of-list": "let y = SRC[0]\ny = BAD\n",
   "dict-values-good": "let xs = dict{a: SRC, b: V}\nlet ys = xs.values\nys.add(GOOD)\n",
   "dict-values-bad": "let xs = dict{a: SRC, b: V}\nlet ys = xs.values\nys.add(BAD)\n",
   "dict-values-copy": "let xs = dict{a: SRC}\nlet ys = xs.values\nlet zs = ys\nzs.add(BAD)\n",
@@ -389,10 +389,7 @@ test("a call of a function with a written result answers as a read of a variable
   for (const [type, values] of Object.entries(TYPES))
     for (const [named, form] of Object.entries(FORMS)) {
       const [scope, name] = named.includes(" ") ? named.split(" ") : [null, named];
-      if (
-        (scope === "list") !== type.startsWith("list[") ||
-        (scope === "object") !== (type === "object")
-      )
+      if ((scope === "[]") !== type.endsWith("[]") || (scope === "object") !== (type === "object"))
         continue;
       pairs += 1;
       const body = form
@@ -456,7 +453,7 @@ test("a dict's `.values` is a copy of its values with their written type, for a 
   }
   // (a written dict: its values list, a copy of it, an element of it and a set of it; a call's dict result; the list
   // and `toSet` controls: each takes the dict's kinds and widens by its own fraction, and refuses text, V30 §12)
-  const DICT = "let d: dict[string, integer] = dict{a: 1}\n";
+  const DICT = "let d: integer dict = dict{a: 1}\n";
   const rows: readonly (readonly [string, string])[] = [
     [`${DICT}let ys = d.values\nys.add(2.5)\nexit\n`, "valid"],
     [`${DICT}let ys = d.values\nys.add("s")\nexit\n`, "error TSV041@3"],
@@ -464,13 +461,13 @@ test("a dict's `.values` is a copy of its values with their written type, for a 
     [`${DICT}let y = d.values[0]\ny = 2.5\nexit\n`, "valid"],
     [`${DICT}let s = d.values.toSet()\ns.add(2.5)\nexit\n`, "valid"],
     [
-      "function src(_x): dict[string, integer] { return dict{a: 1} }\nlet ys = src(0).values\nys.add(2.5)\nexit\n",
+      "function src(_x): integer dict { return dict{a: 1} }\nlet ys = src(0).values\nys.add(2.5)\nexit\n",
       "valid",
     ],
     [`${DICT}let ys = d.values\nys.add(2)\nexit\n`, "valid"],
     [`${DICT}let ks = d.keys\nks.add("b")\nexit\n`, "valid"],
     [
-      'let d: dict[string, integer | string] = dict{a: 1}\nlet ys = d.values\nys.add("s")\nys.add(2.5)\nexit\n',
+      'let d: (integer | string) dict = dict{a: 1}\nlet ys = d.values\nys.add("s")\nys.add(2.5)\nexit\n',
       "valid",
     ],
     ["let lives: integer = 1\nlet xs = [lives]\nlet ys = xs\nys.add(2.5)\nexit\n", "valid"],

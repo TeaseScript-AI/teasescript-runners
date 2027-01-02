@@ -100,8 +100,8 @@ export const PLAYER = "player";
 
 /**
  * What a built-in field takes (#2819), which the runtime checks where it is set ({@link SPEAKER_FIELD_TAKES}): a name
- * or title, no typed place (V30 §16); listed kinds; a term's or `gender`'s text, or a name list's `list[string]` (V30
- * §37, #7690); or any value, a colour, which falls back where the runtime cannot read it ("Authored colours").
+ * or title, no typed place (V30 §16); listed kinds; a term's or `gender`'s text, or a name list's `string[]` (V30 §37,
+ * #7690); or any value, a colour, which falls back where the runtime cannot read it ("Authored colours").
  */
 export type SpeakerFieldDomain =
   | { readonly kind: "text field" }
@@ -174,8 +174,7 @@ export const SPEAKER_FIELD_TAKES: ReadonlyMap<string, readonly ValueKind[]> = ne
 /**
  * How `value` fails the field `name` where the runtime sets it or reads a save (V30 §37): `kind`, a kind the field does
  * not take ({@link SPEAKER_FIELD_TAKES}); `mode`, unrecognized `presentation` text (neither "bubble" nor "prose");
- * `element`, an element of a name list that is no text (a `list[string]`); else `null`, also for a property without a
- * row.
+ * `element`, an element of a name list that is no text (a `string[]`); else `null`, also for a property without a row.
  */
 export function speakerFieldMismatch(
   name: string,
@@ -195,8 +194,8 @@ export function speakerFieldMismatch(
 }
 
 /**
- * The position in `added` of the first element that the name list `name` does not take (a `list[string]`, V30 §37), as
- * a store of the whole list and a change that adds elements to a held one check them; `-1` when each is text or `name`
+ * The position in `added` of the first element that the name list `name` does not take (a `string[]`, V30 §37), as a
+ * store of the whole list and a change that adds elements to a held one check them; `-1` when each is text or `name`
  * is no name list. Native and canonical text are both strings.
  */
 export function nameListAddedMismatch(name: string, added: readonly unknown[]): number {

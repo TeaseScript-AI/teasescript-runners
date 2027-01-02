@@ -44,7 +44,6 @@ interface Location {
   readonly p: string;
   readonly store?: string;
   readonly param?: string;
-  /** The read's place, and each collection around it with its type, `FORM` what the read's place holds. */
   readonly scopes: {
     readonly E: string;
     readonly C?: readonly [string, string];
@@ -87,35 +86,35 @@ const LOCATIONS: Readonly<Record<string, Location>> = {
   element: {
     setup: "let xs = [hostValue, 3]\n",
     p: "xs[0]",
-    scopes: { E: "xs[0]", C: ["xs", "list[FORM]"] },
+    scopes: { E: "xs[0]", C: ["xs", "[]"] },
     sibling: "xs[1]",
   },
   "variable index": {
     setup: "let xs = [hostValue, 3]\nlet i: integer = 0\n",
     p: "xs[i]",
-    scopes: { E: "xs[i]", C: ["xs", "list[FORM]"] },
+    scopes: { E: "xs[i]", C: ["xs", "[]"] },
   },
   "dict key": {
     setup: "let d = dict{ a: hostValue, b: 3 }\n",
     p: 'd["a"]',
-    scopes: { E: 'd["a"]', C: ["d", "dict[string, FORM]"] },
+    scopes: { E: 'd["a"]', C: ["d", " dict"] },
     sibling: 'd["b"]',
   },
   "variable key": {
     setup: 'let d = dict{ a: hostValue, b: 3 }\nlet k: string = "a"\n',
     p: "d[k]",
-    scopes: { E: "d[k]", C: ["d", "dict[string, FORM]"] },
+    scopes: { E: "d[k]", C: ["d", " dict"] },
   },
   nested: {
     setup: "let xs = [[hostValue, 3], [4]]\n",
     p: "xs[0][0]",
-    scopes: { E: "xs[0][0]", C: ["xs[0]", "list[FORM]"], O: ["xs", "list[list[FORM]]"] },
+    scopes: { E: "xs[0][0]", C: ["xs[0]", "[]"], O: ["xs", "[][]"] },
   },
   selection: {
     setup: "let xs = [hostValue, 3]\n",
     p: "xs.first",
     store: "xs[0]",
-    scopes: { E: "xs.first", C: ["xs", "list[FORM]"] },
+    scopes: { E: "xs.first", C: ["xs", "[]"] },
     sibling: "xs[1]",
   },
 };
@@ -125,7 +124,7 @@ const LITERAL: Location = {
   p: "xs[0]",
   value: 2,
   known: "num",
-  scopes: { E: "xs[0]", C: ["xs", "list[FORM]"] },
+  scopes: { E: "xs[0]", C: ["xs", "[]"] },
 };
 
 const isWhole = (v: unknown): boolean => typeof v === "number" && Number.isInteger(v);
@@ -167,8 +166,8 @@ function write(stmts: readonly Stmt[], at: Location, leave: string): string {
 function spell(at: Location, scope: Scope, form: Form, positive = false): string {
   const word = positive ? "is" : "is not";
   if (scope === "E") return `${at.scopes.E} ${word} ${form}`;
-  const [place, type] = at.scopes[scope]!;
-  return `${place} ${word} ${type.replace("FORM", form)}`;
+  const [place, suffix] = at.scopes[scope]!;
+  return `${place} ${word} ${form}${suffix}`;
 }
 function writeJoin(s: Extract<Stmt, { kind: "join" }>, at: Location, leave: string): string {
   const [a, b, c] = s.ways.map((w) => write(w, at, leave));

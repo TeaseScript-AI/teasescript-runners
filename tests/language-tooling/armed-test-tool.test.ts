@@ -18,7 +18,7 @@ test("the armed test sees each fault it plants in itself, and says so of one it 
 });
 
 // (`xs[0]` changes while its place is worked out, #4650: once that is repaired, take another script of the lists)
-const STOPS = `let xs: list[integer | string] = [1, 2]
+const STOPS = `let xs: (integer | string)[] = [1, 2]
 function change {
   xs[0] = "text"
   return 0

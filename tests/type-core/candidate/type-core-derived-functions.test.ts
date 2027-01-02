@@ -60,9 +60,7 @@ const HOST_CASES: readonly [string, Files, FunctionRun][] = [
   ],
   [
     "a list argument into a written list",
-    one(
-      "function f(xs: list[integer]) {\n  for x in xs {\n    say x\n  }\n}\nf(hostValue)\nexit\n",
-    ),
+    one("function f(xs: integer[]) {\n  for x in xs {\n    say x\n  }\n}\nf(hostValue)\nexit\n"),
     { place: ["Parameter 'xs' of 'f'"], list: ["2", "4"], sites: [0, 0] },
   ],
   [
@@ -90,7 +88,7 @@ const HOST_CASES: readonly [string, Files, FunctionRun][] = [
   [
     "a written default holding the host value in a list",
     one(
-      "function f(xs: list[integer?] = [hostValue, null, 7]) {\n  for x in xs {\n    say x\n  }\n}\nf()\nexit\n",
+      "function f(xs: integer?[] = [hostValue, null, 7]) {\n  for x in xs {\n    say x\n  }\n}\nf()\nexit\n",
     ),
     {
       place: ["This literal cell", "An element of 'xs'"],
@@ -101,19 +99,17 @@ const HOST_CASES: readonly [string, Files, FunctionRun][] = [
   ],
   [
     "a written default list",
-    one(
-      "function f(xs: list[integer] = hostValue) {\n  for x in xs {\n    say x\n  }\n}\nf()\nexit\n",
-    ),
+    one("function f(xs: integer[] = hostValue) {\n  for x in xs {\n    say x\n  }\n}\nf()\nexit\n"),
     { place: ["Parameter 'xs' of 'f'", "'xs'"], list: ["2", "4"], sites: [0, 0] },
   ],
   [
     "a returned list holding the host value",
-    one("function f: list[integer] {\n  return [hostValue]\n}\nfor x in f() {\n  say x\n}\nexit\n"),
+    one("function f: integer[] {\n  return [hostValue]\n}\nfor x in f() {\n  say x\n}\nexit\n"),
     { place: ["This literal cell", "An element of 'f()'"], integer: ["2"] },
   ],
   [
     "a returned list",
-    one("function f: list[integer] {\n  return hostValue\n}\nfor x in f() {\n  say x\n}\nexit\n"),
+    one("function f: integer[] {\n  return hostValue\n}\nfor x in f() {\n  say x\n}\nexit\n"),
     { place: ["The result of 'f'", "'f()'"], list: ["2", "4"], sites: [0, 0] },
   ],
   [
@@ -506,16 +502,16 @@ test("the derived oracle declines another file's overlapping entries", () => {
 test("another file's default is never the calling file's store, at whatever offsets it lies", () => {
   // the calling file's argument `[1, hostValue]` and the other file's default `hostValue` hold the same offsets: a check
   // there into `check.n` is the argument's, the calling file's own store
-  const main = syntaxOf(`say "${"x".repeat(24)}"\ncheck([1, hostValue])\nexit\n`);
-  const helpers = syntaxOf("global function check(n: list[integer] = hostValue) {\n  say n\n}\n");
-  const start = 41;
+  const main = syntaxOf(`say "${"x".repeat(20)}"\ncheck([1, hostValue])\nexit\n`);
+  const helpers = syntaxOf("global function check(n: integer[] = hostValue) {\n  say n\n}\n");
+  const start = 37;
   const store = transferStore(
     { start, end: start + "hostValue".length, target: "check.n.element" },
     main,
     expressions(main.statements),
     [main, helpers],
   );
-  assert.deepEqual(store === null ? null : [store.so, store.eo], [37, 51]);
+  assert.deepEqual(store === null ? null : [store.so, store.eo], [33, 47]);
 });
 
 test("a parse or a load stored by a function reads its own scope's written type, never another function's (V30 §14)", () => {

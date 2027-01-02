@@ -27,17 +27,17 @@ test("a fromJson warning names the part of the JSON that does not fit, however d
     [
       '{"days":"two"}',
       "{ days: [7] }",
-      `'fromJson(...)' reads 'days' of this JSON as a list (list[integer]), but it is text (string) "two", so the call takes 'days' from its default.`,
+      `'fromJson(...)' reads 'days' of this JSON as a list (integer[]), but it is text (string) "two", so the call takes 'days' from its default.`,
     ],
     [
       '{"grid":[[1],[1.5]]}',
       "{ grid: [[7]] }",
-      `'fromJson(...)' reads 'grid' of this JSON as a list (list[list[integer]]), but it has a number 1.5 at 'grid[1][0]', so the call takes 'grid' from its default.`,
+      `'fromJson(...)' reads 'grid' of this JSON as a list (integer[][]), but it has a number 1.5 at 'grid[1][0]', so the call takes 'grid' from its default.`,
     ],
     [
       '{"prices":{"cake":2,"tea":"x"}}',
       'dict {"prices": dict {"cake": 1}}',
-      `'fromJson(...)' reads this JSON as a dict (dict[string, dict[string, integer]]), but it has text (string) "x" at '["prices"]["tea"]', so the call gives its default.`,
+      `'fromJson(...)' reads this JSON as a dict (integer dict dict), but it has text (string) "x" at '["prices"]["tea"]', so the call gives its default.`,
     ],
     [
       '{"people":{"ann":{"age":30},"bo":{}}}',
@@ -47,8 +47,8 @@ test("a fromJson warning names the part of the JSON that does not fit, however d
   ] as const)
     assert.equal(fromJson(json, fallback), message);
   assert.equal(
-    warning('let days: list[integer]? = fromJson("[1, \\"two\\"]", default: null)\nexit'),
-    `'fromJson(...)' reads this JSON as a list (list[integer]) or null, but it has text (string) "two" at '[1]', so the call gives its default.`,
+    warning('let days: integer[]? = fromJson("[1, \\"two\\"]", default: null)\nexit'),
+    `'fromJson(...)' reads this JSON as a list (integer[]) or null, but it has text (string) "two" at '[1]', so the call gives its default.`,
   );
   assert.equal(
     fromJson("1.5", "1"),
@@ -67,11 +67,11 @@ test("a load's warning names the part of the saved value that does not fit", () 
       'let plan = load("plan", default: { days: [7] })\nexit',
       saved({ kind: "object", properties: [{ name: "days", value: LIST }] }),
     ),
-    `Storage key "plan" is loaded with 'days' as a list (list[integer]) here, but the saved value has text (string) "two" at 'days[1]'. This load takes 'days' from its default, and the saved value is kept.`,
+    `Storage key "plan" is loaded with 'days' as a list (integer[]) here, but the saved value has text (string) "two" at 'days[1]'. This load takes 'days' from its default, and the saved value is kept.`,
   );
   assert.equal(
-    warning('let days: list[integer]? = load("plan", default: null)\nexit', saved(LIST)),
-    `Storage key "plan" is loaded as a list (list[integer]) or null here, but the saved value has text (string) "two" at [1]. This load uses its default, and the saved value is kept.`,
+    warning('let days: integer[]? = load("plan", default: null)\nexit', saved(LIST)),
+    `Storage key "plan" is loaded as a list (integer[]) or null here, but the saved value has text (string) "two" at [1]. This load uses its default, and the saved value is kept.`,
   );
 });
 
@@ -103,17 +103,17 @@ test("a warning about a missing field whose type nothing settles says that it is
 test("a place of several types names the part of a value that does not fit it (TSR058)", () => {
   for (const [type, value, warnings, message] of [
     [
-      "list[integer] | string",
+      "integer[] | string",
       { kind: "list", items: [1.5] },
       ["TSV041", "TSV041"],
-      "a list (list[integer]) or text (string), so it cannot take a list with a number 1.5 at [0].",
+      "a list (integer[]) or text (string), so it cannot take a list with a number 1.5 at [0].",
     ],
     ["integer?", LIST, ["TSV041"], "a whole number (integer) or null, so it cannot take a list."],
     [
-      "list[list[integer]?]?",
+      "(integer[]?)[]?",
       { kind: "list", items: [null, LIST] },
       ["TSV041", "TSV041", "TSV041"],
-      `a list (list[list[integer]?]) or null, so it cannot take a list with text (string) "two" at [1][1].`,
+      `a list (integer[]?[]) or null, so it cannot take a list with text (string) "two" at [1][1].`,
     ],
   ] satisfies readonly (readonly [string, SerializableRuntimeValue, string[], string])[])
     assert.equal(

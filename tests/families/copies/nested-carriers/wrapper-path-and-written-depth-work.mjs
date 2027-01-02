@@ -19,10 +19,7 @@ function growth(name, n) {
     lines.push(`let source={${Array.from({ length: n }, (_, i) => "p" + i + ":1").join(",")}}`);
     for (let i = 0; i < n; i++) lines.push(`let box${i}=[source,{p${i}:2}]`);
   } else if (name === "typed-depth") {
-    lines.push(
-      "let source:" + "list[".repeat(n) + "integer" + "]".repeat(n) + "=[]",
-      "let copy=source",
-    );
+    lines.push("let source:integer" + "[]".repeat(n) + "=[]", "let copy=source");
   } else if (name === "literal-depth") {
     lines.push("let source=" + "{q:".repeat(n) + "1" + "}".repeat(n), `let out=source.${q}`);
   } else if (name === "carrier-depth") {
@@ -55,5 +52,5 @@ export const recorded = {
     ["node review.mjs growth growth.jsonl", "R/astra-m4-g3-p3-review-evidence/queue.sh:3"],
   ],
   sources: 14,
-  sha256: "2c19760f71bfb021d05f70514eff5b69e90ea0ec46e0a16275ea005067bf56c5",
+  sha256: "1d2807133e6d0ef93bd11aaec59e6ff4eb64c75b16f83769518f2f0b43ab7638",
 };

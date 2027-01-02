@@ -410,7 +410,7 @@ test("deep written unions, type plans and stored literals are walked within the 
       `let amount = [${nested(100)}, null][1]\nlet result = amount otherwise hostValue\nsay "AFTER"\nexit\n`,
     ],
     // (`annotationText`, and `typeTags` and `typeAtStep`: the slice bounds a type's list levels, not a `?` chain in one)
-    ["optional element", `let cargo: list[integer${"?".repeat(450)}] = hostValue\nexit\n`],
+    ["optional element", `let cargo: integer${"?".repeat(450)}[] = hostValue\nexit\n`],
     // (`provesAtLeastAsStrict`)
     [
       "two nullable load defaults",
@@ -419,7 +419,7 @@ test("deep written unions, type plans and stored literals are walked within the 
     // (`samePlan.key`, and `numberFamily`)
     [
       "nullable join",
-      `let a: ${"list[".repeat(201)}integer${"?]".repeat(200)}] = [${nullable(200, "2")}]\nlet b = a\nlet outside = hostValue\nlet r = (a.get(7, default: null) otherwise b.get(7, default: null)) otherwise outside[0]\nexit\n`,
+      `let a: integer${"?[]".repeat(200)}[] = [${nullable(200, "2")}]\nlet b = a\nlet outside = hostValue\nlet r = (a.get(7, default: null) otherwise b.get(7, default: null)) otherwise outside[0]\nexit\n`,
     ],
   ];
   // (through the core alone, the analysis without the route's screen)
@@ -427,25 +427,19 @@ test("deep written unions, type plans and stored literals are walked within the 
     // (`typeTags`, `permittedStep`)
     [
       "read of a copy",
-      `let x: list[integer]${"?".repeat(500)} = hostValue\nlet y = x\nlet z = y[0]\nexit\n`,
+      `let x: integer[]${"?".repeat(500)} = hostValue\nlet y = x\nlet z = y[0]\nexit\n`,
     ],
     // (`isNumber`)
     ["repeat of a number", `let x: number${"?".repeat(400)} = hostValue\nrepeat x {}\nexit\n`],
     // (`removedTerm`)
-    [
-      "removal",
-      `let x: list[integer]${"?".repeat(60)} = hostValue\nrepeat x.removeAt(0) {}\nexit\n`,
-    ],
+    ["removal", `let x: integer[]${"?".repeat(60)} = hostValue\nrepeat x.removeAt(0) {}\nexit\n`],
     // (`completeTerm`, its strict steps)
     [
       "copy of a deep list",
-      `let c0: ${"list[".repeat(60)}integer${"]".repeat(60)} = hostValue\nlet l = [c0, 2]\nexit\n`,
+      `let c0: integer${"[]".repeat(60)} = hostValue\nlet l = [c0, 2]\nexit\n`,
     ],
     // (`completeTerm`, its union members)
-    [
-      "copy of a deep union",
-      `let c0: list[${union(420)}] = hostValue\nlet l = [c0, [true]]\nexit\n`,
-    ],
+    ["copy of a deep union", `let c0: ${union(420)}[] = hostValue\nlet l = [c0, [true]]\nexit\n`],
     // (`storedClass`: both its class references and `has` types, the first its lists' elements, the second its
     // records' properties)
     [

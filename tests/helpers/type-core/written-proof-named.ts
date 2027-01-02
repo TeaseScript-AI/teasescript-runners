@@ -34,15 +34,12 @@ const AX = dict({ a: "x" });
 const fn = (parameter = "n: integer", result = "", expression = "n + 1", name = "f"): string =>
   `function ${name}(${parameter})${result} { return ${expression} }\n`;
 const indent = (body: string, by: string): string => body.replaceAll("\n", `\n${by}`);
-const copy = (body: string, type = "dict[string, integer]", read = 'd["a"]'): string =>
+const copy = (body: string, type = "integer dict", read = 'd["a"]'): string =>
   `let d = input\nif d is ${type} {\n  let v = ${read}\n  ${indent(body, "  ")}\n}\nexit\n`;
-const loop = (body: string, names = "v", type = "list[integer]"): string =>
+const loop = (body: string, names = "v", type = "integer[]"): string =>
   `let xs = input\nif xs is ${type} {\n  for ${names} in xs {\n    ${indent(body, "    ")}\n  }\n}\nexit\n`;
-const numbers = (
-  body: string,
-  type = "dict[string, number]",
-  f = fn("n: number", "", "n + 0.5"),
-): string => f + copy(`v = f(f(v))\n${body}`, type);
+const numbers = (body: string, type = "number dict", f = fn("n: number", "", "n + 0.5")): string =>
+  f + copy(`v = f(f(v))\n${body}`, type);
 
 /** A run: `input`, what it says, the line it fails at, and `gate` where the source reads it. */
 type Run = readonly [
@@ -88,7 +85,7 @@ const NAMED: Readonly<Record<string, Named>> = {
     source:
       fn("n: integer", "", "n + 1", "bump") +
       "let c = 0\n" +
-      loop("c = bump(v)\nv = c\nsay v", "k, v", "dict[string, integer]"),
+      loop("c = bump(v)\nv = c\nsay v", "k, v", "integer dict"),
     plan: [
       [A1, ["2"]],
       [AX, []],
@@ -120,7 +117,7 @@ const NAMED: Readonly<Record<string, Named>> = {
   },
   A04: { source: fn(undefined, ": integer") + loop("v = f(v)\nsay v"), plan: [[list(1), ["2"]]] },
   A05: {
-    source: fn() + loop("v = f(v)\nsay v", "k, v", "dict[string, integer]"),
+    source: fn() + loop("v = f(v)\nsay v", "k, v", "integer dict"),
     plan: [
       [A1, ["2"]],
       [AX, []],
@@ -129,7 +126,7 @@ const NAMED: Readonly<Record<string, Named>> = {
     said: [["TSV041", "v = f(v)"]],
   },
   A06: {
-    source: fn(undefined, ": integer") + loop("v = f(v)\nsay v", "k, v", "dict[string, integer]"),
+    source: fn(undefined, ": integer") + loop("v = f(v)\nsay v", "k, v", "integer dict"),
     plan: [[A1, ["2"]]],
     held: { issue: "#1072", refused: "a check of a loop variable" },
   },
@@ -138,13 +135,13 @@ const NAMED: Readonly<Record<string, Named>> = {
   A09: { source: fn() + copy("v = f(v) + 1\nsay v"), plan: [[A1, ["3"]]] },
   A10: { source: fn(undefined, "", "[n + 1]") + copy("v = f(v)[0]\nsay v"), plan: [[A1, ["2"]]] },
   A11: {
-    source: fn() + loop("v[0] = f(v[0])\nsay v[0]", "v", "list[list[integer]]"),
+    source: fn() + loop("v[0] = f(v[0])\nsay v[0]", "v", "integer[][]"),
     plan: [[list(list(1)), ["2"]]],
   },
   A12: {
     source:
       fn() +
-      'let d = input\nif d is not dict[string, integer] { exit }\nlet v = d["a"]\nv = f(v)\nsay v\nexit\n',
+      'let d = input\nif d is not integer dict { exit }\nlet v = d["a"]\nv = f(v)\nsay v\nexit\n',
     plan: [
       [A1, ["2"]],
       [3, []],
@@ -156,11 +153,11 @@ const NAMED: Readonly<Record<string, Named>> = {
     plan: [[0, ["2"]]],
   },
   A15: {
-    source: fn("n: number", "", "n + 0.5") + copy("v = f(v)\nsay v", "dict[string, number]"),
+    source: fn("n: number", "", "n + 0.5") + copy("v = f(v)\nsay v", "number dict"),
     plan: [[dict({ a: 1.5 }), ["2"]]],
   },
   A16: {
-    source: fn("n: string", "", 'n + "b"') + copy("v = f(v)\nsay v", "dict[string, string]"),
+    source: fn("n: string", "", 'n + "b"') + copy("v = f(v)\nsay v", "string dict"),
     plan: [[dict({ a: "a" }), ["ab"]]],
   },
   A17: { source: fn() + copy("v = f(v)\nsay v\nsay f(2)"), plan: [[A1, ["2", "3"]]] },
@@ -245,7 +242,7 @@ const NAMED: Readonly<Record<string, Named>> = {
   },
   D02: {
     source:
-      "function add(a: integer, b: integer) { return a + b }\nlet acc = 0\nlet xs = input\nif xs is list[integer] {\n  for v in xs {\n    acc = add(acc, v)\n  }\n}\nsay acc\nexit\n",
+      "function add(a: integer, b: integer) { return a + b }\nlet acc = 0\nlet xs = input\nif xs is integer[] {\n  for v in xs {\n    acc = add(acc, v)\n  }\n}\nsay acc\nexit\n",
     plan: [
       [list(1, 2), ["3"]],
       [list(), ["0"]],
@@ -253,7 +250,7 @@ const NAMED: Readonly<Record<string, Named>> = {
   },
   D03: {
     source:
-      "function add(a: number, b: number) { return a + b }\nlet acc = 0\nlet xs = input\nif xs is list[integer] {\n  for v in xs {\n    let w: integer = add(acc, v)\n    acc = w\n  }\n}\nsay acc\nexit\n",
+      "function add(a: number, b: number) { return a + b }\nlet acc = 0\nlet xs = input\nif xs is integer[] {\n  for v in xs {\n    let w: integer = add(acc, v)\n    acc = w\n  }\n}\nsay acc\nexit\n",
     errs: ["let w: integer = add(acc, v)"],
     held: {
       issue: "#3853",
@@ -295,7 +292,7 @@ const NAMED: Readonly<Record<string, Named>> = {
   E05: {
     source:
       fn() +
-      'let d = input\nif d is dict[string, integer] {\n  d = input\n  let v = d["a"]\n  v = f(v)\n  say v\n}\nexit\n',
+      'let d = input\nif d is integer dict {\n  d = input\n  let v = d["a"]\n  v = f(v)\n  say v\n}\nexit\n',
     plan: [
       [A1, ["2"]],
       [AX, []],
@@ -343,8 +340,7 @@ const NAMED: Readonly<Record<string, Named>> = {
   G01: { source: numbers("let w: integer = v\nsay w"), errs: ["let w: integer = v"] },
   G02: {
     source:
-      fn("n: number", "", "n + 0.5") +
-      copy("v = f(v)\nlet w: integer = v\nsay w", "dict[string, number]"),
+      fn("n: number", "", "n + 0.5") + copy("v = f(v)\nlet w: integer = v\nsay w", "number dict"),
     errs: ["let w: integer = v"],
   },
   G03: {
@@ -355,7 +351,7 @@ const NAMED: Readonly<Record<string, Named>> = {
     ],
   },
   G04: {
-    source: numbers("let w: string = v\nsay w", "dict[string, integer]", fn()),
+    source: numbers("let w: string = v\nsay w", "integer dict", fn()),
     errs: ["let w: string = v"],
   },
   G05: { source: numbers("let w: string = v\nsay w"), errs: ["let w: string = v"] },
@@ -372,29 +368,26 @@ const NAMED: Readonly<Record<string, Named>> = {
   G09: {
     source:
       'function f(n: string) { return n + "x" }\n' +
-      copy("v = f(f(v))\nlet w: integer = 0\nw += v\nsay w", "dict[string, string]"),
+      copy("v = f(f(v))\nlet w: integer = 0\nw += v\nsay w", "string dict"),
     errs: ["w += v"],
   },
-  G10: { source: numbers("let w: list[integer] = v\nsay w"), errs: ["let w: list[integer] = v"] },
+  G10: { source: numbers("let w: integer[] = v\nsay w"), errs: ["let w: integer[] = v"] },
   G11: {
     source:
       "function f(n: boolean) {\n  let m = n\n  return m\n}\n" +
-      copy("v = f(f(v))\nlet w: integer = v\nsay w", "dict[string, boolean]"),
+      copy("v = f(f(v))\nlet w: integer = v\nsay w", "boolean dict"),
     errs: ["let w: integer = v"],
   },
   G12: { source: numbers('repeat v { say "x" }'), errs: ['repeat v { say "x" }'] },
   G13: {
     source:
-      'function f(n: number) { return n + 0.5 }\nfunction main: integer {\n  let d = input\n  if d is dict[string, number] {\n    let v = d["a"]\n    v = f(f(v))\n    return v\n  }\n  return 0\n}\nsay main()\nexit\n',
+      'function f(n: number) { return n + 0.5 }\nfunction main: integer {\n  let d = input\n  if d is number dict {\n    let v = d["a"]\n    v = f(f(v))\n    return v\n  }\n  return 0\n}\nsay main()\nexit\n',
     errs: ["return v"],
   },
-  T01: {
-    source: copy("let w: integer = 0\nw += v\nsay w", "dict[string, string]"),
-    errs: ["w += v"],
-  },
+  T01: { source: copy("let w: integer = 0\nw += v\nsay w", "string dict"), errs: ["w += v"] },
   T02: {
-    source: copy("let w: list[integer] = v\nsay w", "dict[string, number]"),
-    errs: ["let w: list[integer] = v"],
+    source: copy("let w: integer[] = v\nsay w", "number dict"),
+    errs: ["let w: integer[] = v"],
   },
   // #4238: a use after a rejected store may lose its error; lines 7 and 9 err whatever the store
   L01: {
@@ -425,13 +418,13 @@ const NAMED: Readonly<Record<string, Named>> = {
   // read `let v = d.a` does; a written result's later store fits it, and `null` makes it optional (V30 §18). Today's
   // checker plans N01 and N02 with no diagnostic, one check (integer, at `v = f(v)…` as `n` of `f`), and says 3, or 1
   // under `gate`.
-  N01: nullRow("function f(n: integer): list[integer] { return [n + 1] }", "v = f(v)[0]"),
+  N01: nullRow("function f(n: integer): integer[] { return [n + 1] }", "v = f(v)[0]"),
   N02: nullRow("function f(n: integer): integer { return n + 1 }", "v = f(v)"),
   // its control: an inferred result
   N03: nullRow("function f(n: integer) { return [n + 1] }", "v = f(v)[0]"),
   // a store replacing the cell leaves `v`'s start unproved: the written result decides it, and the outside value `v`
   // starts from owes its check there, as in any variable without a written type, its use warned (ruling 54990)
-  N04: nullRow("function f(n: integer): list[integer] { return [n + 1] }", "v = f(v)[0]", true),
+  N04: nullRow("function f(n: integer): integer[] { return [n + 1] }", "v = f(v)[0]", true),
   // the work limit's own refusal: every mode past a small allowance
   W01: { source: fn() + copy("v = f(v)\nsay v"), limit: 200 },
 };

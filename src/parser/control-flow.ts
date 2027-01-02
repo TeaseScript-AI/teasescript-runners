@@ -21,7 +21,6 @@ import type {
 } from "../ast.js";
 import { FOREIGN_FORMS, type ReservedIdentifier, type ReservedWord } from "../language-facts.js";
 import { createDiagnostic, DiagnosticSeverity } from "../diagnostics.js";
-import { unwrap } from "../expression-children.js";
 import { RANGE_CASE_BOUNDS } from "../range-checks.js";
 import { TokenKind, type Token } from "../token.js";
 import type { Parser } from "./statement-parser.js";
@@ -29,7 +28,7 @@ import { blockAhead, findBlock, reportOpenAtEnd, type AtFollower } from "./block
 import { parserDiagnosticCode } from "./diagnostic-codes.js";
 import { copySpan, isExpressionStart, isWord, spanFrom, withSmallLetter } from "./tokens.js";
 import { parseTaggedQuery } from "./tag-queries.js";
-import { misnaming } from "./types.js";
+import { notAType, parseTypeTask } from "./types.js";
 import { parseStringLiteral } from "./literals.js";
 import { emptyAfterCaseIs, isEmptyWord, rangeAfterCaseIs } from "./value-after-is.js";
 
@@ -258,15 +257,13 @@ export function* parseSwitchStatement(parser: Parser): ParseTask<SwitchStatement
       }
       let typeTest: SwitchTypeTest | null = null;
       let values: readonly Expression[] | null = Object.freeze([]);
-      const typed = parser.check(TokenKind.KeywordIs);
-      if (typed) {
+      if (parser.check(TokenKind.KeywordIs)) {
         typeTest = yield* parseChild(parseCaseTypeTestTask(parser, subject));
         if (typeTest === null) values = null;
       } else {
         values = parseCaseValues(parser);
       }
-      const known: boolean = values !== null || (typed && reachesCaseBlock(parser));
-      if (!known) {
+      if (values === null) {
         synchronizeSwitchClause(parser);
       } else {
         parser.skipContinuationNewlines();
@@ -275,7 +272,7 @@ export function* parseSwitchStatement(parser: Parser): ParseTask<SwitchStatement
           // A block that reached the end of the source cannot recover; a missing `{` leaves the next clause intact.
           if (parser.check(TokenKind.EndOfFile)) return null;
           recovering = true;
-        } else if (values !== null) {
+        } else {
           cases.push(
             Object.freeze({
               kind: "switchCase",
@@ -355,17 +352,34 @@ function atSwitchClause(parser: Parser): ReturnType<AtFollower> {
   }
 }
 
-/** Whether the whole operand of a `case is` ends here, so that no value goes on. */
-function atCaseOperandEnd(parser: Parser): boolean {
-  return parser.atHeadBlock() || AFTER_CASE_OPERAND.has(parser.peek().kind);
-}
-
+/** What stands after a whole operand of a case. */
 const AFTER_CASE_OPERAND: ReadonlySet<TokenKind> = new Set([
-  TokenKind.RightBrace,
+  TokenKind.LeftBrace,
   TokenKind.Comma,
   TokenKind.Newline,
-  TokenKind.EndOfFile,
+  TokenKind.Colon,
 ]);
+
+/** The operator of a range of two numbers or names that is the whole operand of a case, as in `(-2..high) {`. */
+function rangeOperatorAhead(parser: Parser): TokenKind | null {
+  let offset = 0;
+  const skipBound = (): boolean => {
+    if (parser.peek(offset).kind === TokenKind.Minus) offset += 1;
+    const { kind } = parser.peek(offset);
+    offset += 1;
+    return kind === TokenKind.NumberLiteral || kind === TokenKind.Identifier;
+  };
+  let open = 0;
+  while (parser.peek(offset + open).kind === TokenKind.LeftParenthesis) open += 1;
+  offset += open;
+  if (!skipBound()) return null;
+  const operator = parser.peek(offset);
+  offset += 1;
+  if (!isRangeOperator(operator) || !skipBound()) return null;
+  for (; open > 0; open -= 1, offset += 1)
+    if (parser.peek(offset).kind !== TokenKind.RightParenthesis) return null;
+  return AFTER_CASE_OPERAND.has(parser.peek(offset).kind) ? operator.kind : null;
+}
 
 /** `is T` or `is not T` after `case`: one type, or a union for several, as in `case is integer | string`. */
 function* parseCaseTypeTestTask(
@@ -376,43 +390,37 @@ function* parseCaseTypeTestTask(
   parser.skipContinuationNewlines();
   const negated = parser.matchNot();
   parser.skipContinuationNewlines();
-  const first = parser.peek();
-  const faults = parser.diagnostics.length;
-  const equals = negated ? "!=" : "==";
-  const operand = yield* parseChild(
-    parser.withinBlockHead(
-      parser.readTestedOperand("typeTest", "caseValue", equals, atCaseOperandEnd),
-    ),
-  );
-  if (operand.kind === "value") {
-    const { value, name } = operand;
+  if (parser.atComparedValue()) {
     const test = negated ? "is not" : "is";
-    const word = value && unwrap(value);
-    const range =
-      word?.kind === "rangeExpression" && parser.diagnostics.length === faults
-        ? rangeAfterCaseIs(test, switched, word)
-        : null;
-    const fallback =
-      value?.kind === "binaryExpression" && value.operator === "otherwise"
-        ? `, and write the fallback in parentheses, as in 'if score ${equals} (saved otherwise 0)'`
-        : "";
-    const subject =
-      name === null ? `'case ${test}' checks a type.` : misnaming(parser, name).message;
+    const word = parser.peek();
+    const range = rangeOperatorAhead(parser);
+    const compared =
+      range === null ? null : rangeAfterCaseIs(test, switched, range === TokenKind.RangeInclusive);
+    if (compared !== null) {
+      parser.reportToken(parserDiagnosticCode.invalidType, compared, word);
+      return null;
+    }
+    const after = parser.peek(1).kind;
+    const alone =
+      word.kind === TokenKind.Identifier &&
+      (AFTER_CASE_OPERAND.has(after) || after === TokenKind.KeywordOr);
+    if (alone && isEmptyWord(word.lexeme)) {
+      parser.reportToken(
+        parserDiagnosticCode.invalidType,
+        emptyAfterCaseIs(test, word.lexeme),
+        word,
+      );
+      return null;
+    }
+    const subject = alone ? notAType(word.lexeme).message : `'case ${test}' checks a type.`;
     // Said of every value, since a case takes no variable and no computed value (V30 §32).
     const advice = negated
-      ? `To leave out one text, number or variable, use 'if' and '!=' in place of the 'switch', as in 'if mood != "happy"' or 'if mood != favourite'${fallback}.`
-      : `To compare with a fixed value, such as a text or a number, write it after 'case', or several with commas, as in 'case "open", "closed"'. To compare with a variable or a computed value, use 'if' and '=='${fallback}.`;
-    parser.reportSpan(
-      parserDiagnosticCode.invalidType,
-      range ??
-        (name !== null && isEmptyWord(name.lexeme)
-          ? emptyAfterCaseIs(test, name.lexeme)
-          : `${subject} ${advice}`),
-      value?.span ?? first.span,
-    );
+      ? `To leave out one text, number or variable, use 'if' and '!=' in place of the 'switch', as in 'if mood != "happy"' or 'if mood != favourite'.`
+      : `To compare with a fixed value, such as a text or a number, write it after 'case', or several with commas, as in 'case "open", "closed"'. To compare with a variable or a computed value, use 'if' and '=='.`;
+    parser.reportToken(parserDiagnosticCode.invalidType, `${subject} ${advice}`, word);
     return null;
   }
-  const { type, span } = operand.reading;
+  const type = yield* parseChild(parseTypeTask(parser, "typeTest"));
   if (type === null) return null;
   if (parser.check(TokenKind.Comma)) {
     parser.reportToken(
@@ -427,22 +435,8 @@ function* parseCaseTypeTestTask(
     type,
     negated,
     // To the type's last token, also a group's `)`.
-    span: spanFrom(keyword.span, span),
+    span: spanFrom(keyword.span, parser.previous().span),
   });
-}
-
-/**
- * Whether the block of a case whose test has an error is known, and the parser stands before it: right here, or behind the
- * rest of a list. A clause that starts here shows that the block is missing.
- */
-function reachesCaseBlock(parser: Parser): boolean {
-  const ahead = parser.speculation(parser.current);
-  ahead.skipNewlines();
-  if (ahead.check(TokenKind.LeftBrace) || atSwitchClause(ahead) !== null) return true;
-  const block = ahead.current === parser.current ? blockAhead(parser) : undefined;
-  if (block === undefined) return false;
-  parser.skipTo(block);
-  return true;
 }
 
 /** Parses the comma-separated values after `case`; their kinds are checked semantically. */
