@@ -17,7 +17,6 @@ export default {
     "player/vue/src/lib/utils.ts",
     "tests/**/*.test.ts",
     "tests/property/replay.ts",
-    "tests/type-core-production/checker/run-cases.ts",
     "tests/helpers/retained-instrument-preload.ts",
     "tests/helpers/type-core/floor-forms-members.ts",
     "tools/oxlint/{run,test}.mjs",

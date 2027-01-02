@@ -6,7 +6,6 @@ import {
   planError,
   rejectUnknownFields,
   requireString,
-  samePlanValue,
   validateSpan,
   validInstructionBoundary,
 } from "../validation-support.js";
@@ -47,7 +46,6 @@ const FUNCTION_FIELDS = [
   "global",
   "selfHandle",
   "name",
-  "body",
   "lastingId",
   "declarationSpan",
   "parameters",
@@ -176,17 +174,8 @@ export function validateFunctionDefinitions(
       ids.add(definition.id);
     }
     skipCompletedFiles();
-    const isFurther = Object.hasOwn(definition, "body");
-    if (isFurther && !isNextBody(definition, value[definitionIndex - 1]))
-      errors.push(
-        planError(
-          "TSC002",
-          "A further body of a function follows the one before it, with the same declaration and the next number.",
-          path,
-        ),
-      );
     if (typeof definition.name === "string" && definition.handler === null) {
-      if (!isFurther && names.has(definition.name)) {
+      if (names.has(definition.name)) {
         errors.push(
           planError("TSC002", "Function names must be unique within a file.", `${path}.name`),
         );
@@ -785,27 +774,6 @@ function validateFunctionParameters(
     validateOptionalPlaceType(parameter, parameterPath, errors);
   });
 }
-
-/** Whether a definition with a `body` number is the next body of the function whose definition stands before it. */
-function isNextBody(definition: Record<string, unknown>, before: unknown): boolean {
-  if (!isRecord(before) || before.handler !== null || definition.handler !== null) return false;
-  const number = before.body ?? 1;
-  return (
-    typeof number === "number" &&
-    definition.body === number + 1 &&
-    DECLARATION_FIELDS.every((field) => samePlanValue(definition[field], before[field]))
-  );
-}
-
-/** The fields of a definition that its declaration gives, which are the same in each of its bodies. */
-const DECLARATION_FIELDS = [
-  "name",
-  "global",
-  "lastingId",
-  "declarationSpan",
-  "parameters",
-  "bodySpan",
-] as const;
 
 function requirePositiveInteger(value: unknown, path: string, errors: PlanValidationError[]): void {
   // EVIDENCE: validation: Number.isInteger establishes the numeric value before comparison.

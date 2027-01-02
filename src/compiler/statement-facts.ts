@@ -71,22 +71,14 @@ function classOf(statement: Statement): StatementClass | null {
 
 /** The facts of `trace`'s statements with instructions, by `start` ascending and, at one start, `end` descending. */
 export function statementFacts(trace: LoweringTrace): StatementFact[] {
-  // (a statement of a function with several bodies decides once in each, and its ranges stand in the same order)
-  const decides = new Map<Statement, number[]>();
+  const decides = new Map<Statement, number>();
   for (const [instruction, origin] of trace.origins)
-    if (origin.kind === "if" || origin.kind === "loop") {
-      const own = decides.get(origin.statement);
-      if (own === undefined) decides.set(origin.statement, [instruction]);
-      else own.push(instruction);
-    }
-  const before = new Map<Statement, number>();
+    if (origin.kind === "if" || origin.kind === "loop") decides.set(origin.statement, instruction);
   const facts: StatementFact[] = [];
-  for (const { statement, start, end } of trace.statements) {
+  for (const [statement, { start, end }] of trace.statements) {
     const kind = classOf(statement);
     if (kind === null || end <= start) continue;
-    const index = before.get(statement) ?? 0;
-    before.set(statement, index + 1);
-    facts.push({ start, end, decides: decides.get(statement)?.[index] ?? null, class: kind });
+    facts.push({ start, end, decides: decides.get(statement) ?? null, class: kind });
   }
   return facts.sort((left, right) => left.start - right.start || right.end - left.end);
 }

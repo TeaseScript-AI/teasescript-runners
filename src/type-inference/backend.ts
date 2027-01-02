@@ -1,12 +1,10 @@
 import type {
   AssignmentStatement,
   BinaryExpression,
-  Block,
   CallArgument,
   CallExpression,
   Expression,
   FileTarget,
-  FunctionDeclaration,
   FunctionParameter,
   GlobalStatement,
   Identifier,
@@ -41,8 +39,7 @@ import type { WayFacts } from "../way-facts.js";
  * outcome.
  */
 export interface TypeAnalysisBackend {
-  /** `checker` is the new type checker (#7927), which only a caller that hands it over asks. */
-  readonly name: "core" | "checker";
+  readonly name: "core";
   analyze(request: TypeAnalysisRequest): TypeAnalysisOutcome;
 }
 
@@ -87,8 +84,6 @@ export interface TypeAnalysisRequest {
 export interface TypeAnalysisOutcome {
   /** What the compiler consumes: diagnostics, runtime checks, form shapes, way facts, speaker input, storage plans. */
   readonly checked: TypeCheckResult;
-  /** The bodies of the plan with the checks of each, which then stand in place of all other checks. */
-  readonly bodies?: PlannedBodies;
   /** The settled analysis facts, in a form that two analyses of the same sources can be compared by. */
   facts(): SolvedTypeFacts;
 }
@@ -204,73 +199,6 @@ export interface CoreRuntimeChecks {
   /** The stores `old = fresh` into a parameter without a written type whose check `old`'s value chooses (#2768). */
   readonly chosenChecks?: ReadonlyMap<AssignmentStatement, ChosenCheck>;
 }
-
-/**
- * The bodies that the plan holds. A function has one, or one for each group of its calls that asks other checks, other
- * stops or other bodies of the functions it calls (ADR 0033, decision 11). A file has one.
- */
-export interface PlannedBodies {
-  readonly files: readonly PlannedBody[];
-  readonly functions: ReadonlyMap<FunctionDeclaration, readonly PlannedBody[]>;
-}
-
-/** One body as the lowering writes it: a file's lines, a function, or a block that a line shows. */
-export interface PlannedBody {
-  readonly checks: readonly PlannedCheck[];
-  /** The places of which the language asks a type and that get no check, each with why. */
-  readonly unchecked: readonly UncheckedPlace[];
-  /** The body that each call in it runs, and that each line which shows a block shows. */
-  readonly runs: ReadonlyMap<CallExpression | Block, PlannedBody>;
-}
-
-/** One check of the plan. The lowering reads the whole list in one place, so a kind that it does not read has no row. */
-export interface PlannedCheck {
-  readonly place: CheckedPlace;
-  readonly check: TypeCheckPlan | AddCheckPlan | ByValueCheck;
-}
-
-export interface UncheckedPlace {
-  readonly place: CheckedPlace;
-  readonly why: UncheckedReason;
-}
-/**
- * `any`: the creator wrote a type that takes every value. `unknown`: nothing in the script says a type, and a warning
- * says so. `handle`: a value that the engine alone makes. `never`: no call comes to this line, which stops the Tease
- * itself. `plain`, at a `shown` place alone: a value that holds no other values, so that no list leaves there.
- */
-export type UncheckedReason = "any" | "unknown" | "handle" | "never" | "plain";
-
-/** The check of a store into a variable whose kind is not known: what stands in it at that moment chooses the type. */
-export interface ByValueCheck {
-  /** Each way is tried in turn. */
-  readonly by: readonly { readonly when: TypePlan; readonly type: TypePlan }[];
-  /** What the value has to fit where no way holds, or null: then it goes in. */
-  readonly otherwise: TypePlan | null;
-  /** The variable. */
-  readonly name: string;
-  readonly place: string;
-}
-
-/** What takes the value that a check looks at, by the node of the source that the plan is written from. */
-export type CheckedPlace =
-  | { readonly kind: "store"; readonly node: LetStatement | GlobalStatement | AssignmentStatement }
-  | { readonly kind: "argument"; readonly node: CallArgument }
-  | { readonly kind: "default"; readonly node: FunctionParameter }
-  | { readonly kind: "return"; readonly node: Extract<Statement, { kind: "returnStatement" }> }
-  /** An element of a list literal, without its parentheses. */
-  | { readonly kind: "cell"; readonly node: Expression }
-  /** A list that leaves the script, as where a line shows it: the whole list is looked at. */
-  | { readonly kind: "shown"; readonly node: Expression }
-  /** What `xs.add(…)` puts into the list. */
-  | { readonly kind: "add"; readonly node: CallExpression }
-  /** A line that the checker says no call of this kind comes to: coming there stops the Tease. */
-  | { readonly kind: "closed"; readonly node: Statement }
-  /** What a variable holds behind a line that changed it: the whole value is looked at. */
-  | { readonly kind: "after"; readonly node: Statement; readonly name: string }
-  /** A store that `ByValueCheck` checks. */
-  | { readonly kind: "standing"; readonly node: AssignmentStatement }
-  /** The end of a function whose written result takes no `null`, which is what it gives there. */
-  | { readonly kind: "end"; readonly node: FunctionDeclaration };
 
 /**
  * The check of a store `old = fresh` that the parameter's value before it chooses (V30 §11; accepted record r4-540): the
