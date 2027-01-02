@@ -95,9 +95,9 @@ Not built: #7203, but for `global speaker`, which stands beside the bare declara
 
 Not built: #7203
 
-- `speaker = vera` replaces the statement `speaker vera`: "Ja, speaker is vera. Ik denk dat dat is wel het idee wat ik
-  in mijn gedacht had." ("Yes, speaker is vera. I think that is the idea I had in mind.") (142350) Decision 5 says what
-  it changes.
+- `speaker = vera` replaces the statement `speaker vera`: "Ja, een speaker is vera. Ik denk dat dat is wel het idee wat
+  ik in mijn gedacht had." ("Yes, a speaker is vera. I think that is the idea I had in mind.") (142350) Decision 5 says
+  what it changes.
 - `speaker` can be read anywhere, not only inside a message, so `if speaker == vera` works outside a message too
   (142350).
 
@@ -208,8 +208,8 @@ because the creator then probably expects the new speaker. Its text (143835, the
 > `speaker = anna` changes the default speaker. In this block, `opponent` keeps speaking. Use `say as anna` or
 > `speak as anna { … }` to let Anna speak here.
 
-There is no warning where nothing in the block speaks after it, as in
-`if askChoice("Shall Anna take over?") { speaker = anna }` at the end of a block (143835).
+There is no warning where nothing in the block speaks after it, as in `if askChoice("Shall Anna take over?") { speaker =
+anna }` at the end of a block (143835, shown with `askBoolean`, which `askChoice` has replaced).
 
 This differs from the proposal's section 2 D in two points: a change of the default speaker inside a block is not
 refused (143835), and a function defined elsewhere speaks as the speaker of the block it is called from (143802).
@@ -267,7 +267,7 @@ say as last "Remember me?"                 // Jo
   value from the block; a removed one falls away. Only where such a value cannot be worked out any more does the load
   give its default, with the warning. An object does the same, field by field, with the `default:` of its `load` (V30
   [§25](../specifications/accepted-syntaxes-v30.md#25-persistent-storage-and-keys)).
-- A speaker may stand inside a saved list, set or object, which keeps who (150002).
+- A speaker may stand inside a saved list or object, which keeps who (150002), and in a set (*Assistant*).
 - A saved speaker that is no longer declared gives the load's default, with the warning (150002). From a saved list
   `load` gives the speakers that are left, with that warning and without the default: "die Diva gebruik je alleen als er
   niks is" ("you use the default only when there is nothing"; speech-to-text wrote "Diva") (150191). *(Assistant)* The
@@ -292,7 +292,9 @@ Not built: #7203
 - A creator may give another name, in the same form as `load`: `loadAndAutosave("quizScore", default: 0)` (150169).
 - A name that is saved automatically has one place that writes it. A second place is a compile error that says so and
   advises another name (150169). *(Assistant)* A plain `save` under that name is such a second place; a plain `load` is
-  not. Several plain `save`s under one name stay allowed.
+  not. Several plain `save`s under one name stay allowed. The owner's own sentence is wider: "Als je dus load en
+  autosave of save gebruikt, die naam mag maar één keer voorbij voorkomen." ("So if you use load and autosave or save,
+  that name may come by only once.", 2026-12-22).
 - *(Assistant)* A speaker's field is stored with its owner, as `"vera.points"`; a local speaker's belongs to that person
   (150169).
 
@@ -309,8 +311,9 @@ better proposal with good performance is welcome (142290). The rule he then chos
   `loadAndAutosave` alike. Either both are new or both stay old, so nothing is ever turned back.
 - Continue goes on exactly where the player was. A crash between two writes can cost the last moments, of the place and
   the values alike; he accepts that race, and it may be repaired where that is easy.
-- Full storage follows his decision of 8 December (87535 on #5653): the player is told to free up space, the game goes
-  on without storing, and stores again once there is room. Otherwise the next session starts from the last kept moment.
+- Full storage: the player is told to free up space, as he proposed on 8 December (87535 on #5653); the game goes on
+  without storing, and stores again once there is room (2026-12-22). Otherwise the next session starts from the last
+  kept moment.
 - The creator's warning shows only where creators test their own Tease; nothing is sent from a player to a creator.
 - He was told that the runtime side first measures whether this is fast enough.
 

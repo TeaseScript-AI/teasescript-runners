@@ -45,7 +45,8 @@ if lastVersion < "2.0.0" {
 themself.") Where a Tease is published, in the Writer's Den, we see to it that the published version is the one in the
 script, and that it is not lower than what is published already.
 
-- *(Told)* The same number cannot be published twice either, since what is published no longer changes.
+- *(Told)* The same number, their assistant thinks, cannot be published twice either, since what is published no longer
+  changes.
 - *(Told)* `2` is the same version as `2.0.0`.
 
 ### 2. `lastVersion` is the version of the player's save, and there is no `update` block

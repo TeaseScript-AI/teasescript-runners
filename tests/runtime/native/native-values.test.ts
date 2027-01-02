@@ -87,6 +87,7 @@ const LEAVES: readonly SerializableRuntimeValue[] = [
   { kind: "absoluteDateTime", epochMilliseconds: 1 },
   { kind: "script", path: "rooms/a.tease" },
   { kind: "script", path: "rooms/b.tease" },
+  { kind: "script", path: "rooms/b.tease", lastingId: "9c2ex" },
   { kind: "regex", source: "x+", flags: "i" },
   { kind: "regex", source: "x+", flags: "" },
   { kind: "range", start: 1, end: 3, inclusive: true },

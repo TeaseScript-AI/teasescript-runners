@@ -1,4 +1,4 @@
-import { isLastingId, LASTING_ID_LENGTH, TAG_ID_FORM_MESSAGE } from "./lasting-id.js";
+import { isLastingId, TAG_ID_FORM_MESSAGE } from "./lasting-id.js";
 import type { SourceSpan } from "./source.js";
 
 /** A tag as a script or a picture names it: by its canonical name, and by its lasting ID where it is written. */
@@ -56,28 +56,6 @@ export function hasWrongId({ lastingId }: NamedTag): boolean {
 export function readTagName(text: string): NamedTag | null {
   const tag = writtenTagName(text);
   return tag === null || hasWrongId(tag) ? null : tag;
-}
-
-/**
- * The text that `parts` make with as few `0` as a tag name needs put in where a part is not known (`null`). It is a tag
- * name if any texts there make one: they can only help an empty name and an ID that is too short, and `0` fits in both.
- */
-export function completedTagName(parts: readonly (string | null)[]): string {
-  const gaps: number[] = [];
-  let text = "";
-  for (const part of parts)
-    if (part === null) gaps.push(text.length);
-    else text += part;
-  const mark = text.indexOf("~");
-  if (mark === -1) return text.trim() === "" && gaps.length > 0 ? "0" : text;
-  const name = text.slice(0, mark);
-  // (an ID begins behind the `~` at once, and a name ends before it at once)
-  const start = name.trim() === "" && gaps.includes(mark) ? `${name}0` : name;
-  const end = text.trimEnd().length;
-  const gap = gaps.find((at) => at > mark && at <= end);
-  if (gap === undefined) return start + text.slice(mark);
-  const missing = Math.max(0, LASTING_ID_LENGTH - (end - mark - 1));
-  return `${start}${text.slice(mark, gap)}${"0".repeat(missing)}${text.slice(gap)}`;
 }
 
 /** A tag's name as a script writes it, with its ID. */

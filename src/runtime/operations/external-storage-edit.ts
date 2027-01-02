@@ -3,6 +3,7 @@ import { captureExternalData } from "../../external-data-capture.js";
 import type { ScriptStorageEditedEvent } from "../events.js";
 import { admitScriptStorageEntries, writeOwnedScriptStorage } from "../host-data/script-storage.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
+import type { ScriptFiles } from "../values/script-files.js";
 import type { RuntimeSnapshot } from "../snapshot/state.js";
 import {
   type ActionKind,
@@ -38,11 +39,12 @@ export type StorageEditState = OwingState & {
 
 /**
  * An external storage edit on any session's state, its event's sequence leaving room for the completions of the state's
- * actions and of `parked`; `applied(key, value)` sees a written edit.
+ * actions and of `parked`; `files` are those of the session's build; `applied(key, value)` sees a written edit.
  */
 export function applyStorageEdit(
   current: StorageEditState,
   edit: unknown,
+  files: ScriptFiles,
   parked: ParkedActions,
   applied: (key: string, value: SerializableRuntimeValue) => void = () => undefined,
 ): {
@@ -65,7 +67,7 @@ export function applyStorageEdit(
   if (typeof key !== "string")
     return refuse({ kind: "invalidEdit", message: "A storage edit's key must be a string." });
   if (value !== null) {
-    const problem = admitScriptStorageEntries([{ key, value }], "edit");
+    const problem = admitScriptStorageEntries([{ key, value }], "edit", files);
     if (problem !== null) return refuse({ kind: "invalidEdit", message: problem });
   }
   if (current.status === "halted" || current.status === "failed")

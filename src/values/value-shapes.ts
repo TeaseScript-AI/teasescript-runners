@@ -116,13 +116,14 @@ export interface SerializableCameraViewHandle {
 }
 
 /**
- * A reference to a file of the project, which a transfer starts at its top, as `script(path)` makes it. It names the
- * file by path, so it keeps its meaning across sessions and plans; whether that file exists is checked where a transfer
- * uses it.
+ * A reference to a file of the project, which a transfer starts at its top, as `script(path)` makes it. It is that of the
+ * file with its lasting ID, whatever the path, which is the name the file had last; without an ID, of the file at the
+ * path (ADR 0040). Whether that file exists is checked where a transfer uses it.
  */
 export interface SerializableScriptReference {
   readonly kind: "script";
   readonly path: string;
+  readonly lastingId?: string;
 }
 
 /**

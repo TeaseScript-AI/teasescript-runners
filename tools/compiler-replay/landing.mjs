@@ -57,7 +57,9 @@
 // facts, or whose base tree was not made, an aside row apart, packages evidence not whole), each differing source no ledger
 // names, by part, class and what differs, one a ledger names under another class, a set source with a part apart in a
 // mode where no ledger has that part apart (`unrecorded`: a plan where each has the questions), each package line no
-// packages ledger names, and each change given no ledger, but one named with `--no-difference '#N'`: it is expected to
+// packages ledger names, and, where the batch differs in anything, held or not, each change given no ledger (one with
+// `--notes` alone too: no step reads that file); where it differs in nothing, no ledger is owed, and the reading says of
+// such a change that none was found, and in what (#9851). A change named with `--no-difference '#N'` is expected to
 // change nothing, so it has none (#9656; refused beside a ledger of its own). Where every such difference is held, the
 // reading says of it that none was found, and in what; else it names what no ledger holds, and that this change expected
 // none. A source is its part and place (`rowPlace`): identities only,
@@ -1200,24 +1202,28 @@ export function readOut({
     item(
       `in no packages ledger: ${group}: ${members.length}: ${some(members.map((line) => PACKAGE.exec(line)?.[1] ?? line))}`,
     );
-  if (unledgered.length > 0)
-    item(
-      `given no ledger: ${unledgered.map((pull) => `#${pull}`).join(", ")}: read their ledgers by hand`,
-    );
+  const named = (pulls) => pulls.map((pull) => `#${pull}`).join(", ");
+  // (what a ledger by hand would be read for: also a difference that another change's ledger holds)
+  const anyDiffers = places.size > 0 || asides.length > 0 || packageLines(evidence).length > 0;
+  if (anyDiffers && unledgered.length > 0)
+    item(`given no ledger: ${named(unledgered)}: read their ledgers by hand`);
   // (a fault or a ledger still to be read is no difference: it stands above, and leaves this open)
   const differs = [unheld, reclassed, beyond, asides, packagesUnheld].some((of) => of.length > 0);
   const read = [...Object.keys(batch.coverage ?? {}), ...(evidence === null ? [] : ["packages"])];
-  const expected =
-    same.length === 0
+  const where =
+    `found ${items.length === 0 ? "" : "where it could be read "}in ${read.join(", ")}` +
+    (evidence === null ? "; no packages were read" : "");
+  const withoutLedger = [
+    ...(same.length === 0
       ? []
       : [
-          "",
-          `${same.map((pull) => `#${pull}`).join(", ")}: no difference expected, ` +
-            (differs
-              ? "but the remainder names some that no ledger holds"
-              : `${items.length === 0 ? "none found" : "none found where it could be read"} in ${read.join(", ")}` +
-                (evidence === null ? "; no packages were read" : "")),
-        ];
+          `${named(same)}: no difference expected, ` +
+            (differs ? "but the remainder names some that no ledger holds" : `none ${where}`),
+        ]),
+    ...(anyDiffers || unledgered.length === 0
+      ? []
+      : [`${named(unledgered)}: given no ledger, and no difference ${where}`]),
+  ];
   const compiles = evidence?.parts?.packages?.compiles ?? {};
   const compiled = Object.keys(compiles).length;
   const blind = planless(compiles).map(([kind, labels]) => `${labels.length} ${kind}`);
@@ -1240,7 +1246,7 @@ export function readOut({
     "",
     "Remainder:",
     ...(items.length === 0 ? ["none"] : items.map((text) => `- ${text}`)),
-    ...expected,
+    ...(withoutLedger.length === 0 ? [] : ["", ...withoutLedger]),
   ];
   const messages = evidence?.parts?.packages?.messages;
   const saidApart = messages === undefined ? [] : toldLines(messages);

@@ -33,6 +33,7 @@ import {
 } from "../values/builtin-calls.js";
 import { listFunctionValue } from "../values/list-statistics.js";
 import { conversionResult, numericFunction } from "../values/pure-operations.js";
+import { scriptFiles } from "../values/script-files.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
 import { visibleText } from "../values/value-text.js";
 import type { PlaceId, SessionState } from "./library.js";
@@ -207,6 +208,7 @@ export function callEntries<S extends EntryState<S>>(state: SessionState<S>): Ca
         const result = builtinReturn(
           name,
           true,
+          scriptFiles(state.catalogs.files),
           () => (recorded === undefined ? builtin!(call) : recorded),
           span,
         );
@@ -302,7 +304,8 @@ function builtinValue<S extends EntryState<S>>(
   }
   if (isNumericFunction(name)) return numericFunction(name, positional, named, span);
   if (isListFunction(name)) return listFunctionValue(name, positional, named, span);
-  if (name === "script") return scriptReference(positional, named, span);
+  if (name === "script")
+    return scriptReference(scriptFiles(state.catalogs.files), positional, named, span);
   if (isClockFunction(name)) {
     const now = state.snapshot.currentSessionTimeMs;
     const capture = temporalCaptureAt(state.snapshot.temporalCaptures, now);
@@ -312,6 +315,7 @@ function builtinValue<S extends EntryState<S>>(
     return builtinReturn(
       name,
       false,
+      scriptFiles(state.catalogs.files),
       () => escapedMarkup(capabilityCall(positional, named, span)),
       span,
     );

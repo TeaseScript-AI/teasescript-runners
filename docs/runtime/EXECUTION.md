@@ -115,8 +115,9 @@ activation's root is `frames[0]`.
   is lower on the stack, the file calls above it go too.
 - A destination that is not there yet (`{ missing: { what, name } }`) stops the play at the `goto` or `call` with
   `TSR073`, before anything is left or entered (V30 §29).
-- A computed destination (`{ value }`) evaluates to a script reference (`{ kind: "script", path }`) each time it runs,
-  and is resolved by path against the plan's files. A value that is not a reference fails with `TSR058`; a missing
+- A computed destination (`{ value }`) evaluates to a script reference (`{ kind: "script", path, lastingId? }`) each time
+  it runs, and is resolved against the plan's files by its lasting ID, or by its path where it has none
+  ([script storage](VALUES-AND-STORAGE.md#script-storage)). A value that is not a reference fails with `TSR058`; a missing
   file, or a `goto` to a file whose root region holds nothing after its entry but its closing `end`, fails with
   `TSR073`.
 - Reading or assigning a top-level variable of the file whose `let` has not run in the activation fails with `TSR070`.

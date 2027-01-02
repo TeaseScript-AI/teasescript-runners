@@ -10,9 +10,10 @@ or showed them, and *(Record)* what this record adds.
 
 Built: the compiler reads an ID behind a name in the text (#9513;
 [V30 §14](../specifications/accepted-syntaxes-v30.md#lasting-ids)) and in the name of a file or folder (#9806;
-[V30 §29](../specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)), and a tag is found by the ID behind its
-name (#9808; [V30 §41](../specifications/accepted-syntaxes-v30.md#lasting-ids-of-tags)). Not built: an ID in a storage key
-(#9513) and #9512 (what a save, a file and a folder are found by). No issue builds it yet for the list of tags, for the
+[V30 §29](../specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)), a tag is found by the ID behind its
+name (#9808; [V30 §41](../specifications/accepted-syntaxes-v30.md#lasting-ids-of-tags)), and a saved script reference by
+its file's ID (#9832; [V30 §29](../specifications/accepted-syntaxes-v30.md#29-script-files-and-paths)). Not built: an ID in
+a storage key (#9513) and the rest of what a save finds (#9512). No issue builds it yet for the list of tags, for the
 things a player has or for their settings.
 
 ## Context
@@ -48,7 +49,7 @@ Everything a save refers to, since only a save outlives the script:
   onderliggend nodig heeft" ("I do not think that every variable necessarily needs an ID underneath"). *(Told)* A
   variable in which a thing of a class is made does have one, since that is how the thing is found again ([ADR
   0038](0038-how-a-class-is-written-and-extended.md), decision 5).
-- **What was saved before there were IDs** stays the player's. *(Told)* They keep their points, since the name is an
+- *(Told)* **What was saved before there were IDs** stays the player's. They keep their points, since the name is an
   alias and did not change. *(Record)* Such a value is found by its name once, and by its ID from then on (comment
   200674 on #9518).
 - **A key written as text,** as in `save score as "points"`, has one too: it was their own example of a name with an ID

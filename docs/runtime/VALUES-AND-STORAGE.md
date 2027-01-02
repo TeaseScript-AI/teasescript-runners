@@ -31,6 +31,13 @@ itself. Fresh-session creation validates the entry array, string keys, key uniqu
 under §25; top-level values cannot be `null`. Invalid fresh-session storage input throws `TypeError`. Storage values, loaded values, and
 action payloads are independent copies.
 
+A script reference comes into a session as the release has it (ADR 0040, `ScriptFiles.known`): one with a lasting ID
+gets the present path of the file with that ID, and one without gets the ID of the file at its path. That holds for the
+initial view, an external edit, a host's globals and what a host's function returns; of a set's members that so became
+equal, the first stays. Inside the session `==`, a set and a transfer go by the ID, and by the path only where there is
+none. A reference has the file's ID from the first play that meets it in a release where the file has one. Not built:
+#9832, the durable store taking that ID where the script does not save the value again.
+
 Each `storageLoad` carries `type`, the type its `load` reads the stored value as, or `null` for a load the compiler
 cannot type ([ADR 0021 §6](../decisions/0021-static-types.md)). A stored value that does not fit it and that its default
 cannot repair (below) is ignored for that load: developer warning `TSW016` at the load, then the default; the entry

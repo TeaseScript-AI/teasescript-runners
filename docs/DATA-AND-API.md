@@ -154,8 +154,10 @@ the scope is first replaced or cleared. A provider can replace all values of its
 empty replacement: the browser-local provider stages the new values as a generation, named
 `player-storage-generation:` plus `[scope, generation, key]`, then publishes it by writing the head item
 `player-storage-head:` plus the JSON scope, holding `{ v: 1, generation }`. From then on only that generation holds
-the scope's values, so a replacement that fails, for example on quota, keeps every previous value; an unreadable head
-makes the scope unreadable rather than revealing older values, until a replacement repairs it. Each operation runs
+the scope's values, so a replacement that fails, for example on quota, keeps every previous value. A scope that may hold
+a script reference with a lasting ID has a head of version 2, `{ v: 2, generation }`, its `generation` `null` for the
+first layout: an older page, which would skip that value and overwrite it, refuses the scope when it reads this head. An
+unreadable head makes the scope unreadable rather than revealing older values, until a replacement repairs it. Each operation runs
 synchronously within one browser task; after publishing, a replacement attempts to remove only the generation it
 displaced. Tabs are not coordinated: a save from another open tab of the same script can still change replaced values,
 or land in a displaced generation and be lost.
@@ -768,7 +770,7 @@ and `false` takes that tab's offer to move the Tease away, whatever either tab's
 ## Stability and future contracts
 
 Things are stored by a lasting ID, with the name as an alias that can change: a fundamental rule for the whole platform,
-not built ([ADR 0040](decisions/0040-lasting-ids-under-names.md)). A player's save also knows which version of the Tease
+partly built ([ADR 0040](decisions/0040-lasting-ids-under-names.md)). A player's save also knows which version of the Tease
 it is up to date with, and before an update a snapshot is kept, neither of them built
 ([ADR 0043](decisions/0043-the-version-of-a-tease-and-old-saves.md)).
 

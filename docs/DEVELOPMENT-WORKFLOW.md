@@ -102,9 +102,10 @@ steps of [Build, ask, build again](#build-ask-build-again). Where a rule's wordi
 the intent is followed and the wording corrected, with the case that showed it (owner, 2026-11-10). An ADR or a rule
 works from the start for everything it is already known to touch, so that it need not be changed again afterwards: ADR
 0028 first left out the statement positions the Debug room needs, although its author knew that room existed (owner,
-2026-11-24, #4082). An owner intent is written from his own words, with its reason, by whoever holds them, and before it
-lands is checked against those words sentence by sentence for anything lost, narrowed, inverted or added; a point
-another agent adds is marked as theirs.
+2026-11-24, #4082). A rule or intent of the owner is written into its document by the agent he discussed it with, from
+his own words and with its reason. Before it lands, an independent agent checks that what is written matches the intent
+he had with those words, sentence by sentence, for anything lost, narrowed, inverted or added; a point another agent
+adds is marked as theirs (owner, 2027-01-02, #9844).
 
 When verifying a capability as `AGENTS.md` asks, do not generalize one API action, connector method, helper, or environment limitation to the complete supported workflow.
 

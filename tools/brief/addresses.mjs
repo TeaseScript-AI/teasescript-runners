@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { forgeList, forgeRequest, repositoryUrl } from "../issues/forge.mjs";
+import { commentsAndReviews, forgeList, forgeRequest, repositoryUrl } from "../issues/forge.mjs";
 import { COMMENT, DECISION, ITEM } from "./brief.mjs";
 
 export class Unavailable extends Error {}
@@ -73,6 +73,13 @@ export function forgeResolver(forge, fetch, root) {
         return false;
       }
       return STATUS.test(text.split("\n", STATUS_LINES).join("\n"));
+    },
+    /** Whether pull request `number` has a review round's comment, or review, yet; `undefined` for an issue. */
+    async hasRound(number) {
+      if (!(await get(`/issues/${number}`))?.pull_request) return undefined;
+      const comments = (await get(`/issues/${number}/comments`)) ?? [];
+      const posted = await commentsAndReviews(forge, fetch, number, comments, true);
+      return posted.some(({ body }) => /^Review round\b/u.test(body));
     },
     /** Whether `number` is a pull request whose title or body refers to issue `item`. */
     async refersTo(number, item) {

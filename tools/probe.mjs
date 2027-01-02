@@ -78,8 +78,9 @@
 // protected or already in use, as a parameter named like a global, and TSV052, a case that can run past its end, where
 // a run stops (`probe/syntax.mjs`' header); it names no other error.
 // --follow does what the messages of each case of a --route case file (--cases) say to write, a `}` below a line, one
-// token at the error's place or a whole line, says whether the project then compiles, with the source and no build, or
-// --tree's build, and names each error it did not follow (`probe/follow.mjs`' header).
+// token at the error's place, a whole line, or a part of one where the case says how to put it in, says whether the
+// project then compiles, with the source and no build, or --tree's build, and names and counts each error and warning it
+// did not follow; --into writes the cases that compile then to a case file for --route (`probe/follow.mjs`' header).
 // --matrix lays a --route output out by its case file's (--cases) named axes, a row per value of the ROWS axes and a
 // column per value of the COLUMNS axes, a short code per case and mode in each cell, and names with its code each case
 // it leaves out for lacking an axis (`probe/matrix.mjs`' header); it needs no build.
@@ -120,7 +121,7 @@
 //   pnpm run probe --judge <expected.json> [<file.jsonl> | -]
 //   pnpm run probe --compare-route --judge <expected.json> [--by-case] <base.jsonl> <head.jsonl>
 //   pnpm run probe --syntax --cases <file.json>
-//   pnpm run probe --follow [--tree <folder>] --cases <file.json> [--shard I/N]
+//   pnpm run probe --follow [--tree <folder>] --cases <file.json> [--shard I/N] [--into <file.json>]
 //   pnpm run probe --promises [--tree <folder>] [--part I/N] <sources.json>
 //   pnpm run probe --matrix ROWS:COLUMNS --cases <file.json> [<file.jsonl> | -]
 //   pnpm run probe --time [--runs N] [--domain <file.json>] [--clock ...] [--zone ...] [--player-profile ...] [--json]
@@ -144,16 +145,16 @@
 // otherwise or when an expected case has no record, 2 usage, or a file unreadable or of another form.
 // With --syntax: 0 when no case has a syntax error, TSV001 or TSV052, 1 when one has, 2 usage, or a case file
 // unreadable or of another form.
-// With --follow: 0 when each project that shows a hint compiles once it is followed, also when none shows one, 1 when
-// one does not or its message says another repair than the compiler's or names no line, 2 usage, or a case file
-// unreadable or of another form.
+// With --follow: 0 when each project of which a hint is followed compiles then, also when none is followed, 1 when one
+// does not, its message says another repair than the compiler's or names no place, or none says the advice that the case
+// names, 2 usage, or a case file unreadable or of another form. What is not followed is counted, and fails nothing.
 // With --promises (whether each check and its warning have each other: `probe/promises/command.mjs`' header): 0 once
 // printed, whatever breaks; 2 usage, or a sources file unreadable or of another form.
 // With --matrix: 0 once printed, whatever the output holds; 2 usage, a file unreadable or of another form, or two
 // cases laid out with equal axes.
 // With --time: 0 once the table is printed, whatever the runs give, 1 compile errors, 2 usage, missing build,
 // unreadable source, a domain file of another form, or a run on the LXC outside a queue job.
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createContext, Script } from "node:vm";
@@ -175,7 +176,7 @@ const usage =
   "  pnpm run probe --judge <expected.json> [<file.jsonl> | -]\n" +
   "  pnpm run probe --compare-route --judge <expected.json> [--by-case] <base.jsonl> <head.jsonl>\n" +
   "  pnpm run probe --syntax --cases <file.json>\n" +
-  "  pnpm run probe --follow [--tree <folder>] --cases <file.json> [--shard I/N]\n" +
+  "  pnpm run probe --follow [--tree <folder>] --cases <file.json> [--shard I/N] [--into <file.json>]\n" +
   "  pnpm run probe --promises [--tree <folder>] [--part I/N] <sources.json>\n" +
   "  pnpm run probe --matrix ROWS:COLUMNS --cases <file.json> [<file.jsonl> | -]\n" +
   "  pnpm run probe --time [--runs N] [--domain <file.json>] [--clock ...] [--zone ...] [--player-profile ...] [--json] [--tree <folder>] <file.tease | - | folder | file.tease...>\n" +
@@ -281,6 +282,7 @@ while (args.length > 0) {
   else if (arg === "--by-case") options.byCase = true;
   else if (arg === "--syntax") options.syntax = true;
   else if (arg === "--follow") options.follow = true;
+  else if (arg === "--into") options.into = args.shift() ?? fail("--into needs a value.");
   else if (arg === "--matrix") options.matrix = args.shift() ?? fail("--matrix needs a value.");
   else if (arg === "--tree") options.tree = args.shift() ?? fail("--tree needs a value.");
   else if (arg === "-h" || arg === "--help") {
@@ -318,6 +320,7 @@ if (
   !((options.route || options.follow) && options.cases !== undefined)
 )
   fail("--shard applies to --route --cases and --follow --cases only.");
+if (options.into !== undefined && !options.follow) fail("--into applies to --follow only.");
 if (options.workLimit !== undefined && !options.route)
   fail("--work-limit applies to --route only.");
 if (
@@ -463,13 +466,20 @@ if (options.syntax) {
 }
 if (options.follow) {
   const others = [...given].filter(
-    (option) => !["--follow", "--cases", "--shard", "--tree"].includes(option),
+    (option) => !["--follow", "--cases", "--shard", "--tree", "--into"].includes(option),
   );
   if (options.cases === undefined || others.length > 0)
-    fail("--follow takes --cases <file.json>, --shard and --tree, and no other option.");
+    fail("--follow takes --cases <file.json>, --shard, --tree and --into, and no other option.");
   const { followOf } = await import("./probe/follow.mjs");
   const followed = await followOf(read(options.cases), options.shard, options.tree, fail);
   await printed(followed.lines);
+  if (options.into !== undefined)
+    try {
+      writeFileSync(options.into, JSON.stringify(followed.into));
+    } catch (error) {
+      console.error(`Cannot write ${options.into}: ${error.message}`);
+      process.exit(2);
+    }
   process.exit(followed.failed ? 1 : 0);
 }
 if (

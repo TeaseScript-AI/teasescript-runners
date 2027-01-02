@@ -38,16 +38,15 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    runs later, hides it (V30 §29). A local `goto label` stays within its file; a function is the returning part of a
    file.
 2. A glob uses `*` for any characters within one folder or file name. Globs are expanded at compile time. A glob only
-   picks files that do something: the matched files that do not hold declarations only. It is a compile error only
-   when no such file remains, which §4.5 makes a warning when #9564 builds it.
+   picks files that do something: the matched files that do not hold declarations only (told to the owner on 2026-10-04,
+   not asked). It is a compile error only when no such file remains, which §4.5 makes a warning when #9564 builds it.
 3. Each time a glob target runs, one draw from the session random generator picks the file. Restoring a checkpoint
    never draws again.
 4. `script(path)` returns a script reference, of type `script`. Plain text is not a jump target. References can be
    stored in lists, dicts, and globals. A bare variable as a target is grouped: `goto (next)`. A missing file is a
-   compile error when known, until #9564 builds §4.5 for it, and else stops the play. A reference names its file by path,
-   so it keeps its meaning when saved; a transfer checks it when it runs. When #9512 builds
-   [ADR 0040](0040-lasting-ids-under-names.md), a saved one finds its file by a lasting ID, also after a rename (owner,
-   2026-12-30).
+   compile error when known, until #9564 builds §4.5 for it, and else stops the play. A transfer checks the reference
+   when it runs. One with a lasting ID follows that ID across renames, and the transfer stops where no file has the ID;
+   one without goes by its path ([ADR 0040](0040-lasting-ids-under-names.md), #9832; owner, 2026-12-30).
 5. `run` is removed. There is no automatic rotation or category selection; composition logic is visible in the script.
 
 ### 3. Labels, file-local names, global functions, and speakers
@@ -58,19 +57,19 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
    may read its file's top-level `let`s and is callable only from its own file.
 3. Top-level `let`s are not hoisted. A `goto` back to an earlier label runs the top-level `let`s after it again, which
    set their variables anew.
-4. A variable of the file may be used after a label only when every way to the label has run its `let`; otherwise it
-   is a compile error. When #7927 builds [ADR 0021](0021-static-types.md) rule 1.10, it is a warning on the normal
-   setting and an error on strict where only some ways skip the `let` (owner, 2026-12-29). A goto has run what came
-   before the statement it stands in, or before the call of its function or the start of its handler. The ways are those
-   of the ending check (§4.3), so a goto that cannot run is no way. Whether code can run is decided per statement and
-   per function or handler context: a statement that can run, in the file's top level, in a function that a call which
-   can run reaches, or in a block started where code can run. A call in such a statement counts, even in an operand that
-   a constant `and` or `or` skips, or in a parameter default that every call supplies. Globals and speakers are not
-   variables of a file: they have their values from the start of the session (§6).
-   ([ADR 0032](0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global` (#7203); this
-   rule is for `global speaker`, and a `let speaker` lives as any `let`.)
-   Other early uses, such as in a function called before the `let`, are runtime errors when they run;
-   a use the compiler can prove runs before the `let` is a compile error.
+4. A variable of the file may be used after a label only when every way to the label has run its `let`; otherwise it is
+   a compile error. When #7927 builds [ADR 0021](0021-static-types.md) rule 1.10, it is a warning on the normal setting
+   and an error on strict where only some ways skip the `let` (owner, 2026-12-29). A goto has run what came before the
+   statement it stands in, or before the call of its function or the start of its handler. The ways are those of the
+   ending check (§4.3), so a goto that cannot run is no way. Whether code can run is decided per statement and per
+   function or handler context: a statement that can run, in the file's top level, in a function that a call which can
+   run reaches, or in a block started where code can run. A call in such a statement counts, even in an operand that a
+   constant `and` or `or` skips, or in a parameter default that every call supplies (the compiler's approximation, not
+   the owner's). Globals and speakers are not variables of a file: they have their values from the start of the session
+   (§6). ([ADR 0032](0032-speakers-as-objects.md) decision 2 has each speaker declared with `let` or `global` (#7203);
+   this rule is for `global speaker`, and a `let speaker` lives as any `let`.) Other early uses, such as in a function
+   called before the `let`, are runtime errors when they run; a use the compiler can prove runs before the `let` is a
+   compile error.
 5. A `global function` is callable from every file, without an import:
 
    ```tease
@@ -156,10 +155,12 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
      mistake is now only a warning as well; and a misspelled function or variable stays an error.
    - **A `call` of an empty file** goes past it, as today. They were told so before the empty scene came under the rule;
      whether such a file gets the warning and holds up publishing was not asked.
-   - **Not put to them,** and read into the rule by their assistant and the compiler coordinator: the last row, by which
-     a Tease that is endless on purpose could not be published, a pattern that no file fits, a known `script("…")`
-     (§2.4), a file of declarations only, and a tagged jump that no file can match, with its `from:`. A path that leaves
-     the package stays an error, since no new file makes it right.
+   - **Not in what they agreed to that evening,** and read into the rule by their assistant and the compiler
+     coordinator: that the last row, put to them on 2026-12-30 at 01:51 as a warning and an error on strict, follows the
+     evening's change to a warning on strict, and that it holds up publishing (proposed to them at 01:35, then left
+     open), so that a Tease that is endless on purpose could not be published; a pattern that no file fits, a known
+     `script("…")` (§2.4), a file of declarations only, and a tagged jump that no file can match, with its `from:`. A
+     path that leaves the package stays an error, since no new file makes it right.
    - **For the Writer's Den, an idea of theirs, to be worked out by then:** you choose a scene from a list, and where it
      is not there, a plus makes it. The empty page and the reference to it are then made at the same moment, so that
      their IDs match ([ADR 0040](0040-lasting-ids-under-names.md)). Whoever removes a page that something still refers
@@ -172,11 +173,12 @@ goto script("rooms/${room}.tease")            // dynamic: an explicit conversion
      nor "may": "Als het soms misgaat, dat is het net zo erg als dat het altijd misgaat" (if it goes wrong sometimes,
      that is as bad as when it always does). The creator then makes the choice, "in plaats van domweg het advies
      overnemen" (instead of simply taking over the advice). They were told that only `exit` can stand there where
-     nothing in the Tease calls a file, and that the message while playing names the ending that was missing. The owner
-     remarked that one may also want to go on to a next page; that the text could name `goto` for that is their
-     assistant's suggestion, not chosen. What the warning says where no `exit` can be reached was not discussed. The
-     builder's note on it (#9418), not their words: the warning can stand at an end that no play reaches, which costs one
-     ending that never runs.
+     nothing in the Tease calls a file, and that the message while playing names the ending that was missing; later that
+     day they kept one general message there, with the reason only under Technical details. The owner remarked that one
+     may also want to go on to a next page; that the text could name `goto` for that is their assistant's suggestion,
+     not chosen. What the warning says where no `exit` can be reached was not discussed. The builder's note on it
+     (#9418), not their words: the warning can stand at an end that no play reaches, which costs one ending that never
+     runs.
    - **For the talk on publishing,** two thoughts of theirs on other warnings, neither chosen: a warning that the
      autoplayer proves right must be mended first, or whoever publishes is warned that there is still a bug in it.
 
@@ -235,11 +237,12 @@ global level = load "level", default: 1
    a local value is a compile error that names the global, explains that it needs a value from the start of the session,
    and shows both fixes: adding `, default: 0`, or writing `global attempts = 0` and later `attempts = localCount`.
 
-6. Types follow the `let` rules of ADR 0021, with one type environment for all files; ADR 0021 rule 1.6 gives the
-   source order across files. When the project holds a file `call`, what is known about a global that some file's
-   top level assigns does not outlast a file or function call; when some file holds a `goto` or `call` that may enter
-   `main.tease` (a glob that may pick it or a computed target counts), `main.tease` starts without what its start values
-   stored. Both rules look at the source as written, including code that cannot run.
+6. Types follow the `let` rules of ADR 0021, with one type environment for all files; ADR 0021 rule 1.6 gives the source
+   order across files. When the project holds a file `call`, what is known about a global that some file's top level
+   assigns does not outlast a file or function call; when some file holds a `goto` or `call` that may enter `main.tease`
+   (a glob that may pick it or a computed target counts), `main.tease` starts without what its start values stored. Both
+   rules look at the source as written. (An agent's choice of 2026-10-04, told to the owner and not answered. It took in
+   code that cannot run; since the owner's decision of 2026-12-20 such code changes nothing in the code that runs.)
 7. Values are checkpointed and live for the session. `save` and `load` give persistence beyond it.
 
 ## Consequences
