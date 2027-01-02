@@ -94,7 +94,7 @@ export function compileExpression(
       continue;
     }
     if (plans.has(current)) continue;
-    const value = fixed.read(current, (data) => compileExpression(data, typeChecks, core, fixed));
+    const value = fixed.read(current);
     if (value !== null) {
       plans.set(current, checked(current, value));
       continue;

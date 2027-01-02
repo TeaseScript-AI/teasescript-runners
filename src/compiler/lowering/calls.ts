@@ -23,7 +23,7 @@ export function* lowerUserFunctionCallTask(
 ): CompileTask<LoweredExpression> {
   // EVIDENCE: invariant: the caller selects this path only for a registered identifier callee.
   const name = (expression.callee as Extract<Expression, { kind: "identifier" }>).name;
-  const registered = compiler.functionByName.get(name)!;
+  const declaration = compiler.functionByName.get(name)!;
   const temporaryIds: number[] = [];
   const planned: CallArgumentPlan[] = [];
   const loweredArguments = yield* compileChild(
@@ -35,7 +35,7 @@ export function* lowerUserFunctionCallTask(
   expression.arguments.forEach((argument, index) => {
     const lowered = loweredArguments[index]!;
     for (const temporaryId of lowered.temporaryIds) temporaryIds.push(temporaryId);
-    const parameterName = boundParameterName(registered.declaration.parameters, argument, index);
+    const parameterName = boundParameterName(declaration.parameters, argument, index);
     if (parameterName === undefined) {
       throw new InstructionCompilationError(
         "TSC003",
@@ -52,10 +52,13 @@ export function* lowerUserFunctionCallTask(
   });
   const destinationTemporary = compiler.allocateTemporary();
   const callIndex = compiler.instructions.length;
-  if (registered.id === null) compiler.project.foreignCalls.push({ instruction: callIndex, name });
+  const runs = compiler.calledBy(expression, declaration);
+  const functionId = compiler.project.ids.get(runs);
+  if (functionId === undefined)
+    compiler.project.foreignCalls.push({ instruction: callIndex, runs });
   compiler.instructions.push({
     kind: "callFunction",
-    functionId: registered.id ?? 0,
+    functionId: functionId ?? 0,
     arguments: planned,
     destinationTemporary,
     returnInstruction: callIndex + 1,

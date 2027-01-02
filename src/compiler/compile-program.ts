@@ -28,6 +28,7 @@ import { sourceSpanToPlanLocation } from "../plan/source-location.js";
 import {
   NO_CORE_CHECKS,
   type CoreRuntimeChecks,
+  type PlannedBodies,
   type RuntimeCheckSite,
 } from "../type-inference/backend.js";
 import {
@@ -38,10 +39,12 @@ import {
   type ProjectFunctions,
 } from "./lowering/compiler.js";
 import { FixedValues } from "./lowering/fixed-values.js";
+import { checksOf, projectChecks } from "./lowering/planned-bodies.js";
 import { runsOnItsOwn, sessionDeclarations } from "../project-globals.js";
 
 export type { InstructionPlan } from "../plan/model.js";
 export type { ControlOrigin, LoweringTrace } from "./lowering/compiler.js";
+export { type SourceTrace, sourceTrace } from "./source-trace.js";
 export { InstructionCompilationError } from "./errors.js";
 
 /** One validated file of a project, in plan order: `main.tease` first, then the others by path. */
@@ -78,7 +81,8 @@ export function compileStableProgram(
 /**
  * Lowers the validated AST of every project file: each file one block of instructions, its root statements, then its
  * functions and handlers. `main.tease`'s starts with the start values of every file's globals and speakers, in
- * session-start order. `images` is the validated image catalog, in path order.
+ * session-start order. `images` is the validated image catalog, in path order. `bodies` hold the checks of each body in
+ * place of `typeChecks` and `coreChecks`.
  */
 export function compileStableProject(
   projectFiles: readonly StableProjectFile[],
@@ -89,13 +93,16 @@ export function compileStableProject(
   storageTypes: readonly StorageTypePlan[] = [],
   trace: LoweringTrace | null = null,
   coreChecks: CoreRuntimeChecks | null = null,
+  bodies: PlannedBodies | null = null,
 ): InstructionPlan {
   const instructions: Instruction[] = [];
+  const shared = projectChecks(typeChecks, coreChecks ?? NO_CORE_CHECKS);
+  const checks = projectFiles.map((_, file) =>
+    bodies === null ? shared : checksOf(bodies.files[file]!),
+  );
   const fixed = new FixedValues(
     projectFiles.map(({ program }) => program),
-    (store) =>
-      typeChecks.has(store) ||
-      (store.kind === "letStatement" && coreChecks?.partChecks.has(store) === true),
+    checks,
   );
   const functions: CompiledFunctionDefinition[] = [];
   const counters: LoweringCounters = { nextLoopId: 1, nextTemporaryId: 1 };
@@ -104,8 +111,12 @@ export function compileStableProject(
     for (const statement of program.statements)
       if (statement.kind === "functionDeclaration" && statement.global)
         globalFunctions.set(statement.name.name, statement);
-  const project: ProjectFunctions = { global: globalFunctions, foreignCalls: [] };
-  const globalIds = new Map<string, number>();
+  const project: ProjectFunctions = {
+    global: globalFunctions,
+    bodies: bodies?.functions ?? null,
+    ids: new Map(),
+    foreignCalls: [],
+  };
   const files: PlanFile[] = [];
   const destinations: PendingDestination[] = [];
   for (const [fileIndex, projectFile] of projectFiles.entries()) {
@@ -115,7 +126,7 @@ export function compileStableProject(
     );
     const compiler = new InstructionCompiler(
       declarations,
-      typeChecks,
+      checks[fileIndex],
       instructions,
       functions,
       counters,
@@ -124,7 +135,6 @@ export function compileStableProject(
       captures,
       formShapes,
       trace,
-      coreChecks ?? NO_CORE_CHECKS,
       fixed,
       missing,
     );
@@ -136,7 +146,7 @@ export function compileStableProject(
         // (an enum's data, which each use of it refers to)
         if (declaration.kind === "globalStatement" && declaration.ofEnum !== undefined) continue;
         onFile(file);
-        compiler.compileStartValue(declaration, file);
+        compiler.compileStartValue(declaration, file, checks[file]!);
       }
     // A file is entered after the start values, which run once, at the start of the session.
     const entryInstruction = instructions.length;
@@ -156,9 +166,6 @@ export function compileStableProject(
     const rootEndInstruction = instructions.length;
     compiler.compileFunctions();
     compiler.resolveGotos();
-    for (const declaration of declarations)
-      if (declaration.global)
-        globalIds.set(declaration.name.name, compiler.functionId(declaration));
     for (const destination of compiler.destinations) destinations.push(destination);
     files.push({
       path,
@@ -172,11 +179,12 @@ export function compileStableProject(
       tags: tags === null ? null : (tags ?? []).map(planTag),
     });
   }
-  for (const { instruction, name } of project.foreignCalls) {
+  for (const { instruction, runs } of project.foreignCalls) {
     const call = instructions[instruction];
-    if (call?.kind !== "callFunction" || !globalIds.has(name))
+    const functionId = project.ids.get(runs);
+    if (call?.kind !== "callFunction" || functionId === undefined)
       throw new TypeError("A call of a global function lost its target during compilation.");
-    instructions[instruction] = { ...call, functionId: globalIds.get(name)! };
+    instructions[instruction] = { ...call, functionId };
   }
   // Every file has its entry now, so transfers can name any of them.
   const fileIndexByPath = new Map(files.map((file, index) => [file.path, index]));

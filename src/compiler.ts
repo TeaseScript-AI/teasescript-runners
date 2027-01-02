@@ -1,10 +1,4 @@
-import type {
-  Block,
-  FileTarget,
-  InteractionExpression,
-  Program,
-  PropertyAccessExpression,
-} from "./ast.js";
+import type { Block, FileTarget, Program, PropertyAccessExpression } from "./ast.js";
 import { knownPresentationDiagnostics } from "./authored-presentation.js";
 import { dayWaitWarnings } from "./day-waits.js";
 import { ordinaryTagWarnings } from "./compiler/ordinary-tag-texts.js";
@@ -19,7 +13,9 @@ import {
   compileStableProject,
   type InstructionPlan,
   type LoweringTrace,
+  sourceTrace,
 } from "./compiler/compile-program.js";
+import { repeatsFunctions } from "./compiler/lowering/planned-bodies.js";
 import { depthRefusal, STRUCTURE_DEPTH } from "./compiler/javascript/structure-depth.js";
 import { parse } from "./parser.js";
 import type { ScriptRepair } from "./parser/slip-reading.js";
@@ -38,13 +34,7 @@ import {
   type StatementFact,
   unpackedFacts,
 } from "./compiler/statement-facts.js";
-import {
-  instructionSourcePath,
-  type PlanImage,
-  type PreparedFormShape,
-  type StorageTypePlan,
-  type TypeCheckPlan,
-} from "./plan/model.js";
+import { instructionSourcePath, type PlanImage } from "./plan/model.js";
 import { imageCatalog, type CatalogImage, type ProjectImageFile } from "./image-catalog.js";
 import { lastingIdOf } from "./lasting-id.js";
 import { type Named, type PackageNames, readPackage, unreadableAt } from "./package-names.js";
@@ -72,8 +62,7 @@ import { speakerFlowDiagnostics } from "./speaker-flow.js";
 import {
   TypeAnalysisRefused,
   type AnalysisLimit,
-  type CoreRuntimeChecks,
-  type RuntimeCheckSite,
+  type PlannedBodies,
   type TypeAnalysisBackend,
 } from "./type-inference/backend.js";
 import { analyzeTypes } from "./type-inference/index.js";
@@ -357,16 +346,8 @@ function compileReadFiles(
   // plan find is told beside it. One can depend on a script file left out of the list, so these checks wait for a list
   // without errors, of names and lasting IDs too.
   if (listDiagnostics.length === 0 && checked !== null) {
-    const trace: LoweringTrace = { origins: new Map(), statements: new Map() };
-    plan = lowerProject(
-      files,
-      checked.typeChecks,
-      catalog.images,
-      checked.formShapes,
-      checked.storageTypes,
-      trace,
-      checked.coreChecks,
-    );
+    const trace: LoweringTrace = { origins: new Map(), statements: [] };
+    plan = lowerProject(files, checked, catalog.images, trace);
     // Which code can run, the endings, and the flow of speaker properties follow the plan, which runs exactly as the
     // session will (V30 §30, §37), but for a `call` of a scene that is not there yet: a play stops there, and the checks
     // go on behind it.
@@ -378,6 +359,7 @@ function compileReadFiles(
         plan,
         trace,
         checked,
+        catalog.images,
         host.givesValues,
         unreadable.filter((file) => !reported.has(file)),
       ));
@@ -672,7 +654,7 @@ function checkProject(
     if (files.some((file) => file.parsed === null || file.result.diagnostics.some(stopsTypeCheck)))
       return null;
     // Types are checked once every name resolves, so a type message never repeats a name or structure error.
-    const types = analyzeTypes(
+    const { checked: types, bodies } = analyzeTypes(
       {
         files: files.map((file) => ({
           path: file.path.name,
@@ -692,7 +674,7 @@ function checkProject(
         onFile: track,
       },
       backend,
-    ).checked;
+    );
     // (every file's before any is added: a presentation check asks the analysis's known values, which may still refuse
     // it, and a refused analysis reports nothing of its own, #2801)
     const typed = types.diagnostics.map((diagnostics, index) => {
@@ -722,6 +704,7 @@ function checkProject(
       : {
           typeChecks: types.runtimeChecks,
           coreChecks: types.coreChecks ?? null,
+          bodies: bodies ?? null,
           formShapes: types.formShapes,
           storageTypes: types.storageTypes,
           speakerFlow: types.speakerFlow,
@@ -817,16 +800,17 @@ function addSemanticDiagnostics(
 type SessionReaches = ReturnType<Reachability["sessionReaches"]>;
 
 /**
- * The checks that follow the plan, with the ways the type check found possible: which code runs, variables at labels,
- * the endings of files and session, then the flow of speaker properties. The plan where none errs, else `null` with the
- * files' diagnostics; the unloadable files and folders no path or glob names that no running code uses
- * (`unusedUnreadable`); and which statements a session reaches, `null` where a check ran out of stack.
+ * The checks that follow the plan, with the ways the type check found possible. The plan where none errs, else `null`
+ * with the files' diagnostics; the unloadable files and folders that no running code uses (`unusedUnreadable`); and
+ * which statements a session reaches, `null` where a check ran out of stack. A line is one line, whichever body of its
+ * function plays it, so the checks read a plan in which each function stands once.
  */
 function checkFlow(
   files: CompiledProjectFile[],
-  plan: InstructionPlan,
-  trace: LoweringTrace,
+  played: InstructionPlan,
+  playedTrace: LoweringTrace,
   checked: CheckedProject,
+  images: readonly PlanImage[],
   hostValues: boolean,
   unreadable: readonly UnreadablePackageFile[],
 ): {
@@ -835,6 +819,13 @@ function checkFlow(
   readonly reaches: SessionReaches | null;
 } {
   try {
+    let plan = played;
+    let lowered = playedTrace;
+    if (checked.bodies !== null && repeatsFunctions(checked.bodies)) {
+      lowered = { origins: new Map(), statements: [] };
+      plan = compileFiles(files, checked, null, images, lowered);
+    }
+    const trace = sourceTrace(lowered);
     const planFlow = new PlanControlFlow(plan);
     const programs = files.map((file) => file.program);
     const ways = new DeadWays(planFlow, trace.origins, checked.ways);
@@ -937,7 +928,8 @@ function checkFlow(
       () => reachability.parkedStarts(),
       checked.speakerFlow,
     );
-    if (!flow.some((diagnostics) => diagnostics.length > 0)) return { plan, unused, reaches };
+    if (!flow.some((diagnostics) => diagnostics.length > 0))
+      return { plan: played, unused, reaches };
     const missing = flow.map((diagnostics) =>
       diagnostics.filter(({ severity }) => severity === DiagnosticSeverity.Error),
     );
@@ -945,7 +937,7 @@ function checkFlow(
       withoutReadWarnings(files[index]!, missing[index]!);
       addSemanticDiagnostics(files[index]!, diagnostics);
     });
-    return { plan: missing.some((reads) => reads.length > 0) ? null : plan, unused, reaches };
+    return { plan: missing.some((reads) => reads.length > 0) ? null : played, unused, reaches };
   } catch (error) {
     if (!isNativeStackExhaustion(error)) throw error;
     const main = files[0]!;
@@ -967,37 +959,16 @@ function checkFlow(
  */
 function lowerProject(
   files: CompiledProjectFile[],
-  typeChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan>,
+  checked: CheckedProject,
   images: readonly PlanImage[],
-  formShapes: ReadonlyMap<InteractionExpression, PreparedFormShape>,
-  storageTypes: readonly StorageTypePlan[],
   trace: LoweringTrace,
-  coreChecks: CoreRuntimeChecks | null,
 ): InstructionPlan | null {
   let current = files[0]!;
   let failure: ReturnType<typeof compiledPlanValidationDiagnostic>;
   try {
-    const compiled = compileStableProject(
-      files.map((file) => ({
-        path: file.path.name,
-        ...lastingIdOf(file.path),
-        program: file.program,
-        ...(file.picks === undefined ? {} : { picks: file.picks }),
-        ...(file.captures === undefined ? {} : { captures: file.captures }),
-        ...(file.missing === undefined ? {} : { missing: file.missing }),
-        tags: scriptTags(file.result),
-        version: file.result.header?.version?.text ?? null,
-      })),
-      typeChecks,
-      (fileIndex) => {
-        current = files[fileIndex]!;
-      },
-      images,
-      formShapes,
-      storageTypes,
-      trace,
-      coreChecks,
-    );
+    const compiled = compileFiles(files, checked, checked.bodies, images, trace, (file) => {
+      current = file;
+    });
     current = files[0]!;
     failure = compiledPlanValidationDiagnostic(compiled);
     if (failure === null) return markValidatedImmutableInstructionPlan(compiled);
@@ -1017,6 +988,37 @@ function lowerProject(
   const file = files.find((each) => each.path.name === path)!;
   file.result = withDiagnostic(file.result, diagnostic);
   return null;
+}
+
+/** The plan of the files, with `bodies` or with each function once; `onFile` hears which file is being lowered. */
+function compileFiles(
+  files: readonly CompiledProjectFile[],
+  { typeChecks, coreChecks, formShapes, storageTypes }: CheckedProject,
+  bodies: PlannedBodies | null,
+  images: readonly PlanImage[],
+  trace: LoweringTrace,
+  onFile: (file: CompiledProjectFile) => void = () => {},
+): InstructionPlan {
+  return compileStableProject(
+    files.map((file) => ({
+      path: file.path.name,
+      ...lastingIdOf(file.path),
+      program: file.program,
+      ...(file.picks === undefined ? {} : { picks: file.picks }),
+      ...(file.captures === undefined ? {} : { captures: file.captures }),
+      ...(file.missing === undefined ? {} : { missing: file.missing }),
+      tags: scriptTags(file.result),
+      version: file.result.header?.version?.text ?? null,
+    })),
+    typeChecks,
+    (fileIndex) => onFile(files[fileIndex]!),
+    images,
+    formShapes,
+    storageTypes,
+    trace,
+    coreChecks,
+    bodies,
+  );
 }
 
 function withDiagnostic(

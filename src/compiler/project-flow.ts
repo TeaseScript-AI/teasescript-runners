@@ -1,5 +1,5 @@
 import type { InteractionExpression, Statement, TagQueryExpression } from "../ast.js";
-import { type InstructionPlan, type LoweringTrace } from "./compile-program.js";
+import { type InstructionPlan, type SourceTrace } from "./compile-program.js";
 import type {
   PlanMissing,
   PreparedFormShape,
@@ -23,6 +23,7 @@ import { unwrap } from "../expression-children.js";
 import { type SpeakerFlowInput } from "../speaker-flow.js";
 import type {
   CoreRuntimeChecks,
+  PlannedBodies,
   RuntimeCheckSite,
   TypeCheckResult,
 } from "../type-inference/backend.js";
@@ -34,6 +35,7 @@ import type { TagLookup } from "../tags.js";
 export interface CheckedProject {
   readonly typeChecks: ReadonlyMap<RuntimeCheckSite, TypeCheckPlan>;
   readonly coreChecks: CoreRuntimeChecks | null;
+  readonly bodies: PlannedBodies | null;
   readonly formShapes: ReadonlyMap<InteractionExpression, PreparedFormShape>;
   readonly storageTypes: readonly StorageTypePlan[];
   readonly speakerFlow: SpeakerFlowInput;
@@ -196,7 +198,7 @@ function mayHoldScript(type: TypePlan | null): boolean {
  */
 export function computedTargets(
   plan: InstructionPlan,
-  trace: LoweringTrace,
+  trace: SourceTrace,
   checked: CheckedProject,
   referenced: () => readonly number[] | null,
 ): ReadonlyMap<number, ComputedTarget> {
@@ -273,7 +275,7 @@ function taggedQuery(statement: Statement): TagQueryExpression | null {
 /** The transfer instruction of a `goto` or `call` statement: it comes last, after its target's tag tests and lists. */
 function transferOf(
   plan: InstructionPlan,
-  trace: LoweringTrace,
+  trace: SourceTrace,
   statement: Statement,
 ): number | undefined {
   const range = trace.statements.get(statement);
@@ -290,7 +292,7 @@ function transferOf(
  */
 export function fileCalls(
   plan: InstructionPlan,
-  trace: LoweringTrace,
+  trace: SourceTrace,
   checked: CheckedProject,
   targets: () => ReadonlyMap<number, ComputedTarget>,
 ): ReadonlyMap<number, FileCall> {
