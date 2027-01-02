@@ -115,7 +115,7 @@ test("stored and edited values are made whole as they come in", async () => {
 });
 
 test("admission keeps the first of members that become equal, refuses what was refused before, and keeps prints in step", () => {
-  const admitted = (value: Data) => admitExternalValue(value, null);
+  const admitted = (value: Data) => admitExternalValue(value);
   // The first of two members that become equal stays: an outer set compares its inner sets once each is deduplicated.
   assert.deepEqual(admitted(set(duration(0.6), duration(1), duration(2))), {
     value: set(duration(1), duration(2)),
@@ -162,7 +162,7 @@ type Work = { parts: number; keys: number; moves: number };
 /** Admission's deterministic work on `value`, which it must accept. */
 function admissionWork(value: Data): Work {
   return withValidationTestStatistics((finish) => {
-    assert.equal(admitExternalValue(value, null).failure, null);
+    assert.equal(admitExternalValue(value).failure, null);
     const counts = finish().counts;
     return {
       parts: counts["setValidationPrintParts"] ?? 0,
@@ -301,7 +301,7 @@ test("admission keys each member of a shared print once, and sorts at most twice
   // each sorting its member's 64 parts.
   for (const kind of ["dict", "object", "lists"] as const) {
     const admitting = exactKeyWork(() =>
-      admitExternalValue(set(sortedMember(kind, 1, false), sortedMember(kind, 0.75, true)), null),
+      admitExternalValue(set(sortedMember(kind, 1, false), sortedMember(kind, 0.75, true))),
     );
     assert.deepEqual(
       admitting,
@@ -341,11 +341,11 @@ test("admission keys each member of a shared print once, and sorts at most twice
     set(sortedMember("dict", 5, false), sortedMember("dict", 4.6, true)),
     dropped[5]!,
   );
-  const admitted = admitExternalValue(value, null);
+  const admitted = admitExternalValue(value);
   assert.equal(admitted.failure, null);
   // EVIDENCE: test: an admitted set's value is a set record.
   assert.equal((admitted.value as { items: unknown[] }).items.length, 5);
-  const work = exactKeyWork(() => admitExternalValue(value, null));
+  const work = exactKeyWork(() => admitExternalValue(value));
   // The shared prints: 2 + 2 + 3 + 2 at the top, 2 inside the nested set, then the outer pair of sets: 2.
   assert.equal(work.keys, 13);
   // The inner set's later member is dropped too, before its set is compared.

@@ -118,11 +118,9 @@ calls, before relying on it:
 ## Review rounds you start
 
 - Give each round you start the effort that the coordinators' role-to-model table names for it, which your brief
-  names; the coordinator starts a design round and the final review, not you (owner, 2026-12-15). `render.mjs` refuses
-  a first round's and a final review's brief without `--answer`, your answer to
-  [the question](../DEVELOPMENT-WORKFLOW.md#build-ask-build-again), so write it first. Each reviewer's brief, a test
-  reviewer's included, carries as a settled entry the owner's decision that builds, tests, plays and benchmarks are
-  queue jobs
+  names; the coordinator starts a design round and the final review, not you (owner, 2026-12-15). Each reviewer's
+  brief, a test reviewer's included, carries as a settled entry the owner's decision that builds, tests, plays and
+  benchmarks are queue jobs
   ([143352 on #7745](http://agents.home.arpa:3000/TeaseScript-AI/teasescript-platform/issues/7745#issuecomment-143352)).
 - Before the first round, and before a full test wave, sweep the change twice and repair what you find. Where it
   removes or renames a mechanism (a function, an option, a refusal, the word the text uses for it), search `src`,

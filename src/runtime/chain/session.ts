@@ -57,7 +57,6 @@ import {
   SaveRecordNumbering,
   type SavedScope,
 } from "../snapshot/save-records.js";
-import { scriptFiles } from "../values/script-files.js";
 import { createFreshGeneratedState } from "../snapshot/snapshot-construction.js";
 import {
   type FreshRuntimeOptions,
@@ -1112,7 +1111,6 @@ export class GeneratedRuntimeSession {
         applyStorageEdit(
           this.#state.snapshot,
           edit,
-          scriptFiles(this.#state.catalogs.files),
           this.#execution.parkedActions(this.#state.snapshot),
           (key, stored) => this.#state.trace?.storageEdited(key, stored),
         ),

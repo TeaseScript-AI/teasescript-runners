@@ -495,9 +495,8 @@ say "${exercise.text}: level ${mine[exercise].level}"
 `goto (expression)`
 
 - **Takes:** a path from the root of the Tease; all files compile together. `*` matches within one folder.
-  `script(path)` is a value that can be stored and compared. A saved one finds a file with a lasting ID also after
-  a rename, and a file without one by its path. When a new version no longer has the file, only a `goto` or `call` to it
-  fails.
+  `script(path)` is a value that can be stored and compared. A saved one keeps its path, also when a new version no
+  longer has that file; only a `goto` or `call` to it fails then.
 - **Lasting IDs:** `rooms~h2v7d/corner~9c2ex.tease` is `"rooms/corner.tease"` in every script; pictures and sounds alike.
   The check for an ID is of a path written out: the whole quoted path or pattern, without `${…}`, also a speaker's
   `avatar` in its block or set with `=` where the compiler can tell that it is a speaker's. For a picture, sound or

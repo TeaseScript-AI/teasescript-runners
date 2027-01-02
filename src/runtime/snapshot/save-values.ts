@@ -187,7 +187,7 @@ function inKeyOrder(value: SerializableRuntimeValue): SerializableRuntimeValue {
 
 /** Puts `record`'s keys in the order of its kind, keeping each value. */
 function inOrder(record: Record<string, unknown>): void {
-  const keys = serializableRecordKeys(record);
+  const keys = serializableRecordKeys(String(record.kind));
   const actual = Object.keys(record);
   if (keys === undefined || actual.length !== keys.length)
     throw new Error(`A ${String(record.kind)} value has keys its kind does not list.`);
