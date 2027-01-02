@@ -7816,6 +7816,11 @@ if pool.length > 0 { goto (pool.random()) } else { goto "fallback.tease" }
 - In `tagged`, commas join complete predicates with `and`. The options `all:`, `none:`, and `any:` follow them, each at
   most once, with a list or set of tag names that a candidate must have all of, none of, or at least one of; an empty
   one passes every candidate. They join with `and` too, and take computed names: `findImages(all: wanted)`.
+  In `all:`, `none:` and `any:`, the compiler checks names in written lists and sets and on both sides of list `+`. It
+  uses values it can work out from the expression alone, including whole collections. In a text it follows quoted and
+  block strings, interpolation and text `+`. Parentheses make no difference. It treats each remaining unknown part
+  independently as any text, including empty. If no filling gives a tag name, this check reports an error where the code
+  can run and a warning where it cannot. Other values are checked when the script runs.
 - `findImages` takes the same parts as named arguments `where:`, `all:`, `none:`, and `any:`, and returns all matching
   images as a `string[]`, which may be empty: each package image by its path and each photo by its reference, in the
   order that tag queries search them ([Image tags](#image-tags)). Without arguments it returns every image.
