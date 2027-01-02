@@ -348,7 +348,7 @@ const ROWS: readonly Row[] = [
   ],
   [
     "a nullable written list of integers",
-    "let w: integer[]? = null\nlet n = ((w otherwise [hostOther]) otherwise [29])[0]\nsay n",
+    "let w: list[integer]? = null\nlet n = ((w otherwise [hostOther]) otherwise [29])[0]\nsay n",
     true,
     [
       // (`w`'s written type checks its own fallback, there, r4-484)

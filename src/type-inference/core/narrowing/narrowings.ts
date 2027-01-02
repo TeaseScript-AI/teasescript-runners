@@ -384,7 +384,7 @@ export function removes(form: NarrowingForm, tag: ItemTag, work: WorkLedger): bo
 
 /**
  * A type test's type: its kinds, `integer` not among them beside `number`; the collection kinds it names with an
- * element type (`integer[]`: `list`), which a negative test never removes (only items wholly within the tested type
+ * element type (`list[integer]`: `list`), which a negative test never removes (only items wholly within the tested type
  * are); and, for a single collection type beside `null` alone, the type its element step names. Walked with an
  * explicit stack: a type nests as deep as it is written.
  */

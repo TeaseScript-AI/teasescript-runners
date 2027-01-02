@@ -578,12 +578,12 @@ test("a message's walk into a dict or set literal charges its work (#1827)", () 
   // (one of the two values compared, the literal walked, two of its four parts compared, the value walked)
   assert.equal(
     units(
-      'let d:integer?[] dict=dict {}\nd=dict {"a":[1], "b":[2], "c":[3], "k":hostValue}\nexit\n',
+      'let d:dict[string, list[integer?]]=dict {}\nd=dict {"a":[1], "b":[2], "c":[3], "k":hostValue}\nexit\n',
     ),
     1 + 1 + 2 + 1,
   );
   assert.equal(
-    units("let s:integer?[] set=set []\ns=set [[1], [2], [3], hostValue]\nexit\n"),
+    units("let s:set[list[integer?]]=set []\ns=set [[1], [2], [3], hostValue]\nexit\n"),
     1 + 1 + 2 + 1,
   );
 });

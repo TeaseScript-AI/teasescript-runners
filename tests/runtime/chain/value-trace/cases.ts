@@ -18,7 +18,7 @@ const KERNEL = [
   "v += a",
   "v = v * 2",
   "let o = { n: [1] }",
-  "let d: integer dict = dict{}",
+  "let d: dict[string, integer] = dict{}",
   "o.n.add(a)",
   "o.n[0] = a",
   'd["k"] = v',

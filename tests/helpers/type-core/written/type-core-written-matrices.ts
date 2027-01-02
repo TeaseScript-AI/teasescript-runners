@@ -348,11 +348,10 @@ function writtenCase(form: Form, decision: Decision, host: Host): WrittenCase {
 }
 
 /**
- * The copies each decision makes of `typed` and of the places between it and the copy, in source order, each with the
- * steps it projects below `typed`'s root (`typed[0]`: one). Where `typed` starts as a host value (`hostInit`) below the
- * root of what a copy takes (`let typed: T[] = [hostInit]` copied whole, `T[][]` through `typed[0]`), the copy carries
- * that external data on and owes its runtime check where it lands, against its destination's whole type (C9);
- * a host value at that root is checked whole where it is stored, and an `otherwise` or a `get` gives its own result.
+ * The copies each decision makes of `typed` and of the places between, in source order, each with the steps it projects
+ * below `typed`'s root (`typed[0]`: one). A copy that carries a host value below its root (`hostInit`) owes the runtime
+ * check where it lands, against its destination's whole type (C9); a host value at the root is checked where it is
+ * stored, and an `otherwise` or a `get` gives its own result.
  */
 const CARRIED: Readonly<Record<Decision, readonly (readonly [string, number])[]>> = {
   written: [],
@@ -485,12 +484,12 @@ const HOST_FORMS: ReadonlySet<string> = new Set([
   "integer",
   "integer?",
   "null",
-  "integer[]",
-  "integer?[]",
-  "integer[][]",
-  "integer[]?",
-  "null[]",
-  "integer?[][][]?",
+  "list[integer]",
+  "list[integer?]",
+  "list[list[integer]]",
+  "list[integer]?",
+  "list[null]",
+  "list[list[list[integer?]]]?",
 ]);
 
 /**
@@ -645,18 +644,20 @@ const WRITTEN: readonly Decision[] = ["written"];
 /**
  * long-comment -- which compositions the matrix holds and which it leaves out, with V30 §13's reason, which the list cannot show
  * Representative compositions of a type name `t` beyond `V30_TYPE_MATRIX`'s forms, exactly these:
- * - unions `(T | U) set`, `(T | U) dict` (V30 §13's valid examples b, c), `(T | U)[][]`, `(T | U)[][][]`, `(T | U)?`,
- *   `T? | U`, `(T? | U)[]` and `T | U | V`;
- * - `T? set`, `T? dict`, `T set?`, `T dict?`, `T? set?`, `T? dict?`;
- * - `T[]? set`, `T[]? dict`, `T?[] set`, `T?[] dict`;
- * - `T set[]`, `T dict[]`, `T set set`, `T dict dict`, `T dict set`, `T set dict`;
- * - `T[][] set`, `T[][] dict`;
+ * - unions `set[T | U]`, `dict[string, T | U]` (V30 §13's valid examples b, c), `list[list[T | U]]`,
+ *   `list[list[list[T | U]]]`, `(T | U)?`, `T? | U`, `list[T? | U]` and `T | U | V`;
+ * - `set[T?]`, `dict[string, T?]`, `set[T]?`, `dict[string, T]?`, `set[T?]?`, `dict[string, T?]?`;
+ * - `set[list[T]?]`, `dict[string, list[T]?]`, `set[list[T?]]`, `dict[string, list[T?]]`;
+ * - `list[set[T]]`, `list[dict[string, T]]`, `set[set[T]]`, `dict[string, dict[string, T]]`, `set[dict[string, T]]`,
+ *   `dict[string, set[T]]`;
+ * - `set[list[list[T]]]`, `dict[string, list[list[T]]]`;
  * - and every placement of `?` in lists nested two and three deep.
- * Left out: the other placements of `?` in mixed forms, even two deep (`T set?[]`, `T? set[]`, `T[] set?`, `T set? set`
- * and their dict forms); the other placements of `?` around unions (`(T | U)?[]`, `(T | U)[]?`, `(T | U) set?`); other
- * member combinations, four or more names, and unions nested further (`((T | U) set)[]`); the other three-level mixed
- * sequences (`T set[][]`, `T[] set[]`, `T dict[] set`, …). A union with a whole collection is `UNION_RULE_MATRIX`'s and
- * has none here: `list`, `set` and `dict` take no union; `null?` is `null`, so `null` takes no optional leaf.
+ * Left out: the other placements of `?` in mixed forms, even two deep (`list[set[T]?]`, `list[set[T?]]`,
+ * `set[list[T]]?`, `set[set[T]?]` and their dict forms); the other placements of `?` around unions (`list[(T | U)?]`,
+ * `list[T | U]?`, `set[T | U]?`); other member combinations, four or more names, and unions nested further
+ * (`list[set[T | U]]`); the other three-level mixed sequences (`list[list[set[T]]]`, `list[set[list[T]]]`,
+ * `set[list[dict[string, T]]]`, …). A union with a whole collection is `UNION_RULE_MATRIX`'s and has none here: `list`,
+ * `set` and `dict` take no union; `null?` is `null`, so `null` takes no optional leaf.
  */
 function compositionsOf(t: Form, u: Form, base: string): Form[] {
   const opt = (of: Form): Form => (base === "null" ? of : optional(of));
@@ -735,17 +736,18 @@ const CROSSED_NAMES: ReadonlySet<string> = new Set([
 /**
  * long-comment -- every form, place, copy and host crossing the matrix holds, which its several loops cannot show
  * V30 §13's written-type matrix (the orchestrator's instruction): every type name (the scalars, `null`, the
- * unrestricted `list`, `set`, `dict`, `object`, the program-control names) in each form V30 §13 lists, `T`, `T?`, `T[]`,
- * `T set`, `T dict`, `T?[]`, `T[]?`, `T | U` and `(T | U)[]` (beside `string`, `integer` for a `string`), nested to depth
- * three (`T[][]`, `T?[][]`, `T[]?[]`, `T[] set`, `T[] dict`, `T[][][]`), × the place written, an early or a later copy, a
- * copy at the end of a chain of two or three copies, for a list form a copy of its element (a typed index projection)
- * or a copy of that copy × the host value direct, named or held at an index; for a form of depth one at most a copy of
- * a place typed by each seed (`SEEDS`), the host value direct; and representative compositions of the name
- * through the same depth (`compositionsOf`), written, an early and a later copy, the host value direct. The copies,
- * projections, seeds and the host value named or held at an index are `CROSSED_NAMES`' (every name's with `FULL`); the
- * other names' forms and compositions are written with the host value direct. `null?` is `null`, so the forms that
- * only make `null` optional are left out, while its optional collection layers (`null[]?`, `null[]?[]`) remain. A
- * union holding a whole collection has no form here: `UNION_RULE_MATRIX` holds those.
+ * unrestricted `list`, `set`, `dict`, `object`, the program-control names) in each form V30 §13 lists, `T`, `T?`,
+ * `list[T]`, `set[T]`, `dict[string, T]`, `list[T?]`, `list[T]?`, `T | U` and `list[T | U]` (beside `string`, `integer`
+ * for a `string`), nested to depth three (`list[list[T]]`, `list[list[T?]]`, `list[list[T]?]`, `set[list[T]]`,
+ * `dict[string, list[T]]`, `list[list[list[T]]]`), × the place written, an early or a later copy, a copy at the end of
+ * a chain of two or three copies, for a list form a copy of its element (a typed index projection) or a copy of that
+ * copy × the host value direct, named or held at an index; for a form of depth one at most a copy of a place typed by
+ * each seed (`SEEDS`), the host value direct; and representative compositions of the name through the same depth
+ * (`compositionsOf`), written, an early and a later copy, the host value direct. The copies, projections, seeds and the
+ * host value named or held at an index are `CROSSED_NAMES`' (every name's with `FULL`); the other names' forms and
+ * compositions are written with the host value direct. `null?` is `null`, so the forms that only make `null` optional
+ * are left out, while its optional collection layers (`list[null]?`, `list[list[null]?]`) remain. A union holding a
+ * whole collection has no form here: `UNION_RULE_MATRIX` holds those.
  */
 export const V30_TYPE_MATRIX: readonly WrittenCase[] = (() => {
   const out: WrittenCase[] = [];
@@ -774,7 +776,7 @@ export const V30_TYPE_MATRIX: readonly WrittenCase[] = (() => {
     ];
     // representative compositions of them through the same depth (`compositionsOf`), each written, an early and a
     // later copy, the host value direct
-    // (each written text once: `null set?` is both an optional set of `null` and one of `null?`)
+    // (each written text once: `set[null]?` is both an optional set of `null` and one of `null?`)
     const known = new Set(forms.map(formText));
     const crossed = FULL || CROSSED_NAMES.has(base);
     for (const form of compositionsOf(t, other, base)) {

@@ -104,7 +104,7 @@ const BESIDE: readonly Row[] = Object.entries(DATA).flatMap(([data, declare]) =>
   Object.entries(CHANGES).flatMap(([change, [expression, act]]) =>
     Object.entries(LINES).flatMap(([kind, line]) => {
       const parts = {
-        declaration: declare("xs: integer?[]", "[5, null]"),
+        declaration: declare("xs: list[integer?]", "[5, null]"),
         test: "xs[0] != null",
         act,
       };
@@ -147,7 +147,7 @@ const INSIDE: readonly Row[] = Object.entries(DATA).flatMap(([data, declare]) =>
   }).flatMap(([change, act]) =>
     Object.entries(USES).map(([use, [line, gives, says]]) =>
       row(`${data} | ${change} | ${use}`, {
-        declaration: declare("m: integer[]?", "[5, 6]"),
+        declaration: declare("m: list[integer]?", "[5, 6]"),
         test: "m != null",
         line,
         act: `${act}\n  return ${gives}`,

@@ -30,10 +30,10 @@ export interface TextParameter {
 
 /**
  * A method's result: `integer?` for a position that is `null` when the part does not occur, `string?` for a match that
- * is `null` when there is none, and `string?[]?` for the groups of a match.
+ * is `null` when there is none, and `list[string?]?` for the groups of a match.
  */
 export type TextResult =
-  "string" | "integer" | "integer?" | "boolean" | "string[]" | "string?" | "string?[]?";
+  "string" | "integer" | "integer?" | "boolean" | "list[string]" | "string?" | "list[string?]?";
 
 /** A value a domain reads: text, a whole number, a regex, or the length of the text the method is called on. */
 export type DomainValue = string | number | SerializableRegex;
@@ -204,10 +204,10 @@ export const TEXT_METHODS = byName({
   split: {
     name: "split",
     parameters: [{ name: "separator", kind: "textOrRegex" }],
-    result: "string[]",
+    result: "list[string]",
     domains: [],
     summary:
-      'Gives a string[] of the parts between the occurrences of separator, text or a regex, keeping empty parts. split("") gives the single characters.',
+      'Gives a list[string] of the parts between the occurrences of separator, text or a regex, keeping empty parts. split("") gives the single characters.',
   },
   replace: {
     name: "replace",
@@ -237,7 +237,7 @@ export const TEXT_METHODS = byName({
   capture: {
     name: "capture",
     parameters: [pattern],
-    result: "string?[]?",
+    result: "list[string?]?",
     domains: [],
     summary:
       "Gives the first match of the regex at index 0, followed by each of its groups, or null without a match. A group that did not take part is null.",
@@ -245,10 +245,10 @@ export const TEXT_METHODS = byName({
   findAll: {
     name: "findAll",
     parameters: [pattern],
-    result: "string[]",
+    result: "list[string]",
     domains: [],
     summary:
-      "Gives a string[] of every match of the regex, or [] without one. The matches do not overlap.",
+      "Gives a list[string] of every match of the regex, or [] without one. The matches do not overlap.",
   },
   trim: {
     name: "trim",

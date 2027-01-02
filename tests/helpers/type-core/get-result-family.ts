@@ -13,11 +13,15 @@ const RECEIVERS = {
     element: "possible",
   },
   "list-decided": { lines: ["let h = [5]"], key: "0", element: "integer" },
-  "list-written": { lines: ["let h: integer[] = []"], key: "0", element: "integer" },
+  "list-written": { lines: ["let h: list[integer] = []"], key: "0", element: "integer" },
   "list-outside": { lines: ["let h: list = [hostValue]"], key: "0", element: "outside" },
   "dict-open": { lines: ["let h = dict{}"], key: '"a"', element: "open" },
   "dict-decided": { lines: ["let h = dict{b: 5}"], key: '"a"', element: "integer" },
-  "dict-written": { lines: ["let h: integer dict = dict{}"], key: '"a"', element: "integer" },
+  "dict-written": {
+    lines: ["let h: dict[string, integer] = dict{}"],
+    key: '"a"',
+    element: "integer",
+  },
   "dict-outside": { lines: ["let h: dict = dict{a: hostValue}"], key: '"a"', element: "outside" },
 } as const;
 

@@ -766,7 +766,7 @@ test("a loop over an element a call picks visits it as it was while its body ass
     "function pick {",
     "  return 0",
     "}",
-    "function rounds(counts: integer[]) {",
+    "function rounds(counts: list[integer]) {",
     "  repeat counts[pick()] {",
     "    counts = [9]",
     "    wait 1 s",

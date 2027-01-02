@@ -73,7 +73,7 @@ const ANSWERS: readonly (readonly [string, string])[] = [
   ['askChoice("q")', "boolean"],
   ["askChoice 1, 2", "integer"],
   ['askChoice "a", "b"', "string"],
-  ["askChoices 1, 2", "integer[]"],
+  ["askChoices 1, 2", "list[integer]"],
 ];
 
 test("each ask's answer stored into a typed place runs as today's: its type, optional, through a later typed let", () => {
@@ -87,7 +87,7 @@ test("each ask's answer stored into a typed place runs as today's: its type, opt
       value === null || (type === "integer" ? Number.isInteger(value) : typeof value === type);
     asToday(`let r: ${type} = hostValue otherwise ${ask}\nsay "after"\nexit\n`, DOMAIN, false, {
       // (#6358: a second warning at the same store of a list)
-      warns: Array.from({ length: type.endsWith("[]") ? 2 : 1 }, () => "TSV041 «hostValue»"),
+      warns: Array.from({ length: type.startsWith("list[") ? 2 : 1 }, () => "TSV041 «hostValue»"),
       ends: DOMAIN.map((value) => (fits(value) ? "halted" : "TSR058")),
     });
   }
@@ -949,7 +949,7 @@ test("the prefills, choices and asks today's checker refuses: the route's error 
     ["null", "null", "[[m]][0][0]"],
     ["null", "null", "[m].get(0, default: null)"],
     ["null?", "null?", "m otherwise m"],
-    ["null[]", "null", "[m[0]][0]"],
+    ["list[null]", "null", "[m[0]][0]"],
   ] as const)
     refusedAsToday(
       `let m: ${written} = hostValue\nlet r = askText("q", prefill: ${prefill})\nexit\n`,
@@ -1111,7 +1111,7 @@ test("a button that never fits is an error at it; one that may not fit warns, pl
       "askChoice «all.take(n)»",
     ],
     [
-      'let all: regex[] = []\nif hostValue == 1 {\n  all = [/x/]\n}\nlet none = []\nlet c = askChoice all + none, "C"\nexit\n',
+      'let all: list[regex] = []\nif hostValue == 1 {\n  all = [/x/]\n}\nlet none = []\nlet c = askChoice all + none, "C"\nexit\n',
       "askChoice «all + none»",
     ],
   ] as const)

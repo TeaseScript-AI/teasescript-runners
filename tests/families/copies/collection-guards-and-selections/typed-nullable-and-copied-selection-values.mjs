@@ -3,11 +3,11 @@ export const cases = (() => {
   const cases = [];
   for (const selection of ["first", "last", "random()"])
     for (const [name, carrier] of [
-      ["typed", "let xs: integer[] = hostValue"],
-      ["nullable", "let xs: integer?[] = hostValue"],
-      ["copy", "let source: integer[] = hostValue\nlet xs = source"],
-      ["nested", "let rows: integer[][] = hostValue\nlet xs = rows[0]"],
-      ["stored", "let xs: integer[] = [1]\nxs = hostValue"],
+      ["typed", "let xs: list[integer] = hostValue"],
+      ["nullable", "let xs: list[integer?] = hostValue"],
+      ["copy", "let source: list[integer] = hostValue\nlet xs = source"],
+      ["nested", "let rows: list[list[integer]] = hostValue\nlet xs = rows[0]"],
+      ["stored", "let xs: list[integer] = [1]\nxs = hostValue"],
       ["untyped", "let xs = hostValue"],
     ])
       cases.push([
@@ -17,15 +17,15 @@ export const cases = (() => {
   cases.push(
     [
       "nested-empty-outer",
-      'let rows: integer[][] = hostValue\nsay "BEFORE"\nlet xs = rows[0]\nlet out = xs.first\nsay "AFTER"\nexit\n',
+      'let rows: list[list[integer]] = hostValue\nsay "BEFORE"\nlet xs = rows[0]\nlet out = xs.first\nsay "AFTER"\nexit\n',
     ],
     [
       "guarded",
-      'let xs = hostValue\nif xs is integer[] {\nsay "BEFORE"\nlet out = xs.first\nsay "AFTER"\n}\nexit\n',
+      'let xs = hostValue\nif xs is list[integer] {\nsay "BEFORE"\nlet out = xs.first\nsay "AFTER"\n}\nexit\n',
     ],
     [
       "interpolation",
-      'let xs: string[] = hostValue\nsay "BEFORE"\nsay "${xs}"\nsay "AFTER"\nexit\n',
+      'let xs: list[string] = hostValue\nsay "BEFORE"\nsay "${xs}"\nsay "AFTER"\nexit\n',
     ],
   );
   return cases;
@@ -39,5 +39,5 @@ export const globals = ["hostValue"];
 export const recorded = {
   commands: [["node <evidence>/runtime.mjs", "R/astra-m4-i1303-review-evidence/manifest.json:12"]],
   sources: 21,
-  sha256: "7880b4dc46844f1dc85a65a1a208ac0dcf3a33c3eb142cbfb6025f5d53fb3e5b",
+  sha256: "56f0255e652921d8f560c0d1c3d4807b5677f645b06e1f5430d86c73e1d124ef",
 };

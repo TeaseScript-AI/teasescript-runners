@@ -227,7 +227,7 @@
    "parent": null,
    "state": "conforms",
    "title": "New TSV041 and TSV043 warnings check both value and receiver",
-   "witness": "6da5030349ea written-domain-carrier-and-topology-product.mjs/integer[] | empty-intermediate | fan-out | list-host | read (source order, sharing on)"
+   "witness": "6da5030349ea written-domain-carrier-and-topology-product.mjs/list[integer] | empty-intermediate | fan-out | list-host | read (source order, sharing on)"
   },
   {
    "id": "R11",
@@ -262,7 +262,7 @@
    "parent": null,
    "state": "conforms",
    "title": "TSV041 errors move to the conflicting copied property",
-   "witness": "96a689c884b6 written-copy-mutations-and-graph-corpus.mjs/integer?[]/get/a={f:\"bad\",g:typed} (source order, sharing on)"
+   "witness": "96a689c884b6 written-copy-mutations-and-graph-corpus.mjs/list[integer?]/get/a={f:\"bad\",g:typed} (source order, sharing on)"
   },
   {
    "id": "R16",
@@ -629,7 +629,7 @@
    "state": "defect",
    "title": "Transported nullable collection domains survive, but their diagnostics lose null and offer a scalar fix",
    "closes": "#1753",
-   "witness": "1a2f192ba18e admission-diamonds-fans-and-opaque-matrix.mjs/written-integer?[]-hostValue-false (source order, sharing on)"
+   "witness": "1a2f192ba18e admission-diamonds-fans-and-opaque-matrix.mjs/written-list[integer?]-hostValue-false (source order, sharing on)"
   },
   {
    "id": "W01",

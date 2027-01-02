@@ -47,11 +47,11 @@ export const cases = [
   ["original-18", 'let xs = [1]\nxs.add("bad")\nsay "DONE"\nexit\n'],
   [
     "original-19",
-    'let w: integer[] = [1]\nlet box = {first: {xs: w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w}}\nbox.first.xs[0] = "bad"\nsay "DONE"\nexit\n',
+    'let w: list[integer] = [1]\nlet box = {first: {xs: w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w}}\nbox.first.xs[0] = "bad"\nsay "DONE"\nexit\n',
   ],
   [
     "original-20",
-    'let w: integer[] = [1]\nlet box = {last: {xs: w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w}}\nbox.last.xs[0] = "bad"\nsay "DONE"\nexit\n',
+    'let w: list[integer] = [1]\nlet box = {last: {xs: w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w + w}}\nbox.last.xs[0] = "bad"\nsay "DONE"\nexit\n',
   ],
 ];
 
@@ -73,5 +73,5 @@ export const recorded = {
     ],
   ],
   sources: 20,
-  sha256: "8917785ed461569faabc51e40c866744fd5a3f4bfb94cb62b07991a324436ec1",
+  sha256: "c443cb15856dc6f71873bf85e747552e6f6696fd5df9a5314c894f429541a716",
 };

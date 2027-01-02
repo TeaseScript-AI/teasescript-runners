@@ -215,36 +215,39 @@ test("elements and properties of an unannotated variable widen to number like th
   // A part read under a test that keeps it whole does not widen what stores it.
   assert.deepEqual(
     stated(
-      "let p = [1]\nlet k = { n: 0 }\nif p is integer[] {\n    k.n = p.first\n}\nlet strict: integer = k.n\np.add(1.5)\nexit",
+      "let p = [1]\nlet k = { n: 0 }\nif p is list[integer] {\n    k.n = p.first\n}\nlet strict: integer = k.n\np.add(1.5)\nexit",
     ),
     [],
   );
   // Also where the elements may be null: a whole copy or one element stays whole.
   for (const [copy, check] of [
-    ["q = p", "let k: integer?[] = q"],
+    ["q = p", "let k: list[integer?] = q"],
     ["r.n = p.first", "let k: integer? = r.n"],
   ] as const)
     assert.deepEqual(
       stated(
-        `let p = [null, 1]\nlet q = [null]\nlet r = { n: null }\nif p is integer?[] {\n    ${copy}\n}\n${check}\np.add(1.5)\nexit`,
+        `let p = [null, 1]\nlet q = [null]\nlet r = { n: null }\nif p is list[integer?] {\n    ${copy}\n}\n${check}\np.add(1.5)\nexit`,
       ),
       [],
       copy,
     );
   // A declared integer collection stays strict, and a copy widens on its own.
-  assert.deepEqual(stated("let prices: integer[] = [1]\nprices.add(2.5)\nexit"), [
+  assert.deepEqual(stated("let prices: list[integer] = [1]\nprices.add(2.5)\nexit"), [
     ["error", "TSV041", "2.5"],
   ]);
-  assert.deepEqual(stated("let ids: integer set = set[1]\nids.add(2.5)\nexit"), [
+  assert.deepEqual(stated("let ids: set[integer] = set[1]\nids.add(2.5)\nexit"), [
     ["error", "TSV041", "2.5"],
   ]);
-  assert.deepEqual(stated("let a = [1]\nlet b = a\nb.add(1.5)\nlet k: integer[] = a\nexit"), []);
+  assert.deepEqual(
+    stated("let a = [1]\nlet b = a\nb.add(1.5)\nlet k: list[integer] = a\nexit"),
+    [],
+  );
 });
 
 test("a write that widens a narrowed list ends what the test knew about its elements", () => {
   assert.deepEqual(
     stated(
-      'let names = ["a", "b"]\nlet p = [1]\nif p is integer[] {\n    p.add(1.5)\n    say names[p.last]\n}\nexit',
+      'let names = ["a", "b"]\nlet p = [1]\nif p is list[integer] {\n    p.add(1.5)\n    say names[p.last]\n}\nexit',
     ),
     [["error", "TSV043", "p.last"]],
   );
@@ -296,7 +299,9 @@ test("a chain of whole collections copied into each other widens in one more che
   const lists = Array.from({ length: 800 }, (_, index) => `let c${index} = [1]`);
   const copies = Array.from({ length: 799 }, (_, index) => `c${index} = c${index + 1}`);
   assert.deepEqual(
-    codes(`${lists.join("\n")}\n${copies.join("\n")}\nc799 = [1.5]\nlet k: integer[] = c0\nexit`),
+    codes(
+      `${lists.join("\n")}\n${copies.join("\n")}\nc799 = [1.5]\nlet k: list[integer] = c0\nexit`,
+    ),
     [["TSV041", "c0"]],
   );
 });
@@ -304,10 +309,10 @@ test("a chain of whole collections copied into each other widens in one more che
 test("a number test on elements that may be null keeps a whole copy widening", () => {
   assert.deepEqual(
     codes(
-      "let p = [null, 1]\nlet q = [null]\nlet r = { n: null }\nif p is number?[] {\n    q = p\n}\nlet k: integer?[] = q\np.add(1.5)\nexit",
+      "let p = [null, 1]\nlet q = [null]\nlet r = { n: null }\nif p is list[number?] {\n    q = p\n}\nlet k: list[integer?] = q\np.add(1.5)\nexit",
     ),
     [
-      ["TSV046", "p is number?[]"],
+      ["TSV046", "p is list[number?]"],
       ["TSV041", "q"],
     ],
   );
@@ -316,7 +321,7 @@ test("a number test on elements that may be null keeps a whole copy widening", (
 test("a widened copy never changes an optional parameter's original", () => {
   assert.deepEqual(
     codes(
-      "function f(xs: integer[]? = [1]) {\n    let copied = xs\n    if copied != null {\n        copied.add(1.5)\n    }\n    return xs\n}\nlet r = f([2.5])\nexit",
+      "function f(xs: list[integer]? = [1]) {\n    let copied = xs\n    if copied != null {\n        copied.add(1.5)\n    }\n    return xs\n}\nlet r = f([2.5])\nexit",
     ),
     [["TSV041", "2.5"]],
   );
@@ -325,7 +330,7 @@ test("a widened copy never changes an optional parameter's original", () => {
 test("a widened copy never changes a function result's original", () => {
   assert.deepEqual(
     codes(
-      "function f(flag: boolean) {\n    if flag {\n        return [1]\n    }\n}\nlet a = f(true)\nif a != null {\n    a.add(1.5)\n}\nlet b: integer[]? = f(true)\nexit",
+      "function f(flag: boolean) {\n    if flag {\n        return [1]\n    }\n}\nlet a = f(true)\nif a != null {\n    a.add(1.5)\n}\nlet b: list[integer]? = f(true)\nexit",
     ),
     [],
   );

@@ -5,7 +5,7 @@ export const cases = (() => {
     ["named-load", 'let fallback: boolean = false\nsay load("key", default: fallback)\nexit'],
     [
       "named-parse-list",
-      "let fallback: integer[] = [3]\nsay fromJson(hostValue, default: fallback)\nexit",
+      "let fallback: list[integer] = [3]\nsay fromJson(hostValue, default: fallback)\nexit",
     ],
     [
       "named-load-object",
@@ -33,5 +33,5 @@ export const recorded = {
     ['node <evidence>/probe/"$kind".mjs "$name" "$mode"', "R/astra-m4-s8b-r6-evidence/job.sh:8"],
   ],
   sources: 12,
-  sha256: "bc27f9bfad9b982432f3b80e3b182a029208d6426e540c33c033e30d547a75ed",
+  sha256: "03c76ac0fadceac2a19febb5374cc84c2e09a601818f973758dafb9049081700",
 };

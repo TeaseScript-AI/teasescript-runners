@@ -237,7 +237,7 @@ test("contains on a dict or list checks the first union member's arguments", () 
   // A dict in a union takes the arguments as a dict does (ADR 0021 rule 3.5); the first member's problem is reported.
   assert.deepEqual(
     errors(
-      `${DYNAMIC}let d: (integer dict | string[]) = dynamic(dict{ a: 1 })\nsay d.contains(1, 2)\nexit`,
+      `${DYNAMIC}let d: (dict[string, integer] | list[string]) = dynamic(dict{ a: 1 })\nsay d.contains(1, 2)\nexit`,
     ),
     [["TSV020", "contains() takes 1 argument (key), received 2."]],
   );

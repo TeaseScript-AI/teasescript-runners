@@ -475,17 +475,17 @@ const refusalOf = (source: string): string => {
 test("a union holding a number keeps the base's refusal: its written type but a let's or a result's own number beside other families, and a root union's read where the base refused it (ruling 92040 point 7, #6140)", () => {
   for (const source of [
     "let r: integer | number = hostValue",
-    "let r: (number | string)[] = hostValue",
+    "let r: list[number | string] = hostValue",
     'function f(v: number | string) {\n  say "${v}"\n}',
   ])
     assert.equal(refusalOf(`${source}\nexit\n`), "this written type", source);
   // (a root union the base takes, whose collection holds a number)
-  const root = "let r: number[] | string = hostValue\n";
+  const root = "let r: list[number] | string = hostValue\n";
   for (const code of ["let copy = r", 'say "${pow(-2, r[0] * 1)}"', "let cell = [1, r]"])
     assert.equal(refusalOf(`${root}${code}\nexit\n`), "this read of a written union", code);
   // (and a copy of a union without one into an open place, clause 3)
   assert.equal(
-    refusalOf('let choices: (integer | string)[] = [1, "a"]\nlet copied: list = choices\nexit\n'),
+    refusalOf('let choices: list[integer | string] = [1, "a"]\nlet copied: list = choices\nexit\n'),
     "this read of a written union",
   );
 });
@@ -841,7 +841,7 @@ test("a read the base's screen admits keeps the base's answer, and a narrowed or
 });
 
 test("a selection of a function's written union result is the result's read: held where no written place takes it, and a call statement drops the result (design report 90610 clause 1, #6140)", () => {
-  const make = 'function make: (integer | string)[] {\n  return [1, "second"]\n}\n';
+  const make = 'function make: list[integer | string] {\n  return [1, "second"]\n}\n';
   assert.equal(refusalOf(`${make}let copy = make()[1]\nexit\n`), "this read of a written union");
   assert.equal(refusalOf(`${make}let cell = [1, make()[1]]\nexit\n`), CELL_READ);
   assert.equal(refusalOf(`${make}say "\${make()[1]}"\nexit\n`), "plan");
@@ -863,7 +863,7 @@ test("a judged union's read plans as a say's shown value, in either form, and st
   const relay = "function relay(given) {\n  return given\n}\n";
   for (const source of [
     'function f(x: integer | string) {\n  say x\n}\nf(1)\nf("a")',
-    'let xs: (integer | string)[] = [1, "a"]\nsay xs[1]',
+    'let xs: list[integer | string] = [1, "a"]\nsay xs[1]',
     'let x: object | string = "a"\nlet m = say x',
     `${relay}let x: object | string = "a"\nsay load("palette", default: relay(x))`,
   ])
@@ -925,7 +925,7 @@ test("a variable's union read whole as a literal key's load default, also throug
     'let s = load("k", default: same(r))\nsay "${s}"',
     'let i = 1\nsay "${load("k${i}", default: same(r))}"',
     'function f(v) {\n  say "${v}"\n}\nf(load("k", default: r))',
-    'let xs: (boolean | string)[] = [true]\nsay "${load("k", default: xs[0])}"',
+    'let xs: list[boolean | string] = [true]\nsay "${load("k", default: xs[0])}"',
   ])
     assert.equal(compiled(code).refusal, "this read of a written union", code);
   for (const code of [

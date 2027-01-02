@@ -18,5 +18,5 @@ export const globals = ["hostValue", "hostOther"];
 export const recorded = {
   commands: [["ROOT=<checkout> node trace.mjs", "R/astra-m4-s8b-r4-evidence/README.md:17"]],
   sources: 51,
-  sha256: "0e16ff9755d019630b87fa50c254db9399759cc343c7d254f1cc58606cb3eab6",
+  sha256: "dbf762187fdeb10a7d2f5a07aecbbffc09b109c0de8e2a46a8f08649f3f28fb5",
 };

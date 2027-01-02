@@ -31,7 +31,7 @@ relayValue(token)`);
 
 test("a returned selection keeps the list bounds check at its original use", () => {
   const { plan } = compile(`function selectRow(xs, n) { return xs[n] }
-let rows: (string | boolean)[][] = [["ok", true]]
+let rows: list[list[string | boolean]] = [["ok", true]]
 say "\${selectRow(rows, 0)[0]}", instant
 say selectRow(rows, 1).length, instant`);
   assert.ok(plan);

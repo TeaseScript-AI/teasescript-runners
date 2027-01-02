@@ -187,10 +187,10 @@ function unionValue(element: TypeAnnotation): UnionType | null {
 }
 
 /**
- * The slice's written types: names, `T?`, `T[]`, `T set`, `T dict`, a union of the names `unions` gives (#3965), a union
- * as a dict's value (none of several types with a whole collection) or of one type as it or its `?` (`oneType`), and at
- * a `root` a root union (`rootLevel`), with a whole collection only where the read screen's facts `reached` its
- * statement; none a position only `null` fills.
+ * The slice's written types: names, `T?`, collections, a union of the names `unions` gives (#3965), a union as a dict's
+ * value (none of several types with a whole collection) or of one type as it or its `?` (`oneType`), and at a `root` a
+ * root union (`rootLevel`), with a whole collection only where the read screen's facts `reached` its statement; none a
+ * position only `null` fills.
  */
 function annotationOutside(
   annotation: TypeAnnotation,

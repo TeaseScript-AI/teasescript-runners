@@ -25,9 +25,9 @@ const FORMS: {
     | { readonly holds: "two or more"; readonly write: (types: readonly string[]) => string };
 } = {
   namedType: { holds: "name" },
-  listType: { holds: "one", write: (type) => `${type}[]` },
-  setType: { holds: "one", write: (type) => `${type} set` },
-  dictType: { holds: "one", write: (type) => `${type} dict` },
+  listType: { holds: "one", write: (type) => `list[${type}]` },
+  setType: { holds: "one", write: (type) => `set[${type}]` },
+  dictType: { holds: "one", write: (type) => `dict[string, ${type}]` },
   optionalType: { holds: "one", write: (type) => `${type}?` },
   unionType: { holds: "two or more", write: writeUnion },
 };
@@ -78,15 +78,20 @@ function writtenTypes(): string[] {
   }));
   const trees = [...names, ...around(names), ...unions, ...three];
   const pairs = NAMES.flatMap((left) => NAMES.map((right) => writeUnion([left, right])));
-  const repeated = ["integer[]", "integer set", "integer dict", "list", "set", "dict"].flatMap(
-    (type) => [
-      `${type} | ${type}`,
-      `${type} | ${type}?`,
-      `${type}? | ${type}`,
-      `${type} | (${type} | ${type})?`,
-      `${type} | string | ${type}`,
-    ],
-  );
+  const repeated = [
+    "list[integer]",
+    "set[integer]",
+    "dict[string, integer]",
+    "list",
+    "set",
+    "dict",
+  ].flatMap((type) => [
+    `${type} | ${type}`,
+    `${type} | ${type}?`,
+    `${type}? | ${type}`,
+    `${type} | (${type} | ${type})?`,
+    `${type} | string | ${type}`,
+  ]);
   return [...new Set([...trees, ...around(trees)].map(({ text }) => text).concat(pairs, repeated))];
 }
 

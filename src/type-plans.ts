@@ -31,7 +31,8 @@ function* typePlanTask(type: StaticType): CompileTask<TypePlan | null> {
     case "union":
       return null;
     case "never":
-      // No value fits, for example in the elements both `integer[][]` and `string[][]` accept: only empty lists.
+      // No value fits, for example in the elements both `list[list[integer]]` and `list[list[string]]` accept: only
+      // empty lists.
       return { kind: "never" };
     case "scalar":
       return { kind: value.name };

@@ -110,7 +110,7 @@ test("a null check's fallback compiles where it is pasted, grouped as written, a
   // none in code where none of the value's type can be written: a list, and a union beside the type the use takes
   for (const source of [
     "let rows = [[1], null]\nsay rows[1].length\nexit\n",
-    'let us: (integer | string | null)[] = [1, "a", null]\nsay us[2] + 1\nexit\n',
+    'let us: list[integer | string | null] = [1, "a", null]\nsay us[2] + 1\nexit\n',
   ]) {
     const request = coreRequest([{ path: "main.tease", source }]);
     assert.ok(request !== null, source);
@@ -182,16 +182,16 @@ const CHECKS: readonly (readonly [string, readonly string[]])[] = [
   ["let ns = [1, null]\nlet n = ns[0]\nlet m = 0\n⟦m = n + 1⟧\nsay m\nexit\n", ["2"]],
   ['let ns = [1, null]\nlet n = ns[0]\n⟦say "${n + 1}"⟧\nexit\n', ["2"]],
   ['let names = ["ab", null]\n⟦say names[0].length⟧\nexit\n', ["2"]],
-  ['let us: (integer | string)[] = [1, "a"]\nlet u = us[0]\n⟦say u + 1⟧\nexit\n', ["2"]],
-  ['let us: (integer | string)[] = [1, "a"]\n⟦say us[0] + 1⟧\nexit\n', ["2"]],
-  ["let groups: integer[][] = [[], [21]]\n⟦say groups[1].last⟧\nexit\n", ["21"]],
+  ['let us: list[integer | string] = [1, "a"]\nlet u = us[0]\n⟦say u + 1⟧\nexit\n', ["2"]],
+  ['let us: list[integer | string] = [1, "a"]\n⟦say us[0] + 1⟧\nexit\n', ["2"]],
+  ["let groups: list[list[integer]] = [[], [21]]\n⟦say groups[1].last⟧\nexit\n", ["21"]],
   ["let ns = [1, null]\nlet n = ns[0]\nlet t = timer async 1 s { ⟦say n + 1⟧ }\nexit\n", []],
   // (beside text, the null check's alternative is the type test too)
   [
-    'let us: (integer | string | null)[] = [1, "a", null]\nlet u = us[0]\n⟦say u + 1⟧\nexit\n',
+    'let us: list[integer | string | null] = [1, "a", null]\nlet u = us[0]\n⟦say u + 1⟧\nexit\n',
     ["2"],
   ],
-  ['let us: (integer | string | null)[] = [1, "a", null]\n⟦say us[0] + 1⟧\nexit\n', ["2"]],
+  ['let us: list[integer | string | null] = [1, "a", null]\n⟦say us[0] + 1⟧\nexit\n', ["2"]],
   // (a call after the read, a method of the value itself, a kept call read first: nothing changes before the use)
   ["let ns = [1, null]\nfunction f { return 2 }\n⟦say ns[0] + f()⟧\nexit\n", ["3"]],
   ["let lists = [[1], null]\nlet xs = lists[0]\n⟦xs.add(2)⟧\nsay xs\nexit\n", ["[1, 2]"]],
@@ -315,21 +315,24 @@ const WORDED: readonly (readonly [string, string])[] = [
     "Check that 'n' is not null first, or give a fallback of the same type with 'otherwise'.",
   ],
   [
-    "let vs: duration?[] = [1 s, null]\nlet v = vs[0]\nsay v.seconds\nexit\n",
+    "let vs: list[duration?] = [1 s, null]\nlet v = vs[0]\nsay v.seconds\nexit\n",
     "Divide the duration by a unit of time, such as '1 second'.",
   ],
-  ["let vs: integer?[] = [1, null]\nlet v = vs[0]\nif v { say 1 }\nexit\n", "Compare it instead."],
+  [
+    "let vs: list[integer?] = [1, null]\nlet v = vs[0]\nif v { say 1 }\nexit\n",
+    "Compare it instead.",
+  ],
   // a type test and a length check in a declaration
   [
-    'let us: (integer | string)[] = [1, "a"]\nlet m = us[0] + 1\nexit\n',
+    'let us: list[integer | string] = [1, "a"]\nlet m = us[0] + 1\nexit\n',
     "Keep the value in a new variable and check that it is a whole number (integer) first.",
   ],
   [
-    "let groups: integer[][] = [[], [21]]\nlet x = groups[1].last\nexit\n",
+    "let groups: list[list[integer]] = [[], [21]]\nlet x = groups[1].last\nexit\n",
     "Check its length first.",
   ],
   [
-    "let groups: integer[][] = [[], [21]]\nlet x = groups.random().last\nexit\n",
+    "let groups: list[list[integer]] = [[], [21]]\nlet x = groups.random().last\nexit\n",
     "Keep the value in a new variable and check its length first.",
   ],
   // after an error, a form that reads a call's or an index read's result into another operation: a

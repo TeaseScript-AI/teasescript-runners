@@ -181,7 +181,7 @@ const COPIES: Readonly<
     source: "dict{ a: [1] }",
     add: ".add([2.5])",
     store: "[0] = [2.5]",
-    read: 'let r: integer[] = X["a"]',
+    read: 'let r: list[integer] = X["a"]',
   },
   keys: {
     source: "dict{ a: [1] }",

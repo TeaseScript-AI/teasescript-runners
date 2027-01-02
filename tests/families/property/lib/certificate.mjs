@@ -1,15 +1,16 @@
-import { typeText } from "./model.mjs";
-
 const NAME = /^[A-Za-z_]\w*$/;
 
-/** A written type of this family's grammar (`integer?[][]`, `string[]?`), or `null`. */
+/** A written type of this family's grammar (`list[list[integer?]]`, `list[string]?`), or `null`. */
 function writtenType(text) {
-  const match = /^(integer|string|boolean)((?:\[\]|\?)*)$/.exec(text);
-  if (!match) return null;
-  let type = { kind: match[1] };
-  for (const suffix of match[2].match(/\[\]|\?/g) ?? [])
-    type = suffix === "?" ? { kind: "optional", value: type } : { kind: "list", element: type };
-  return typeText(type) === text ? type : null;
+  if (text.endsWith("?")) {
+    const value = writtenType(text.slice(0, -1));
+    return value && { kind: "optional", value };
+  }
+  if (text.startsWith("list[") && text.endsWith("]")) {
+    const element = writtenType(text.slice("list[".length, -1));
+    return element && { kind: "list", element };
+  }
+  return ["integer", "string", "boolean"].includes(text) ? { kind: text } : null;
 }
 
 /** An object literal's properties (`{a: x, b: {c: y}}`) as name and value text, or `null` for any other text. */

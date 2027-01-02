@@ -182,7 +182,7 @@ const PRODUCTS: readonly (WorkFamily & {
       {
         path: "main.tease",
         source: [
-          `let root: (${many(k, () => "integer", " | ")})[] = [1]`,
+          `let root: list[${many(k, () => "integer", " | ")}] = [1]`,
           many(k, (i) => `let c${i} = root`),
           "exit",
         ].join("\n"),
@@ -556,7 +556,7 @@ const PRODUCTS: readonly (WorkFamily & {
       {
         path: "main.tease",
         source: [
-          "let xs: (integer | string)[] = [0]",
+          "let xs: list[integer | string] = [0]",
           `let s = xs + ${many(k, (i) => `[${i + 1}]`, " + ")} + ["x"]`,
           "say s.length",
           "exit",
@@ -575,7 +575,7 @@ const PRODUCTS: readonly (WorkFamily & {
         {
           path: "main.tease",
           source: [
-            "let xs: (integer | string)[] = [0]",
+            "let xs: list[integer | string] = [0]",
             `let s = ${joined} + ["x"]`,
             "say s.length",
             "exit",

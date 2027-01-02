@@ -70,7 +70,7 @@ export const cases = (() => {
       const literal = container === "list" ? `[(${value}), 2.5]` : `set[(${value}), 2.5]`;
       add(
         `guard/${container}/${value}`,
-        `let seed: integer = 1\nlet alias = seed\nlet holder: integer[] = [1]\nlet options = ${literal}\nlet out = askChoice options\nsay out`,
+        `let seed: integer = 1\nlet alias = seed\nlet holder: list[integer] = [1]\nlet options = ${literal}\nlet out = askChoice options\nsay out`,
       );
     }
   add(
@@ -83,7 +83,7 @@ export const cases = (() => {
   );
   add(
     "element/written-copy",
-    'let seed: integer | string = 1\nlet box: (integer | string)[] = [(askChoice [seed]), "fallback"]\nlet out: integer | string = askChoice box\nsay out',
+    'let seed: integer | string = 1\nlet box: list[integer | string] = [(askChoice [seed]), "fallback"]\nlet out: integer | string = askChoice box\nsay out',
   );
   add(
     "ordered/two-hosts",
@@ -113,5 +113,5 @@ export const recorded = {
     ],
   ],
   sources: 108,
-  sha256: "b5bfb6ea6664714fc45b0562591ccdb787a65dc60977064aac38359fa82fc2e2",
+  sha256: "8deeba8678273f1e449c8c96e270c4383cf3062e13334f7cdc7a5e6e0f4a56d3",
 };

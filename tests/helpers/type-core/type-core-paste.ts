@@ -64,7 +64,7 @@ const RECEIVERS: readonly (readonly [string, string, string])[] = [
   ],
   ["null element", 'let boxes = [{n: 2, text: "hello", items: [1]}, null]', "boxes[1]"],
   [
-    "null dict value",
+    "dict[string, null] value",
     'let maybe = dict{a: {n: 2, text: "hello", items: [1]}, b: null}.values.random()',
     "maybe",
   ],
@@ -169,11 +169,9 @@ const JOINS: readonly Offer[] = ELEMENTS.flatMap(([kind, value]): Offer[] => {
 const SITES: readonly Site[] = [
   { name: "say", before: "", line: "say @" },
   { name: "declaration", before: "", line: "let v = @\nsay v" },
-  ...["string", "integer", "number", "boolean", "string[]", "integer[]"].map((type): Site => ({
-    name: `${type} declaration`,
-    before: "",
-    line: `let v: ${type} = @`,
-  })),
+  ...["string", "integer", "number", "boolean", "list[string]", "list[integer]"].map(
+    (type): Site => ({ name: `${type} declaration`, before: "", line: `let v: ${type} = @` }),
+  ),
   { name: "text store", before: 'let v = "x"', line: "v = @" },
   { name: "sum", before: "", line: "say @ + 1", operand: true },
   { name: "product", before: "", line: "say 2 * @", operand: true },
@@ -267,7 +265,7 @@ const NULLABLE: readonly (readonly [Offer, readonly string[]])[] = [
       expression: "holder.t.length",
     },
     {
-      name: "null dict value's length",
+      name: "dict[string, null] value's length",
       setup: 'let x = dict{a: "ab", b: null}.values.random()',
       expression: "x.length",
     },
@@ -361,7 +359,7 @@ const STORES: readonly ((type: string, start: string) => Site)[] = [
   (_, start) => ({ name: "property", before: `let box = {p: ${start}}`, line: "box.p = @" }),
   (type, start) => ({
     name: `${type} element`,
-    before: `let ps: ${type}[] = [${start}]`,
+    before: `let ps: list[${type}] = [${start}]`,
     line: "ps.add(@)",
   }),
   (type) => ({

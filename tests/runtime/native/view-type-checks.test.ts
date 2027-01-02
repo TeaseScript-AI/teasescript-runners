@@ -34,7 +34,7 @@ test("a store, a part check, an add and a save read a set's or dict's parts and 
       "let scores = dict{ a: 1 }\nscores = hostValue\nexit",
       { hostValue: dict({ a: 1, b: "x" }) },
       ["TSV041"],
-      `'scores' holds a dict (integer dict), so it cannot take a dict with text (string) "x" at ["b"].`,
+      `'scores' holds a dict (dict[string, integer]), so it cannot take a dict with text (string) "x" at ["b"].`,
     ],
     // part checks through a dict's values and a set's elements
     [
@@ -64,7 +64,7 @@ test("a store, a part check, an add and a save read a set's or dict's parts and 
       'let scores = load("scores", default: dict{ a: 1 })\nsave hostValue as "scores"\nexit',
       { hostValue: dict({ a: 1, b: "x" }) },
       [],
-      `Storage key "scores" holds a dict (integer dict), so it cannot take a dict with text (string) "x" at ["b"].`,
+      `Storage key "scores" holds a dict (dict[string, integer]), so it cannot take a dict with text (string) "x" at ["b"].`,
     ],
   ];
   for (const [source, globals, warnings, message] of rows) {

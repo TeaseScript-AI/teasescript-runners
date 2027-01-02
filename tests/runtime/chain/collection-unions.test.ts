@@ -22,32 +22,32 @@ const stored = (value: SerializableRuntimeValue) => ({
   fresh: { scriptStorage: [{ key: "k", value }] },
 });
 const W = "wait 1 s";
-const TESTED = 'if x is integer[] { say "list", instant } else { say "one", instant }';
+const TESTED = 'if x is list[integer] { say "list", instant } else { say "one", instant }';
 
 const PLAYS: Readonly<Record<string, StatedPlay>> = {
   "a host list": {
-    files: lines("let x: integer | integer[] = h", W, TESTED, "exit"),
+    files: lines("let x: integer | list[integer] = h", W, TESTED, "exit"),
     ...host(list(1, 2)),
     says: ["list"],
     ending: "halted",
   },
   "a host whole number": {
-    files: lines("let x: integer | integer[] = h", W, TESTED, "exit"),
+    files: lines("let x: integer | list[integer] = h", W, TESTED, "exit"),
     ...host(3),
     says: ["one"],
     ending: "halted",
   },
   "a host list of texts, which fits neither member": {
-    files: lines("let x: integer | integer[] = h", TESTED, "exit"),
+    files: lines("let x: integer | list[integer] = h", TESTED, "exit"),
     ...host(list("a")),
     says: [],
     ending: "TSR058 at main.tease:1",
   },
   "a stored list": {
     files: lines(
-      'let x: string | string[] = load("k", default: "none")',
+      'let x: string | list[string] = load("k", default: "none")',
       W,
-      'if x is string[] { say "list", instant } else { say "${x}", instant }',
+      'if x is list[string] { say "list", instant } else { say "${x}", instant }',
       "exit",
     ),
     ...stored(list("a")),
@@ -56,9 +56,9 @@ const PLAYS: Readonly<Record<string, StatedPlay>> = {
   },
   "a stored whole number, which fits neither member, so the load gives its default": {
     files: lines(
-      'let x: string | string[] = load("k", default: "none")',
+      'let x: string | list[string] = load("k", default: "none")',
       W,
-      'if x is string[] { say "list", instant } else { say "${x}", instant }',
+      'if x is list[string] { say "list", instant } else { say "${x}", instant }',
       "exit",
     ),
     ...stored(7),
@@ -67,27 +67,27 @@ const PLAYS: Readonly<Record<string, StatedPlay>> = {
   },
   "a save read back by a load after a wait": {
     files: lines(
-      'let x: string | string[] = ["a"]',
+      'let x: string | list[string] = ["a"]',
       'save x as "k"',
       W,
-      'let y: string | string[] = load("k", default: "none")',
-      'if y is string[] { say "list", instant } else { say "one", instant }',
+      'let y: string | list[string] = load("k", default: "none")',
+      'if y is list[string] { say "list", instant } else { say "one", instant }',
       "exit",
     ),
     says: ["list"],
     ending: "halted",
   },
   "JSON of a list": {
-    files: lines('let x: integer | integer[] = fromJson("[1, 2]", default: 0)', TESTED, "exit"),
+    files: lines('let x: integer | list[integer] = fromJson("[1, 2]", default: 0)', TESTED, "exit"),
     says: ["list"],
     ending: "halted",
   },
   "a function's written result": {
     files: lines(
-      "function all: integer | integer[] {",
+      "function all: integer | list[integer] {",
       "  return [1, 2]",
       "}",
-      "let x: integer | integer[] = all()",
+      "let x: integer | list[integer] = all()",
       TESTED,
       "exit",
     ),
@@ -107,12 +107,12 @@ const PLAYS: Readonly<Record<string, StatedPlay>> = {
   },
   "a list and a set of one element type": {
     files: lines(
-      "let s: integer[] | integer set = set[1]",
+      "let s: list[integer] | set[integer] = set[1]",
       W,
-      'if s is integer set { say "set", instant } else { say "list", instant }',
+      'if s is set[integer] { say "set", instant } else { say "list", instant }',
       "s = [2]",
       W,
-      'if s is integer[] { say "list", instant } else { say "set", instant }',
+      'if s is list[integer] { say "list", instant } else { say "set", instant }',
       "exit",
     ),
     says: ["set", "list"],

@@ -534,7 +534,7 @@ test("a form that cannot be built fails when it opens, with a message that names
     [
       `{ level: mixed }`,
       "askForm field 'level': the options of a cycle must all have the same type, but these hold text (string) and a whole number (integer).",
-      'let mixed: (string | integer)[] = ["Low", 2]\n',
+      'let mixed: list[string | integer] = ["Low", 2]\n',
     ],
     [
       `{ on: { value: true, options: ["Yes", "No"] } }`,

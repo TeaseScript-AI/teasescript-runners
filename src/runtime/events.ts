@@ -62,7 +62,7 @@ export interface ExitEvent {
 
 // The owner is invariant (`in out`) in the events and in catch-up's types: where a value is typed by one of them, also
 // inside an array, a sink or a generic helper typed by them, another owner is refused. A structural copy of these types
-// (`object[]`, a mapped or picked shape at a wider owner) is not refused.
+// (`list[object]`, a mapped or picked shape at a wider owner) is not refused.
 
 /** A request for an action; a foreground action carries `Owner`'s fields. */
 export interface ActionRequestedEvent<in out Owner extends object> {

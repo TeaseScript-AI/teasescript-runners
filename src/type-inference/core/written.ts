@@ -20,6 +20,7 @@ import {
   statementExpressions,
 } from "../../expression-children.js";
 import type { SourceSpan } from "../../source.js";
+import { collectionTypeText } from "../../values/type-text.js";
 import { VALUE_KIND_NAMES, VALUE_KINDS } from "../../values/value-kinds.js";
 import type { SourceSite } from "../graph.js";
 import type { WorkLedger } from "./budget.js";
@@ -159,7 +160,8 @@ function levelOf(position: TypeAnnotation, work: WorkLedger | null = null): Leve
 
 /**
  * A written type's levels, each with its members' distinct types: a name, or a collection's kind with its element's
- * type, so the same type written twice is one type (`integer[] | integer[]`, `integer?[] | (integer | null)[]`).
+ * type, so the same type written twice is one type (`list[integer] | list[integer]`,
+ * `list[integer?] | list[integer | null]`).
  */
 function identified(type: TypeAnnotation, work: WorkLedger | null = null): Identified[] {
   const levels: Level[] = [];
@@ -346,10 +348,10 @@ export function repeatedCollections(
 }
 
 /**
- * V30's suggestion for its example `n`'s form, `object | string[]`: one collection of a type name beside names that are
- * no collection, `null` or its element moves the union inside it (#1104 point 3), members in written order, each once,
- * a `?` where written (`object? | string set` → `(object? | string) set`, `object | string set?` →
- * `(object | string) set?`); any other union has none, also one with `null` beside the collection.
+ * V30's suggestion for its example `n`'s form, `object | list[string]`: one collection of a type name beside names that
+ * are no collection, `null` or its element moves the union inside it (#1104 point 3), members in written order, each
+ * once, a `?` where written (`object? | set[string]` → `set[object? | string]`, `object | set[string]?` →
+ * `set[object | string]?`); any other union has none, also one with `null` beside the collection.
  */
 function suggestionFor(union: UnionType): string | null {
   const members: TypeAnnotation[] = [];
@@ -383,11 +385,9 @@ function suggestionFor(union: UnionType): string | null {
     if (named === null || (member !== whole && named.name === element.name)) return null;
     names.add(named.text);
   }
-  const inside = `(${[...names].join(" | ")})`;
-  const written =
-    collection.kind === "listType"
-      ? `${inside}[]`
-      : `${inside} ${collection.kind === "setType" ? "set" : "dict"}`;
+  const kind =
+    collection.kind === "listType" ? "list" : collection.kind === "setType" ? "set" : "dict";
+  const written = collectionTypeText(kind, [...names].join(" | "));
   return whole.kind === "optionalType" ? `${written}?` : written;
 }
 

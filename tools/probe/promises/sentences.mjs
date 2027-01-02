@@ -21,7 +21,7 @@ const KIND_WORDS = [
 ];
 /** The kinds a sentence's words name; `null` where it names none. */
 function kindsIn(words) {
-  // (a type in parentheses, `((number | string) dict)`, names no further kind)
+  // (a type in parentheses, `(dict[string, number | string])`, names no further kind)
   let rest = words.replace(/\((?:[^()]|\([^()]*\))*\)/g, " ");
   const found = new Set();
   for (const [kind, form] of KIND_WORDS) rest = rest.replace(form, () => (found.add(kind), " "));
@@ -96,8 +96,8 @@ export function promiseOf(d) {
     const [, holder] = /^the parts of (.*)$/s.exec(found[1]) ?? [];
     const into = placeIn(holder ?? found[1]);
     if (into !== null && holder !== undefined) into.parts = true;
-    // (`'xs' holds whole numbers (integer[])`: the collection stands for its elements)
-    if (into !== null && /(?:\[\]| set| dict)\)/.test(found[2])) into.path += "[]";
+    // (`'xs' holds whole numbers (list[integer])`: the collection stands for its elements)
+    if (into !== null && /(?:list|set|dict)\[[^()]*\]\)/.test(found[2])) into.path += "[]";
     // (`'xs' holds a list of whole numbers`, with no type in parentheses: a store of a list written with its elements)
     const [, elements] = /^a list of ([^()]*)$/.exec(found[2]) ?? [];
     if (into !== null && elements !== undefined) into.list = true;

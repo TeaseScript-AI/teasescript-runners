@@ -681,18 +681,18 @@ test("a class decides through its earliest member no guard of the path holds, in
       ),
     ],
     [
-      `let root: integer[] = [1]\nlet box = [null]\nif root != null {\n  box = root\n}\nbox.add("word")\nbox = root\nrepeat box[0] {}\nexit\n`,
-      record("compile-error", [["written-target", "compile-error", 84, 90, null]], []),
+      `let root: list[integer] = [1]\nlet box = [null]\nif root != null {\n  box = root\n}\nbox.add("word")\nbox = root\nrepeat box[0] {}\nexit\n`,
+      record("compile-error", [["written-target", "compile-error", 88, 94, null]], []),
     ],
     [
-      `let root: integer[] = [1]\nlet box = [null]\nbox = root\nif root != null {\n  box = root\n}\n${after}`,
+      `let root: list[integer] = [1]\nlet box = [null]\nbox = root\nif root != null {\n  box = root\n}\n${after}`,
       record(
         "compile-error",
         [
-          ["written-target", "compile-error", 95, 101, null],
-          ["integer-use", "warning-runtime-check", 110, 116, "member"],
+          ["written-target", "compile-error", 99, 105, null],
+          ["integer-use", "warning-runtime-check", 114, 120, "member"],
         ],
-        [["null-check", "box.element", "integer", false, 110, 116]],
+        [["null-check", "box.element", "integer", false, 114, 120]],
       ),
     ],
   ];

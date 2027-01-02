@@ -21,7 +21,7 @@ test("interpolation selects one list element at every evaluation", () => {
   // A written union lets one list offer text and a number.
   const template = runSource(
     [
-      'let values: (string | integer)[] = ["left", 2]',
+      'let values: list[string | integer] = ["left", 2]',
       'say "Value: ${values}"',
       'say "${values} and ${values}"',
       "exit",
@@ -34,7 +34,7 @@ test("interpolation selects one list element at every evaluation", () => {
 
   // Any element that `${...}` shows on its own may be selected.
   const scalars = runSource(
-    'let values: (boolean | duration | null)[] = [true, null, 90 seconds]\nsay "${values}, ${values}, ${values}"\nexit',
+    'let values: list[boolean | duration | null] = [true, null, 90 seconds]\nsay "${values}, ${values}, ${values}"\nexit',
     { seed: 22, draws: 3 },
   );
   assert.equal(scalars.failure, null);

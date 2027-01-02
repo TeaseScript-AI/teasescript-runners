@@ -390,7 +390,7 @@ test('V30 §25, "Only `save` creates or changes a stored value": a save of a loa
     ["list", "[1]", item("new"), item(99), open("list")],
     ["list?", "[1]", item("new"), item(99), open("list")],
     [
-      "object[]",
+      "list[object]",
       "[{amount: 3}]",
       item(five),
       item(99),

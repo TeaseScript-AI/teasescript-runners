@@ -66,9 +66,9 @@ function side(leaf, depth, nullAt, at, kind, before, block) {
       ? leaf === "1"
         ? "integer"
         : "string"
-      : `${type(layer + 1)}${nullAt === layer + 1 ? "?" : ""}[]`;
+      : `list[${type(layer + 1)}${nullAt === layer + 1 ? "?" : ""}]`;
   const plainType = (layer) =>
-    layer === depth ? (leaf === "1" ? "integer" : "string") : `${plainType(layer + 1)}[]`;
+    layer === depth ? (leaf === "1" ? "integer" : "string") : `list[${plainType(layer + 1)}]`;
   const plain = (layer) => (layer === depth ? leaf : `[${plain(layer + 1)}]`);
   const build = (layer) => {
     if (layer === depth) return leaf;
@@ -138,5 +138,5 @@ export const recorded = {
   ],
   keys: "1765-mixed-family.keys.jsonl",
   sources: 3670,
-  sha256: "447575b546fa8bede623c9d1570170a43d63b2e545e239400701d42aef29f085",
+  sha256: "bae1e4fbec88e5c67118ae876638f6c52435be56c3089013e3349d91f104e980",
 };

@@ -1,4 +1,4 @@
-let books: string[] = load("books", default: [])
+let books: list[string] = load("books", default: [])
 let answer = askChoice "Read", "Leave"
 if answer == "Read" {
   let book = books[0]

@@ -126,7 +126,7 @@ test("prefill: checks the first free button of each value it holds, and no butto
       (await asked(`let picked = askChoices ${buttons}, prefill: ${prefill}`)).line,
       line,
     );
-  const start = 'let last: string[]? = null\nlet picked = askChoices "A", "B", prefill: last';
+  const start = 'let last: list[string]? = null\nlet picked = askChoices "A", "B", prefill: last';
   assert.equal((await asked(start)).line, "✗ A, ✗ B");
   // A start can be taken back, and the last answer is the next start.
   const again = await played(
@@ -247,11 +247,11 @@ test("askChoices of texts and numbers needs a list declared with a union type, a
   const codes = (source: string) =>
     compileSource(`${source}\nexit`).diagnostics.map(({ code }) => code);
   const both = 'askChoices 1: "One", "two"';
-  const typed = await asked(`let picked: (integer | string)[] = ${both}`, [press(0), press(1)]);
+  const typed = await asked(`let picked: list[integer | string] = ${both}`, [press(0), press(1)]);
   assert.deepEqual(typed.given, listOf(1, "two"));
   assert.deepEqual(
     codes(
-      `function count(items: (integer | string)[]) { return items.length }\nsay count(${both})`,
+      `function count(items: list[integer | string]) { return items.length }\nsay count(${both})`,
     ),
     [],
   );
@@ -263,17 +263,17 @@ test("askChoices of texts and numbers needs a list declared with a union type, a
     [
       [
         "TSV044",
-        "The buttons of this askChoices return a whole number (integer) or text (string). To keep both, put the type of the list 'picked' before '=' in the declaration, as in ': (integer | string)[]', or give every button a value of one type.",
+        "The buttons of this askChoices return a whole number (integer) or text (string). To keep both, put the type of the list 'picked' before '=' in the declaration, as in ': list[integer | string]', or give every button a value of one type.",
       ],
     ],
   );
-  assert.deepEqual(codes('let picked: integer[] = askChoices "A", "B"'), ["TSV041"]);
+  assert.deepEqual(codes('let picked: list[integer] = askChoices "A", "B"'), ["TSV041"]);
   assert.deepEqual(codes('let picked: string = askChoices "A", "B"'), ["TSV041"]);
   assert.deepEqual(codes('let picked = askChoices "A", "B"\nlet n: integer = picked[0]'), [
     "TSV041",
   ]);
   const outside = await played(
-    'let names = fromJson("[1, 2]", default: null)\nlet picked: string[] = askChoices names, "B"\nexit',
+    'let names = fromJson("[1, 2]", default: null)\nlet picked: list[string] = askChoices names, "B"\nexit',
     [RUN, press(0), SUBMIT, RUN],
     { warnings: ["TSV041", "TSV041", "TSV078"] },
   );

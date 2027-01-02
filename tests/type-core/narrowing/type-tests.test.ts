@@ -49,13 +49,13 @@ test("a type test is true exactly when the value may be stored in a place of tha
     ["null", "integer?", true],
     ["5", "integer?", true],
     ['"a"', "integer | string", true],
-    ["[1, 2]", "integer[]", true],
-    ["[1, 2.5]", "integer[]", false],
-    ["[]", "integer[]", true],
-    ["mixed", "(integer | string)[]", true],
-    ["mixed", "integer[] | string[]", false],
+    ["[1, 2]", "list[integer]", true],
+    ["[1, 2.5]", "list[integer]", false],
+    ["[]", "list[integer]", true],
+    ["mixed", "list[integer | string]", true],
+    ["mixed", "list[integer] | list[string]", false],
     ["[1]", "list", true],
-    ['set["a"]', "string set", true],
+    ['set["a"]', "set[string]", true],
     ["set[1]", "set", true],
     ["{ a: 1 }", "object", true],
     ["1..3", "range", true],
@@ -64,7 +64,7 @@ test("a type test is true exactly when the value may be stored in a place of tha
   ];
   const source =
     DYNAMIC +
-    'let mixed: (integer | string)[] = [1, "a"]\n' +
+    'let mixed: list[integer | string] = [1, "a"]\n' +
     cases
       .map(
         ([value, type], index) =>
@@ -93,7 +93,7 @@ test("a type test evaluates its operand once and never changes it", () => {
         "function next {\n    count += 1\n    return count\n}",
         'let first = dynamic(next()) is integer\nsay "${first} ${count}"',
         "let items = [1, 2]",
-        'let typed = dynamic(items) is integer[]\nsay "${typed} ${items.length}"',
+        'let typed = dynamic(items) is list[integer]\nsay "${typed} ${items.length}"',
         "exit",
       ].join("\n"),
     ),
@@ -114,7 +114,7 @@ let xs = [5, 7]
 let rows = [[5]]
 let held = [[5]]
 let spent = [9]
-let none: integer[] = []
+let none: list[integer] = []
 let names = ["a"]
 let ages = dict{"a": 5}
 let box = { size: 1 }
@@ -285,7 +285,7 @@ test("a file may end in a type test only where the checker knows what every step
     // (an identity call's argument is no step of the path: it stops as anywhere)
     [same, "same(xs[i]) is integer", true],
     ["let xs = set[4]\n", "xs.random() is integer", true],
-    ["let xs: integer[] = []\n", "xs.first is null", true],
+    ["let xs: list[integer] = []\n", "xs.first is null", true],
     ["let box = { sizes: [[4]] }\n", "box.sizes.first[0] is integer", true],
     ["let box = { sizes: [[4]] }\nbox.sizes[0].clear()\n", "box.sizes[0][0] is integer", false],
     [ages, 'ages["a"] is integer', true],
@@ -357,7 +357,7 @@ test("a sum of a union narrowed to one kind compiles, and without a test is a co
   assert.deepEqual(errors(`${union}let y = x + 1\nexit`), [["TSV043", "x"]]);
   // A list's join holds its elements' union on: its later use is V30's error, never a plan (#3965).
   assert.notDeepEqual(
-    errors('let xs: (integer | string)[] = [10, "a"]\nlet ys = xs + [1]\nsay ys[1] + 1\nexit'),
+    errors('let xs: list[integer | string] = [10, "a"]\nlet ys = xs + [1]\nsay ys[1] + 1\nexit'),
     [],
   );
 });
@@ -454,14 +454,14 @@ test("a call, wait, or shared assignment cancels narrowing", () => {
   // checked again at runtime; a test in each iteration keeps it known.
   const list = "let xs: list = [1]\n";
   for (const body of [
-    'function change {\n    xs[0] = "x"\n}\nif xs is integer[] {\n    change()\n    let n: integer = xs[0]\n}',
-    'if xs is integer[] {\n    repeat 2 {\n        let n: integer = xs[0]\n        xs[0] = "x"\n    }\n}',
-    'function change {\n    (xs.add)("x")\n}\nif xs is integer[] {\n    change()\n    let n: integer = xs[1]\n}',
+    'function change {\n    xs[0] = "x"\n}\nif xs is list[integer] {\n    change()\n    let n: integer = xs[0]\n}',
+    'if xs is list[integer] {\n    repeat 2 {\n        let n: integer = xs[0]\n        xs[0] = "x"\n    }\n}',
+    'function change {\n    (xs.add)("x")\n}\nif xs is list[integer] {\n    change()\n    let n: integer = xs[1]\n}',
   ])
     assert.equal(playValid(`${list}${body}\nexit`).failure?.code, "TSR058", body);
   assert.equal(
     playValid(
-      `${list}repeat 2 {\n    if xs is integer[] {\n        let n: integer = xs[0]\n    }\n    xs[0] = "x"\n}\nexit`,
+      `${list}repeat 2 {\n    if xs is list[integer] {\n        let n: integer = xs[0]\n    }\n    xs[0] = "x"\n}\nexit`,
     ).failure,
     null,
   );
@@ -577,8 +577,8 @@ test("a loop keeps a narrowing that only code a literal rules out would end", ()
 test("a change in place keeps a null check, but not a test the change may undo", () => {
   // The check cannot be decided at compile time, so only what the change keeps is tested.
   const pick =
-    "function pick(n: integer): integer[]? {\n    if n > 0 {\n        return [1]\n    }\n    return null\n}\n";
-  const values = `${pick}let values: integer[]? = pick(1)\n`;
+    "function pick(n: integer): list[integer]? {\n    if n > 0 {\n        return [1]\n    }\n    return null\n}\n";
+  const values = `${pick}let values: list[integer]? = pick(1)\n`;
   // A timer adds to the list, which stays a list: after the wait, the check still holds.
   const added = `${values}timer async 1 s {\n    if values != null {\n        values.add(3)\n    }\n}\nif values != null {\n    wait 2 s\n    values.add(4)\n    say "${"${values.length}"}"\n}\nexit`;
   assert.deepEqual(errors(added), []);
@@ -590,7 +590,7 @@ test("a change in place keeps a null check, but not a test the change may undo",
   for (const change of ["names.add(name)", "names.clear()"])
     assert.deepEqual(
       sayTexts(
-        `let names: string[] | null = []\nfor name in ["a", "b"] {\n    ${change}\n}\nsay "${"${names.length}"}"\nexit`,
+        `let names: list[string] | null = []\nfor name in ["a", "b"] {\n    ${change}\n}\nsay "${"${names.length}"}"\nexit`,
       ),
       [change.endsWith("clear()") ? "0" : "2"],
       change,
@@ -599,7 +599,7 @@ test("a change in place keeps a null check, but not a test the change may undo",
   // timer.
   assert.deepEqual(
     sayTexts(
-      'let values: integer[] | null = [1, 2, 3]\nfor i in 0..2 {\n    values[i] = 0\n}\nsay "${values[0]}"\nexit',
+      'let values: list[integer] | null = [1, 2, 3]\nfor i in 0..2 {\n    values[i] = 0\n}\nsay "${values[0]}"\nexit',
     ),
     ["0"],
   );
@@ -615,7 +615,7 @@ test("a change in place keeps a null check, but not a test the change may undo",
     ),
     ["7"],
   );
-  const stored = `${pick}function show {\n    let values: integer[]? = pick(1)\n    timer async 1 s {\n        if values != null {\n            values[0] = 5\n        }\n    }\n    if values != null {\n        wait 2 s\n        say "${"${values[0]}"}"\n    }\n}\nshow()\nexit`;
+  const stored = `${pick}function show {\n    let values: list[integer]? = pick(1)\n    timer async 1 s {\n        if values != null {\n            values[0] = 5\n        }\n    }\n    if values != null {\n        wait 2 s\n        say "${"${values[0]}"}"\n    }\n}\nshow()\nexit`;
   const storedPlan = compileValidPlan(stored);
   const later = firstStop(storedPlan).session;
   later.observeTime(2_000);
@@ -630,7 +630,7 @@ test("a change in place keeps a null check, but not a test the change may undo",
   // An empty list is both a list of integers and a list of text, so a timer may add text to it.
   assert.deepEqual(
     errors(
-      'let items: integer[] | string[] = []\ntimer async 1 s {\n    if items is string[] {\n        items.add("x")\n    }\n}\nif items is integer[] {\n    wait 2 s\n    let n: integer = items[0]\n}\nexit',
+      'let items: list[integer] | list[string] = []\ntimer async 1 s {\n    if items is list[string] {\n        items.add("x")\n    }\n}\nif items is list[integer] {\n    wait 2 s\n    let n: integer = items[0]\n}\nexit',
     ),
     [["TSV041", "items[0]"]],
   );
@@ -685,29 +685,31 @@ test("tests on undecided places and on collections keep every value that may pas
     [["TSV041", "x"]],
   );
   // An empty list passes a test of any element type, and element unions overlap member by member.
-  assert.deepEqual(sayTexts('let xs: integer[] = []\nsay "${xs is string[]}"\nexit'), ["true"]);
+  assert.deepEqual(sayTexts('let xs: list[integer] = []\nsay "${xs is list[string]}"\nexit'), [
+    "true",
+  ]);
   assert.deepEqual(
     sayTexts(
-      'function f(xs: (integer | string)[]) {\n    say "${xs is (integer | boolean)[]}"\n}\nf([1])\nexit',
+      'function f(xs: list[integer | string]) {\n    say "${xs is list[integer | boolean]}"\n}\nf([1])\nexit',
     ),
     ["true"],
   );
-  // Every number passes `integer | number`, so an element stays a `number`, as under `is number dict` (#7105).
+  // Every number passes `integer | number`, so an element stays a `number`, as under `is dict[string, number]` (#7105).
   assert.deepEqual(
     errors(
-      'function f(d: number dict) {\n    if d is (integer | number) dict {\n        let k: integer = d["a"]\n    }\n}\nf(dict{"a": 4.0})\nexit',
+      'function f(d: dict[string, number]) {\n    if d is dict[string, integer | number] {\n        let k: integer = d["a"]\n    }\n}\nf(dict{"a": 4.0})\nexit',
     ),
     [["TSV041", 'd["a"]']],
   );
   // A test is not a first value: an empty list or set still takes its element type from the first one stored.
   for (const source of [
-    'let xs = []\nif xs is string[] {\n    say "empty"\n}\nxs.add(1)\nexit',
-    "let xs = []\nif xs is string[] {\n    xs.add(1)\n}\nexit",
-    "let xs = set[]\nif xs is string set {\n    xs.add(1)\n}\nexit",
+    'let xs = []\nif xs is list[string] {\n    say "empty"\n}\nxs.add(1)\nexit',
+    "let xs = []\nif xs is list[string] {\n    xs.add(1)\n}\nexit",
+    "let xs = set[]\nif xs is set[string] {\n    xs.add(1)\n}\nexit",
   ])
     assert.deepEqual(errors(source), [], source);
   // A first store that fits the test still decides the element type, so a later store of another type fails.
-  for (const test of ["integer[]", "(integer | string)[]"])
+  for (const test of ["list[integer]", "list[integer | string]"])
     assert.deepEqual(
       errors(`let xs = []\nif xs is ${test} {\n    xs.add(1)\n}\nxs.add("x")\nexit`),
       [["TSV041", '"x"']],
@@ -716,10 +718,10 @@ test("tests on undecided places and on collections keep every value that may pas
 });
 
 test("a write that may break a narrowed collection, and an impossible test outcome, are followed exactly", () => {
-  // An element of unknown type may not keep `xs is integer[]`, so the next read is checked again at runtime.
+  // An element of unknown type may not keep `xs is list[integer]`, so the next read is checked again at runtime.
   assert.equal(
     playValid(
-      `${DYNAMIC}let xs: list = [1]\nif xs is integer[] {\n    xs.add(dynamic("x"))\n    let n: integer = xs[1]\n}\nexit`,
+      `${DYNAMIC}let xs: list = [1]\nif xs is list[integer] {\n    xs.add(dynamic("x"))\n    let n: integer = xs[1]\n}\nexit`,
     ).failure?.code,
     "TSR058",
   );
@@ -727,20 +729,20 @@ test("a write that may break a narrowed collection, and an impossible test outco
   // test that excluded null still holds.
   assert.deepEqual(
     errors(
-      "let p: number[] = [1.5]\nif p is integer[] {\n    p.add(1.5)\n    let k: integer = p.last\n}\nexit",
+      "let p: list[number] = [1.5]\nif p is list[integer] {\n    p.add(1.5)\n    let k: integer = p.last\n}\nexit",
     ),
     [["TSV041", "p.last"]],
   );
   assert.deepEqual(
     errors(
-      "function f(items: integer[]?) {\n    if items != null {\n        items.add(2)\n        items[0] += 1\n        say items.first\n    }\n}\nexit",
+      "function f(items: list[integer]?) {\n    if items != null {\n        items.add(2)\n        items[0] += 1\n        say items.first\n    }\n}\nexit",
     ),
     [],
   );
   // A call while a store is evaluated ends the test's facts but not the variable's type, which takes the store.
   assert.deepEqual(
     errors(
-      "let p: number[] = [1]\nfunction amount {\n    p.add(2)\n    return 1.5\n}\nif p is integer[] {\n    p.add(amount())\n}\nexit",
+      "let p: list[number] = [1]\nfunction amount {\n    p.add(2)\n    return 1.5\n}\nif p is list[integer] {\n    p.add(amount())\n}\nexit",
     ),
     [],
   );
@@ -784,7 +786,7 @@ test("code that a test rules out is checked with the tested variable holding no 
   // So is the right operand of `and` or `or` that the left operand rules out (#831).
   for (const value of ["v != null and v.length > 0", "v == null or v.length > 0"])
     assert.deepEqual(
-      sayTexts(`let v: string[]? = ["a"]\nv = null\nlet t = ${value}\nsay "\${t}"\nexit`),
+      sayTexts(`let v: list[string]? = ["a"]\nv = null\nlet t = ${value}\nsay "\${t}"\nexit`),
       [value.startsWith("v !=") ? "false" : "true"],
       value,
     );
@@ -845,7 +847,7 @@ test("an assignment narrows the variable to the assigned value's type", () => {
   // What a test guarantees does not depend on a variable that widens later: a whole number stays whole there.
   for (const guard of [
     "if v is integer {\n    x = v\n}",
-    "if p is integer[] {\n    x = p.first\n}",
+    "if p is list[integer] {\n    x = p.first\n}",
   ])
     assert.deepEqual(
       errors(`let v = 0\nlet p = [v]\nlet x = 0\n${guard}\nv = 0.5\nlet k: integer = x\nexit`),
@@ -863,9 +865,9 @@ test("an assignment narrows the variable to the assigned value's type", () => {
     errors(
       `let v = 0\nlet p = [v, null]\nlet x = null\n${guard}\nv = 0.5\nif x != null {\n    let k: integer = x\n}\nexit`,
     );
-  for (const test of ["integer?[]", "(integer | null)[]"])
+  for (const test of ["list[integer?]", "list[integer | null]"])
     assert.deepEqual(nullable(`if p is ${test} {\n    x = p.first\n}`), [], test);
-  assert.deepEqual(nullable("if p is number?[] {\n    x = p.first\n}"), [["TSV041", "x"]]);
+  assert.deepEqual(nullable("if p is list[number?] {\n    x = p.first\n}"), [["TSV041", "x"]]);
   // Relaxing the narrowing of an object keeps the object, so a later read is still checked.
   assert.deepEqual(
     errors(
@@ -875,16 +877,17 @@ test("an assignment narrows the variable to the assigned value's type", () => {
   );
 });
 
-test("a type test continues after 'is', and a type inside parentheses continues before '|' or '[]'", () => {
+test("a type test continues after 'is', and a type inside parentheses or brackets continues on the next line", () => {
   const source = `function show(value: integer
-    | string[]) {
+    | list[string]) {
     let whole = value is
-        not string[]
+        not list[string]
     say "\${whole}"
 }
 let tags: (integer
-    | string
-    []) = ["a"]
+    | list[
+    string
+    ]) = ["a"]
 show(tags)
 show(2)
 exit`;
@@ -978,7 +981,7 @@ test("a comparison with a value the other side can never hold is a warning, like
   assert.deepEqual(
     diagnostics(
       [
-        "function f(i: integer, r: number, p: integer?, q: string?, l: integer[], m: string[]) {",
+        "function f(i: integer, r: number, p: integer?, q: string?, l: list[integer], m: list[string]) {",
         "  let a = i == r",
         "  let b = p == q",
         "  let c = l == m",

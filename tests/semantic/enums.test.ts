@@ -195,7 +195,7 @@ test("a property has one type in every entry, and the data the errors of any obj
       ["TSV044 1:36", "Use values of one type in both lists."],
       [
         "TSV044 2:15",
-        "To allow both, put the type before '=' in the declaration, as in ': (integer | string)[]'.",
+        "To allow both, put the type before '=' in the declaration, as in ': list[integer | string]'.",
       ],
     ],
   );

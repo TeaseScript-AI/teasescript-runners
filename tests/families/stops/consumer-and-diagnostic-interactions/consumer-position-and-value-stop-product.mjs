@@ -1,19 +1,11 @@
 // complete position/value matrix, including declarations and consumers; #1165 (`matrix.mjs`).
 const corpus = (() => {
-  // The generated stop matrix: every consumer position against every value shape, each program one
-  // case. Positions: a store into an inferred place, into a written one, a direct consumer, an argument of a single-site
-  // and of a multi-site call, a return, a condition, a selection (`.first`, `.get`). Shapes: mixed literals with a named
-  // element (list, set, dict, nested), literals with one named element (written, a union, a nullable, a decided and a
-  // copied one), a plain literal, ingress (a scalar, in a list, in an object), typed calls (fromJson
-  // and load, each with a scalar, list and object default), copies (of a written list, of an inferred one).
-  // The default-provenance axis: each typed call's default is a literal, a named variable with a written
-  // type, a named inferred variable, or a call; the literal ones keep their earlier case names.
-  // The composed-selection axis: a literal whose child is a selection of an inferred list, a place admission
-  // decides lazily (in a list, two objects deep, through a copy in a set).
-  const prefix = "let count: integer = 2\nlet base: integer[] = [1]\nlet src = [1, 2]\n";
+  // Every consumer position against every value shape, each program one case. The composed selections are literals
+  // whose child is a selection of an inferred list, a place admission decides lazily.
+  const prefix = "let count: integer = 2\nlet base: list[integer] = [1]\nlet src = [1, 2]\n";
   const values = {
     scalar: ["integer", "9"],
-    list: ["integer[]", "[1]"],
+    list: ["list[integer]", "[1]"],
     object: ["object", "{n: 1}"],
   };
   const shapes = {
@@ -59,7 +51,7 @@ const corpus = (() => {
     }
   const positions = {
     "store-inferred": (x) => `let v = ${x}\nsay v`,
-    "store-written": (x) => `let v: (integer | string)[] = [1]\nv = ${x}\nsay v`,
+    "store-written": (x) => `let v: list[integer | string] = [1]\nv = ${x}\nsay v`,
     direct: (x) => `say ${x}`,
     "argument-single": (x) => `function f(p) { say p }\nf(${x})`,
     "argument-multi": (x) => `function f(p) { say p }\nf(${x})\nf(${x})`,
@@ -101,5 +93,5 @@ export const recorded = {
     ],
   ],
   sources: 405,
-  sha256: "f933855c132c360d5b647c69c474e23e26d0d30cacd78936bd2f0536a50d4af1",
+  sha256: "5a5fed9da3498e06c20e55a268f138518d7a51ddbe7de2397afdc2abff07ef59",
 };

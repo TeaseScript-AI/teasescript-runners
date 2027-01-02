@@ -174,8 +174,8 @@ test("a known text argument a method's domain rejects is a compile error with th
     // first, the fill unread, since #2888 the route rule's error where its written type lets the null in; host data
     // unwritten is no proof of text, for `count` as for any method)
     [
-      'let xs: string[] = hostValue\nsay xs[0].padStart(5, "")\nexit\n',
-      ["warning TSV041@19", "warning TSV041@19", "error TSV043@51"],
+      'let xs: list[string] = hostValue\nsay xs[0].padStart(5, "")\nexit\n',
+      ["warning TSV041@23", "warning TSV041@23", "error TSV043@55"],
     ],
     [
       'let t: string? = hostValue\nsay t.padStart(5, "")\nexit\n',
@@ -296,28 +296,28 @@ test("an integer-only use of a written number place gives each use's own error a
   const places: readonly (readonly [before: string, read: string, errs: boolean])[] = [
     ["", "1", false],
     ["", "1.5", true],
-    ["let ps: number[] = [1]", "ps.get(0, default: 0)", true],
-    ["let ps: integer[] = [1]", "ps.get(0, default: 0)", false],
-    ["let ps: number[][] = [[1]]", "ps.get(0, default: [0])[0]", true],
-    ["let ps: number[][] = [[1]]", "ps.get(0, default: [0]).get(0, default: 0)", true],
-    ["let ps: integer[][] = [[1]]", "ps.get(0, default: [0])[0]", false],
+    ["let ps: list[number] = [1]", "ps.get(0, default: 0)", true],
+    ["let ps: list[integer] = [1]", "ps.get(0, default: 0)", false],
+    ["let ps: list[list[number]] = [[1]]", "ps.get(0, default: [0])[0]", true],
+    ["let ps: list[list[number]] = [[1]]", "ps.get(0, default: [0]).get(0, default: 0)", true],
+    ["let ps: list[list[integer]] = [[1]]", "ps.get(0, default: [0])[0]", false],
     ["function f: number {\n  return 1\n}", "f()", true],
     ["function f: integer {\n  return 1\n}", "f()", false],
-    ["function f: number[] {\n  return [1]\n}", "f().get(0, default: 0)", true],
-    ["function f: integer[] {\n  return [1]\n}", "f().get(0, default: 0)", false],
-    ["let ps: number dict = dict{a: 1}", 'ps.remove("a")', true],
-    ["let ps: integer dict = dict{a: 1}", 'ps.remove("a")', false],
-    ["let ps: number[] = [1, 2]", "ps.remove(1)", true],
-    ["let ps: number[][] = [[1], [2]]", "ps.removeFirst()[0]", true],
-    ["function f: number dict {\n  return dict{a: 1}\n}", 'f().remove("a")', true],
-    ["let ps: (number dict)? = dict{a: 1}", 'ps.remove("a")', true],
-    ["let ps: (integer dict)? = dict{a: 1}", 'ps.remove("a")', false],
-    ["let ps: number dict[] = [dict{a: 1}]", 'ps[0].remove("a")', true],
-    ["let ps: integer dict[] = [dict{a: 1}]", 'ps[0].remove("a")', false],
-    ["let ps: (number[])? = [1, 2]", "ps.removeFirst()", true],
+    ["function f: list[number] {\n  return [1]\n}", "f().get(0, default: 0)", true],
+    ["function f: list[integer] {\n  return [1]\n}", "f().get(0, default: 0)", false],
+    ["let ps: dict[string, number] = dict{a: 1}", 'ps.remove("a")', true],
+    ["let ps: dict[string, integer] = dict{a: 1}", 'ps.remove("a")', false],
+    ["let ps: list[number] = [1, 2]", "ps.remove(1)", true],
+    ["let ps: list[list[number]] = [[1], [2]]", "ps.removeFirst()[0]", true],
+    ["function f: dict[string, number] {\n  return dict{a: 1}\n}", 'f().remove("a")', true],
+    ["let ps: (dict[string, number])? = dict{a: 1}", 'ps.remove("a")', true],
+    ["let ps: (dict[string, integer])? = dict{a: 1}", 'ps.remove("a")', false],
+    ["let ps: list[dict[string, number]] = [dict{a: 1}]", 'ps[0].remove("a")', true],
+    ["let ps: list[dict[string, integer]] = [dict{a: 1}]", 'ps[0].remove("a")', false],
+    ["let ps: (list[number])? = [1, 2]", "ps.removeFirst()", true],
     ...["removeFirst()", "removeLast()", "removeAt(0)"].flatMap((removal) => [
-      ["let ps: number[] = [1, 2]", `ps.${removal}`, true] as const,
-      ["let ps: integer[] = [1, 2]", `ps.${removal}`, false] as const,
+      ["let ps: list[number] = [1, 2]", `ps.${removal}`, true] as const,
+      ["let ps: list[integer] = [1, 2]", `ps.${removal}`, false] as const,
     ]),
     ["let p: number = 1", "p", true],
     ["let p: number = 1.5", "p", true],
@@ -345,8 +345,8 @@ test("an integer-only use of a written number place gives each use's own error a
     }
   // (a receiver that may be null: its null's error and the count's stand at one site)
   for (const [before, read] of [
-    ["let ps: (number dict)?[] = [dict{a: 1}]", 'ps[0].remove("a")'],
-    ["function f: (number dict)? {\n  return dict{a: 1}\n}", 'f().remove("a")'],
+    ["let ps: list[(dict[string, number])?] = [dict{a: 1}]", 'ps[0].remove("a")'],
+    ["function f: (dict[string, number])? {\n  return dict{a: 1}\n}", 'f().remove("a")'],
   ] as const) {
     const source = `${before}\nrepeat ${read} { say "x" }\nexit\n`;
     const sites = [...new Set(errors(source).map((error) => error.split("@")[1]))].join();
@@ -356,7 +356,7 @@ test("an integer-only use of a written number place gives each use's own error a
   const removed = coreRequest([
     {
       path: "main.tease",
-      source: 'let ps: number set = set[1]\nrepeat ps.remove(1) { say "X" }\nexit\n',
+      source: 'let ps: set[number] = set[1]\nrepeat ps.remove(1) { say "X" }\nexit\n',
     },
   ]);
   assert.ok(removed !== null);
@@ -644,7 +644,7 @@ test("a for loop's iterable is an operand of the loop: an error, or a warning th
   });
   for (const source of [
     'let xs = [1, 2]\nfor n in xs {\n  say "in"\n}\nexit\n',
-    "let xs: integer[] = [1]\nfor n in xs {}\nexit\n",
+    "let xs: list[integer] = [1]\nfor n in xs {}\nexit\n",
   ])
     assert.deepEqual(sited(inBothOrders(() => candidate(source))), [], source);
 });

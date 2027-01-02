@@ -84,10 +84,10 @@ function runs(source: string, stored?: readonly (SerializableRuntimeValue | unde
 
 // an argument, a `return` and a nested literal's element: places a load lands in that declare nothing (#2923)
 const LANDINGS = [
-  'let values: number[] = [load("k", default: 0)]\nlet first = values[0]\nsay first\nexit\n',
+  'let values: list[number] = [load("k", default: 0)]\nlet first = values[0]\nsay first\nexit\n',
   'function show(value: number) {\n  say value\n}\nshow(load("k", default: 0))\nexit\n',
   'function read: number {\n  return load("k", default: 0)\n}\nsay read()\nexit\n',
-  'let xs: number[][] = [[load("k", default: 0)]]\nsay xs[0][0]\nexit\n',
+  'let xs: list[list[number]] = [[load("k", default: 0)]]\nsay xs[0][0]\nexit\n',
 ];
 
 test("6.2, \"the declared type of the variable it starts or is assigned to … or else as its default's type\": a load that only lands in a written place reads its default's type (#2923)", () => {
@@ -119,7 +119,8 @@ test("6.2: a load's default in a written place it only lands in is checked again
         [
           {
             path: "main.tease",
-            source: 'let xs: integer[][] = [[load("k", default: 1.5)]]\nsay xs[0][0]\nexit\n',
+            source:
+              'let xs: list[list[integer]] = [[load("k", default: 1.5)]]\nsay xs[0][0]\nexit\n',
           },
         ],
         {},
@@ -264,7 +265,9 @@ test('6.2, "or else as the type another load of the key declares": a load withou
   );
   // (the declared type, also where the load reads its default's field below a written `object`, which is its repair)
   assert.deepEqual(
-    storageTypes('let seed: object[] = load("seed", default: [{n: 1}])\nsay "complete"\nexit\n'),
+    storageTypes(
+      'let seed: list[object] = load("seed", default: [{n: 1}])\nsay "complete"\nexit\n',
+    ),
     [{ key: "seed", type: { kind: "list", element: { kind: "object", properties: [] } } }],
   );
 });
@@ -331,7 +334,7 @@ test('V30 §25, "a default whose type is known to hold a speaker, camera view, p
   // (a written type the value does not show: ADR 0021 6.2, "A default that is a variable with a written type, … gives
   // that written type, whatever value the variable holds at that line")
   const written =
-    "let fallback: messageHandle[] = []\nlet v = load(hostKey, default: fallback)\nexit\n";
+    "let fallback: list[messageHandle] = []\nlet v = load(hostKey, default: fallback)\nexit\n";
   assert.deepEqual(codes(written), [
     ["TSV043", written.indexOf("fallback", written.indexOf("default"))],
   ]);
@@ -380,24 +383,24 @@ test('6.2, "A default that is a variable with a written type gives that written 
       [["x"]],
     ],
     [
-      'let fallback: list[] = [[1]]\nlet n = load("k", default: fallback)[0][0]\nsay n\nexit\n',
+      'let fallback: list[list] = [[1]]\nlet n = load("k", default: fallback)[0][0]\nsay n\nexit\n',
       [list(list("a"))],
       [["a"]],
     ],
     // an `object` in an element keeps its stored fields; one it lacks that the default's first element has is that
     // element's (ADR 0021 rule 6.5, #5087)
     [
-      'let fallback: object[] = [{amount: 3}]\nlet n = load("k", default: fallback)[0].amount\nsay n\nexit\n',
+      'let fallback: list[object] = [{amount: 3}]\nlet n = load("k", default: fallback)[0].amount\nsay n\nexit\n',
       [list(five), list(object({ other: 1 }))],
       [["five"], ["TSW016", "3"]],
     ],
     [
-      'let fallback: object dict = dict{"a": {amount: 3}}\nlet n = load("k", default: fallback)["a"].amount\nsay n\nexit\n',
+      'let fallback: dict[string, object] = dict{"a": {amount: 3}}\nlet n = load("k", default: fallback)["a"].amount\nsay n\nexit\n',
       [{ kind: "dict", entries: [{ key: "a", value: five }] }],
       [["five"]],
     ],
     [
-      'let fallback: object[][] = [[{amount: 3}]]\nlet n = load("k", default: fallback)[0][0].amount\nsay n\nexit\n',
+      'let fallback: list[list[object]] = [[{amount: 3}]]\nlet n = load("k", default: fallback)[0][0].amount\nsay n\nexit\n',
       [list(list(five))],
       [["five"]],
     ],
@@ -409,7 +412,7 @@ test('6.2, "A default that is a variable with a written type gives that written 
       [["TSW016", "3"]],
     ],
     [
-      'let fallback: number[] = [1]\nlet n = load("k", default: fallback)[0]\nsay n\nexit\n',
+      'let fallback: list[number] = [1]\nlet n = load("k", default: fallback)[0]\nsay n\nexit\n',
       [list("x"), list(2.5)],
       [["TSW016", "1"], ["2.5"]],
     ],
@@ -423,10 +426,14 @@ test('6.2, "A default that is a variable with a written type gives that written 
   const parsed: readonly (readonly [string, string, readonly string[]])[] = [
     ["list = [1]", '"[\\"new\\"]"', ["[0]", "new"]],
     ['dict = dict{"a": 1}', '"{\\"a\\": \\"new\\"}"', ['["a"]', "new"]],
-    ["list[] = [[1]]", '"[[\\"new\\"]]"', ["[0][0]", "new"]],
-    ["object[] = [{amount: 3}]", '"[{\\"amount\\": \\"new\\"}]"', ["[0].amount", "TSW020", "3"]],
+    ["list[list] = [[1]]", '"[[\\"new\\"]]"', ["[0][0]", "new"]],
     [
-      'object dict = dict{"a": {amount: 3}}',
+      "list[object] = [{amount: 3}]",
+      '"[{\\"amount\\": \\"new\\"}]"',
+      ["[0].amount", "TSW020", "3"],
+    ],
+    [
+      'dict[string, object] = dict{"a": {amount: 3}}',
       '"{\\"a\\": {\\"amount\\": \\"new\\"}}"',
       ['["a"].amount', "TSW020", "3"],
     ],
@@ -468,11 +475,11 @@ test("6.2 and V30 §11: a load of a declared key into a copy of a written type o
     ),
     ["TSW016@4:10", "TSR009@2:10"],
   );
-  // (below the root: `b` copies `a`'s `integer[]`, the type `declared` gives the key; a stored `[2.5]` fits neither
+  // (below the root: `b` copies `a`'s `list[integer]`, the type `declared` gives the key; a stored `[2.5]` fits neither
   // load, TSW016 at each, and `b`'s load gives its default)
   assert.deepEqual(
     runs(
-      'let declared: integer[] = load "k", default: []\nlet a: integer[] = [0]\nlet b = a\nb = load("k", default: [1])\nsay "${b[0]}"\nexit\n',
+      'let declared: list[integer] = load "k", default: []\nlet a: list[integer] = [0]\nlet b = a\nb = load("k", default: [1])\nsay "${b[0]}"\nexit\n',
       [createSerializableList([7]), createSerializableList([2.5])],
     ),
     [["7"], ["TSW016", "TSW016", "1"]],
@@ -486,7 +493,7 @@ test("6.2 and 6.5 with V30 §16: an add whose argument is one load reads it by i
     ['"k"', [["x"], ["TSW016", "fallback"], ["fallback"]]],
     ["key", [["x"], ["TSR058"], ["fallback"]]],
   ] as const) {
-    const source = `let key = "k"\nlet texts: string[] = []\ntexts.add(load(${key}, default: "fallback"))\nsay texts[0]\nexit\n`;
+    const source = `let key = "k"\nlet texts: list[string] = []\ntexts.add(load(${key}, default: "fallback"))\nsay texts[0]\nexit\n`;
     assert.deepEqual(runs(source, ["x", 2, undefined]), ran, key);
   }
 });

@@ -222,7 +222,7 @@ test("the view's work grows with the program, at three sizes (#2493)", () => {
 test("the result read back onto the source charges a unit per node it translates (#2493)", () => {
   const request = coreRequest(
     main(
-      `${PASS}let xs: (integer | string)[] = [1, "s"]\nlet w: integer = pass(xs[1])\nrepeat pass(xs[1]) {}\nexit`,
+      `${PASS}let xs: list[integer | string] = [1, "s"]\nlet w: integer = pass(xs[1])\nrepeat pass(xs[1]) {}\nexit`,
     ),
   )!;
   const view = identityView(request);
@@ -256,7 +256,7 @@ test("a request analysed twice makes its view again in the second run, with the 
   // (no view outlives its run: each analysis of the source makes its own, and only the view's own request names it)
   const request = coreRequest(
     main(
-      `${PASS}let xs: (integer | string)[] = [1, "s"]\nlet w: integer = pass(xs[1])\nrepeat pass(xs[1]) {}\nexit`,
+      `${PASS}let xs: list[integer | string] = [1, "s"]\nlet w: integer = pass(xs[1])\nrepeat pass(xs[1]) {}\nexit`,
     ),
   )!;
   const runs = [0, 1].map(() => {

@@ -7,7 +7,7 @@ syntax:
 
 ```tease
 let values = set[1, 2, 2, 3]
-let names: string set = set[]
+let names: set[string] = set[]
 ```
 
 `set[...]` is a collection literal. A set contains each value at most once,

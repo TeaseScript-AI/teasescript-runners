@@ -33,22 +33,22 @@ export const cases = Object.entries({
     'let items = [2, 3]\nlet value = items[0] otherwise hostValue\nsay value\nsay "AFTER"\nexit\n',
   // a settled contract and its copy/projection variants: a settled contract reached through copies, a field, a chain
   writtenCopy:
-    'let items: integer[] = [2, 3]\nlet alias = items\nsay alias.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
+    'let items: list[integer] = [2, 3]\nlet alias = items\nsay alias.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
   copyChain:
-    'let items: integer[] = [2, 3]\nlet a = items\nlet b = a\nsay b.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
+    'let items: list[integer] = [2, 3]\nlet a = items\nlet b = a\nsay b.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
   fieldCopy:
-    'let items: integer[] = [2, 3]\nlet box = {xs: items}\nsay box.xs.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
+    'let items: list[integer] = [2, 3]\nlet box = {xs: items}\nsay box.xs.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
   inferredCopy:
     'let items = [2, 3]\nlet alias = items\nsay alias.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
   nullableCopy:
     'let base: integer? = null\nlet copy = base\nlet v = copy otherwise hostValue\nsay v\nsay "AFTER"\nexit\n',
   nullableListCopy:
-    'let base: integer[]? = hostValue\nlet copy = base\nsay copy.length\nsay "AFTER"\nexit\n',
+    'let base: list[integer]? = hostValue\nlet copy = base\nsay copy.length\nsay "AFTER"\nexit\n',
   // a fixed need read from a domain (S3 revision 15): a copied written list that may be empty, its selection
   emptyCopy:
-    'let grow: boolean = hostValue\nlet a: integer[] = []\nif grow { a.add(2) }\nlet b = a\nsay b.first\nsay "AFTER"\nexit\n',
+    'let grow: boolean = hostValue\nlet a: list[integer] = []\nif grow { a.add(2) }\nlet b = a\nsay b.first\nsay "AFTER"\nexit\n',
   aWritten:
-    'let items: integer[] = [2, 3]\nsay items.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
+    'let items: list[integer] = [2, 3]\nsay items.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
   aInferred:
     'let items = [2, 3]\nsay items.get(hostOther, default: hostValue)\nsay "AFTER"\nexit\n',
   aError:
@@ -64,7 +64,7 @@ export const cases = Object.entries({
   // a property store's guard, and the guard beside a default a stop marks
   astraGuard: 'let vessel = hostValue\nvessel.amount = 4\nsay "AFTER"\nexit\n',
   astraMask:
-    'let nums: number?[] = [null,1.25]\nlet pack={nums:nums}\nlet twin=pack\nsay twin.nums.get(4, default:hostValue)\nlet vessel=hostOther\nvessel.amount=4\nsay "AFTER"\nexit\n',
+    'let nums: list[number?] = [null,1.25]\nlet pack={nums:nums}\nlet twin=pack\nsay twin.nums.get(4, default:hostValue)\nlet vessel=hostOther\nvessel.amount=4\nsay "AFTER"\nexit\n',
   // C5's record at the literal the receiver copies
   astraAbsent: "let original = {kept:1}\nlet mirror = original\nmirror.absent = hostValue\nexit\n",
   // a host global the script writes; its reads' ingress is structural
@@ -93,5 +93,5 @@ export const recorded = {
     ],
   ],
   sources: 38,
-  sha256: "29962c96f3e3b4f8c58070a079b443e33fb613b3cd3c87126181200e2812bd64",
+  sha256: "1232e5d53af2f94f141e78f344f8bdd7e5da56a18db710c49806cca19d05cdc2",
 };

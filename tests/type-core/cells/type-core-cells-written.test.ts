@@ -13,7 +13,7 @@ test("a written type an operation carries decides only where the operation's val
   const programs: readonly (readonly [string, string])[] = [
     [
       "a written list as a dead default",
-      "let typed: integer[] = [1]\nlet xs = [[hostValue]].get(0, default: typed)",
+      "let typed: list[integer] = [1]\nlet xs = [[hostValue]].get(0, default: typed)",
     ],
     [
       "a written whole number in a dead default",
@@ -21,7 +21,7 @@ test("a written type an operation carries decides only where the operation's val
     ],
     [
       "a written list as a dead fallback",
-      "let typed: integer[] = [1]\nlet xs = [hostValue] otherwise typed",
+      "let typed: list[integer] = [1]\nlet xs = [hostValue] otherwise typed",
     ],
   ];
   const differing: string[] = [];
@@ -46,17 +46,17 @@ test("a written copy decides through operations only where its read runs, with i
   const programs: readonly (readonly [string, string, string])[] = [
     [
       "a dead fallback under a get",
-      "let typed: integer[] = [1]\nlet xs = [[hostValue] otherwise typed, [1]].get(0, default: [])\nxs.add(2.5)\nexit",
+      "let typed: list[integer] = [1]\nlet xs = [[hostValue] otherwise typed, [1]].get(0, default: [])\nxs.add(2.5)\nexit",
       "warning-runtime-check",
     ],
     [
       "a dead default under a get",
-      "let typed: integer[] = [1]\nlet xs = [[[hostValue]].get(0, default: typed), [1]].get(0, default: [])\nxs.add(2.5)\nexit",
+      "let typed: list[integer] = [1]\nlet xs = [[[hostValue]].get(0, default: typed), [1]].get(0, default: [])\nxs.add(2.5)\nexit",
       "warning-runtime-check",
     ],
     [
       "a selected written union",
-      'let typed: (integer | string)[] = [1]\nlet xs = [typed].get(0, default: [])\nxs.add("good")\nexit',
+      'let typed: list[integer | string] = [1]\nlet xs = [typed].get(0, default: [])\nxs.add("good")\nexit',
       "valid",
     ],
   ];
@@ -83,23 +83,23 @@ test("a written copy carried through a projection or an operation keeps its writ
   const programs: readonly (readonly [string, string, string])[] = [
     [
       "an unselected receiver element",
-      'let typed: integer[] = [1]\nlet xs = [typed].get(2, default: [])\nxs.add("good")\nexit',
+      'let typed: list[integer] = [1]\nlet xs = [typed].get(2, default: [])\nxs.add("good")\nexit',
       "valid",
     ],
     [
       "a selected union through otherwise",
-      'let typed: (integer | string)[] = [1]\nlet xs = typed otherwise []\nxs.add("good")\nexit',
+      'let typed: list[integer | string] = [1]\nlet xs = typed otherwise []\nxs.add("good")\nexit',
       // (#1072, V30 §18: `typed` is never null, so its fallback is never used)
       "warning",
     ],
     [
       "a selected union through a projection",
-      'let typed: (integer | string)[] = [1]\nlet xs = (null otherwise {v: typed}).v\nxs.add("good")\nexit',
+      'let typed: list[integer | string] = [1]\nlet xs = (null otherwise {v: typed}).v\nxs.add("good")\nexit',
       "valid",
     ],
     [
       "a projected written integer list",
-      'let typed: integer[] = [1]\nlet xs = [typed][0]\nxs = ["s"]\nexit',
+      'let typed: list[integer] = [1]\nlet xs = [typed][0]\nxs = ["s"]\nexit',
       "compile-error",
     ],
   ];
@@ -124,14 +124,14 @@ test("a written operand its operation does not give decides nothing, whether its
   // per shape (a parameter, a captured binding, a record's field, a default's default, an `otherwise` fallback; an add or
   // a whole store) the operation gives the written operand (index 0: the copy decides, the text is the error at "ok") or
   // another one only (index 3: the empty value decides nothing, the text decides)
-  const fill = (copy: string, store: string, typed = "typed: integer[]"): string =>
+  const fill = (copy: string, store: string, typed = "typed: list[integer]"): string =>
     `function fill(${typed}) {\n  let xs = ${copy}\n  ${store}\n}\nfill([4])\nfill([6])\nexit`;
   const shapes: readonly (readonly [string, (index: number, store: string) => string])[] = [
     ["a parameter", (index, store) => fill(`[typed].get(${index}, default: [])`, store)],
     [
       "a captured binding",
       (index, store) =>
-        `let typed: integer[] = [4]\nfunction fill {\n  let xs = [typed].get(${index}, default: [])\n  ${store}\n}\nfill()\nexit`,
+        `let typed: list[integer] = [4]\nfunction fill {\n  let xs = [typed].get(${index}, default: [])\n  ${store}\n}\nfill()\nexit`,
     ],
     [
       "a record's field",
@@ -150,12 +150,12 @@ test("a written operand its operation does not give decides nothing, whether its
     [
       "an `otherwise` operand",
       (index, store) =>
-        `let typed: integer[]? = ${index === 0 ? "[1]" : "null"}\nlet xs = typed otherwise []\n${store}\nexit`,
+        `let typed: list[integer]? = ${index === 0 ? "[1]" : "null"}\nlet xs = typed otherwise []\n${store}\nexit`,
     ],
     [
       "an `otherwise` operand's projection",
       (index, store) =>
-        `let typed: integer[]? = ${index === 0 ? "[1]" : "null"}\nlet xs = [typed][0] otherwise []\n${store}\nexit`,
+        `let typed: list[integer]? = ${index === 0 ? "[1]" : "null"}\nlet xs = [typed][0] otherwise []\n${store}\nexit`,
     ],
   ];
   const programs: (readonly [string, string, boolean])[] = [];
@@ -193,9 +193,10 @@ test("a written operand its operation does not give decides nothing, whether its
 });
 
 test("a projection of a written binding keeps its written type at the projected path, through the carriers that select it (A4, F12)", () => {
-  // per expression over a written `integer[][]` (text then the error; a fraction would widen the copy, V30 §12) and
-  // `(integer | string)[][]` (text then fits): a direct projection, a carrier's selected receiver or default, a copy of
-  // the elements, a removal; a nested `.first` on a copy of the elements may still warn that it is empty (C6), never err
+  // per expression over a written `list[list[integer]]` (text then the error; a fraction would widen the copy, V30 §12)
+  // and `list[list[integer | string]]` (text then fits): a direct projection, a carrier's selected receiver or default,
+  // a copy of the elements, a removal; a nested `.first` on a copy of the elements may still warn that it is empty
+  // (C6), never err
   const expressions = [
     "typed[0]",
     "typed.first",
@@ -212,18 +213,18 @@ test("a projection of a written binding keeps its written type at the projected 
   for (const expression of expressions) {
     programs.push([
       `${expression}, integer`,
-      `let typed: integer[][] = [[1]]\nlet xs = ${expression}\nxs = ["bad"]\nexit`,
+      `let typed: list[list[integer]] = [[1]]\nlet xs = ${expression}\nxs = ["bad"]\nexit`,
       true,
     ]);
     programs.push([
       `${expression}, union`,
-      `let typed: (integer | string)[][] = [[1]]\nlet xs = ${expression}\nxs = ["later"]\nexit`,
+      `let typed: list[list[integer | string]] = [[1]]\nlet xs = ${expression}\nxs = ["later"]\nexit`,
       false,
     ]);
   }
   programs.push([
     "an element of a written list",
-    'let typed: integer[] = [1]\nlet n = typed[0]\nn = "bad"\nexit',
+    'let typed: list[integer] = [1]\nlet n = typed[0]\nn = "bad"\nexit',
     true,
   ]);
   const differing: string[] = [];
@@ -295,45 +296,57 @@ test("an operation the receiver's or the key's decision leaves opaque or externa
   const programs: readonly (readonly [string, string, boolean])[] = [
     [
       "a computed key's load",
-      'let typed: integer[] = [1]\nlet key = "k"\nlet xs = load(key, default: typed)\nxs = [2.5]',
+      'let typed: list[integer] = [1]\nlet key = "k"\nlet xs = load(key, default: typed)\nxs = [2.5]',
       false,
     ],
     [
       "a literal key's load",
-      'let typed: integer[] = [1]\nlet xs = load("k", default: typed)\nxs = ["bad"]',
+      'let typed: list[integer] = [1]\nlet xs = load("k", default: typed)\nxs = ["bad"]',
       true,
     ],
-    ["an index", "let typed: integer[][] | speaker = [[1]]\nlet xs = typed[0]\nxs = [2.5]", false],
+    [
+      "an index",
+      "let typed: list[list[integer]] | speaker = [[1]]\nlet xs = typed[0]\nxs = [2.5]",
+      false,
+    ],
     [
       "a first",
-      "let typed: integer[][] | speaker = [[1]]\nlet xs = typed.first\nxs = [2.5]",
+      "let typed: list[list[integer]] | speaker = [[1]]\nlet xs = typed.first\nxs = [2.5]",
       false,
     ],
     [
       "a dict's values",
-      "let typed: (integer[] dict) | speaker = dict{a: [1]}\nlet xs = typed.values[0]\nxs = [2.5]",
+      "let typed: (dict[string, list[integer]]) | speaker = dict{a: [1]}\nlet xs = typed.values[0]\nxs = [2.5]",
       false,
     ],
     [
       "a removal",
-      "let typed: integer[][] | speaker = [[1]]\nlet xs = typed.removeAt(0)\nxs = [2.5]",
+      "let typed: list[list[integer]] | speaker = [[1]]\nlet xs = typed.removeAt(0)\nxs = [2.5]",
       false,
     ],
-    ["a copy", "let typed: integer[] | speaker = [1]\nlet xs = typed.toList()\nxs = [2.5]", false],
+    [
+      "a copy",
+      "let typed: list[integer] | speaker = [1]\nlet xs = typed.toList()\nxs = [2.5]",
+      false,
+    ],
     [
       "a get's receiver",
-      "let typed: integer[][] | speaker = [[1]]\nlet xs = typed.get(0, default: [])\nxs = [2.5]",
+      "let typed: list[list[integer]] | speaker = [[1]]\nlet xs = typed.get(0, default: [])\nxs = [2.5]",
       false,
     ],
     [
       "a get's default",
-      'speaker vera { length: 2 }\nlet typed: integer[] = [1]\nlet pool: dict = dict{a: [[1]], b: vera}\nlet holder = pool.get("a", default: vera)\nlet xs = holder.get(0, default: typed)\nxs = [2.5]',
+      'speaker vera { length: 2 }\nlet typed: list[integer] = [1]\nlet pool: dict = dict{a: [[1]], b: vera}\nlet holder = pool.get("a", default: vera)\nlet xs = holder.get(0, default: typed)\nxs = [2.5]',
       false,
     ],
-    ["a take", 'let typed: integer[] | speaker = [1]\nlet xs = typed.take(1)\nxs.add("ok")', false],
+    [
+      "a take",
+      'let typed: list[integer] | speaker = [1]\nlet xs = typed.take(1)\nxs.add("ok")',
+      false,
+    ],
     [
       "a speaker's get",
-      "speaker vera { length: 2 }\nlet typed: integer[] = [1]\nlet xs = vera.get(0, default: typed)\nxs = [2.5]",
+      "speaker vera { length: 2 }\nlet typed: list[integer] = [1]\nlet xs = vera.get(0, default: typed)\nxs = [2.5]",
       false,
     ],
     [
@@ -343,7 +356,7 @@ test("an operation the receiver's or the key's decision leaves opaque or externa
     ],
     [
       "a list's get",
-      'let typed: integer[][] = [[1]]\nlet xs = typed.get(0, default: [])\nxs = ["bad"]',
+      'let typed: list[list[integer]] = [[1]]\nlet xs = typed.get(0, default: [])\nxs = ["bad"]',
       true,
     ],
   ];

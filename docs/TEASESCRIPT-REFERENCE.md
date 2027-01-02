@@ -217,27 +217,28 @@ say "You have ${score} points."
 
 **Syntax:** `string` `boolean` `integer` `number` `date` `time` `datetime` `absoluteDateTime` `duration`
 `calendarDuration` `angle` `regex` `list` `set` `dict` `object` `range` `speaker` `timer` `media` `messageHandle`
-`script` · `T[]` `T set` `T dict` `T?` `A | B` `(A | B)[]`
+`script` · `list[T]` `set[T]` `dict[string, T]` `T?` `A | B` `list[A | B]`
 
 - **Gives:** a checked variable, parameter or result; `T?` means `T | null`. Values the compiler cannot know, such as
   loaded data or JSON, are checked at runtime when stored.
-- **Fails:** unknown type names; another type; an operation that not every type in a union supports (test with `is`
-  first); a whole list, set or dict beside `object` or a program-control type (`object | string[]`).
+- **Fails:** unknown type names; another type; the earlier spelling `T[]`, `T set` and `T dict`, whose error writes the
+  type anew; a key type other than `string` in a `dict`; an operation that not every type in a union supports (test with
+  `is` first); a whole list, set or dict beside `object` or a program-control type (`object | list[string]`).
 - **Status:** Implemented. A union may hold a whole list, set or dict beside a scalar or another whole collection
-  (`integer | integer[]`); the type checker takes one only as a `let`'s or a result's own type, of two distinct members
-  beside `null`, and refuses the rest yet: collections of different element types, a bare one's being its own (#5868); a
-  dict's value union of several types besides `null` that holds a whole collection, and a collection whose elements at
-  any depth hold several types (`boolean | (integer | string) dict`, #5758); a dict with a value union of several types
-  inside a written union with `null` (#5684); and `number` beside a collection, one in a timer's or a permanent button's
-  block, and the other positions and widths (#3965). Not built: an operation that only some types of a union support
-  fails where a choice of the player brings another type, and warns where the compiler cannot tell (#7927) ·
-  [§13](specifications/accepted-syntaxes-v30.md#13-explicit-types), [ADR 0029](decisions/0029-collection-types.md)
-  decision 1. Not built: `list[T]`, `set[T]` and `dict[K, V]`, which replace `T[]`, `T set` and `T dict` (#4762)
+  (`integer | list[integer]`); the type checker takes one only as a `let`'s or a result's own type, of two distinct
+  members beside `null`, and refuses the rest yet: collections of different element types, a bare one's being its own
+  (#5868); a dict's value union of several types besides `null` that holds a whole collection, and a collection whose
+  elements at any depth hold several types (`boolean | dict[string, integer | string]`, #5758); a dict with a value
+  union of several types inside a written union with `null` (#5684); and `number` beside a collection, one in a timer's
+  or a permanent button's block, and the other positions and widths (#3965). Not built: an operation that only some
+  types of a union support fails where a choice of the player brings another type, and warns where the compiler cannot
+  tell (#7927) · [§13](specifications/accepted-syntaxes-v30.md#13-explicit-types), [ADR
+  0029](decisions/0029-collection-types.md) decisions 1 and 2. Not built: dict keys of other types (#4762)
 
 ```tease
-let values: (integer | string)[] = [1, "two"]
-let lookup: integer dict = dict{ "a": 1 }
-let maybe: integer[]? = null
+let values: list[integer | string] = [1, "two"]
+let lookup: dict[string, integer] = dict{ "a": 1 }
+let maybe: list[integer]? = null
 ```
 
 ### Shapes: `{ name: T }`, `shape` (not built)
@@ -566,8 +567,8 @@ exit
 `findImages(where: q, all: list, none: list, any: list)` · `showImage tagged q` · `takePhoto(tags: ["name: 3"])`; a
 query `q` is `"name"` or `"name" >= value`, joined with `and`, `or`, `not`
 
-- **Gives:** a random matching file or image; `findScripts` a `script[]` and `findImages` a `string[]`, maybe empty.
-  Image tags come from XMP keywords and tagged photos.
+- **Gives:** a random matching file or image; `findScripts` a `list[script]` and `findImages` a `list[string]`, maybe
+  empty. Image tags come from XMP keywords and tagged photos.
   A `showImage tagged` that finds no image clears the Stage, and the script goes on; one that provably matches no
   image gives a compile warning.
 - **Lasting IDs:** a tag may have one behind its name at every use, as in `"punishment~a7k2p" > 3`, and then is found by it,
@@ -580,7 +581,7 @@ query `q` is `"name"` or `"name" >= value`, joined with `and`, `or`, `not`
   it runs (#2720) · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
 
 ```tease
-let pool: script[] = findScripts(where: "punishment" > 3)
+let pool: list[script] = findScripts(where: "punishment" > 3)
 let photos = findImages(where: "bedroom", none: ["outdoor"])
 ```
 
@@ -733,7 +734,7 @@ say as player "Ready."
 - **Gives:** a term's own value; else, when `gender` is `"male"` or `"female"`, that half of its name (`heShe`:
   `"he"` or `"she"`). `"nonbinary"` gives `heShe` "they", `himHer` "them", `hisHer` "their" and `himselfHerself`
   "themself", and no other term a word. "They" takes "are", also for one person: `"${s.heShe} is waiting"` goes wrong,
-  `"${s.heShe} waited"` and `"${s.hisHer} room"` go right. Name lists are `string[]`; `"${s.petNames}"` picks one at
+  `"${s.heShe} waited"` and `"${s.hisHer} room"` go right. Name lists are `list[string]`; `"${s.petNames}"` picks one at
   random.
 - **Fails:** a term with no value and no gender default. A term must be text, and a name list a list of text: another
   value, `null` included, fails where it is set or stored, and so does an element added to a name list that is not text.
@@ -1085,7 +1086,7 @@ say not 5 == 3 and (true or false) // true
 ### Ranges: `a..b`, `a..=b`
 
 - **Takes:** numbers; `for`, `randomInteger`, `toList` and waits need whole numbers.
-- **Gives:** a `range`; `..=` includes the end. A reversed range is empty. `(range).toList()` gives an `integer[]`.
+- **Gives:** a `range`; `..=` includes the end. A reversed range is empty. `(range).toList()` gives a `list[integer]`.
 - **Fails:** chained ranges; fractions where whole numbers are needed.
 - **Status:** Implemented · [§6](specifications/accepted-syntaxes-v30.md#6-range-semantics)
 
@@ -1225,7 +1226,7 @@ say text.indexOf("x") otherwise -1 // -1
 `.trimStart()` `.trimEnd()` · `.uppercase()` `.lowercase()` `.uppercaseFirst()` · `.reverse()` · `.repeat(n)` ·
 `.padStart(length, fill)` `.padEnd(length, fill)`
 
-- **Gives:** a new `string`; text never changes in place. `end` is optional and excluded. `split` gives a `string[]`
+- **Gives:** a new `string`; text never changes in place. `end` is optional and excluded. `split` gives a `list[string]`
   that keeps empty parts; `replace` replaces every occurrence.
 - **Fails:** positions out of range; an empty search text or fill.
 - **Status:** Implemented · [text operations](specifications/accepted-syntaxes-v30.md#text-operations)
@@ -1258,7 +1259,7 @@ let typed = toRegex("\\d+", default: null)
 `.lastIndexOf(re)` `.count(re)` · `.split(re)` · `.replace(re, replacement)`
 
 - **Takes:** in a replacement, `$0` is the match, `$1` a group, `$<name>` a named group, `$$` a dollar.
-- **Gives:** `matches` tests the whole text; `find` gives the first match or `null`; `findAll` a `string[]`;
+- **Gives:** `matches` tests the whole text; `find` gives the first match or `null`; `findAll` a `list[string]`;
   `capture` the match and its groups, or `null`.
 - **Fails:** a missing group in a replacement; a search over the work limit (runtime).
 - **Status:** Implemented · [regexes](specifications/accepted-syntaxes-v30.md#regexes)
@@ -1340,7 +1341,7 @@ say original.items // [1, 2]
 
 ### Lists: `[a, b]`
 
-**Syntax:** `[a, b]` · `T[]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random()`
+**Syntax:** `[a, b]` · `list[T]` · `items[i]` · `items[i] = value` · `.length` `.first` `.last` `.random()`
 
 - **Takes:** one element type or a declared union; a zero-based `integer` index.
 - **Gives:** an ordered list (at most 1,000,000 elements). Write `items.last`, not `items[items.length - 1]`.
@@ -1404,7 +1405,7 @@ say deck.take(2).join(" / ")
 
 ### Sets: `set[a, b]`
 
-**Syntax:** `set[a, b]` · `T set` · `.length` `.first` `.last` `.random()` · `.add(v)` `.remove(v)` `.clear()`
+**Syntax:** `set[a, b]` · `set[T]` · `.length` `.first` `.last` `.random()` · `.add(v)` `.remove(v)` `.clear()`
 `.contains(v)` `.toList()` · `.union(c)` `.intersection(c)` `.difference(c)`
 
 - **Gives:** a set without duplicates (by `==`) in insertion order; `==` between sets ignores order. `union`,
@@ -1420,8 +1421,8 @@ say names.union(["Di"]).toList()
 
 ### Dicts: `dict{ key: value }`
 
-**Syntax:** `dict{ name: v, "any key": v, [expression]: v }` · `T dict` · `d[key]` · `d[key] = v` · `.contains(k)`
-`.remove(k)` `.clear()` `.get(k, default: v)` · `.length` `.keys` `.values` · `for key, value in d`
+**Syntax:** `dict{ name: v, "any key": v, [expression]: v }` · `dict[string, T]` · `d[key]` · `d[key] = v` ·
+`.contains(k)` `.remove(k)` `.clear()` `.get(k, default: v)` · `.length` `.keys` `.values` · `for key, value in d`
 
 - **Takes:** text keys; one value type or a declared union.
 - **Gives:** a table in insertion order. `remove` returns the value; loops visit a snapshot. Equal computed keys
@@ -1635,13 +1636,13 @@ if lastVersion < "2.0.0" {
 - **Fails:** calendar durations, ranges, scripts, regexes and handles in JSON.
 - **Status:** Implemented. Not built: contents that the script does not name stay unknown, also after a store, so a use
   without `is` still warns then (#7927); of JSON that is wrong only in part, only that part is lost or replaced, while a
-  written type with `default: null` stays all or nothing, and a list that fits neither side of `integer[] | string[]`
-  gives the whole default (#9359) ·
+  written type with `default: null` stays all or nothing, and a list that fits neither side of
+  `list[integer] | list[string]` gives the whole default (#9359) ·
   [JSON](specifications/accepted-syntaxes-v30.md#json-and-base64)
 
 ```tease
 let text = toJson({ rounds: 3 })
-let tasks: string[] = fromJson("[\"stand\"]", default: [])
+let tasks: list[string] = fromJson("[\"stand\"]", default: [])
 ```
 
 ### Hashes and encryption

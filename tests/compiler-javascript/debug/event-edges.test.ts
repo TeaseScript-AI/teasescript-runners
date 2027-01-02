@@ -238,7 +238,7 @@ const NONE: readonly { readonly name: string; readonly files: Files }[] = [
   {
     name: "a call with a dict's remove() as its argument",
     files:
-      'function f(x: integer): integer { return x }\nlet d: integer dict = dict{ a: 1 }\nlet answer = f(d.remove("a"))\nsay answer, instant\nexit',
+      'function f(x: integer): integer { return x }\nlet d: dict[string, integer] = dict{ a: 1 }\nlet answer = f(d.remove("a"))\nsay answer, instant\nexit',
   },
   {
     name: "quiet methods in a call and its return",

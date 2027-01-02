@@ -2,7 +2,7 @@
 export const cases = (() => {
   const cases = {
     B1: 'let n = 1\nn = "wrong"\nsay "AFTER"\nexit\n',
-    B2: 'let base: integer[]? = hostValue\nlet copy = base\nsay copy.length\nsay "AFTER"\nexit\n',
+    B2: 'let base: list[integer]? = hostValue\nlet copy = base\nsay copy.length\nsay "AFTER"\nexit\n',
     B3: 'let flag: boolean = hostValue\nlet room = {n: 1}\nroom = {n: 1}\nif flag { room = {other: 0} }\nsay room.n\nsay room.n\nsay "DONE"\nexit\n',
   };
   return Object.entries(cases);
@@ -21,5 +21,5 @@ export const recorded = {
     ],
   ],
   sources: 3,
-  sha256: "748b644dd3167b1e4e4a85a91a20341e525b7751a2ad199c4e6058948f3463e2",
+  sha256: "605a89890bcbc3c520a9fbb529d591ac576d1132c1936e366ffae9fa5bc0ba8e",
 };

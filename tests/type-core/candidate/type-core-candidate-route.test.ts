@@ -36,7 +36,11 @@ test("a program outside the slice throws at its first construct outside it", () 
     // an expression outside the slice
     [`let total = 0\nlet c = ${refusedExpression()}\nexit\n`, 22],
     // a written list type as deep as the facts' walk (256 levels); an inferred one is the value depth's `TSC012`
-    [`let a: integer${"[]".repeat(256)} = []\nexit\n`, 7],
+    // (refused at its innermost list)
+    [
+      `let a: ${"list[".repeat(256)}integer${"]".repeat(256)} = []\nexit\n`,
+      7 + 255 * "list[".length,
+    ],
   ] as const) {
     assert.throws(
       () => candidate(source),
@@ -247,8 +251,11 @@ test("the analysis stops with TSC012 where its capture meets the value depth, at
   // (no refusal at a work count: the deep control, a type 64 lists deep, plans far past any proportional cap of its
   // size, in every mode, with `out` written or not: since #2801 no demand allowance of its own
   // stops a read, which in reverse order had stopped the analysis at its work allowance)
-  const deep = `if hostValue is integer {}\nlet typed:integer${"[]".repeat(64)}=hostValue\nlet out=typed\n${"out=typed\n".repeat(8)}out=hostValue\nexit\n`;
-  const written = deep.replace("let out=", `let out:integer${"[]".repeat(64)}=`);
+  const deep = `if hostValue is integer {}\nlet typed:${"list[".repeat(64)}integer${"]".repeat(64)}=hostValue\nlet out=typed\n${"out=typed\n".repeat(8)}out=hostValue\nexit\n`;
+  const written = deep.replace(
+    "let out=",
+    `let out:${"list[".repeat(64)}integer${"]".repeat(64)}=`,
+  );
   for (const mode of MODES)
     for (const source of [deep, written])
       assert.notEqual(inMode(mode, () => candidate(source)).plan, null, JSON.stringify(mode));

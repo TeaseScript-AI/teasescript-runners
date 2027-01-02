@@ -1,7 +1,7 @@
 let letters = "ABCDEFG"
 let digits = "1234567"
-let columns: integer[] = []
-let rows: integer[] = []
+let columns: list[integer] = []
+let rows: list[integer] = []
 for i in 0..4 {
   let cell = ""
   while cell.length != 2 or letters.indexOf(cell.substring(0, 1).uppercase()) == null or digits.indexOf(cell.substring(1, 2)) == null {

@@ -1,12 +1,12 @@
-// #1310: null-first and typed-first joins of null[] and integer[] aliases.
+// #1310: null-first and typed-first joins of list[null] and list[integer] aliases.
 export const cases = [
   [
     "null-controls-j0-input1",
-    "let nils: null[] = [null]\nlet ints: integer[] = [1]\nlet held = nils + ints\nheld.add(null)\nsay held.length\nexit\n",
+    "let nils: list[null] = [null]\nlet ints: list[integer] = [1]\nlet held = nils + ints\nheld.add(null)\nsay held.length\nexit\n",
   ],
   [
     "null-controls-j0-input2",
-    "let nils: null[] = [null]\nlet ints: integer[] = [1]\nlet held = ints + nils\nheld.add(null)\nsay held.length\nexit\n",
+    "let nils: list[null] = [null]\nlet ints: list[integer] = [1]\nlet held = ints + nils\nheld.add(null)\nsay held.length\nexit\n",
   ],
 ];
 
@@ -22,5 +22,5 @@ export const recorded = {
     ],
   ],
   sources: 2,
-  sha256: "a3935bbc1e80ead2596183d2af2729e14a92fd448ab3ad41e04aa8c73f5c081b",
+  sha256: "031382397ef79137ee2d861b64364e9fb686e838c28e1e595099ad2e7ccaf0b5",
 };

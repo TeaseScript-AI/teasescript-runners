@@ -431,18 +431,18 @@ test("a store of a load checks the type that another load of its key declares", 
   const declared = 'let d: (integer | string)? = load("key", default: null)\n';
   assert.deepEqual(
     errors(
-      `function hide(value) {\n    return value\n}\n${declared}let xs: integer?[] | string?[] = hide(["a", null])\nxs[1] = load("key", default: null)\nexit`,
+      `function hide(value) {\n    return value\n}\n${declared}let xs: list[integer?] | list[string?] = hide(["a", null])\nxs[1] = load("key", default: null)\nexit`,
     ),
     [
       [
         "TSV041",
-        "'xs' holds integer? values (integer?[]), so it cannot contain a whole number (integer) or text (string) or null. Keep it in a variable and check it first, as in: if value is integer? { ... }",
+        "'xs' holds integer? values (list[integer?]), so it cannot contain a whole number (integer) or text (string) or null. Keep it in a variable and check it first, as in: if value is integer? { ... }",
         'load("key", default: null)',
       ],
     ],
   );
   for (const store of [
-    'let ys: integer?[] = [1]\nys[0] = load("key", default: null)',
+    'let ys: list[integer?] = [1]\nys[0] = load("key", default: null)',
     'let counts = dict{ a: 1 }\ncounts["a"] = load("key", default: 0)',
     'let hero = { level: 1 }\nhero.level = load("key", default: 0)',
     'let level = 1\nlevel = load("key", default: 0)',
@@ -450,7 +450,7 @@ test("a store of a load checks the type that another load of its key declares", 
     assert.deepEqual(codes(`${declared}${store}\nexit`), ["TSV041"], store);
   // A place that no value decided yet takes the declared type, also one that a read saw before the load, which a first
   // check that does not know the key's type yet must not decide by the default.
-  const decided = `${declared}let o = { v: null }\nlet seen = o.v\no.v = load("key", default: 0)\nlet xs = []\nif xs.length > 0 {\n    say "\${xs[0]}"\n}\nxs.add(load("key", default: 0))\nlet ys: (integer | string)?[] = [null]\nys[0] = load("key", default: null)\n`;
+  const decided = `${declared}let o = { v: null }\nlet seen = o.v\no.v = load("key", default: 0)\nlet xs = []\nif xs.length > 0 {\n    say "\${xs[0]}"\n}\nxs.add(load("key", default: 0))\nlet ys: list[(integer | string)?] = [null]\nys[0] = load("key", default: null)\n`;
   const result = playValid(`${decided}say "\${o.v} \${xs[0]} \${ys[0]}"\nexit`, {
     scriptStorage: [{ key: "key", value: "a" }],
   });
@@ -470,7 +470,7 @@ test("the plan gives each load its type and each key the type its saves fit", ()
     [
       'let any: number = load("score", default: 0)',
       'let whole = load("score", default: 0)',
-      'let names: string[] = load("names", default: [])',
+      'let names: list[string] = load("names", default: [])',
       'let maybe: boolean? = load("maybe", default: null)',
       "exit",
     ].join("\n"),
@@ -549,7 +549,7 @@ test("a stored value of another type is ignored with a warning, kept, and replac
   assert.deepEqual(warnings(kept.events), [
     [
       "TSW016",
-      'Storage key "scores" is loaded as a list (integer[]) here, but the saved value has text (string) "two" at [1]. This load uses its default, and the saved value is kept.',
+      'Storage key "scores" is loaded as a list (list[integer]) here, but the saved value has text (string) "two" at [1]. This load uses its default, and the saved value is kept.',
     ],
   ]);
   assert.deepEqual(binding(kept.session, "scores"), { kind: "list", items: [0] });

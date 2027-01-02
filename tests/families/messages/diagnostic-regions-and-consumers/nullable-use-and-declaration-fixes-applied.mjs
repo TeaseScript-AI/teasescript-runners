@@ -49,33 +49,38 @@ const OTHERS = [
   ["list add", "let ls = [[1], null]\nlet l = ls[1]", (s) => `${s}.add(2)\nsay ${s}`, "l"],
   [
     "union operand",
-    'let us: (integer | string)[] = [1, "a"]\nlet u = us[0]',
+    'let us: list[integer | string] = [1, "a"]\nlet u = us[0]',
     (s) => `say ${s} + 1`,
     "u",
   ],
-  ["union element", 'let us: (integer | string)[] = [1, "a"]', (s) => `say ${s} + 1`, "us[0]"],
+  ["union element", 'let us: list[integer | string] = [1, "a"]', (s) => `say ${s} + 1`, "us[0]"],
   [
     "union and null",
-    'let us: (integer | string | null)[] = [1, "a", null]\nlet u = us[0]',
+    'let us: list[integer | string | null] = [1, "a", null]\nlet u = us[0]',
     (s) => `say ${s} + 1`,
     "u",
   ],
   [
     "union in declaration",
-    'let us: (integer | string)[] = [1, "a"]',
+    'let us: list[integer | string] = [1, "a"]',
     (s) => `let m = ${s} + 1\nsay m`,
     "us[0]",
   ],
-  ["selection", "let groups: integer[][] = [[], [21]]", (s) => `say ${s}.last`, "groups[1]"],
+  [
+    "selection",
+    "let groups: list[list[integer]] = [[], [21]]",
+    (s) => `say ${s}.last`,
+    "groups[1]",
+  ],
   [
     "selection random",
-    "let groups: integer[][] = [[], [21]]",
+    "let groups: list[list[integer]] = [[], [21]]",
     (s) => `say ${s}.last`,
     "groups.random()",
   ],
   [
     "selection variable",
-    "let groups: integer[][] = [[], [21]]\nlet g = groups[1]",
+    "let groups: list[list[integer]] = [[], [21]]\nlet g = groups[1]",
     (s) => `say ${s}.first`,
     "g",
   ],
@@ -96,13 +101,13 @@ const ERRORS = [
   ["parameter default", 'function use(n: integer = 1) { say n }\nuse("x")'],
   ["parameter untyped default", 'function use(n = 1) {\n  n = "a"\n  say n\n}\nuse()'],
   ["element store", 'let xs = [1]\nxs[0] = "a"\nsay xs'],
-  ["set literal", 'let xs: integer set = set["a"]\nsay xs'],
+  ["set literal", 'let xs: set[integer] = set["a"]\nsay xs'],
   ["dict store", 'let d = dict{a: 1}\nd["b"] = "x"\nsay d["b"]'],
   ["property store", 'let box = {items: [1]}\nbox.items[0] = "a"\nsay box'],
   ["result", 'function f(c) {\n  if c { return 1 }\n  return "a"\n}\nsay f(true)'],
   ["mixed literal", 'let a = [1, "x"]\nsay a.length'],
   ["mixed global", 'global a = [1, "x"]\nsay a.length'],
-  ["written type", "let h: integer | string[] = 1\nsay h"],
+  ["written type", "let h: integer | list[string] = 1\nsay h"],
   ["fallback default", 'let r: integer = load("count", default: "a")\nsay r'],
   ["fallback otherwise", 'let y: integer? = null\nlet x: integer = y otherwise "a"\nsay x'],
   ["condition integer", "let c = 1\nif c { say 1 }"],
@@ -272,27 +277,27 @@ const captured = [
   ["pasted/320", "let ls = [[1], null]\nlet l = ls[1]\nif l != null { l.add(2) }\nsay l\nexit\n"],
   [
     "pasted/322",
-    'let us: (integer | string)[] = [1, "a"]\nlet u = us[0]\nif u is integer { say u + 1 }\nexit\n',
+    'let us: list[integer | string] = [1, "a"]\nlet u = us[0]\nif u is integer { say u + 1 }\nexit\n',
   ],
   [
     "pasted/324",
-    'let us: (integer | string)[] = [1, "a"]\nlet value = us[0]\nif value is integer { say value + 1 }\nexit\n',
+    'let us: list[integer | string] = [1, "a"]\nlet value = us[0]\nif value is integer { say value + 1 }\nexit\n',
   ],
   [
     "pasted/326",
-    'let us: (integer | string | null)[] = [1, "a", null]\nlet u = us[0]\nif u is integer { say u + 1 }\nexit\n',
+    'let us: list[integer | string | null] = [1, "a", null]\nlet u = us[0]\nif u is integer { say u + 1 }\nexit\n',
   ],
   [
     "pasted/329",
-    "let groups: integer[][] = [[], [21]]\nif groups[1].length > 0 { say groups[1].last }\nexit\n",
+    "let groups: list[list[integer]] = [[], [21]]\nif groups[1].length > 0 { say groups[1].last }\nexit\n",
   ],
   [
     "pasted/331",
-    "let groups: integer[][] = [[], [21]]\nlet value = groups.random()\nif value.length > 0 { say value.last }\nexit\n",
+    "let groups: list[list[integer]] = [[], [21]]\nlet value = groups.random()\nif value.length > 0 { say value.last }\nexit\n",
   ],
   [
     "pasted/333",
-    "let groups: integer[][] = [[], [21]]\nlet g = groups[1]\nif g.length > 0 { say g.first }\nexit\n",
+    "let groups: list[list[integer]] = [[], [21]]\nlet g = groups[1]\nif g.length > 0 { say g.first }\nexit\n",
   ],
   ["pasted/335", "let v = hostValue\nif v is number { say v + 1 }\nexit\n"],
   [
@@ -330,22 +335,25 @@ const captured = [
   ["pasted/359", 'function use(n: integer | string) { say n }\nuse("x")\nexit\n'],
   ["pasted/361", 'function use(n: integer | string = 1) { say n }\nuse("x")\nexit\n'],
   ["pasted/363", 'function use(n: integer | string = 1) {\n  n = "a"\n  say n\n}\nuse()\nexit\n'],
-  ["pasted/365", 'let xs: (integer | string)[] = [1]\nxs[0] = "a"\nsay xs\nexit\n'],
-  ["pasted/367", 'let xs: (integer | string) set = set["a"]\nsay xs\nexit\n'],
-  ["pasted/369", 'let d: (integer | string) dict = dict{a: 1}\nd["b"] = "x"\nsay d["b"]\nexit\n'],
+  ["pasted/365", 'let xs: list[integer | string] = [1]\nxs[0] = "a"\nsay xs\nexit\n'],
+  ["pasted/367", 'let xs: set[integer | string] = set["a"]\nsay xs\nexit\n'],
+  [
+    "pasted/369",
+    'let d: dict[string, integer | string] = dict{a: 1}\nd["b"] = "x"\nsay d["b"]\nexit\n',
+  ],
   [
     "pasted/371",
-    'let box = {items: [1]}\nbox.items[0] = "a"\nsay box\nexit\nfunction fixType(p: (integer | string)[]) {\n  say p\n}\n',
+    'let box = {items: [1]}\nbox.items[0] = "a"\nsay box\nexit\nfunction fixType(p: list[integer | string]) {\n  say p\n}\n',
   ],
   [
     "pasted/373",
     'function f(c) {\n  if c { return 1 }\n  return "a"\n}\nsay f(true)\nexit\nfunction fixType(p: integer | string) {\n  say p\n}\n',
   ],
-  ["pasted/375", 'let a: (integer | string)[] = [1, "x"]\nsay a.length\nexit\n'],
-  ["pasted/377", 'global a: (integer | string)[] = [1, "x"]\nsay a.length\nexit\n'],
+  ["pasted/375", 'let a: list[integer | string] = [1, "x"]\nsay a.length\nexit\n'],
+  ["pasted/377", 'global a: list[integer | string] = [1, "x"]\nsay a.length\nexit\n'],
   [
     "pasted/379",
-    "let h: integer | string[] = 1\nsay h\nexit\nfunction fixType(p: (integer | string)[]) {\n  say p\n}\n",
+    "let h: integer | list[string] = 1\nsay h\nexit\nfunction fixType(p: list[integer | string]) {\n  say p\n}\n",
   ],
   ["pasted/381", 'let r: integer | string = load("count", default: "a")\nsay r\nexit\n'],
   [
@@ -404,24 +412,24 @@ const captured = [
     "fixture-pasted/491",
     "let xs = [1]\nxs.removeLast()\nif xs.length > 0 { say xs.first }\nexit\n",
   ],
-  ["fixture-pasted/501", 'let a = ["s"]\nlet b: (string | integer)[] = a\nb.add(1)\nexit\n'],
+  ["fixture-pasted/501", 'let a = ["s"]\nlet b: list[string | integer] = a\nb.add(1)\nexit\n'],
   [
     "fixture-pasted/503",
-    'let a = ["s"]\nlet b: (string | integer) set = a.toSet()\nb.add(1)\nexit\n',
+    'let a = ["s"]\nlet b: set[string | integer] = a.toSet()\nb.add(1)\nexit\n',
   ],
   [
     "fixture-pasted/505",
-    'let a = set["s"]\nlet b: (string | integer)[] = a.toList()\nb.add(1)\nexit\n',
+    'let a = set["s"]\nlet b: list[string | integer] = a.toList()\nb.add(1)\nexit\n',
   ],
   [
     "fixture-pasted/507",
-    'let a = ["s"]\nlet b: (string | integer)[] = a.take(1)\nb.add(1)\nexit\n',
+    'let a = ["s"]\nlet b: list[string | integer] = a.take(1)\nb.add(1)\nexit\n',
   ],
   [
     "fixture-pasted/509",
-    'let a = ["s"]\nlet b: (string | integer)[] = a.takeLast(1)\nb.add(1)\nexit\n',
+    'let a = ["s"]\nlet b: list[string | integer] = a.takeLast(1)\nb.add(1)\nexit\n',
   ],
-  ["fixture-pasted/511", 'let a = ["s"]\nlet b: (string | integer)[] = [] + a\nb.add(1)\nexit\n'],
+  ["fixture-pasted/511", 'let a = ["s"]\nlet b: list[string | integer] = [] + a\nb.add(1)\nexit\n'],
   [
     "fixture-pasted/514",
     'let a = {length: "bad", first: 1.5}\nlet n: integer | string = a.length\nrepeat a.first {}\nexit\n',
@@ -511,7 +519,7 @@ const captured = [
   ["fixture-pasted/738", 'let a: integer | string = 1\na = "bad"\nlet b = a\nrepeat b {}\nexit\n'],
   [
     "fixture-pasted/740",
-    'let live = []\nshowPermanentButton "key" { live.add("s") }\nlet saved: (integer | string)[] = live\nsaved.add(1)\nexit\n',
+    'let live = []\nshowPermanentButton "key" { live.add("s") }\nlet saved: list[integer | string] = live\nsaved.add(1)\nexit\n',
   ],
   [
     "fixture-pasted/742",
@@ -519,11 +527,11 @@ const captured = [
   ],
   [
     "fixture-pasted/745",
-    'let d: (integer | string) dict = dict{}\nd["a"] = 1\nd["b"] = "x"\nexit\n',
+    'let d: dict[string, integer | string] = dict{}\nd["a"] = 1\nd["b"] = "x"\nexit\n',
   ],
   [
     "fixture-pasted/776",
-    'let rugzak = []\nshowPermanentButton "key" { rugzak.add("sleutel") }\nwait 5 s\nlet kopie: (integer | string)[] = rugzak\nkopie.add(3)\nexit\n',
+    'let rugzak = []\nshowPermanentButton "key" { rugzak.add("sleutel") }\nwait 5 s\nlet kopie: list[integer | string] = rugzak\nkopie.add(3)\nexit\n',
   ],
   [
     "fixture-pasted/787",
@@ -537,7 +545,7 @@ const captured = [
   ["fixture-pasted/844", 'let clock = {hour: 12}\nsay "Clock ${clock.hour}"\nexit\n'],
   [
     "fixture-pasted/848",
-    'let a = []\na.add("s")\nlet b: (string | integer)[] = a\nb.add(1)\nexit\n',
+    'let a = []\na.add("s")\nlet b: list[string | integer] = a\nb.add(1)\nexit\n',
   ],
   ["fixture-pasted/851", 'let a = 1\nlet b: integer | string = a\nb = "s"\nexit\n'],
   [
@@ -566,7 +574,7 @@ const captured = [
   ],
   [
     "fixture-pasted/959",
-    'let entries = []\nfunction use(first: (string | integer)[], ignored) { first.add(1) }\nuse(ignored: entries.add("word"), first: entries)\nexit\n',
+    'let entries = []\nfunction use(first: list[string | integer], ignored) { first.add(1) }\nuse(ignored: entries.add("word"), first: entries)\nexit\n',
   ],
   [
     "fixture-pasted/982",
@@ -704,11 +712,11 @@ const captured = [
   ["fixture-pasted/1130", "let x = null\nif x != null { if x != null { say x.length } }\nexit\n"],
   [
     "fixture-pasted/1137",
-    'let rugzak = []\nshowPermanentButton "Pak sleutel" { rugzak.add("sleutel") }\nwait 5 s\nlet kopie: (integer | string)[] = rugzak\nkopie.add(3)\nexit\n',
+    'let rugzak = []\nshowPermanentButton "Pak sleutel" { rugzak.add("sleutel") }\nwait 5 s\nlet kopie: list[integer | string] = rugzak\nkopie.add(3)\nexit\n',
   ],
   [
     "fixture-pasted/1139",
-    'let hasKey = askChoice "Do you have the key?"\nlet backpack = []\nif hasKey {\n    backpack.add("key")\n}\nif not hasKey {\n    let copy: (integer | string)[] = backpack\n    copy.add(3)\n}\nexit\n',
+    'let hasKey = askChoice "Do you have the key?"\nlet backpack = []\nif hasKey {\n    backpack.add("key")\n}\nif not hasKey {\n    let copy: list[integer | string] = backpack\n    copy.add(3)\n}\nexit\n',
   ],
   [
     "fixture-pasted/1141",
@@ -947,7 +955,7 @@ const captured = [
   ],
   [
     "fixture-pasted/1438",
-    "let numbers: integer[] = []\nif hostValue is integer { numbers.add(hostValue) }\nrepeat numbers.first {}\nexit\n",
+    "let numbers: list[integer] = []\nif hostValue is integer { numbers.add(hostValue) }\nrepeat numbers.first {}\nexit\n",
   ],
   [
     "fixture-pasted/1440",
@@ -973,7 +981,7 @@ const captured = [
     "fixture-pasted/1454",
     "let shelf={items:[]}\nfunction change{shelf={items:[]}\nreturn 1}\nshelf.items.add(change())\nif shelf.items.length > 0 { repeat shelf.items.first {} }\nexit\n",
   ],
-  ["fixture-pasted/1469", "let box: integer?[] = [1]\nbox=[null]\nrepeat box.first {}\nexit\n"],
+  ["fixture-pasted/1469", "let box: list[integer?] = [1]\nbox=[null]\nrepeat box.first {}\nexit\n"],
   [
     "fixture-pasted/1473",
     "let xs=[1]\nxs.clear()\nif xs.length > 0 { repeat xs.first {} }\nexit\n",
@@ -1040,9 +1048,12 @@ const captured = [
   ],
   [
     "fixture-pasted/1574",
-    "let xs:integer?[]=[null,1]\nlet n:integer=xs.get(0,default:null) otherwise 0\nexit\n",
+    "let xs:list[integer?]=[null,1]\nlet n:integer=xs.get(0,default:null) otherwise 0\nexit\n",
   ],
-  ["fixture-pasted/1576", "let xs:integer?[]=[null,1]\nlet n:integer=xs.first otherwise 0\nexit\n"],
+  [
+    "fixture-pasted/1576",
+    "let xs:list[integer?]=[null,1]\nlet n:integer=xs.first otherwise 0\nexit\n",
+  ],
   [
     "fixture-pasted/1579",
     'let value:integer = 1 otherwise "one"\nexit\nfunction fixType(p: number | string) {\n  say p\n}\n',
@@ -1174,7 +1185,7 @@ const captured = [
   ],
   [
     "fixture-pasted/1736",
-    "let xs: integer[] = []\nif hostValue is integer { xs.add(hostValue) }\nexit\n",
+    "let xs: list[integer] = []\nif hostValue is integer { xs.add(hostValue) }\nexit\n",
   ],
   [
     "fixture-pasted/1738",
@@ -1197,7 +1208,7 @@ const captured = [
   ["fixture-pasted/1753", "let n = null\nlet out: integer? = 0\nout = n\nexit\n"],
   [
     "fixture-pasted/1784",
-    'let origin = { pocket: ["tag"] }\nlet archive = { record: origin }\norigin.pocket.add("later")\narchive.record.pocket.add(3)\nexit\nfunction fixType(p: (string | integer)[]) {\n  say p\n}\n',
+    'let origin = { pocket: ["tag"] }\nlet archive = { record: origin }\norigin.pocket.add("later")\narchive.record.pocket.add(3)\nexit\nfunction fixType(p: list[string | integer]) {\n  say p\n}\n',
   ],
   [
     "fixture-pasted/1803",
@@ -1217,14 +1228,14 @@ const captured = [
   ],
   [
     "fixture-pasted/1811",
-    'let a = []\na.add(1)\nlet b: (integer | string)[] = a\nb.add("x")\nexit\n',
+    'let a = []\na.add(1)\nlet b: list[integer | string] = a\nb.add("x")\nexit\n',
   ],
   [
     "fixture-pasted/1830",
     "let attempts: integer = hostValue\nlet config = { n: hostValue }\nrepeat attempts { let value = config.n\nif value is number { say value + 1 } }\nexit\n",
   ],
-  ["fixture-pasted/1848", 'let xs: (integer | string)[] = [1]\nxs.add("bad")\nexit\n'],
-  ["fixture-pasted/1850", 'let xs: (integer | string)[] = [1, 2]\nxs.add("bad")\nexit\n'],
+  ["fixture-pasted/1848", 'let xs: list[integer | string] = [1]\nxs.add("bad")\nexit\n'],
+  ["fixture-pasted/1850", 'let xs: list[integer | string] = [1, 2]\nxs.add("bad")\nexit\n'],
   [
     "fixture-pasted/1874",
     'let flagHost = askChoice "flag"\nlet n = 1\nif flagHost { n = null }\nif n != null { if n != null { repeat n {} } }\nexit\n',
@@ -1491,15 +1502,15 @@ const captured = [
   ],
   [
     "fixture-pasted/1990",
-    "let rows = [[1], [null]]\nif rows[0] is integer[] { let value = rows[0][0]\nif value != null { repeat value {} } }\nexit\n",
+    "let rows = [[1], [null]]\nif rows[0] is list[integer] { let value = rows[0][0]\nif value != null { repeat value {} } }\nexit\n",
   ],
   [
     "fixture-pasted/1991",
-    "let rows = [[1], [null]]\nif rows[0] is integer[] { repeat rows[0][0] otherwise 0 {} }\nexit\n",
+    "let rows = [[1], [null]]\nif rows[0] is list[integer] { repeat rows[0][0] otherwise 0 {} }\nexit\n",
   ],
   [
     "fixture-pasted/1993",
-    "let xs = []\nif xs is integer[] { if xs.length > 0 { say xs.first } }\nexit\n",
+    "let xs = []\nif xs is list[integer] { if xs.length > 0 { say xs.first } }\nexit\n",
   ],
   [
     "fixture-pasted/1996",
@@ -1863,19 +1874,19 @@ const captured = [
   ],
   [
     "fixture-pasted/2137",
-    "let rows: integer?[][] = [[1], [null]]\nif rows[0] is integer[] {\n    let value = rows[0][0]\nif value != null { repeat value {} }   // checked collection\n    repeat rows[1][0] {}   // different collection; actually null\n}\nexit\n",
+    "let rows: list[list[integer?]] = [[1], [null]]\nif rows[0] is list[integer] {\n    let value = rows[0][0]\nif value != null { repeat value {} }   // checked collection\n    repeat rows[1][0] {}   // different collection; actually null\n}\nexit\n",
   ],
   [
     "fixture-pasted/2138",
-    "let rows: integer?[][] = [[1], [null]]\nif rows[0] is integer[] {\n    repeat rows[0][0] otherwise 0 {}   // checked collection\n    repeat rows[1][0] {}   // different collection; actually null\n}\nexit\n",
+    "let rows: list[list[integer?]] = [[1], [null]]\nif rows[0] is list[integer] {\n    repeat rows[0][0] otherwise 0 {}   // checked collection\n    repeat rows[1][0] {}   // different collection; actually null\n}\nexit\n",
   ],
   [
     "fixture-pasted/2139",
-    "let rows: integer?[][] = [[1], [null]]\nif rows[0] is integer[] {\n    repeat rows[0][0] {}   // checked collection\n    let value = rows[1][0]\nif value != null { repeat value {} }   // different collection; actually null\n}\nexit\n",
+    "let rows: list[list[integer?]] = [[1], [null]]\nif rows[0] is list[integer] {\n    repeat rows[0][0] {}   // checked collection\n    let value = rows[1][0]\nif value != null { repeat value {} }   // different collection; actually null\n}\nexit\n",
   ],
   [
     "fixture-pasted/2140",
-    "let rows: integer?[][] = [[1], [null]]\nif rows[0] is integer[] {\n    repeat rows[0][0] {}   // checked collection\n    repeat rows[1][0] otherwise 0 {}   // different collection; actually null\n}\nexit\n",
+    "let rows: list[list[integer?]] = [[1], [null]]\nif rows[0] is list[integer] {\n    repeat rows[0][0] {}   // checked collection\n    repeat rows[1][0] otherwise 0 {}   // different collection; actually null\n}\nexit\n",
   ],
   [
     "fixture-pasted/2142",
@@ -1931,11 +1942,11 @@ const captured = [
   ],
   [
     "fixture-pasted/2163",
-    "let rows = [[1], [null]]\nif rows[0] is integer[] {\n    let value = rows[1][0]\nif value != null { repeat value {} }\n}\nexit\n",
+    "let rows = [[1], [null]]\nif rows[0] is list[integer] {\n    let value = rows[1][0]\nif value != null { repeat value {} }\n}\nexit\n",
   ],
   [
     "fixture-pasted/2164",
-    "let rows = [[1], [null]]\nif rows[0] is integer[] {\n    repeat rows[1][0] otherwise 0 {}\n}\nexit\n",
+    "let rows = [[1], [null]]\nif rows[0] is list[integer] {\n    repeat rows[1][0] otherwise 0 {}\n}\nexit\n",
   ],
   [
     "fixture-pasted/2166",
@@ -2124,35 +2135,35 @@ const captured = [
   ],
   [
     "fixture-pasted/2247",
-    "let rows = [[1], [null]]\nlet i = 0\nlet j = 0\nif rows[i] is integer[] { let value = rows[i][j]\nif value != null { repeat value {} } }\nexit\n",
+    "let rows = [[1], [null]]\nlet i = 0\nlet j = 0\nif rows[i] is list[integer] { let value = rows[i][j]\nif value != null { repeat value {} } }\nexit\n",
   ],
   [
     "fixture-pasted/2248",
-    "let rows = [[1], [null]]\nlet i = 0\nlet j = 0\nif rows[i] is integer[] { repeat rows[i][j] otherwise 0 {} }\nexit\n",
+    "let rows = [[1], [null]]\nlet i = 0\nlet j = 0\nif rows[i] is list[integer] { repeat rows[i][j] otherwise 0 {} }\nexit\n",
   ],
   [
     "fixture-pasted/2250",
-    "let rows = [[1], [null]]\nlet i = 0\nif rows[i] is integer[] { i = 1\n let value = rows[i][0]\nif value != null { repeat value {} } }\nexit\n",
+    "let rows = [[1], [null]]\nlet i = 0\nif rows[i] is list[integer] { i = 1\n let value = rows[i][0]\nif value != null { repeat value {} } }\nexit\n",
   ],
   [
     "fixture-pasted/2251",
-    "let rows = [[1], [null]]\nlet i = 0\nif rows[i] is integer[] { i = 1\n repeat rows[i][0] otherwise 0 {} }\nexit\n",
+    "let rows = [[1], [null]]\nlet i = 0\nif rows[i] is list[integer] { i = 1\n repeat rows[i][0] otherwise 0 {} }\nexit\n",
   ],
   [
     "fixture-pasted/2253",
-    "let rooms = [{items: [1]}, {items: [null]}]\nlet i = 0\nlet j = 1\nif rooms[i].items is integer[] { let value = rooms[j].items[0]\nif value != null { repeat value {} } }\nexit\n",
+    "let rooms = [{items: [1]}, {items: [null]}]\nlet i = 0\nlet j = 1\nif rooms[i].items is list[integer] { let value = rooms[j].items[0]\nif value != null { repeat value {} } }\nexit\n",
   ],
   [
     "fixture-pasted/2254",
-    "let rooms = [{items: [1]}, {items: [null]}]\nlet i = 0\nlet j = 1\nif rooms[i].items is integer[] { repeat rooms[j].items[0] otherwise 0 {} }\nexit\n",
+    "let rooms = [{items: [1]}, {items: [null]}]\nlet i = 0\nlet j = 1\nif rooms[i].items is list[integer] { repeat rooms[j].items[0] otherwise 0 {} }\nexit\n",
   ],
   [
     "fixture-pasted/2257",
-    "let rows = [[1], [null]]\nif rows is integer?[][] { let value = rows[0][0]\nif value != null { repeat value {} } }\nexit\n",
+    "let rows = [[1], [null]]\nif rows is list[list[integer?]] { let value = rows[0][0]\nif value != null { repeat value {} } }\nexit\n",
   ],
   [
     "fixture-pasted/2258",
-    "let rows = [[1], [null]]\nif rows is integer?[][] { repeat rows[0][0] otherwise 0 {} }\nexit\n",
+    "let rows = [[1], [null]]\nif rows is list[list[integer?]] { repeat rows[0][0] otherwise 0 {} }\nexit\n",
   ],
   [
     "fixture-pasted/2260",
@@ -2524,51 +2535,51 @@ const captured = [
   ],
   [
     "fixture-pasted/2409",
-    "let shelves = [[[1]], [[null]]]\nlet i = 0\n let j = 0\nif shelves[i][j] is integer[] { let value = shelves[i][j][0]\nif value != null { repeat value {} }\n repeat shelves[1][0][0] {} }\nexit\n",
+    "let shelves = [[[1]], [[null]]]\nlet i = 0\n let j = 0\nif shelves[i][j] is list[integer] { let value = shelves[i][j][0]\nif value != null { repeat value {} }\n repeat shelves[1][0][0] {} }\nexit\n",
   ],
   [
     "fixture-pasted/2410",
-    "let shelves = [[[1]], [[null]]]\nlet i = 0\n let j = 0\nif shelves[i][j] is integer[] { repeat shelves[i][j][0] otherwise 0 {}\n repeat shelves[1][0][0] {} }\nexit\n",
+    "let shelves = [[[1]], [[null]]]\nlet i = 0\n let j = 0\nif shelves[i][j] is list[integer] { repeat shelves[i][j][0] otherwise 0 {}\n repeat shelves[1][0][0] {} }\nexit\n",
   ],
   [
     "fixture-pasted/2411",
-    "let shelves = [[[1]], [[null]]]\nlet i = 0\n let j = 0\nif shelves[i][j] is integer[] { repeat shelves[i][j][0] {}\n let value = shelves[1][0][0]\nif value != null { repeat value {} } }\nexit\n",
+    "let shelves = [[[1]], [[null]]]\nlet i = 0\n let j = 0\nif shelves[i][j] is list[integer] { repeat shelves[i][j][0] {}\n let value = shelves[1][0][0]\nif value != null { repeat value {} } }\nexit\n",
   ],
   [
     "fixture-pasted/2412",
-    "let shelves = [[[1]], [[null]]]\nlet i = 0\n let j = 0\nif shelves[i][j] is integer[] { repeat shelves[i][j][0] {}\n repeat shelves[1][0][0] otherwise 0 {} }\nexit\n",
+    "let shelves = [[[1]], [[null]]]\nlet i = 0\n let j = 0\nif shelves[i][j] is list[integer] { repeat shelves[i][j][0] {}\n repeat shelves[1][0][0] otherwise 0 {} }\nexit\n",
   ],
   [
     "fixture-pasted/2414",
-    "let grid = [[[1], [2]], [[null]]]\nlet i = 0\n let j = 0\n let q = 0\nif grid[i] is integer[][] { let value = grid[i][j][q]\nif value != null { repeat value {} } }\nexit\n",
+    "let grid = [[[1], [2]], [[null]]]\nlet i = 0\n let j = 0\n let q = 0\nif grid[i] is list[list[integer]] { let value = grid[i][j][q]\nif value != null { repeat value {} } }\nexit\n",
   ],
   [
     "fixture-pasted/2415",
-    "let grid = [[[1], [2]], [[null]]]\nlet i = 0\n let j = 0\n let q = 0\nif grid[i] is integer[][] { repeat grid[i][j][q] otherwise 0 {} }\nexit\n",
+    "let grid = [[[1], [2]], [[null]]]\nlet i = 0\n let j = 0\n let q = 0\nif grid[i] is list[list[integer]] { repeat grid[i][j][q] otherwise 0 {} }\nexit\n",
   ],
   [
     "fixture-pasted/2417",
-    "let grid = [[[1], [2]], [[null]]]\nlet i = 0\n let j = 0\n let q = 0\nif grid[i] is integer[][] { j = 1\n let value = grid[i][j][q]\nif value != null { repeat value {} } }\nexit\n",
+    "let grid = [[[1], [2]], [[null]]]\nlet i = 0\n let j = 0\n let q = 0\nif grid[i] is list[list[integer]] { j = 1\n let value = grid[i][j][q]\nif value != null { repeat value {} } }\nexit\n",
   ],
   [
     "fixture-pasted/2418",
-    "let grid = [[[1], [2]], [[null]]]\nlet i = 0\n let j = 0\n let q = 0\nif grid[i] is integer[][] { j = 1\n repeat grid[i][j][q] otherwise 0 {} }\nexit\n",
+    "let grid = [[[1], [2]], [[null]]]\nlet i = 0\n let j = 0\n let q = 0\nif grid[i] is list[list[integer]] { j = 1\n repeat grid[i][j][q] otherwise 0 {} }\nexit\n",
   ],
   [
     "fixture-pasted/2420",
-    "let shelves = [[[1]], [[null]]]\nif shelves is integer[][][] { let value = shelves[0][0][0]\nif value != null { repeat value {} }\n repeat shelves[1][0][0] {} }\nexit\n",
+    "let shelves = [[[1]], [[null]]]\nif shelves is list[list[list[integer]]] { let value = shelves[0][0][0]\nif value != null { repeat value {} }\n repeat shelves[1][0][0] {} }\nexit\n",
   ],
   [
     "fixture-pasted/2421",
-    "let shelves = [[[1]], [[null]]]\nif shelves is integer[][][] { repeat shelves[0][0][0] otherwise 0 {}\n repeat shelves[1][0][0] {} }\nexit\n",
+    "let shelves = [[[1]], [[null]]]\nif shelves is list[list[list[integer]]] { repeat shelves[0][0][0] otherwise 0 {}\n repeat shelves[1][0][0] {} }\nexit\n",
   ],
   [
     "fixture-pasted/2422",
-    "let shelves = [[[1]], [[null]]]\nif shelves is integer[][][] { repeat shelves[0][0][0] {}\n let value = shelves[1][0][0]\nif value != null { repeat value {} } }\nexit\n",
+    "let shelves = [[[1]], [[null]]]\nif shelves is list[list[list[integer]]] { repeat shelves[0][0][0] {}\n let value = shelves[1][0][0]\nif value != null { repeat value {} } }\nexit\n",
   ],
   [
     "fixture-pasted/2423",
-    "let shelves = [[[1]], [[null]]]\nif shelves is integer[][][] { repeat shelves[0][0][0] {}\n repeat shelves[1][0][0] otherwise 0 {} }\nexit\n",
+    "let shelves = [[[1]], [[null]]]\nif shelves is list[list[list[integer]]] { repeat shelves[0][0][0] {}\n repeat shelves[1][0][0] otherwise 0 {} }\nexit\n",
   ],
   [
     "fixture-pasted/2425",
@@ -2824,7 +2835,7 @@ const captured = [
   ],
   [
     "fixture-pasted/2525",
-    "let xs: integer[] = []\nif xs is integer[] { if xs.length > 0 { say xs.first } }\nexit\n",
+    "let xs: list[integer] = []\nif xs is list[integer] { if xs.length > 0 { say xs.first } }\nexit\n",
   ],
   [
     "fixture-pasted/2528",
@@ -2832,7 +2843,7 @@ const captured = [
   ],
   [
     "fixture-pasted/2531",
-    'let hasKey = askChoice "Do you have the key?"\nlet backpack = []\nif hasKey { backpack.add("key") }\nif not hasKey { let copy: (integer | string)[] = backpack\n copy.add(3) }\nexit\n',
+    'let hasKey = askChoice "Do you have the key?"\nlet backpack = []\nif hasKey { backpack.add("key") }\nif not hasKey { let copy: list[integer | string] = backpack\n copy.add(3) }\nexit\n',
   ],
   [
     "fixture-pasted/2533",
@@ -3820,8 +3831,8 @@ const captured = [
     "fixture-pasted/3010",
     'let flagHost = askChoice "flag"\nlet n = 1\nfunction restore { n = 2\n return 1 }\nif flagHost { n = null }\nif restore() == 1 {}\nrepeat n otherwise 0 {}\nexit\n',
   ],
-  ["fixture-pasted/3012", 'let xs: (integer | string)[] = ["wrong", 8]\nexit\n'],
-  ["fixture-pasted/3014", 'let xs: (integer | string)[] = ["wrong"]\nexit\n'],
+  ["fixture-pasted/3012", 'let xs: list[integer | string] = ["wrong", 8]\nexit\n'],
+  ["fixture-pasted/3014", 'let xs: list[integer | string] = ["wrong"]\nexit\n'],
   [
     "fixture-pasted/3016",
     'let flagHost = askChoice "flag"\nlet n = 3\nif flagHost { n = null }\nlet y = n\nif n != null { if y != null { repeat 2 { if n != null { repeat n {} }\nn = y\ny = n }\nrepeat n {} } }\nexit\n',
@@ -3934,7 +3945,7 @@ const captured = [
   ],
   [
     "fixture-pasted/3166",
-    'function defaultPool(xs: (integer | string)[] = [1]) {\n    xs.add("x")\n}\ndefaultPool()\nexit\n',
+    'function defaultPool(xs: list[integer | string] = [1]) {\n    xs.add("x")\n}\ndefaultPool()\nexit\n',
   ],
   [
     "fixture-pasted/3173",
@@ -4075,7 +4086,7 @@ export const recorded = {
     ],
   ],
   sources: 1433,
-  sha256: "86cdb86be3d202d981222e47fec9873c271fd91aee19590575224fcc024e96fd",
+  sha256: "dd2ea7b4dc2a4d4d0d237948bcadc402ae9f54f153c44628c73a223a957477d7",
   dropped: [
     [
       "feb4e51f6becf4644cc1349d7d876d97b69b97023f1189b31cd65c9401f1bef2",

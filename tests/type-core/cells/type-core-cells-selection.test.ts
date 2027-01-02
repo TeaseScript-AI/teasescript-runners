@@ -334,10 +334,10 @@ const programs: readonly (readonly [string, string, (at: (text: string) => numbe
       "a dict's keys on a receiver that may be a reference",
       // (a written union: a store of the speaker into the dict's place would be admission's error and be ignored, A6;
       // the union, a dict beside the speaker, is also V30 §13's error)
-      'let o: string dict | speaker = dict{k: "bad"}\nrepeat o.keys.first {}\nexit',
+      'let o: dict[string, string] | speaker = dict{k: "bad"}\nrepeat o.keys.first {}\nexit',
       (at) => [
         "compile-error",
-        `written-type compile-error @${at("string dict | speaker")}`,
+        `written-type compile-error @${at("dict[string, string] | speaker")}`,
         `member-read warning-runtime-check @${at("o.keys.first")}`,
         `member-read warning-runtime-check @${at("o.keys.first")}`,
         `member-read warning-runtime-check @${at("o.keys.first")}`,
@@ -620,24 +620,24 @@ test("a host list's selection keeps its empty-check under a written type or a co
   const witnesses: readonly (readonly [string, string])[] = [
     // (#4452: `xs` reads as the written list, so its selection owes no null check: the store's check comes first)
     [
-      'let xs: integer[] = hostValue\nsay "BEFORE"\nlet out = xs.first\nsay "AFTER"\nexit\n',
+      'let xs: list[integer] = hostValue\nsay "BEFORE"\nlet out = xs.first\nsay "AFTER"\nexit\n',
       `outcome warning-runtime-check
-       D written-target warning 20:29 unknown
-       D written-target warning 20:29 unknown
-       D member-read warning 53:61 unknown
-       C copy-type xs [list] 20:29
-       C copy-type xs.element [integer] 20:29
-       B copy-type xs [list] 20:29
-       C empty-check xs [list] 53:61`,
+       D written-target warning 24:33 unknown
+       D written-target warning 24:33 unknown
+       D member-read warning 57:65 unknown
+       C copy-type xs [list] 24:33
+       C copy-type xs.element [integer] 24:33
+       B copy-type xs [list] 24:33
+       C empty-check xs [list] 57:65`,
     ],
     // (the collection test proves the kind, never the ingress: the external data keeps its boundary check where it
     // enters, C9, #1073 PR 2, as the fixture's `n1-unknown-positive` records)
     [
-      'let xs = hostValue\nif xs is integer[] {\n    let out = xs.first\n    say "AFTER"\n}\nexit\n',
+      'let xs = hostValue\nif xs is list[integer] {\n    let out = xs.first\n    say "AFTER"\n}\nexit\n',
       `outcome warning-runtime-check
-       D member-read warning 54:62 unknown
+       D member-read warning 58:66 unknown
        B copy-type xs [unknown] 9:18
-       C empty-check xs [list] 54:62`,
+       C empty-check xs [list] 58:66`,
     ],
   ];
   for (const [source, text] of witnesses)
@@ -669,29 +669,29 @@ test("a host list's selection keeps its empty-check under a written type or a co
       differing.push(`${source}: ${got.join("; ")}${unwarned.length > 0 ? " (unwarned)" : ""}`);
   };
   const carriers: readonly (readonly [string, string])[] = [
-    ["let xs: integer[] = hostValue", "xs"],
-    ["let xs: integer?[] = hostValue", "xs"],
-    ["let ys: integer[] = hostValue\nlet xs = ys", "xs"],
-    ["let rows: integer[][] = hostValue\nlet xs = rows[0]", "xs"],
-    ["let ys: integer[] = hostValue\nlet o = { items: ys }", "o.items"],
+    ["let xs: list[integer] = hostValue", "xs"],
+    ["let xs: list[integer?] = hostValue", "xs"],
+    ["let ys: list[integer] = hostValue\nlet xs = ys", "xs"],
+    ["let rows: list[list[integer]] = hostValue\nlet xs = rows[0]", "xs"],
+    ["let ys: list[integer] = hostValue\nlet o = { items: ys }", "o.items"],
     ["let xs = hostValue", "xs"],
-    ["let xs: integer[] = fromJson(hostValue, default: [])", "xs"],
+    ["let xs: list[integer] = fromJson(hostValue, default: [])", "xs"],
     ["let xs = fromJson(hostValue, default: [1])", "xs"],
-    ['let xs: integer[] = load("k", default: [])', "xs"],
+    ['let xs: list[integer] = load("k", default: [])', "xs"],
     ['let xs = load("k", default: [1])', "xs"],
-    ["let xs: integer[] = []", "xs"],
-    ["let xs: integer[] = [1]", "xs"],
+    ["let xs: list[integer] = []", "xs"],
+    ["let xs: list[integer] = [1]", "xs"],
   ];
   for (const [carrier, owner] of carriers)
     for (const tested of [false, true])
       for (const selection of ["first", "last", "random()"]) {
         const read = `${owner}.${selection}`;
         const body = tested
-          ? `if ${owner} is integer[] {\n    let out = ${read}\n    say "AFTER"\n}`
+          ? `if ${owner} is list[integer] {\n    let out = ${read}\n    say "AFTER"\n}`
           : `say "BEFORE"\nlet out = ${read}\nsay "AFTER"`;
         expect(
           `${carrier}\n${body}\nexit\n`,
-          carrier === "let xs: integer[] = [1]" ? [] : [[owner, read]],
+          carrier === "let xs: list[integer] = [1]" ? [] : [[owner, read]],
         );
       }
   // a computed key's load is host data (F19), and so is a written parameter's host argument; a loop over a host list
@@ -700,39 +700,45 @@ test("a host list's selection keeps its empty-check under a written type or a co
   const computed = 'let k = askText "key?"\n';
   const raw = "let key: string = hostValue\nlet raw = load(key, default: {items: [1]})\n";
   const loads = `${computed}let rows = [load(k, default: [1]), load(k, default: [2])]\n`;
-  expect(`${computed}let xs: integer[] = load(k, default: [1])\nlet out = xs.first\nexit\n`, [
+  expect(`${computed}let xs: list[integer] = load(k, default: [1])\nlet out = xs.first\nexit\n`, [
     ["xs", "xs.first"],
   ]);
-  expect(`${raw}let xs: integer[] = raw.items\nlet out = xs.first\nexit\n`, [["xs", "xs.first"]]);
-  expect(`${raw}if raw.items is integer[] {\n    let out = raw.items.first\n}\nexit\n`, [
+  expect(`${raw}let xs: list[integer] = raw.items\nlet out = xs.first\nexit\n`, [
+    ["xs", "xs.first"],
+  ]);
+  expect(`${raw}if raw.items is list[integer] {\n    let out = raw.items.first\n}\nexit\n`, [
     ["raw.items", "raw.items.first"],
   ]);
-  expect(`${loads}let xs: integer[] = rows[0]\nlet out = xs.first\nexit\n`, [["xs", "xs.first"]]);
-  expect(
-    "let rows = hostValue\nfor row in rows {\n    let xs: integer[] = row\n    let out = xs.first\n}\nexit\n",
-    [["xs", "xs.first"]],
-  );
-  expect("function f(xs: integer[]) {\n    return xs.first\n}\nlet out = f(hostValue)\nexit\n", [
-    ["f.xs", "xs.first"],
-  ]);
-  expect(
-    "let xs: integer[] = hostValue\nlet ys: integer[] = []\nfor x in xs {\n    ys.add(x)\n}\nlet out = ys.first\nexit\n",
-    [["ys", "ys.first"]],
-  );
-  expect("let rows: integer[][] = hostValue\nfor xs in rows {\n    let out = xs.first\n}\nexit\n", [
+  expect(`${loads}let xs: list[integer] = rows[0]\nlet out = xs.first\nexit\n`, [
     ["xs", "xs.first"],
   ]);
   expect(
-    "let rows = hostValue\nfor xs in rows {\n    if xs is integer[] {\n        let out = xs.first\n    }\n}\nexit\n",
+    "let rows = hostValue\nfor row in rows {\n    let xs: list[integer] = row\n    let out = xs.first\n}\nexit\n",
     [["xs", "xs.first"]],
   );
-  expect('let xs: string[] = hostValue\nsay "${xs}"\nexit\n', [["xs", "xs"]]);
-  const opaque = 'let s = "zzz"\nlet xs: string[] = []\nxs = s.findAll(/a/)\n';
-  expect(`${opaque}let out = xs.first\nexit\n`, [["xs", "xs.first"]]);
   expect(
-    `${opaque}let ys: string[] = []\nfor x in xs {\n    ys.add(x)\n}\nlet out = ys.first\nexit\n`,
+    "function f(xs: list[integer]) {\n    return xs.first\n}\nlet out = f(hostValue)\nexit\n",
+    [["f.xs", "xs.first"]],
+  );
+  expect(
+    "let xs: list[integer] = hostValue\nlet ys: list[integer] = []\nfor x in xs {\n    ys.add(x)\n}\nlet out = ys.first\nexit\n",
     [["ys", "ys.first"]],
   );
-  expect("let xs: integer[] = [hostValue]\nlet out = xs.first\nexit\n", []);
+  expect(
+    "let rows: list[list[integer]] = hostValue\nfor xs in rows {\n    let out = xs.first\n}\nexit\n",
+    [["xs", "xs.first"]],
+  );
+  expect(
+    "let rows = hostValue\nfor xs in rows {\n    if xs is list[integer] {\n        let out = xs.first\n    }\n}\nexit\n",
+    [["xs", "xs.first"]],
+  );
+  expect('let xs: list[string] = hostValue\nsay "${xs}"\nexit\n', [["xs", "xs"]]);
+  const opaque = 'let s = "zzz"\nlet xs: list[string] = []\nxs = s.findAll(/a/)\n';
+  expect(`${opaque}let out = xs.first\nexit\n`, [["xs", "xs.first"]]);
+  expect(
+    `${opaque}let ys: list[string] = []\nfor x in xs {\n    ys.add(x)\n}\nlet out = ys.first\nexit\n`,
+    [["ys", "ys.first"]],
+  );
+  expect("let xs: list[integer] = [hostValue]\nlet out = xs.first\nexit\n", []);
   assert.deepEqual(differing, []);
 });

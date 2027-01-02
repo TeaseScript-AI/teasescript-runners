@@ -144,26 +144,26 @@ function lineOf(check: string): number {
  */
 const SUITE_ROWS: readonly string[] = [
   "later: case is number, case is number; variable",
-  "later: case 1, case is not integer?[]; joined",
+  "later: case 1, case is not list[integer?]; joined",
   "later: case 2..3, case 1; joined",
   "own: case null, 1, case 7; joined",
   "default: case is not integer, case is not number; variable",
   'later: case "t", case null; variable',
   "default: case is not integer, case is integer; variable",
   "default: case is not integer, case is string; variable",
-  "default: case is not integer, case is integer?[]; variable",
+  "default: case is not integer, case is list[integer?]; variable",
   "default: case is not number, case is string; variable",
-  "default: case is not number[], case 2..3; variable",
-  "default: case is not integer?[], case is not number[]; variable",
-  "default: case is not integer[], case 2..3; variable",
-  "default: case is not number[], case is integer; variable",
-  "default: case is not integer?[], case is integer; variable",
+  "default: case is not list[number], case 2..3; variable",
+  "default: case is not list[integer?], case is not list[number]; variable",
+  "default: case is not list[integer], case 2..3; variable",
+  "default: case is not list[number], case is integer; variable",
+  "default: case is not list[integer?], case is integer; variable",
   'default: case "t", case "t"; variable',
   'default: case "t", case 1; joined',
-  "default: case is integer?[], case null, 1; joined",
+  "default: case is list[integer?], case null, 1; joined",
   "default: case is list, case null; joined",
-  "default: case 2..3, case is not integer?[]; joined",
-  "default: case is not integer?[], case 2..3; variable",
+  "default: case 2..3, case is not list[integer?]; joined",
+  "default: case is not list[integer?], case 2..3; variable",
   "later: case 1, case 2..3; joined",
   "default: case 2..3, case 2..3; joined",
   'default: case "t", case 1; property',
@@ -232,13 +232,13 @@ test("V30 §32: what the cases above leave holds a list's element kinds too, at 
   // (their conjunction takes each step's form from the nearest test naming it: it gives this where that test's
   // element type is the narrower, and elsewhere once narrowings compose, #3530)
   const forms: readonly (readonly [string, string, string])[] = [
-    ["is not number[]", "is not integer[]", "default"],
-    ["is not integer[]", "is not number[]", "default"],
-    ["is not number[]", "is not integer[]", "is list"],
-    ["is not integer[]", "is number[]", ""],
-    ["is not number[]", "is not integer?[]", "default"],
-    ["is not integer?[]", "is not number[]", "default"],
-    ["is not number[][]", "is not integer[][]", "default"],
+    ["is not list[number]", "is not list[integer]", "default"],
+    ["is not list[integer]", "is not list[number]", "default"],
+    ["is not list[number]", "is not list[integer]", "is list"],
+    ["is not list[integer]", "is list[number]", ""],
+    ["is not list[number]", "is not list[integer?]", "default"],
+    ["is not list[integer?]", "is not list[number]", "default"],
+    ["is not list[list[number]]", "is not list[list[integer]]", "default"],
   ];
   for (const [declared, subject, element] of [
     ["let xs = hostValue", "xs", "xs[0]"],
@@ -246,7 +246,7 @@ test("V30 §32: what the cases above leave holds a list's element kinds too, at 
     ["let rows = [hostValue]", "rows[0]", "rows[0][0]"],
   ] as const)
     for (const [first, second, third] of forms) {
-      const deep = first.endsWith("[][]");
+      const deep = first.includes("list[list[");
       const read = `repeat ${element}${deep ? "[0]" : ""} { say "r" }`;
       const last =
         third === "default"
@@ -302,13 +302,13 @@ test("a type case that removes nothing leaves the identity form, so an enclosing
   for (const [name, mine, theirs] of [
     [
       "after a positive collection case",
-      "switch n {\ncase is integer[] {}\ndefault {\nk = n\n}\n}",
-      "if not (n is integer[]) {\n\n\nk = n\n}",
+      "switch n {\ncase is list[integer] {}\ndefault {\nk = n\n}\n}",
+      "if not (n is list[integer]) {\n\n\nk = n\n}",
     ],
     [
       "an empty negation's own arm",
-      "switch n {\ncase is not integer[] {\n\nk = n\n}\n}",
-      "if n is not integer[] {\n\n\nk = n\n}",
+      "switch n {\ncase is not list[integer] {\n\nk = n\n}\n}",
+      "if n is not list[integer] {\n\n\nk = n\n}",
     ],
   ] as const) {
     const answer = (body: string) => compiled(`${before}${body}\n}\nsay k\nexit\n`, 0, 1);
@@ -325,7 +325,8 @@ const work = (source: string): number => analyseCore(coreRequest(files(source))!
 test("a `switch`'s own work is linear in its cases and the values they list, and for these shapes (a subject that is no path; a stable path under a negation; positive and scalar type cases) the index's sorted lists grow as cases times their logarithm (#2674)", () => {
   const cases = (width: number, each: (i: number) => string): string =>
     Array.from({ length: width }, (_, i) => each(i)).join("\n");
-  const negation = (depth: number): string => `case is not integer${"[]".repeat(depth)} {}`;
+  const negation = (depth: number): string =>
+    `case is not ${"list[".repeat(depth)}integer${"]".repeat(depth)} {}`;
   const grid = (shape: (depth: number, width: number) => string): number[][] =>
     [10, 20, 30].map((width) => [10, 20, 30].map((depth) => work(shape(depth, width))));
   // (no path: the tail a negation leaves is shared, so depth and width add alike across this grid)
@@ -357,7 +358,9 @@ test("a `switch`'s own work is linear in its cases and the values they list, and
   // (in depth alone, on this grid's fixture, the faster term is the locations' text of one tested path, which an `if`
   // has as well, #3561)
   const single = [10, 20, 30].map((depth) =>
-    work(`let n = hostValue\nif n is integer${"[]".repeat(depth)} {\nlet e = n[0]\n}\nexit\n`),
+    work(
+      `let n = hostValue\nif n is ${"list[".repeat(depth)}integer${"]".repeat(depth)} {\nlet e = n[0]\n}\nexit\n`,
+    ),
   );
   for (const row of path)
     assert.equal(row[2]! - 2 * row[1]! + row[0]!, single[2]! - 2 * single[1]! + single[0]!);
@@ -379,7 +382,7 @@ test("a `switch`'s own work is linear in its cases and the values they list, and
   // (positive cases only, one read: each case's own element chain is a definition per depth, sorted with its
   // location's entries, so in width that grows no faster than cases times their logarithm, and in depth as an `if`'s)
   const positive = (width: number, depth: number): string =>
-    `let n = hostValue\nswitch n {\n${cases(width, (i) => `case is integer${"[]".repeat(depth)} ${i === 0 ? "{ let e = n[0] }" : "{}"}`)}\n}\nexit\n`;
+    `let n = hostValue\nswitch n {\n${cases(width, (i) => `case is ${"list[".repeat(depth)}integer${"]".repeat(depth)} ${i === 0 ? "{ let e = n[0] }" : "{}"}`)}\n}\nexit\n`;
   const own = widths.map((width) => work(positive(width, 30)) - work(positive(width, 1)));
   for (const [index, width] of widths.slice(0, -1).entries()) {
     const bound = (2 * Math.ceil(Math.log2(2 * width))) / Math.ceil(Math.log2(width));

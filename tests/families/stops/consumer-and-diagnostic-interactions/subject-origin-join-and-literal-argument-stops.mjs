@@ -98,10 +98,10 @@ const generated = (() => {
     "method-call":
       'let key = "inventory"\nlet remote = load(key, default: null)\nremote.removeAt(1)',
     "selection-composed":
-      "let first: integer[]? = null\nlet backup: integer[] = []\nsay (first otherwise backup).last",
+      "let first: list[integer]? = null\nlet backup: list[integer] = []\nsay (first otherwise backup).last",
     "selection-call": "function obtain { return [] }\nsay obtain().last",
-    "selection-index": "let shelves: integer[][] = [[]]\nsay shelves[0].last",
-    "selection-named": "let shelf: integer[] = []\nsay shelf.last",
+    "selection-index": "let shelves: list[list[integer]] = [[]]\nsay shelves[0].last",
+    "selection-named": "let shelf: list[integer] = []\nsay shelf.last",
     "null-path": "let boxes = [{count: 2}, {count: null}]\nrepeat boxes[1].count {}",
     "null-variable": "let count: integer? = null\nrepeat count {}",
     "union-operand": 'let score: integer | string = "red"\nsay score - 4',
@@ -177,5 +177,5 @@ export const recorded = {
     ['node review.mjs "$PWD" 1', "R/astra-m4-s8d-review-r2.md:91"],
   ],
   sources: 110,
-  sha256: "95239c7f1fe66637a740f4fc650b0c2a9d83aaebb60b7f49b89b608d894bb05c",
+  sha256: "76898775bfc82749126f3f54d7895c9e3169d680b304fc789cdf0a3b25b8b7fe",
 };

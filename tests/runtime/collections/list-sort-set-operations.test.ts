@@ -127,7 +127,7 @@ test("reverse puts a list in reverse order in place, keeping its elements as the
         [
           "let numbers = [1, 2, 3]",
           "let result = numbers.reverse()",
-          "let none: integer[] = []",
+          "let none: list[integer] = []",
           "none.reverse()",
           "let nested = [[1, 2], [3]]",
           "nested.reverse()",
@@ -304,19 +304,19 @@ test("union checks its argument and joins the element types of both operands", (
     [
       "let tags = set[1]\nsay tags.union([{ n: 1 }])\nexit",
       "TSV044",
-      "union() would mix a whole number (integer) and an object. A set holds one type. To allow both, declare the set with the type '(integer | object) set'.",
+      "union() would mix a whole number (integer) and an object. A set holds one type. To allow both, declare the set with the type 'set[integer | object]'.",
       "tags.union([{ n: 1 }])",
     ],
     [
       'let items = [1]\nsay items.union(["x"])\nexit',
       "TSV044",
-      "union() would mix a whole number (integer) and text (string). A list holds one type. To allow both, declare the list with the type '(integer | string)[]'.",
+      "union() would mix a whole number (integer) and text (string). A list holds one type. To allow both, declare the list with the type 'list[integer | string]'.",
       'items.union(["x"])',
     ],
     [
       'say set[1].union(set["x"])\nexit',
       "TSV044",
-      "union() would mix a whole number (integer) and text (string). A set holds one type. To allow both, declare the set with the type '(integer | string) set'.",
+      "union() would mix a whole number (integer) and text (string). A set holds one type. To allow both, declare the set with the type 'set[integer | string]'.",
       'set[1].union(set["x"])',
     ],
   ];
@@ -324,7 +324,7 @@ test("union checks its argument and joins the element types of both operands", (
     assert.deepEqual(diagnostics(source), [[code, message, text]], source);
   assert.deepEqual(
     diagnostics(
-      "let counts: integer[] = [3, 1]\nlet both: number[] = counts.union([2.5])\nlet same: integer[] = counts.intersection(set[1])\nexit",
+      "let counts: list[integer] = [3, 1]\nlet both: list[number] = counts.union([2.5])\nlet same: list[integer] = counts.intersection(set[1])\nexit",
     ),
     [],
   );

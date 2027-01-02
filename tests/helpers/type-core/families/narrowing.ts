@@ -498,7 +498,7 @@ export const JOIN_PROOF_FAMILIES: readonly WorkFamily[] = [
     program: (k) => {
       let inner = "if xs[0] is not number { exit }\nif xs[0] is not integer { exit }";
       for (let level = 0; level < k; level += 1)
-        inner = `if flagHost {\n${inner}\n} else {\nif xs is not integer[] { exit }\n}`;
+        inner = `if flagHost {\n${inner}\n} else {\nif xs is not list[integer] { exit }\n}`;
       return main(
         lines(
           "let xs = [hostValue, 3]",
@@ -521,8 +521,8 @@ export const JOIN_PROOF_FAMILIES: readonly WorkFamily[] = [
             lines(
               rows(k, (j) =>
                 j % 2 === 0
-                  ? "if flagHost {\nif xs[0] is not integer { exit }\n} else {\nif xs is not integer[] { exit }\n}"
-                  : "if flagHost {\nif xs is not number[] { exit }\n} else {\nif xs[0] is not number { exit }\n}",
+                  ? "if flagHost {\nif xs[0] is not integer { exit }\n} else {\nif xs is not list[integer] { exit }\n}"
+                  : "if flagHost {\nif xs is not list[number] { exit }\n} else {\nif xs[0] is not number { exit }\n}",
               ),
               "let i: integer = xs[0]",
               "say i",

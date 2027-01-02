@@ -16,71 +16,71 @@ const test = skipping(baseTest, import.meta.url);
 
 const warned = (into: string, value: string, fix: string) =>
   `${into}, but '${value}' may be a value of another type here. ${STOPS} ${fix} ${OUTSIDE(value)}`;
-const nullable = "'a' holds whole numbers or null (integer?[])";
+const nullable = "'a' holds whole numbers or null (list[integer?])";
 const cases: readonly (readonly [source: string, site: string, message: string])[] = [
   [
-    'let a:integer?[]=[1]\na=hostValue\nlet b=a\nlet c=b\nlet xs=[c,["x"]]\nexit\n',
+    'let a:list[integer?]=[1]\na=hostValue\nlet b=a\nlet c=b\nlet xs=[c,["x"]]\nexit\n',
     "hostValue",
     warned(
       nullable,
       "hostValue",
-      "Check 'hostValue' first, as in 'if hostValue is integer?[] { a=hostValue }'.",
+      "Check 'hostValue' first, as in 'if hostValue is list[integer?] { a=hostValue }'.",
     ),
   ],
   [
-    'let a:integer?[]=[1]\na=hostValue\nlet b=a\nlet c=b\nlet xs=[c,["x"]]\nexit\n',
+    'let a:list[integer?]=[1]\na=hostValue\nlet b=a\nlet c=b\nlet xs=[c,["x"]]\nexit\n',
     '"x"',
-    "This list mixes a list (integer?[]) and a list (string[]). A list holds one type. Use values of one type in it.",
+    "This list mixes a list (list[integer?]) and a list (list[string]). A list holds one type. Use values of one type in it.",
   ],
   [
-    'let a:integer?[]=[1]\na=hostValue\nlet xs=[{f:a},{f:["x"]}]\nexit\n',
+    'let a:list[integer?]=[1]\na=hostValue\nlet xs=[{f:a},{f:["x"]}]\nexit\n',
     '"x"',
-    "This list mixes objects whose property 'f' holds a list (integer?[]) in one and a list (string[]) in another. " +
+    "This list mixes objects whose property 'f' holds a list (list[integer?]) in one and a list (list[string]) in another. " +
       "A list holds one type. Give 'f' one type in every element.",
   ],
   [
     'let xs=[[1,null],["x"]]\nexit\n',
     '"x"',
-    "This list mixes a list (integer?[]) and a list (string[]). A list holds one type. Use values of one type in it.",
+    "This list mixes a list (list[integer?]) and a list (list[string]). A list holds one type. Use values of one type in it.",
   ],
   [
     'let n:integer?=1\nlet xs=[n,"x"]\nexit\n',
     '"x"',
     "This list mixes a whole number (integer) and text (string). A list holds one type. To allow both, put the type before '=' in the declaration, " +
-      "as in ': (integer | string)[]'.",
+      "as in ': list[integer | string]'.",
   ],
   [
-    "let d:integer? dict=dict {}\nd=hostValue\nexit\n",
+    "let d:dict[string, integer?]=dict {}\nd=hostValue\nexit\n",
     "hostValue",
     warned(
-      "'d' holds whole numbers or null (integer? dict)",
+      "'d' holds whole numbers or null (dict[string, integer?])",
       "hostValue",
-      "Check 'hostValue' first, as in 'if hostValue is integer? dict { d=hostValue }'.",
+      "Check 'hostValue' first, as in 'if hostValue is dict[string, integer?] { d=hostValue }'.",
     ),
   ],
   [
-    "let a:integer?[][]=[[1]]\na=hostValue\nexit\n",
+    "let a:list[list[integer?]]=[[1]]\na=hostValue\nexit\n",
     "hostValue",
     warned(
       "An element of an element of 'a' is declared as a whole number (integer) or null",
       "hostValue",
-      "Check 'hostValue' first, as in 'if hostValue is integer?[][] { a=hostValue }'.",
+      "Check 'hostValue' first, as in 'if hostValue is list[list[integer?]] { a=hostValue }'.",
     ),
   ],
   [
-    "let a:integer[]=[1]\nlet b=[1, hostValue]\na=b\nexit\n",
+    "let a:list[integer]=[1]\nlet b=[1, hostValue]\na=b\nexit\n",
     "b",
     warned(
-      "'a' holds whole numbers (integer[])",
+      "'a' holds whole numbers (list[integer])",
       "b",
-      "Check 'b' first, as in 'if b is integer[] { a=b }'.",
+      "Check 'b' first, as in 'if b is list[integer] { a=b }'.",
     ),
   ],
   [
-    "let a:integer[]=[1]\nlet b=[hostValue otherwise null]\na=b\nexit\n",
+    "let a:list[integer]=[1]\nlet b=[hostValue otherwise null]\na=b\nexit\n",
     "b",
-    "'a' holds whole numbers (integer[]), but 'b' may be null here. " +
-      `${STOPS} Check 'b' first, as in 'if b is integer[] { a=b }'.`,
+    "'a' holds whole numbers (list[integer]), but 'b' may be null here. " +
+      `${STOPS} Check 'b' first, as in 'if b is list[integer] { a=b }'.`,
   ],
   // (every layer's `null`, from the written type)
   ...[
@@ -89,64 +89,64 @@ const cases: readonly (readonly [source: string, site: string, message: string])
   ].map(
     (into) =>
       [
-        "let a:integer[]?[]=[[1]]\na=hostValue\nexit\n",
+        "let a:list[list[integer]?]=[[1]]\na=hostValue\nexit\n",
         "hostValue",
         warned(
           into,
           "hostValue",
-          "Check 'hostValue' first, as in 'if hostValue is integer[]?[] { a=hostValue }'.",
+          "Check 'hostValue' first, as in 'if hostValue is list[list[integer]?] { a=hostValue }'.",
         ),
       ] as const,
   ),
   [
-    "let a:integer[]?=[1]\na=hostValue\nexit\n",
+    "let a:list[integer]?=[1]\na=hostValue\nexit\n",
     "hostValue",
     warned(
-      "'a' holds whole numbers (integer[])",
+      "'a' holds whole numbers (list[integer])",
       "hostValue",
-      "Check 'hostValue' first, as in 'if hostValue is integer[]? { a=hostValue }'.",
+      "Check 'hostValue' first, as in 'if hostValue is list[integer]? { a=hostValue }'.",
     ),
   ],
   [
-    "global g: integer[]? dict = dict {}\ng=hostValue\nexit\n",
+    "global g: dict[string, list[integer]?] = dict {}\ng=hostValue\nexit\n",
     "hostValue",
     warned(
       "An element of a value of 'g' is declared as a whole number (integer)",
       "hostValue",
-      "Check 'hostValue' first, as in 'if hostValue is integer[]? dict { g=hostValue }'.",
+      "Check 'hostValue' first, as in 'if hostValue is dict[string, list[integer]?] { g=hostValue }'.",
     ),
   ],
   [
-    'function f(p: integer[]?[]) {\n    p=hostValue\n    say "${p.length}"\n}\nf([[1]])\nexit\n',
+    'function f(p: list[list[integer]?]) {\n    p=hostValue\n    say "${p.length}"\n}\nf([[1]])\nexit\n',
     "hostValue",
     warned(
       "An element of an element of 'p' is declared as a whole number (integer)",
       "hostValue",
-      "Check 'hostValue' first, as in 'if hostValue is integer[]?[] { p=hostValue }'.",
+      "Check 'hostValue' first, as in 'if hostValue is list[list[integer]?] { p=hostValue }'.",
     ),
   ],
   // (the annotation as the parser reads it, beside a comment and a default)
   [
-    'let a /* was: string[][] = [["old"]] */ : integer[]?[] = [[1]]\na=hostValue\nexit\n',
+    'let a /* was: list[list[string]] = [["old"]] */ : list[list[integer]?] = [[1]]\na=hostValue\nexit\n',
     "hostValue",
     warned(
       "An element of an element of 'a' is declared as a whole number (integer)",
       "hostValue",
-      "Check 'hostValue' first, as in 'if hostValue is integer[]?[] { a=hostValue }'.",
+      "Check 'hostValue' first, as in 'if hostValue is list[list[integer]?] { a=hostValue }'.",
     ),
   ],
   [
-    'function f(p: integer[]?[] = [[1]]) {\n    p=hostValue\n    say "${p.length}"\n}\nf()\nexit\n',
+    'function f(p: list[list[integer]?] = [[1]]) {\n    p=hostValue\n    say "${p.length}"\n}\nf()\nexit\n',
     "hostValue",
     warned(
       "An element of an element of 'p' is declared as a whole number (integer)",
       "hostValue",
-      "Check 'hostValue' first, as in 'if hostValue is integer[]?[] { p=hostValue }'.",
+      "Check 'hostValue' first, as in 'if hostValue is list[list[integer]?] { p=hostValue }'.",
     ),
   ],
   // (a copy of a written type: no written type proves its layers, so the words name the elements)
   [
-    "let x:integer[]?[]=[[1]]\nlet b=x\nb=hostValue\nexit\n",
+    "let x:list[list[integer]?]=[[1]]\nlet b=x\nb=hostValue\nexit\n",
     "hostValue",
     warned(
       "An element of an element of 'b' holds a whole number (integer) since line 2",
@@ -155,7 +155,7 @@ const cases: readonly (readonly [source: string, site: string, message: string])
     ),
   ],
   [
-    "let x:integer[]? dict=dict {}\nlet b=x\nb=hostValue\nexit\n",
+    "let x:dict[string, list[integer]?]=dict {}\nlet b=x\nb=hostValue\nexit\n",
     "hostValue",
     warned(
       "An element of a value of 'b' holds a whole number (integer) since line 2",
@@ -165,12 +165,12 @@ const cases: readonly (readonly [source: string, site: string, message: string])
   ],
   // (unproved, the layer between keeps its own check)
   [
-    "let x:integer[]? dict=dict {}\nlet b=x\nb=hostValue\nexit\n",
+    "let x:dict[string, list[integer]?]=dict {}\nlet b=x\nb=hostValue\nexit\n",
     "hostValue",
     `A value of 'b' holds a list or null since line 2, but 'hostValue' may be a value of another type here. ${STOPS} ${OUTSIDE("hostValue")}`,
   ],
   [
-    "let x:integer[]?[]=[[1]]\nlet a={f: x}\na.f=[hostValue]\nexit\n",
+    "let x:list[list[integer]?]=[[1]]\nlet a={f: x}\na.f=[hostValue]\nexit\n",
     "hostValue",
     warned(
       "An element of an element of 'a.f' holds a whole number (integer) since line 2",
@@ -180,13 +180,13 @@ const cases: readonly (readonly [source: string, site: string, message: string])
   ],
   // (words where no form holds: a declaration's start value)
   [
-    "let a:integer?[]=hostValue\nexit\n",
+    "let a:list[integer?]=hostValue\nexit\n",
     "hostValue",
-    warned(nullable, "hostValue", "Check that 'hostValue' is a list (integer?[]) first."),
+    warned(nullable, "hostValue", "Check that 'hostValue' is a list (list[integer?]) first."),
   ],
   // (an element store, and a literal's element: the element's own test)
   [
-    "let a:integer?[]=[1]\na[0]=hostValue\nexit\n",
+    "let a:list[integer?]=[1]\na[0]=hostValue\nexit\n",
     "hostValue",
     warned(
       nullable,
@@ -195,7 +195,7 @@ const cases: readonly (readonly [source: string, site: string, message: string])
     ),
   ],
   [
-    "let a:integer?[]=[1]\na=[1, hostValue]\nexit\n",
+    "let a:list[integer?]=[1]\na=[1, hostValue]\nexit\n",
     "hostValue",
     warned(
       nullable,
@@ -205,12 +205,12 @@ const cases: readonly (readonly [source: string, site: string, message: string])
   ],
   // (a written union's members in their written order, #3074)
   [
-    "let cargo: (string | integer)[] = [2]\ncargo = hostValue\nexit\n",
+    "let cargo: list[string | integer] = [2]\ncargo = hostValue\nexit\n",
     "hostValue",
     warned(
-      "'cargo' holds texts or whole numbers ((string | integer)[])",
+      "'cargo' holds texts or whole numbers (list[string | integer])",
       "hostValue",
-      "Check 'hostValue' first, as in 'if hostValue is (string | integer)[] { cargo = hostValue }'.",
+      "Check 'hostValue' first, as in 'if hostValue is list[string | integer] { cargo = hostValue }'.",
     ),
   ],
   // (a copied union's members in their written order, #3074: each case alone fails a reversal the other passes, at
@@ -218,12 +218,12 @@ const cases: readonly (readonly [source: string, site: string, message: string])
   [
     "let c0: string | integer = hostValue\nlet l = [c0, 2]\nlet xs = [l, [true]]\nexit\n",
     "true",
-    "This list mixes a list ((string | integer)[]) and a list (boolean[]). A list holds one type. Use values of one type in it.",
+    "This list mixes a list (list[string | integer]) and a list (list[boolean]). A list holds one type. Use values of one type in it.",
   ],
   [
-    "let c0: (string | integer)[] = hostValue\nlet l = [c0, [2]]\nlet xs = [l, [[true]]]\nexit\n",
+    "let c0: list[string | integer] = hostValue\nlet l = [c0, [2]]\nlet xs = [l, [[true]]]\nexit\n",
     "true",
-    "This list mixes a list (((string | integer)[])[]) and a list (boolean[][]). A list holds one type. Use values of one type in it.",
+    "This list mixes a list (list[list[string | integer]]) and a list (list[list[boolean]]). A list holds one type. Use values of one type in it.",
   ],
 ];
 
@@ -231,7 +231,7 @@ const cases: readonly (readonly [source: string, site: string, message: string])
  * long-comment -- which receiving type checks a store below its value and how its fix is offered, which the sources cannot show
  * #1753 (ADR 0021 rule 4.2): a store whose place is an element below the stored value, through collections alone, is
  * checked by the value's whole receiving type, which tests every element, where the root's written type proves every
- * layer of it with its `null` (a `let`, a `global`, a parameter, as the parser reads it: `integer[]?[]`,
+ * layer of it with its `null` (a `let`, a `global`, a parameter, as the parser reads it: `list[list[integer]?]`,
  * and a comment beside it); pasted where `codeAt`
  * proves it, else in words, and with no fallback, which would replace the whole value. Where no written type proves
  * the layers (a copy of one), the words name the elements the check tests. An element store keeps its element's test.
@@ -257,17 +257,17 @@ test("a store below its value checks the whole receiving type, null kept, and th
       .map((each) => `core ${each.code}`),
   ];
   for (const followed of [
-    "let a:integer?[]=[1]\nif hostValue is integer?[] { a=hostValue }\nexit\n",
-    "let d:integer? dict=dict {}\nif hostValue is integer? dict { d=hostValue }\nexit\n",
-    "let a:integer?[][]=[[1]]\nif hostValue is integer?[][] { a=hostValue }\nexit\n",
-    "let a:integer[]=[1]\nlet b=[1, hostValue]\nif b is integer[] { a=b }\nexit\n",
-    "let a:integer[]?[]=[[1]]\nif hostValue is integer[]?[] { a=hostValue }\nexit\n",
-    "let a:integer[]?=[1]\nif hostValue is integer[]? { a=hostValue }\nexit\n",
-    "global g: integer[]? dict = dict {}\nif hostValue is integer[]? dict { g=hostValue }\nexit\n",
+    "let a:list[integer?]=[1]\nif hostValue is list[integer?] { a=hostValue }\nexit\n",
+    "let d:dict[string, integer?]=dict {}\nif hostValue is dict[string, integer?] { d=hostValue }\nexit\n",
+    "let a:list[list[integer?]]=[[1]]\nif hostValue is list[list[integer?]] { a=hostValue }\nexit\n",
+    "let a:list[integer]=[1]\nlet b=[1, hostValue]\nif b is list[integer] { a=b }\nexit\n",
+    "let a:list[list[integer]?]=[[1]]\nif hostValue is list[list[integer]?] { a=hostValue }\nexit\n",
+    "let a:list[integer]?=[1]\nif hostValue is list[integer]? { a=hostValue }\nexit\n",
+    "global g: dict[string, list[integer]?] = dict {}\nif hostValue is dict[string, list[integer]?] { g=hostValue }\nexit\n",
   ])
     assert.deepEqual(errors(followed), [], followed);
   assert.deepEqual(
-    errors("let a:integer?[]=[1]\nif hostValue is integer { a=hostValue }\nexit\n"),
+    errors("let a:list[integer?]=[1]\nif hostValue is integer { a=hostValue }\nexit\n"),
     ["current TSV041", "core TSV041"],
   );
 });
@@ -282,60 +282,64 @@ test("a store's check tests an argument or an index target by its whole receivin
   const warned = (into: string, fix: string) =>
     `${into}, but 'hostValue' may be a value of another type here. ${STOPS} ${fix} ${OUTSIDE("hostValue")}`;
   const check = (code: string) => `Check 'hostValue' first, as in '${code}'.`;
-  const p = "'p' holds whole numbers or null (integer?[])";
+  const p = "'p' holds whole numbers or null (list[integer?])";
   const deep = (name: string) =>
     `An element of an element of '${name}' is declared as a whole number (integer) or null`;
   const f = (parameters: string, call: string) =>
     `function f(${parameters}) {\n  say "\${p.length}"\n}\n${call}\nexit\n`;
-  const g = (call: string) => `function g(p: integer?[]) {\n  return p.length\n}\n${call}\nexit\n`;
+  const g = (call: string) =>
+    `function g(p: list[integer?]) {\n  return p.length\n}\n${call}\nexit\n`;
   const cases: readonly (readonly [source: string, message: string])[] = [
     [
-      f("p: integer?[]", "f(hostValue)"),
-      warned(p, check("if hostValue is integer?[] { f(hostValue) }")),
+      f("p: list[integer?]", "f(hostValue)"),
+      warned(p, check("if hostValue is list[integer?] { f(hostValue) }")),
     ],
     [
-      f("q: integer, p: integer?[]", "f(1, p: hostValue)"),
-      warned(p, check("if hostValue is integer?[] { f(1, p: hostValue) }")),
+      f("q: integer, p: list[integer?]", "f(1, p: hostValue)"),
+      warned(p, check("if hostValue is list[integer?] { f(1, p: hostValue) }")),
     ],
     [
-      f("q: integer, p: integer?[]", "f(p: hostValue, q: 1)"),
-      warned(p, check("if hostValue is integer?[] { f(p: hostValue, q: 1) }")),
+      f("q: integer, p: list[integer?]", "f(p: hostValue, q: 1)"),
+      warned(p, check("if hostValue is list[integer?] { f(p: hostValue, q: 1) }")),
     ],
     [
-      f("p: integer?[][]", "f([hostValue])"),
-      warned(deep("p"), check("if hostValue is integer?[] { f([hostValue]) }")),
+      f("p: list[list[integer?]]", "f([hostValue])"),
+      warned(deep("p"), check("if hostValue is list[integer?] { f([hostValue]) }")),
     ],
     // (past another call's argument before it, out to the argument that holds it)
     [
-      `function h(n: integer) {\n  return [n]\n}\n${f("p: integer?[][]", "f([h(1), hostValue])")}`,
-      warned(deep("p"), "Check that 'hostValue' is a list (integer?[]) first."),
-    ],
-    [g("let x=[g(hostValue)]"), warned(p, "Check that 'hostValue' is a list (integer?[]) first.")],
-    [
-      "let a:integer?[][]=[[1]]\na[0]=hostValue\nexit\n",
-      warned(deep("a"), check("if hostValue is integer?[] { a[0]=hostValue }")),
+      `function h(n: integer) {\n  return [n]\n}\n${f("p: list[list[integer?]]", "f([h(1), hostValue])")}`,
+      warned(deep("p"), "Check that 'hostValue' is a list (list[integer?]) first."),
     ],
     [
-      'let d:integer?[] dict=dict {}\nd["k"]=hostValue\nexit\n',
+      g("let x=[g(hostValue)]"),
+      warned(p, "Check that 'hostValue' is a list (list[integer?]) first."),
+    ],
+    [
+      "let a:list[list[integer?]]=[[1]]\na[0]=hostValue\nexit\n",
+      warned(deep("a"), check("if hostValue is list[integer?] { a[0]=hostValue }")),
+    ],
+    [
+      'let d:dict[string, list[integer?]]=dict {}\nd["k"]=hostValue\nexit\n',
       warned(
         "An element of a value of 'd' is declared as a whole number (integer) or null",
-        check('if hostValue is integer?[] { d["k"]=hostValue }'),
+        check('if hostValue is list[integer?] { d["k"]=hostValue }'),
       ),
     ],
     // (an index target through parentheses, #1817)
     [
-      "let a:integer?[][]=[[1]]\n(a)[0]=hostValue\nexit\n",
-      warned(deep("a"), check("if hostValue is integer?[] { (a)[0]=hostValue }")),
+      "let a:list[list[integer?]]=[[1]]\n(a)[0]=hostValue\nexit\n",
+      warned(deep("a"), check("if hostValue is list[integer?] { (a)[0]=hostValue }")),
     ],
     // (a storing method's argument: `add`'s a member of its receiver, `addAll`'s its receiver whole; a user function
     // named `add` is its own; a method whose parameter is no element keeps its parameter's test; #1817)
     [
-      "let a:integer?[][]=[[1]]\na.add(hostValue)\nexit\n",
-      warned(deep("a"), check("if hostValue is integer?[] { a.add(hostValue) }")),
+      "let a:list[list[integer?]]=[[1]]\na.add(hostValue)\nexit\n",
+      warned(deep("a"), check("if hostValue is list[integer?] { a.add(hostValue) }")),
     ],
     [
-      "let a:integer?[][]=[[1]]\na.addAll(hostValue)\nexit\n",
-      warned(deep("a"), check("if hostValue is integer?[][] { a.addAll(hostValue) }")),
+      "let a:list[list[integer?]]=[[1]]\na.addAll(hostValue)\nexit\n",
+      warned(deep("a"), check("if hostValue is list[list[integer?]] { a.addAll(hostValue) }")),
     ],
     [
       'function add(p: integer) {\n  say "${p}"\n}\nadd(hostValue)\nexit\n',
@@ -347,20 +351,20 @@ test("a store's check tests an argument or an index target by its whole receivin
     // (a method read through parentheses; a receiver off the place's path gives no check; `addAll` takes a list,
     // never null; #1817)
     [
-      "let a:integer?[][]=[[1]]\n(a.add)(hostValue)\nexit\n",
-      warned(deep("a"), check("if hostValue is integer?[] { (a.add)(hostValue) }")),
+      "let a:list[list[integer?]]=[[1]]\n(a.add)(hostValue)\nexit\n",
+      warned(deep("a"), check("if hostValue is list[integer?] { (a.add)(hostValue) }")),
     ],
     [
-      "let a:integer?[][][]=[[[1]]]\na.first.add(hostValue)\nexit\n",
+      "let a:list[list[list[integer?]]]=[[[1]]]\na.first.add(hostValue)\nexit\n",
       `An element of an element of an element of 'a' is declared as a whole number (integer) or null, but ` +
         `'hostValue' may be a value of another type here. ${STOPS} ${OUTSIDE("hostValue")}`,
     ],
     [
-      "let a:integer?[][]?=[[1]]\nif a == null { exit }\na.addAll(hostValue)\nexit\n",
-      warned(deep("a"), check("if hostValue is integer?[][] { a.addAll(hostValue) }")),
+      "let a:list[list[integer?]]?=[[1]]\nif a == null { exit }\na.addAll(hostValue)\nexit\n",
+      warned(deep("a"), check("if hostValue is list[list[integer?]] { a.addAll(hostValue) }")),
     ],
     [
-      "let a:integer?[][]=[[1]]\nsay a.take(hostValue)\nexit\n",
+      "let a:list[list[integer?]]=[[1]]\nsay a.take(hostValue)\nexit\n",
       warned(
         "take() needs a whole number (integer)",
         check("if hostValue is integer { say a.take(hostValue) }"),
@@ -380,11 +384,11 @@ test("a store's check tests an argument or an index target by its whole receivin
       {
         path: "main.tease",
         source:
-          'function f(p:integer?[]) { return p.length }\nf(hostValue)\ncall "other.tease"\nexit\n',
+          'function f(p:list[integer?]) { return p.length }\nf(hostValue)\ncall "other.tease"\nexit\n',
       },
       {
         path: "other.tease",
-        source: "function f(p:string?[]) { return p.length }\nf(hostValue)\nend\n",
+        source: "function f(p:list[string?]) { return p.length }\nf(hostValue)\nend\n",
       },
     ];
     const fixes = inMode(mode, () => reported(files))
@@ -393,7 +397,10 @@ test("a store's check tests an argument or an index target by its whole receivin
       .sort();
     assert.deepEqual(
       fixes,
-      ["if hostValue is integer?[] { f(hostValue) }", "if hostValue is string?[] { f(hostValue) }"],
+      [
+        "if hostValue is list[integer?] { f(hostValue) }",
+        "if hostValue is list[string?] { f(hostValue) }",
+      ],
       JSON.stringify(mode),
     );
   }
@@ -406,14 +413,14 @@ test("a store's check tests an argument or an index target by its whole receivin
       .map((each) => `core ${each.code}`),
   ];
   for (const followed of [
-    f("p: integer?[]", "if hostValue is integer?[] { f(hostValue) }"),
-    f("p: integer?[][]", "if hostValue is integer?[] { f([hostValue]) }"),
-    "let a:integer?[][]=[[1]]\nif hostValue is integer?[] { a[0]=hostValue }\nexit\n",
-    'let d:integer?[] dict=dict {}\nif hostValue is integer?[] { d["k"]=hostValue }\nexit\n',
-    "let a:integer?[][]=[[1]]\nif hostValue is integer?[] { a.add(hostValue) }\nexit\n",
-    "let a:integer?[][]=[[1]]\nif hostValue is integer?[][] { a.addAll(hostValue) }\nexit\n",
-    "let a:integer?[][]=[[1]]\nif hostValue is integer?[] { (a.add)(hostValue) }\nexit\n",
-    "let a:integer?[][]?=[[1]]\nif a == null { exit }\nif hostValue is integer?[][] { a.addAll(hostValue) }\nexit\n",
+    f("p: list[integer?]", "if hostValue is list[integer?] { f(hostValue) }"),
+    f("p: list[list[integer?]]", "if hostValue is list[integer?] { f([hostValue]) }"),
+    "let a:list[list[integer?]]=[[1]]\nif hostValue is list[integer?] { a[0]=hostValue }\nexit\n",
+    'let d:dict[string, list[integer?]]=dict {}\nif hostValue is list[integer?] { d["k"]=hostValue }\nexit\n',
+    "let a:list[list[integer?]]=[[1]]\nif hostValue is list[integer?] { a.add(hostValue) }\nexit\n",
+    "let a:list[list[integer?]]=[[1]]\nif hostValue is list[list[integer?]] { a.addAll(hostValue) }\nexit\n",
+    "let a:list[list[integer?]]=[[1]]\nif hostValue is list[integer?] { (a.add)(hostValue) }\nexit\n",
+    "let a:list[list[integer?]]?=[[1]]\nif a == null { exit }\nif hostValue is list[list[integer?]] { a.addAll(hostValue) }\nexit\n",
   ])
     assert.deepEqual(errors(followed), [], followed);
 });
@@ -441,52 +448,52 @@ test("a store's check inside a dict or set literal tests its whole receiving typ
       'd=(dict {"k":hostValue})',
       'd=dict {"k":hostValue otherwise [1]}',
     ].map((store): readonly [string, string] => [
-      `let d:integer?[] dict=dict {}\n${store}\nexit\n`,
+      `let d:dict[string, list[integer?]]=dict {}\n${store}\nexit\n`,
       warned(
         deep("An element of a value of 'd'"),
-        check(`if hostValue is integer?[] { ${store} }`),
+        check(`if hostValue is list[integer?] { ${store} }`),
       ),
     ]),
     [
-      "let s:integer?[] set=set []\ns=set [hostValue]\nexit\n",
+      "let s:set[list[integer?]]=set []\ns=set [hostValue]\nexit\n",
       warned(
         deep("An element of an element of 's'"),
-        check("if hostValue is integer?[] { s=set [hostValue] }"),
+        check("if hostValue is list[integer?] { s=set [hostValue] }"),
       ),
     ],
     [
-      'let a:integer?[] dict[]=[]\na=[dict {"k":hostValue}]\nexit\n',
+      'let a:list[dict[string, list[integer?]]]=[]\na=[dict {"k":hostValue}]\nexit\n',
       warned(
         deep("An element of a value of an element of 'a'"),
-        check('if hostValue is integer?[] { a=[dict {"k":hostValue}] }'),
+        check('if hostValue is list[integer?] { a=[dict {"k":hostValue}] }'),
       ),
     ],
     [
-      'let d:integer?[] dict dict=dict {}\nd=dict {"a":dict {"k":hostValue}}\nexit\n',
+      'let d:dict[string, dict[string, list[integer?]]]=dict {}\nd=dict {"a":dict {"k":hostValue}}\nexit\n',
       warned(
         deep("An element of a value of a value of 'd'"),
-        check('if hostValue is integer?[] { d=dict {"a":dict {"k":hostValue}} }'),
+        check('if hostValue is list[integer?] { d=dict {"a":dict {"k":hostValue}} }'),
       ),
     ],
     [
-      'let d:integer?[] set dict=dict {}\nd=dict {"a":set [hostValue]}\nexit\n',
+      'let d:dict[string, set[list[integer?]]]=dict {}\nd=dict {"a":set [hostValue]}\nexit\n',
       warned(
         deep("An element of an element of a value of 'd'"),
-        check('if hostValue is integer?[] { d=dict {"a":set [hostValue]} }'),
+        check('if hostValue is list[integer?] { d=dict {"a":set [hostValue]} }'),
       ),
     ],
     [
-      'function f(p: integer?[] dict) {\n  say "x"\n}\nf(dict {"k":hostValue})\nexit\n',
+      'function f(p: dict[string, list[integer?]]) {\n  say "x"\n}\nf(dict {"k":hostValue})\nexit\n',
       warned(
         deep("An element of a value of 'p'"),
-        check('if hostValue is integer?[] { f(dict {"k":hostValue}) }'),
+        check('if hostValue is list[integer?] { f(dict {"k":hostValue}) }'),
       ),
     ],
     [
-      'let d:integer?[] dict=dict {"k":hostValue}\nexit\n',
+      'let d:dict[string, list[integer?]]=dict {"k":hostValue}\nexit\n',
       warned(
         deep("An element of a value of 'd'"),
-        "Check that 'hostValue' is a list (integer?[]) first.",
+        "Check that 'hostValue' is a list (list[integer?]) first.",
       ),
     ],
     [
@@ -498,45 +505,45 @@ test("a store's check inside a dict or set literal tests its whole receiving typ
     ],
     // (a set literal's selected element is the place itself, as a list literal's)
     [
-      "let x:integer?[]=[1]\nx=set [hostValue, [2]].random()\nexit\n",
+      "let x:list[integer?]=[1]\nx=set [hostValue, [2]].random()\nexit\n",
       warned(
-        "'x' holds whole numbers or null (integer?[])",
-        check("if hostValue is integer?[] { x=set [hostValue, [2]].random() }"),
+        "'x' holds whole numbers or null (list[integer?])",
+        check("if hostValue is list[integer?] { x=set [hostValue, [2]].random() }"),
       ),
     ],
     // (unchanged: a flat dict's value, a key, an element of a set's element, a list's and an object's)
     [
-      'let d:integer dict=dict {}\nd=dict {"k":hostValue}\nexit\n',
+      'let d:dict[string, integer]=dict {}\nd=dict {"k":hostValue}\nexit\n',
       warned(
-        "'d' holds whole numbers (integer dict)",
+        "'d' holds whole numbers (dict[string, integer])",
         check('if hostValue is integer { d=dict {"k":hostValue} }'),
       ),
     ],
     [
-      "let d:integer?[] dict=dict {}\nd=dict {[hostValue]:[1]}\nexit\n",
+      "let d:dict[string, list[integer?]]=dict {}\nd=dict {[hostValue]:[1]}\nexit\n",
       warned(
         "A dict key is text (string)",
         check("if hostValue is string { d=dict {[hostValue]:[1]} }"),
       ),
     ],
     [
-      "let s:integer?[] set=set []\ns=set [[hostValue]]\nexit\n",
+      "let s:set[list[integer?]]=set []\ns=set [[hostValue]]\nexit\n",
       warned(
         deep("An element of an element of 's'"),
         check("if hostValue is integer { s=set [[hostValue]] }"),
       ),
     ],
     [
-      "let a:integer?[][]=[[1]]\na=[hostValue]\nexit\n",
+      "let a:list[list[integer?]]=[[1]]\na=[hostValue]\nexit\n",
       warned(
         deep("An element of an element of 'a'"),
-        check("if hostValue is integer?[] { a=[hostValue] }"),
+        check("if hostValue is list[integer?] { a=[hostValue] }"),
       ),
     ],
     [
       "let o={p:[1]}\no={p:[hostValue]}\nexit\n",
       warned(
-        "'o.p' holds whole numbers (integer[]) since line 1",
+        "'o.p' holds whole numbers (list[integer]) since line 1",
         check("if hostValue is integer { o={p:[hostValue]} }"),
       ),
     ],
@@ -565,15 +572,16 @@ test("a store's check inside a dict or set literal tests its whole receiving typ
       'd=(dict {"k":hostValue})',
       'd=dict {"k":hostValue otherwise [1]}',
     ].map(
-      (store) => `let d:integer?[] dict=dict {}\nif hostValue is integer?[] { ${store} }\nexit\n`,
+      (store) =>
+        `let d:dict[string, list[integer?]]=dict {}\nif hostValue is list[integer?] { ${store} }\nexit\n`,
     ),
-    "let s:integer?[] set=set []\nif hostValue is integer?[] { s=set [hostValue] }\nexit\n",
-    'let a:integer?[] dict[]=[]\nif hostValue is integer?[] { a=[dict {"k":hostValue}] }\nexit\n',
-    'let d:integer?[] dict dict=dict {}\nif hostValue is integer?[] { d=dict {"a":dict {"k":hostValue}} }\nexit\n',
-    'let d:integer?[] set dict=dict {}\nif hostValue is integer?[] { d=dict {"a":set [hostValue]} }\nexit\n',
-    'function f(p: integer?[] dict) {\n  say "x"\n}\nif hostValue is integer?[] { f(dict {"k":hostValue}) }\nexit\n',
+    "let s:set[list[integer?]]=set []\nif hostValue is list[integer?] { s=set [hostValue] }\nexit\n",
+    'let a:list[dict[string, list[integer?]]]=[]\nif hostValue is list[integer?] { a=[dict {"k":hostValue}] }\nexit\n',
+    'let d:dict[string, dict[string, list[integer?]]]=dict {}\nif hostValue is list[integer?] { d=dict {"a":dict {"k":hostValue}} }\nexit\n',
+    'let d:dict[string, set[list[integer?]]]=dict {}\nif hostValue is list[integer?] { d=dict {"a":set [hostValue]} }\nexit\n',
+    'function f(p: dict[string, list[integer?]]) {\n  say "x"\n}\nif hostValue is list[integer?] { f(dict {"k":hostValue}) }\nexit\n',
     'let d=dict {"k":{x:1}}\nif hostValue is integer { d=dict {"k":{x:hostValue}} }\nexit\n',
-    "let x:integer?[]=[1]\nif hostValue is integer?[] { x=set [hostValue, [2]].random() }\nexit\n",
+    "let x:list[integer?]=[1]\nif hostValue is list[integer?] { x=set [hostValue, [2]].random() }\nexit\n",
   ])
     assert.deepEqual(errors(followed), [], followed);
 });

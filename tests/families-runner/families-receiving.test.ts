@@ -70,7 +70,7 @@ function alternates(lines: readonly Record<string, unknown>[], name: string): st
 // #1072, the cyclic class: a typed call inside a literal whose destination a later
 // written copy decides. The call's level is `b.element`, and `number` is a second fixed point there beside none.
 const WITNESS =
-  "let a: number[] = [0]\nlet b = [fromJson(hostValue, default: 0)]\nb = a\nsay b[0]\nexit\n";
+  "let a: list[number] = [0]\nlet b = [fromJson(hostValue, default: 0)]\nb = a\nsay b[0]\nexit\n";
 // The same with an unrelated written binding, which put `number` among root-only candidates.
 const CONTROL = `let witness: number = 0\n${WITNESS}`;
 // A copy of a written binding decides the destination first: its A4 proof never reads the call.
@@ -123,14 +123,14 @@ test("receiving.mjs finds the witness's second fixed point, unchanged by an unre
 // A second fixed point that is a projection of the copied source (`a.first`), not of the destination's path; the
 // unrelated written binding must not be what finds it.
 const PROJECTED =
-  "let a: number[] = [0]\nlet b = fromJson(hostValue, default: 0)\nb = a.first\nsay b\nexit\n";
+  "let a: list[number] = [0]\nlet b = fromJson(hostValue, default: 0)\nb = a.first\nsay b\nexit\n";
 // The constructor computes the call's contract (the receiver test of `b.first`) before the A4 proof reads it: the
 // proof's read of a memoised answer is a read all the same.
 const CONSTRUCTED =
-  "let a: number[] = [0]\nlet b = fromJson(hostValue, default: [0])\nb = a\nlet c = b.first\nsay c\nexit\n";
+  "let a: list[number] = [0]\nlet b = fromJson(hostValue, default: [0])\nb = a\nlet c = b.first\nsay c\nexit\n";
 // The same projection 33 levels down a written type: a candidate is a sub-term at any depth.
 const DEEP =
-  `let a: number${"[]".repeat(33)} = ${"[".repeat(33)}0${"]".repeat(33)}\n` +
+  `let a: ${"list[".repeat(33)}number${"]".repeat(33)} = ${"[".repeat(33)}0${"]".repeat(33)}\n` +
   `let b = fromJson(hostValue, default: 0)\nb = a${".first".repeat(33)}\nsay b\nexit\n`;
 // Calls that land through fallbacks (`otherwise`): 33 deep, and 4,096 deep, where a landing walk by recursion
 // overflows the stack.

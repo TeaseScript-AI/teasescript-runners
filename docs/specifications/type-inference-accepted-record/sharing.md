@@ -135,7 +135,7 @@ without gating it (2026-10-24). The different products retained as gated known l
 **Rule.** When value classes share an answer, the copied binding's projected written domain is part of the class's
 equivalence, so a class never merges values whose written domains differ.
 
-**Reason.** Keying a class by the resolved value alone lost a written type's check: after `let b: integer[] = raw`,
+**Reason.** Keying a class by the resolved value alone lost a written type's check: after `let b: list[integer] = raw`,
 `let out = a` and `out = b`, invalid data reached the next effect unchecked. The standing differential test (class
 sharing and chain resolution on and off, every family and witness, byte-identical diagnostics, owed checks and plan)
 keeps grouping output-neutral; a further axis it exposes is repaired inside the class rule only by adding an existing

@@ -123,7 +123,10 @@ test("a value that holds no object has no properties, and a deep chain of operat
     ["let xs = [{value: 2}]\nlet gone = xs.remove({value: 2})\nsay gone", "gone"],
     // a receiver that may be a reference has the runtime's members (F19a; #1027); a written union keeps the
     // reference, where a store of one into the dict's place would be admission's error and be ignored (A6)
-    ["let d: object dict | speaker = dict {k: {value: 2}}\nsay d.values.first", "d.values.first"],
+    [
+      "let d: dict[string, object] | speaker = dict {k: {value: 2}}\nsay d.values.first",
+      "d.values.first",
+    ],
   ] as const) {
     const held = analysed(source);
     assert.deepEqual([...held.answers.properties(held.node(text)).keys()], [], text);
@@ -563,7 +566,7 @@ const programs: readonly (readonly [
   // loads landing in a written type: one with fields (`object`), a dict's values, a scalar one, and defaults that do
   // not fit it, each keeping its own error (#1208)
   [
-    'let key = "k"\nlet box: object[] = [load(hostValue, default: {f0: 1}), load(key, default: {a1: 1}), load(hostValue, default: {f0: {g: 1}})]\nrepeat box[0].f0 {}\nrepeat box[1].f1 {}\nlet whole = box[2]\nexit\n',
+    'let key = "k"\nlet box: list[object] = [load(hostValue, default: {f0: 1}), load(key, default: {a1: 1}), load(hostValue, default: {f0: {g: 1}})]\nrepeat box[0].f0 {}\nrepeat box[1].f1 {}\nlet whole = box[2]\nexit\n',
     [
       ["box[0].f0", "box", "unknown"],
       ["box[1].f1", "box", "unknown"],
@@ -571,14 +574,14 @@ const programs: readonly (readonly [
     ],
   ],
   [
-    'let d: object dict = dict{a: load(hostValue, default: {f0: 1}), b: load(hostValue, default: {f1: 2})}\nrepeat d["a"].f0 {}\nrepeat d["b"].f1 {}\nexit\n',
+    'let d: dict[string, object] = dict{a: load(hostValue, default: {f0: 1}), b: load(hostValue, default: {f1: 2})}\nrepeat d["a"].f0 {}\nrepeat d["b"].f1 {}\nexit\n',
     [
       ['d["a"].f0', "d", "unknown"],
       ['d["b"].f1', "d", "unknown"],
     ],
   ],
   [
-    'let key = "k"\nlet box: integer[] = [load(hostValue, default: "zero"), load(hostValue, default: 0), load(key, default: "one")]\nrepeat box[0] {}\nrepeat box[1].f0 {}\nexit\n',
+    'let key = "k"\nlet box: list[integer] = [load(hostValue, default: "zero"), load(hostValue, default: 0), load(key, default: "one")]\nrepeat box[0] {}\nrepeat box[1].f0 {}\nexit\n',
     [
       ["box[0]", "box", "unknown"],
       ["box[1].f0", "box", "unknown"],
@@ -629,7 +632,7 @@ const programs: readonly (readonly [
     [],
   ],
   [
-    `let typed: integer[] = [${loads(3)}]\nlet box = [${loads(3)}]\nrepeat typed[0] {}\nrepeat box[0].f0 {}\nexit\n`,
+    `let typed: list[integer] = [${loads(3)}]\nlet box = [${loads(3)}]\nrepeat typed[0] {}\nrepeat box[0].f0 {}\nexit\n`,
     [],
   ],
   [

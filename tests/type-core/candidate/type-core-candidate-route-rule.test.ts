@@ -986,7 +986,7 @@ test("a proof every live way into a read makes holds at the read: after branches
   // (a proof a store fails leaves the others that hold at the read: the collection's test, the entry's check alone;
   // the entry's test, which that proof decides, keeps its `exit` from running: TSV066, #4934)
   const kept =
-    'let xs = [hostValue, 3]\nlet k = 0\nif xs is not integer[] { exit }\nwhile xs[k] is not number { exit }\nk = 1\nlet i: integer = xs[k]\nsay "${i}"\nexit\n';
+    'let xs = [hostValue, 3]\nlet k = 0\nif xs is not list[integer] { exit }\nwhile xs[k] is not number { exit }\nk = 1\nlet i: integer = xs[k]\nsay "${i}"\nexit\n';
   for (const mode of MODES) {
     const got = compiledByLine([{ path: "main.tease", source: kept }], mode, ["hostValue"]);
     if (
@@ -1062,7 +1062,7 @@ test("a proof on every way into a read reaches a use through the copy or the sca
     // the index, and the later read is another element)
     [
       "a text with an interpolation",
-      'let xs: string?[] = ["a", null]\nlet i = 0\nif xs[i] is string {}\nfunction change: string {\n  i = 1\n  return "y"\n}\nxs[i] = "${change()}"\nlet got: string = xs[i]\nsay "${got}"\nexit\n',
+      'let xs: list[string?] = ["a", null]\nlet i = 0\nif xs[i] is string {}\nfunction change: string {\n  i = 1\n  return "y"\n}\nxs[i] = "${change()}"\nlet got: string = xs[i]\nsay "${got}"\nexit\n',
       "warning TSV041",
     ],
   ] as const;

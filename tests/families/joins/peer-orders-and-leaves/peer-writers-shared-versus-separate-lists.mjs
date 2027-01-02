@@ -3,7 +3,7 @@ const corpus = (() => {
   const many = (k, f, sep = ", ") => Array.from({ length: k }, (_, i) => f(i)).join(sep);
   const join = (k) => `seed + ${many(k, (i) => `[${i}]`, " + ")} + ["s"]`;
   const pair = (k) =>
-    `let seed: (integer | string)[] = [0]\nlet left = ${join(k)}\nlet right = ${join(k)}\n`;
+    `let seed: list[integer | string] = [0]\nlet left = ${join(k)}\nlet right = ${join(k)}\n`;
   const shapes = {
     peerJoinSeparateLists: (k) =>
       pair(k) +
@@ -20,9 +20,9 @@ const corpus = (() => {
       pair(k) +
       `let xs = askChoice ${many(k, (i) => `{text: "${i}", value: ${i % 2 ? "right" : "left"}}`)}\nsay xs[0]\nexit`,
     oneBoundChoiceOptions: (k) =>
-      `let seed: (integer | string)[] = [0]\nlet root = ${join(k)}\nlet xs = askChoice ${many(k, (i) => `{text: "${i}", value: root}`)}\nsay xs[0]\nexit`,
+      `let seed: list[integer | string] = [0]\nlet root = ${join(k)}\nlet xs = askChoice ${many(k, (i) => `{text: "${i}", value: root}`)}\nsay xs[0]\nexit`,
     oneBoundPeerLists: (k) =>
-      `let seed: (integer | string)[] = [0]\nlet root = ${join(k)}\n` +
+      `let seed: list[integer | string] = [0]\nlet root = ${join(k)}\n` +
       many(
         k,
         (i) => `let xs${i} = [root, root]\nlet n${i}: integer = xs${i}[hostValue.i][0]`,
@@ -108,5 +108,5 @@ export const recorded = {
     ["node differential-own.mjs", "<evidence>/1417/a0abf39f0/tools/queue-evidence.sh:37"],
   ],
   sources: 120,
-  sha256: "2ef0c9e1e1dc7d733b8b15f21ac8d9efff7cb5ac66802e2f9b5481d36904cf79",
+  sha256: "0ed26b390e1bc503bf1f7a8bac603e89a95de407c64a60346201af44e969b227",
 };

@@ -39,6 +39,7 @@ import {
   TEXT_METHODS,
   textMemberSuggestion,
 } from "../../../text-operations.js";
+import { collectionTypeText } from "../../../values/type-text.js";
 import { VALUE_KINDS } from "../../../values/value-kinds.js";
 import { BUILT_IN_SPEAKER_PROPERTIES } from "../../../speaker-terms.js";
 import { propertyName } from "../program.js";
@@ -50,7 +51,6 @@ import {
   argumentFixOf,
   capitalized,
   choiceSubject,
-  collectionText,
   described,
   either,
   elementsSubject,
@@ -571,9 +571,9 @@ function shownFix(
 
 /**
  * A literal whose elements mix types (ADR 0021 rule 1.3), in the current checker's sentences (#1195): its elements' own
- * types; a nested collection's as its kind and written type (`a list (integer[])`); objects by the differing property.
- * The fix: a written union of scalar elements, declared on the variable the literal starts, else the type alone; one
- * type for the property; values of one type in a nested collection, whose union V30 §13 forbids (rule 3.4).
+ * types; a nested collection's as its kind and written type (`a list (list[integer])`); objects by the differing
+ * property. The fix: a written union of scalar elements, declared on the variable the literal starts, else the type
+ * alone; one type for the property; values of one type in a nested collection, whose union V30 §13 forbids (rule 3.4).
  */
 function mixedSentence(
   rule: Extract<DiagnosticRule, { rule: "mixed" }>,
@@ -597,7 +597,7 @@ function mixedSentence(
     const below = steps.slice(property + 1);
     let written = typeText(types);
     for (let at = below.length - 1; at >= 0; at -= 1) {
-      written = written === null ? null : collectionText(layer(below[at]), written);
+      written = written === null ? null : collectionTypeText(layer(below[at]), written);
       if (written !== null && at > 0 && optional[at - 1] === true) written = `${written}?`;
     }
     const outer = layer(below[0]);
@@ -643,7 +643,7 @@ function mixedSentence(
   if (rule.operator !== undefined) return `${first}${mixedJoinFix(rule, source, diagnosed)}`;
   const both = path.length === 0 ? typeText([...rule.type, ...kinds]) : null;
   if (both === null) return `${first} Use values of one type in it.`;
-  const written = collectionText(collection, both);
+  const written = collectionTypeText(collection, both);
   const { root } = rule;
   const declared =
     root?.kind === "let" || root?.kind === "global"
@@ -686,7 +686,7 @@ function mixedChoiceSentence(
       ? null
       : collection === undefined
         ? union
-        : `${collectionText(collection, union)}${rule.optional === true ? "?" : ""}`;
+        : `${collectionTypeText(collection, union)}${rule.optional === true ? "?" : ""}`;
   const result = root?.kind === "result" && collection === undefined && written !== null;
   const type = result ? typeAt(written!, diagnosed) : null;
   const declared =
@@ -719,19 +719,6 @@ function mixedJoinFix(
   const levels = rule.levels ?? null;
   const words = ` Use values of one type in both ${rule.operator === "union()" ? "collections" : "lists"}.`;
   if (levels === null || levels.length === 0) return words;
-  // (a type as an element: in parentheses where it is optional or a union outside parentheses, as V30 §13 writes
-  // `(integer | string)[]` and `(integer | string) set set`)
-  const element = (type: string): string => {
-    let depth = 0;
-    let union = false;
-    for (const char of type)
-      if (char === "(") depth += 1;
-      else if (char === ")") depth -= 1;
-      else union ||= char === "|" && depth === 0;
-    return type.endsWith("?") || union ? `(${type})` : type;
-  };
-  const inside = (kind: "list" | "set" | "dict", type: string): string =>
-    kind === "set" ? `${element(type)} set` : `${element(type)}[]`;
   let written = typeText(levels.at(-1)!);
   if (written === null) return words;
   for (const kinds of levels.slice(0, -1).toReversed()) {
@@ -739,11 +726,11 @@ function mixedJoinFix(
       kinds.every((each) => each === kind || each === "null"),
     );
     if (layer === undefined) return words;
-    written = `${inside(layer, written)}${kinds.includes("null") ? "?" : ""}`;
+    written = `${collectionTypeText(layer, written)}${kinds.includes("null") ? "?" : ""}`;
   }
   // (a declaration writes the tree's result's collection; where it is not known, the type is the diagnosed operation's)
   const outer = rule.joined === undefined ? rule.collection : rule.joined;
-  const whole = (kind: "list" | "set" | "dict") => inside(kind, written!);
+  const whole = (kind: "list" | "set" | "dict") => collectionTypeText(kind, written!);
   const declared =
     outer === null ? null : declaration(rule.root, whole(outer), source, diagnosed, `the ${outer}`);
   const named = outer ?? rule.collection;
@@ -1544,7 +1531,7 @@ function onlyOptionFix(
       ? [
           listed === null
             ? "A list gives the buttons: test for a list of the type its elements have."
-            : `A list gives the buttons, as in 'if choices is ${collectionText("list", listed)} { let picked = ${command} choices }'.`,
+            : `A list gives the buttons, as in 'if choices is ${collectionTypeText("list", listed)} { let picked = ${command} choices }'.`,
         ]
       : []),
     ...(kinds.includes("set")
@@ -1563,7 +1550,7 @@ function onlyOptionFix(
   if (kinds.includes("unknown"))
     return (
       (mayAsk ? ` If it is the question, write '${command} message: ${text}'.` : "") +
-      ` If it gives the buttons, write their type where you get them, as in 'let choices: string[] = ["Stay", "Go"]', and then '${command} choices'.`
+      ` If it gives the buttons, write their type where you get them, as in 'let choices: list[string] = ["Stay", "Go"]', and then '${command} choices'.`
     );
   if (ask === "choices")
     return (

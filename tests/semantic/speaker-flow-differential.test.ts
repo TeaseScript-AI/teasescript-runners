@@ -192,7 +192,7 @@ const TEMPLATES: readonly Template[] = [
     knobs: [undefined],
     main: (k) => [
       KNOB(1),
-      "let items: number[] = []",
+      "let items: list[number] = []",
       "if k1 { items = [1] }",
       `for item in items { ${k.set} }`,
       `say ${k.expr} // READ`,
@@ -374,7 +374,7 @@ const TEMPLATES: readonly Template[] = [
     main: (k) => [
       KNOB(1),
       ...k.give('"given"'),
-      "let names: string[] = []",
+      "let names: list[string] = []",
       'if k1 { names.add("a") }',
       "let v = names.get(0, default: give())",
       `say ${k.expr} // READ`,
@@ -452,7 +452,7 @@ const TEMPLATES: readonly Template[] = [
     knobs: [undefined],
     main: (k) => [
       KNOB(1),
-      "let names: string[] = []",
+      "let names: list[string] = []",
       'if k1 { names.add("a") }',
       `let v = names.get(0, default: ${k.expr}) // READ`,
       k.set,

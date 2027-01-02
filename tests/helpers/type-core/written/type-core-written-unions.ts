@@ -83,11 +83,11 @@ function emptyOf(form: Form): string {
  * each with the text that stands for it inside the union and the collection around the union, a `?` where it is written.
  */
 const SUGGESTED: Readonly<Record<string, readonly [string, (inside: string) => string]>> = {
-  "integer[]": ["integer", (inside) => `(${inside})[]`],
-  "integer set": ["integer", (inside) => `(${inside}) set`],
-  "integer dict": ["integer", (inside) => `(${inside}) dict`],
-  "integer?[]": ["integer?", (inside) => `(${inside})[]`],
-  "integer[]?": ["integer", (inside) => `(${inside})[]?`],
+  "list[integer]": ["integer", (inside) => `list[${inside}]`],
+  "set[integer]": ["integer", (inside) => `set[${inside}]`],
+  "dict[string, integer]": ["integer", (inside) => `dict[string, ${inside}]`],
+  "list[integer?]": ["integer?", (inside) => `list[${inside}]`],
+  "list[integer]?": ["integer", (inside) => `list[${inside}]?`],
 };
 
 /**

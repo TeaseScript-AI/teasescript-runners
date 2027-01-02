@@ -89,7 +89,7 @@ test("a load's own 'default: null' is told the type with null, or a default of t
     ["string", "string?", "text (string), such as 'default: \"\"'"],
     ["integer", "integer?", "a whole number (integer), such as 'default: 0'"],
     ["boolean", "boolean?", "true or false (boolean), such as 'default: false'"],
-    ["string[]", "string[]?", "a list"],
+    ["list[string]", "list[string]?", "a list"],
     ["string | integer", "string | integer | null", "text (string) or a whole number (integer)"],
   ];
   for (const [type, nullable, other] of rows) {

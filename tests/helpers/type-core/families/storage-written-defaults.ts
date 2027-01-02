@@ -92,7 +92,7 @@ const WRITTEN_ROWS: readonly WrittenRow[] = [
     copyTakes: false,
   },
   {
-    written: "number[]",
+    written: "list[number]",
     fallback: "[1]",
     fits: { source: "[2.5]", host: list(2.5) },
     misfit: { source: '["x"]', host: list("x") },
@@ -101,7 +101,7 @@ const WRITTEN_ROWS: readonly WrittenRow[] = [
     copyTakes: true,
   },
   {
-    written: "(integer | string)[]",
+    written: "list[integer | string]",
     fallback: "[1]",
     fits: { source: '["x"]', host: list("x") },
     misfit: { source: "[true]", host: list(true) },
@@ -110,7 +110,7 @@ const WRITTEN_ROWS: readonly WrittenRow[] = [
     copyTakes: false,
   },
   {
-    written: "number set",
+    written: "set[number]",
     fallback: "set[1]",
     fits: { source: "set[2.5]", host: set(2.5) },
     misfit: { source: 'set["x"]', host: set("x") },
@@ -119,7 +119,7 @@ const WRITTEN_ROWS: readonly WrittenRow[] = [
     copyTakes: true,
   },
   {
-    written: "number dict",
+    written: "dict[string, number]",
     fallback: 'dict{"a": 1}',
     fits: { source: 'dict{"a": 2.5}', host: dict({ a: 2.5 }) },
     misfit: { source: 'dict{"a": "x"}', host: dict({ a: "x" }) },
@@ -128,7 +128,7 @@ const WRITTEN_ROWS: readonly WrittenRow[] = [
     copyTakes: true,
   },
   {
-    written: "number[][]",
+    written: "list[list[number]]",
     fallback: "[[1]]",
     fits: { source: "[[2.5]]", host: list(list(2.5)) },
     misfit: { source: '[["x"]]', host: list(list("x")) },
@@ -164,7 +164,7 @@ const WRITTEN_ROWS: readonly WrittenRow[] = [
     copyTakes: false,
   },
   {
-    written: "object[]",
+    written: "list[object]",
     fallback: "[{amount: 3}]",
     fits: { source: '[{amount: "five"}]', host: list(object({ amount: "five" })) },
     misfit: TEXT,
@@ -174,7 +174,7 @@ const WRITTEN_ROWS: readonly WrittenRow[] = [
     wholeHeldBy: "#5086",
   },
   {
-    written: "object dict",
+    written: "dict[string, object]",
     fallback: 'dict{"a": {amount: 3}}',
     fits: { source: 'dict{"a": {amount: "five"}}', host: dict({ a: object({ amount: "five" }) }) },
     misfit: TEXT,
@@ -184,7 +184,7 @@ const WRITTEN_ROWS: readonly WrittenRow[] = [
     wholeHeldBy: "#5086",
   },
   {
-    written: "object set",
+    written: "set[object]",
     fallback: "set[{amount: 3}]",
     fits: { source: 'set[{amount: "five"}]', host: set(object({ amount: "five" })) },
     misfit: TEXT,
@@ -194,7 +194,7 @@ const WRITTEN_ROWS: readonly WrittenRow[] = [
     wholeHeldBy: "#5086",
   },
   {
-    written: "object[][]",
+    written: "list[list[object]]",
     fallback: "[[{amount: 3}]]",
     fits: { source: '[[{amount: "five"}]]', host: list(list(object({ amount: "five" }))) },
     misfit: TEXT,
@@ -213,9 +213,9 @@ const TERM_KINDS = {
   atom: ["integer", "number"],
   union: ["integer | string", "object?"],
   object: ["object"],
-  list: ["number[]", "list", "object[]"],
-  set: ["number set", "set", "object set"],
-  dict: ["number dict", "dict", "object dict"],
+  list: ["list[number]", "list", "list[object]"],
+  set: ["set[number]", "set", "set[object]"],
+  dict: ["dict[string, number]", "dict", "dict[string, object]"],
   never: null,
   dynamic: null,
   restricted: null,
@@ -327,7 +327,7 @@ function member(
   if (form === "global") before.push(`global fallback: ${row.written} = ${row.fallback}`);
   if (form === "element")
     before.push(
-      `let holder: ${/[ |?]/.test(row.written) ? `(${row.written})` : row.written}[] = [${row.fallback}]`,
+      `let holder: list[${/[ |?]/.test(row.written) ? `(${row.written})` : row.written}] = [${row.fallback}]`,
     );
   if (form === "otherwise")
     before.push(

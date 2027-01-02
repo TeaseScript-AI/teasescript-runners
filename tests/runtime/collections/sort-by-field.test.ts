@@ -80,7 +80,7 @@ for (const [title, source, code, message, text] of [
   ],
   [
     "a field that saved objects may lack is a warning",
-    'let toys: object[] = load("toys", default: [])\ntoys.sort(by: "level")\nexit',
+    'let toys: list[object] = load("toys", default: [])\ntoys.sort(by: "level")\nexit',
     "warning TSV043",
     "An object in 'toys' may have no property 'level' here. If it has none, the Tease stops with an error at this line.",
     'toys.sort(by: "level")',
@@ -94,7 +94,7 @@ for (const [title, source, code, message, text] of [
   ],
   [
     "a field that may hold two kinds is a warning",
-    'let toys: object[] = [{ level: 2 }, { level: "high" }]\ntoys.sort(by: "level")\nexit',
+    'let toys: list[object] = [{ level: 2 }, { level: "high" }]\ntoys.sort(by: "level")\nexit',
     "warning TSV043",
     "sort() sorts elements of one type, but 'level' of the objects in 'toys' may hold both numbers and text here. If it does, the Tease stops with an error at this line.",
     'toys.sort(by: "level")',

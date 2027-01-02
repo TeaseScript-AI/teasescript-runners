@@ -140,7 +140,7 @@ test("copies of a deep written list publish the same in the four modes (#1703)",
     const files = [
       {
         path: "main.tease",
-        source: `let typed:integer${"[]".repeat(depth)}=hostValue\nlet out=typed\nout=typed\nout=hostValue\nexit\n`,
+        source: `let typed:${"list[".repeat(depth)}integer${"]".repeat(depth)}=hostValue\nlet out=typed\nout=typed\nout=hostValue\nexit\n`,
       },
     ];
     const [first, ...others] = MODES.map((mode) => publication(files, mode, GLOBALS));

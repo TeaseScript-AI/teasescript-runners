@@ -3,11 +3,11 @@ const generated = [
   ["union-variable", 'let season: integer | string = 4\nseason = "winter"\nsay season\nexit\n'],
   [
     "union-list",
-    'let tickets: (integer | string)[] = [4]\ntickets.add("guest")\nsay tickets.length\nexit\n',
+    'let tickets: list[integer | string] = [4]\ntickets.add("guest")\nsay tickets.length\nexit\n',
   ],
   [
     "union-dict",
-    'let prices: (integer | string) dict = dict{tea: 4}\nprices["cake"] = "free"\nsay prices.length\nexit\n',
+    'let prices: dict[string, integer | string] = dict{tea: 4}\nprices["cake"] = "free"\nsay prices.length\nexit\n',
   ],
   [
     "shown-object",
@@ -56,7 +56,7 @@ const generated = [
   ["speaker-method", 'speaker guide { title: "Guide" }\nsay guide.title\nexit\n'],
   [
     "null-arithmetic-flow",
-    "let values: integer?[] = [null, 7]\nlet credit = values[0]\nsay (credit otherwise 0) * 4\nexit\n",
+    "let values: list[integer?] = [null, 7]\nlet credit = values[0]\nsay (credit otherwise 0) * 4\nexit\n",
   ],
 ];
 
@@ -65,7 +65,10 @@ export const checks = ["publication"];
 // The two repaired programs that name an undeclared value, for the computed set and its fallback: an intended TSV002.
 const captured = [
   ["shown-computed-set.tease", 'say "${value.toList().join()}"\nexit\n'],
-  ["set-composed.tease", 'let badges: integer set? = null\nsay "${value.toList().join()}"\nexit\n'],
+  [
+    "set-composed.tease",
+    'let badges: set[integer]? = null\nsay "${value.toList().join()}"\nexit\n',
+  ],
 ];
 export const cases = [...generated, ...captured];
 export const meantUnparsed = {
@@ -85,5 +88,5 @@ export const recorded = {
     ],
   ],
   sources: 24,
-  sha256: "b8db259f7964b173992e36a184bc597596afc3d14e0abdd629f2e498f56c871b",
+  sha256: "c124f2ad6388d96981e304cba4927a88ce23a5146cb9c3b9b3df6fc451da2577",
 };

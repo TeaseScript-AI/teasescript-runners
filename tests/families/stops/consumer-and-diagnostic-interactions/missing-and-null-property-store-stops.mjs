@@ -8,21 +8,21 @@ export const cases = Object.entries({
   literal: "let ratio: integer = 2.75\nlet need: boolean = hostValue\nexit",
   written: "let count: integer = 7\ncount = hostValue\nrepeat count {}\nexit",
   decided: "let level = 7\nlevel = hostValue\nrepeat level {}\nexit",
-  copy: "let base: number[] = [1.25]\nlet cache = base\nsay cache.get(hostOther, default: hostValue)\nexit",
-  lazy: "let base: integer[] = [7]\nlet bundle = {rows:base}\nlet copy = bundle\nlet again = copy\nsay again.rows.get(hostOther, default: hostValue)\nexit",
+  copy: "let base: list[number] = [1.25]\nlet cache = base\nsay cache.get(hostOther, default: hostValue)\nexit",
+  lazy: "let base: list[integer] = [7]\nlet bundle = {rows:base}\nlet copy = bundle\nlet again = copy\nsay again.rows.get(hostOther, default: hostValue)\nexit",
   nullonly:
     "let empty = null\nlet pack = {choice:empty}\nlet clone = pack\nsay clone.choice otherwise hostValue\nexit",
   nullchain:
     "let optional: number? = null\nlet first = {choice:optional}\nlet second = first\nlet third = second\nsay third.choice otherwise hostValue\noptional = 1.25\nexit",
   nullget:
-    "let optional: number?[] = [null]\nlet pack = {choices:optional}\nlet clone = pack\nsay clone.choices.get(hostOther, default: hostValue)\noptional = [1.25]\nexit",
+    "let optional: list[number?] = [null]\nlet pack = {choices:optional}\nlet clone = pack\nsay clone.choices.get(hostOther, default: hostValue)\noptional = [1.25]\nexit",
   mixedget:
-    "let optional: number?[] = [null,1.25]\nlet pack = {choices:optional}\nlet clone = pack\nsay clone.choices.get(hostOther, default: hostValue)\nexit",
+    "let optional: list[number?] = [null,1.25]\nlet pack = {choices:optional}\nlet clone = pack\nsay clone.choices.get(hostOther, default: hostValue)\nexit",
   union:
     'let variant: integer | string = "one"\nlet bundle = {choice:variant}\nlet alias = bundle\nsay alias.choice otherwise hostValue\nvariant = 3\nexit',
   empty:
-    "let samples: number[] = []\nlet pack = {samples:samples}\nlet clone = pack\nsay clone.samples.first\nexit",
-  dict: 'let lookup: number dict = dict{"key":1.25}\nlet first = lookup\nlet second = first\nsay second.get("missing", default: hostValue)\nexit',
+    "let samples: list[number] = []\nlet pack = {samples:samples}\nlet clone = pack\nsay clone.samples.first\nexit",
+  dict: 'let lookup: dict[string, number] = dict{"key":1.25}\nlet first = lookup\nlet second = first\nsay second.get("missing", default: hostValue)\nexit',
   conversion:
     "let seed: integer? = null\nlet pack = {seed:seed}\nlet copy = pack\nsay toInteger(hostValue, default: copy.seed)\nseed = 4\nexit",
   parse:
@@ -31,9 +31,9 @@ export const cases = Object.entries({
   fixed:
     "let count: integer? = 2\nlet pack = {count:count}\nlet copy = pack\nrepeat copy.count {}\nlet target: integer = hostValue\nexit",
   index:
-    "let entries: integer[] = [5,8]\nlet pack = {rows:entries}\nlet clone = pack\nsay clone.rows.get(hostOther, default: 0)\nexit",
+    "let entries: list[integer] = [5,8]\nlet pack = {rows:entries}\nlet clone = pack\nsay clone.rows.get(hostOther, default: 0)\nexit",
   method:
-    "let entries: integer[] = [5]\nlet pack = {rows:entries}\nlet clone = pack\nclone.rows.add(hostValue)\nsay clone.rows.count\nexit",
+    "let entries: list[integer] = [5]\nlet pack = {rows:entries}\nlet clone = pack\nclone.rows.add(hostValue)\nsay clone.rows.count\nexit",
   parameters:
     "function echo(input: integer?) {\n let pack = {input:input}\n let twin = pack\n say twin.input otherwise hostValue\n}\necho(null)\necho(7)\nexit",
   result:
@@ -59,5 +59,5 @@ export const recorded = {
     ],
   ],
   sources: 26,
-  sha256: "db1ac64bea8915908a5551568cd3d563f174300f0c677f1033cb747b5862689f",
+  sha256: "7e56ef2b4888f3509c9659d68b2fb2329ce5299dd5afe6d939ae320d3d386e8a",
 };

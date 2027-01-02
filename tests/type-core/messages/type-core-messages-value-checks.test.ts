@@ -108,7 +108,7 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
     'let w = {text: {n: 1}}\nlet c = askChoice [w, "b"]\nexit\n',
     [
       "E TSV029: A choice value must be text, a number, true, false, null, a duration, an angle, or a date or time value, but 'w.text' is an object. Give the buttons text or number values, and pick the object from the answer.",
-      "E TSV044: This list mixes an object and text (string). A list holds one type. To allow both, declare it as '(object | string)[]'.",
+      "E TSV044: This list mixes an object and text (string). A list holds one type. To allow both, declare it as 'list[object | string]'.",
     ],
   ],
   [
@@ -292,7 +292,7 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
     "let r = [1].union(hostValue)\nexit\n",
     [
       // (the other list's elements join the receiver's whole numbers, checked where they meet them: r4-479)
-      "W TSV041: 'r' holds whole numbers (integer[]) since line 1, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that every element of 'hostValue' is a whole number (integer) first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
+      "W TSV041: 'r' holds whole numbers (list[integer]) since line 1, but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. Check that every element of 'hostValue' is a whole number (integer) first. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
       "W TSV043: union() needs a list or a set for 'other', but 'hostValue' may be a value of another type here. If it is, the Tease stops with an error at this line. 'hostValue' comes from outside the script, so its type is known only when the script runs.",
     ],
   ],
@@ -347,14 +347,14 @@ const cases: readonly (readonly [string, string, readonly string[]])[] = [
   ],
   [
     "TSV043 sort mixed typed",
-    'let xs: (integer | string)[] = [1, "a"]\nxs.sort()\nexit\n',
+    'let xs: list[integer | string] = [1, "a"]\nxs.sort()\nexit\n',
     [
       "W TSV043: sort() sorts elements of one type, but 'xs' may hold both numbers and text here. If it does, the Tease stops with an error at this line.",
     ],
   ],
   [
     "TSV043 sort mixed three types",
-    'let ys:(integer|string|duration)[]=[2,"a",1 s]\nys.sort()\nexit\n',
+    'let ys:list[integer|string|duration]=[2,"a",1 s]\nys.sort()\nexit\n',
     [
       "W TSV043: sort() sorts elements of one type, but 'ys' may hold numbers, text, and durations here. If it does, the Tease stops with an error at this line.",
     ],

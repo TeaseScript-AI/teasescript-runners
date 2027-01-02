@@ -246,7 +246,7 @@ test("an end warns or fails only where the ways into its file decide it, for eve
 test("the files that references may name are found without a native argument or stack limit", () => {
   for (const main of [
     `let values = [${"0, ".repeat(139_999)}0]`,
-    `let data: integer${"[]".repeat(10_000)} = load "data", default: []`,
+    `let data: ${"list[".repeat(10_000)}integer${"]".repeat(10_000)} = load "data", default: []`,
   ]) {
     const result = compileProject(project(`${main}\ncall "a.tease"\nexit`, { "a.tease": "end" }));
     assert.deepEqual(result.diagnostics, [], main.slice(0, 40));

@@ -128,7 +128,7 @@ const MEMBERS: Readonly<
   },
   "element read": {
     integer: [{ before: "let xs = [1, 2]", count: "xs[0]", expect: "plan" }],
-    number: [{ before: "let xs: number[] = [2]", count: "xs[0]", expect: "TSV036" }],
+    number: [{ before: "let xs: list[number] = [2]", count: "xs[0]", expect: "TSV036" }],
     "integer?": "held under #3920",
     "below one": NO_KNOWN,
     outside: [{ before: "let xs = [hostValue]", count: "xs[0]", expect: "plan" }],

@@ -32,59 +32,60 @@ const REFUSED_TYPES: readonly {
 }[] = [
   {
     name: "a let",
-    source: "let v: object | string[] = 1\nexit\n",
-    bad: "object | string[]",
-    suggestion: "(object | string)[]",
+    source: "let v: object | list[string] = 1\nexit\n",
+    bad: "object | list[string]",
+    suggestion: "list[object | string]",
   },
   {
     name: "after a union the screen refuses",
-    source: 'let valid: number | string = "blue"\nlet bad: object | string[] = 1\nexit\n',
-    bad: "object | string[]",
-    suggestion: "(object | string)[]",
+    source: 'let valid: number | string = "blue"\nlet bad: object | list[string] = 1\nexit\n',
+    bad: "object | list[string]",
+    suggestion: "list[object | string]",
   },
   {
     name: "before a union the screen refuses",
-    source: 'let bad: object | string[] = 1\nlet valid: number | string = "blue"\nexit\n',
-    bad: "object | string[]",
-    suggestion: "(object | string)[]",
+    source: 'let bad: object | list[string] = 1\nlet valid: number | string = "blue"\nexit\n',
+    bad: "object | list[string]",
+    suggestion: "list[object | string]",
   },
   {
     name: "beside a label",
-    source: "let bad: object | string[] = 1\nlabel later\nexit\n",
-    bad: "object | string[]",
+    source: "let bad: object | list[string] = 1\nlabel later\nexit\n",
+    bad: "object | list[string]",
   },
   {
     name: "with a null-only member",
-    source: "let bad: null[] | object = 1\nexit\n",
-    bad: "null[] | object",
+    source: "let bad: list[null] | object = 1\nexit\n",
+    bad: "list[null] | object",
   },
   {
     name: "at a parameter beside a refused one",
     source:
-      "function f(next: (integer | string)[], bad: object | string[]) {\n    say 1\n}\nexit\n",
-    bad: "object | string[]",
+      "function f(next: list[integer | string], bad: object | list[string]) {\n    say 1\n}\nexit\n",
+    bad: "object | list[string]",
   },
   {
     name: "at a result beside a refused parameter",
-    source: "function f(v: (integer | string)[]): object | string[] {\n    return 1\n}\nexit\n",
-    bad: "object | string[]",
+    source:
+      "function f(v: list[integer | string]): object | list[string] {\n    return 1\n}\nexit\n",
+    bad: "object | list[string]",
   },
   {
     name: "in a test of an identity call",
     source:
-      'function identity(v) {\n    return v\n}\nif identity(1) is (object | string[]) { say "match" }\nexit\n',
-    bad: "object | string[]",
+      'function identity(v) {\n    return v\n}\nif identity(1) is (object | list[string]) { say "match" }\nexit\n',
+    bad: "object | list[string]",
   },
   {
     name: "after a join the analysis declines",
     source:
-      "let w: integer[] = [1]\nlet f = [2.5]\nlet both = w + f\nlet bad: object | string[] = 1\nsay both\nexit\n",
-    bad: "object | string[]",
+      "let w: list[integer] = [1]\nlet f = [2.5]\nlet both = w + f\nlet bad: object | list[string] = 1\nsay both\nexit\n",
+    bad: "object | list[string]",
   },
   {
     name: "at a global",
-    source: 'global bad: object | integer set = "blue"\nexit\n',
-    bad: "object | integer set",
+    source: 'global bad: object | set[integer] = "blue"\nexit\n',
+    bad: "object | set[integer]",
   },
 ];
 
@@ -111,7 +112,7 @@ test("past the screen, the analysis's outcome and its gates give TSV075 alone ah
     {
       path: "main.tease",
       source:
-        "let w: integer[] = [1]\nlet f = [2.5]\nlet both = w + f\nlet bad: object | string[] = 1\nsay both\nexit\n",
+        "let w: list[integer] = [1]\nlet f = [2.5]\nlet both = w + f\nlet bad: object | list[string] = 1\nsay both\nexit\n",
     },
   ];
   let gates: CoreGates | undefined;
@@ -360,13 +361,13 @@ function written(source: string, type: string): { source: string; start: number 
 }
 
 test("in every position a type can be written in, the union rule gives TSV075 alone, and a valid union answers as its ? twin", () => {
-  const bad = "object | string[]";
+  const bad = "object | list[string]";
   const items = (answer: Answer): Placed =>
     "refused" in answer
       ? answer
       : answer.items.map(({ severity, code, start, end }) => ({ severity, code, start, end }));
-  const valid = "integer[] | null";
-  const twin = "integer[]?".padEnd(valid.length);
+  const valid = "list[integer] | null";
+  const twin = "list[integer]?".padEnd(valid.length);
   const got = POSITIONS.map(({ at, source }) => ({
     at,
     bad: items(candidateAnswer(written(source, bad).source)),
@@ -412,23 +413,23 @@ const SAME_TYPES: readonly {
   },
   {
     source: "let x: TYPE = hostValue\nsay x.length\nexit\n",
-    union: "integer set | null",
-    twin: "integer set?",
+    union: "set[integer] | null",
+    twin: "set[integer]?",
   },
   {
     source: "let x: TYPE = hostValue\nif x != null { say x.length }\nexit\n",
-    union: "(integer?)[] | (integer | null)[] | null",
-    twin: "integer?[]?",
+    union: "list[integer?] | list[integer | null] | null",
+    twin: "list[integer?]?",
   },
   {
     source: 'let x: TYPE = hostValue\nif x != null { say "${x[0]}" }\nexit\n',
-    union: "(integer | string)[] | (string | integer)[] | null",
-    twin: "(integer | string)[]?",
+    union: "list[integer | string] | list[string | integer] | null",
+    twin: "list[integer | string]?",
   },
   {
     source: 'let x: TYPE = hostValue\nif x != null { say "${x[0]}" }\nexit\n',
-    union: "(integer | string)[] | null",
-    twin: "(integer | string)[]?",
+    union: "list[integer | string] | null",
+    twin: "list[integer | string]?",
   },
   {
     source:
@@ -447,17 +448,23 @@ const SAME_TYPES: readonly {
     twin: "integer?",
   },
   ...[
-    ["((integer | null) | null) dict", "integer? dict"],
-    ["((null | integer?) | integer) dict", "integer? dict"],
-    ["((integer | null) | (null | integer)) dict", "integer? dict"],
-    ["((integer | null)? | null) dict", "integer? dict"],
-    ["((integer | null)? | null) dict | integer? dict | null", "integer? dict?"],
-    ["((integer | integer) dict) | null", "((integer | integer) dict)?"],
-    ["((integer | integer) dict) | integer dict | null", "integer dict?"],
-    ["integer dict | ((integer | integer) dict) | null", "integer dict?"],
+    ["dict[string, (integer | null) | null]", "dict[string, integer?]"],
+    ["dict[string, (null | integer?) | integer]", "dict[string, integer?]"],
+    ["dict[string, (integer | null) | (null | integer)]", "dict[string, integer?]"],
+    ["dict[string, (integer | null)? | null]", "dict[string, integer?]"],
+    [
+      "dict[string, (integer | null)? | null] | dict[string, integer?] | null",
+      "dict[string, integer?]?",
+    ],
+    ["(dict[string, integer | integer]) | null", "(dict[string, integer | integer])?"],
+    ["(dict[string, integer | integer]) | dict[string, integer] | null", "dict[string, integer]?"],
+    ["dict[string, integer] | (dict[string, integer | integer]) | null", "dict[string, integer]?"],
     // (#5684's round 5: a repeat with no `null` beside it is its one type)
-    ["((integer | integer) | integer) dict", "integer dict"],
-    ["integer? dict | ((integer | null)? | null) dict | null", "integer? dict?"],
+    ["dict[string, (integer | integer) | integer]", "dict[string, integer]"],
+    [
+      "dict[string, integer?] | dict[string, (integer | null)? | null] | null",
+      "dict[string, integer?]?",
+    ],
   ].map(([union, twin]) => ({
     source: 'let d: TYPE = hostValue\nsay d["a"]\nexit\n',
     union: union!,
@@ -465,12 +472,12 @@ const SAME_TYPES: readonly {
   })),
   // (#5684's round 5: in either order)
   ...[
-    "((integer | integer)[]) | integer[] | null",
-    "integer[] | ((integer | integer)[]) | null",
+    "(list[integer | integer]) | list[integer] | null",
+    "list[integer] | (list[integer | integer]) | null",
   ].map((union) => ({
     source: 'let x: TYPE = hostValue\nif x != null { say "${x[0]}" }\nexit\n',
     union,
-    twin: "integer[]?",
+    twin: "list[integer]?",
   })),
 ];
 
@@ -504,10 +511,10 @@ test("these unions of one distinct type answer and check as their twins", () => 
  * value union, in each receiver.
  */
 const SEVERAL_KINDS: readonly string[] = [
-  "((integer | string) dict) | null",
-  "((integer | string) | string) dict",
-  "((integer | string) | null) dict",
-  "((integer | string) | boolean) dict",
+  "(dict[string, integer | string]) | null",
+  "dict[string, (integer | string) | string]",
+  "dict[string, (integer | string) | null]",
+  "dict[string, (integer | string) | boolean]",
 ];
 
 test("a dict of several value kinds beside null or grouped stays refused at its value union, in each receiver", () => {
@@ -533,9 +540,9 @@ test("a nullable collection's ingress warning suggests the same check in either 
     return "refused" in route ? [route.refused] : route.items.map(({ sentence }) => sentence);
   };
   for (const [union, twin] of [
-    ["integer[] | (null | integer[])", "integer[]?"],
-    ["null | integer set", "integer set?"],
-    ["(integer[] | null)[] | null", "(integer[] | null)[]?"],
+    ["list[integer] | (null | list[integer])", "list[integer]?"],
+    ["null | set[integer]", "set[integer]?"],
+    ["list[list[integer] | null] | null", "list[list[integer] | null]?"],
   ] as const)
     assert.deepEqual(sentences(union), sentences(twin), union);
 });

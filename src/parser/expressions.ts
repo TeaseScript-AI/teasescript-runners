@@ -464,22 +464,26 @@ function* parseTypeTestTask(parser: Parser, value: Expression): ParseTask<Expres
 /** Whether the right operand of `is`, after any `(`, starts a value rather than a type, as in `is ("happy")`. */
 export function atComparedValue(parser: Parser): boolean {
   let offset = 0;
-  while (
-    parser.peek(offset).kind === TokenKind.LeftParenthesis ||
-    parser.peek(offset).kind === TokenKind.Newline
-  ) {
-    offset += 1;
-  }
-  const token = parser.peek(offset);
+  const skipGroups = (): Token => {
+    while (
+      parser.peek(offset).kind === TokenKind.LeftParenthesis ||
+      parser.peek(offset).kind === TokenKind.Newline
+    ) {
+      offset += 1;
+    }
+    return parser.peek(offset);
+  };
+  let token = skipGroups();
   // The type is missing before the `{` of the block, as in `if x is {`.
   if (offset === 0 && parser.atHeadBlock()) return false;
-  // `set[1]` is a set value; `set` alone, or `set[]` for a list of sets, is a type.
-  if (
+  // `set[1]` is a set value and `set[integer]` a type, which what stands first in the brackets tells.
+  while (
     token.kind === TokenKind.KeywordSet &&
-    parser.peek(offset + 1).kind === TokenKind.LeftBracket &&
-    parser.peek(offset + 2).kind !== TokenKind.RightBracket
-  )
-    return true;
+    parser.peek(offset + 1).kind === TokenKind.LeftBracket
+  ) {
+    offset += 2;
+    token = skipGroups();
+  }
   // An entry of an enum, as in `is Mood.calm`, is a value.
   if (isEnumName(parser, token) && parser.peek(offset + 1).kind !== TokenKind.Dot) return false;
   return !isTypeWord(token) && isExpressionStart(token);

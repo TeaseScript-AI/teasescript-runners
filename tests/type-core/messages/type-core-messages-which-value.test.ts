@@ -41,7 +41,7 @@ test("a place that started without a type is named with its declaration's line (
     ],
     [
       'function add(names) {\nnames.add("Ada")\nnames.add(7)\n}\nadd([])',
-      "'names', declared on line 1, holds texts (string[]) since line 2, so",
+      "'names', declared on line 1, holds texts (list[string]) since line 2, so",
     ],
     // (also where a typed value decided the type)
     [

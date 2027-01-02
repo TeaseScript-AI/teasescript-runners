@@ -4,7 +4,9 @@
 // the bench's program for a family at n
 function program(family, n) {
   const listDecl = (count) =>
-    Array.from({ length: count }, (_, i) => `let a${i}: integer[] | number[] = [1]`).join("\n");
+    Array.from({ length: count }, (_, i) => `let a${i}: list[integer] | list[number] = [1]`).join(
+      "\n",
+    );
   const scalarDecl = (count) =>
     Array.from({ length: count }, (_, i) => `let a${i}: integer | number = 1`).join("\n");
   const nested = (n) =>
@@ -91,5 +93,5 @@ export const recorded = {
     ["node bench.mjs wide-pair 256", "R/pr-3a-closing-check-files/measurements.jsonl:27"],
   ],
   sources: 30,
-  sha256: "aa1b4b139ac8752e4cc1b851ba15fe2b9ef6dde53311b0880a71bcbd96513cc2",
+  sha256: "2d8cf025ac8fe8c895a5d883e34dfa6fb6ca7a988e36317aa776abadec69b5ac",
 };
