@@ -14,8 +14,10 @@ import {
   VALUE_KINDS,
   valueKindOf,
 } from "../../values/value-kinds.js";
+import { isLastingId } from "../../lasting-id.js";
 import { isValidDate, isValidEpochMilliseconds, isValidTime } from "../../temporal.js";
 import { isPlainRecord } from "./plain-data.js";
+import type { ScriptFiles } from "./script-files.js";
 import { recordValidationTestPeak, recordValidationTestWork } from "../../validation-testing.js";
 import type {
   SerializableRuntimeDict,
@@ -676,7 +678,7 @@ export function leafKey(value: SerializableRuntimeValue): string | undefined {
     case "cameraView":
       return "c;";
     case "script":
-      return `x${textKey(value.path)}`;
+      return value.lastingId === undefined ? `x${textKey(value.path)}` : `X${value.lastingId};`;
     case "regex":
       return `e${textKey(value.source)}${textKey(value.flags)}`;
     default:
@@ -809,6 +811,7 @@ function equalsOrDefer(
     case "time":
     case "datetime":
     case "absoluteDateTime":
+    case "script":
       return right.kind === left.kind && leafKey(right) === leafKey(left);
     case "timerHandle":
       return right.kind === "timerHandle" && right.timerId === left.timerId;
@@ -822,8 +825,6 @@ function equalsOrDefer(
       return right.kind === "cameraView";
     case "speakerReference":
       return right.kind === "speakerReference" && right.speakerId === left.speakerId;
-    case "script":
-      return right.kind === "script" && right.path === left.path;
     case "regex":
       return right.kind === "regex" && right.source === left.source && right.flags === left.flags;
   }
@@ -831,9 +832,14 @@ function equalsOrDefer(
 
 /**
  * A host's or a store's value as it comes in (#4130): captured, valid by the rules that held before durations were
- * whole, then each duration in it made whole and, of set members that became equal, the first kept.
+ * whole, then each duration in it made whole, each script reference made as `files` has it (`ScriptFiles.known`) and, of
+ * set members that became equal, the first kept. A caller without a build gives no `files`.
  */
-export function admitExternalValue(value: unknown, path = "$"): CapturedSerializableValueResult {
+export function admitExternalValue(
+  value: unknown,
+  files: ScriptFiles | null,
+  path = "$",
+): CapturedSerializableValueResult {
   const capture = captureExternalData(value, path);
   if (!capture.ok) {
     return Object.freeze({
@@ -841,18 +847,22 @@ export function admitExternalValue(value: unknown, path = "$"): CapturedSerializ
       failure: serializableExternalDataFailureMessage(capture.failure),
     });
   }
-  return admitCapturedValue(capture.value, path);
+  return admitCapturedValue(capture.value, files, path);
 }
 
 /**
  * `admitExternalValue` of data that has already passed stable external capture; it makes that data whole in place.
  * The first pass refuses what was refused before (an existing duplicate included); a value valid in it can gain
- * duplicates only by rounding, so the second refuses nothing.
+ * duplicates only by what the second changes, so that one refuses nothing.
  */
-export function admitCapturedValue(value: unknown, path = "$"): CapturedSerializableValueResult {
+export function admitCapturedValue(
+  value: unknown,
+  files: ScriptFiles | null,
+  path = "$",
+): CapturedSerializableValueResult {
   const failure =
     validateSerializableValueInternal(value, path, "legacy") ??
-    validateSerializableValueInternal(value, path, "admit");
+    validateSerializableValueInternal(value, path, "admit", files);
   return Object.freeze({
     // EVIDENCE: validation: both passes accepted the captured value when failure is null.
     value: failure === null ? (value as SerializableRuntimeValue) : null,
@@ -891,8 +901,8 @@ function captureAndValidateSerializableValue(
 
 /**
  * How a validation treats a duration's amount (#4130): `strict` refuses one that is not whole, as every reader of a
- * session's state does; `legacy` admits it, with the other rules; `admit` makes it whole in place and drops a set's
- * members equal to an earlier one, on a value `legacy` accepted.
+ * session's state does; `legacy` admits it, with the other rules; `admit` makes it whole in place, and each script
+ * reference as the release has it, and drops a set's members equal to an earlier one, on a value `legacy` accepted.
  */
 type ValidationMode = "strict" | "legacy" | "admit";
 
@@ -910,6 +920,7 @@ function validateSerializableValueInternal(
   value: unknown,
   rootPath: string,
   mode: ValidationMode = "strict",
+  files: ScriptFiles | null = null,
 ): string | null {
   const work: PrintWork = {
     prints: 0,
@@ -922,7 +933,7 @@ function validateSerializableValueInternal(
     retainedPeak: 0,
   };
   try {
-    return validateRuntimeValue(value, rootPath, work, mode);
+    return validateRuntimeValue(value, rootPath, work, mode, files);
   } finally {
     recordPrintWork(work);
   }
@@ -933,6 +944,7 @@ function validateRuntimeValue(
   rootPath: string,
   printWork: PrintWork,
   mode: ValidationMode,
+  files: ScriptFiles | null,
 ): string | null {
   interface ValuePath {
     readonly parent: ValuePath | null;
@@ -1199,8 +1211,17 @@ function validateRuntimeValue(
       continue;
     }
     if (current.kind === "script") {
-      if (!hasExactKeys(current, VALUE_RECORD_KEYS.script) || typeof current.path !== "string")
+      if (
+        !hasExactKeys(current, serializableRecordKeys(current)!) ||
+        typeof current.path !== "string" ||
+        ("lastingId" in current && !isLastingId(current.lastingId))
+      )
         return `${path()} contains a malformed script reference.`;
+      if (mode === "admit" && files !== null) {
+        const { path: named, lastingId } = current;
+        const identified = typeof lastingId === "string" ? { lastingId } : {};
+        Object.assign(current, files.known({ kind: "script", path: named, ...identified }));
+      }
       continue;
     }
     if (current.kind === "regex") {
@@ -1525,10 +1546,17 @@ const VALUE_RECORD_KEYS = {
   Exclude<SerializableRuntimeValue, SerializableRuntimeScalar>["kind"],
   readonly string[]
 >;
+/** Those of a script reference to a file with a lasting ID. */
+const IDENTIFIED_SCRIPT_KEYS = [...VALUE_RECORD_KEYS.script, "lastingId"] as const;
 const DICT_ENTRY_KEYS = ["key", "value"] as const;
 const OBJECT_PROPERTY_KEYS = ["name", "value"] as const;
 
-export function serializableRecordKeys(kind: string): readonly string[] | undefined {
+/** The keys that `record` is to have, in their order, or `undefined` where its `kind` is no value's. */
+export function serializableRecordKeys(
+  record: Readonly<Record<string, unknown>>,
+): readonly string[] | undefined {
+  const kind = String(record.kind);
+  if (kind === "script" && Object.hasOwn(record, "lastingId")) return IDENTIFIED_SCRIPT_KEYS;
   return Object.hasOwn(VALUE_RECORD_KEYS, kind)
     ? VALUE_RECORD_KEYS[
         // EVIDENCE: validation: Object.hasOwn admitted kind as a key of the table just above.

@@ -434,7 +434,7 @@ test("only the published generation is a scope's values; an unreadable head neve
 
   for (const head of [
     "{",
-    JSON.stringify({ v: 2, generation: "0".repeat(32) }),
+    JSON.stringify({ v: 3, generation: "0".repeat(32) }),
     JSON.stringify({ v: 1, generation: "not a generation" }),
     JSON.stringify({ v: 1, generation: "0".repeat(32), extra: true }),
   ]) {
@@ -448,6 +448,34 @@ test("only the published generation is a scope's values; an unreadable head neve
     assert.deepEqual(await provider.load(), [{ key: "answer", value: "repaired" }]);
   }
   assert.deepEqual(await other.load(), [{ key: "answer", value: "other scope" }]);
+});
+
+test("a scope that holds a lasting ID says so in its head, so that a page from before refuses it and overwrites nothing (#9832)", async () => {
+  const storage = new MemoryStorage();
+  const provider = createLocalScriptStorage(storage, "demo");
+  const head = () => storage.getItem(headName("demo"));
+  const next: SerializableRuntimeValue = {
+    kind: "list",
+    items: [{ kind: "script", path: "rooms/corner.tease", lastingId: "9c2ex" }],
+  };
+  // A text that spells the field is no lasting ID.
+  await provider.write("text", '"lastingId":');
+  assert.equal(head(), null);
+  await provider.write("next", next);
+  assert.equal(head(), JSON.stringify({ v: 2, generation: null }));
+  assert.deepEqual(
+    asMap(await provider.load()),
+    new Map(Object.entries({ text: '"lastingId":', next })),
+  );
+
+  await provider.clear();
+  const cleared = generationOf(storage, "demo");
+  assert.equal(head(), JSON.stringify({ v: 1, generation: cleared }));
+  await provider.write("next", next);
+  assert.equal(head(), JSON.stringify({ v: 2, generation: cleared }));
+  await provider.replace([{ key: "next", value: next }]);
+  assert.equal(head(), JSON.stringify({ v: 2, generation: generationOf(storage, "demo") }));
+  assert.deepEqual(await provider.load(), [{ key: "next", value: next }]);
 });
 
 test("replacing and clearing keep scopes with shared prefixes apart and ignore generation-name aliases", async () => {

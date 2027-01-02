@@ -31,6 +31,7 @@ import type {
   SerializableScriptReference,
 } from "../../values/value-shapes.js";
 import { textSha256 } from "./sha256.js";
+import type { ScriptFiles } from "./script-files.js";
 import { checkTextLength, messageText, textLengthLimit } from "./text-length.js";
 import { isDict, isList, isSet } from "../../values/value-predicates.js";
 import { isVisibleScalar, quotedText } from "./value-text.js";
@@ -127,8 +128,9 @@ export function hashedText(
   return textSha256(text);
 }
 
-/** `script(path)`: a reference to a file, from its top, which a transfer checks when it uses it. */
+/** `script(path)`: a reference to a file of `files`, from its top, which a transfer checks when it uses it. */
 export function scriptReference(
+  files: ScriptFiles,
   positional: readonly SerializableRuntimeValue[],
   named: Readonly<Record<string, SerializableRuntimeValue>>,
   span: SourceSpan,
@@ -146,7 +148,7 @@ export function scriptReference(
       `script(...) takes the file path as text (string), not ${describeValue(path)}.`,
       span,
     );
-  return { kind: "script", path };
+  return files.known({ kind: "script", path });
 }
 
 /**
@@ -187,6 +189,7 @@ export function capabilityCall(
 export function builtinReturn(
   name: string,
   host: boolean,
+  files: ScriptFiles,
   called: () => SerializableRuntimeValue,
   span: SourceSpan,
 ): SerializableRuntimeValue {
@@ -213,7 +216,7 @@ export function builtinReturn(
       span,
     );
   }
-  const admitted = admitExternalValue(returned);
+  const admitted = admitExternalValue(returned, files);
   if (admitted.failure !== null) throw invalidReturn("TSR013", name, admitted.failure, span);
   // EVIDENCE: validation: admitExternalValue accepted the returned value and gave its whole copy.
   const copied = admitted.value as SerializableRuntimeValue;

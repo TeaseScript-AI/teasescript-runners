@@ -10,6 +10,7 @@ import {
   validateCapturedSerializableValue,
 } from "../values/serializable-values.js";
 import type { SerializableRuntimeValue } from "../../values/value-shapes.js";
+import type { ScriptFiles } from "../values/script-files.js";
 import { describeShownValue } from "../values/value-types.js";
 import { unsavableMessage } from "../../save-rules.js";
 import { valueKindOf } from "../../values/value-kinds.js";
@@ -136,23 +137,27 @@ export function validateScriptStorageEntries(
   path: string,
   sorted = false,
 ): string | null {
-  return storageEntriesProblem(value, path, sorted, false);
+  return storageEntriesProblem(value, path, sorted, null);
 }
 
 /**
  * `validateScriptStorageEntries` of storage as it comes in from a host, a store or a person (#4130): each value valid
- * by the rules that held before durations were whole is made whole in place, of set members that became equal the
- * first kept. `value` must be the caller's own captured data.
+ * by the rules that held before durations were whole is admitted in place (`admitCapturedValue`, `files` a session's
+ * own). `value` must be the caller's own captured data.
  */
-export function admitScriptStorageEntries(value: unknown, path: string): string | null {
-  return storageEntriesProblem(value, path, false, true);
+export function admitScriptStorageEntries(
+  value: unknown,
+  path: string,
+  files: ScriptFiles | null = null,
+): string | null {
+  return storageEntriesProblem(value, path, false, { files });
 }
 
 function storageEntriesProblem(
   value: unknown,
   path: string,
   sorted: boolean,
-  admit: boolean,
+  admit: { readonly files: ScriptFiles | null } | null,
 ): string | null {
   if (!Array.isArray(value)) return `${path} must be an array of { key, value } entries.`;
   const keys = new Set<string>();
@@ -179,9 +184,10 @@ function storageEntriesProblem(
       return `${path} must be sorted by key.`;
     keys.add(key);
     previousKey = key;
-    const failure = admit
-      ? admitCapturedValue(stored, `${entryPath}.value`).failure
-      : validateCapturedSerializableValue(stored, `${entryPath}.value`);
+    const failure =
+      admit !== null
+        ? admitCapturedValue(stored, admit.files, `${entryPath}.value`).failure
+        : validateCapturedSerializableValue(stored, `${entryPath}.value`);
     if (failure !== null) return failure;
     // EVIDENCE: validation: the value's validation above accepted this stored value.
     const valid = stored as SerializableRuntimeValue;
