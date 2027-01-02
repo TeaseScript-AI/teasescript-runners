@@ -8,7 +8,6 @@ import type {
 import { knownPresentationDiagnostics } from "./authored-presentation.js";
 import { dayWaitWarnings } from "./day-waits.js";
 import { ordinaryTagWarnings } from "./compiler/ordinary-tag-texts.js";
-import { listedTagNameErrors } from "./compiler/listed-tag-names.js";
 import { shortCircuitWarnings } from "./short-circuit-warnings.js";
 import {
   createDiagnostic,
@@ -80,7 +79,7 @@ import {
 import { analyzeTypes } from "./type-inference/index.js";
 import { CandidateOutsideSlice } from "./type-inference/core/backend.js";
 import { parkedOf } from "./type-inference/core/check-result/parked-faults.js";
-import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
+import { createSourcePosition, createSourceSpan } from "./source.js";
 import { isNativeStackExhaustion } from "./stack-exhaustion.js";
 import { DeadWays, placeKey } from "./way-facts.js";
 import {
@@ -705,18 +704,14 @@ function checkProject(
       // (the named speakers are all that the receiver may be: one that may be a record too has none)
       const reaches = ({ span }: PropertyAccessExpression) =>
         (stores.get(placeKey(index, span))?.speakers.length ?? 0) > 0;
-      const dead = {
-        cannotRun: (span: SourceSpan) => types.ways.cannotRun.has(placeKey(index, span)),
-        parked: parkedOf,
-      };
       return [
         ...diagnostics,
         ...names[index]!.checkPictureStores(reaches),
         ...ordinaryTagWarnings(program, types.known),
-        ...listedTagNameErrors(program, files[index]!.source, dead),
-        ...knownPresentationDiagnostics(program, types.known, reaches, dead).filter(
-          (diagnostic) => !reported.has(problemKey(diagnostic)),
-        ),
+        ...knownPresentationDiagnostics(program, types.known, reaches, {
+          cannotRun: (span) => types.ways.cannotRun.has(placeKey(index, span)),
+          parked: parkedOf,
+        }).filter((diagnostic) => !reported.has(problemKey(diagnostic))),
         ...dayWaitWarnings(program, files[index]!.source),
         ...shortCircuitWarnings(program, files[index]!.source),
       ];
