@@ -7,10 +7,15 @@ import {
 import { sampleDraw, type DrawRecorder } from "../debug/debug-trace.js";
 import { argumentShapeProblem, positionalShape } from "../../argument-rules.js";
 import { startValueMessage } from "../../start-value-rules.js";
-import type { PlanTag, TagQueryExpressionPlan, TagQueryStepPlan } from "../../plan/model.js";
+import type { TagQueryExpressionPlan, TagQueryStepPlan } from "../../plan/model.js";
 import type { ProgramFacts } from "../../plan/program-facts.js";
-import { compareTagValue, evaluateTagSteps, passesTagList } from "../../tag-query.js";
-import { normalizeTagName } from "../../tags.js";
+import {
+  candidateTags,
+  compareTagValue,
+  evaluateTagSteps,
+  passesTagList,
+} from "../../tag-query.js";
+import { type NamedTag, notATagReason, readTagName, type Tag } from "../../tags.js";
 import { globMatches, isPathGlob } from "../../project-paths.js";
 import { domainFailure } from "../../numeric-functions.js";
 import { RANDOM_CONTRACTS, type RandomFunction } from "../../random-functions.js";
@@ -81,7 +86,7 @@ export function matchTagQuery(
   operands: readonly SerializableRuntimeValue[],
 ): SerializableRuntimeValue {
   const bounds = new Map<TagQueryStepPlan, number>();
-  const lists = new Map<TagQueryStepPlan, readonly string[]>();
+  const lists = new Map<TagQueryStepPlan, readonly NamedTag[]>();
   let next = 0;
   for (const step of query.steps) {
     if (step.kind !== "tagCompare" && step.kind !== "tagList") continue;
@@ -90,14 +95,16 @@ export function matchTagQuery(
     if (step.kind === "tagCompare") bounds.set(step, tagBound(value, span));
     else lists.set(step, tagNames(value, step.option, span));
   }
-  const matches = (tags: ReadonlyMap<string, number | null>) =>
-    evaluateTagSteps(query.steps, (step) => {
-      if (step.kind === "tag") return tags.has(step.name);
+  const matches = (list: readonly Tag[] | null) => {
+    const tags = candidateTags(list);
+    return evaluateTagSteps(query.steps, (step) => {
+      if (step.kind === "tag") return tags.find(step) !== undefined;
       if (step.kind === "tagCompare")
-        return compareTagValue(tags.get(step.name), step.operator, bounds.get(step)!);
+        return compareTagValue(tags.find(step)?.value, step.operator, bounds.get(step)!);
       if (step.kind === "tagList") return passesTagList(step.option, lists.get(step)!, tags);
       return null;
     });
+  };
   const found: SerializableRuntimeValue[] = [];
   if (query.catalog === "scripts") {
     // The files that run something, those `from:` names, in path order, each as a reference to its top.
@@ -114,11 +121,7 @@ export function matchTagQuery(
           );
     const paths: string[] = [];
     for (const file of catalogs.files) {
-      if (
-        file.tags !== null &&
-        (named === null || named.has(file.path)) &&
-        matches(imageTags(file))
-      )
+      if (file.tags !== null && (named === null || named.has(file.path)) && matches(file.tags))
         paths.push(file.path);
     }
     // Plan files start with main.tease; picks and lists see path order, as for images.
@@ -126,9 +129,9 @@ export function matchTagQuery(
     for (const path of paths) found.push({ kind: "script", path });
   } else {
     // The package images in path order, then the photos taken with tags in capture order.
-    for (const image of catalogs.images) if (matches(imageTags(image))) found.push(image.path);
+    for (const image of catalogs.images) if (matches(image.tags)) found.push(image.path);
     for (const image of photos) {
-      if (matches(imageTags(image))) found.push(image.reference);
+      if (matches(image.tags)) found.push(image.reference);
     }
     // Tagged photos come from accepted captures.
     context.trace?.readState(stateKey("photos"), null, null, null, false);
@@ -509,26 +512,12 @@ function outcomeOrder(outcome: RandomNatural): readonly number[] {
   return outcome.order;
 }
 
-const imageTagMaps = new WeakMap<object, ReadonlyMap<string, number | null>>();
-
-/** An image's tags by name, built once per catalog entry: a plan image or a photo taken with tags. */
-function imageTags(image: {
-  readonly tags: readonly PlanTag[] | null;
-}): ReadonlyMap<string, number | null> {
-  let tags = imageTagMaps.get(image);
-  if (tags === undefined) {
-    tags = new Map((image.tags ?? []).map((tag) => [tag.name, tag.value]));
-    imageTagMaps.set(image, tags);
-  }
-  return tags;
-}
-
-/** The tag names of an `all:`, `none:`, or `any:` list or set (V30 §41), normalized as authors write them. */
+/** The tags of an `all:`, `none:`, or `any:` list or set (V30 §41), normalized as authors write them. */
 function tagNames(
   value: SerializableRuntimeValue,
   option: string,
   span: SourceSpan,
-): readonly string[] {
+): readonly NamedTag[] {
   const rule = ARGUMENT_KIND_RULES["tagQuery.list"];
   if (!argumentKindFits(rule, valueKindOf(value)) || (!isList(value) && !isSet(value)))
     throw fault("TSR081", argumentKindMessage(rule, [valueKindOf(value)], "this", option), span);
@@ -539,14 +528,17 @@ function tagNames(
         argumentKindMessage(rule, [valueKindOf(item)], "element", option),
         span,
       );
-    const name = normalizeTagName(item);
-    if (name === null) {
+    const tag = readTagName(item);
+    if (tag === null) {
       throw fault(
         "TSR081",
-        `'${option}:' takes tag names, which use lowercase letters a–z, digits, and hyphens, but it holds '${item}'.`,
+        notATagReason(
+          item,
+          `'${option}:' takes tag names, which use lowercase letters a–z, digits, and hyphens, but it holds '${item}'.`,
+        ),
         span,
       );
     }
-    return name;
+    return tag;
   });
 }

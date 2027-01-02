@@ -30,6 +30,8 @@ import {
 import type { ProjectProgram, SemanticValidationOptions } from "../semantic.js";
 import type { SourceSpan } from "../source.js";
 import { PLAYER } from "../speaker-terms.js";
+import { candidateTags } from "../tag-query.js";
+import type { TagLookup } from "../tags.js";
 import { LEAVES_TYPES_CHECKABLE, semanticCode, type NamePassCode } from "./diagnostics.js";
 import { ProjectFiles } from "./nearest-file.js";
 import { SemanticScope, type Binding, type ProjectDeclaration } from "./scope.js";
@@ -115,7 +117,7 @@ export class ProjectNames {
   readonly unreadable: readonly UnreadablePackageFile[];
 
   /** The tags of each file that runs something, by path, when they are known. */
-  readonly tags = new Map<string, ReadonlyMap<string, number | null>>();
+  readonly tags = new Map<string, TagLookup>();
 
   /** The files that tagged picks with the same facts may choose (see `taggedCandidates`), by those facts. */
   readonly taggedPicks = new Map<string, readonly string[]>();
@@ -208,8 +210,7 @@ export class ProjectNames {
       if (!program.statements.some(runsOnItsOwn)) this.declarationsOnly.add(path);
     }
     for (const { path, tags } of files)
-      if (tags !== undefined && tags !== null)
-        this.tags.set(path, new Map(tags.map((tag) => [tag.name, tag.value])));
+      if (tags !== undefined && tags !== null) this.tags.set(path, candidateTags(tags));
     for (const name of options.globals ?? []) this.scope.declare(name, { kind: "global" });
     const protectedNames = new Set([...TEASESCRIPT_PROTECTED_NAMES, ...(options.builtins ?? [])]);
     const declare = (

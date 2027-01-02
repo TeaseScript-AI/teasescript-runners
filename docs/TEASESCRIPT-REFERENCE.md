@@ -196,12 +196,13 @@ say total // 10; step is not visible here
 at the top level of a file `let name~ID = value` · `const name~ID = value`
 
 The ID stays when a creator renames the thing, so that a save still finds it. The tools are to write it; never make one
-up. It stands once, where the name is made; everywhere else write the name alone.
+up. It stands once, where the name of one of these is made; everywhere else write the name alone. A tag is made in no
+script and may have its ID at every use ([Tags and tagged picks](#tags-and-tagged-picks)).
 
 - **Fails:** an ID at a use, a local variable, a parameter or a label; signs other than five digits or small letters
   without `i`, `l`, `o` and `u`; one ID on two things.
-- **Status:** Partly built: the compiler reads and checks the IDs, but the Playroom does not play a script with one yet
-  (#9512), and a storage key cannot have one (#9513) ·
+- **Status:** Partly built: the compiler reads and checks the IDs, but the Playroom does not play a script that gives one
+  to any of these yet (#9512), and a storage key cannot have one (#9513) ·
   [§14](specifications/accepted-syntaxes-v30.md#lasting-ids)
 
 ```tease
@@ -565,8 +566,12 @@ query `q` is `"name"` or `"name" >= value`, joined with `and`, `or`, `not`
   Image tags come from XMP keywords and tagged photos.
   A `showImage tagged` that finds no image clears the Stage, and the script goes on; one that provably matches no
   image gives a compile warning.
+- **Lasting IDs:** a tag may have one behind its name at every use, as in `"punishment~a7k2p" > 3`, and then is found by it,
+  also under another name; where one of two tags has none, the names count. The tools are to write it; never make one up.
+  An ordinary text, as in `let wanted = ["bedroom"]`, shows an ID wherever it is said, so write the tag with its ID in the
+  query itself; without one it is found by its name alone.
 - **Fails:** invalid tag names; a `goto tagged` or `call tagged` that finds no file, at compile time where that is
-  provable.
+  provable; one tag name with two IDs in the Tease.
 - **Status:** Partly built: a `goto tagged` or `call tagged` that provably finds no file still compiles and fails when
   it runs (#2720) · [tagged selection](specifications/accepted-syntaxes-v30.md#tagged-selection)
 

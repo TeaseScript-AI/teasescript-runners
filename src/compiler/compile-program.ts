@@ -61,6 +61,12 @@ export interface StableProjectFile {
   readonly version?: string | null;
 }
 
+const planTag = (tag: PlanTag): PlanTag => ({
+  name: tag.name,
+  ...lastingIdOf(tag),
+  value: tag.value,
+});
+
 /** Lowers the AST of a single-file project, the `main.tease` of `program`. */
 export function compileStableProgram(
   program: Program,
@@ -163,8 +169,7 @@ export function compileStableProject(
       rootEndInstruction,
       endInstruction: instructions.length,
       labels: compiler.labels,
-      tags:
-        tags === null ? null : (tags ?? []).map((tag) => ({ name: tag.name, value: tag.value })),
+      tags: tags === null ? null : (tags ?? []).map(planTag),
     });
   }
   for (const { instruction, name } of project.foreignCalls) {
@@ -197,7 +202,7 @@ export function compileStableProject(
     images: images.map((image) => ({
       path: image.path,
       ...lastingIdOf(image),
-      tags: image.tags.map((tag) => ({ name: tag.name, value: tag.value })),
+      tags: image.tags.map(planTag),
     })),
     release: releaseOf(projectFiles),
     temporaryCount: counters.nextTemporaryId - 1,

@@ -48,7 +48,7 @@ test("a name can have a lasting ID where a save can point at it, and nowhere els
     ["function go~k3x9m(a) { say a }", "function go(a~k3x9m) { say a }", "1:14"],
     ["let all~k3x9m = [1]\nfor a in all { say a }", "for a~k3x9m in [1] { say a }", "1:6"],
     ["label top", "label top~k3x9m", "1:10"],
-    ["---\ntags: easy: 1\n---", "---\ntags: easy~k3x9m: 1\n---", "2:11"],
+    ['---\ntitle: "A"\n---', '---\ntitle~k3x9m: "A"\n---', "2:6"],
   ] as const) {
     assert.deepEqual(errors(`${right}\nexit`), [], right);
     assert.deepEqual(errors(`${wrong}\nexit`), [`TSV093 ${at} ~k3x9m`], wrong);

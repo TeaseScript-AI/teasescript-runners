@@ -9,7 +9,8 @@ import { emptyImageFilterMessage, imageFilterTextProblem } from "../../../image-
 import { isBlankTextAnswer } from "../../../interaction-answers.js";
 import { blankPrefillMessage } from "../../../prefill-rules.js";
 import type { KnownValue } from "../../../static-evaluation.js";
-import { tagProblems } from "../../../tags.js";
+import { tagInElement } from "../../../tag-query.js";
+import { type NamedTag, readPhotoTags, tagNameText } from "../../../tags.js";
 import { unwrap } from "./slice-index.js";
 
 // The values an argument's own rule refuses where the call shows them, written or folded from what is written there (V30
@@ -49,8 +50,22 @@ const textOf = (value: KnownValue | undefined): string | undefined =>
 
 function tagsFound(argument: Expression, written: WrittenValue): ValueProblem[] {
   const elements = elementsOf(argument, written) ?? [];
-  return tagProblems(elements.map(({ value }) => textOf(value))).map(
-    ({ position, code, message }) => ({ code, message, argument, at: elements[position]!.at }),
+  const tags = elements.map(({ at }) => tagInElement(at) ?? undefined);
+  const names = new Set(tags.map((tag) => tag && tagNameText(tag)));
+  const isWritten = (tag: NamedTag) => names.has(tagNameText(tag));
+  const { problems } = readPhotoTags(
+    elements.map(({ value }, position) => textOf(value) ?? tags[position]),
+  );
+  return (
+    problems
+      // (the name pass tells of two tags that are both written in the list: TST008)
+      .filter(({ twoIds }) => twoIds === undefined || !twoIds.every(isWritten))
+      .map(({ position, code, message }) => ({
+        code,
+        message,
+        argument,
+        at: elements[position]!.at,
+      }))
   );
 }
 
