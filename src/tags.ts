@@ -1,4 +1,4 @@
-import { isLastingId, LASTING_ID_LENGTH, tagIdFormMessage } from "./lasting-id.js";
+import { isLastingId, LASTING_ID_LENGTH, TAG_ID_FORM_MESSAGE } from "./lasting-id.js";
 import type { SourceSpan } from "./source.js";
 
 /** A tag as a script or a picture names it: by its canonical name, and by its lasting ID where it is written. */
@@ -48,10 +48,8 @@ export function writtenTagName(text: string): NamedTag | null {
 }
 
 /** Whether the signs behind the `~` of a written tag are no lasting ID. */
-export function hasWrongId<Named extends NamedTag>(
-  tag: Named,
-): tag is Named & { readonly lastingId: string } {
-  return tag.lastingId !== undefined && !isLastingId(tag.lastingId);
+export function hasWrongId({ lastingId }: NamedTag): boolean {
+  return lastingId !== undefined && !isLastingId(lastingId);
 }
 
 /** The name written in `text`, with its lasting ID where it has one; `null` where either is wrong. */
@@ -90,28 +88,18 @@ export function tagNameText({ name, lastingId }: NamedTag): string {
 /** A finite number in a V30 decimal or scientific form with an optional sign, such as `4`, `-1.5`, or `2e3`. */
 const TAG_NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/u;
 
-/** What stands before the `:` of a tag written as text: its name, with its ID. */
-function nameTextOf(text: string): string {
-  const colon = text.indexOf(":");
-  return colon === -1 ? text : text.slice(0, colon);
-}
-
-/** The finite number behind the `:` of a tag written as text, its name right or not; `null` without one. */
-export function tagNumberIn(text: string): number | null {
-  const colon = text.indexOf(":");
-  const written = text.slice(colon + 1).trim();
-  const value = Number(written);
-  return colon !== -1 && TAG_NUMBER.test(written) && Number.isFinite(value) ? value : null;
-}
-
 /**
  * Reads a tag written as text, as in an image keyword or a captured photo's tags: `"bedroom"` or `"punishment: 4"`,
  * with any spaces around the `:`. Returns `null` when the name or its ID is wrong or the number is not a finite number.
  */
 export function readTagText(text: string): Tag | null {
-  const named = readTagName(nameTextOf(text));
-  const value = tagNumberIn(text);
-  return named === null || (value === null && text.includes(":")) ? null : { ...named, value };
+  const colon = text.indexOf(":");
+  const named = readTagName(colon === -1 ? text : text.slice(0, colon));
+  if (named === null) return null;
+  if (colon === -1) return { ...named, value: null };
+  const written = text.slice(colon + 1).trim();
+  const value = Number(written);
+  return TAG_NUMBER.test(written) && Number.isFinite(value) ? { ...named, value } : null;
 }
 
 /** Whether a value is a tag in canonical form: a canonical name, a lasting ID or none, and a finite number or `null`. */
@@ -150,22 +138,16 @@ export function conflictingTagMessage({ tag, kept }: TagConflict<Tag>, image?: s
   return `The tag '${tag.name}'${of} has two different numbers, ${kept.value} and ${tag.value}. Keep one, such as '${tagNameText(kept)}: ${kept.value}'.`;
 }
 
-/** The name alone of a tag written as text, without its ID and number, where it is no tag name; else `null`. */
-export function wrongNameIn(text: string): string | null {
-  const [name = ""] = text.split(/[~:]/u, 1);
-  return name.trim() === "" || normalizeTagName(name) !== null ? null : name.trim();
-}
-
-/** The signs behind the `~` of a tag written as text, where its name is right and they are no lasting ID. */
-export function wrongIdIn(text: string): string | undefined {
-  const tag = writtenTagName(nameTextOf(text));
-  return tag !== null && hasWrongId(tag) ? tag.lastingId : undefined;
+/** Whether a text that is not a tag has a wrong lasting ID behind a right name. */
+export function isTagWithWrongId(text: string): boolean {
+  const colon = text.indexOf(":");
+  const tag = writtenTagName(colon === -1 ? text : text.slice(0, colon));
+  return tag !== null && hasWrongId(tag);
 }
 
 /** What is wrong with the ID in a text that is not a tag, else `message`, which judges its name and number. */
 export function notATagReason(text: string, message: string): string {
-  const id = wrongIdIn(text);
-  return id === undefined ? message : `'${text}' is not a tag. ${tagIdFormMessage([id])}`;
+  return isTagWithWrongId(text) ? `'${text}' is not a tag. ${TAG_ID_FORM_MESSAGE}` : message;
 }
 
 /** What one name with two lasting IDs says, `other` being the second tag in the words of a message (ADR 0040). */

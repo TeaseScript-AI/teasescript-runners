@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, relative, resolve, sep } from "node:path";
+import { basename, join, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 
 // Its sibling modules load only after this guard: run as a lone copy outside its checkout, it says so in one line and
@@ -1143,6 +1143,9 @@ const NAMED_AT_MOST = 20;
 const PART_SECONDS = 600;
 const ONE_AFTER_ANOTHER = { ...EVEN, testFilesAtOnce: 1 };
 
+/** The listed seconds of the compiled test `file`. */
+const secondsOf = (file) => costlyTestSeconds[file.slice("dist/tests/".length)] ?? otherTestSeconds;
+
 /** Part `index` of `count` of the compiled test `files`, about as long as the others. */
 const partOf = (files, index, count) =>
   shardFiles(
@@ -1161,10 +1164,7 @@ const quoted = (file) => (/^[\w./-]+$/u.test(file) ? file : `'${file.replaceAll(
  * no queue, goes without that option.
  */
 function partsCommand(line, part, files, onto, name) {
-  const seconds = files.reduce(
-    (sum, file) => sum + (costlyTestSeconds[file.slice("dist/tests/".length)] ?? otherTestSeconds),
-    0,
-  );
+  const seconds = files.reduce((sum, file) => sum + secondsOf(file), 0);
   const parts = Math.ceil(seconds / PART_SECONDS);
   const whole = line.replace(` ${part}`, "");
   return compiledCommand(parts > 1 ? line : whole, onto, { whole, name, parts });
@@ -1416,8 +1416,7 @@ function frozenChanged(changed) {
   const leftOut = new Set(
     existsSync("tests") ? leftOutTestFiles("tests", ".test.ts").map((name) => `tests/${name}`) : [],
   );
-  const seconds = (path) =>
-    costlyTestSeconds[path.slice("tests/".length).replace(/ts$/u, "js")] ?? otherTestSeconds;
+  const seconds = (path) => secondsOf(`dist/${path.replace(/ts$/u, "js")}`);
   const runs = [];
   const left = [];
   let total = 0;
@@ -1435,23 +1434,12 @@ const RUNNER_TESTS = "families-runner/";
 const RUNNER_TESTS_READ = (path) =>
   /^tests\/(?:families\/[^/]+\.(?:mjs|json|sh)|(?:helpers\/)?families-runner\/.+)$/u.test(path);
 
-/** The code whose change can move a recorded play: the plan, the engine and the generator (O2 on #8939, 2026-12-28). */
-const MOVES_PLAYS = /^src\/(?:plan|runtime|compiler\/javascript)\//u;
 /**
- * The tests of `suite` under `tests/runtime/` and `tests/bridge/` that play against a record: one of their name in
- * `expected/` beside them, or one their text names, as where several share it.
+ * The most seconds of a compiled test outside the type core that a change to `src/` runs: each test that only a landing
+ * found stale takes less, and no one import, diagnostic or format's number leads to them all (#9753).
  */
-export const recordedPlays = (suite) =>
-  suite.filter((file) => {
-    const test = file.replace(/^dist\/(.*)\.test\.js$/u, "$1");
-    if (!/^tests\/(?:runtime|bridge)\//u.test(test)) return false;
-    const record = join(dirname(test), "expected", basename(test));
-    return (
-      existsSync(record) ||
-      existsSync(`${record}.json`) ||
-      readFileSync(`${test}.test.ts`, "utf8").includes("expected/")
-    );
-  });
+const QUICK_TEST_SECONDS = 30;
+const CORE_TEST = /^dist\/tests\/type-core(?:-production)?\//u;
 
 /**
  * The suites `touched` can fail that neither mode runs, for their cost, each with its command (`onto`, `named`: as for
@@ -1459,13 +1447,15 @@ export const recordedPlays = (suite) =>
  * held tests, whose entries then fail (#7711), or alter a recorded row of one, which no other run shows (Q-788): two
  * queue shards of 5 to 23 minutes. One that another file frees, the whole suite finds, but for a file held whole.
  */
-function suitesLeft(touched, rest, onto, named = []) {
+function suitesLeft(touched, rest, onto, selected, named = []) {
   if (touched.every(isDocument)) return [{ name: rest, always: true }];
   const held = new Set([...HELD_LISTS, ...(refusalEntries("tests") ?? []).map(({ file }) => file)]);
   const suite = suiteTestFiles("tests", ".test.ts").map(
     (test) => `dist/tests/${test.replace(/ts$/u, "js")}`,
   );
   const shard = "--shard={i1}/{n}:even";
+  const suiteLine = (name, key, files) =>
+    files.length === 0 ? [] : [leftTests({ name, key, files }, onto, named)];
   return [
     ...(touched.some((path) => path.startsWith("src/") || held.has(path))
       ? [
@@ -1480,28 +1470,24 @@ function suitesLeft(touched, rest, onto, named = []) {
         ]
       : []),
     ...(touched.some((path) => path.startsWith(CORE))
-      ? [
-          leftTests(
-            {
-              name: "the type core's suite",
-              key: "type-core",
-              files: suite.filter((file) =>
-                /^dist\/tests\/type-core(?:-production)?\//u.test(file),
-              ),
-            },
-            onto,
-            named,
-          ),
-        ]
+      ? suiteLine(
+          "the type core's suite",
+          "type-core",
+          suite.filter((file) => CORE_TEST.test(file)),
+        )
       : []),
-    ...(touched.some((path) => MOVES_PLAYS.test(path))
-      ? [
-          leftTests(
-            { name: "the recorded plays", key: "recorded-plays", files: recordedPlays(suite) },
-            onto,
-            named,
+    ...(touched.some((path) => path.startsWith("src/"))
+      ? suiteLine(
+          "the quick tests outside the type core",
+          "outside-core",
+          // (but those the change `selected`, which run or have a line of their own)
+          suite.filter(
+            (file) =>
+              !CORE_TEST.test(file) &&
+              !selected.includes(file) &&
+              secondsOf(file) <= QUICK_TEST_SECONDS,
           ),
-        ]
+        )
       : []),
     {
       name: rest,
@@ -1808,6 +1794,7 @@ async function quickPlan(
     touched,
     compiled.files.length === 0 ? NEVER_RUN : compiled.core ? CORE_REST_NOT_RUN : REST_NOT_RUN,
     onto,
+    needed,
     onlyThese,
   );
   const inSuites = new Set(suites.flatMap(({ tests }) => tests?.files ?? []));
@@ -2381,7 +2368,7 @@ async function check(cleanups, approved) {
       report(results.at(-1));
     }
   }
-  for (const left of suitesLeft(touched, progress.notRun, onto))
+  for (const left of suitesLeft(touched, progress.notRun, onto, compiled.files))
     if (left.command !== undefined) process.stdout.write(notRunLine(left));
   // (an install, or the one a `node_modules` link leads to, can change while the checks run)
   const after = installMismatch();

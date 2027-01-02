@@ -1,4 +1,3 @@
-import type { TagListOption } from "../../ast.js";
 import { fault } from "../errors.js";
 import {
   ARGUMENT_KIND_RULES,
@@ -14,17 +13,9 @@ import {
   candidateTags,
   compareTagValue,
   evaluateTagSteps,
-  listedNumberRule,
   passesTagList,
 } from "../../tag-query.js";
-import {
-  type NamedTag,
-  notATagReason,
-  readTagName,
-  readTagText,
-  type Tag,
-  tagNumberIn,
-} from "../../tags.js";
+import { type NamedTag, notATagReason, readTagName, type Tag } from "../../tags.js";
 import { globMatches, isPathGlob } from "../../project-paths.js";
 import { domainFailure } from "../../numeric-functions.js";
 import { RANDOM_CONTRACTS, type RandomFunction } from "../../random-functions.js";
@@ -103,7 +94,7 @@ export function matchTagQuery(
     const value = operands[next]!;
     const span = query.operands[next++]!.span;
     if (step.kind === "tagCompare") bounds.set(step, tagBound(value, span));
-    else lists.set(step, tagNames(value, query, step.option, span));
+    else lists.set(step, tagNames(value, step.option, span));
   }
   const matches = (list: readonly Tag[] | null) => {
     const tags = candidateTags(list);
@@ -526,8 +517,7 @@ function outcomeOrder(outcome: RandomNatural): readonly number[] {
 /** The tags of an `all:`, `none:`, or `any:` list or set (V30 §41), normalized as authors write them. */
 function tagNames(
   value: SerializableRuntimeValue,
-  query: Pick<TagQueryShape, "select">,
-  option: TagListOption,
+  option: string,
   span: SourceSpan,
 ): readonly NamedTag[] {
   const rule = ARGUMENT_KIND_RULES["tagQuery.list"];
@@ -542,16 +532,14 @@ function tagNames(
       );
     const tag = readTagName(item);
     if (tag === null) {
-      const reason =
-        readTagText(item) === null
-          ? notATagReason(
-              item,
-              `'${option}:' takes tag names, which use lowercase letters a–z, digits, and hyphens, but it holds '${item}'.`,
-            )
-          : `'${option}:' holds '${item}'.`;
-      const message =
-        tagNumberIn(item) === null ? reason : `${reason} ${listedNumberRule(query, option)}`;
-      throw fault("TSR081", message, span);
+      throw fault(
+        "TSR081",
+        notATagReason(
+          item,
+          `'${option}:' takes tag names, which use lowercase letters a–z, digits, and hyphens, but it holds '${item}'.`,
+        ),
+        span,
+      );
     }
     return tag;
   });

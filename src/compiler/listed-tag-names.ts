@@ -7,14 +7,7 @@ import { tagSites } from "../project-globals.js";
 import type { SourceSpan } from "../source.js";
 import { knownVisibleText } from "../static-evaluation.js";
 import { notATagNameMessage } from "../tag-query.js";
-import {
-  completedTagName,
-  readTagName,
-  readTagText,
-  tagNumberIn,
-  wrongIdIn,
-  wrongNameIn,
-} from "../tags.js";
+import { completedTagName, isTagWithWrongId, readTagName, readTagText } from "../tags.js";
 import {
   elementsOf,
   type WrittenValue,
@@ -59,19 +52,11 @@ function queryErrors(
       // (the values of a collection that is not written out share its place: the play stops at the first)
       if (span === before) continue;
       before = span;
-      const message = errorText(tag, advice(option));
+      const message = tag.kind === "wrong" ? tag.message : advice(option);
       errors.push(createDiagnostic(DiagnosticSeverity.Error, "TST001", message, span));
     }
     return errors;
   });
-}
-
-/** What the error on `tag` says, `rule` being where a number goes. */
-function errorText(tag: Extract<ListedTag, { kind: "wrong" | "number" }>, rule: string): string {
-  if (tag.kind === "wrong") return tag.hasNumber ? `${tag.message} ${rule}` : tag.message;
-  return tag.tag === null
-    ? `If a number stands behind the ':', it has to be compared. ${rule}`
-    : rule;
 }
 
 /** The elements of the lists and sets written in `list` and on both sides of its `+`, in their order. */
@@ -94,11 +79,7 @@ function listedTags(list: Expression, source: string, written: WrittenValue): re
 
 function knownTag(text: string, at: Expression): ListedTag {
   const tag = readTagText(text);
-  if (tag === null) {
-    const hasNumber = tagNumberIn(text) !== null;
-    const message = spellingMessage(wrongNameIn(text) ?? text, text);
-    return { kind: "wrong", message, hasNumber, at };
-  }
+  if (tag === null) return { kind: "wrong", message: spellingMessage(text, text), at };
   return { kind: tag.value === null ? "name" : "number", tag, at };
 }
 
@@ -111,14 +92,14 @@ function partlyKnownTag(at: Expression, source: string, written: WrittenValue): 
   const node = unwrap(at);
   const quotes = node.kind === "stringLiteral" && node.form === "singleLine" ? 1 : 0;
   const text = source.slice(node.span.start.offset + quotes, node.span.end.offset - quotes);
-  return { kind: "wrong", message: spellingMessage(text, completed), hasNumber: false, at };
+  return { kind: "wrong", message: spellingMessage(text, completed), at };
 }
 
 /** What is wrong with the spelling of `shown`, by the `text` that it is or that its known parts make. */
 function spellingMessage(shown: string, text: string): string {
-  return wrongIdIn(text) === undefined
-    ? notATagNameMessage(shown)
-    : `'${shown}' is not a tag name. ${LASTING_ID_FORM} A name with an ID looks like 'night~q4r8s'.`;
+  return isTagWithWrongId(text)
+    ? `'${shown}' is not a tag name. ${LASTING_ID_FORM} A name with an ID looks like 'night~q4r8s'.`
+    : notATagNameMessage(shown);
 }
 
 /**

@@ -119,6 +119,8 @@ export async function lookOver(dist, moveMs = MOVE_MS) {
         }
         if ((statement.operator ?? "=") !== "=" || node.dead || !node.mayRun) continue;
         const { target } = statement;
+        // (an enum's data, which no run stores)
+        if (statement.ofEnum !== undefined) continue;
         if (isChecked(checked, statement) || writesHandle(answers, expressions, node, target))
           continue;
         const kinds = takenBy(answers, node);

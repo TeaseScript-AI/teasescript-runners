@@ -2293,9 +2293,9 @@ test("check names a refusal, a failed diff --check, the scan's lines, baseline i
  * A stand-in sx-fill: baseline-status says complete once adopt or carry has run (carry refuses a commit without a store,
  * `carries: false`), a capped store (`capped`) only with --capped,
  * as sx-fill does; each call's words in `<script>.calls`. `replayed`: adopt fails, and stored this commit's key alone,
- * from which alone carry then works.
+ * from which alone carry then works; `isStored`: that commit's store was complete before.
  */
-function fakeSxFill(repo, { capped = false, carries = true, replayed } = {}) {
+function fakeSxFill(repo, { capped = false, carries = true, replayed, isStored = false } = {}) {
   const script = placesOf(repo).SX_FILL;
   const complete = capped
     ? '[ "$3" = --capped ] && { echo "complete, capped at 256"; exit 0; }; echo "its capped store only"; exit 1'
@@ -2303,10 +2303,11 @@ function fakeSxFill(repo, { capped = false, carries = true, replayed } = {}) {
   writeFileSync(
     script,
     '#!/bin/sh\necho "$*" >> "$0.calls"\ncase "$1" in\n' +
-      `  baseline-status) [ -e "$0.adopted" ] && { ${complete}; }; echo "not complete"; exit 1 ;;\n` +
+      `  baseline-status) ${replayed === undefined ? "" : `[ "$2" = ${replayed} ] && ${isStored ? "" : '[ -e "$0.replay" ] && '}exit 0; `}` +
+      `[ -e "$0.adopted" ] && { ${complete}; }; echo "not complete"; exit 1 ;;\n` +
       (replayed === undefined
         ? '  adopt) touch "$0.adopted"; echo adopted; exit 0 ;;\n'
-        : `  adopt) echo "one job refused"; exit 1 ;;\n  carry) [ "$2" = ${replayed} ] || { echo "no store"; exit 1; } ;;\nesac\ncase "$1" in\n`) +
+        : `  adopt) touch "$0.replay"; echo "one job refused"; exit 1 ;;\n  carry) [ "$2" = ${replayed} ] || { echo "no store"; exit 1; } ;;\nesac\ncase "$1" in\n`) +
       `  carry) ${carries ? 'touch "$0.adopted"; echo carried; exit 0' : "echo no store; exit 1"} ;;\nesac\nexit 2\n`,
   );
   chmodSync(script, 0o755);
@@ -2965,7 +2966,8 @@ test("land's cleanup deletes and logs the landed branches, leaves a clean worktr
   ])
     assert.ok(
       result.stdout.includes(
-        `left: branch ${branch} in the clone at ${short(sha)}: delete it once no builder works in the clone\n`,
+        `left: branch ${branch} in the clone at ${short(sha)} (no open pull request on it): delete it once no ` +
+          "builder works in the clone\n",
       ),
       result.stdout,
     );
@@ -3114,16 +3116,22 @@ test("cleanup keeps, and says why, a branch whose tip moved, one a pull request 
     base: { ref: "fix/a" },
     head: { ref: "on-a" },
   });
+  forge.state.pulls.push({
+    number: 131,
+    state: "open",
+    base: { ref: "main" },
+    head: { ref: "fix/a" },
+  });
   const result = await integration(repo, forge, LAND(listFile), env);
   assert.deepEqual([result.status, result.stderr], [0, ""]);
   const merge = git(repo.bare, "rev-parse", "main");
   for (const line of [
     `left: the landing moves main's baseline key (1 file), and LIST names no "adopt" campaign: sx-fill want ${merge} fills its baseline, or after a landing replay sx-fill adopt --campaign '<the replay's>'`,
-    "left: branch fix/a (open pull request #130 is based on it)",
+    "left: branch fix/a (open on it: #130, based on it; #131, whose branch it is)",
     `left: worktree ${onBased} on fix/a (worktrees are their owners', not the landing's)`,
-    `left: branch fix/a in the clone at ${short(repo.a)}: delete it once no builder works in the clone`,
-    `left: branch move/b on the forge (its tip ${short(moved)} is not the landed ${short(repo.b)})`,
-    `left: branch move/b in the clone at ${short(repo.b)}: delete it once no builder works in the clone`,
+    `left: branch fix/a in the clone at ${short(repo.a)} (open on it: #130, based on it; #131, whose branch it is): delete it once no builder works in the clone`,
+    `left: branch move/b on the forge (its tip ${short(moved)} is not the landed ${short(repo.b)}; no open pull request on it)`,
+    `left: branch move/b in the clone at ${short(repo.b)} (no open pull request on it): delete it once no builder works in the clone`,
   ])
     assert.ok(result.stdout.includes(`${line}\n`), `${line}\nnot in:\n${result.stdout}`);
   assert.equal(git(repo.bare, "rev-parse", "fix/a", "move/b"), `${repo.a}\n${moved}`);
@@ -3241,7 +3249,7 @@ test("cleanup keeps a change's branch that its pull request's ref no longer hold
   assert.ok(
     result.stdout.includes(
       `left: branch fix/a on the forge (refs/pull/101/head is ${short(other)}, not the landed ${short(repo.a)}, ` +
-        "so no ref would keep it)\n",
+        "so no ref would keep it; no open pull request on it)\n",
     ),
     result.stdout,
   );
@@ -3339,6 +3347,19 @@ test("check counts the adopt campaign's head stores where the landing moves main
     ),
     unmatched.stdout,
   );
+  // (the replayed head's store is complete already, and comments alone part the two)
+  git(repo.work, "branch", "replay", "move/b");
+  const replayed = commitOn(repo, "replay", { [wrap]: "// a comment\nexport const wrap = 2;\n" });
+  git(repo.checkout, "fetch", "-q", "origin", "replay");
+  repo.list.changes.at(-1).replayed = replayed;
+  fakeSxFill(repo, { replayed, isStored: true });
+  const carried = await integration(repo, forge, ["check", "LIST"]);
+  for (const line of [
+    "adoption: none: the landing moves main's baseline key; where the landed baseline is incomplete, cleanup " +
+      `carries the store of the replayed ${short(replayed)} over (sx-fill carry)\n`,
+    "head stores: none to adopt: the replayed head's store is complete\n",
+  ])
+    assert.ok(carried.stdout.includes(line), carried.stdout);
 });
 
 test("assemble and land refuse a landing that moves the baseline key where no job of the adopt campaign holds or will write a head store, but with --fill-after or with a store (#5958)", async () => {
@@ -3529,12 +3550,14 @@ function commitOn(repo, branch, files) {
   return head;
 }
 
-test("cleanup carries an adoption over from the replayed commit's key where comments alone part it from the merge's, and not where code does (at #7976's landing)", async () => {
+test("cleanup carries the store of the replayed commit over where comments alone part its key from the merge's, adopting first only where it is not complete yet, and fails where code parts them (at #7976's and #9616's landings)", async () => {
   const wrap = "tests/helpers/type-core-oracles-wrap.ts";
-  for (const [replayedCode, carries] of [
-    [2, true],
-    [3, false],
-    [null, false],
+  for (const [replayedCode, carries, isStored] of [
+    [2, true, false],
+    [2, true, true],
+    [3, false, false],
+    [3, false, true],
+    [null, false, false],
   ]) {
     const { repo, forge, env, listFile } = await landable({
       start: {
@@ -3554,20 +3577,18 @@ test("cleanup carries an adoption over from the replayed commit's key where comm
     repo.list.changes[0].replayed = storeless;
     repo.list.changes[1].replayed = replayed;
     writeFileSync(listFile, JSON.stringify(repo.list));
-    const calls = fakeSxFill(repo, { replayed });
+    const calls = fakeSxFill(repo, { replayed, isStored });
     const result = await integration(repo, forge, LAND(listFile), env);
     const merge = git(repo.bare, "rev-parse", "main");
     const status = `baseline-status ${merge} --capped`;
     const adopt = "adopt --campaign replay-1";
     assert.equal(result.status, carries ? 0 : 1, result.stdout + result.stderr);
-    assert.deepEqual(calls(), [
-      status,
-      adopt,
-      status,
-      ...(carries
-        ? [`carry ${storeless} ${merge}`, status, `carry ${replayed} ${merge}`, status]
-        : []),
-    ]);
+    const carry = [`carry ${replayed} ${merge}`, status];
+    assert.deepEqual(
+      calls().filter((call) => !call.startsWith("baseline-status") || call === status),
+      carries && isStored ? [status, ...carry] : [status, adopt, status, ...(carries ? carry : [])],
+    );
+    assert.equal(/, exit 1:$/mu.test(result.stdout), !(carries && isStored), result.stdout);
     assert.ok(
       result.stdout.includes(
         carries
