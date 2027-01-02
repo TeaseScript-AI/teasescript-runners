@@ -1,5 +1,11 @@
 import type { PlanTag } from "../../plan/model.js";
-import { conflictingTagMessage, notATagMessage, readTagText, TagSet } from "../../tags.js";
+import {
+  addTag,
+  conflictingTagMessage,
+  notATagMessage,
+  readTagText,
+  type Tag,
+} from "../../tags.js";
 import { fault, ownFault } from "../errors.js";
 import {
   type ParkedActions,
@@ -79,8 +85,7 @@ export function requestCapture<Owner extends object>(
 
 /**
  * The tags of `takePhoto(tags: …)`: a list or set of texts such as `"bedroom"` or `"punishment: 4"`, read as tags in name
- * order. A repeated tag counts once, and its number wins; anything else fails before the capture is requested. The photo
- * keeps a tag's name and number, and not its lasting ID (#9512).
+ * order. A repeated tag counts once, and its number wins; anything else fails before the capture is requested.
  */
 export function captureTags(value: SerializableRuntimeValue, span: SourceSpan): readonly PlanTag[] {
   if (!isList(value) && !isSet(value)) {
@@ -90,7 +95,7 @@ export function captureTags(value: SerializableRuntimeValue, span: SourceSpan): 
       span,
     );
   }
-  const tags = new TagSet();
+  const tags = new Map<string, Tag>();
   for (const item of value.items) {
     if (typeof item !== "string") {
       throw fault(
@@ -101,12 +106,10 @@ export function captureTags(value: SerializableRuntimeValue, span: SourceSpan): 
     }
     const tag = readTagText(item);
     if (tag === null) throw fault("TSR083", notATagMessage(item), span);
-    const named = { name: tag.name, value: tag.value };
-    if (tags.add(named) === "conflict")
-      throw fault("TSR083", conflictingTagMessage(tags.find(named)!, named), span);
+    if (addTag(tags, tag) === "conflict")
+      throw fault("TSR083", conflictingTagMessage(tags.get(tag.name)!, tag), span);
   }
-  return tags
-    .list()
-    .toSorted((left, right) => (left.name < right.name ? -1 : 1))
+  return [...tags.values()]
+    .sort((left, right) => (left.name < right.name ? -1 : 1))
     .map((tag) => Object.freeze({ name: tag.name, value: tag.value }));
 }

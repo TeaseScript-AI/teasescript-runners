@@ -1,12 +1,17 @@
 import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import type { ProjectDiagnostic } from "./compiler.js";
 import { DiagnosticSeverity, packageFileDiagnostic } from "./diagnostics.js";
-import { lastingIdOf, TAG_ID_FORM_MESSAGE } from "./lasting-id.js";
+import { lastingIdOf } from "./lasting-id.js";
 import type { Named, PackageNames } from "./package-names.js";
 import type { PlanImage } from "./plan/model.js";
 import { packageAssetPathProblem, type ReadPath } from "./project-paths.js";
-import { TagIds } from "./semantic/tag-ids.js";
-import { CONFLICTING_TAG_CODE, conflictingTagMessage, readTagText, TagSet } from "./tags.js";
+import {
+  addTag,
+  CONFLICTING_TAG_CODE,
+  conflictingTagMessage,
+  readTagText,
+  type Tag,
+} from "./tags.js";
 
 /** A package image by its path, with the keywords a host read from its XMP metadata (ADR 0023). */
 export interface ProjectImageFile {
@@ -27,15 +32,13 @@ const imageDiagnosticCode = {
   ignoredKeywords: "TST003",
   conflictingTagValue: CONFLICTING_TAG_CODE,
   unreadableTags: "TST007",
-  twoIds: "TST008",
-  twoNames: "TST009",
 } as const satisfies Record<string, OwnedDiagnosticCode<"compiler">>;
 
 /**
  * The image catalog of a project: each image once, in path order, with its keywords read as tags in name order. A
  * repeated tag counts once, without a warning, because photo tools often keep `punishment` beside `punishment: 4`; its
  * number wins. `leftOut` has what the plan has not: the images whose path is an error, and each `unreadable` file or
- * folder but a script, which may be or hold images. `tagIds` has the names and IDs of all the tags in the plan's images.
+ * folder but a script, which may be or hold images.
  */
 export function imageCatalog(
   images: readonly Named<ProjectImageFile>[],
@@ -43,11 +46,9 @@ export function imageCatalog(
 ): {
   readonly images: readonly CatalogImage[];
   readonly leftOut: readonly CatalogImage[];
-  readonly tagIds: TagIds;
   readonly diagnostics: readonly ProjectDiagnostic[];
 } {
   const diagnostics: ProjectDiagnostic[] = [];
-  const tagIds = new TagIds();
   const leftOut: CatalogImage[] = unreadable
     .filter(({ path, folder }) => folder === true || !path.endsWith(".tease"))
     .map(({ path }) => ({ path, tags: [], tagsUnknown: true }));
@@ -68,39 +69,27 @@ export function imageCatalog(
               : `'${given}' is not a package image path: ${problem}.`,
           ),
         );
-      const read = new TagSet();
+      const read = new Map<string, Tag>();
       for (const keyword of image.keywords) {
         const tag = readTagText(keyword);
-        if (tag !== null) read.add(tag);
+        if (tag !== null) addTag(read, tag);
       }
       leftOut.push(catalogImage(path, image, read));
       continue;
     }
-    const tags = new TagSet();
+    const tags = new Map<string, Tag>();
     const ignored: string[] = [];
     for (const keyword of image.keywords) {
       const tag = readTagText(keyword);
       if (tag === null) {
         ignored.push(keyword);
-        continue;
-      }
-      const fault = tagIds.add(tag, () => `of the image '${name}'`);
-      if (fault !== null)
-        diagnostics.push(
-          packageFileDiagnostic(
-            path,
-            fault.kind === "twoIds" ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning,
-            imageDiagnosticCode[fault.kind],
-            fault.message,
-          ),
-        );
-      if (tags.add(tag) === "conflict") {
+      } else if (addTag(tags, tag) === "conflict") {
         diagnostics.push(
           packageFileDiagnostic(
             path,
             DiagnosticSeverity.Error,
             imageDiagnosticCode.conflictingTagValue,
-            conflictingTagMessage(tags.find(tag)!, tag, name),
+            conflictingTagMessage(tags.get(tag.name)!, tag, name),
           ),
         );
       }
@@ -121,7 +110,7 @@ export function imageCatalog(
           path,
           DiagnosticSeverity.Warning,
           imageDiagnosticCode.ignoredKeywords,
-          `Keywords of '${name}' that are not tags are ignored: ${ignored.map((keyword) => `'${keyword}'`).join(", ")}. A tag uses lowercase letters a–z, digits, and hyphens, with an optional number, such as 'punishment: 4'.${ignored.some((keyword) => keyword.includes("~")) ? ` ${TAG_ID_FORM_MESSAGE}` : ""}`,
+          `Keywords of '${name}' that are not tags are ignored: ${ignored.map((keyword) => `'${keyword}'`).join(", ")}. A tag uses lowercase letters a–z, digits, and hyphens, with an optional number, such as 'punishment: 4'.`,
         ),
       );
     }
@@ -130,7 +119,6 @@ export function imageCatalog(
   return {
     images: [...byPath.values()].sort((left, right) => (left.path < right.path ? -1 : 1)),
     leftOut,
-    tagIds,
     diagnostics,
   };
 }
@@ -138,12 +126,12 @@ export function imageCatalog(
 function catalogImage(
   path: ReadPath,
   { tagsProblem }: ProjectImageFile,
-  tags: TagSet,
+  tags: ReadonlyMap<string, Tag>,
 ): CatalogImage {
   return {
     path: path.name,
     ...lastingIdOf(path),
-    tags: tags.list().toSorted((left, right) => (left.name < right.name ? -1 : 1)),
+    tags: [...tags.values()].sort((left, right) => (left.name < right.name ? -1 : 1)),
     tagsUnknown: tagsProblem !== undefined,
   };
 }

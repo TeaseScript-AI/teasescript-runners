@@ -143,8 +143,7 @@ import type { HeaderVersion } from "./script-header.js";
 import { createSourcePosition, createSourceSpan, type SourceSpan } from "./source.js";
 import { PLAYER, SPEAKER_NAME_LISTS } from "./speaker-terms.js";
 import { validateSwitchCases } from "./switch-cases.js";
-import { reportTagIds, type TagIds } from "./semantic/tag-ids.js";
-import type { Tag, WrittenTag } from "./tags.js";
+import type { Tag } from "./tags.js";
 
 export interface SemanticValidationOptions {
   readonly globals?: readonly string[];
@@ -243,17 +242,15 @@ export interface ProjectProgram {
    * `undefined` when the tags are not known.
    */
   readonly tags?: readonly Tag[] | null;
-  /** The tags of its header as they are written, also of a file of declarations only. */
-  readonly headerTags?: readonly WrittenTag[];
   /** What the file's header gives as the version, which this pass judges; `null` or left out for none. */
   readonly version?: HeaderVersion | null;
 }
 
 /**
- * Validates the names of a project's files together (ADR 0022 §3, §6). `validate` selects the files whose statements are
+ * Validates the names of a project's files together. Globals, global functions, and speakers belong to the whole
+ * project (ADR 0022 §3, §6); every other name belongs to its file. `validate` selects the files whose statements are
  * validated; the others only contribute their project names, for example while they have syntax errors. `onFile` hears
- * of each file before it is validated. `packaged` has the names and lasting IDs of the package's files, `pictureTags`
- * those of the tags in its pictures.
+ * of each file before it is validated. `packaged` has the names of the package's files, and the lasting IDs in them.
  */
 export function validateProjectSemantics(
   files: readonly ProjectProgram[],
@@ -261,7 +258,6 @@ export function validateProjectSemantics(
   validate: (file: number) => boolean = () => true,
   onFile: (file: number) => void = () => {},
   packaged: PackageNames = readPackage([], options).names,
-  pictureTags?: TagIds,
 ): readonly FileSemanticResult[] {
   const bound = files.map(({ program }, index) => bindEnums(program, index));
   const project = new ProjectNames(
@@ -270,7 +266,6 @@ export function validateProjectSemantics(
     packaged,
   );
   reportLastingIds(project, files, validate);
-  reportTagIds(project, files, validate, pictureTags);
   const validators = bound.map((file, index) => {
     if (!validate(index)) return null;
     onFile(index);

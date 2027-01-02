@@ -1,20 +1,16 @@
 import type { OwnedDiagnosticCode } from "./diagnostic-codes.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import type { LexResult } from "./lexer.js";
-import { lastingIdOf } from "./lasting-id.js";
 import { CLOSERS } from "./parser/tokens.js";
 import { createSourceSpan, type SourceSpan } from "./source.js";
 import {
+  addTag,
   CONFLICTING_TAG_CODE,
   conflictingTagMessage,
-  type NamedTag,
+  normalizeTagName,
   type Tag,
-  tagNameText,
-  TagSet,
-  writtenTagName,
-  type WrittenTag,
 } from "./tags.js";
-import { TokenKind, type Token, type WrittenLastingId } from "./token.js";
+import { TokenKind, type Token } from "./token.js";
 
 /** The metadata of a file, written between `---` lines at its start (ADR 0023). It never executes. */
 export interface ScriptHeader {
@@ -41,8 +37,6 @@ export interface HeaderVersion {
 /** What reading a file's header gives, before the lexer's own errors are known (`readScriptHeader`). */
 export interface HeaderReading {
   readonly header: ScriptHeader;
-  /** Its tags as they are written, each with its place, also one that is there twice. */
-  readonly tags: readonly WrittenTag[];
   /** The index of the first token behind the header. */
   readonly end: number;
   readonly diagnostics: readonly Diagnostic[];
@@ -64,8 +58,6 @@ export interface HeaderLexer {
   readonly tokens: readonly Token[];
   /** The token at `index`, or the file's last one. */
   token(index: number): Token;
-  /** The source at `span`. */
-  textAt(span: SourceSpan): string;
   /**
    * Runs `read`, and takes back what it made the lexer read where it gives `null`. In it, the lexer stops at a sign that
    * opens a text, a regex or a bracket, or that TeaseScript lacks, and gives an empty `HeaderVersion` token there.
@@ -81,8 +73,6 @@ export interface HeaderLexer {
 
 export interface HeaderReadResult {
   readonly header: ScriptHeader | null;
-  /** As {@link HeaderReading.tags}. */
-  readonly tags: readonly WrittenTag[];
   /**
    * The first hyphen of a file whose first line has two, or four or more, hyphens together as its only tokens, above a
    * header field; a sign that the lexer refused is no token. Nothing is read as a header there: the place only words the
@@ -91,8 +81,6 @@ export interface HeaderReadResult {
   readonly wrongOpening: Token | null;
   /** The tokens after the header. */
   readonly programTokens: readonly Token[];
-  /** The lasting IDs behind the words of the file, but those of the header's tags, which `tags` has. */
-  readonly lastingIds: readonly WrittenLastingId[];
   /** The lexer's diagnostics but those of a tag's name, which is right as it is written (`1easy: 1`). */
   readonly lexerDiagnostics: readonly Diagnostic[];
   /** These, then the header's. */
@@ -140,20 +128,14 @@ const NUMBER_EXPECTED = "A tag's value is a number, such as punishment: 4.";
 /** The file's header, the tokens behind it, and the diagnostics of the whole file. */
 export function readScriptHeader(lexed: LexResult): HeaderReadResult {
   const { tokens, header: reading } = lexed;
-  const inTagName = ({ start, end }: SourceSpan) =>
-    withinRange(reading?.unquotedNames ?? [], start.offset, end.offset);
   // A digit-first name such as `1easy` or `2e-test` starts like a malformed exponent; as a tag name it is valid.
-  const lexer = lexed.diagnostics.filter(({ span }) => !inTagName(span));
+  const lexer = lexed.diagnostics.filter(
+    ({ span }) => !withinRange(reading?.unquotedNames ?? [], span.start.offset, span.end.offset),
+  );
   return Object.freeze({
     header: reading?.header ?? null,
-    tags: reading?.tags ?? [],
     wrongOpening: reading === null ? wrongOpening(tokens) : null,
     programTokens: reading === null ? tokens : Object.freeze(tokens.slice(reading.end)),
-    lastingIds: Object.freeze(
-      tokens.flatMap(({ lastingId }) =>
-        lastingId === undefined || inTagName(lastingId.span) ? [] : [lastingId],
-      ),
-    ),
     lexerDiagnostics: lexer,
     diagnostics: Object.freeze([...lexer, ...(reading?.diagnostics ?? [])]),
   });
@@ -192,7 +174,7 @@ export function readMisplacedHeader(
 /** The values of a header's fields as they are read. */
 interface HeaderValues {
   readonly texts: Map<string, string>;
-  readonly tags: TagSet;
+  readonly tags: Map<string, Tag>;
   readonly keywords: Set<string>;
   version: HeaderVersion | null;
 }
@@ -219,7 +201,6 @@ type EntryReader<Entry extends object> = () => Entry | false | null;
 class HeaderReader {
   readonly #diagnostics: Diagnostic[] = [];
   readonly #unquotedNames: SourceRange[] = [];
-  readonly #tags: WrittenTag[] = [];
   #index = 0;
 
   public constructor(private readonly lexer: HeaderLexer) {}
@@ -230,7 +211,6 @@ class HeaderReader {
     const header = this.#readHeader();
     return Object.freeze({
       header,
-      tags: Object.freeze(this.#tags),
       end: this.#index,
       diagnostics: Object.freeze(firstErrorOfEachLine(this.#diagnostics)),
       unquotedNames: Object.freeze(this.#unquotedNames),
@@ -268,7 +248,7 @@ class HeaderReader {
       author: text("author"),
       description: text("description"),
       version: values.version,
-      tags: Object.freeze(values.tags.list().map((tag) => Object.freeze({ ...tag }))),
+      tags: Object.freeze([...values.tags.values()].map((tag) => Object.freeze({ ...tag }))),
       keywords: Object.freeze([...values.keywords]),
       span: createSourceSpan(opening.start, end),
     });
@@ -455,14 +435,13 @@ class HeaderReader {
     return this.#atKnownField() && this.#tryNumber(true) === null;
   }
 
-  #addTag(tags: TagSet, { tag, name, end }: TagEntry, beginsLine: boolean): void {
+  #addTag(tags: Map<string, Tag>, { tag, name, end }: TagEntry, beginsLine: boolean): void {
     const span = createSourceSpan(name.start, end);
-    this.#tags.push(Object.freeze({ name: tag.name, ...lastingIdOf(tag), span: name }));
-    const outcome = tags.add(tag);
+    const outcome = addTag(tags, tag);
     if (outcome === "conflict") {
       this.#report(
         headerDiagnosticCode.conflictingTagValue,
-        conflictingTagMessage(tags.find(tag)!, tag),
+        conflictingTagMessage(tags.get(tag.name)!, tag),
         span,
       );
       return;
@@ -482,14 +461,13 @@ class HeaderReader {
     const first = this.#peek();
     if (this.#atKnownField()) {
       const number = this.#tryNumber(false);
-      if (number === null) return null;
-      this.#unquotedName(first.span);
-      const { lastingId } = first;
-      const named: NamedTag = {
-        name: first.lexeme,
-        ...(lastingId === undefined ? {} : { lastingId: lastingId.id }),
-      };
-      return { tag: { ...named, value: number.value }, name: first.span, end: number.end };
+      return (
+        number && {
+          tag: { name: first.lexeme, value: number.value },
+          name: first.span,
+          end: number.end,
+        }
+      );
     }
     if (this.#atEnd()) return null;
     if (first.kind === TokenKind.StringStart) {
@@ -509,15 +487,15 @@ class HeaderReader {
           text.span,
         );
       }
-      const named = writtenTagName(text.text);
-      if (named === null) {
+      const name = normalizeTagName(text.text);
+      if (name === null) {
         return this.#fail(
           headerDiagnosticCode.invalidTagName,
           `'${text.text}' is not a tag name: ${TAG_NAME_RULE}.`,
           text.span,
         );
       }
-      return { tag: { ...named, value: null }, name: text.span, end: text.span.end };
+      return { tag: { name, value: null }, name: text.span, end: text.span.end };
     }
 
     // An unquoted name is the source text up to the `:`, such as `corner-time`, which the lexer splits into tokens.
@@ -532,26 +510,33 @@ class HeaderReader {
         first.span,
       );
     }
-    const nameSpan = spanOf(first, this.lexer.tokens[this.#index - 1]!);
-    const written = this.lexer.textAt(nameSpan);
-    const named = writtenTagName(written);
+    const nameTokens = this.lexer.tokens.slice(nameStart, this.#index);
+    const nameSpan = spanOf(nameTokens[0]!, nameTokens.at(-1)!);
+    const adjacent = nameTokens.every(
+      (token, index) =>
+        index === 0 || nameTokens[index - 1]!.span.end.offset === token.span.start.offset,
+    );
+    const written = nameTokens.map((token) => token.lexeme).join(adjacent ? "" : " ");
+    const name = adjacent ? normalizeTagName(written) : null;
     if (this.#peek().kind !== TokenKind.Colon) {
       return this.#fail(
         headerDiagnosticCode.expectedTag,
-        named === null
+        name === null
           ? 'Expected a tag in quotes, such as "chastity", or a tag with a number, such as punishment: 4.'
-          : `Write a tag without a number in quotes: "${tagNameText(named)}".`,
+          : `Write a tag without a number in quotes: "${name}".`,
         nameSpan,
       );
     }
-    if (named === null) {
+    if (name === null) {
       return this.#fail(
         headerDiagnosticCode.invalidTagName,
         `'${written}' is not a tag name: ${TAG_NAME_RULE}.`,
         nameSpan,
       );
     }
-    this.#unquotedName(nameSpan);
+    this.#unquotedNames.push(
+      Object.freeze({ start: nameSpan.start.offset, end: nameSpan.end.offset }),
+    );
     const colon = this.#peek();
     this.#index += 1;
     if (!this.#atValue())
@@ -564,12 +549,7 @@ class HeaderReader {
         "A tag's value is a plain number, such as punishment: 4.",
         this.#peek().span,
       );
-    return { tag: { ...named, value: number.value }, name: nameSpan, end: number.end };
-  }
-
-  /** Keeps the place of a right name, in which the lexer finds no error and no ID of anything else. */
-  #unquotedName({ start, end }: SourceSpan): void {
-    this.#unquotedNames.push(Object.freeze({ start: start.offset, end: end.offset }));
+    return { tag: { name, value: number.value }, name: nameSpan, end: number.end };
   }
 
   /** The number behind a field's name and `:`; where the line is that field and no tag or argument, nothing is read. */
@@ -804,7 +784,7 @@ function wrongOpening(tokens: readonly Token[]): Token | null {
 }
 
 function noValues(): HeaderValues {
-  return { texts: new Map(), tags: new TagSet(), keywords: new Set(), version: null };
+  return { texts: new Map(), tags: new Map(), keywords: new Set(), version: null };
 }
 
 /** What to say of a tag at the start of a line of the list, which may have been meant as the field of its name. */

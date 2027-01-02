@@ -611,9 +611,6 @@ field ends the list before that, also inside brackets.
 | `TST005` | Invalid tag | error | type checker |
 | `TST006` | Invalid `from:` of a tag query | error | type checker |
 | `TST007` | Image tags that could not be read | warning | compiler |
-| `TST008` | Two lasting IDs on tags of one name | error | name pass, compiler |
-| `TST009` | One lasting ID on tags of two names | warning | name pass, compiler |
-| `TST010` | Lasting ID of a tag in an ordinary text | warning | compiler |
 
 ## Compiler (TSC)
 
@@ -696,12 +693,6 @@ list index that is not a whole number. Two problems need a code each.
   - parser: a tag that a file header gives two different numbers (`conflictingTagMessage`)
   - compiler: the same rule with the same text, naming the image, for the keywords of an image
   - type checker: the same rule with the same text for the written tags of `takePhoto(tags: [...])`
-- `TST008`
-  - name pass: a tag in a script whose name has another ID before it, in a script or a picture
-  - compiler: the same rule with the same text, naming both pictures, for the keywords of an image
-- `TST009`
-  - name pass: a tag in a script whose ID has another name before it, in a script or a picture
-  - compiler: the same rule with the same text, naming both pictures, for the keywords of an image
 - `TSC011`
   - name pass: a path or glob written out that names a file the host could not load, or may name a file in a folder it could not read, as the target of a `goto` or `call`, in `script(...)`, as the `from:` of a tag query, or as the file of `showImage`, `playAudio`, or `playVideo`, with the host's reason as its text
   - compiler: the same rule with the same text for `main.tease`, where every session starts, and as a warning at each other file or folder the host could not load that no such path or glob names but code may use: a computed `goto` or `call` that can run, when a script reference may name the file, or, for a folder, any media or image file known only when the script runs, also in code that never runs. Such a `.tease` file or folder that no such code may use is `TSV065`, with the host's reason after the `TSV065` text. When errors prevent reachability analysis, each keeps `TSC011`

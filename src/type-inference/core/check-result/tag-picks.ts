@@ -1,5 +1,4 @@
-import { candidateTags, mayMatchTags } from "../../../tag-query.js";
-import type { TagSet } from "../../../tags.js";
+import { mayMatchTags } from "../../../tag-query.js";
 import type { TypeCheckOptions } from "../../backend.js";
 import { staticCode } from "../messages.js";
 import type { StaticDiagnostic } from "../result.js";
@@ -18,7 +17,7 @@ export function emptyPicks(
   if (imageCatalog === undefined || capturesTaggedPhotos === true) return [];
   if (imageCatalog.some((image) => image.tagsUnknown)) return [];
   // (each image's tags, read at the first pick)
-  let images: readonly TagSet[] | undefined;
+  let images: ReadonlyMap<string, number | null>[] | undefined;
   // (picks with the same tag tests and literal lists share one answer)
   const empty = new Map<string, boolean>();
   const found: StaticDiagnostic[] = [];
@@ -27,7 +26,9 @@ export function emptyPicks(
     const { key, mayMatch } = mayMatchTags(query.steps);
     let matchesNone = empty.get(key);
     if (matchesNone === undefined) {
-      images ??= imageCatalog.map((image) => candidateTags(image.tags));
+      images ??= imageCatalog.map(
+        (image) => new Map(image.tags.map((tag) => [tag.name, tag.value])),
+      );
       matchesNone = !images.some(mayMatch);
       empty.set(key, matchesNone);
     }
