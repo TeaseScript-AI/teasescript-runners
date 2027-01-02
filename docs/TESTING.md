@@ -66,8 +66,10 @@ merely different values.
 
 Tests do not establish product policy. Each test must identify the desirable behavior that would regress if it failed;
 "the code currently does this" is not enough. Derive expected values from specification or independent reasoning where
-possible. A value captured from the current implementation is acceptable only as an explicitly scoped regression oracle
-and does not by itself make that value a broader product requirement. For example, a numeric oracle tied to a current
+possible. A case that expects no message of some code also expects a plan; in the name pass, or where the script is
+refused on purpose, it compares the whole list of errors instead. Otherwise a script that something else refuses passes
+it. A value captured from the current implementation is acceptable only as an explicitly scoped regression oracle and
+does not by itself make that value a broader product requirement. For example, a numeric oracle tied to a current
 algorithm, such as a plan-size baseline, may detect regression without making that number a project-wide accessibility,
 performance, or compatibility requirement; identify that scope explicitly. The baseline may be reviewed and updated when
 an intentional implementation change legitimately changes it.
