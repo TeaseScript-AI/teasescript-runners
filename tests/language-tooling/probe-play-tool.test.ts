@@ -38,6 +38,14 @@ exit
 let party = askForm "Your party", fields: { lead: { type: "text" }, size: { type: "integer" } }
 let on = askChoice "Yes", "No"
 exit
+=== a text, a press and a password, then a text where a picture is asked
+@@ answers ["a note", "OK", "abc", "a note", "Skip", {"kind": "image", "reference": "photo-1"}]
+let note = importText()
+showPopup "Stand there."
+let secret = askPassword("Which word?")
+say "\${note}, \${secret}"
+let picture = askImage("Show me.")
+exit
 === never ends
 @@ globals {"on": true}
 while on {
@@ -55,7 +63,7 @@ test("probe --play answers a script as a player does, and gives each case's mess
     timeout: 60_000,
   });
   assert.equal(ran.status, 0, ran.stderr);
-  const [typed, timer, refused, media, wrong, endless, ...more] = ran.stdout
+  const [typed, timer, refused, media, wrong, plain, endless, ...more] = ran.stdout
     .trim()
     .split("\n")
     .map((line) => JSON.parse(line));
@@ -85,6 +93,15 @@ test("probe --play answers a script as a player does, and gives each case's mess
     "player: lead: Bo, size: 4",
     'answer "yes" refused: invalidPayload (That is wrong. Type the exact text of one button, or use the choice buttons.); taken here: "Yes", "No"',
     "player: Yes",
+    "exit",
+  ]);
+  assert.deepEqual(lines(plain), [
+    "say: Which word?",
+    "say: a note, ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    "say: Show me.",
+    'answer "a note" refused: nothing here takes that text; taken here: {"kind": "image", "reference": "photo-1"}',
+    'answer "Skip" refused: invalidPayload (This image request cannot be skipped, so it needs an image.); taken here: {"kind": "image", "reference": "photo-1"}',
+    "player: Image",
     "exit",
   ]);
   assert.match(endless.limited, /more than 4 s|too busy/);
