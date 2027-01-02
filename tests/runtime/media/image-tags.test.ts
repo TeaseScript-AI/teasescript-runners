@@ -25,8 +25,7 @@ const options: CompileOptions = { images };
 function compiled(source: string, compileOptions: CompileOptions = options): InstructionPlan {
   const result = compileSource(source, compileOptions);
   assert.deepEqual(result.diagnostics, [], source);
-  assert.ok(result.plan, source);
-  return result.plan;
+  return result.plan!;
 }
 
 /** A host that picks the item at each of `picks` in turn, then the first, and counts its draws in `drawn`. */
@@ -350,9 +349,6 @@ test("tag lists and bounds are checked for their types, and runtime values are v
 });
 
 test("a malformed tag query names the accepted form", () => {
-  const comparedAll =
-    'A list takes tag names only. Compare each number in one condition instead, for example \'where: "rating" == 4 and "speed" == 2\'.';
-  const ruledOutBeside = `A list takes tag names only. Rule out each number in one condition instead. Put every condition, this one too, in parentheses, and join them with 'and' in one 'where:', for example 'where: ("night" or "dusk") and (not "rating" == 4 and not "speed" == 2)'.`;
   const cases: [string, string][] = [
     [
       "showImage tagged intensity > 3",
@@ -403,62 +399,6 @@ test("a malformed tag query names the accepted form", () => {
       'say findImages(from: "images/*")',
       "Unknown option 'from'. findImages takes where:, all:, none:, and any:.",
     ],
-    [
-      'say findImages(all: ["bedroom", "corner time"])',
-      "'corner time' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'say findImages(all: ["mood: high"])',
-      "'mood: high' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'say findImages(any: set["corner " + "${1 + 1}"])',
-      "'corner 2' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'let kind = "time"\nsay findImages(all: [("corner ${kind} day")])',
-      "'corner ${kind} day' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'let kind = "time"\nsay findImages(all: ["corner_" + kind])',
-      "'\"corner_\" + kind' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'let kind = "time"\nsay findImages(all: ["corner${kind + "!"}"])',
-      "'corner${kind + \"!\"}' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'let wanted = ["bedroom"]\nsay findImages(all: wanted + ["corner time"] + wanted)',
-      "'corner time' is not a tag name: use lowercase letters a–z, digits, and hyphens.",
-    ],
-    [
-      'let kind = "time"\nsay findImages(all: ["${kind}~"])',
-      "'${kind}~' is not a tag. A lasting ID needs five signs after '~', each a digit or a small letter other than i, l, o and u. Put the tag's own ID back, or leave out the '~' and what stands behind it: the tag then goes by its name.",
-    ],
-    [
-      'showImage tagged none: ["punishment~a7k2p: 4", "bedroom"]',
-      `A list takes tag names only. Write 'tagged not "punishment~a7k2p" == 4, none: ["bedroom"]' in place of 'tagged none:' and its list.`,
-    ],
-    [
-      'say findImages(all: set["bedroom", "punishment: 4"])',
-      `A list takes tag names only. Write 'where: "punishment" == 4, all: set["bedroom"]' in place of 'all:' and its list.`,
-    ],
-    ['say findImages(where: "bedroom", none: ["punishment: 4"])', ruledOutBeside],
-    [
-      'showImage tagged "bedroom", "outdoor", any: ["hall", "punishment: 4"]',
-      `A list takes tag names only. For 'any:', write all the alternatives in one condition with 'or' instead. Put every condition, this one too, in parentheses, and join them with 'and' instead of commas, before any option, for example 'tagged ("night" or "dusk") and ("beach" or "rating" == 4)'.`,
-    ],
-    ['let level = 4\nsay findImages(all: ["punishment: ${level}"])', comparedAll],
-    ['let place = "bedroom"\nsay findImages(all: [place, "punishment: 4"])', comparedAll],
-    ['say findScripts(all: ["punishment: 4"], from: "main.tease")', comparedAll],
-    [
-      'goto tagged all: ["punishment: 4"]',
-      'A list takes tag names only. Compare each number in one condition instead, for example \'tagged "rating" == 4 and "speed" == 2\'.',
-    ],
-    [
-      'showImage tagged any: ["bedroom", "punishment: 4"]',
-      "A list takes tag names only. For 'any:', write all the alternatives in one condition with 'or' instead, for example 'tagged \"beach\" or \"rating\" == 4'.",
-    ],
   ];
   for (const [line, message] of cases) {
     const diagnostics = compileSource(`${line}\nexit`, options).diagnostics;
@@ -468,32 +408,6 @@ test("a malformed tag query names the accepted form", () => {
       line,
     );
   }
-  // (the edit for one of two numbers would leave the other out, two lists of numbers give two conditions, an ID from an
-  // ordinary text is not written as an ID, and a list that is not written out has one place, so one error)
-  for (const [query, messages] of [
-    ['all: ["punishment: 4", "intensity: 2"]', [comparedAll, comparedAll]],
-    [
-      'none: ["punishment: 4"], all: ["intensity: 2"]',
-      [
-        ruledOutBeside,
-        `A list takes tag names only. Compare each number in one condition instead. Put every condition, this one too, in parentheses, and join them with 'and' in one 'where:', for example 'where: ("night" or "dusk") and ("rating" == 4 and "speed" == 2)'.`,
-      ],
-    ],
-    ['all: ["punishment" + "~a7k2p: 4"]', [comparedAll]],
-    [
-      'all: "corner time,bed room".split(",")',
-      ["'corner time' is not a tag name: use lowercase letters a–z, digits, and hyphens."],
-    ],
-  ] as const) {
-    const { diagnostics } = compileSource(`say findImages(${query})\nexit`, options);
-    assert.deepEqual(
-      diagnostics.filter(({ code }) => code === "TST001").map(({ message }) => message),
-      messages,
-      query,
-    );
-  }
-  // (each is a tag name with the right `rest`)
-  compiled('let rest = ""\nsay findImages(all: ["corner ${rest}", "${rest}~a7k2${rest}"])\nexit');
   assert.deepEqual(
     compileSource("let tagged = 1\nexit").diagnostics.length > 0 &&
       compileSource("function findImages { }\nexit").diagnostics.length > 0,

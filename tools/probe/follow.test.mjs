@@ -1,7 +1,7 @@
 // `probe.mjs --follow` (`follow.mjs`' header): what the messages of a project say to write, done and compiled again.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -62,10 +62,10 @@ test("probe --follow writes the '}', the tokens and the lines that the compiler'
     `"above": compiles once followed: main.tease, '}' above line 3`,
     `"quoted": compiles once followed: main.tease, line 1`,
     `"two files": compiles once followed: main.tease, '}' below line 3; room.tease, line 1; room.tease, line 2`,
-    `"part": no hint`,
+    `"part": nothing followed`,
     `"part": not followed: main.tease:1:7 error TSP033 A unit needs a space before it. Write '2 seconds'.`,
     `"right": no hint`,
-    "10 cases: 8 compile once followed, 0 do not, 0 say another repair than the compiler's or name no line, 2 show no hint; 1 errors not followed",
+    "10 cases: 8 compile once followed (0 beside an error not followed), 0 do not, 0 say another repair than the compiler's or name no place, 1 follow nothing, 1 show no hint; 1 errors and 0 warnings not followed",
   ]);
   assert.equal(status, 0);
 });
@@ -111,8 +111,80 @@ test("probe --follow fails on a hint whose project does not compile once followe
     `"shifted": not followed: main.tease:2:1 error TSP001 Expected a statement.`,
     `"one line": NAMES NO LINE of its file: main.tease, '}' below line 2`,
     `"one line": not followed: main.tease:2:1 error TSP001 Expected a statement.`,
-    "3 cases: 0 compile once followed, 1 do not, 2 say another repair than the compiler's or name no line, 0 show no hint; 3 errors not followed",
+    "3 cases: 0 compile once followed (0 beside an error not followed), 1 do not, 2 say another repair than the compiler's or name no place, 0 follow nothing, 0 show no hint; 3 errors and 0 warnings not followed",
   ]);
   assert.equal(answer.status, 1);
   assert.equal(followed(t, cases, "--tree", tree, "--shard", "1/2").status, 1);
+});
+
+test("probe --follow puts the parts of a line that the messages of a case say where the case says, all of them together, names what it leaves, and writes the cases that then compile", (t) => {
+  const four = 'say findImages(where: "level: 4").length\n';
+  const advice = (from, to) => ({ says: "such as (.*)\\.$", from, to });
+  const folder = mkdtempSync(join(tmpdir(), "probe-follow-into-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const into = join(folder, "into.json");
+  const kept = { images: [{ path: "a.jpg", keywords: ["level: 4"] }], axes: { place: "where" } };
+  const { status, lines } = followed(
+    t,
+    [
+      { name: "one", source: `${four}exit\n`, advice: advice('"level: 4"', "({})"), ...kept },
+      // (each advice is right alone, and the two do not go together)
+      {
+        name: "two",
+        source: `${four}say findImages(where: "speed: 2").length\nexit\n`,
+        advice: advice('"level: 4").length\nsay findImages(where: "speed: 2"', "{}"),
+      },
+      // (the advice for one is right, and the other error goes with the text that it replaces)
+      {
+        name: "beside",
+        source: `${four}wait 2seconds\nexit\n`,
+        advice: advice('"level: 4").length\nwait 2seconds', "{}).length"),
+      },
+      { name: "left", source: `${four}exit\n` },
+      { name: "warned", source: 'say "a"\nexit\nsay "b"\n' },
+      { name: "not said", source: 'say "a"\nexit\n', advice: advice('"a"', "{}") },
+      { name: "no place", source: `${four}exit\n`, advice: advice('"level: 5"', "{}") },
+      // (each two of the three lines are one place, and they overlap)
+      {
+        name: "overlap",
+        source: `say "a"\nsay "a"\nsay "a"\n${four}exit\n`,
+        advice: advice('say "a"\nsay "a"\n', "{}"),
+      },
+      // (the place is there only once the compiler's own repair is done)
+      { name: "made", source: `let sizes = [1 2]\n${four}exit\n`, advice: advice("[1 ,2]", "{}") },
+      { name: "no file", files: [], advice: { ...advice("a", "{}"), says: "(.*)" } },
+    ],
+    "--into",
+    into,
+  );
+  assert.deepEqual(lines, [
+    String.raw`"one": compiles once followed: main.tease, "(\"level\" == 4)" for "\"level: 4\""`,
+    String.raw`"two": DOES NOT COMPILE once followed: main.tease, "\"level\" == 4, \"speed\" == 2" for "\"level: 4\").length\nsay findImages(where: \"speed: 2\""`,
+    '"two": main.tease:1:37 error TSP019 A positional argument may not follow a named argument. Move it before the named arguments, or name it too.',
+    '"two": main.tease:1:37 error TST001 findImages takes named arguments: where:, all:, none:, and any:.',
+    String.raw`"beside": compiles once followed: main.tease, "\"level\" == 4).length" for "\"level: 4\").length\nwait 2seconds"`,
+    `"beside": not followed: main.tease:2:7 error TSP033 A unit needs a space before it. Write '2 seconds'.`,
+    '"left": nothing followed',
+    `"left": not followed: main.tease:1:23 error TST001 Compare the tag's number instead, such as "level" == 4.`,
+    '"warned": nothing followed',
+    `"warned": not followed: main.tease:3:1 warning TSV065 This code never runs, because the 'exit' on line 2 always ends the session first. Remove it, or move it before the 'exit'.`,
+    '"not said": SAYS NO SUCH ADVICE',
+    String.raw`"no place": HAS NOT ONE PLACE FOR ADVICE, "\"level: 5\""`,
+    `"no place": not followed: main.tease:1:23 error TST001 Compare the tag's number instead, such as "level" == 4.`,
+    String.raw`"overlap": HAS NOT ONE PLACE FOR ADVICE, "say \"a\"\nsay \"a\"\n"`,
+    `"overlap": not followed: main.tease:4:23 error TST001 Compare the tag's number instead, such as "level" == 4.`,
+    `"made": HAS NOT ONE PLACE FOR ADVICE, "[1 ,2]": main.tease, ',' at 1:16`,
+    `"made": not followed: main.tease:2:23 error TST001 Compare the tag's number instead, such as "level" == 4.`,
+    '"no file": HAS NOT ONE PLACE FOR ADVICE, "a"',
+    '"no file": not followed: main.tease:1:1 error TSC009 The project has no main.tease. Every session starts there.',
+    "10 cases: 2 compile once followed (1 beside an error not followed), 1 do not, 5 say another repair than the compiler's or name no place, 2 follow nothing, 0 show no hint; 6 errors and 1 warnings not followed",
+  ]);
+  assert.equal(status, 1);
+  const main = (where) => [
+    { path: "main.tease", source: `say findImages(where: ${where}).length\nexit\n` },
+  ];
+  assert.deepEqual(JSON.parse(readFileSync(into, "utf8")), [
+    { name: "one", files: main('("level" == 4)'), ...kept },
+    { name: "beside", files: main('"level" == 4') },
+  ]);
 });
