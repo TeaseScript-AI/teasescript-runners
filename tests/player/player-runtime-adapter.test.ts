@@ -42,10 +42,10 @@ test("a Playroom session starts at main.tease of a project", async () => {
   );
 });
 
-test("a project that does not compile names the file and position of its error", () => {
+test("a project that does not compile names the file, without its lasting ID, and the position of its error", () => {
   const files = [
     { path: "main.tease", source: "exit" },
-    { path: "rooms/hall.tease", source: "global function enter {\n  say missing\n}" },
+    { path: "rooms/hall~9c2ex.tease", source: "global function enter {\n  say missing\n}" },
   ];
   assert.deepEqual(
     compilePlayerProject({ files })
@@ -54,8 +54,14 @@ test("a project that does not compile names the file and position of its error",
     [["rooms/hall.tease", 2, 7, "Unknown variable 'missing'."]],
   );
   assert.deepEqual(
-    compilePlayerProject({ files: [] }).diagnostics.map(({ path, code }) => [path, code]),
-    [["main.tease", "TSC009"]],
+    compilePlayerProject({ files: [], media: ["a~m4q8t.mp3", "a~a7k2p.mp3"] }).diagnostics.map(
+      ({ path, code }) => [path, code],
+    ),
+    [
+      ["main.tease", "TSC009"],
+      ["a.mp3", "TSC009"],
+      ["a.mp3", "TSC009"],
+    ],
   );
 });
 

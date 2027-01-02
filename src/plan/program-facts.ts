@@ -300,6 +300,7 @@ const FILES = ordered(
   filled(
     record({
       path: PACKAGE_PATH,
+      lastingId: LASTING_ID,
       tags: nullable(TAGS),
       labels: ascending(INSTRUCTION),
       slots: SLOTS,
@@ -333,7 +334,7 @@ export const TABLE_FACTS = record({
   /** The variables, by their number. */
   variables: list(VARIABLE_ROW),
   images: ordered(
-    list(record({ path: ASSET_PATH, tags: TAGS })),
+    list(record({ path: ASSET_PATH, lastingId: LASTING_ID, tags: TAGS })),
     (image, before) => before.path < image.path,
     "must follow the one before it in path order",
   ),
@@ -359,7 +360,7 @@ export const TABLE_FACTS = record({
 /** What a generated table holds of its plan. */
 export interface TableFacts extends ValueOf<typeof TABLE_FACTS> {}
 
-/** Whether a name of `facts` has a lasting ID. */
+/** Whether `facts` has a lasting ID that a script declares; those of files and pictures do not count. */
 export function holdsLastingIds({ files, variables }: TableFacts): boolean {
   type File = TableFacts["files"][number];
   const has = (
@@ -444,7 +445,10 @@ export interface ProgramDraw extends InstructionDraw {
   readonly instruction: number;
 }
 
-export interface FileFacts extends Pick<TableFacts["files"][number], "path" | "tags"> {
+export interface FileFacts extends Pick<
+  TableFacts["files"][number],
+  "path" | "lastingId" | "tags"
+> {
   readonly startInstruction: number;
   readonly entryInstruction: number;
   readonly rootEndInstruction: number;

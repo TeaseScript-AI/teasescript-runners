@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test, { before, type TestContext } from "node:test";
 import type { Ref } from "vue";
 
@@ -54,7 +54,9 @@ let prepareHostedScript: (
   readonly failure: Readonly<Ref<Failure | null>>;
   readonly identity: Readonly<Ref<{ title: string | null; author: string | null }>>;
 };
-let developmentPackageHost: (id: string) => ScriptHost;
+let developmentPackageHost: (
+  id: string,
+) => ScriptHost & { resolveAsset(path: string): string | null };
 
 before(async () => {
   const hosted = await loadPlayerModule("player/vue/src/hostedScript.ts");
@@ -88,12 +90,24 @@ function pageFetch(context: TestContext) {
   };
 }
 
-/** A server whose package root holds the package `tease` with `source` as its `main.tease`; the page's fetch reaches it. */
-async function served(context: TestContext, source: string) {
+/**
+ * A server whose package root holds the package `tease` with `source` as its `main`, `main.tease` but for a lasting ID,
+ * and the other `files`, each holding its own text; the page's fetch reaches it.
+ */
+async function served(
+  context: TestContext,
+  source: string,
+  main = "main.tease",
+  files: Readonly<Record<string, string>> = {},
+) {
   const root = await mkdtemp(join(tmpdir(), "teasescript-hosted-"));
   context.after(() => rm(root, { recursive: true, force: true }));
   await mkdir(join(root, "tease"));
-  const write = (text: string) => writeFile(join(root, "tease/main.tease"), text);
+  const write = (text: string) => writeFile(join(root, "tease", main), text);
+  for (const [path, text] of Object.entries(files)) {
+    await mkdir(dirname(join(root, "tease", path)), { recursive: true });
+    await writeFile(join(root, "tease", path), text);
+  }
   await write(source);
   const server: Server = createPlaygroundServer({ packagesRoot: root }).unref();
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -225,6 +239,26 @@ test("Continue still reads the release after a 503 check, and only release files
     "GET debug-manifest.json default",
     "GET debug-manifest.json no-store",
   ]);
+});
+
+test("a picture and a start file with lasting IDs are found by the names a script calls them", async (context) => {
+  const picture = "rooms~h2v7d/hall~9c2ex.svg";
+  const source = `${header}showImage "rooms/hall.svg"\nexit\n`;
+  await served(context, source, "main~k3x9m.tease", { [picture]: "<svg/>" });
+  const host = developmentPackageHost("tease");
+  const loaded = await host.load();
+  assert.partialDeepStrictEqual(loaded, { generated: { identity: { title: "Two questions" } } });
+  assert.equal(await (await fetch(host.resolveAsset("rooms/hall.svg")!)).text(), "<svg/>");
+  assert.equal(host.resolveAsset(picture), null);
+});
+
+test("a manifest from before lasting IDs in paths gives each picture by the path it has", async (context) => {
+  pageOrigin(context, "http://127.0.0.1");
+  const manifest = { ...MADE, images: [{ path: "sunset~beach.jpg" }] };
+  pageFetch(context).route(async () => Response.json(manifest));
+  const host = developmentPackageHost("tease");
+  await host.load();
+  assert.match(host.resolveAsset("sunset~beach.jpg")!, /\/sunset~beach\.jpg$/u);
 });
 
 test("a latest release that names no release the host makes rejects (#6334)", async (context) => {

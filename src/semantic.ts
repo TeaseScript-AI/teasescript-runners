@@ -64,6 +64,7 @@ import { changesElements, isCalledProperty, reordersList } from "./list-methods.
 import { NameIndex } from "./nearest-name.js";
 import { duplicateEntryMessage } from "./object-properties.js";
 import { noteSharing, rootName, type Sharing } from "./operation-checks.js";
+import { type NamedUnreadable, type PackageNames, readPackage } from "./package-names.js";
 import { isPathGlob, MAIN_FILE_PATH, type UnreadablePackageFile } from "./project-paths.js";
 import type { StatementFlow } from "./reachability.js";
 import { canonicalRegexFlags, compileRegex, regexFlagProblem } from "./regex.js";
@@ -87,6 +88,7 @@ import {
 import { bindEnums, withConstants } from "./semantic/enum-data.js";
 import { reportLastingIds } from "./semantic/lasting-ids.js";
 import { interpolatedTexts } from "./semantic/expressions.js";
+import { reportIdInMediaPath } from "./semantic/path-ids.js";
 import { versionFault } from "./semantic/header-version.js";
 import { checkInitialization, type FlowContext } from "./semantic/initialization.js";
 import { openUrlMessage } from "./semantic/open-url.js";
@@ -104,6 +106,7 @@ import { validateStartValue } from "./semantic/start-values.js";
 import {
   computedTargetFiles,
   reportUnreadableFiles,
+  reportWrittenPath,
   taggedCandidates,
   validateScriptReference,
   validateTransferTarget,
@@ -169,7 +172,7 @@ export interface FileSemanticResult {
   /** The missing scenes of the whole project, with every place that leads to them (see `reportMissingScenes`). */
   readonly missingScenes: readonly MissingScene[];
   /** The files the host could not load that a path or glob written out in the file names (see `reportUnreadableFiles`). */
-  readonly unreadableNamed: ReadonlySet<string>;
+  readonly unreadableNamed: ReadonlySet<NamedUnreadable>;
   /** The files each `goto tagged` or `call tagged` may pick, by the tags of their headers (see `taggedCandidates`). */
   readonly taggedPicks: ReadonlyMap<Statement, readonly string[]>;
   /** How each `call` of a file names it, for the check of the running file that follows the plan. */
@@ -233,18 +236,20 @@ export interface ProjectProgram {
  * Validates the names of a project's files together. Globals, global functions, and speakers belong to the whole
  * project (ADR 0022 §3, §6); every other name belongs to its file. `validate` selects the files whose statements are
  * validated; the others only contribute their project names, for example while they have syntax errors. `onFile` hears
- * of each file before it is validated.
+ * of each file before it is validated. `packaged` has the names of the package's files, and the lasting IDs in them.
  */
 export function validateProjectSemantics(
   files: readonly ProjectProgram[],
   options: SemanticValidationOptions = {},
   validate: (file: number) => boolean = () => true,
   onFile: (file: number) => void = () => {},
+  packaged: PackageNames = readPackage([], options).names,
 ): readonly FileSemanticResult[] {
   const bound = files.map(({ program }, index) => bindEnums(program, index));
   const project = new ProjectNames(
     files.map((file, index) => ({ ...file, program: bound[index]!.program })),
     options,
+    packaged,
   );
   reportLastingIds(project, files, validate);
   const validators = bound.map((file, index) => {
@@ -267,7 +272,7 @@ export function validateProjectSemantics(
       picks: validators[index]?.picks ?? new Map<FileTarget, readonly string[]>(),
       missing: validators[index]?.missing ?? new Map<FileTarget, PlanMissing>(),
       missingScenes,
-      unreadableNamed: validators[index]?.unreadableNamed ?? new Set<string>(),
+      unreadableNamed: validators[index]?.unreadableNamed ?? new Set<NamedUnreadable>(),
       taggedPicks: validators[index]?.taggedPicks ?? new Map<Statement, readonly string[]>(),
       fileCalls: validators[index]?.fileCalls ?? new Map<Statement, FileCallTarget>(),
       targetFiles: () => validators[index]?.targetFiles() ?? new Map<Statement, TargetFiles>(),
@@ -430,7 +435,7 @@ export class SemanticValidator {
   readonly missing = new Map<FileTarget, MissingTarget>();
 
   /** The files the host could not load that a path or glob written out in this file names. */
-  readonly unreadableNamed = new Set<string>();
+  readonly unreadableNamed = new Set<NamedUnreadable>();
 
   public validate(program: Program): void {
     // The configuration belongs to the project, so its problems are reported once, in main.tease.
@@ -1044,8 +1049,10 @@ export class SemanticValidator {
    */
   #reportUnreadableMedia(file: Expression): void {
     const path = staticText(file);
-    if (path !== undefined) reportUnreadableFiles(this, path, file.span, false);
-    else if (unwrap(file).kind !== "tagQueryExpression")
+    if (path !== undefined) {
+      reportUnreadableFiles(this, path, file.span, false);
+      reportIdInMediaPath(this, path, file.span);
+    } else if (unwrap(file).kind !== "tagQueryExpression")
       this.project.referMedia(interpolatedTexts(file) ?? null);
   }
 
@@ -1749,8 +1756,9 @@ export class SemanticValidator {
         for (const operand of tagQueryOperands(expression)) {
           yield* compileChild(this.#validateExpressionTask(operand, scope, contextualSpeaker));
         }
-        if (expression.from !== null)
-          reportUnreadableFiles(this, expression.from.pattern, expression.from.span);
+        if (expression.from !== null) {
+          reportWrittenPath(this, expression.from.pattern, expression.from.span);
+        }
         // `findScripts(...)` makes references to the files it may list.
         if (expression.catalog === "scripts" && expression.select === "list")
           this.project.refer(taggedCandidates(this, expression));

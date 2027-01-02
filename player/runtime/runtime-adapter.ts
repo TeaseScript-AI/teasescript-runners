@@ -471,6 +471,8 @@ export interface PlayerProject {
   readonly files: readonly ProjectSourceFile[];
   /** The package images that tag queries search; none by default. */
   readonly images?: readonly ProjectImageFile[];
+  /** The paths of the package's sounds and videos (`CompileOptions.media`); none by default. */
+  readonly media?: readonly string[];
   /** The package files and folders the host could not load, which compiling reports; none by default. */
   readonly unreadableFiles?: readonly UnreadablePackageFile[];
 }
