@@ -120,28 +120,6 @@ export function fieldsByKind(
   return new Map(entries.map(([kind, ...fields]) => [kind, ["kind", "span", ...fields]]));
 }
 
-/** Structural equality of two plan values, walked with an explicit stack so that deep expressions fit. */
-export function samePlanValue(left: unknown, right: unknown): boolean {
-  const pending: [unknown, unknown][] = [[left, right]];
-  while (pending.length > 0) {
-    const [a, b] = pending.pop()!;
-    if (Object.is(a, b)) continue;
-    if (Array.isArray(a) || Array.isArray(b)) {
-      if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
-      for (let item = 0; item < a.length; item += 1) pending.push([a[item], b[item]]);
-      continue;
-    }
-    if (!isRecord(a) || !isRecord(b)) return false;
-    const keys = Object.keys(a);
-    if (keys.length !== Object.keys(b).length) return false;
-    for (const key of keys) {
-      if (!Object.hasOwn(b, key)) return false;
-      pending.push([a[key], b[key]]);
-    }
-  }
-  return true;
-}
-
 export function validateTemporaryId(
   value: unknown,
   path: string,

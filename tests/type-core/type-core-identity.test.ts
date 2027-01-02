@@ -727,8 +727,7 @@ test('each type-inference file\'s count of "parenthesizedExpression" and of unwr
   const root = new URL("../../../src/type-inference/", import.meta.url);
   const found: Record<string, number> = {};
   for (const file of readdirSync(root, { encoding: "utf8", recursive: true }).sort()) {
-    // (the checker of ADR 0044 keeps no view of the source: it reads each expression once, without its parentheses)
-    if (!file.endsWith(".ts") || file.startsWith("checker/")) continue;
+    if (!file.endsWith(".ts")) continue;
     const count = [
       ...readFileSync(new URL(file, root), "utf8").matchAll(
         /\b(?:unwrap|unwrapped|peel)\(|"parenthesizedExpression"/gu,

@@ -152,10 +152,10 @@ The code constants `INSTRUCTION_PLAN_VERSION`, `GENERATED_TABLE_VERSION`, `RUNTI
 
 | Format           | Current revision | Reason for current revision                                                                                                                                                                                                                                                                                                                                                     |
 | ---------------- | ---------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Instruction plan |              125 | A function may have several bodies, one for each group of its calls that asks other checks: each is a definition of its own, and `body` says which one it is (#7927). |
+| Instruction plan |              124 | A tag of a file, an image and a query has the `lastingId` that is written behind its name (#9808). |
 | Generated table  |               13 | A tag has its `lastingId` too (#9808), by which the engine finds it; a table of version 11 is refused. A table that gives a name in a script a lasting ID has version 14, which the engine refuses until it reads them (#9513, #9512). |
 | Runtime snapshot |              102 | A waiting or settled `askChoices` is a form of the shape `choices`, each field with the `value` its button returns; the shape `booleanList` is gone (#1111). The generated save's version is 12: its envelope ends with the checksum of its text (#6034); a debug build's save may also hold a statement stop's or an event hold's place, an address resolved through the loaded Debug table (#3027, #4388). |
-| Checkpoint       |              156 | A checkpoint carries a revision 125 plan and a revision 102 snapshot (#7927). |
+| Checkpoint       |              155 | A checkpoint carries a revision 124 plan and a revision 102 snapshot (#9808). |
 
 Keep current numeric revisions only in this table. Other general documentation must link to this section instead of repeating the moving numbers; retain numeric revisions elsewhere only when they describe a clearly historical contract change or a separate independently versioned identifier.
 

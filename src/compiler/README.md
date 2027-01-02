@@ -10,12 +10,7 @@ gives the project's flow check what it reads. Parsing, the name pass and the typ
 - **Files:**
   - `compile-program.ts`: assembles the plan (files, functions, images, tags, storage types). It hands each file to
     the lowering pass (`lowering/compiler.ts`, `InstructionCompiler`) and freezes the plan. It also exports the types
-    `LoweringTrace`, `SourceTrace` and `ControlOrigin`, which `src/reachability.ts` and `src/way-facts.ts` read.
-  - `lowering/planned-bodies.ts` and `lowering/body-checks.ts`: the bodies that a type check gives a function
-    (`PlannedBodies`), and the checks of each as instructions.
-  - `source-trace.ts`: a plan read back as source. A function with several bodies stands in the plan once for each, and
-    its line is still one line, so `src/compiler.ts` lowers such a project once more, each function once, for the
-    checks that read it back.
+    `LoweringTrace` and `ControlOrigin`, which `src/reachability.ts` and `src/way-facts.ts` read.
   - `project-flow.ts`: what the project's flow check reads of the checked files.
   - `errors.ts`: `InstructionCompilationError`, a controlled failure while lowering.
   - `javascript/`: the generator stage, a validated plan to an ES module, with its own README.

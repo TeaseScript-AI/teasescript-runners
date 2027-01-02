@@ -1,5 +1,5 @@
 import type { Program, Statement } from "./ast.js";
-import type { SourceTrace } from "./compiler/compile-program.js";
+import type { LoweringTrace } from "./compiler/compile-program.js";
 import { uncalledEnds } from "./block-runs.js";
 import { createDiagnostic, DiagnosticSeverity, type Diagnostic } from "./diagnostics.js";
 import type { FlowEdge, PlanControlFlow } from "./plan/control-flow.js";
@@ -117,7 +117,7 @@ export class Reachability {
   public constructor(
     private readonly programs: readonly Program[],
     flow: PlanControlFlow,
-    private readonly trace: SourceTrace,
+    private readonly trace: LoweringTrace,
     private readonly ways: DeadWays,
   ) {
     const plan = flow.plan;

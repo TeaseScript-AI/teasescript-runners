@@ -7,8 +7,7 @@ import type {
 } from "../../ast.js";
 import { unwrap } from "../../expression-children.js";
 import type { ExpressionPlan, FixedExpressionPlan, FixedValuePlan } from "../../plan/model.js";
-import { compileExpression, planSpan } from "./expression-plans.js";
-import type { ChecksInForce } from "./planned-bodies.js";
+import { planSpan } from "./expression-plans.js";
 
 /** An enum's data as the name pass bound it (`bindEnums`), whole and by entry, and the file that declares it. */
 interface EnumData {
@@ -25,18 +24,17 @@ export class FixedValues {
   /** The place in `values` of each entry's data, and of each enum's as a whole. */
   readonly #indexes = new Map<Expression, number>();
 
-  /** `checks`: those in force at the top level of each file, which its enums stand in. */
+  /** `isChecked`: whether a store has a run-time check, which no use would make. */
   public constructor(
     programs: readonly Program[],
-    private readonly checks: readonly ChecksInForce[],
+    isChecked: (store: LetStatement | GlobalStatement) => boolean = () => false,
   ) {
     programs.forEach(({ statements }, file) => {
       for (const statement of statements) {
         if (statement.kind !== "letStatement" && statement.kind !== "globalStatement") continue;
         if (statement.ofEnum === undefined) continue;
         const data = statement.kind === "letStatement" ? statement.initializer : statement.initial;
-        // (no use would make the check of an enum's store)
-        if (data.kind !== "objectLiteral" || this.#isChecked(file, statement))
+        if (data.kind !== "objectLiteral" || isChecked(statement))
           throw new TypeError("An enum's data reached compilation as no object, or with a check.");
         const entries = new Map(data.properties.map(({ name, value }) => [name.name, value]));
         this.#enums.set(statement.name.name, { file, data, entries });
@@ -44,15 +42,14 @@ export class FixedValues {
     });
   }
 
-  #isChecked(file: number, store: LetStatement | GlobalStatement): boolean {
-    const { typeChecks, coreChecks } = this.checks[file]!;
-    return (
-      typeChecks.has(store) || (store.kind === "letStatement" && coreChecks.partChecks.has(store))
-    );
-  }
-
-  /** The plan of `expression` where it is an entry of an enum or a copy of the whole enum, else `null`. */
-  public read(expression: Expression): FixedExpressionPlan | null {
+  /**
+   * The plan of `expression` where it is an entry of an enum or a copy of the whole enum, else `null`; `compile` gives
+   * the plan of an entry's data.
+   */
+  public read(
+    expression: Expression,
+    compile: (data: Expression) => ExpressionPlan,
+  ): FixedExpressionPlan | null {
     const isEntry = expression.kind === "propertyAccessExpression";
     const name = isEntry ? unwrap(expression.object) : expression;
     if (name.kind !== "identifier" || name.ofEnum === undefined) return null;
@@ -70,9 +67,7 @@ export class FixedValues {
       }
       return index;
     };
-    const { typeChecks, coreChecks } = this.checks[file]!;
-    const entry = (value: Expression): number =>
-      add(value, () => compileExpression(value, typeChecks, coreChecks, this));
+    const entry = (value: Expression): number => add(value, () => compile(value));
     const span = planSpan(expression.span);
     if (isEntry)
       return { kind: "fixed", index: entry(entries.get(expression.property.name)!), span };

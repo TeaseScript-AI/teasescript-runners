@@ -256,11 +256,6 @@ export const SOURCE_READER_TESTS = {
     reads: [],
     documents: ["docs/specifications/accepted-syntaxes-v30.md"],
   },
-  "type-core-production/checker/built-ins.test.ts": {
-    what: "every built-in that the accepted syntax has, against the new checker's rows",
-    reads: [],
-    documents: ["docs/specifications/accepted-syntaxes-v30.md"],
-  },
   "runtime/values/colour-conversion.test.ts": {
     what: "the four colour modules' operations and imports, by a TypeScript program over them",
     reads: [
