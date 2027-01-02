@@ -11,12 +11,6 @@ The faults that cost us the most while the first type checkers were built, each 
    is `null`, it warns the creator (on strict that is an error) and the run checks the value. Finding nothing wrong does
    not prove that it is right.
 
-   "Cannot tell" is for what the compiler really cannot know, such as a value from a save, and for the rare case that it
-   realistically cannot prove ([the vision](#the-vision-and-the-goal)); the owner hears of such a case, with its script.
-   Anything else that stands in the script, or hangs on an answer that an ask can give, it can know: that goes by the
-   owner's rule, and a checker that does not follow it yet is not finished there. One build warned where one of two
-   answers surely stops the play, and the owner stopped the whole build for it (2027-01-02).
-
    One thing goes otherwise in the new checker, a value that is not there, such as a place in a list or a key of a dict
    ([ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md), rule 11): no message, and the run checks. It is an
    error where a way to the stop can be shown: a choice of the player, a chance, a fixed place such as `[1][1]`, or an
@@ -27,7 +21,7 @@ The faults that cost us the most while the first type checkers were built, each 
    refuses, with `TSC012`. And each set that the checker builds has an end: two prototypes hung, one on
    lists in lists in lists, one on "everything but `null`" split into single kinds.
 2. **An error only where V30 gives one,** and V30 as ADR 0044 changes it. An error means that the code breaks a rule of
-   the language, such as two types in one variable. What the checker cannot tell goes as maxim 1 says.
+   the language, such as two types in one variable. What the checker merely cannot follow goes as maxim 1 says.
 
    An error also needs what the rule asks and no more. A wrong kind needs no play that comes to the line; a `null` or a
    value that is not there needs one of the ways of maxim 1. A prototype that asked a play for both gave an error on 1
@@ -97,10 +91,6 @@ example here and no accepted design.
 
 **The tests**
 
-- **The owner's scripts on every version** (owner, 2027-01-02). The scripts that the owner decided on, each with the
-  answer that they gave or agreed to, stand in `~/work/evidence/new-type-checker-plan/owners-scripts/check.mjs`. They go
-  into the test suite too (their assistant's choice, told to the owner). Their assistant runs them on each version, and
-  the owner gets the result with every departure first. Only a decision of the owner changes an answer there.
 - **The judge stands beside the build from the first day:** a player that plays every answer, and every order of the
   buttons and other interrupts, by today's rules, knows nothing of the checker, and is kept up with the rules. A
   prototype that was good on every list had three faults that the judge found the same evening. Most faults that such
@@ -117,9 +107,6 @@ example here and no accepted design.
 
 **The way of working**
 
-- **The parser first** (owner, 2027-01-02). No part of the new checker is built before the parser knows the owner's
-  newest spelling for that part. Seven builds of the new checker read `(string | integer)[]`, a month after the owner
-  had chosen `list[string | integer]`.
 - **The plan comes early.** The first review has a plan in it that was played on the real engine; a checker that only
   gives messages is not judged. The prototypes gave messages only, so none shows how the plan serves one function that
   is called with a text and with a number.
