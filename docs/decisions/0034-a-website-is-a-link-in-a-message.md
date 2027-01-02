@@ -21,7 +21,8 @@ adressen tease opent?" ("What do I care which addresses a Tease opens?") (171070
 
 **The player can read where a link goes before following it:** "dat je de link kunt lezen, de URL, de volledige link"
 ("that you can read the link, the URL, the whole link") (171119). On a computer the address shows when the mouse is over
-the link; the tooltip is his means for it. What a phone does is not settled (171119).
+the link; a tooltip, or the address that the browser shows, is a means for it. What a phone does is not settled
+(171119).
 
 What he was shown, and accepted (*Assistant*, 171070):
 

@@ -150,10 +150,9 @@ let missing = null
   compiler cannot tell, it warns (#7927).
 - **Fails:** a missing start value; redeclaring a visible name; assigning an undeclared name or another type.
 - **Status:** Implemented; storing `null` later makes an inferred variable optional. Not built: another type fails also
-  where the line never runs, and only warns in what nothing starts yet, such as a function that nothing calls (#7927);
-  for a value from
-  outside, only the `let` line decides; after `let points = null` it stays unknown, `points = 0` or not (#7927) ·
-  [§12](specifications/accepted-syntaxes-v30.md#12-variable-declarations)
+  where the line happens never to run, and only warns in dead code, such as the block of `if false` or a function that
+  nothing calls (#7927); for a value from outside, only the `let` line decides; after `let points = null` it stays
+  unknown, `points = 0` or not (#7927) · [§12](specifications/accepted-syntaxes-v30.md#12-variable-declarations)
 
 ```tease
 let speed = 1

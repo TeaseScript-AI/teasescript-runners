@@ -71,10 +71,9 @@ if p is integer[] {
 2. **Two questions, two types.** "May hold here and now" and "may ever hold" are asked and answered apart, so that no
    reader can take one for the other. **Neither says that a kind surely comes**: a kind in the answer is one that the
    walk could not rule out. So an answer can end a warning, never a check (decision 7); an error needs, besides, the
-   proof of ADR 0021 rule 1.10 that the run can really happen.
-   [ADR 0044](0044-the-rules-of-the-type-checker.md) rules 2, 5 and 8 replace that proof: a wrong kind is an error also
-   where the line never runs, `null` is one at a choice of the player, and an interrupt counts from the line that starts
-   it (#7927).
+   proof of ADR 0021 rule 1.10 that the run can really happen. [ADR 0044](0044-the-rules-of-the-type-checker.md) rules
+   2, 5 and 8 replace that proof: a wrong kind is an error also where the line happens never to run (in dead code it is
+   a warning), `null` is one at a choice of the player, and an interrupt counts from the line that starts it (#7927).
 
    "Here and now" is answered for each kind of call. Where a function's body or a timer, media or button block starts, a
    variable from outside it may hold all that it may ever hold, and with a written type all that the type allows, since
@@ -110,9 +109,9 @@ if p is integer[] {
      wait settles a kind. That a place may hold `null`, may be empty or holds a whole number settles none, so it may be
      said early. Nothing stands in for it meanwhile.
    - **A place without a written type** is settled by its first known store in source order, among those that may run
-     (ADR 0021 rules 1.1, 1.6 and 1.11). Whether a value on a line that never runs decides is asked of the owner ([V30
-     §13](../specifications/accepted-syntaxes-v30.md#asked-of-the-owner)). The order in which the checker comes to the
-     stores changes nothing. Where something waits, three sentences belong to this rule:
+     (ADR 0021 rules 1.1, 1.6 and 1.11). A value in dead code does not count (owner, 2027-01-02; [ADR
+     0044](0044-the-rules-of-the-type-checker.md) rule 5). The order in which the checker comes to the stores changes
+     nothing. Where something waits, three sentences belong to this rule:
      - **a. In a circle, source order of the stores decides, not the order of the `let` lines.** The place whose known
        store stands first in the source settles first; the others then look again. Here `b = "x"` stands first, so `b`
        holds text. Then `a = b` puts text into `a`, and it stands above `a = 1`, so the error is at `a = 1`, also with
@@ -164,11 +163,10 @@ if p is integer[] {
 4. **One logic answers which code runs,** once to say that code is dead and once to say which side of a test a call can
    never take, and it is used again everywhere (owner, 2026-12-29; #9344). Its rule is ADR 0021 rule 1.11, what a
    followed variable leaves out included (owner, 2026-12-29; #9369), and the walk has no second answer beside it. Code
-   that cannot run by it gives nothing to the code that runs. Whether a value on a line that never runs counts for the
-   type of its place is asked of the owner ([V30 §13](../specifications/accepted-syntaxes-v30.md#asked-of-the-owner)). A
-   side that a call skips gives nothing from that call, neither the value tested nor anything else that is stored there.
-   Code that may run counts for its places, also where no way arrives, as after a call that ends the session; what an
-   expression there holds is not known.
+   that cannot run by it gives nothing to the code that runs. A value in dead code does not count (owner, 2027-01-02;
+   [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 5). A side that a call skips gives nothing from that call,
+   neither the value tested nor anything else that is stored there. Code that may run counts for its places, also where
+   no way arrives, as after a call that ends the session; what an expression there holds is not known.
 
    Where other code can come in between two lines is
    [ADR 0016](0016-resumable-pending-action-runtime-contract.md#where-other-code-runs)'s: where the script waits, where
@@ -315,8 +313,8 @@ It does not answer:
   [ADR 0044](0044-the-rules-of-the-type-checker.md) rule 3 has the checker follow both (#7927);
 - **what holds the first time a loop comes by a place.** The walk joins all rounds;
 - **what code that cannot run would do.** It is checked by itself, against what the running code holds (#7492); by [ADR
-  0044](0044-the-rules-of-the-type-checker.md) rule 5 a wrong kind there is an error at that line, but in what nothing
-  starts yet (#7927); whether a value there counts for the type of its place is asked of the owner;
+  0044](0044-the-rules-of-the-type-checker.md) rule 5 a wrong kind there is a warning (#7927), and a value there does
+  not count for the type of its place (owner, 2027-01-02);
 - **the values themselves.** It knows kinds, not that `i` is 2, but where a rule of the language asks for a known value,
   as ADR 0021 rule 1.11 does for a followed variable, and rule 1.2 for a `number` where a whole
   number is needed.

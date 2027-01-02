@@ -39,8 +39,7 @@ Today's compiler does not do all that they say until #7927 builds them. What no 
 ## Decision
 
 1. **One place has one type, from its first line on.** The first value in the text decides it, or the type that is
-   written. Whether a value on a line that never runs can be that first one is asked of the owner (V30 §13). Another
-   kind is an error, and more kinds need a written union.
+   written. Dead code decides nothing (rule 5). Another kind is an error, and more kinds need a written union.
 
    Every type: text, numbers, booleans, dates, times, durations, lists, sets, dicts, objects, speakers. Every place: a
    variable, a field of an object, a value in a dict (R). Whether it also holds for what a function gives back is asked
@@ -54,14 +53,15 @@ Today's compiler does not do all that they say until #7927 builds them. What no 
 
    "moet je niet meerdere soorten types in dezelfde variabele kunnen stoppen als de variabele geen union is. Ook al
    loopt die regel toevallig nooit." ("you must not be able to put several kinds of types into the same variable if the
-   variable is no union. Even if that line happens never to run.") It says that a wrong kind on a line that never runs
-   is an error at that line. They went on: "Dat breekt misschien wel weer de regel van dode code, maar ik heb geen idee.
-   Want we zeiden dat dode code geen effect mocht hebben. Ik weet het even niet meer." ("That may break the rule of dead
-   code again, but I have no idea. For we said that dead code was to have no effect. I do not remember just now.") On
-   2026-12-20 and 2026-12-29 they chose that code that cannot run makes no error of code that runs. On 2 January 2027
-   they said: "Dode code zorgt er niet voor dat goede code een error krijgt. Toch? Of zie ik dat verkeerd?" ("Dead code
-   does not make good code get an error. Right? Or do I see that wrong?") Whether a value on such a line decides the
-   type of the place for the rest of the script is asked of them (V30 §13).
+   variable is no union. Even if that line happens never to run.") It says that a wrong kind on a line that happens
+   never to run is an error at that line. They went on: "Dat breekt misschien wel weer de regel van dode code, maar ik
+   heb geen idee. Want we zeiden dat dode code geen effect mocht hebben. Ik weet het even niet meer." ("That may break
+   the rule of dead code again, but I have no idea. For we said that dead code was to have no effect. I do not remember
+   just now.") On 2026-12-20 and 2026-12-29 they chose that code that cannot run makes no error of code that runs. On 2
+   January 2027 they said: "Dode code zorgt er niet voor dat goede code een error krijgt. Toch? Of zie ik dat verkeerd?"
+   ("Dead code does not make good code get an error. Right? Or do I see that wrong?") Asked with the script of `prize`
+   under rule 5, they said the same day, 13:09Z, that dead code has no effect on living code and gets a warning. So
+   "happens never to run" is an error, and "certainly never runs" a warning.
 
    - **1a. Where the script stores `null` later, the type is `T?` from the first line on,** by itself: after `let toy =
      "rope"`, `toy = null` makes `toy` a `string?` from its `let`. With a written type such as `string` it is an error.
@@ -126,11 +126,23 @@ Today's compiler does not do all that they say until #7927 builds them. What no 
    warning and a check in play. Saves, JSON, the website, a library. ADR 0021 rules 1.7 and 6.2 have the details. (A
    library: R.) On 2026-12-07 the owner chose a warning and a check for `global level: integer = hostLevel`; whether
    this rule takes that warning away is asked of them (V30 §13).
-5. **A wrong kind is an error also where the line never runs. In what nothing starts yet it is a warning.**
+5. **A wrong kind is an error also where the line happens never to run. In dead code it is a warning, and dead code
+   changes nothing in the code that runs.** "Want ik vind niet dat if [false] prijs is ring effect moet hebben op de
+   levende code, wel moet je waarschuwing krijgen dat prijs een conflict heeft." ("For I do not think that `if false {
+   prize = "ring" }` should have an effect on the living code; you should get a warning that `prize` has a conflict.", 2
+   January 2027, on `let prize = null`, that line, and `prize = 3`.) A function that is called counts as live, "Maar het
+   aanroepen hoeft niet per se daadwerkelijk te gebeuren." ("But the call need not really happen."); one that nothing
+   calls is dead. A call in dead code does not count: a function that only dead code calls is dead as well, and so is
+   what that function calls, unless living code calls it too ("Ja, dan doen we 1, dat is prima." ("Yes, then we do 1,
+   that is fine."), 2 January 2027, 13:24Z).
 
-   All kinds. Nothing starts yet: a function that nothing calls; a file that nothing goes to, and the block of a button
-   or timer that nothing shows or starts (R, from their decision of 2026-12-20 that an unfinished side-track does not
-   stop the script from compiling).
+   All kinds. What is dead, in their words: "if is false, Of via een variabele die gewoon altijd vals is of een
+   statement die altijd onwaar is, omdat we dat weten. Niet omdat het toevallig afhangt van wat de player invult." ("`if
+   false`, or through a variable that is simply always false, or a condition that is always untrue, because we know
+   that. Not because it happens to depend on what the player fills in.", 1 January 2027, 19:05Z.) ADR 0021 rule 1.11 has
+   the list: code that certainly never runs, such as the block of `if false`; a function that nothing calls; a file that
+   nothing goes to, and the block of a button or timer that nothing shows or starts (R, from their decision of
+   2026-12-20 that an unfinished side-track does not stop the script from compiling).
 
    On this rule, put to them with only the function that nothing calls: "Ik denk dat dat wel klopt, ja. Dat lijkt me een
    goede basis, denk ik." ("I think that is right, yes. That seems a good base to me, I think.")
@@ -244,12 +256,12 @@ ones:
   - a copy (rule 10) whose source is empty on one way and filled on another takes the kind along; where the compiler
     cannot tell, the copy's kind is not known: on normal a warning and a check, on strict an error (rule 12). The same
     where the source is a value of a dict or a place in a list and the text does not show what stands in it at that
-    line; a field is followed as a variable is. In code that never runs, the source is as the text leaves it there. A
-    copy of a whole object starts each field as a variable would;
+    line; a field is followed as a variable is. Within dead code, the source is as the text leaves it there. A copy of a
+    whole object starts each field as a variable would;
   - a written type goes along with a copy together with its strictness (rule 10): after `let lives: integer = 3` and
     `let copy = lives`, `copy = 2.5` is an error, and so is storing `null` into a copy of a written `string`. On
     2026-11-28 the owner chose the opposite on this very script; their words of 2027-01-01 were given on empty lists.
-    Asked of them;
+    Asked of them; V30 §13 says what holds meanwhile;
   - a variable inside a function without types has one type for each kind of call (rules 1 and 6);
   - a `null` that a `load` with a written type, as `integer?`, gives by its own default is an error at a later use
     without a test (rules 2 and 4). Without a written type the value is unknown: a warning (told to the owner,
@@ -267,12 +279,12 @@ ones:
   0022](0022-multi-file-scripts.md) §4.5), and §4.5 stands. In the message that they answered with "optie 1 prima" on 1
   January their assistant had shown it as an error on strict, wrongly as their choice; they were told on 2 January.
 - **Not said:**
-  - whether a value in what nothing starts yet can decide a type (rules 1 and 5), asked in V30 §13;
   - which place settles first where places take their values from each other in a circle; ADR 0033 decision 3 has an
     answer;
   - whether a copy of a `number` whose type was worked out is a `number` (2026-11-28: "een number blijft een number") or
     starts with no type of its own (rule 10);
-  - a fault other than a wrong kind on a line that never runs, such as `wait -5 s`; a warning by ADR 0021 rule 1.11;
+  - a fault other than a wrong kind on a line that happens never to run, such as `wait -5 s`; in dead code it is a
+    warning by ADR 0021 rule 1.11;
   - whether rule 9 reaches a value from outside, which by ADR 0021 rule 1.7 stands in a sentence without a warning.
 - **The converted Teases,** with some 950 warnings on a possible `null` today: what these rules make of them is still to
   be counted.
@@ -281,8 +293,9 @@ ones:
 
 - **"Perhaps" for an answer of the player** (ADR 0021 rule 1.10 from 2026-12-29): a warning where one press of a button
   stops the Tease.
-- **A wrong kind counts only where the line may run** (ADR 0021 rules 1.6 and 1.11): which line decides a type then
-  hangs on what runs, and what runs can hang on that type.
+- **Leaving out more than dead code** (rule 5), so that a wrong kind counts only where some way through the script
+  reaches the line (ADR 0021 rules 1.6 and 1.11): which line decides a type then hangs on what runs, and what runs can
+  hang on that type.
 - **Interrupts by time:** with times and counts worked out, or with a use right until the first wait, a change of a
   `wait` brings an error at another line.
 - **An error where the script stores `null` into a place without a written `T?`,** as several languages have it: the

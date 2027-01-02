@@ -1188,8 +1188,8 @@ Rules:
 - A call skips the side of a test on the kind that what it passes can never take, such as `if what is string` (owner
   decision, 2026-12-29). A kind that a call would store only behind a flag is a compile error all the same (owner
   decision, 2027-01-01). Whether a call skips a use behind a flag, or what stands behind a word or a number that it
-  passes, is [asked of the owner](#asked-of-the-owner). A wrong kind in a call that never runs is a compile error too,
-  but in what nothing starts yet ([rule 5](#the-rules-of-the-type-checker)).
+  passes, is [asked of the owner](#asked-of-the-owner). A wrong kind in a call that happens never to run is a compile
+  error too; in dead code it is a warning ([rule 5](#the-rules-of-the-type-checker)).
 
   Where the compiler cannot tell whether a call fits, the call compiles with a warning and the value is checked when the
   script runs:
@@ -1289,24 +1289,23 @@ picks.add("three")    // compile error
 - A variable that starts as `null` takes the type of its first non-null value and may still hold `null`. Storing `null`
   later makes a variable optional too, by itself and from its `let` on: after `let count = 1`, `count = null` makes
   `count` an `integer?`. With a written type such as `integer` it is a compile error. See [rule
-  1a](#the-rules-of-the-type-checker); whether a store on a line that never runs counts is [asked of the
-  owner](#asked-of-the-owner). A known `default: null` also makes a place optional when the value's other types are
-  unknown: `[fromJson(t, default: null), 1]` is a list of `integer?`, so using an element where an integer is required
-  needs a check or `otherwise`. An unknown value that may be `null` only through its own `default: null` keeps its
-  unknown type when passed as the default of another value whose type nothing decides
-  ([§18](#defaults-follow-the-same-rule)). The compiler infers no other combination of types (owner decision,
-  2026-11-25).
+  1a](#the-rules-of-the-type-checker); a store in dead code does not count ([rule 5](#the-rules-of-the-type-checker)). A
+  known `default: null` also makes a place optional when the value's other types are unknown: `[fromJson(t, default:
+  null), 1]` is a list of `integer?`, so using an element where an integer is required needs a check or `otherwise`. An
+  unknown value that may be `null` only through its own `default: null` keeps its unknown type when passed as the
+  default of another value whose type nothing decides ([§18](#defaults-follow-the-same-rule)). The compiler infers no
+  other combination of types (owner decision, 2026-11-25).
 - A variable without a type whose type is `integer` is a `number`, from its `let` on, when any of its assignments can
-  store a non-whole number, wherever that assignment is ([rule 1b](#the-rules-of-the-type-checker); one on a line that
-  never runs is [asked](#asked-of-the-owner)). A parameter without a type follows each call by itself
-  ([§11](#11-function-definitions)). The elements and properties inside such a variable widen by the same rule. A
-  declared type, such as `integer`, `integer[]`, or `integer set`, stays strict. A read of a `number` place is a
-  `number`, wherever the non-whole value comes from and also before the store that brings it (owner decision,
-  2026-10-27): a copy (`let j = i`), an operation (`i + 1`), and an argument (`use(i)`) of it are `number`s. Where a
-  whole number is required, the value of a `number` counts (owner decision, 2026-12-29; that it holds for every place
-  below is their assistant's reading): one that surely is whole is right, and one that surely is not, or that a choice
-  of the player makes not whole, is a compile error ([rule 2](#the-rules-of-the-type-checker)). Where the compiler
-  cannot tell, it is a warning, and a check when the script runs. An integer is required by:
+  store a non-whole number, wherever that assignment is ([rule 1b](#the-rules-of-the-type-checker); one in dead code
+  does not count). A parameter without a type follows each call by itself ([§11](#11-function-definitions)). The
+  elements and properties inside such a variable widen by the same rule. A declared type, such as `integer`,
+  `integer[]`, or `integer set`, stays strict. A read of a `number` place is a `number`, wherever the non-whole value
+  comes from and also before the store that brings it (owner decision, 2026-10-27): a copy (`let j = i`), an operation
+  (`i + 1`), and an argument (`use(i)`) of it are `number`s. Where a whole number is required, the value of a `number`
+  counts (owner decision, 2026-12-29; that it holds for every place below is their assistant's reading): one that surely
+  is whole is right, and one that surely is not, or that a choice of the player makes not whole, is a compile error
+  ([rule 2](#the-rules-of-the-type-checker)). Where the compiler cannot tell, it is a warning, and a check when the
+  script runs. An integer is required by:
 
   - a repeat count, and the count of media `repeat: n times` ([§22](#audio-and-video));
   - a list index, the index of a list's `get`, the position of `removeAt`, and the count of `take` and `takeLast`;
@@ -1354,25 +1353,23 @@ picks.add("three")    // compile error
 - A place without a written type takes its type from its declaration's start value when that value settles it, and
   otherwise from the earliest value stored into it in source order: the files in project order, `main.tease` first and
   then the others by path, each from top to bottom, wherever the store is, also in a function body or in a timer, media,
-  or button block ([rule 1](#the-rules-of-the-type-checker)). Whether a store on a line that never runs, or in what
-  nothing starts yet, decides too is [asked of the owner](#asked-of-the-owner). `null`, a value whose type the compiler
-  cannot know, and the elements of an empty list, set, or dict settle nothing. A written type settles the type from the
-  start and is strict. [ADR 0021](../decisions/0021-static-types.md) rule 1.7 replaces this for data from outside when
+  or button block ([rule 1](#the-rules-of-the-type-checker)). A store in dead code decides nothing ([rule
+  5](#the-rules-of-the-type-checker)). `null`, a value whose type the compiler cannot know, and the elements of an empty
+  list, set, or dict settle nothing. A written type settles the type from the start and is strict. [ADR
+  0021](../decisions/0021-static-types.md) rule 1.7 replaces this for data from outside when
   #7927 builds it (below).
-- A store of another type is a compile error at that store (owner decision, 2026-11-25), whichever of the two lines
-  runs (owner decisions, 2027-01-01 and 2027-01-02); in what nothing starts yet it is a warning
-  ([rule 5](#the-rules-of-the-type-checker)). It names the line and the
-  type that decided the place, for a variable that started without a type also its declaration, and it suggests a
-  written union. The place keeps its type: the compiler ignores the rejected value, and later uses are checked
-  against the decided type. A property that
-  reaches a place only through copies of whole objects is checked where the copy meets the place, as a property of an
-  object written there is, whether or not anything reads it. After `let a = {n: 1}` and `let b = {n: "text"}`,
-  `let xs = [a, b]` is a compile error at `b`, as `[{n: 1}, b]` is, and after `let c = a` so is the store `c = b`.
-  Where the other type reaches the place only through a cycle of copies that moves an object a level deeper or higher
-  each time, such as `a.inner = a` or `a = a.inner`, the property is checked at its first direct read or store instead,
-  and the compile error there names the copy that brought it: following such a cycle would make the compiler's work
-  grow faster than the script. So `a = a.inner` after `let a = {n: 1, inner: {n: "text"}}` is a compile error (owner
-  decision, 2026-11-29).
+- A store of another type is a compile error at that store (owner decision, 2026-11-25), whichever of the two lines runs
+  (owner decisions, 2027-01-01 and 2027-01-02); in dead code it is a warning ([rule 5](#the-rules-of-the-type-checker)).
+  It names the line and the type that decided the place, for a variable that started without a type also its
+  declaration, and it suggests a written union. The place keeps its type: the compiler ignores the rejected value, and
+  later uses are checked against the decided type. A property that reaches a place only through copies of whole objects
+  is checked where the copy meets the place, as a property of an object written there is, whether or not anything reads
+  it. After `let a = {n: 1}` and `let b = {n: "text"}`, `let xs = [a, b]` is a compile error at `b`, as `[{n: 1}, b]`
+  is, and after `let c = a` so is the store `c = b`. Where the other type reaches the place only through a cycle of
+  copies that moves an object a level deeper or higher each time, such as `a.inner = a` or `a = a.inner`, the property
+  is checked at its first direct read or store instead, and the compile error there names the copy that brought it:
+  following such a cycle would make the compiler's work grow faster than the script. So `a = a.inner` after `let a = {n:
+  1, inner: {n: "text"}}` is a compile error (owner decision, 2026-11-29).
 - The decided type holds wherever the place is used, also before the value that decided it, such as in a function body
   or in another file. A read inside an expression sees the value at that point of evaluation, as the runtime does. A
   copy is a new value: `let b = a`, `a.toSet()`, or a property read into a variable starts with what the source holds
@@ -1823,19 +1820,18 @@ if box.n != null {
 until then today's compiler gives some of these another answer. **(R)** marks how wide the owner's assistant reads a
 rule: told to the owner and not said by them. **(O4)** marks a reading of the compiler coordinator.
 
-Code is right when every value fits the type of its place, also on a line that never runs, and when it goes well
-whatever the player chooses or types, in every order that the script allows. A compile error tells of code that is not
-right; only rule 8 also gives one on right code.
+Code is right when every value fits the type of its place, also on a line that happens never to run, and when it goes
+well whatever the player chooses or types, in every order that the script allows. A compile error tells of code that is
+not right; only rule 8 also gives one on right code.
 
 1. **One place has one type, from its first line on.** The first value in the text decides it, or the type that is
-   written. Whether a value on a line that never runs can be that first one is [asked of the
-   owner](#asked-of-the-owner). Another kind is a compile error, and more kinds need a written union. It holds for every
-   type, for a variable, and for a property and a value in a dict (R). Whether it holds for what a function gives back
-   is [asked of the owner](#asked-of-the-owner). It is an error also where one of the two lines never runs:
+   written. Dead code decides nothing (rule 5). Another kind is a compile error, and more kinds need a written union. It
+   holds for every type, for a variable, and for a property and a value in a dict (R). Whether it holds for what a
+   function gives back is [asked of the owner](#asked-of-the-owner). It is an error whichever of the two lines runs:
 
    ```text
    let score = 10
-   if false { score = "high" }      // compile error, also though this line never runs
+   if askChoice("Show your rank?") { score = "high" }   // compile error, also where nobody says Yes
    ```
 
    - **1a.** Where the script stores `null` later, the type is optional from the first line on, by itself. With a
@@ -1872,9 +1868,20 @@ right; only rule 8 also gives one on right code.
    and it is checked when the script runs. Showing it in a sentence needs no test (owner decision, 2026-12-29; not
    built: #9308). Whether it goes into a place with a written type without a message is [asked of the
    owner](#asked-of-the-owner).
-5. **A wrong kind is a compile error also where the line never runs.** In what nothing starts yet it is a warning: a
-   function that nothing calls; a file that nothing goes to, and the block of a button or timer that nothing shows or
-   starts (R).
+5. **A wrong kind is a compile error also where the line happens never to run. In dead code it is a warning, and dead
+   code changes nothing in the code that runs** (owner decisions, 2026-12-20, 2027-01-01 and 2027-01-02). Dead code is
+   code that certainly never runs, such as the block of `if false` and a function that nothing calls. A function that
+   something calls counts as live, also where the call happens never to be reached. A call in dead code does not count,
+   so a function that only dead code calls is dead as well, and so is what that function calls, unless living code calls
+   it too. A file that nothing goes to, and the block of a button or timer that nothing shows or starts, are dead too
+   (R). [ADR 0021](../decisions/0021-static-types.md) rule 1.11 has the whole list.
+
+   ```text
+   let prize = null
+   if false { prize = "ring" }      // a warning: text here, a number below
+   prize = 3                        // right
+   ```
+
 6. **A function needs no types, and each call is checked by itself.** A call skips what stands behind a test on the kind
    that what it passes can never take, such as `if what is string`. A flag does not count as such a test for what the
    call stores; for a use it is [asked of the owner](#asked-of-the-owner).
@@ -1938,19 +1945,10 @@ Here two of the owner's decisions meet, or one can be read in two ways. They hav
 "until then" holds meanwhile. The new type checker is built to it; where it does otherwise, the item says so. It is
 nobody's decision, and it changes when they answer.
 
-**Lines that never run**
+**Dead code**
 
-- **Does a line that never runs decide the type of a place for the rest of the script?** After `let prize = null` and
-  `if false { prize = "ring" }`, `prize = 3` is good code on its own. By rule 5 the dead line is a compile error. On 20
-  and 29 December 2026 they chose that code that cannot run makes no error of code that runs, so that line would decide
-  nothing and `prize = 3` would get no message; where the first value in the text decides in any case, the error stands
-  at `prize = 3`. Until then: the error stands at the dead line, and it decides nothing. The build does not do so yet.
-- **The same for a copy:** after `let bag = []` and `if false { bag.add("apple") }`, does `let mine = bag` hold texts?
-  Until then: no, so `mine.add(1)` gets no message.
-- **A value that only code which nothing starts yet stores:** the same question. Until then: it decides nothing, and
-  such a store gets the warning.
-- **A use of a `null` on a line that never runs:** by rule 3 nothing, by the decision of 20 December 2026 a warning.
-  Until then: no message.
+- **A use of a `null` in dead code:** by rule 3 nothing, by the decision of 20 December 2026 a warning. Until then: no
+  message.
 
 **Functions**
 
@@ -1958,17 +1956,17 @@ nobody's decision, and it changes when they answer.
   it gives back is one place, it is a compile error by rule 1; by rule 6 each call counts by itself, and `say worth(3)`
   is right. Until then: a compile error.
 - **A store behind a test that no call passes:** `function mark(x) { if x == null { payout = "miss" } }`, called only as
-  `mark(3)`, and `payout = 2` below it. By rules 1 and 5 it is a compile error; by rule 6 the call skips that side.
-  Until then: a compile error, since the text shows the kind of `"miss"`; at which of the two lines it stands goes with
-  the first question.
+  `mark(3)`, and `payout = 2` below it. By rule 1 it is a compile error, since something calls the function; by rule 6
+  the call skips that side, which would make it dead code (rule 5). Until then: a compile error, since the text shows
+  the kind of `"miss"`; at which of the two lines it stands is open too.
 - **A word or a number that a call passes:** `if field == "age" { age = value } else { name = value }`, called as
   `answer("age", 30)` and `answer("name", "Ann")`. On 29 December 2026 they agreed to no message, as far as following
   works reliably; on 1 January 2027 they chose an error where a flag decides which line stores. Until then: a compile
   error.
 - **A use behind a flag that a call passes:** `function tell(what, loud) { if loud { say what.length } }`, called as
-  `tell("rope", true)` and `tell(5, false)`. By rule 5 a wrong kind is an error also where the line never runs; by rule
-  3, and by their answer of 29 December 2026 on following into calls, what goes well gets no message. Until then: a
-  compile error. With `tell(null, false)` there is no message, by rule 3.
+  `tell("rope", true)` and `tell(5, false)`. By rule 5 a wrong kind is an error also where the line happens never to
+  run; by rule 3, and by their answer of 29 December 2026 on following into calls, what goes well gets no message. Until
+  then: a compile error. With `tell(null, false)` there is no message, by rule 3.
 - **A variable inside a function without types:** `function show(what) { let copy = what … }`, called with a text and
   with a number. By rule 1 `copy` holds two kinds; by rule 6 each call counts by itself. Until then: no message.
 
@@ -2026,8 +2024,8 @@ nobody's decision, and it changes when they answer.
 
 **Tests**
 
-- **A test on `null` that was not needed.** A test that is always true gives a warning; by rule 3 what goes well gets no
-  message. Until then: no message.
+- **A test on `null` that was not needed.** A test that is always true or always false gives a warning (owner decision,
+  2026-10-03, shown with `if 5 is string`); by rule 3 what goes well gets no message. Until then: no message.
 
 [ADR 0044](../decisions/0044-the-rules-of-the-type-checker.md#not-decided) has the smaller readings of the compiler
 coordinator.
@@ -2041,7 +2039,7 @@ coordinator.
 | Answer | When |
 | --- | --- |
 | **Compile error** | A wrong kind (rules 1, 5 and 7), a use that surely goes wrong, or goes wrong at a choice of the player or by chance (rules 2 and 11), and a use that a timer, media or button block may have undone (rule 8). |
-| **Warning** | The compiler cannot tell (rules 3 and 4): the value is then checked when the script runs. A wrong kind in what nothing starts yet (rule 5). And code that plays but surely was not meant, such as a variable that may be `null` in a sentence (rule 9). |
+| **Warning** | The compiler cannot tell (rules 3 and 4): the value is then checked when the script runs. A wrong kind in dead code (rule 5). And code that plays but surely was not meant, such as a variable that may be `null` in a sentence (rule 9). |
 | **Nothing** | Every value fits the type of its place, and it goes well at every choice. And a value that may not be there where the compiler can show no choice at which the play stops: the play checks (rule 11). |
 
 The strict setting (not built: #7927), which `check: "strict"` in the [header](#file-header) turns on, makes an error of
@@ -2081,8 +2079,8 @@ on sound that repeats indefinitely ([§22](#22-stage-image-audio-and-video)) are
 strict setting (owner decision, 2026-12-29).
 
 A fault that exists only in code that cannot run is a warning, so that an unfinished side-track does not stop the script
-from compiling (owner decision, 2026-12-20). A wrong kind is the exception: it is a compile error there too, and a
-warning only in what nothing starts yet (rule 5). A use of a `null` there is [asked](#asked-of-the-owner). [ADR
+from compiling (owner decision, 2026-12-20). A wrong kind is no exception (rule 5), but in the side of a test that no
+call can take. That side, and a use of a `null` in dead code, are [asked](#asked-of-the-owner). [ADR
 0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run and which other errors stay, such as a
 misspelled name. Not built: a fault only because of such code (#7492), and, for every such side, a fault in the side of
 a test that no call can take, or in what a followed variable leaves out (#7927).
@@ -2751,7 +2749,8 @@ Objects with different property names may share a place, such as the elements of
 another object: `[{ value: "spank", text: "Spanking" }, { text: "Corner" }]` for `askChoice` ([§19](#19-choices)), or
 `room = { name: "hall" }` after `let room = { name: "shed", locked: false }`. The properties they share must have the
 same type. Storing a property never adds it to an object whose literal lacks it, nor to a speaker whose block lacks it.
-Only `player`, which has no block, takes a custom property from an assignment ([§37](#extensible-character-state)).
+Only `player` takes a custom property from an assignment, until #6611 builds its block, `global speaker player { points:
+0 }` ([§37](#extensible-character-state)).
 
 A read or store, including `+=` and `-=`, is a compile error when every receiver it can reach lacks the property.
 The error names the properties the receiver can have and, where known, points to its literal. For names known only
@@ -5811,14 +5810,15 @@ if passed {
 
 Static analysis should warn, but not necessarily fail compilation, when:
 
-- statements are unreachable, also all of a file that no `goto` or `call` starts (`TSV065`)
-  ([ADR 0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run, which this warning reports too; a
-  fault there of a known value is a warning as well and does not stop compilation, but for what the rule
-  keeps a compile error there: written types, declarations, a storage key's type, names, syntax, and transfers, but for
-  one to a file that is not there yet; a wrong default in a function that nothing calls is a warning too; the side
-  of a test that no call can take is such code, #7927; a fault in what a followed variable leaves out is a warning too,
-  and following it brings no warning of its own that the code never runs, #7927); a wrong kind is a compile error there
-  too, but in what nothing starts yet ([rule 5](#the-rules-of-the-type-checker));
+- statements are unreachable, also all of a file that no `goto` or `call` starts (`TSV065`) ([ADR
+  0021](../decisions/0021-static-types.md) rule 1.11 says which code cannot run, which this warning reports too; a fault
+  there of a known value is a warning as well and does not stop compilation, but for what the rule keeps a compile error
+  there: written types, declarations, a storage key's type, names, syntax, and transfers, but for one to a file that is
+  not there yet; a wrong default in a function that nothing calls is a warning too; the side of a test that no call can
+  take is such code, #7927; a fault in what a followed variable leaves out is a warning too, and following it brings no
+  warning of its own that the code never runs, #7927); a wrong kind there is a warning ([rule
+  5](#the-rules-of-the-type-checker)), but in the side of a test that no call can take a compile error until the owner
+  answers ([asked](#asked-of-the-owner));
 - an `exit` is declared but unreachable (`TSV066`);
 - a `wait` or timer has a length written in days or weeks, which counts only time while the Playroom is open (`TSV061`,
   [§27](#time));

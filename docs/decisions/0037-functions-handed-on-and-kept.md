@@ -68,9 +68,10 @@ call, and the creator does not have to poll: "Ik zou niet weten als dat niet als
 wel gaan lopen, die code?" ("If it is not like an interrupt, I would not know when that code should run then").
 
 *(Told)* One difference from Arduino: the piece runs only where the story waits, as at a `say`, a question or a `wait`,
-never between two other lines, by what they had decided for every block
-([ADR 0016](0016-resumable-pending-action-runtime-contract.md#where-other-code-runs)). *(Told)* The watch goes on in a
-next file too.
+never between two other lines, by what they had decided for every block, and, as they agreed on 2026-12-28, where a line
+starts such a block itself and at the end of a `noInterrupts` block ([ADR
+0016](0016-resumable-pending-action-runtime-contract.md#where-other-code-runs)). *(Told)* The watch goes on in a next
+file too.
 
 ### 3. A function with a name is an ordinary value, everywhere, also in a `save`
 
@@ -90,7 +91,9 @@ through broadly, in general"). And of the options: "Overal ook in een save" ("Ev
 
 **The condition:** "ik kies hier zo A. Onder [voorbehoud]" ("I choose A here; with a reservation"). They were told that
 nobody had played this yet, that the prototype swarm was testing it, and that it comes back to them if the type checker
-turns out not to carry it reliably. So this decision holds as long as that trial shows that the type checker does.
+turns out not to carry it reliably. So this decision holds as long as that trial shows that the type checker does. On
+2026-12-30 they heard that the trial failed there: no warning on an old save, and a good script refused. The condition
+is not met, and it comes back to them if the next trial fails too.
 
 **A save holds a reference to the function, never its code.** They reasoned so themselves: an updated script then runs
 its updated function from an old save too. *(Told)* Today that would be the function's name and its file, as it is for

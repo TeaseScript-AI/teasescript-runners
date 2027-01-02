@@ -49,7 +49,7 @@ Everything a save refers to, since only a save outlives the script:
   onderliggend nodig heeft" ("I do not think that every variable necessarily needs an ID underneath"). *(Told)* A
   variable in which a thing of a class is made does have one, since that is how the thing is found again ([ADR
   0038](0038-how-a-class-is-written-and-extended.md), decision 5).
-- **What was saved before there were IDs** stays the player's. *(Told)* They keep their points, since the name is an
+- *(Told)* **What was saved before there were IDs** stays the player's. They keep their points, since the name is an
   alias and did not change. *(Record)* Such a value is found by its name once, and by its ID from then on (comment
   200674 on #9518).
 - **A key written as text,** as in `save score as "points"`, has one too: it was their own example of a name with an ID

@@ -44,10 +44,10 @@ exit
 
 ### 2. Tags
 
-1. Tag names use lowercase ASCII letters, digits, and hyphens. Input is normalized (`Punishment` → `punishment`). `:`
-   is reserved for the number.
-2. A tag may carry a number: `punishment: 4`. A valued tag also counts as present. A tag without a number makes
-   numeric comparisons false.
+1. Tag names use lowercase ASCII letters, digits, and hyphens. Input is normalized (`Punishment` → `punishment`). `:` is
+   reserved for the number. (An agent's design, shown to the owner on 2026-10-04 and not answered.)
+2. A tag may carry a number: `punishment: 4`. A valued tag also counts as present. A tag without a number makes numeric
+   comparisons false (the agents').
 3. A tag gets a lasting ID behind its name, so that it can be renamed and nothing breaks, and several spellings can be
    one tag (owner, 2026-12-30; [ADR 0040](0040-lasting-ids-under-names.md), which says what is open). Built in the
    language and the engine (#9808); a photo taken in play keeps the name and number alone until #9512.
@@ -80,10 +80,12 @@ call tagged "chastity", from: "modules/*.tease"
 2. `and`, `or`, `not`, and parentheses work as in conditions. The right-hand side of a comparison is an ordinary
    expression, so `"punishment" > minimum` reads the script variable `minimum`.
 3. Selection draws from the session random generator, and catalogs are checkpointed, so restoring never draws again. An
-   account or local image catalog is frozen per session.
-4. A `goto tagged` or `call tagged` that no file can match is a scene that is not there yet: a warning, and the play
-   stops there, when #9564 builds [ADR 0022](0022-multi-file-scripts.md) §4.5. It then replaces the compile error of §4
-   for these two.
+   account or local image catalog is frozen per session (the agents'; the owner's is that a photo once chosen stays
+   chosen, decision on shared photos below).
+4. A `goto tagged` or `call tagged` that no file can match is a scene that is not there yet (the assistant's and the
+   compiler coordinator's reading; the owner was shown files, labels and endings): a warning, and the play stops there,
+   when #9564 builds [ADR 0022](0022-multi-file-scripts.md) §4.5. It then replaces the compile error of §4 for these
+   two.
 
 ### 4. Lists for counting and custom logic
 
@@ -120,7 +122,8 @@ The owner told their assistant what they want (2026-12-30, 20:06Z to 20:23Z). No
    photos, so one photo can be in ten Teases.
 2. A query looks in the Tease's own photos as a rule, so that a room stays the same room. A script can also ask for a
    photo by a general tag from all that creators share, as for a room that surprises. Whoever has tagged a photo has
-   done it for the other creators too, so that nobody does that work twice.
+   done it for the other creators too, so that nobody does that work twice. No step leaves out shared photos by the
+   player's limits: the owner struck it (2026-12-30). The limits that a player has hold as they do everywhere.
 3. The newest list of shared photos is fetched from the server when the player opens the Tease. That it changes is
    right. They were told, and agreed, that a photo once chosen stays chosen: a player who goes on with Continue sees the
    same one.
