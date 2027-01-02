@@ -155,12 +155,13 @@ function queryTagName(
     return null;
   }
   const tag = writtenTagName(text);
-  if (tag === null) report(notATagNameMessage(text), literal.span);
+  if (tag === null) {
+    report(
+      `'${text}' is not a tag name: use lowercase letters a–z, digits, and hyphens.`,
+      literal.span,
+    );
+  }
   return tag;
-}
-
-export function notATagNameMessage(text: string): string {
-  return `'${text}' is not a tag name: use lowercase letters a–z, digits, and hyphens.`;
 }
 
 const candidates = new WeakMap<readonly Tag[], TagLookup>();
