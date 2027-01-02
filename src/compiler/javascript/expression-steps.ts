@@ -22,6 +22,7 @@ import type {
   StorageLoadExpressionPlan,
   TagQueryExpressionPlan,
   TemplatePartPlan,
+  TypePlan,
 } from "../../plan/model.js";
 import type { TestedRead } from "../../runtime/values/access-rules.js";
 import {
@@ -361,7 +362,7 @@ function collection(
         : entryCode(walk.pool, "set", null, walk.P(), items);
   if (stage === 0) {
     const literals = elements.flatMap((element) =>
-      element.kind === "literal" ? [literalCode(element.value)] : [],
+      element.kind === "literal" && isTaken(element) ? [literalCode(element.value)] : [],
     );
     if (literals.length === elements.length) {
       walk.statements.push(`${target} = ${call(`[${literals.join(", ")}]`)};`);
@@ -749,6 +750,28 @@ function textOf(part: TemplatePartPlan): string {
  */
 function literalCode(value: string | number | boolean | null): string {
   return JSON.stringify(value);
+}
+
+/** Whether the check of a literal takes it. Both are known here, so then the run has nothing left to look at. */
+function isTaken({ value, cellCheck }: Extract<ExpressionPlan, { kind: "literal" }>): boolean {
+  // DEPTH: one: a union holds no union.
+  const takes = (type: TypePlan): boolean => {
+    switch (type.kind) {
+      case "union":
+        return type.members.some(takes);
+      case "null":
+        return value === null;
+      case "integer":
+        return Number.isInteger(value);
+      case "number":
+      case "string":
+      case "boolean":
+        return typeof value === type.kind;
+      default:
+        return false;
+    }
+  };
+  return cellCheck === undefined || takes(cellCheck.type);
 }
 
 /**
