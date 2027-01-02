@@ -161,9 +161,11 @@ calls, before relying on it:
   a run the base passes, whatever else the base misses (its line names what), and a plan over a right base refusal whose
   runs no admitted answer gives, as `newly wrong`, with `node tools/probe.mjs
   --compare-route --judge EXPECTED [--by-case] BASE HEAD` (one line per case); check that a hint compiles once followed
-  with `node tools/probe.mjs --follow --cases <file.json>` (`tools/probe/follow.mjs`' header); lay an output out by its
-  case file's named `axes`, not with a matrix script of your own, with
-  `node tools/probe.mjs --matrix ROWS:COLUMNS --cases <file.json> OUTPUT` (`tools/probe/matrix.mjs`' header).
+  with `node tools/probe.mjs --follow --cases <file.json>`, a hint that shows only a part of a line by the case's
+  `advice`, which says where that part goes, and play the projects as they then are from the case file `--into` writes
+  (`tools/probe/follow.mjs`' header); lay an output out by its case file's named `axes`, not with a matrix script of
+  your own, with `node tools/probe.mjs --matrix ROWS:COLUMNS --cases <file.json> OUTPUT` (`tools/probe/matrix.mjs`'
+  header).
 - Before the first round of a change that claims parity with another form or engine, or a bound on work, test the
   claim whole, not by sample. Parity: compare every member of the product the claim names (each form, position and
   subject, in both directions), listed from the deciding function's dispatch and crossed with every way a value arrives
